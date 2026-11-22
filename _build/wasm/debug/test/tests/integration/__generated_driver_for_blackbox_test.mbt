@@ -502,6 +502,16 @@ let moonbit_test_driver_internal_no_args_tests : MoonBitTestDriverInternalTestMa
     2: (__test_726f627573746e6573735f746573742e6d6274_2, ["NFR-07 deep control nesting returns LF-E005"]),
     3: (__test_726f627573746e6573735f746573742e6d6274_3, ["NFR-02 determinism: same input twice gives identical bytes"]),
   },
+  "mutation_test.mbt": {
+    0: (__test_6d75746174696f6e5f746573742e6d6274_0, ["T4 M01/M02: deleting any charge point is rejected (VF-201 or VF-203)"]),
+    1: (__test_6d75746174696f6e5f746573742e6d6274_1, ["T4 M03: reducing a charge by 1 is rejected (VF-202)"]),
+    2: (__test_6d75746174696f6e5f746573742e6d6274_2, ["T4 M04: in default mode, +1 charge is accepted (equivalent mutant)"]),
+    3: (__test_6d75746174696f6e5f746573742e6d6274_3, ["T4 M09: F_EXHAUST without unreachable is rejected (VF-102)"]),
+    4: (__test_6d75746174696f6e5f746573742e6d6274_4, ["T4 M12: modifying an original instruction is rejected (VF-301)"]),
+    5: (__test_6d75746174696f6e5f746573742e6d6274_5, ["T4 M13: original code reading G_FUEL is rejected (VF-302)"]),
+    6: (__test_6d75746174696f6e5f746573742e6d6274_6, ["T4 M14: removing an ABI export is rejected (VF-101)"]),
+    7: (__test_6d75746174696f6e5f746573742e6d6274_7, ["T4 M16: stray fragment in a dead zone is rejected (VF-203)"]),
+  },
   "lazy_test.mbt": {
     0: (__test_6c617a795f746573742e6d6274_0, ["FR-16 lazy: loop module verifies"]),
     1: (__test_6c617a795f746573742e6d6274_1, ["FR-16 lazy: straight-line module verifies"]),
