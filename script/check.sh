@@ -32,7 +32,22 @@ done
 echo "== 4. integration tests (native) =="
 moon test --target native tests/integration 2>&1 | grep -E "Total tests|^Error|skipped"
 
-echo "== 5. evidence =="
+echo "== 5. cross-backend determinism (NFR-02) =="
+DIGESTS=""
+for t in wasm wasm-gc js native; do
+  d=$(moon test --target "$t" tests/integration 2>&1 | grep "GOLDEN_SHA256=" | head -1 | sed 's/.*GOLDEN_SHA256=//')
+  echo "   [$t] golden=$d"
+  DIGESTS="$DIGESTS $d"
+done
+UNIQ=$(echo $DIGESTS | tr ' ' '\n' | sort -u | grep -v '^$' | wc -l | tr -d ' ')
+if [ "$UNIQ" = "1" ] && [ -n "$DIGESTS" ]; then
+  echo "   identical on all backends"
+else
+  echo "   MISMATCH across backends"
+  exit 1
+fi
+
+echo "== 6. evidence =="
 mkdir -p docs/evidence
 {
   echo "# check.sh 证据摘要"
@@ -46,6 +61,12 @@ mkdir -p docs/evidence
     _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe cost-table | head -1
     echo '```'
   fi
+  echo
+  echo "## 跨后端黄金摘要（NFR-02）"
+  echo
+  echo '```'
+  echo "$DIGESTS" | tr ' ' '\n' | sort -u | grep -v '^$'
+  echo '```'
   echo
   echo "## 引擎"
   echo

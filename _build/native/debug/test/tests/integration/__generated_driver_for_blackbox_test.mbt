@@ -496,11 +496,20 @@ let moonbit_test_driver_internal_no_args_tests : MoonBitTestDriverInternalTestMa
     10: (__test_7665726966795f746573742e6d6274_10, ["T4 mutant M14: remove ABI export → VF-101"]),
     11: (__test_7665726966795f746573742e6d6274_11, ["T4 regression: br_if inside block/loop aligns plan and verify"]),
   },
+  "robustness_test.mbt": {
+    0: (__test_726f627573746e6573735f746573742e6d6274_0, ["NFR-07 truncated inputs never panic"]),
+    1: (__test_726f627573746e6573735f746573742e6d6274_1, ["NFR-07 single-byte mutations never panic"]),
+    2: (__test_726f627573746e6573735f746573742e6d6274_2, ["NFR-07 deep control nesting returns LF-E005"]),
+    3: (__test_726f627573746e6573735f746573742e6d6274_3, ["NFR-02 determinism: same input twice gives identical bytes"]),
+  },
   "lazy_test.mbt": {
     0: (__test_6c617a795f746573742e6d6274_0, ["FR-16 lazy: loop module verifies"]),
     1: (__test_6c617a795f746573742e6d6274_1, ["FR-16 lazy: straight-line module verifies"]),
     2: (__test_6c617a795f746573742e6d6274_2, ["FR-16 VF-204: lazy loop with head checks verifies in strict mode"]),
     3: (__test_6c617a795f746573742e6d6274_3, ["FR-16 VF-204: deleting the loop-head check is caught"]),
+  },
+  "determinism_test.mbt": {
+    0: (__test_64657465726d696e69736d5f746573742e6d6274_0, ["NFR-02 golden digest is stable across backends"]),
   },
   "cert_test.mbt": {
     0: (__test_636572745f746573742e6d6274_0, ["FR-14 certificate is emitted and self-consistent"]),
