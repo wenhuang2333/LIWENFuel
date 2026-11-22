@@ -1,0 +1,26 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/cert"
+
+// Values
+pub fn sha256(Bytes) -> Bytes
+
+pub fn sha256_hex(Bytes) -> String
+
+pub fn to_hex(Bytes) -> String
+
+// Errors
+
+// Types and methods
+pub struct Sha256 {
+  h : Array[Int32]
+  buffer : Array[Byte]
+  mut buffered : Int32
+  mut total_len : Int64
+}
+pub fn Sha256::finalize(Self) -> Bytes
+pub fn Sha256::new() -> Self
+pub fn Sha256::update(Self, Bytes) -> Unit
+
+// Type aliases
+
+// Traits
