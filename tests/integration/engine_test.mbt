@@ -74,6 +74,7 @@ async test "T6 boundary: fuel=N passes and exhausts exactly" {
         prefix: "__lf_",
         dynamic: @instrument.DynamicMode::Helper,
         keep_debug: false,
+        cert: true,
       }
       let out = @instrument.instrument(input, cfg)
       let p_out = write_temp("t6_out.wasm", out.bytes)
@@ -118,6 +119,7 @@ async test "T6 infinite loop traps after metering" {
         prefix: "__lf_",
         dynamic: @instrument.DynamicMode::Helper,
         keep_debug: false,
+        cert: true,
       }
       let out = @instrument.instrument(input, cfg)
       let p_out = write_temp("t6_loop.wasm", out.bytes)

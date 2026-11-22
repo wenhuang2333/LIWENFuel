@@ -496,6 +496,11 @@ let moonbit_test_driver_internal_no_args_tests : MoonBitTestDriverInternalTestMa
     10: (__test_7665726966795f746573742e6d6274_10, ["T4 mutant M14: remove ABI export → VF-101"]),
     11: (__test_7665726966795f746573742e6d6274_11, ["T4 regression: br_if inside block/loop aligns plan and verify"]),
   },
+  "cert_test.mbt": {
+    0: (__test_636572745f746573742e6d6274_0, ["FR-14 certificate is emitted and self-consistent"]),
+    1: (__test_636572745f746573742e6d6274_1, ["FR-14 tampered certificate is rejected (VF-401)"]),
+    2: (__test_636572745f746573742e6d6274_2, ["FR-14 cert off means no certificate section"]),
+  },
 }
 
 

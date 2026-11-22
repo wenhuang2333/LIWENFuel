@@ -100,12 +100,16 @@ pub fn verify(
         }
       }
       check_v3(orig, m, erased_bodies, abi, violations)
-      erased_sha = @wasm.empty_sha256()
+      // 擦除后的模块编码并取摘要，供外部比对（LFS-1 §4.8）
+      erased_sha = @cert.sha256_hex(encode_erased(m, erased_bodies))
     }
     None => {
-      erased_sha = @wasm.empty_sha256()
+      // 未提供原模块：仍输出擦除摘要
+      erased_sha = @cert.sha256_hex(encode_erased(m, erased_bodies))
     }
   }
+  // V4：证书绑定
+  check_v4(m, original, @cost.rule_id(cfg.cost), erased_sha, violations)
   {
     ok: violations.length() == 0,
     violations,
@@ -115,4 +119,40 @@ pub fn verify(
     has_original: original is Some(_),
     erased_sha256: erased_sha,
   }
+}
+
+///|
+/// 把模块的原始函数体替换为擦除后的版本并编码，用于计算 `erased_sha256`。
+///
+/// 只用于摘要，不写出文件。
+fn encode_erased(m : @wasm.Module, erased_bodies : Array[Array[@wasm.Instr]]) -> Bytes {
+  let codes : Array[@wasm.FuncBody] = []
+  let mut i = 0
+  while i < m.codes.length() {
+    if i < erased_bodies.length() {
+      codes.push({ locals: m.codes[i].locals, instrs: erased_bodies[i] })
+    } else {
+      codes.push(m.codes[i])
+    }
+    i = i + 1
+  }
+  // 证书节不参与摘要：instrument 在追加证书前计算 `erased_sha256`，
+  // 因此这里也必须剔除证书节后编码。
+  let customs : Array[@wasm.Custom] = []
+  for c in m.customs {
+    if c.name != @cert.CERT_SECTION_NAME {
+      customs.push(c)
+    }
+  }
+  @wasm.encode_module({
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports: m.exports,
+    start: m.start,
+    codes,
+    passthrough: m.passthrough,
+    customs,
+  })
 }

@@ -111,6 +111,7 @@ test "FR-09 start-fuel configurable" {
     prefix: "__lf_",
     dynamic: @instrument.DynamicMode::Helper,
     keep_debug: false,
+    cert: true,
   }
   let result = @instrument.instrument(input, cfg)
   let m = @wasm.decode_module(result.bytes)

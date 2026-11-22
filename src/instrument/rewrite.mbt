@@ -13,6 +13,8 @@ pub(all) struct Config {
   dynamic : DynamicMode
   /// 是否保留 `.debug_*` 自定义节
   keep_debug : Bool
+  /// 是否追加 `liwenfuel.cert` 证书（P1）
+  cert : Bool
 }
 
 ///|
@@ -52,6 +54,7 @@ pub fn Config::default() -> Config {
     prefix: "__lf_",
     dynamic: DynamicMode::Helper,
     keep_debug: false,
+    cert: true,
   }
 }
 
@@ -194,7 +197,45 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
   }
   // 4/6. 组装新模块
   let out = append_abi(m, idx, cfg, new_codes)
-  let bytes = @wasm.encode_module(out)
+  // P1 证书：先编码无证书版本，再追加 `liwenfuel.cert` 自定义节（LFS-1 §4.9）。
+  let base_bytes = @wasm.encode_module(out)
+  let orig_sha = @cert.sha256_hex(input)
+  // `erased_sha256` 的定义：把计量片段擦除后的模块（即原函数体）与不含证书的
+  // 结构节一起编码后的摘要。验证器用同一口径重算（LFS-1 §4.8、§4.9）。
+  let erased_sha = @cert.sha256_hex(encode_erased_view(m, out))
+  let with_cert = match cfg.cert {
+    true => {
+      let cert = @cert.Certificate::{
+        spec: "LFS-1",
+        rule_id: @cost.rule_id(cm),
+        policy: policy_name(cfg.policy),
+        emit: emit_name(cfg.emit),
+        start_fuel: cfg.start_fuel,
+        max_segment_cost: Int64::from_int(max_seg),
+        orig_sha256: orig_sha,
+        erased_sha256: erased_sha,
+        tool: "liwenfuel@0.1.0",
+      }
+      let customs : Array[@wasm.Custom] = []
+      for c in out.customs {
+        customs.push(c)
+      }
+      customs.push({ name: @cert.CERT_SECTION_NAME, payload: cert.to_bytes() })
+      @wasm.encode_module({
+        types: out.types,
+        imports: out.imports,
+        funcs: out.funcs,
+        globals: out.globals,
+        exports: out.exports,
+        start: out.start,
+        codes: out.codes,
+        passthrough: out.passthrough,
+        customs,
+      })
+    }
+    false => base_bytes
+  }
+  let bytes = with_cert
   {
     bytes,
     charge_points: total_charge,
@@ -287,4 +328,59 @@ fn matches_eager(instrs : Array[@wasm.Instr], i : Int) -> Bool {
   instrs[i + 7].opcode == 0x04 &&
   instrs[i + 8].opcode == 0x10 &&
   instrs[i + 9].opcode == 0x0B
+}
+
+
+///|
+/// 策略的显示名。
+pub fn policy_name(p : Policy) -> String {
+  match p {
+    Policy::Eager => "eager"
+    Policy::Lazy => "lazy"
+  }
+}
+
+///|
+/// 发射模式的显示名。
+pub fn emit_name(e : Emit) -> String {
+  match e {
+    Emit::Inline => "inline"
+    Emit::Call => "call"
+  }
+}
+
+
+///|
+/// 计算擦除视图：结构节取自插桩后的模块，函数体取自原模块，且不含证书节。
+///
+/// 用于 `erased_sha256`。验证器在 V4 中用同一口径重算。
+fn encode_erased_view(orig : @wasm.Module, instrumented : @wasm.Module) -> Bytes {
+  // 原函数恢复为擦除后的版本，ABI 辅助函数保留（它们是结构追加，不是片段）。
+  let codes : Array[@wasm.FuncBody] = []
+  let mut i = 0
+  while i < instrumented.codes.length() {
+    if i < orig.codes.length() {
+      codes.push(orig.codes[i])
+    } else {
+      codes.push(instrumented.codes[i])
+    }
+    i = i + 1
+  }
+  let customs : Array[@wasm.Custom] = []
+  for c in instrumented.customs {
+    if c.name != @cert.CERT_SECTION_NAME {
+      customs.push(c)
+    }
+  }
+  @wasm.encode_module({
+    types: instrumented.types,
+    imports: instrumented.imports,
+    funcs: instrumented.funcs,
+    globals: instrumented.globals,
+    exports: instrumented.exports,
+    start: instrumented.start,
+    codes,
+    passthrough: instrumented.passthrough,
+    customs,
+  })
 }

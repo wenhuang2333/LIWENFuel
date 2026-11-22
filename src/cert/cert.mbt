@@ -1,0 +1,177 @@
+///|
+/// `liwenfuel.cert` 证书（LFS-1 §4.9、FR-14）。
+///
+/// 证书记录插桩口径与两级摘要，供验证器重算并比对（V4）。
+/// 证书**不是数字签名**，不提供来源真实性（ADR-007）。
+///
+/// 键按字典序排列，值只含整数与小写十六进制串，保证确定性。
+pub(all) struct Certificate {
+  /// 规格版本
+  spec : String
+  /// 成本表指纹
+  rule_id : String
+  /// 检查策略
+  policy : String
+  /// 发射模式
+  emit : String
+  /// 初始燃料
+  start_fuel : Int64
+  /// 最大分段成本
+  max_segment_cost : Int64
+  /// 原模块摘要
+  orig_sha256 : String
+  /// 擦除后模块摘要
+  erased_sha256 : String
+  /// 工具版本
+  tool : String
+}
+
+///|
+/// 证书自定义节的节名。
+pub const CERT_SECTION_NAME : String = "liwenfuel.cert"
+
+///|
+/// 把证书序列化为 UTF-8 JSON 字节（键按字典序）。
+pub fn Certificate::to_bytes(self : Certificate) -> Bytes {
+  let buf = StringBuilder()
+  buf.write_string("{\"emit\":\"")
+  buf.write_string(self.emit)
+  buf.write_string("\",\"erased_sha256\":\"")
+  buf.write_string(self.erased_sha256)
+  buf.write_string("\",\"max_segment_cost\":")
+  buf.write_string(self.max_segment_cost.to_string())
+  buf.write_string(",\"orig_sha256\":\"")
+  buf.write_string(self.orig_sha256)
+  buf.write_string("\",\"policy\":\"")
+  buf.write_string(self.policy)
+  buf.write_string("\",\"rule_id\":\"")
+  buf.write_string(self.rule_id)
+  buf.write_string("\",\"spec\":\"")
+  buf.write_string(self.spec)
+  buf.write_string("\",\"start_fuel\":")
+  buf.write_string(self.start_fuel.to_string())
+  buf.write_string(",\"tool\":\"")
+  buf.write_string(self.tool)
+  buf.write_string("\"}")
+  @utf8.encode(buf.to_string())
+}
+
+///|
+/// 从证书字节解析出字段的原始文本（最小解析：不依赖 JSON 库）。
+///
+/// 返回 `(rule_id, orig_sha256, erased_sha256, policy, emit, start_fuel)`；
+/// 任一字段缺失返回 `None`。
+pub fn parse_certificate(bytes : Bytes) -> Certificate? {
+  let s = @utf8.decode_lossy(bytes)
+  let rule_id = extract_string_field(s, "rule_id")
+  let orig = extract_string_field(s, "orig_sha256")
+  let erased = extract_string_field(s, "erased_sha256")
+  let policy = extract_string_field(s, "policy")
+  let emit = extract_string_field(s, "emit")
+  let start_fuel = extract_int_field(s, "start_fuel")
+  let max_seg = extract_int_field(s, "max_segment_cost")
+  match (rule_id, orig, erased, policy, emit, start_fuel, max_seg) {
+    (Some(r), Some(o), Some(e), Some(p), Some(m), Some(sf), Some(ms)) =>
+      Some({
+        spec: "LFS-1",
+        rule_id: r,
+        policy: p,
+        emit: m,
+        start_fuel: sf,
+        max_segment_cost: ms,
+        orig_sha256: o,
+        erased_sha256: e,
+        tool: extract_string_field(s, "tool").unwrap_or(""),
+      })
+    _ => None
+  }
+}
+
+///|
+/// 抽取 `"key":"value"` 中的 value。
+fn extract_string_field(s : String, key : String) -> String? {
+  let needle = "\"" + key + "\":\""
+  match find_sub(s, needle) {
+    Some(start) => {
+      let from = start + needle.length()
+      match find_char(s, from, '"') {
+        Some(end) => Some(s[from:end].to_owned())
+        None => None
+      }
+    }
+    None => None
+  }
+}
+
+///|
+/// 抽取 `"key":123` 中的整数值。
+fn extract_int_field(s : String, key : String) -> Int64? {
+  let needle = "\"" + key + "\":"
+  match find_sub(s, needle) {
+    Some(start) => {
+      let mut from = start + needle.length()
+      let mut v : Int64 = 0L
+      let mut neg = false
+      if from < s.length() && s[from].to_int() == 0x2D {
+        neg = true
+        from = from + 1
+      }
+      let mut any = false
+      while from < s.length() {
+        let c = s[from].to_int()
+        if c < 0x30 || c > 0x39 {
+          break
+        }
+        v = v * 10L + Int64::from_int(c - 0x30)
+        from = from + 1
+        any = true
+      }
+      if any {
+        Some(if neg { -v } else { v })
+      } else {
+        None
+      }
+    }
+    None => None
+  }
+}
+
+///|
+/// 子串查找，返回起始下标。
+fn find_sub(s : String, needle : String) -> Int? {
+  if needle.length() == 0 {
+    return Some(0)
+  }
+  let mut i = 0
+  let limit = s.length() - needle.length()
+  while i <= limit {
+    let mut k = 0
+    let mut ok = true
+    while k < needle.length() {
+      if s[i + k] != needle[k] {
+        ok = false
+        break
+      }
+      k = k + 1
+    }
+    if ok {
+      return Some(i)
+    }
+    i = i + 1
+  }
+  None
+}
+
+///|
+/// 从 `from` 起查找字符，返回下标。
+fn find_char(s : String, from : Int, ch : Char) -> Int? {
+  let want = ch.to_int().to_uint16()
+  let mut i = from
+  while i < s.length() {
+    if s[i] == want {
+      return Some(i)
+    }
+    i = i + 1
+  }
+  None
+}

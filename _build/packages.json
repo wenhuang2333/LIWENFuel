@@ -1,4 +1,4 @@
 {
-  "backend": "wasm",
+  "backend": "native",
   "opt_level": "debug"
 }

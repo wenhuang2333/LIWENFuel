@@ -2,6 +2,7 @@ import {
   "zhanshishan/liwenfuel/src/wasm",
   "zhanshishan/liwenfuel/src/cost",
   "zhanshishan/liwenfuel/src/plan",
+  "zhanshishan/liwenfuel/src/cert",
 }
 
 import {

@@ -1,4 +1,5 @@
 import {
   "zhanshishan/liwenfuel/src/wasm",
   "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/cert",
 }

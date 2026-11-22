@@ -9,5 +9,5 @@ if grep -qE 'src/(plan|instrument)' "$pkg"; then
   grep -nE 'src/(plan|instrument)' "$pkg"
   exit 1
 fi
-echo "OK: src/verify depends only on wasm and cost"
+echo "OK: src/verify does not depend on plan or instrument"
 grep -E 'src/' "$pkg" || true

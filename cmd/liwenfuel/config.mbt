@@ -35,6 +35,10 @@ pub fn build_config(opts : Opts) -> @instrument.Config raise UsageError {
     Some(v) => v
     None => @instrument.DEFAULT_START_FUEL
   }
+  let cert_on = match opts.cert {
+    Some(c) => c != "off"
+    None => true
+  }
   {
     policy,
     emit,
@@ -42,6 +46,7 @@ pub fn build_config(opts : Opts) -> @instrument.Config raise UsageError {
     prefix: opts.prefix.unwrap_or("__lf_"),
     dynamic,
     keep_debug: opts.keep_debug,
+    cert: cert_on,
   }
 }
 

@@ -2,6 +2,7 @@ import {
   "zhanshishan/liwenfuel/src/wasm",
   "zhanshishan/liwenfuel/src/instrument",
   "zhanshishan/liwenfuel/src/verify",
+  "zhanshishan/liwenfuel/src/cert",
   "zhanshishan/liwenfuel/src/engine",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
