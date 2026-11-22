@@ -11494,7 +11494,21 @@
         }
       },
       "wbtest-files": {},
-      "test-files": {},
+      "test-files": {
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/cost/cost_test.mbt": {
+          "backend": [
+            "Wasm",
+            "WasmGC",
+            "Js",
+            "Native",
+            "LLVM"
+          ],
+          "optlevel": [
+            "Release",
+            "Debug"
+          ]
+        }
+      },
       "mbt-md-files": {},
       "deps": [
         {
@@ -11569,6 +11583,7 @@
         "check",
         "-error-format",
         "json",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/cost/cost_test.mbt",
         "-doctest-only",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/cost/model.mbt",
         "-doctest-only",
@@ -11594,6 +11609,148 @@
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/wasm/wasm.mi:wasm",
         "-pkg-sources",
         "zhanshishan/liwenfuel/src/cost_blackbox_test:/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/cost",
+        "-target",
+        "wasm",
+        "-blackbox-test",
+        "-workspace-path",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code",
+        "-all-pkgs",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/all_pkgs.json"
+      ],
+      "supported-targets": [
+        "Wasm",
+        "WasmGC",
+        "Js",
+        "Native",
+        "LLVM"
+      ]
+    },
+    {
+      "is-main": false,
+      "is-third-party": false,
+      "root-path": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan",
+      "root": "zhanshishan/liwenfuel",
+      "rel": "src/plan",
+      "files": {
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan/segment.mbt": {
+          "backend": [
+            "Wasm",
+            "WasmGC",
+            "Js",
+            "Native",
+            "LLVM"
+          ],
+          "optlevel": [
+            "Release",
+            "Debug"
+          ]
+        },
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan/tree.mbt": {
+          "backend": [
+            "Wasm",
+            "WasmGC",
+            "Js",
+            "Native",
+            "LLVM"
+          ],
+          "optlevel": [
+            "Release",
+            "Debug"
+          ]
+        }
+      },
+      "wbtest-files": {},
+      "test-files": {},
+      "mbt-md-files": {},
+      "deps": [
+        {
+          "path": "moonbitlang/core/prelude",
+          "alias": "prelude",
+          "fspath": "/Users/zhanshishan/.moon/lib/core/prelude"
+        },
+        {
+          "path": "zhanshishan/liwenfuel/src/cost",
+          "alias": "cost",
+          "fspath": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/cost"
+        },
+        {
+          "path": "zhanshishan/liwenfuel/src/wasm",
+          "alias": "wasm",
+          "fspath": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/wasm"
+        }
+      ],
+      "wbtest-deps": [
+        {
+          "path": "moonbitlang/core/prelude",
+          "alias": "prelude",
+          "fspath": "/Users/zhanshishan/.moon/lib/core/prelude"
+        }
+      ],
+      "test-deps": [
+        {
+          "path": "moonbitlang/core/prelude",
+          "alias": "prelude",
+          "fspath": "/Users/zhanshishan/.moon/lib/core/prelude"
+        }
+      ],
+      "artifact": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/plan/plan.mi",
+      "check-command": [
+        "check",
+        "-error-format",
+        "json",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan/segment.mbt",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan/tree.mbt",
+        "-o",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/plan/plan.mi",
+        "-pkg",
+        "zhanshishan/liwenfuel/src/plan",
+        "-pkg-type",
+        "library",
+        "-std-path",
+        "/Users/zhanshishan/.moon/lib/core/_build/wasm/release/bundle",
+        "-i",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/cost/cost.mi:cost",
+        "-i",
+        "/Users/zhanshishan/.moon/lib/core/_build/wasm/release/bundle/prelude/prelude.mi:prelude",
+        "-i",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/wasm/wasm.mi:wasm",
+        "-pkg-sources",
+        "zhanshishan/liwenfuel/src/plan:/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan",
+        "-target",
+        "wasm",
+        "-workspace-path",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code",
+        "-all-pkgs",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/all_pkgs.json"
+      ],
+      "wbtest-check-command": null,
+      "test-check-command": [
+        "check",
+        "-error-format",
+        "json",
+        "-doctest-only",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan/segment.mbt",
+        "-doctest-only",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan/tree.mbt",
+        "-include-doctests",
+        "-o",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/plan/plan.blackbox_test.mi",
+        "-pkg",
+        "zhanshishan/liwenfuel/src/plan_blackbox_test",
+        "-pkg-type",
+        "library",
+        "-std-path",
+        "/Users/zhanshishan/.moon/lib/core/_build/wasm/release/bundle",
+        "-i",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/cost/cost.mi:cost",
+        "-i",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/plan/plan.mi:plan",
+        "-i",
+        "/Users/zhanshishan/.moon/lib/core/_build/wasm/release/bundle/prelude/prelude.mi:prelude",
+        "-i",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/wasm/wasm.mi:wasm",
+        "-pkg-sources",
+        "zhanshishan/liwenfuel/src/plan_blackbox_test:/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan",
         "-target",
         "wasm",
         "-blackbox-test",

@@ -1,0 +1,53 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/plan"
+
+import {
+  "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/wasm",
+}
+
+// Values
+pub fn build_tree(Array[@wasm.Instr]) -> Array[Tree] raise @wasm.LfError
+
+// Errors
+
+// Types and methods
+pub(all) struct Built {
+  items : Array[Tree]
+  pos : Int32
+  saw_end : Bool
+}
+
+pub struct FuncPlan {
+  func_index : Int32
+  segments : Array[Segment]
+  max_segment_cost : Int32
+  dynamic_sites : Array[(Int32, Int32)]
+}
+
+pub struct Planner {
+  cost : @cost.CostModel
+  imported_funcs : Int32
+}
+pub fn Planner::new(@cost.CostModel, Int32) -> Self
+pub fn Planner::plan_func(Self, Int32, @wasm.FuncBody) -> FuncPlan
+
+pub struct Segment {
+  start_index : Int32
+  length : Int32
+  cost : Int32
+  offset : Int32
+  is_loop_head : Bool
+  is_entry : Bool
+}
+
+pub(all) enum Tree {
+  Plain(@wasm.Instr)
+  Block(@wasm.Instr, Array[Tree])
+  If(@wasm.Instr, Array[Tree], Array[Tree])
+  End(@wasm.Instr)
+}
+
+// Type aliases
+
+// Traits
