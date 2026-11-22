@@ -5222,7 +5222,7 @@ function _M0FP411zhanshishan9liwenfuel3src6verify6rescan(instrs, cm, imported_fu
           if (!seen_instr_in_seg.val) {
             seg_start.val = i.val;
           }
-          seg_cost.val = seg_cost.val;
+          seg_cost.val = seg_cost.val + _M0FP411zhanshishan9liwenfuel3src6verify8cost__of(cm, imported_funcs, instr) | 0;
           seen_instr_in_seg.val = true;
           if (code === 3) {
             seg_is_loop.val = true;
@@ -5236,6 +5236,13 @@ function _M0FP411zhanshishan9liwenfuel3src6verify6rescan(instrs, cm, imported_fu
         i.val = i.val + 1 | 0;
       } else {
         if (code === 5) {
+          if (!dead.val) {
+            if (!seen_instr_in_seg.val) {
+              seg_start.val = i.val;
+            }
+            seg_cost.val = seg_cost.val + _M0FP411zhanshishan9liwenfuel3src6verify8cost__of(cm, imported_funcs, instr) | 0;
+            seen_instr_in_seg.val = true;
+          }
           _M0FP411zhanshishan9liwenfuel3src6verify10flush__seg(out, seg_start.val, seg_cost.val, seg_is_loop.val, i.val === 0);
           seg_cost.val = 0;
           seg_is_loop.val = false;

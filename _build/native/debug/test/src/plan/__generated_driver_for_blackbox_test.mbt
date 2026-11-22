@@ -494,6 +494,15 @@ let moonbit_test_driver_internal_no_args_tests : MoonBitTestDriverInternalTestMa
     8: (__test_706c616e5f746573742e6d6274_8, ["FR-04 if splits into then and else branches"]),
     9: (__test_706c616e5f746573742e6d6274_9, ["FR-04 function entry segment is marked as entry"]),
   },
+  "bound_test.mbt": {
+    0: (__test_626f756e645f746573742e6d6274_0, ["FR-17 straight-line bound is exact"]),
+    1: (__test_626f756e645f746573742e6d6274_1, ["FR-17 if takes maximum of branches"]),
+    2: (__test_626f756e645f746573742e6d6274_2, ["FR-17 loop gives Unbounded(Loop)"]),
+    3: (__test_626f756e645f746573742e6d6274_3, ["FR-17 call_indirect gives Unbounded(IndirectCall)"]),
+    4: (__test_626f756e645f746573742e6d6274_4, ["FR-17 dynamic instruction gives Unbounded(DataDependent)"]),
+    5: (__test_626f756e645f746573742e6d6274_5, ["FR-17 nested if accumulates maximum"]),
+    6: (__test_626f756e645f746573742e6d6274_6, ["FR-17 return stops path"]),
+  },
 }
 
 

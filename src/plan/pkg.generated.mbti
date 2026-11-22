@@ -7,15 +7,32 @@ import {
 }
 
 // Values
+pub fn bound_module(@wasm.Module, @cost.CostModel, String?) -> BoundReport
+
 pub fn build_tree(Array[@wasm.Instr]) -> Array[Tree] raise @wasm.LfError
 
 // Errors
 
 // Types and methods
+pub(all) enum Bound {
+  Bounded(Int64)
+  Unbounded(UnboundReason)
+}
+
+pub(all) struct BoundReport {
+  funcs : Array[FuncBound]
+  exports : Array[(String, Bound)]
+}
+
 pub(all) struct Built {
   items : Array[Tree]
   pos : Int32
   saw_end : Bool
+}
+
+pub(all) struct FuncBound {
+  func_index : Int32
+  bound : Bound
 }
 
 pub struct FuncPlan {
@@ -47,6 +64,15 @@ pub(all) enum Tree {
   If(@wasm.Instr, Array[Tree], Array[Tree])
   End(@wasm.Instr)
 }
+
+pub(all) enum UnboundReason {
+  Loop
+  IndirectCall
+  Recursion
+  DataDependent
+  Undecodable
+}
+pub fn UnboundReason::name(Self) -> String
 
 // Type aliases
 

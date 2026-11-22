@@ -178,6 +178,20 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
   if flat_table > 0 {
     warnings.push("table.grow/fill 按固定权重计费，未随 n 增长（LIM-3）")
   }
+  // FR-13：默认丢弃调试节并告警；保留时告警偏移已失效
+  let mut dropped_debug = 0
+  for c in m.customs {
+    if is_debug_section(c.name) {
+      dropped_debug = dropped_debug + 1
+    }
+  }
+  if dropped_debug > 0 {
+    if cfg.keep_debug {
+      warnings.push("保留了 " + dropped_debug.to_string() + " 个调试节；插桩后其字节偏移已失效")
+    } else {
+      warnings.push("丢弃了 " + dropped_debug.to_string() + " 个 .debug_* 自定义节（--keep-debug 可保留）")
+    }
+  }
   // 4/6. 组装新模块
   let out = append_abi(m, idx, cfg, new_codes)
   let bytes = @wasm.encode_module(out)

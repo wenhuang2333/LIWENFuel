@@ -1,0 +1,6 @@
+import {
+  "zhanshishan/liwenfuel/src/wasm",
+  "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/instrument",
+  "zhanshishan/liwenfuel/src/verify",
+}

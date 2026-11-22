@@ -212,6 +212,7 @@ pub fn scan_function(
 /// 平铺线扫：用显式控制栈维护死区深度，按 LFS-1 §4.4 重新切分。
 ///
 /// 与 plan 的树形递归实现不同（ADR-008）。
+///|
 fn rescan(
   instrs : Array[@wasm.Instr],
   cm : @cost.CostModel,
@@ -229,12 +230,12 @@ fn rescan(
     let instr = instrs[i]
     let code = instr.opcode
     if code == 0x02 || code == 0x03 || code == 0x04 {
-      // block/loop/if 属于当前分段
+      // block/loop/if 属于当前分段；if 的静态成本为 2（LFS-1 §4.5 K2）
       if !dead {
         if !seen_instr_in_seg {
           seg_start = i
         }
-        seg_cost = seg_cost + 0
+        seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
         seen_instr_in_seg = true
         if code == 0x03 {
           seg_is_loop = true
@@ -248,7 +249,14 @@ fn rescan(
       dead = false
       i = i + 1
     } else if code == 0x05 {
-      // else：属于当前分段且是最后一条
+      // else：属于当前分段且是最后一条（LFS-1 §4.4.1 R2）
+      if !dead {
+        if !seen_instr_in_seg {
+          seg_start = i
+        }
+        seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
+        seen_instr_in_seg = true
+      }
       flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0)
       seg_cost = 0
       seg_is_loop = false

@@ -737,6 +737,11 @@
     },
     {
       "root": "zhanshishan/liwenfuel",
+      "rel": "src/liwenfuel",
+      "artifact": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/test/src/liwenfuel/liwenfuel.mi"
+    },
+    {
+      "root": "zhanshishan/liwenfuel",
       "rel": "src/plan",
       "artifact": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/test/src/plan/plan.mi"
     },

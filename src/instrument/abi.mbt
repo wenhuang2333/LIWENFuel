@@ -73,6 +73,18 @@ pub fn append_abi(
   exports.push({ name: cfg.prefix + "fuel_get", kind: 0x00, index: idx.fuel_get })
   exports.push({ name: cfg.prefix + "fuel_set", kind: 0x00, index: idx.fuel_set })
   exports.push({ name: cfg.prefix + "status", kind: 0x00, index: idx.status_fget })
+  // 自定义节：默认丢弃 `.debug_*`（LFS-1 §4.10、FR-13），其余原样保留。
+  // 函数索引未变，`.name` 等节仍然有效（LFS-1 §4.10）。
+  let customs : Array[@wasm.Custom] = []
+  for c in m.customs {
+    if is_debug_section(c.name) {
+      if cfg.keep_debug {
+        customs.push(c)
+      }
+    } else {
+      customs.push(c)
+    }
+  }
   {
     types,
     imports: m.imports,
@@ -82,8 +94,14 @@ pub fn append_abi(
     start: m.start,
     codes,
     passthrough: m.passthrough,
-    customs: m.customs,
+    customs,
   }
+}
+
+///|
+/// 自定义节是否为调试节（`.debug_` 前缀）。
+fn is_debug_section(name : String) -> Bool {
+  name.has_prefix(".debug_")
 }
 
 ///|

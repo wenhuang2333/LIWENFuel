@@ -1,0 +1,138 @@
+///|
+/// 用函数体字节构造模块（`() -> ()`，无导出）。
+fn module_of(body : Bytes) -> Bytes {
+  let res : Array[Byte] = []
+  for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() {
+    res.push(b)
+  }
+  for b in b"\x01\x04\x01\x60\x00\x00".to_array() {
+    res.push(b)
+  }
+  for b in b"\x03\x02\x01\x00".to_array() {
+    res.push(b)
+  }
+  let fb : Array[Byte] = [b'\x00']
+  for b in body.to_array() {
+    fb.push(b)
+  }
+  let payload : Array[Byte] = [b'\x01']
+  for b in @wasm.encode_uleb32(fb.length().reinterpret_as_uint()).to_array() {
+    payload.push(b)
+  }
+  for b in fb {
+    payload.push(b)
+  }
+  res.push(b'\x0a')
+  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+    res.push(b)
+  }
+  for b in payload {
+    res.push(b)
+  }
+  Bytes::from_array(res)
+}
+
+///|
+/// 分析第 0 个函数的上界。
+fn bound_of(body : Bytes) -> @plan.Bound raise {
+  let m = @wasm.decode_module(module_of(body))
+  let r = @plan.bound_module(m, @cost.default_cost_model(), None)
+  r.funcs[0].bound
+}
+
+///|
+test "FR-17 straight-line bound is exact" {
+  // i32.const 1 ; i32.const 2 ; i32.add ; end → 1+1+1 = 3
+  assert_true(bound_is(bound_of(b"\x41\x01\x41\x02\x6a\x0b"), 3L))
+}
+
+///|
+test "FR-17 if takes maximum of branches" {
+  // const(1) ; if(2) ; then const(1) ; else const(1)+const(1) ; end ; end
+  // 1 + 2 + max(1, 2) = 4
+  assert_true(bound_is(bound_of(b"\x41\x01\x04\x40\x41\x02\x05\x41\x03\x41\x04\x0b\x0b"), 5L))
+}
+
+///|
+test "FR-17 loop gives Unbounded(Loop)" {
+  let b = bound_of(b"\x03\x40\x41\x01\x0c\x00\x0b\x0b")
+  match b {
+    @plan.Bound::Unbounded(@plan.UnboundReason::Loop) => ()
+    _ => abort("expected Loop")
+  }
+}
+
+///|
+test "FR-17 call_indirect gives Unbounded(IndirectCall)" {
+  // i32.const 0 ; call_indirect (type 0) (table 0) ; end
+  let b = bound_of(b"\x41\x00\x11\x00\x00\x0b")
+  match b {
+    @plan.Bound::Unbounded(@plan.UnboundReason::IndirectCall) => ()
+    _ => abort("expected IndirectCall")
+  }
+}
+
+///|
+test "FR-17 dynamic instruction gives Unbounded(DataDependent)" {
+  // 需要内存节；这里用 memory.grow，模块先补内存节
+  let res : Array[Byte] = []
+  for x in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() {
+    res.push(x)
+  }
+  for x in b"\x01\x04\x01\x60\x00\x00".to_array() {
+    res.push(x)
+  }
+  for x in b"\x03\x02\x01\x00".to_array() {
+    res.push(x)
+  }
+  for x in b"\x05\x03\x01\x00\x01".to_array() {
+    res.push(x)
+  }
+  let fb : Array[Byte] = [b'\x00']
+  for x in b"\x41\x01\x40\x00\x1a\x0b".to_array() {
+    fb.push(x)
+  }
+  let payload : Array[Byte] = [b'\x01']
+  for x in @wasm.encode_uleb32(fb.length().reinterpret_as_uint()).to_array() {
+    payload.push(x)
+  }
+  for x in fb {
+    payload.push(x)
+  }
+  res.push(b'\x0a')
+  for x in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+    res.push(x)
+  }
+  for x in payload {
+    res.push(x)
+  }
+  let m = @wasm.decode_module(Bytes::from_array(res))
+  let r = @plan.bound_module(m, @cost.default_cost_model(), None)
+  match r.funcs[0].bound {
+    @plan.Bound::Unbounded(@plan.UnboundReason::DataDependent) => ()
+    _ => abort("expected DataDependent")
+  }
+}
+
+///|
+test "FR-17 nested if accumulates maximum" {
+  // const(1) ; if(2) ; const(1) ; if(2) ; const(1) ; else const(1) ; end ; else const(1) ; end ; end
+  // 1 + 2 + (1 + 2 + 1) = 7
+  assert_true(bound_is(bound_of(b"\x41\x01\x04\x40\x41\x01\x04\x40\x41\x01\x05\x41\x01\x0b\x05\x41\x01\x0b\x0b"), 7L))
+}
+
+///|
+test "FR-17 return stops path" {
+  // const(1) ; return ; const(1) ; end → 1 + 2 = 3
+  assert_true(bound_is(bound_of(b"\x41\x01\x0f\x41\x01\x0b"), 3L))
+}
+
+
+///|
+/// 上界是否等于给定值。
+fn bound_is(b : @plan.Bound, want : Int64) -> Bool {
+  match b {
+    @plan.Bound::Bounded(v) => v == want
+    _ => false
+  }
+}

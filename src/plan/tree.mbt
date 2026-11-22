@@ -52,7 +52,12 @@ fn build_seq(
   let mut pos = start_pos
   while pos < instrs.length() {
     let instr = instrs[pos]
-    if instr.opcode == 0x0B {
+    if stop_at_end && instr.opcode == 0x05 {
+      // else：属于 then 分支的最后一条（LFS-1 §4.4.1 R2 的终结指令），
+      // 放进序列后返回，由上层 if 消费。
+      out.push(Tree::Plain(instr))
+      return { items: out, pos: pos + 1, saw_end: false }
+    } else if instr.opcode == 0x0B {
       // end
       if stop_at_end {
         return { items: out, pos: pos + 1, saw_end: true }
@@ -69,19 +74,40 @@ fn build_seq(
     } else if instr.opcode == 0x04 {
       // if
       pos = pos + 1
-      let then_body = build_seq(instrs, pos, depth + 1, true)
-      pos = then_body.pos
+      let then_built = build_seq(instrs, pos, depth + 1, true)
+      pos = then_built.pos
+      let then_items = then_built.items
       let else_body : Array[Tree] = []
-      if pos < instrs.length() && instrs[pos].opcode == 0x05 {
-        // else
-        pos = pos + 1
+      // then 序列的末项是 else 时，说明存在 else 分支
+      let mut has_else = false
+      if then_items.length() > 0 {
+        match then_items[then_items.length() - 1] {
+          Tree::Plain(e) => {
+            if e.opcode == 0x05 {
+              has_else = true
+            }
+          }
+          _ => ()
+        }
+      }
+      let then_final : Array[Tree] = []
+      if has_else {
+        // else 是 then 分支的最后一条（LFS-1 §4.4.1 R2），保留在 then 序列里，
+        // 这样平铺扫描与树形递归对它得出相同的分段。
+        for x in then_items {
+          then_final.push(x)
+        }
         let eb = build_seq(instrs, pos, depth + 1, true)
         pos = eb.pos
         for x in eb.items {
           else_body.push(x)
         }
+      } else {
+        for x in then_items {
+          then_final.push(x)
+        }
       }
-      out.push(Tree::If(instr, then_body.items, else_body))
+      out.push(Tree::If(instr, then_final, else_body))
     } else {
       out.push(Tree::Plain(instr))
       pos = pos + 1
