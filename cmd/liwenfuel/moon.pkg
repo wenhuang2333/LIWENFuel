@@ -21,6 +21,7 @@ options(
     "commands.mbt": [ "native" ],
     "config.mbt": [ "native" ],
     "run.mbt": [ "native" ],
+    "conform.mbt": [ "native" ],
   },
 )
 

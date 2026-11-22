@@ -288,6 +288,26 @@ fn cmd_bound(argv : Array[String]) -> Int {
     }
   }
   let report = @plan.bound_module(m, @cost.default_cost_model(), opts.export_name)
+  // 若给了 --report，写 `liwenfuel.contract`（LFS-1 §4.9）：宿主据此做准入控制。
+  match opts.report {
+    Some(rp) => {
+      let lines = StringBuilder()
+      for (name, b) in report.exports {
+        match b {
+          @plan.Bound::Bounded(v) => {
+            lines.write_string("{ \"export\": \"" + name + "\", \"bound\": " + v.to_string() + ", \"kind\": \"Bounded\" }\n")
+          }
+          @plan.Bound::Unbounded(r) => {
+            lines.write_string("{ \"export\": \"" + name + "\", \"bound\": 0, \"kind\": \"Unbounded\", \"reason\": \"" + r.name() + "\" }\n")
+          }
+        }
+      }
+      @fs.write_string_to_file(rp, lines.to_string()) catch {
+        _ => ()
+      }
+    }
+    None => ()
+  }
   for (name, b) in report.exports {
     match b {
       @plan.Bound::Bounded(v) => {

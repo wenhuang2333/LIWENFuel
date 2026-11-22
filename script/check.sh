@@ -47,7 +47,16 @@ else
   exit 1
 fi
 
-echo "== 6. evidence =="
+echo "== 6. conformance vectors (FR-20) =="
+if [ -n "${LIWENFUEL_WASM5:-}" ]; then
+  LIWENFUEL_BIN="$PWD/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe" \
+    sh tests/conform/gen.sh >/dev/null
+  _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe conform --vectors tests/conform
+else
+  echo "   skipped: LIWENFUEL_WASM5 未设置"
+fi
+
+echo "== 7. evidence =="
 mkdir -p docs/evidence
 {
   echo "# check.sh 证据摘要"

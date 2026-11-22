@@ -1,0 +1,1 @@
+{ "module": "add.metered.wasm", "invoke": "run", "expect_status": 0 }

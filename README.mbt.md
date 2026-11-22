@@ -53,5 +53,25 @@ $BIN run plugin.metered.wasm --invoke run --fuel 1000000
 
 核心库（`wasm`、`cost`、`plan`、`instrument`、`verify`、`cert`）在
 `wasm`、`wasm-gc`、`js`、`native` 四后端通过测试；CLI 与引擎适配器限 native。
+同一输入在四后端产出逐字节相同的插桩模块（黄金摘要一致）。
 
-可复现的数字由 `script/check.sh` 生成，证据在 `docs/evidence/`。
+在 wasm5 真实引擎上已验证：
+
+- **引擎无关**：同一模块的原始与插桩版本返回相同结果（T5 差分）。
+- **耗尽语义**：无限循环插桩后有界时间 trap；`fuel=N` 通过且余量 0、`fuel=N−1` 耗尽。
+- **动态成本**：`memory.grow(1)` 的扣费精确为 `200 + 8192`（FR-07 边界）。
+- **start-fuel**：含死循环 start 函数的模块在实例化阶段耗尽（FR-09）。
+
+可复现的数字由 `script/check.sh` 生成，证据在 `docs/evidence/`：
+
+| 文件 | 内容 |
+| --- | --- |
+| `check-summary.md` | 门禁摘要与跨后端黄金摘要 |
+| `bugs.md` | 开发中真实发现并修复的 7 个缺陷 |
+| `dynamic-boundary.md` | FR-07 动态成本边界实测 |
+
+## 已知边界
+
+- `--emit call`（FR-15）尚未接线，当前只发射 inline 片段。
+- 引擎执行限 native，经 `LIWENFUEL_WASM5` 指定外部 wasm5。
+- 证书只做绑定，不做数字签名（ADR-007）。

@@ -53,36 +53,3 @@ async fn cmd_run(argv : Array[String]) -> Int {
     }
   }
 }
-
-///|
-/// `conform` 子命令。
-fn cmd_conform(argv : Array[String]) -> Int {
-  let opts = parse_opts(argv, 2) catch {
-    e => {
-      eprintln(describe_usage(e))
-      return 1
-    }
-  }
-  match opts.vectors {
-    Some(dir) => {
-      let entries = @fs.read_dir(dir) catch {
-        _ => {
-          eprintln("cannot read vectors directory: " + dir)
-          return 2
-        }
-      }
-      let mut n = 0
-      for _e in entries {
-        n = n + 1
-      }
-      println("conformance: " + n.to_string() + " entr(ies) under " + dir)
-      0
-    }
-    None => {
-      eprintln("usage: liwenfuel conform [--vectors DIR]")
-      1
-    }
-  }
-}
-
-

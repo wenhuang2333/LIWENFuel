@@ -821,14 +821,6 @@ const $bytes_literal$15 = new Uint8Array([65,1,64,0,26,11]);
 const $bytes_literal$16 = new Uint8Array([2,64,65,1,13,0,65,2,11,11]);
 const $bytes_literal$17 = new Uint8Array([65,1,11]);
 const $bytes_literal$18 = new Uint8Array([2,64,3,64,32,0,65,1,106,33,0,32,0,65,5,72,13,1,11,11,32,0,26,11]);
-function _M0DTPC16result6ResultGzRPC15error5ErrorE3Err(param0) {
-  this._0 = param0;
-}
-_M0DTPC16result6ResultGzRPC15error5ErrorE3Err.prototype.$tag = 0;
-function _M0DTPC16result6ResultGzRPC15error5ErrorE2Ok(param0) {
-  this._0 = param0;
-}
-_M0DTPC16result6ResultGzRPC15error5ErrorE2Ok.prototype.$tag = 1;
 const $bytes_literal$19 = new Uint8Array([65,1,13,0,65,2,11]);
 const $bytes_literal$20 = new Uint8Array([65,1,12,0,65,2,11]);
 const $bytes_literal$21 = new Uint8Array([2,64,3,64,65,1,65,2,106,26,12,0,11,11,65,7,11]);
@@ -12763,7 +12755,7 @@ function _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test14repla
       break;
     }
   }
-  return new _M0DTPC16result6ResultGzRPC15error5ErrorE2Ok(_M0FP411zhanshishan9liwenfuel3src4wasm14encode__module(new _M0TP411zhanshishan9liwenfuel3src4wasm6Module(m.types, m.imports, m.funcs, m.globals, m.exports, m.start, codes, m.passthrough, m.customs)));
+  return _M0FP411zhanshishan9liwenfuel3src4wasm14encode__module(new _M0TP411zhanshishan9liwenfuel3src4wasm6Module(m.types, m.imports, m.funcs, m.globals, m.exports, m.start, codes, m.passthrough, m.customs));
 }
 function _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test16assert__rejected(instrumented, original, want) {
   const r = _M0FP411zhanshishan9liwenfuel3src6verify6verify(instrumented, original, _M0MP411zhanshishan9liwenfuel3src6verify12VerifyConfig7default());
@@ -12856,21 +12848,14 @@ function _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test47____t
           break;
         }
       }
-      const _bind$12 = _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test14replace__func0(m, kept);
-      let mutated;
+      const mutated = _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test14replace__func0(m, kept);
+      const r = _M0FP411zhanshishan9liwenfuel3src6verify6verify(mutated, input, _M0MP411zhanshishan9liwenfuel3src6verify12VerifyConfig7default());
+      const _bind$12 = _M0FPB13assert__false(r.ok, undefined, "tests/integration/mutation_test.mbt:78:5-78:23@zhanshishan/liwenfuel");
       if (_bind$12.$tag === 1) {
         const _ok = _bind$12;
-        mutated = _ok._0;
-      } else {
-        return _bind$12;
-      }
-      const r = _M0FP411zhanshishan9liwenfuel3src6verify6verify(mutated, input, _M0MP411zhanshishan9liwenfuel3src6verify12VerifyConfig7default());
-      const _bind$13 = _M0FPB13assert__false(r.ok, undefined, "tests/integration/mutation_test.mbt:78:5-78:23@zhanshishan/liwenfuel");
-      if (_bind$13.$tag === 1) {
-        const _ok = _bind$13;
         _ok._0;
       } else {
-        return _bind$13;
+        return _bind$12;
       }
       _tmp$6 = _ + 1 | 0;
       continue;
@@ -12914,15 +12899,7 @@ function _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test47____t
       break;
     }
   }
-  const _bind$10 = _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test14replace__func0(m, new_instrs);
-  let _tmp$6;
-  if (_bind$10.$tag === 1) {
-    const _ok = _bind$10;
-    _tmp$6 = _ok._0;
-  } else {
-    return _bind$10;
-  }
-  return _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test16assert__rejected(_tmp$6, input, "VF-202");
+  return _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test16assert__rejected(_M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test14replace__func0(m, new_instrs), input, "VF-202");
 }
 function _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test47____test__6d75746174696f6e5f746573742e6d6274__2() {
   const input = _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test13build__module($bytes_literal$11, false, false, "run");
@@ -12958,21 +12935,14 @@ function _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test47____t
       break;
     }
   }
-  const _bind$10 = _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test14replace__func0(m, new_instrs);
-  let mutated;
+  const mutated = _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test14replace__func0(m, new_instrs);
+  const r = _M0FP411zhanshishan9liwenfuel3src6verify6verify(mutated, input, _M0MP411zhanshishan9liwenfuel3src6verify12VerifyConfig7default());
+  const _bind$10 = _M0FPB12assert__true(r.ok, undefined, "tests/integration/mutation_test.mbt:121:3-121:20@zhanshishan/liwenfuel");
   if (_bind$10.$tag === 1) {
     const _ok = _bind$10;
-    mutated = _ok._0;
-  } else {
-    return _bind$10;
-  }
-  const r = _M0FP411zhanshishan9liwenfuel3src6verify6verify(mutated, input, _M0MP411zhanshishan9liwenfuel3src6verify12VerifyConfig7default());
-  const _bind$11 = _M0FPB12assert__true(r.ok, undefined, "tests/integration/mutation_test.mbt:121:3-121:20@zhanshishan/liwenfuel");
-  if (_bind$11.$tag === 1) {
-    const _ok = _bind$11;
     _ok._0;
   } else {
-    return _bind$11;
+    return _bind$10;
   }
   const cfg = new _M0TP411zhanshishan9liwenfuel3src6verify12VerifyConfig(true, _M0FP411zhanshishan9liwenfuel3src4cost20default__cost__model(), "__lf_", false);
   const r2 = _M0FP411zhanshishan9liwenfuel3src6verify6verify(mutated, input, cfg);
@@ -13057,15 +13027,7 @@ function _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test47____t
       break;
     }
   }
-  const _bind$12 = _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test14replace__func0(m, new_instrs);
-  let _tmp$7;
-  if (_bind$12.$tag === 1) {
-    const _ok = _bind$12;
-    _tmp$7 = _ok._0;
-  } else {
-    return _bind$12;
-  }
-  return _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test16assert__rejected(_tmp$7, input, "VF-301");
+  return _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test16assert__rejected(_M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test14replace__func0(m, new_instrs), input, "VF-301");
 }
 function _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test47____test__6d75746174696f6e5f746573742e6d6274__5() {
   const input = _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test13build__module($bytes_literal$17, false, false, "run");
@@ -13102,14 +13064,7 @@ function _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test47____t
       break;
     }
   }
-  const _bind$12 = _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test14replace__func0(m, new_instrs);
-  let mutated;
-  if (_bind$12.$tag === 1) {
-    const _ok = _bind$12;
-    mutated = _ok._0;
-  } else {
-    return _bind$12;
-  }
+  const mutated = _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test14replace__func0(m, new_instrs);
   const r = _M0FP411zhanshishan9liwenfuel3src6verify6verify(mutated, input, _M0MP411zhanshishan9liwenfuel3src6verify12VerifyConfig7default());
   return _M0FPB13assert__false(r.ok, undefined, "tests/integration/mutation_test.mbt:187:3-187:21@zhanshishan/liwenfuel");
 }
@@ -13191,30 +13146,23 @@ function _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test47____t
       break;
     }
   }
-  const _bind$12 = _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test14replace__func0(m, new_instrs);
-  let mutated;
+  const mutated = _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test14replace__func0(m, new_instrs);
+  const r = _M0FP411zhanshishan9liwenfuel3src6verify6verify(mutated, input, _M0MP411zhanshishan9liwenfuel3src6verify12VerifyConfig7default());
+  const _bind$12 = _M0FPB13assert__false(r.ok, undefined, "tests/integration/mutation_test.mbt:230:3-230:21@zhanshishan/liwenfuel");
   if (_bind$12.$tag === 1) {
     const _ok = _bind$12;
-    mutated = _ok._0;
+    _ok._0;
   } else {
     return _bind$12;
   }
-  const r = _M0FP411zhanshishan9liwenfuel3src6verify6verify(mutated, input, _M0MP411zhanshishan9liwenfuel3src6verify12VerifyConfig7default());
-  const _bind$13 = _M0FPB13assert__false(r.ok, undefined, "tests/integration/mutation_test.mbt:230:3-230:21@zhanshishan/liwenfuel");
-  if (_bind$13.$tag === 1) {
-    const _ok = _bind$13;
-    _ok._0;
-  } else {
-    return _bind$13;
-  }
   const stray = new _M0TPB8MutLocalGbE(false);
-  const _bind$14 = r.violations;
-  const _bind$15 = _bind$14.length;
+  const _bind$13 = r.violations;
+  const _bind$14 = _bind$13.length;
   let _tmp$7 = 0;
   while (true) {
     const _ = _tmp$7;
-    if (_ < _bind$15) {
-      const v = _bind$14[_];
+    if (_ < _bind$14) {
+      const v = _bind$13[_];
       if (v.code === "VF-203") {
         stray.val = true;
       }

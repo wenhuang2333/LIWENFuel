@@ -12140,6 +12140,15 @@
             "Debug"
           ]
         },
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/cmd/liwenfuel/conform.mbt": {
+          "backend": [
+            "Native"
+          ],
+          "optlevel": [
+            "Release",
+            "Debug"
+          ]
+        },
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/cmd/liwenfuel/main.mbt": {
           "backend": [
             "Native"
@@ -12260,6 +12269,7 @@
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/cmd/liwenfuel/args.mbt",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/cmd/liwenfuel/commands.mbt",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/cmd/liwenfuel/config.mbt",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/cmd/liwenfuel/conform.mbt",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/cmd/liwenfuel/main.mbt",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/cmd/liwenfuel/parse.mbt",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/cmd/liwenfuel/run.mbt",
@@ -12319,6 +12329,8 @@
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/cmd/liwenfuel/commands.mbt",
         "-doctest-only",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/cmd/liwenfuel/config.mbt",
+        "-doctest-only",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/cmd/liwenfuel/conform.mbt",
         "-doctest-only",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/cmd/liwenfuel/main.mbt",
         "-doctest-only",
