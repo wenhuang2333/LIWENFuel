@@ -1,0 +1,8 @@
+import {
+  "zhanshishan/liwenfuel/src/wasm",
+  "zhanshishan/liwenfuel/src/instrument",
+  "zhanshishan/liwenfuel/src/verify",
+  "moonbitlang/core/encoding/utf8",
+} for "test"
+
+pkgtype(kind: "library")

@@ -38,6 +38,8 @@ pub fn classify_prefix(Byte) -> String?
 
 pub fn decode_module(Bytes) -> Module raise LfError
 
+pub fn empty_sha256() -> String
+
 pub fn encode_func_body(FuncBody) -> Bytes
 
 pub fn encode_instr(Instr) -> Bytes

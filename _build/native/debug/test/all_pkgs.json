@@ -742,8 +742,18 @@
     },
     {
       "root": "zhanshishan/liwenfuel",
+      "rel": "src/verify",
+      "artifact": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/test/src/verify/verify.mi"
+    },
+    {
+      "root": "zhanshishan/liwenfuel",
       "rel": "src/wasm",
       "artifact": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/test/src/wasm/wasm.mi"
+    },
+    {
+      "root": "zhanshishan/liwenfuel",
+      "rel": "tests/integration",
+      "artifact": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/test/tests/integration/integration.mi"
     }
   ]
 }

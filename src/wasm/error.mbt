@@ -94,3 +94,10 @@ pub fn hex_of(v : Int) -> String {
   }
   String::from_array(rev)
 }
+
+
+///|
+/// 空字节串的 SHA-256 摘要（占位用；真正的擦除摘要由 cmd 侧计算）。
+pub fn empty_sha256() -> String {
+  ""
+}
