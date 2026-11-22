@@ -88,6 +88,29 @@ priv struct PlanCtx {
 }
 
 ///|
+/// 递归切分一段序列，并把首个分段标记为环头（若 `mark_head`）。
+fn plan_seq_marked(
+  ctx : PlanCtx,
+  items : Array[Tree],
+  base_index : Int,
+  is_entry : Bool,
+  mark_head : Bool,
+) -> Unit {
+  let before = ctx.segments.length()
+  plan_seq(ctx, items, base_index, is_entry)
+  if mark_head && ctx.segments.length() > before {
+    ctx.segments[before] = {
+      start_index: ctx.segments[before].start_index,
+      length: ctx.segments[before].length,
+      cost: ctx.segments[before].cost,
+      offset: ctx.segments[before].offset,
+      is_loop_head: true,
+      is_entry: ctx.segments[before].is_entry,
+    }
+  }
+}
+
+///|
 /// 递归切分一段序列（DOC-06 §6.2 的 `plan_seq`）。
 fn plan_seq(ctx : PlanCtx, items : Array[Tree], base_index : Int, is_entry : Bool) -> Unit {
   let mut seg = SegState::new(base_index, is_entry)
@@ -119,7 +142,9 @@ fn plan_seq(ctx : PlanCtx, items : Array[Tree], base_index : Int, is_entry : Boo
         seg.add(ctx, instr)
         idx = idx + 1
         seg.close(ctx)
-        plan_seq(ctx, body, idx, false)
+        // 循环体起点是环头：lazy 策略必须在此放置检查点（LFS-1 §4.4.2）。
+        let head = instr.opcode == 0x03
+        plan_seq_marked(ctx, body, idx, false, head)
         // +1：本层 block/loop 自己的 `end`
         idx = idx + count_instrs(body) + 1
         seg = SegState::new(idx, false)

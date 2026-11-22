@@ -27,6 +27,8 @@ pub(all) struct Charge {
   pos : Int
   /// 金额
   amount : Int64
+  /// 是否含检查（eager 片段为真，charge-only 为假）
+  has_check : Bool
 }
 
 ///|
@@ -179,7 +181,11 @@ pub fn scan_function(
         if frag.kind == "dyn" {
           dyn_calls.push((erased.length(), frag.target))
         } else {
-          charges.push({ pos: erased.length(), amount: frag.amount })
+          charges.push({
+            pos: erased.length(),
+            amount: frag.amount,
+            has_check: frag.kind == "eager" || frag.kind == "check",
+          })
         }
         i = i + frag.len
       }
@@ -223,7 +229,8 @@ fn rescan(
   let mut seg_cost = 0
   let mut seg_is_loop = false
   let mut seen_instr_in_seg = false
-  // 控制栈：每层记录 (是否 loop, 该层当前是否处于死区)
+  // 下一个分段是否为环头：`loop` 指令之后的第一个分段（LFS-1 §4.4.2）
+  let mut next_is_loop_head = false
   let mut dead = false
   let mut i = 0
   while i < instrs.length() {
@@ -237,9 +244,6 @@ fn rescan(
         }
         seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
         seen_instr_in_seg = true
-        if code == 0x03 {
-          seg_is_loop = true
-        }
       }
       // 关闭当前分段
       flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0)
@@ -247,6 +251,9 @@ fn rescan(
       seg_is_loop = false
       seen_instr_in_seg = false
       dead = false
+      if code == 0x03 {
+        next_is_loop_head = true
+      }
       i = i + 1
     } else if code == 0x05 {
       // else：属于当前分段且是最后一条（LFS-1 §4.4.1 R2）
@@ -275,6 +282,10 @@ fn rescan(
       if !dead {
         if !seen_instr_in_seg {
           seg_start = i
+          if next_is_loop_head {
+            seg_is_loop = true
+            next_is_loop_head = false
+          }
         }
         seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
         seen_instr_in_seg = true
@@ -291,6 +302,10 @@ fn rescan(
       if !dead {
         if !seen_instr_in_seg {
           seg_start = i
+          if next_is_loop_head {
+            seg_is_loop = true
+            next_is_loop_head = false
+          }
         }
         seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
         seen_instr_in_seg = true
@@ -309,9 +324,11 @@ fn flush_seg(
   start : Int,
   cost : Int,
   is_loop : Bool,
-  is_entry : Bool,
+  entry_hint : Bool,
 ) -> Unit {
   if cost > 0 {
+    // 函数入口分段的两条判据：调用方给的提示，或分段起点就是函数体首条指令。
+    let is_entry = entry_hint || start == 0
     out.push({ start, cost, is_loop_head: is_loop, is_entry })
   }
 }

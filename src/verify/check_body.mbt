@@ -30,6 +30,15 @@ pub fn check_v2(
       })
     } else {
       used[found] = true
+      // lazy 策略：环头与含调用函数入口必须有检查（LFS-1 §4.4.2 VF-204）。
+      if cfg.check_lazy && (seg.is_loop_head || seg.is_entry) && !scan.charges[found].has_check {
+        violations.push({
+          code: "VF-204",
+          func: func_index,
+          offset: seg.start,
+          message: "missing check at loop head or function entry",
+        })
+      }
       let amount = scan.charges[found].amount
       if cfg.exact {
         if amount != seg.cost.to_int64() {

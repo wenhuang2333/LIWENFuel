@@ -170,7 +170,7 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
       raise @wasm.LfError::Unsupported("dynamic-cost instruction with --dynamic reject", 0)
     }
     // 5. 重写函数体
-    let rewritten = rewrite_func(body, fp, idx)
+    let rewritten = rewrite_func(body, fp, idx, cfg)
     new_codes.push({ locals: rewritten.locals, instrs: rewritten.instrs })
     total_charge = total_charge + fp.segments.length()
     if fp.max_segment_cost > max_seg {
@@ -256,12 +256,29 @@ fn rewrite_func(
   body : @wasm.FuncBody,
   fp : @plan.FuncPlan,
   idx : Indices,
+  cfg : Config,
 ) -> @wasm.FuncBody {
   // 建立「指令下标 -> 片段」映射，键为分段起点下标
   let charge_at : Array[Array[@wasm.Instr]] = Array::make(body.instrs.length(), [])
+  let is_lazy = match cfg.policy {
+    Policy::Lazy => true
+    Policy::Eager => false
+  }
   for seg in fp.segments {
     if seg.start_index < body.instrs.length() {
-      charge_at[seg.start_index] = eager_fragment(idx, seg.cost, body.instrs[seg.start_index].offset)
+      let off = body.instrs[seg.start_index].offset
+      if is_lazy {
+        // S-LAZY：计量点只扣费；检查点仅在环头与含调用函数入口。
+        let need_check = seg.is_loop_head || seg.is_entry || body_has_call(body)
+        if need_check {
+          // 扣费 + 检查 = 完整 S-EAGER 形态
+          charge_at[seg.start_index] = eager_fragment(idx, seg.cost, off)
+        } else {
+          charge_at[seg.start_index] = charge_only_fragment(idx, seg.cost, off)
+        }
+      } else {
+        charge_at[seg.start_index] = eager_fragment(idx, seg.cost, off)
+      }
     }
   }
   // 建立「指令下标 -> 动态辅助调用」映射
@@ -383,4 +400,16 @@ fn encode_erased_view(orig : @wasm.Module, instrumented : @wasm.Module) -> Bytes
     passthrough: instrumented.passthrough,
     customs,
   })
+}
+
+
+///|
+/// 函数体是否含 `call` 指令（lazy 策略的入口检查条件，LFS-1 §4.4.2）。
+fn body_has_call(body : @wasm.FuncBody) -> Bool {
+  for instr in body.instrs {
+    if instr.opcode == 0x10 || instr.opcode == 0x12 {
+      return true
+    }
+  }
+  false
 }
