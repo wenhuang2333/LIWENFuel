@@ -1,0 +1,57 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/wasm"
+
+// Values
+pub fn encode_sleb32(Int32) -> Bytes
+
+pub fn encode_sleb64(Int64) -> Bytes
+
+pub fn encode_uleb32(Int32) -> Bytes
+
+pub fn encode_uleb64(UInt64) -> Bytes
+
+pub fn hex_of(Int32) -> String
+
+pub fn read_sleb32(Reader) -> Int32 raise LfError
+
+pub fn read_sleb64(Reader) -> Int64 raise LfError
+
+pub fn read_uleb32(Reader) -> Int32 raise LfError
+
+pub fn read_uleb64(Reader) -> UInt64 raise LfError
+
+// Errors
+pub(all) suberror LfError {
+  Malformed(String, Int32)
+  Unsupported(String, Int32)
+  ExportCollision(String)
+  CostModel(String)
+  LimitExceeded(String)
+  Internal(Int32, String)
+}
+pub fn LfError::code(Self) -> String
+pub fn LfError::describe(Self) -> String
+pub fn LfError::offset(Self) -> Int32
+pub fn LfError::reason(Self) -> String
+
+// Types and methods
+pub struct Reader {
+  data : Bytes
+  mut pos : Int32
+}
+pub fn Reader::at_end(Self) -> Bool
+pub fn Reader::new(Bytes) -> Self
+pub fn Reader::offset(Self) -> Int32
+pub fn Reader::peek_byte(Self) -> Byte?
+pub fn Reader::read_byte(Self) -> Byte raise LfError
+pub fn Reader::read_bytes(Self, Int32) -> Bytes raise LfError
+pub fn Reader::read_i32_le(Self) -> Int32 raise LfError
+pub fn Reader::read_i64_le(Self) -> Int64 raise LfError
+pub fn Reader::read_u32_le(Self) -> UInt32 raise LfError
+pub fn Reader::read_u64_le(Self) -> UInt64 raise LfError
+pub fn Reader::remaining(Self) -> Int32
+pub fn Reader::skip(Self, Int32) -> Unit raise LfError
+
+// Type aliases
+
+// Traits
