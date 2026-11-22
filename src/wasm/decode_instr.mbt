@@ -91,27 +91,30 @@ fn decode_imm(
       Imm::MemArg(align, offset)
     }
     ImmKind::MemIdx => {
+      // memory.size / memory.grow：一个内存索引。保留原值以便逐字节还原。
       let idx = u32_index(read_uleb32(r))
       if idx != 0 {
         raise LfError::Unsupported("multi-memory", r.offset())
       }
-      Imm::None
+      Imm::U32(idx)
     }
     ImmKind::Mem2 => {
+      // memory.copy / memory.fill：两个内存索引。保留原值以便逐字节还原。
       let a = u32_index(read_uleb32(r))
       let b = u32_index(read_uleb32(r))
       if a != 0 || b != 0 {
         raise LfError::Unsupported("multi-memory", r.offset())
       }
-      Imm::None
+      Imm::Idx2(a, b)
     }
     ImmKind::DataIdx => {
+      // memory.init：数据段索引 + 内存索引。两者都保留。
       let data = u32_index(read_uleb32(r))
       let mem = u32_index(read_uleb32(r))
       if mem != 0 {
         raise LfError::Unsupported("multi-memory", r.offset())
       }
-      Imm::Idx(data)
+      Imm::Idx2(data, mem)
     }
     ImmKind::Table2 => {
       let a = u32_index(read_uleb32(r))

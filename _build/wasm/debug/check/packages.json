@@ -11401,6 +11401,8 @@
         "-error-format",
         "json",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/cert/sha256.mbt",
+        "-w",
+        "@a",
         "-o",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/cert/cert.mi",
         "-pkg",
@@ -11429,6 +11431,8 @@
         "-doctest-only",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/cert/sha256.mbt",
         "-include-doctests",
+        "-w",
+        "@a",
         "-o",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/cert/cert.blackbox_test.mi",
         "-pkg",
@@ -11553,6 +11557,8 @@
         "json",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/cost/model.mbt",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/cost/validate.mbt",
+        "-w",
+        "@a",
         "-o",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/cost/cost.mi",
         "-pkg",
@@ -11589,6 +11595,8 @@
         "-doctest-only",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/cost/validate.mbt",
         "-include-doctests",
+        "-w",
+        "@a",
         "-o",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/cost/cost.blackbox_test.mi",
         "-pkg",
@@ -11609,6 +11617,213 @@
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/wasm/wasm.mi:wasm",
         "-pkg-sources",
         "zhanshishan/liwenfuel/src/cost_blackbox_test:/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/cost",
+        "-target",
+        "wasm",
+        "-blackbox-test",
+        "-workspace-path",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code",
+        "-all-pkgs",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/all_pkgs.json"
+      ],
+      "supported-targets": [
+        "Wasm",
+        "WasmGC",
+        "Js",
+        "Native",
+        "LLVM"
+      ]
+    },
+    {
+      "is-main": false,
+      "is-third-party": false,
+      "root-path": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument",
+      "root": "zhanshishan/liwenfuel",
+      "rel": "src/instrument",
+      "files": {
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument/abi.mbt": {
+          "backend": [
+            "Wasm",
+            "WasmGC",
+            "Js",
+            "Native",
+            "LLVM"
+          ],
+          "optlevel": [
+            "Release",
+            "Debug"
+          ]
+        },
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument/fragments.mbt": {
+          "backend": [
+            "Wasm",
+            "WasmGC",
+            "Js",
+            "Native",
+            "LLVM"
+          ],
+          "optlevel": [
+            "Release",
+            "Debug"
+          ]
+        },
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument/rewrite.mbt": {
+          "backend": [
+            "Wasm",
+            "WasmGC",
+            "Js",
+            "Native",
+            "LLVM"
+          ],
+          "optlevel": [
+            "Release",
+            "Debug"
+          ]
+        }
+      },
+      "wbtest-files": {},
+      "test-files": {
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument/erase_test.mbt": {
+          "backend": [
+            "Wasm",
+            "WasmGC",
+            "Js",
+            "Native",
+            "LLVM"
+          ],
+          "optlevel": [
+            "Release",
+            "Debug"
+          ]
+        },
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument/instrument_test.mbt": {
+          "backend": [
+            "Wasm",
+            "WasmGC",
+            "Js",
+            "Native",
+            "LLVM"
+          ],
+          "optlevel": [
+            "Release",
+            "Debug"
+          ]
+        }
+      },
+      "mbt-md-files": {},
+      "deps": [
+        {
+          "path": "moonbitlang/core/prelude",
+          "alias": "prelude",
+          "fspath": "/Users/zhanshishan/.moon/lib/core/prelude"
+        },
+        {
+          "path": "zhanshishan/liwenfuel/src/cost",
+          "alias": "cost",
+          "fspath": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/cost"
+        },
+        {
+          "path": "zhanshishan/liwenfuel/src/plan",
+          "alias": "plan",
+          "fspath": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan"
+        },
+        {
+          "path": "zhanshishan/liwenfuel/src/wasm",
+          "alias": "wasm",
+          "fspath": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/wasm"
+        }
+      ],
+      "wbtest-deps": [
+        {
+          "path": "moonbitlang/core/prelude",
+          "alias": "prelude",
+          "fspath": "/Users/zhanshishan/.moon/lib/core/prelude"
+        }
+      ],
+      "test-deps": [
+        {
+          "path": "moonbitlang/core/encoding/utf8",
+          "alias": "utf8",
+          "fspath": "/Users/zhanshishan/.moon/lib/core/encoding/utf8"
+        },
+        {
+          "path": "moonbitlang/core/prelude",
+          "alias": "prelude",
+          "fspath": "/Users/zhanshishan/.moon/lib/core/prelude"
+        }
+      ],
+      "artifact": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/instrument/instrument.mi",
+      "check-command": [
+        "check",
+        "-error-format",
+        "json",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument/abi.mbt",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument/fragments.mbt",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument/rewrite.mbt",
+        "-w",
+        "@a",
+        "-o",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/instrument/instrument.mi",
+        "-pkg",
+        "zhanshishan/liwenfuel/src/instrument",
+        "-pkg-type",
+        "library",
+        "-std-path",
+        "/Users/zhanshishan/.moon/lib/core/_build/wasm/release/bundle",
+        "-i",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/cost/cost.mi:cost",
+        "-i",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/plan/plan.mi:plan",
+        "-i",
+        "/Users/zhanshishan/.moon/lib/core/_build/wasm/release/bundle/prelude/prelude.mi:prelude",
+        "-i",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/wasm/wasm.mi:wasm",
+        "-pkg-sources",
+        "zhanshishan/liwenfuel/src/instrument:/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument",
+        "-target",
+        "wasm",
+        "-workspace-path",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code",
+        "-all-pkgs",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/all_pkgs.json"
+      ],
+      "wbtest-check-command": null,
+      "test-check-command": [
+        "check",
+        "-error-format",
+        "json",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument/erase_test.mbt",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument/instrument_test.mbt",
+        "-doctest-only",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument/abi.mbt",
+        "-doctest-only",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument/fragments.mbt",
+        "-doctest-only",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument/rewrite.mbt",
+        "-include-doctests",
+        "-w",
+        "@a",
+        "-o",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/instrument/instrument.blackbox_test.mi",
+        "-pkg",
+        "zhanshishan/liwenfuel/src/instrument_blackbox_test",
+        "-pkg-type",
+        "library",
+        "-std-path",
+        "/Users/zhanshishan/.moon/lib/core/_build/wasm/release/bundle",
+        "-i",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/cost/cost.mi:cost",
+        "-i",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/instrument/instrument.mi:instrument",
+        "-i",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/plan/plan.mi:plan",
+        "-i",
+        "/Users/zhanshishan/.moon/lib/core/_build/wasm/release/bundle/prelude/prelude.mi:prelude",
+        "-i",
+        "/Users/zhanshishan/.moon/lib/core/_build/wasm/release/bundle/encoding/utf8/utf8.mi:utf8",
+        "-i",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/wasm/wasm.mi:wasm",
+        "-pkg-sources",
+        "zhanshishan/liwenfuel/src/instrument_blackbox_test:/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/instrument",
         "-target",
         "wasm",
         "-blackbox-test",
@@ -11660,7 +11875,21 @@
         }
       },
       "wbtest-files": {},
-      "test-files": {},
+      "test-files": {
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan/plan_test.mbt": {
+          "backend": [
+            "Wasm",
+            "WasmGC",
+            "Js",
+            "Native",
+            "LLVM"
+          ],
+          "optlevel": [
+            "Release",
+            "Debug"
+          ]
+        }
+      },
       "mbt-md-files": {},
       "deps": [
         {
@@ -11700,6 +11929,8 @@
         "json",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan/segment.mbt",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan/tree.mbt",
+        "-w",
+        "@a",
         "-o",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/plan/plan.mi",
         "-pkg",
@@ -11728,11 +11959,14 @@
         "check",
         "-error-format",
         "json",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan/plan_test.mbt",
         "-doctest-only",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan/segment.mbt",
         "-doctest-only",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/plan/tree.mbt",
         "-include-doctests",
+        "-w",
+        "@a",
         "-o",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/plan/plan.blackbox_test.mi",
         "-pkg",
@@ -12017,6 +12251,8 @@
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/wasm/opindex.mbt",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/wasm/optable.mbt",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/wasm/section.mbt",
+        "-w",
+        "@a",
         "-o",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/wasm/wasm.mi",
         "-pkg",
@@ -12071,6 +12307,8 @@
         "-doctest-only",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/src/wasm/section.mbt",
         "-include-doctests",
+        "-w",
+        "@a",
         "-o",
         "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm/debug/check/src/wasm/wasm.blackbox_test.mi",
         "-pkg",

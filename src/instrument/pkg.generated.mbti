@@ -1,0 +1,94 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/instrument"
+
+import {
+  "zhanshishan/liwenfuel/src/wasm",
+}
+
+// Values
+pub const DEFAULT_START_FUEL : Int64 = 100000000
+
+pub fn append_abi(@wasm.Module, Indices, Config, Array[@wasm.FuncBody]) -> @wasm.Module
+
+pub fn charge_only_fragment(Indices, Int32, Int32) -> Array[@wasm.Instr]
+
+pub fn check_only_fragment(Indices, Int32) -> Array[@wasm.Instr]
+
+pub fn dyn_bulk1_body(Indices) -> Array[@wasm.Instr]
+
+pub fn dyn_bulk8_body(Indices) -> Array[@wasm.Instr]
+
+pub fn dyn_call(@wasm.DynKind, Indices, Int32) -> Array[@wasm.Instr]
+
+pub fn dyn_grow_body(Indices) -> Array[@wasm.Instr]
+
+pub fn eager_fragment(Indices, Int32, Int32) -> Array[@wasm.Instr]
+
+pub fn erase_eager(Array[@wasm.Instr]) -> Array[@wasm.Instr]
+
+pub fn exhaust_body(Indices) -> Array[@wasm.Instr]
+
+pub fn fuel_get_body(Indices) -> Array[@wasm.Instr]
+
+pub fn fuel_set_body(Indices) -> Array[@wasm.Instr]
+
+pub fn instrument(Bytes, Config) -> InstrumentResult raise @wasm.LfError
+
+pub fn status_body(Indices) -> Array[@wasm.Instr]
+
+// Errors
+
+// Types and methods
+pub(all) struct Config {
+  policy : Policy
+  emit : Emit
+  start_fuel : Int64
+  prefix : String
+  dynamic : DynamicMode
+  keep_debug : Bool
+}
+pub fn Config::default() -> Self
+
+pub(all) enum DynamicMode {
+  Helper
+  Reject
+}
+
+pub(all) enum Emit {
+  Inline
+  Call
+}
+
+pub struct Indices {
+  fuel_global : Int32
+  status_global : Int32
+  exhaust_func : Int32
+  dyn_grow : Int32
+  dyn_bulk8 : Int32
+  dyn_bulk1 : Int32
+  fuel_get : Int32
+  fuel_set : Int32
+  status_fget : Int32
+}
+
+pub(all) struct InstrumentResult {
+  bytes : Bytes
+  charge_points : Int32
+  max_segment_cost : Int32
+  dyn_grow : Int32
+  dyn_bulk8 : Int32
+  dyn_bulk1 : Int32
+  flat_table_ops : Int32
+  warnings : Array[String]
+  input_functions : Int32
+  output_bytes : Int32
+}
+
+pub(all) enum Policy {
+  Eager
+  Lazy
+}
+
+// Type aliases
+
+// Traits

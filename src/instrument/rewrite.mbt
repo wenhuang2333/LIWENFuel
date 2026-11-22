@@ -1,0 +1,276 @@
+///|
+/// 插桩配置。
+pub(all) struct Config {
+  /// 检查策略
+  policy : Policy
+  /// 发射模式
+  emit : Emit
+  /// 模块初始燃料（LFS-1 §4.3，默认 100,000,000）
+  start_fuel : Int64
+  /// ABI 名称前缀（默认 `__lf_`）
+  prefix : String
+  /// 动态指令处理：插辅助函数或用固定权重
+  dynamic : DynamicMode
+  /// 是否保留 `.debug_*` 自定义节
+  keep_debug : Bool
+}
+
+///|
+/// 检查策略（LFS-1 §4.4.2）。
+pub(all) enum Policy {
+  /// 每个计量点扣费后立即检查（P0）
+  Eager
+  /// 计量点只扣费，检查点仅在环头与含调用函数入口（P1）
+  Lazy
+}
+
+///|
+/// 发射模式：inline 内联片段；call 走 `F_CHARGE`（P1）。
+pub(all) enum Emit {
+  /// 内联片段
+  Inline
+  /// 调用扣费函数
+  Call
+}
+
+///|
+/// 动态指令处理模式。
+pub(all) enum DynamicMode {
+  /// 插入栈中性辅助函数计费
+  Helper
+  /// 拒绝含动态指令的模块
+  Reject
+}
+
+///|
+/// 默认配置：eager + inline + helper + start-fuel 1e8。
+pub fn Config::default() -> Config {
+  {
+    policy: Policy::Eager,
+    emit: Emit::Inline,
+    start_fuel: 100000000L,
+    prefix: "__lf_",
+    dynamic: DynamicMode::Helper,
+    keep_debug: false,
+  }
+}
+
+///|
+/// LFS-1 §4.3：默认 start-fuel。
+pub const DEFAULT_START_FUEL : Int64 = 100000000L
+
+///|
+/// 插桩结果。
+pub(all) struct InstrumentResult {
+  /// 插桩后的模块字节
+  bytes : Bytes
+  /// 计量点数量
+  charge_points : Int
+  /// 最大分段成本
+  max_segment_cost : Int
+  /// 动态指令站点：grow / bulk8 / bulk1 的数量
+  dyn_grow : Int
+  dyn_bulk8 : Int
+  dyn_bulk1 : Int
+  /// 使用固定权重的表操作数量（LIM-3 告警用）
+  flat_table_ops : Int
+  /// 告警文本
+  warnings : Array[String]
+  /// 原函数数量
+  input_functions : Int
+  /// 输出字节数
+  output_bytes : Int
+}
+
+///|
+/// 按 DOC-06 §6.3 的固定顺序重写模块。
+///
+/// 顺序固定以保证确定性（INV-7）：
+/// 1. 解码并做支持性扫描
+/// 2. 统计导入/定义的函数与全局数量
+/// 3. 分配新索引
+/// 4. 追加类型条目
+/// 5. 逐函数重写
+/// 6. 追加全局、函数、代码体与导出
+/// 7. 按规范节序编码
+pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.LfError {
+  let m = @wasm.decode_module(input)
+  // 检查导出名冲突（LF-E003）
+  let reserved = [
+    cfg.prefix + "fuel_get",
+    cfg.prefix + "fuel_set",
+    cfg.prefix + "status",
+  ]
+  for name in reserved {
+    for e in m.exports {
+      if e.name == name {
+        raise @wasm.LfError::ExportCollision(name)
+      }
+    }
+  }
+  // 2. 统计
+  let n_imp_f = m.imported_func_count()
+  let n_f = m.func_count()
+  let n_imp_g = m.imported_global_count()
+  let n_g = m.global_count()
+  // 3. 分配索引
+  let g_fuel = n_imp_g + n_g
+  let g_status = g_fuel + 1
+  let f_base = n_imp_f + n_f
+  let f_exhaust = f_base
+  let f_fuel_get = f_base + 1
+  let f_fuel_set = f_base + 2
+  let f_status = f_base + 3
+  let f_dyn_grow = f_base + 4
+  let f_dyn_bulk8 = f_base + 5
+  let f_dyn_bulk1 = f_base + 6
+  let idx = Indices::{
+    fuel_global: g_fuel,
+    status_global: g_status,
+    exhaust_func: f_exhaust,
+    dyn_grow: f_dyn_grow,
+    dyn_bulk8: f_dyn_bulk8,
+    dyn_bulk1: f_dyn_bulk1,
+    fuel_get: f_fuel_get,
+    fuel_set: f_fuel_set,
+    status_fget: f_status,
+  }
+  // 规划
+  let cm = @cost.default_cost_model()
+  let planner = @plan.Planner::new(cm, n_imp_f)
+  let mut total_charge = 0
+  let mut max_seg = 0
+  let mut dyn_grow_n = 0
+  let mut dyn_bulk8_n = 0
+  let mut dyn_bulk1_n = 0
+  let mut flat_table = 0
+  let warnings : Array[String] = []
+  let new_codes : Array[@wasm.FuncBody] = []
+  let mut fi = 0
+  while fi < m.codes.length() {
+    let body = m.codes[fi]
+    let fp = planner.plan_func(fi, body)
+    // 动态指令处理
+    for (_, opcode) in fp.dynamic_sites {
+      match opcode {
+        0x40 => dyn_grow_n = dyn_grow_n + 1
+        0xFC0A | 0xFC0B | 0xFC08 => dyn_bulk8_n = dyn_bulk8_n + 1
+        0xFC0C => dyn_bulk1_n = dyn_bulk1_n + 1
+        _ => flat_table = flat_table + 1
+      }
+    }
+    let is_reject = match cfg.dynamic {
+      DynamicMode::Reject => true
+      DynamicMode::Helper => false
+    }
+    if is_reject && fp.dynamic_sites.length() > 0 {
+      raise @wasm.LfError::Unsupported("dynamic-cost instruction with --dynamic reject", 0)
+    }
+    // 5. 重写函数体
+    let rewritten = rewrite_func(body, fp, idx)
+    new_codes.push({ locals: rewritten.locals, instrs: rewritten.instrs })
+    total_charge = total_charge + fp.segments.length()
+    if fp.max_segment_cost > max_seg {
+      max_seg = fp.max_segment_cost
+    }
+    fi = fi + 1
+  }
+  if flat_table > 0 {
+    warnings.push("table.grow/fill 按固定权重计费，未随 n 增长（LIM-3）")
+  }
+  // 4/6. 组装新模块
+  let out = append_abi(m, idx, cfg, new_codes)
+  let bytes = @wasm.encode_module(out)
+  {
+    bytes,
+    charge_points: total_charge,
+    max_segment_cost: max_seg,
+    dyn_grow: dyn_grow_n,
+    dyn_bulk8: dyn_bulk8_n,
+    dyn_bulk1: dyn_bulk1_n,
+    flat_table_ops: flat_table,
+    warnings,
+    input_functions: m.funcs.length(),
+    output_bytes: bytes.length(),
+  }
+}
+
+///|
+/// 重写单个函数体：在每个计量点插入片段，在动态指令前插入辅助调用。
+fn rewrite_func(
+  body : @wasm.FuncBody,
+  fp : @plan.FuncPlan,
+  idx : Indices,
+) -> @wasm.FuncBody {
+  // 建立「指令下标 -> 片段」映射，键为分段起点下标
+  let charge_at : Array[Array[@wasm.Instr]] = Array::make(body.instrs.length(), [])
+  for seg in fp.segments {
+    if seg.start_index < body.instrs.length() {
+      charge_at[seg.start_index] = eager_fragment(idx, seg.cost, body.instrs[seg.start_index].offset)
+    }
+  }
+  // 建立「指令下标 -> 动态辅助调用」映射
+  let dyn_at : Array[Array[@wasm.Instr]] = Array::make(body.instrs.length(), [])
+  for (site, opcode) in fp.dynamic_sites {
+    if site < body.instrs.length() {
+      let info = @wasm.OpIndex::new().get(opcode)
+      match info {
+        Some(i) => {
+          match i.dyn_kind() {
+            Some(kind) => dyn_at[site] = dyn_call(kind, idx, body.instrs[site].offset)
+            None => ()
+          }
+        }
+        None => ()
+      }
+    }
+  }
+  let new_instrs : Array[@wasm.Instr] = []
+  let mut i = 0
+  while i < body.instrs.length() {
+    for f in dyn_at[i] {
+      new_instrs.push(f)
+    }
+    for f in charge_at[i] {
+      new_instrs.push(f)
+    }
+    new_instrs.push(body.instrs[i])
+    i = i + 1
+  }
+  { locals: body.locals, instrs: new_instrs }
+}
+
+
+///|
+/// 擦除 eager 片段：逐位置匹配片段模板，命中则整段略去。
+///
+/// 供测试与验证器参考用法；正式的擦除逻辑在 verify 包独立实现（ADR-008）。
+pub fn erase_eager(instrs : Array[@wasm.Instr]) -> Array[@wasm.Instr] {
+  let out : Array[@wasm.Instr] = []
+  let mut i = 0
+  while i < instrs.length() {
+    // 片段是 10 条指令：global.get/i64.const/i64.sub/global.set/global.get/i64.const/i64.lt_s/if/call/end
+    if i + 9 < instrs.length() && matches_eager(instrs, i) {
+      i = i + 10
+    } else {
+      out.push(instrs[i])
+      i = i + 1
+    }
+  }
+  out
+}
+
+///|
+/// 判断 `instrs[i..i+10]` 是否构成一个 eager 片段。
+fn matches_eager(instrs : Array[@wasm.Instr], i : Int) -> Bool {
+  instrs[i].opcode == 0x23 &&
+  instrs[i + 1].opcode == 0x42 &&
+  instrs[i + 2].opcode == 0x7D &&
+  instrs[i + 3].opcode == 0x24 &&
+  instrs[i + 4].opcode == 0x23 &&
+  instrs[i + 5].opcode == 0x42 &&
+  instrs[i + 6].opcode == 0x53 &&
+  instrs[i + 7].opcode == 0x04 &&
+  instrs[i + 8].opcode == 0x10 &&
+  instrs[i + 9].opcode == 0x0B
+}

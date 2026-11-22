@@ -1,0 +1,9 @@
+import {
+  "zhanshishan/liwenfuel/src/wasm",
+  "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/plan",
+}
+
+import {
+  "moonbitlang/core/encoding/utf8",
+} for "test"
