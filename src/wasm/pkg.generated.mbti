@@ -2,23 +2,81 @@
 package "zhanshishan/liwenfuel/src/wasm"
 
 // Values
+pub const MAX_FUNC_BODY_BYTES : Int32 = 8388608
+
+pub const MAX_MODULE_BYTES : Int32 = 67108864
+
+pub const SEC_CODE : Int32 = 10
+
+pub const SEC_CUSTOM : Int32 = 0
+
+pub const SEC_DATA : Int32 = 11
+
+pub const SEC_DATACOUNT : Int32 = 12
+
+pub const SEC_ELEMENT : Int32 = 9
+
+pub const SEC_EXPORT : Int32 = 7
+
+pub const SEC_FUNCTION : Int32 = 3
+
+pub const SEC_GLOBAL : Int32 = 6
+
+pub const SEC_IMPORT : Int32 = 2
+
+pub const SEC_MEMORY : Int32 = 5
+
+pub const SEC_START : Int32 = 8
+
+pub const SEC_TABLE : Int32 = 4
+
+pub const SEC_TYPE : Int32 = 1
+
+pub fn canonical_section_order() -> Array[Int32]
+
+pub fn classify_prefix(Byte) -> String?
+
+pub fn decode_module(Bytes) -> Module raise LfError
+
+pub fn encode_func_body(FuncBody) -> Bytes
+
+pub fn encode_instr(Instr) -> Bytes
+
+pub fn encode_module(Module) -> Bytes raise LfError
+
 pub fn encode_sleb32(Int32) -> Bytes
 
 pub fn encode_sleb64(Int64) -> Bytes
 
-pub fn encode_uleb32(Int32) -> Bytes
+pub fn encode_uleb32(UInt32) -> Bytes
 
 pub fn encode_uleb64(UInt64) -> Bytes
 
 pub fn hex_of(Int32) -> String
 
+pub fn op_table() -> Array[OpInfo]
+
+pub fn read_limits(Reader) -> Int32 raise LfError
+
+pub fn read_name(Reader) -> String raise LfError
+
 pub fn read_sleb32(Reader) -> Int32 raise LfError
 
 pub fn read_sleb64(Reader) -> Int64 raise LfError
 
-pub fn read_uleb32(Reader) -> Int32 raise LfError
+pub fn read_uleb32(Reader) -> UInt32 raise LfError
 
 pub fn read_uleb64(Reader) -> UInt64 raise LfError
+
+pub fn read_valtype(Reader) -> Byte raise LfError
+
+pub fn rejected_feature(Int32) -> String?
+
+pub fn section_name(Int32) -> String
+
+pub fn skip_const_expr(Reader) -> Unit raise LfError
+
+pub fn u32_index(UInt32) -> Int32 raise LfError
 
 // Errors
 pub(all) suberror LfError {
@@ -35,6 +93,144 @@ pub fn LfError::offset(Self) -> Int32
 pub fn LfError::reason(Self) -> String
 
 // Types and methods
+pub(all) enum CostClass {
+  K0
+  K1
+  K2
+  K3
+  K4
+  K5
+  K6
+}
+
+pub(all) struct Custom {
+  name : String
+  payload : Bytes
+}
+
+pub(all) enum DynKind {
+  Grow
+  Bulk8
+  Bulk1
+  FixedTable
+}
+
+pub(all) struct Export {
+  name : String
+  kind : Byte
+  index : Int32
+}
+
+pub(all) enum Feature {
+  Mvp
+  SignExt
+  SatConv
+  BulkMem
+  RefTypes
+  TailCall
+}
+
+pub(all) struct FuncBody {
+  locals : Array[LocalDecl]
+  instrs : Array[Instr]
+}
+
+pub(all) enum Imm {
+  None
+  U32(Int32)
+  Idx(Int32)
+  Idx2(Int32, Int32)
+  BrTable(Array[Int32], Int32)
+  I32(Int32)
+  I64(Int64)
+  F32Bits(Int32)
+  F64Bits(Int64)
+  MemArg(Int32, Int32)
+  BlockType(Byte)
+  CallIndirect(Int32, Int32)
+  RefType(Byte)
+}
+
+pub(all) enum ImmKind {
+  None
+  BlockType
+  Idx
+  Idx2
+  BrTable
+  I32
+  I64
+  F32
+  F64
+  MemArg
+  MemIdx
+  Mem2
+  DataIdx
+  Table2
+  ElemIdx
+  Special
+}
+
+pub(all) struct Import {
+  module_name : String
+  field_name : String
+  kind : Byte
+  desc : Int32
+}
+
+pub(all) struct Instr {
+  opcode : Int32
+  name : String
+  imm : Imm
+  offset : Int32
+}
+
+pub struct InstrDecoder {
+  index : OpIndex
+}
+pub fn InstrDecoder::decode_instr(Self, Reader, Int32) -> Instr raise LfError
+pub fn InstrDecoder::new() -> Self
+
+pub(all) struct LocalDecl {
+  count : Int32
+  valtype : Byte
+}
+
+pub(all) struct Module {
+  types : Array[Bytes]
+  imports : Array[Import]
+  funcs : Array[Int32]
+  globals : Array[Bytes]
+  exports : Array[Export]
+  start : Int32?
+  codes : Array[FuncBody]
+  passthrough : Array[(Int32, Bytes)]
+  customs : Array[Custom]
+}
+pub fn Module::func_count(Self) -> Int32
+pub fn Module::global_count(Self) -> Int32
+pub fn Module::imported_func_count(Self) -> Int32
+pub fn Module::imported_global_count(Self) -> Int32
+
+pub struct OpIndex {
+  table : Array[OpInfo?]
+}
+pub fn OpIndex::get(Self, Int32) -> OpInfo?
+pub fn OpIndex::new() -> Self
+pub fn OpIndex::size(Self) -> Int32
+
+pub(all) struct OpInfo {
+  name : String
+  opcode : Int32
+  imm : ImmKind
+  feature : Feature
+  class : CostClass
+}
+pub fn OpInfo::dyn_kind(Self) -> DynKind?
+pub fn OpInfo::is_dynamic(Self) -> Bool
+pub fn OpInfo::is_terminator(Self) -> Bool
+pub fn OpInfo::is_unconditional_branch(Self) -> Bool
+pub fn OpInfo::opens_block(Self) -> Bool
+
 pub struct Reader {
   data : Bytes
   mut pos : Int32

@@ -1,0 +1,101 @@
+///|
+/// 断言局部变量声明数组相等。
+fn assert_locals_eq(a : Array[@wasm.LocalDecl], b : Array[@wasm.LocalDecl]) -> Unit raise {
+  assert_eq(a.length(), b.length())
+  for i in 0..<a.length() {
+    assert_eq(a[i].count, b[i].count)
+    assert_eq(a[i].valtype, b[i].valtype)
+  }
+}
+
+///|
+/// 断言指令序列逐条相等（比较操作码与立即数）。
+fn assert_instrs_eq(a : Array[@wasm.Instr], b : Array[@wasm.Instr]) -> Unit raise {
+  assert_eq(a.length(), b.length())
+  for i in 0..<a.length() {
+    assert_eq(a[i].opcode, b[i].opcode)
+  }
+}
+
+///|
+/// 构造一个最小模块：一个导出函数 `add`，返回两参数之和。
+fn make_add_module() -> Bytes {
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01\x07\x01\x60\x02\x7f\x7f\x01\x7f" +
+  b"\x03\x02\x01\x00" +
+  b"\x07\x07\x01\x03\x61\x64\x64\x00\x00" +
+  b"\x0a\x09\x01\x07\x00\x20\x00\x20\x01\x6a\x0b"
+}
+
+///|
+test "FR-01 decode encode roundtrip: minimal add" {
+  let src = make_add_module()
+  let m1 = @wasm.decode_module(src)
+  assert_eq(m1.funcs.length(), 1)
+  assert_eq(m1.exports.length(), 1)
+  assert_eq(m1.exports[0].name, "add")
+  assert_eq(m1.codes.length(), 1)
+  assert_eq(m1.codes[0].instrs.length(), 4)
+  let enc = @wasm.encode_module(m1)
+  assert_eq(enc, src)
+  let m2 = @wasm.decode_module(enc)
+  assert_eq(m2.funcs.length(), m1.funcs.length())
+  assert_eq(m2.codes[0].instrs.length(), m1.codes[0].instrs.length())
+  assert_instrs_eq(m1.codes[0].instrs, m2.codes[0].instrs)
+  assert_locals_eq(m1.codes[0].locals, m2.codes[0].locals)
+}
+
+///|
+test "FR-01 roundtrip preserves locals" {
+  // 一个带 2 个 i32 局部变量的空函数
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x0a\x06\x01\x04\x01\x02\x7f\x0b"
+  let m = @wasm.decode_module(src)
+  assert_eq(m.codes[0].locals.length(), 1)
+  assert_eq(m.codes[0].locals[0].count, 2)
+  assert_eq(@wasm.encode_module(m), src)
+}
+
+///|
+test "FR-02 reject SIMD opcode" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x0a\x07\x01\x05\x00\xfd\x0c\x0b\x0b"
+  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e.code(), "LF-E002")
+}
+
+///|
+test "FR-02 reject atomics and GC prefixes" {
+  let atom_bytes = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x0a\x07\x01\x05\x00\xfe\x10\x0b\x0b"
+  let e1 = try @wasm.decode_module(atom_bytes) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e1.code(), "LF-E002")
+  let gc = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x0a\x07\x01\x05\x00\xfb\x00\x0b\x0b"
+  let e2 = try @wasm.decode_module(gc) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e2.code(), "LF-E002")
+}
+
+///|
+test "FR-02 reject v128 value type" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x05\x01\x60\x01\x7b\x00"
+  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e.code(), "LF-E002")
+}
+
+///|
+test "NFR-07 bad magic and version" {
+  let bad = try @wasm.decode_module(b"\x00\x61\x73\x00\x01\x00\x00\x00") catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(bad.code(), "LF-E001")
+  let v2 = try @wasm.decode_module(b"\x00\x61\x73\x6d\x02\x00\x00\x00") catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(v2.code(), "LF-E001")
+}

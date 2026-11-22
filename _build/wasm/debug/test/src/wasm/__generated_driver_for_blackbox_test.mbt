@@ -482,6 +482,14 @@ fn moonbit_test_driver_internal_catch_error(
 let moonbit_test_driver_internal_no_args_tests : MoonBitTestDriverInternalTestMap[
   () -> Unit raise,
 ] = {
+  "roundtrip_test.mbt": {
+    0: (__test_726f756e64747269705f746573742e6d6274_0, ["FR-01 decode encode roundtrip: minimal add"]),
+    1: (__test_726f756e64747269705f746573742e6d6274_1, ["FR-01 roundtrip preserves locals"]),
+    2: (__test_726f756e64747269705f746573742e6d6274_2, ["FR-02 reject SIMD opcode"]),
+    3: (__test_726f756e64747269705f746573742e6d6274_3, ["FR-02 reject atomics and GC prefixes"]),
+    4: (__test_726f756e64747269705f746573742e6d6274_4, ["FR-02 reject v128 value type"]),
+    5: (__test_726f756e64747269705f746573742e6d6274_5, ["NFR-07 bad magic and version"]),
+  },
   "leb128_test.mbt": {
     0: (__test_6c65623132385f746573742e6d6274_0, ["T1 uleb32 roundtrip and boundaries"]),
     1: (__test_6c65623132385f746573742e6d6274_1, ["T1 uleb32 known encodings"]),
