@@ -2,7 +2,11 @@
 package "zhanshishan/liwenfuel/src/cert"
 
 // Values
+pub const CERT_SECTION_NAME : String = "liwenfuel.cert"
+
 pub fn digest_hex(Bytes) -> String
+
+pub fn parse_certificate(Bytes) -> Certificate?
 
 pub fn sha256(Bytes) -> Bytes
 
@@ -13,6 +17,19 @@ pub fn to_hex(Bytes) -> String
 // Errors
 
 // Types and methods
+pub(all) struct Certificate {
+  spec : String
+  rule_id : String
+  policy : String
+  emit : String
+  start_fuel : Int64
+  max_segment_cost : Int64
+  orig_sha256 : String
+  erased_sha256 : String
+  tool : String
+}
+pub fn Certificate::to_bytes(Self) -> Bytes
+
 pub struct Sha256 {
   h : Array[Int32]
   buffer : Array[Byte]

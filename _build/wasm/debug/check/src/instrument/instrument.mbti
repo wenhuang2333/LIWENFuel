@@ -24,6 +24,8 @@ pub fn dyn_grow_body(Indices) -> Array[@wasm.Instr]
 
 pub fn eager_fragment(Indices, Int32, Int32) -> Array[@wasm.Instr]
 
+pub fn emit_name(Emit) -> String
+
 pub fn erase_eager(Array[@wasm.Instr]) -> Array[@wasm.Instr]
 
 pub fn exhaust_body(Indices) -> Array[@wasm.Instr]
@@ -33,6 +35,8 @@ pub fn fuel_get_body(Indices) -> Array[@wasm.Instr]
 pub fn fuel_set_body(Indices) -> Array[@wasm.Instr]
 
 pub fn instrument(Bytes, Config) -> InstrumentResult raise @wasm.LfError
+
+pub fn policy_name(Policy) -> String
 
 pub fn status_body(Indices) -> Array[@wasm.Instr]
 
@@ -46,6 +50,7 @@ pub(all) struct Config {
   prefix : String
   dynamic : DynamicMode
   keep_debug : Bool
+  cert : Bool
 }
 pub fn Config::default() -> Self
 

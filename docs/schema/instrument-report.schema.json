@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LIWENFuel instrument report",
+  "type": "object",
+  "required": ["spec", "tool", "rule_id", "policy", "emit", "start_fuel", "input", "output", "plan", "warnings"],
+  "additionalProperties": false,
+  "properties": {
+    "spec": { "const": "LFS-1" },
+    "tool": { "type": "string" },
+    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "policy": { "enum": ["eager", "lazy"] },
+    "emit": { "enum": ["inline", "call"] },
+    "start_fuel": { "type": "integer" },
+    "input": {
+      "type": "object",
+      "required": ["bytes", "functions", "sha256"],
+      "properties": {
+        "bytes": { "type": "integer", "minimum": 0 },
+        "functions": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "output": {
+      "type": "object",
+      "required": ["bytes", "growth_permille"],
+      "properties": {
+        "bytes": { "type": "integer", "minimum": 0 },
+        "growth_permille": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "required": ["charge_points", "max_segment_cost", "dynamic_sites", "flat_table_ops"],
+      "properties": {
+        "charge_points": { "type": "integer", "minimum": 0 },
+        "max_segment_cost": { "type": "integer", "minimum": 0 },
+        "dynamic_sites": {
+          "type": "object",
+          "required": ["grow", "bulk8", "bulk1"],
+          "properties": {
+            "grow": { "type": "integer", "minimum": 0 },
+            "bulk8": { "type": "integer", "minimum": 0 },
+            "bulk1": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "flat_table_ops": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "warnings": { "type": "array", "items": { "type": "string" } }
+  }
+}

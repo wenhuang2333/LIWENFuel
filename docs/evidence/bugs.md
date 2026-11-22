@@ -1,0 +1,61 @@
+# 开发中真实发现并修复的缺陷
+
+记录被哪个测试或哪次运行发现，便于评审确认“开发与验证”维度。
+
+## B01 内存索引在解码时被丢弃，重编码少字节
+
+- 现象：含 `memory.grow`（操作数是 0 的内存索引）的模块，插桩后再次解码报
+  `LF-E002 multi-memory`，重编码比原文少一个字节。
+- 根因：`ImmKind::MemIdx/Mem2/DataIdx` 只校验索引为 0，却没有把它保留到 IR，
+  编码时就省掉了这个字节。
+- 修复：保留原索引到 `Imm::U32`/`Imm::Idx2`，编码时原样写回。
+- 发现者：`tests/instrument/erase_test.mbt` 的“V3 erase: dynamic helper call removed”。
+
+## B02 类型索引在 push 之后才取值，ABI 签名错位
+
+- 现象：`__lf_fuel_get` 的类型被写成 `() -> ()` 而不是 `() -> i64`。
+- 根因：`append_abi` 先在 `types` 里 push 新条目，再用 `m.types.length()` 当基址，
+  基址因此后移了 6。
+- 修复：push 之前记下 `t_base = m.types.length()`。
+- 发现者：`tests/instrument/instrument_test.mbt` 的“FR-06 ABI export signatures”。
+
+## B03 SHA-256 对非空消息给出错误摘要
+
+- 现象：空串通过，`abc` 失败。
+- 根因一：消息总长度用 32 位 `Int` 累计，且长度字节写入用了**算术**右移，
+  `24 >> 56` 符号扩展污染了高位。
+- 根因二：长度写入位置偏移，`w[14]/w[15]` 出现 24 而非保留字。
+- 修复：长度改为 `Int64` 累计；长度字节写入用无符号右移。
+- 发现者：`tests/cert/sha256_test.mbt` 的 NIST 向量。
+
+## B04 规划器与验证器对 `else` 的切分不一致
+
+- 现象：含 `if/else` 的模块插桩后 verify 报 VF-201/VF-203。
+- 根因：树形规划器把 `else` 当作 then 分支之外的独立项，平铺扫描把它当作
+  then 分支的最后一条终结指令；两者分段边界不同。
+- 修复：统一为“`else` 属于 then 分支且是其最后一条”（LFS-1 R2）。
+- 发现者：`tests/integration/verify_test.mbt` 的“if/else module”。
+
+## B05 嵌套 block/loop 的 `end` 未计入平铺索引
+
+- 现象：`block{loop{...}}` 之后的分段起点，规划器与验证器差 1。
+- 根因：树里不含 `end`，但平铺指令流含；`count_instrs` 少算了每个结构的 `end`。
+- 修复：`count_instrs` 为每个 block/loop/if 计 `+2`（自身 + `end`）。
+- 发现者：`tests/integration/verify_test.mbt` 的“br_if inside block/loop aligns
+  plan and verify”。
+
+## B06 证书 payload 按 UTF-16 解码导致解析失败
+
+- 现象：V4 报“certificate is malformed”，即便证书是合法 UTF-8 JSON。
+- 根因：`parse_certificate` 用 `to_unchecked_string`（按 UTF-16 码元解释），
+  而 payload 是 UTF-8。
+- 修复：改用 UTF-8 解码。
+- 发现者：`tests/integration/cert_test.mbt`。
+
+## B07 `erased_sha256` 在插桩器与验证器两侧口径不一致
+
+- 现象：V4 报 `erased_sha256 mismatch`。
+- 根因：插桩器对“无证书版本”取摘要，验证器对“含证书版本”取摘要，且二者对
+  是否保留 ABI 函数体处理不同。
+- 修复：统一为“结构节取自插桩模块、原函数体恢复、剔除证书节、保留 ABI 函数体”。
+- 发现者：`tests/integration/cert_test.mbt`。
