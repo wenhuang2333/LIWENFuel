@@ -1,0 +1,40 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/cost"
+
+import {
+  "zhanshishan/liwenfuel/src/wasm",
+}
+
+// Values
+pub const DYN_BASE : Int32 = 10
+
+pub const GROW_BASE : Int32 = 200
+
+pub const GROW_PER_PAGE : Int32 = 8192
+
+pub const IMPORT_CALL_COST : Int32 = 20
+
+pub fn canonical_encoding(CostModel) -> Bytes
+
+pub fn default_cost_model() -> CostModel
+
+pub fn dynamic_cost(Int32, Int64) -> Int64
+
+pub fn rule_id(CostModel) -> String
+
+pub fn validate_cost_model(CostModel) -> Unit raise @wasm.LfError
+
+// Errors
+
+// Types and methods
+pub struct CostModel {
+  static_costs : Array[Int32?]
+  import_call_cost : Int32
+  name : String
+}
+pub fn CostModel::cost_of(Self, Int32) -> Int32
+pub fn CostModel::static_cost(Self, Int32) -> Int32?
+
+// Type aliases
+
+// Traits
