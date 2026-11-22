@@ -1,0 +1,55 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/cmd/liwenfuel"
+
+import {
+  "zhanshishan/liwenfuel/src/instrument",
+}
+
+// Values
+pub fn build_config(Opts) -> @instrument.Config raise UsageError
+
+pub fn describe_usage(UsageError) -> String
+
+pub fn emit_name(@instrument.Emit) -> String
+
+pub fn parse_i32(String) -> Int32 raise UsageError
+
+pub fn parse_i64(String) -> Int64 raise UsageError
+
+pub fn parse_opts(Array[String], Int32) -> Opts raise UsageError
+
+pub fn policy_name(@instrument.Policy) -> String
+
+// Errors
+pub(all) suberror UsageError {
+  UsageError(String)
+}
+
+// Types and methods
+pub struct Opts {
+  positional : Array[String]
+  mut output : String?
+  mut cost : String?
+  mut policy : String?
+  mut emit : String?
+  mut start_fuel : Int64?
+  mut prefix : String?
+  mut dynamic : String?
+  mut keep_debug : Bool
+  mut cert : String?
+  mut report : String?
+  mut original : String?
+  mut exact : Bool
+  mut json : Bool
+  mut segments : Int32?
+  mut export_name : String?
+  mut fuel : Int64?
+  mut invoke : String?
+  args : Array[String]
+  mut engine : String?
+  mut vectors : String?
+}
+
+// Type aliases
+
+// Traits

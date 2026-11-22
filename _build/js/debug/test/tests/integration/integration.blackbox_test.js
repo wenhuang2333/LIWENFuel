@@ -789,6 +789,7 @@ const $bytes_literal$14 = new Uint8Array([16,0,11]);
 const $bytes_literal$15 = new Uint8Array([65,1,64,0,26,11]);
 const $bytes_literal$16 = new Uint8Array([2,64,65,1,13,0,65,2,11,11]);
 const $bytes_literal$17 = new Uint8Array([65,1,11]);
+const $bytes_literal$18 = new Uint8Array([2,64,3,64,32,0,65,1,106,33,0,32,0,65,5,72,13,1,11,11,32,0,26,11]);
 function _M0DTPC16result6ResultGbRP411zhanshishan9liwenfuel5tests27integration__blackbox__test33MoonBitTestDriverInternalSkipTestE3Err(param0) {
   this._0 = param0;
 }
@@ -893,8 +894,8 @@ const _M0IPC15float5FloatPB4Show10to__stringN6constrS1112 = 1;
 const _M0FPC15debug28pretty__print__delta_2einnerN6constrS1579 = 16;
 const _M0FPC15debug6renderN6constrS1433 = 16;
 const _M0FPC15debug10assert__eqN6constrS1595GiE = false;
-const _bind = [{ _0: 0, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__0, _1: ["T4 zero false positive: straight-line module"] } }, { _0: 1, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__1, _1: ["T4 zero false positive: loop module"] } }, { _0: 2, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__2, _1: ["T4 zero false positive: if/else module"] } }, { _0: 3, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__3, _1: ["T4 zero false positive: call module"] } }, { _0: 4, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__4, _1: ["T4 zero false positive: memory.grow module"] } }, { _0: 5, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__5, _1: ["T4 zero false positive: block and br_if"] } }, { _0: 6, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__6, _1: ["T4 mutant M01: delete entry charge point → VF-201"] } }, { _0: 7, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__7, _1: ["T4 mutant M03: reduce charge by 1 → VF-202"] } }, { _0: 8, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__8, _1: ["T4 mutant M09: F_EXHAUST loses unreachable → VF-102"] } }, { _0: 9, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__9, _1: ["T4 mutant M12: modify original instruction → VF-301"] } }, { _0: 10, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test44____test__7665726966795f746573742e6d6274__10, _1: ["T4 mutant M14: remove ABI export → VF-101"] } }];
-const _bind$2 = [{ _0: "verify_test.mbt", _1: _M0MPB3Map3MapGiUWEuQRPC15error5ErrorNsEE(new _M0TPB9ArrayViewGUiUWEuQRPC15error5ErrorNsEEE(_bind, 0, 11), undefined) }];
+const _bind = [{ _0: 0, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__0, _1: ["T4 zero false positive: straight-line module"] } }, { _0: 1, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__1, _1: ["T4 zero false positive: loop module"] } }, { _0: 2, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__2, _1: ["T4 zero false positive: if/else module"] } }, { _0: 3, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__3, _1: ["T4 zero false positive: call module"] } }, { _0: 4, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__4, _1: ["T4 zero false positive: memory.grow module"] } }, { _0: 5, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__5, _1: ["T4 zero false positive: block and br_if"] } }, { _0: 6, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__6, _1: ["T4 mutant M01: delete entry charge point → VF-201"] } }, { _0: 7, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__7, _1: ["T4 mutant M03: reduce charge by 1 → VF-202"] } }, { _0: 8, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__8, _1: ["T4 mutant M09: F_EXHAUST loses unreachable → VF-102"] } }, { _0: 9, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test43____test__7665726966795f746573742e6d6274__9, _1: ["T4 mutant M12: modify original instruction → VF-301"] } }, { _0: 10, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test44____test__7665726966795f746573742e6d6274__10, _1: ["T4 mutant M14: remove ABI export → VF-101"] } }, { _0: 11, _1: { _0: _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test44____test__7665726966795f746573742e6d6274__11, _1: ["T4 regression: br_if inside block/loop aligns plan and verify"] } }];
+const _bind$2 = [{ _0: "verify_test.mbt", _1: _M0MPB3Map3MapGiUWEuQRPC15error5ErrorNsEE(new _M0TPB9ArrayViewGUiUWEuQRPC15error5ErrorNsEEE(_bind, 0, 12), undefined) }];
 const _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test48moonbit__test__driver__internal__no__args__tests = _M0MPB3Map3MapGsRPB3MapGiUWEuQRPC15error5ErrorNsEEE(new _M0TPB9ArrayViewGUsRPB3MapGiUWEuQRPC15error5ErrorNsEEEE(_bind$2, 0, 1), undefined);
 function _M0FPC15abort5abortGsE(msg) {
   return $panic();
@@ -8958,11 +8959,11 @@ function _M0FP411zhanshishan9liwenfuel3src4plan13count__instrs(items) {
               }
               break _L$3;
             }
-            n.val = (n.val + 1 | 0) + _M0FP411zhanshishan9liwenfuel3src4plan13count__instrs(body) | 0;
+            n.val = (n.val + 2 | 0) + _M0FP411zhanshishan9liwenfuel3src4plan13count__instrs(body) | 0;
           }
           break _L;
         }
-        n.val = ((n.val + 1 | 0) + _M0FP411zhanshishan9liwenfuel3src4plan13count__instrs(then_body) | 0) + _M0FP411zhanshishan9liwenfuel3src4plan13count__instrs(else_body) | 0;
+        n.val = ((n.val + 2 | 0) + _M0FP411zhanshishan9liwenfuel3src4plan13count__instrs(then_body) | 0) + _M0FP411zhanshishan9liwenfuel3src4plan13count__instrs(else_body) | 0;
       }
       _tmp = _ + 1 | 0;
       continue;
@@ -9187,7 +9188,7 @@ function _M0FP411zhanshishan9liwenfuel3src4plan9plan__seq(ctx, items, base_index
                 idx.val = idx.val + 1 | 0;
                 _M0MP411zhanshishan9liwenfuel3src4plan8SegState5close(seg.val, ctx);
                 _M0FP411zhanshishan9liwenfuel3src4plan9plan__seq(ctx, body, idx.val, false);
-                idx.val = idx.val + _M0FP411zhanshishan9liwenfuel3src4plan13count__instrs(body) | 0;
+                idx.val = (idx.val + _M0FP411zhanshishan9liwenfuel3src4plan13count__instrs(body) | 0) + 1 | 0;
                 seg.val = _M0MP411zhanshishan9liwenfuel3src4plan8SegState3new(idx.val, false);
               }
               break _L$3;
@@ -9201,6 +9202,7 @@ function _M0FP411zhanshishan9liwenfuel3src4plan9plan__seq(ctx, items, base_index
               _M0FP411zhanshishan9liwenfuel3src4plan9plan__seq(ctx, else_body, idx.val, false);
               idx.val = idx.val + _M0FP411zhanshishan9liwenfuel3src4plan13count__instrs(else_body) | 0;
             }
+            idx.val = idx.val + 1 | 0;
             seg.val = _M0MP411zhanshishan9liwenfuel3src4plan8SegState3new(idx.val, false);
           }
           break _L;
@@ -11403,6 +11405,139 @@ function _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test44____t
     return _bind$7;
   }
   return _M0FPB12assert__true(_M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test14has__violation(r, "VF-101"), undefined, "tests/integration/verify_test.mbt:184:3-184:42@zhanshishan/liwenfuel");
+}
+function _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test44____test__7665726966795f746573742e6d6274__11() {
+  const res = [];
+  const _bind$3 = _M0MPC15bytes5Bytes9to__array($bytes_literal$7);
+  const _bind$4 = _bind$3.length;
+  let _tmp = 0;
+  while (true) {
+    const _ = _tmp;
+    if (_ < _bind$4) {
+      const b = _bind$3[_];
+      _M0MPC15array5Array4pushGyE(res, b);
+      _tmp = _ + 1 | 0;
+      continue;
+    } else {
+      break;
+    }
+  }
+  const _bind$5 = _M0MPC15bytes5Bytes9to__array($bytes_literal$8);
+  const _bind$6 = _bind$5.length;
+  let _tmp$2 = 0;
+  while (true) {
+    const _ = _tmp$2;
+    if (_ < _bind$6) {
+      const b = _bind$5[_];
+      _M0MPC15array5Array4pushGyE(res, b);
+      _tmp$2 = _ + 1 | 0;
+      continue;
+    } else {
+      break;
+    }
+  }
+  const _bind$7 = _M0MPC15bytes5Bytes9to__array($bytes_literal$9);
+  const _bind$8 = _bind$7.length;
+  let _tmp$3 = 0;
+  while (true) {
+    const _ = _tmp$3;
+    if (_ < _bind$8) {
+      const b = _bind$7[_];
+      _M0MPC15array5Array4pushGyE(res, b);
+      _tmp$3 = _ + 1 | 0;
+      continue;
+    } else {
+      break;
+    }
+  }
+  const nm = _M0FPC28encoding4utf814encode_2einner(new _M0TPC16string10StringView("run", 0, 3), false);
+  const ep = [1];
+  const _bind$9 = _M0MPC15bytes5Bytes9to__array(_M0FP411zhanshishan9liwenfuel3src4wasm14encode__uleb32(nm.length));
+  const _bind$10 = _bind$9.length;
+  let _tmp$4 = 0;
+  while (true) {
+    const _ = _tmp$4;
+    if (_ < _bind$10) {
+      const b = _bind$9[_];
+      _M0MPC15array5Array4pushGyE(ep, b);
+      _tmp$4 = _ + 1 | 0;
+      continue;
+    } else {
+      break;
+    }
+  }
+  const _bind$11 = _M0MPC15bytes5Bytes9to__array(nm);
+  const _bind$12 = _bind$11.length;
+  let _tmp$5 = 0;
+  while (true) {
+    const _ = _tmp$5;
+    if (_ < _bind$12) {
+      const b = _bind$11[_];
+      _M0MPC15array5Array4pushGyE(ep, b);
+      _tmp$5 = _ + 1 | 0;
+      continue;
+    } else {
+      break;
+    }
+  }
+  _M0MPC15array5Array4pushGyE(ep, 0);
+  _M0MPC15array5Array4pushGyE(ep, 0);
+  _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test13push__section(res, 7, ep);
+  const fb = [1, 1, 127];
+  const _bind$13 = _M0MPC15bytes5Bytes9to__array($bytes_literal$18);
+  const _bind$14 = _bind$13.length;
+  let _tmp$6 = 0;
+  while (true) {
+    const _ = _tmp$6;
+    if (_ < _bind$14) {
+      const b = _bind$13[_];
+      _M0MPC15array5Array4pushGyE(fb, b);
+      _tmp$6 = _ + 1 | 0;
+      continue;
+    } else {
+      break;
+    }
+  }
+  const cp = [1];
+  const _bind$15 = _M0MPC15bytes5Bytes9to__array(_M0FP411zhanshishan9liwenfuel3src4wasm14encode__uleb32(fb.length));
+  const _bind$16 = _bind$15.length;
+  let _tmp$7 = 0;
+  while (true) {
+    const _ = _tmp$7;
+    if (_ < _bind$16) {
+      const b = _bind$15[_];
+      _M0MPC15array5Array4pushGyE(cp, b);
+      _tmp$7 = _ + 1 | 0;
+      continue;
+    } else {
+      break;
+    }
+  }
+  const _bind$17 = fb.length;
+  let _tmp$8 = 0;
+  while (true) {
+    const _ = _tmp$8;
+    if (_ < _bind$17) {
+      const b = fb[_];
+      _M0MPC15array5Array4pushGyE(cp, b);
+      _tmp$8 = _ + 1 | 0;
+      continue;
+    } else {
+      break;
+    }
+  }
+  _M0FP411zhanshishan9liwenfuel5tests27integration__blackbox__test13push__section(res, 10, cp);
+  const input = _M0MPC15bytes5Bytes11from__array(new _M0TPB9ArrayViewGyE(res, 0, res.length));
+  const _bind$18 = _M0FP411zhanshishan9liwenfuel3src10instrument10instrument(input, _M0MP411zhanshishan9liwenfuel3src10instrument6Config7default());
+  let out;
+  if (_bind$18.$tag === 1) {
+    const _ok = _bind$18;
+    out = _ok._0;
+  } else {
+    return _bind$18;
+  }
+  const r = _M0FP411zhanshishan9liwenfuel3src6verify6verify(out.bytes, input, _M0MP411zhanshishan9liwenfuel3src6verify12VerifyConfig7default());
+  return _M0FPB12assert__true(r.ok, undefined, "tests/integration/verify_test.mbt:225:3-225:20@zhanshishan/liwenfuel");
 }
 function _M0IP016_24default__implP411zhanshishan9liwenfuel5tests27integration__blackbox__test28MoonBit__Async__Test__Driver17run__async__testsGRP411zhanshishan9liwenfuel5tests27integration__blackbox__test34MoonBit__Async__Test__Driver__ImplE(_discard_) {}
 function _M0IP016_24default__implP411zhanshishan9liwenfuel5tests27integration__blackbox__test21MoonBit__Test__Driver9run__testGRP411zhanshishan9liwenfuel5tests27integration__blackbox__test43MoonBit__Test__Driver__Internal__With__ArgsE(_discard_, _discard_$2, _discard_$3, _discard_$4, _discard_$5, _discard_$6) {

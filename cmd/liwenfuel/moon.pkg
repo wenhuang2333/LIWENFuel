@@ -1,0 +1,26 @@
+import {
+  "zhanshishan/liwenfuel/src/wasm",
+  "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/plan",
+  "zhanshishan/liwenfuel/src/instrument",
+  "zhanshishan/liwenfuel/src/verify",
+  "zhanshishan/liwenfuel/src/cert",
+  "zhanshishan/liwenfuel/src/liwenfuel" @facade,
+  "zhanshishan/liwenfuel/src/engine",
+  "moonbitlang/x/fs",
+  "moonbitlang/x/sys",
+  "moonbitlang/async",
+}
+
+options(
+  targets: {
+    "main.mbt": [ "native" ],
+    "args.mbt": [ "native" ],
+    "parse.mbt": [ "native" ],
+    "commands.mbt": [ "native" ],
+    "config.mbt": [ "native" ],
+    "run.mbt": [ "native" ],
+  },
+)
+
+pkgtype(kind: "executable")

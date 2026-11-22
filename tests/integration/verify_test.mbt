@@ -194,3 +194,33 @@ fn has_violation(r : @verify.VerifyReport, code : String) -> Bool {
   }
   false
 }
+
+///|
+test "T4 regression: br_if inside block/loop aligns plan and verify" {
+  // block ; loop ; local.get 0 ; i32.const 1 ; i32.add ; local.set 0 ;
+  // local.get 0 ; i32.const 5 ; i32.lt_s ; br_if 1 ; end ; end ; local.get 0 ; end
+  // 需要 1 个 i32 局部变量
+  let res : Array[Byte] = []
+  for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() { res.push(b) }
+  for b in b"\x01\x04\x01\x60\x00\x00".to_array() { res.push(b) }
+  for b in b"\x03\x02\x01\x00".to_array() { res.push(b) }
+  let nm = @utf8.encode("run")
+  let ep : Array[Byte] = [b'\x01']
+  for b in @wasm.encode_uleb32(nm.length().reinterpret_as_uint()).to_array() { ep.push(b) }
+  for b in nm.to_array() { ep.push(b) }
+  ep.push(b'\x00')
+  ep.push(b'\x00')
+  push_section(res, 7, ep)
+  let fb : Array[Byte] = [b'\x01', b'\x01', b'\x7f']
+  for b in b"\x02\x40\x03\x40\x20\x00\x41\x01\x6a\x21\x00\x20\x00\x41\x05\x48\x0d\x01\x0b\x0b\x20\x00\x1a\x0b".to_array() {
+    fb.push(b)
+  }
+  let cp : Array[Byte] = [b'\x01']
+  for b in @wasm.encode_uleb32(fb.length().reinterpret_as_uint()).to_array() { cp.push(b) }
+  for b in fb { cp.push(b) }
+  push_section(res, 10, cp)
+  let input = Bytes::from_array(res)
+  let out = @instrument.instrument(input, @instrument.Config::default())
+  let r = @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default())
+  assert_true(r.ok)
+}

@@ -16,4 +16,6 @@ description = "Engine-agnostic, independently verifiable, statically boundable W
 
 import {
   "moonbitlang/wasm5@0.1.1",
+  "moonbitlang/x@0.5.6",
+  "moonbitlang/async@0.20.2",
 }

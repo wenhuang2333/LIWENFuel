@@ -1,0 +1,163 @@
+///|
+/// 解析后的命令行选项。
+pub struct Opts {
+  /// 位置参数（子命令后的文件名等）
+  positional : Array[String]
+  /// `-o` 输出文件
+  mut output : String?
+  /// `--cost` 成本表（`cost-v1` 或文件）
+  mut cost : String?
+  /// `--policy` eager / lazy
+  mut policy : String?
+  /// `--emit` inline / call
+  mut emit : String?
+  /// `--start-fuel`
+  mut start_fuel : Int64?
+  /// `--prefix`
+  mut prefix : String?
+  /// `--dynamic` helper / reject
+  mut dynamic : String?
+  /// `--keep-debug`
+  mut keep_debug : Bool
+  /// `--cert` on / off
+  mut cert : String?
+  /// `--report` 报告输出文件
+  mut report : String?
+  /// `--original` 原模块（verify 用）
+  mut original : String?
+  /// `--exact`
+  mut exact : Bool
+  /// `--json`
+  mut json : Bool
+  /// `--segments` 函数索引
+  mut segments : Int?
+  /// `--export` 导出名
+  mut export_name : String?
+  /// `--fuel`
+  mut fuel : Int64?
+  /// `--invoke`
+  mut invoke : String?
+  /// `--arg` 参数列表
+  args : Array[String]
+  /// `--engine`
+  mut engine : String?
+  /// `--vectors`
+  mut vectors : String?
+}
+
+///|
+/// 空选项。
+fn empty_opts() -> Opts {
+  {
+    positional: [],
+    output: None,
+    cost: None,
+    policy: None,
+    emit: None,
+    start_fuel: None,
+    prefix: None,
+    dynamic: None,
+    keep_debug: false,
+    cert: None,
+    report: None,
+    original: None,
+    exact: false,
+    json: false,
+    segments: None,
+    export_name: None,
+    fuel: None,
+    invoke: None,
+    args: [],
+    engine: None,
+    vectors: None,
+  }
+}
+
+///|
+/// 解析 argv（跳过程序名与子命令，子命令由调用方先行取出）。
+pub fn parse_opts(argv : Array[String], start : Int) -> Opts raise UsageError {
+  let o = empty_opts()
+  let mut i = start
+  while i < argv.length() {
+    let a = argv[i]
+    if a == "-o" {
+      i = i + 1
+      o.output = Some(need(argv, i, "-o"))
+    } else if a == "--cost" {
+      i = i + 1
+      o.cost = Some(need(argv, i, "--cost"))
+    } else if a == "--policy" {
+      i = i + 1
+      o.policy = Some(need(argv, i, "--policy"))
+    } else if a == "--emit" {
+      i = i + 1
+      o.emit = Some(need(argv, i, "--emit"))
+    } else if a == "--start-fuel" {
+      i = i + 1
+      o.start_fuel = Some(parse_i64(need(argv, i, "--start-fuel")))
+    } else if a == "--prefix" {
+      i = i + 1
+      o.prefix = Some(need(argv, i, "--prefix"))
+    } else if a == "--dynamic" {
+      i = i + 1
+      o.dynamic = Some(need(argv, i, "--dynamic"))
+    } else if a == "--keep-debug" {
+      o.keep_debug = true
+    } else if a == "--cert" {
+      i = i + 1
+      o.cert = Some(need(argv, i, "--cert"))
+    } else if a == "--report" {
+      i = i + 1
+      o.report = Some(need(argv, i, "--report"))
+    } else if a == "--original" {
+      i = i + 1
+      o.original = Some(need(argv, i, "--original"))
+    } else if a == "--exact" {
+      o.exact = true
+    } else if a == "--json" {
+      o.json = true
+    } else if a == "--segments" {
+      i = i + 1
+      o.segments = Some(parse_i32(need(argv, i, "--segments")))
+    } else if a == "--export" {
+      i = i + 1
+      o.export_name = Some(need(argv, i, "--export"))
+    } else if a == "--fuel" {
+      i = i + 1
+      o.fuel = Some(parse_i64(need(argv, i, "--fuel")))
+    } else if a == "--invoke" {
+      i = i + 1
+      o.invoke = Some(need(argv, i, "--invoke"))
+    } else if a == "--arg" {
+      i = i + 1
+      o.args.push(need(argv, i, "--arg"))
+    } else if a == "--engine" {
+      i = i + 1
+      o.engine = Some(need(argv, i, "--engine"))
+    } else if a == "--vectors" {
+      i = i + 1
+      o.vectors = Some(need(argv, i, "--vectors"))
+    } else if a.has_prefix("--") {
+      raise UsageError("unknown option: " + a)
+    } else {
+      o.positional.push(a)
+    }
+    i = i + 1
+  }
+  o
+}
+
+///|
+/// 取下一个参数，缺失即用法错误。
+fn need(argv : Array[String], i : Int, flag : String) -> String raise UsageError {
+  if i >= argv.length() {
+    raise UsageError("missing value for " + flag)
+  }
+  argv[i]
+}
+
+///|
+/// 用法错误。
+pub(all) suberror UsageError {
+  UsageError(String)
+}

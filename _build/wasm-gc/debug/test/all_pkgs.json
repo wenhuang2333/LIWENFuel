@@ -722,6 +722,11 @@
     },
     {
       "root": "zhanshishan/liwenfuel",
+      "rel": "cmd/liwenfuel",
+      "artifact": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm-gc/debug/test/cmd/liwenfuel/liwenfuel.mi"
+    },
+    {
+      "root": "zhanshishan/liwenfuel",
       "rel": "src/cert",
       "artifact": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm-gc/debug/test/src/cert/cert.mi"
     },
@@ -729,6 +734,11 @@
       "root": "zhanshishan/liwenfuel",
       "rel": "src/cost",
       "artifact": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm-gc/debug/test/src/cost/cost.mi"
+    },
+    {
+      "root": "zhanshishan/liwenfuel",
+      "rel": "src/engine",
+      "artifact": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/wasm-gc/debug/test/src/engine/engine.mi"
     },
     {
       "root": "zhanshishan/liwenfuel",

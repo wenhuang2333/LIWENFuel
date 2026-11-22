@@ -494,6 +494,7 @@ let moonbit_test_driver_internal_no_args_tests : MoonBitTestDriverInternalTestMa
     8: (__test_7665726966795f746573742e6d6274_8, ["T4 mutant M09: F_EXHAUST loses unreachable → VF-102"]),
     9: (__test_7665726966795f746573742e6d6274_9, ["T4 mutant M12: modify original instruction → VF-301"]),
     10: (__test_7665726966795f746573742e6d6274_10, ["T4 mutant M14: remove ABI export → VF-101"]),
+    11: (__test_7665726966795f746573742e6d6274_11, ["T4 regression: br_if inside block/loop aligns plan and verify"]),
   },
 }
 

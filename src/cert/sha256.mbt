@@ -196,3 +196,9 @@ pub fn to_hex(data : Bytes) -> String {
   }
   out.to_string()
 }
+
+///|
+/// 对字节串做 SHA-256 并返回完整十六进制摘要（`orig_sha256` / `erased_sha256` 用）。
+pub fn digest_hex(data : Bytes) -> String {
+  sha256_hex(data)
+}

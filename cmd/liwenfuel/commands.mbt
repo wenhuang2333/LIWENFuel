@@ -1,0 +1,314 @@
+///|
+/// `instrument` 子命令。
+fn cmd_instrument(argv : Array[String]) -> Int {
+  let opts = parse_opts(argv, 2) catch {
+    e => {
+      eprintln(describe_usage(e))
+      return 1
+    }
+  }
+  if opts.positional.length() < 1 {
+    eprintln("usage: liwenfuel instrument <in.wasm> -o <out.wasm>")
+    return 1
+  }
+  let path = opts.positional[0]
+  let input = match read_input(path) {
+    Some(b) => b
+    None => return 2
+  }
+  let cfg = build_config(opts) catch {
+    e => {
+      eprintln(describe_usage(e))
+      return 1
+    }
+  }
+  let result = @instrument.instrument(input, cfg) catch {
+    e => {
+      eprintln(e.describe())
+      return exit_code_of(e)
+    }
+  }
+  match opts.output {
+    Some(out_path) => {
+      @fs.write_bytes_to_file(out_path, result.bytes) catch {
+        _ => {
+          eprintln("cannot write " + out_path)
+          return 4
+        }
+      }
+    }
+    None => {
+      eprintln("missing -o <out.wasm>")
+      return 1
+    }
+  }
+  let rule_id = @cost.rule_id(@cost.default_cost_model())
+  let report = @facade.instrument_report_json(
+    rule_id,
+    policy_name(cfg.policy),
+    emit_name(cfg.emit),
+    cfg.start_fuel,
+    input.length(),
+    result.input_functions,
+    @cert.sha256_hex(input),
+    result.output_bytes,
+    result.charge_points,
+    result.max_segment_cost,
+    result.dyn_grow,
+    result.dyn_bulk8,
+    result.dyn_bulk1,
+    result.flat_table_ops,
+    result.warnings,
+  )
+  match opts.report {
+    Some(rp) => {
+      @fs.write_string_to_file(rp, report) catch {
+        _ => ()
+      }
+    }
+    None => ()
+  }
+  if opts.json {
+    println(report)
+  } else {
+    println("instrumented " + path + " -> " + opts.output.unwrap())
+    println("  rule_id=" + rule_id)
+    println("  charge_points=" + result.charge_points.to_string() + " max_segment_cost=" + result.max_segment_cost.to_string())
+    println("  input=" + input.length().to_string() + "B output=" + result.output_bytes.to_string() + "B")
+    for w in result.warnings {
+      println("  warning: " + w)
+    }
+  }
+  0
+}
+
+///|
+/// `verify` 子命令。
+fn cmd_verify(argv : Array[String]) -> Int {
+  let opts = parse_opts(argv, 2) catch {
+    e => {
+      eprintln(describe_usage(e))
+      return 1
+    }
+  }
+  if opts.positional.length() < 1 {
+    eprintln("usage: liwenfuel verify <m.wasm> [--original in.wasm]")
+    return 1
+  }
+  let instrumented = match read_input(opts.positional[0]) {
+    Some(b) => b
+    None => return 2
+  }
+  let original = match opts.original {
+    Some(p) => {
+      match read_input(p) {
+        Some(b) => Some(b)
+        None => return 2
+      }
+    }
+    None => None
+  }
+  let cfg = @verify.VerifyConfig::{
+    exact: opts.exact,
+    cost: @cost.default_cost_model(),
+    prefix: opts.prefix.unwrap_or("__lf_"),
+    check_lazy: false,
+  }
+  let report = @verify.verify(instrumented, original, cfg)
+  if opts.json {
+    let vs : Array[String] = []
+    for v in report.violations {
+      vs.push(@facade.violation_json(v.code, v.func, v.offset, v.message))
+    }
+    println(@facade.verify_report_json(report.ok, vs, report.functions_checked, report.charge_points, report.max_segment_cost))
+  } else if report.ok {
+    println("ok: " + report.functions_checked.to_string() + " functions, " +
+      report.charge_points.to_string() + " charge points, max_segment_cost=" +
+      report.max_segment_cost.to_string())
+  } else {
+    println("FAILED: " + report.violations.length().to_string() + " violation(s)")
+    for v in report.violations {
+      println("  " + v.code + " func=" + v.func.to_string() + " offset=" + v.offset.to_string() + " " + v.message)
+    }
+  }
+  if report.ok {
+    0
+  } else {
+    3
+  }
+}
+
+///|
+/// `inspect` 子命令。
+fn cmd_inspect(argv : Array[String]) -> Int {
+  let opts = parse_opts(argv, 2) catch {
+    e => {
+      eprintln(describe_usage(e))
+      return 1
+    }
+  }
+  if opts.positional.length() < 1 {
+    eprintln("usage: liwenfuel inspect <in.wasm>")
+    return 1
+  }
+  let input = match read_input(opts.positional[0]) {
+    Some(b) => b
+    None => return 2
+  }
+  let m = @wasm.decode_module(input) catch {
+    e => {
+      eprintln(e.describe())
+      return exit_code_of(e)
+    }
+  }
+  let cm = @cost.default_cost_model()
+  let planner = @plan.Planner::new(cm, m.imported_func_count())
+  let mut total_charge = 0
+  let mut max_seg = 0
+  let lines : Array[String] = []
+  let mut fi = 0
+  while fi < m.codes.length() {
+    let fp = planner.plan_func(fi, m.codes[fi])
+    total_charge = total_charge + fp.segments.length()
+    if fp.max_segment_cost > max_seg {
+      max_seg = fp.max_segment_cost
+    }
+    match opts.segments {
+      Some(want) => {
+        if want == fi {
+          for s in fp.segments {
+            lines.push("  seg start=" + s.start_index.to_string() + " cost=" + s.cost.to_string() + " offset=" + s.offset.to_string())
+          }
+        }
+      }
+      None => ()
+    }
+    fi = fi + 1
+  }
+  if opts.json {
+    let w = StringBuilder()
+    w.write_string("{\n")
+    w.write_string("  \"spec\": \"LFS-1\",\n")
+    w.write_string("  \"bytes\": " + input.length().to_string() + ",\n")
+    w.write_string("  \"functions\": " + m.funcs.length().to_string() + ",\n")
+    w.write_string("  \"imported_functions\": " + m.imported_func_count().to_string() + ",\n")
+    w.write_string("  \"globals\": " + m.globals.length().to_string() + ",\n")
+    w.write_string("  \"exports\": " + m.exports.length().to_string() + ",\n")
+    w.write_string("  \"charge_points\": " + total_charge.to_string() + ",\n")
+    w.write_string("  \"max_segment_cost\": " + max_seg.to_string() + ",\n")
+    w.write_string("  \"rule_id\": " + json_q(@cost.rule_id(cm)) + "\n")
+    w.write_string("}\n")
+    println(w.to_string())
+  } else {
+    println("module: " + input.length().to_string() + " bytes")
+    println("  functions: " + m.funcs.length().to_string() + " (imported " + m.imported_func_count().to_string() + ")")
+    println("  globals: " + m.globals.length().to_string() + "  exports: " + m.exports.length().to_string())
+    println("  charge points: " + total_charge.to_string() + "  max_segment_cost: " + max_seg.to_string())
+    for l in lines {
+      println(l)
+    }
+  }
+  0
+}
+
+///|
+/// 简单的 JSON 字符串转义（用于 inspect 报告）。
+fn json_q(s : String) -> String {
+  "\"" + s + "\""
+}
+
+///|
+/// `cost-table` 子命令。
+fn cmd_cost_table(argv : Array[String]) -> Int {
+  let opts = parse_opts(argv, 2) catch {
+    e => {
+      eprintln(describe_usage(e))
+      return 1
+    }
+  }
+  let cm = @cost.default_cost_model()
+  let rid = @cost.rule_id(cm)
+  if opts.json {
+    let w = StringBuilder()
+    w.write_string("{\n")
+    w.write_string("  \"spec\": \"LFS-1\",\n")
+    w.write_string("  \"name\": \"cost-v1\",\n")
+    w.write_string("  \"rule_id\": " + json_q(rid) + ",\n")
+    w.write_string("  \"entries\": [\n")
+    let table = @wasm.op_table()
+    let mut first = true
+    for info in table {
+      let c = match cm.static_cost(info.opcode) {
+        Some(x) => x
+        None => 0
+      }
+      if !first {
+        w.write_string(",\n")
+      }
+      w.write_string("    { \"opcode\": " + info.opcode.to_string() + ", \"name\": \"" + info.name +
+        "\", \"cost\": " + c.to_string() + " }")
+      first = false
+    }
+    w.write_string("\n  ]\n}\n")
+    println(w.to_string())
+  } else {
+    println("cost-v1  rule_id=" + rid)
+    for info in @wasm.op_table() {
+      let c = match cm.static_cost(info.opcode) {
+        Some(x) => x
+        None => 0
+      }
+      println("  0x" + @wasm.hex_of(info.opcode) + " " + info.name + " = " + c.to_string())
+    }
+  }
+  0
+}
+
+///|
+/// `bound` 子命令。
+fn cmd_bound(argv : Array[String]) -> Int {
+  let opts = parse_opts(argv, 2) catch {
+    e => {
+      eprintln(describe_usage(e))
+      return 1
+    }
+  }
+  if opts.positional.length() < 1 {
+    eprintln("usage: liwenfuel bound <in.wasm> [--export NAME]")
+    return 1
+  }
+  let input = match read_input(opts.positional[0]) {
+    Some(b) => b
+    None => return 2
+  }
+  let m = @wasm.decode_module(input) catch {
+    e => {
+      eprintln(e.describe())
+      return exit_code_of(e)
+    }
+  }
+  let report = @plan.bound_module(m, @cost.default_cost_model(), opts.export_name)
+  for (name, b) in report.exports {
+    match b {
+      @plan.Bound::Bounded(v) => {
+        if opts.json {
+          println(@facade.bound_bounded_json(name, v))
+        } else {
+          println(name + ": Bounded(" + v.to_string() + ")")
+        }
+      }
+      @plan.Bound::Unbounded(r) => {
+        if opts.json {
+          println(@facade.bound_unbounded_json(name, r.name(), 0, 0))
+        } else {
+          println(name + ": Unbounded(" + r.name() + ")")
+        }
+      }
+    }
+  }
+  if report.exports.length() == 0 {
+    eprintln("no matching exported function")
+    return 1
+  }
+  0
+}

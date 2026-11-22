@@ -1,1 +1,1 @@
-{"tests":{"liwenfuel.mbt":[]},"no_args_tests":{"liwenfuel.mbt":[]},"with_args_tests":{"liwenfuel.mbt":[]},"with_bench_args_tests":{"liwenfuel.mbt":[]},"async_tests":{"liwenfuel.mbt":[]},"async_tests_with_args":{"liwenfuel.mbt":[]}}
+{"tests":{"report.mbt":[],"liwenfuel.mbt":[]},"no_args_tests":{"report.mbt":[],"liwenfuel.mbt":[]},"with_args_tests":{"report.mbt":[],"liwenfuel.mbt":[]},"with_bench_args_tests":{"report.mbt":[],"liwenfuel.mbt":[]},"async_tests":{"report.mbt":[],"liwenfuel.mbt":[]},"async_tests_with_args":{"report.mbt":[],"liwenfuel.mbt":[]}}

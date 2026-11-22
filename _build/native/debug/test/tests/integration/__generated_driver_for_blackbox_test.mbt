@@ -494,6 +494,7 @@ let moonbit_test_driver_internal_no_args_tests : MoonBitTestDriverInternalTestMa
     8: (__test_7665726966795f746573742e6d6274_8, ["T4 mutant M09: F_EXHAUST loses unreachable → VF-102"]),
     9: (__test_7665726966795f746573742e6d6274_9, ["T4 mutant M12: modify original instruction → VF-301"]),
     10: (__test_7665726966795f746573742e6d6274_10, ["T4 mutant M14: remove ABI export → VF-101"]),
+    11: (__test_7665726966795f746573742e6d6274_11, ["T4 regression: br_if inside block/loop aligns plan and verify"]),
   },
 }
 
@@ -524,6 +525,85 @@ impl MoonBit_Test_Driver for MoonBit_Test_Driver_Internal_No_Args with fn run_te
       on_ok=() => handle_result(name, "", false),
       on_err=err => handle_result(name, error_to_string(err), false),
     )
+    true
+  } else {
+    false
+  }
+}
+// This file is included if async test is needed
+// This also introduces the dependency on async package
+
+///|
+#cfg(not(target="wasm-gc"))
+impl MoonBit_Async_Test_Driver for MoonBit_Async_Test_Driver_Impl with fn run_async_tests(
+  tests,
+) {
+  let moonbit_test_driver_internal_max_concurrent_tests : Int32 = 10
+  @moonbitlang/async.run_async_main(() => {
+    @moonbitlang/async.with_task_group(group => {
+      let mut i = 0
+      for _ in 0..<moonbit_test_driver_internal_max_concurrent_tests {
+        group.spawn_bg(() => {
+          while i < tests.length() {
+            let f = tests[i]
+            i += 1
+            f()
+          }
+        })
+      }
+    })
+    
+  })
+}
+
+///|
+#cfg(not(target="wasm-gc"))
+impl MoonBit_Async_Test_Driver for MoonBit_Async_Test_Driver_Impl with fn is_being_cancelled() {
+  @moonbitlang/async.is_being_cancelled()
+}
+// This file is introduced when tests without args is needed but when async is needed
+// This also introduces the dependency on async package
+
+///|
+let moonbit_test_driver_internal_async_tests : MoonBitTestDriverInternalTestMap[
+  async () -> Unit,
+] = {
+  "engine_test.mbt": {
+    0: (__test_656e67696e655f746573742e6d6274_0, ["T5 differential: original and metered agree"]),
+    1: (__test_656e67696e655f746573742e6d6274_1, ["T6 boundary: fuel=N passes and exhausts exactly"]),
+    2: (__test_656e67696e655f746573742e6d6274_2, ["T6 infinite loop traps after metering"]),
+  },
+}
+
+
+///|
+impl MoonBit_Test_Driver for MoonBit_Test_Driver_Internal_Async_No_Args with fn run_test(
+  async_tests,
+  filename,
+  index,
+  handle_start,
+  handle_result,
+  error_to_string,
+) {
+  if moonbit_test_driver_internal_async_tests.0.get(filename) is Some(index_map) &&
+    index_map.get(index) is Some((f, attrs)) {
+    let name = if attrs is [name, ..] { name } else { "" }
+    if MOONBIT_TEST_DRIVER_INTERNAL_IS_NATIVE {
+      for attr in attrs {
+        if attr is [.. "panic", ..] {
+          raise MoonBitTestDriverInternalSkipTest(name~)
+        }
+      }
+    }
+    async_tests.push(() => {
+      handle_start()
+      try f() catch {
+        err if MoonBit_Async_Test_Driver_Impl::is_being_cancelled() => raise err
+        err => handle_result(name, error_to_string(err), false)
+      } noraise {
+        _ => handle_result(name, "", false)
+      }
+    })
     true
   } else {
     false

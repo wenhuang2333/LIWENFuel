@@ -2,7 +2,17 @@ import {
   "zhanshishan/liwenfuel/src/wasm",
   "zhanshishan/liwenfuel/src/instrument",
   "zhanshishan/liwenfuel/src/verify",
+  "zhanshishan/liwenfuel/src/engine",
   "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+  "moonbitlang/async",
 } for "test"
 
 pkgtype(kind: "library")
+
+options(
+  targets: {
+    "engine_test.mbt": [ "native" ],
+  },
+)

@@ -2,6 +2,8 @@
 package "zhanshishan/liwenfuel/src/cert"
 
 // Values
+pub fn digest_hex(Bytes) -> String
+
 pub fn sha256(Bytes) -> Bytes
 
 pub fn sha256_hex(Bytes) -> String

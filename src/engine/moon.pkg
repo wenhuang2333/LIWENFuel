@@ -1,0 +1,11 @@
+import {
+  "moonbitlang/async/process",
+}
+
+options(
+  targets: {
+    "adapter.mbt": [ "native" ],
+  },
+)
+
+pkgtype(kind: "library")

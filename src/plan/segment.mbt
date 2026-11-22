@@ -113,26 +113,31 @@ fn plan_seq(ctx : PlanCtx, items : Array[Tree], base_index : Int, is_entry : Boo
         }
       }
       Tree::Block(instr, body) => {
-        // R3：block / loop 属于当前分段，其后开启新分段
+        // R3：block / loop 属于当前分段，其后开启新分段。
+        // `end` 不进入树，但占据一个平铺指令位置，索引必须跳过它，
+        // 否则 `start_index` 会与验证器的线扫结果错位。
         seg.add(ctx, instr)
         idx = idx + 1
         seg.close(ctx)
         plan_seq(ctx, body, idx, false)
-        idx = idx + count_instrs(body)
+        // +1：本层 block/loop 自己的 `end`
+        idx = idx + count_instrs(body) + 1
         seg = SegState::new(idx, false)
       }
       Tree::If(instr, then_body, else_body) => {
-        // R2：if 是终结指令，属于当前分段
+        // R2：if 是终结指令，属于当前分段。
+        // then 序列的末项是 `else`（已计入 then_body），`end` 不进树但占位置。
         seg.add(ctx, instr)
         idx = idx + 1
         seg.close(ctx)
         plan_seq(ctx, then_body, idx, false)
         idx = idx + count_instrs(then_body)
         if else_body.length() > 0 {
-          // else 本身是终结指令，属于 then 分支的最后一个分段
           plan_seq(ctx, else_body, idx, false)
           idx = idx + count_instrs(else_body)
         }
+        // +1：本层 if 自己的 `end`
+        idx = idx + 1
         seg = SegState::new(idx, false)
       }
       Tree::End(instr) => {
@@ -252,8 +257,12 @@ fn count_instrs(items : Array[Tree]) -> Int {
     match it {
       Tree::Plain(_) => n = n + 1
       Tree::End(_) => n = n + 1
-      Tree::Block(_, body) => n = n + 1 + count_instrs(body)
-      Tree::If(_, then_body, else_body) => n = n + 1 + count_instrs(then_body) + count_instrs(else_body)
+      // block/loop/if 本身 + 分支体 + 其 `end`（`end` 不进树，但占平铺位置）
+      Tree::Block(_, body) => n = n + 2 + count_instrs(body)
+      Tree::If(_, then_body, else_body) => {
+        n = n + 2 + count_instrs(then_body) + count_instrs(else_body)
+        // 含 else 时 `else` 已在 then_body 末尾计入；`end` 已由 +2 计入
+      }
     }
   }
   n
