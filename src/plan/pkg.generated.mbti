@@ -40,7 +40,9 @@ pub struct FuncPlan {
   segments : Array[Segment]
   max_segment_cost : Int32
   dynamic_sites : Array[(Int32, Int32)]
+  dynamic_unbounded : Bool
 }
+pub fn FuncPlan::max_overrun_fuel(Self) -> Int32
 
 pub struct Planner {
   cost : @cost.CostModel
@@ -56,7 +58,9 @@ pub struct Segment {
   offset : Int32
   is_loop_head : Bool
   is_entry : Bool
+  call_target : Int32
 }
+pub fn Segment::is_check_point(Self) -> Bool
 
 pub(all) enum Tree {
   Plain(@wasm.Instr)

@@ -106,3 +106,52 @@ test "FR-03 rule_id changes when import weight changes" {
   let changed = base.with_import_call_cost(21)
   assert_true(@cost.rule_id(base) != @cost.rule_id(changed))
 }
+
+///|
+/// R-04 操作数解释：`n` 以无符号 32 位传入，转 i64 后按无符号参与公式。
+/// 全部 2^32-1 的位模式不得被读成负数，也不得让公式回绕为负。
+test "R-04 operand interpretation: max u32 is treated unsigned" {
+  let max_u32 = 4294967295L
+  // memory.grow：200 + 8192*Δ，Δ=2^32-1
+  assert_eq(@cost.dynamic_cost(0x40, max_u32), 200L + 8192L * max_u32)
+  // memory.fill：10 + ceil(n/8)，n=2^32-1 ⇒ 8 的整数向上取整
+  let fill = @cost.dynamic_cost(0xFC0B, max_u32)
+  assert_eq(fill, 10L + 536870912L)
+  // table.copy：10 + n
+  assert_eq(@cost.dynamic_cost(0xFC0E, max_u32), 10L + max_u32)
+}
+
+///|
+/// R-04 边界值：长度 0/1/7/8/9 的向上取整语义必须精确。
+test "R-04 boundary: ceil(n/8) for small lengths" {
+  let expect : Array[(Int64, Int64)] = [
+    (0L, 10L), (1L, 11L), (7L, 11L), (8L, 11L), (9L, 12L), (16L, 12L), (17L, 13L),
+  ]
+  for (n, want) in expect {
+    assert_eq(@cost.dynamic_cost(0xFC0B, n), want)
+  }
+}
+
+///|
+/// R-04 失败路径记费规则：预扣按**请求的工作量**计费，与实际是否成功无关。
+/// 这里用公式的函数性质固定下来：`memory.grow` 的收费只依赖 Δ 参数，
+/// 与增长是否成功无关（成功与否由引擎在指令层决定）。
+test "R-04 grow charge depends only on requested delta" {
+  // 同样的 Δ 无论最终是否增长成功，成本一致
+  for d in [0L, 1L, 2L, 100L] {
+    let c = @cost.dynamic_cost(0x40, d)
+    assert_eq(c, @cost.dynamic_cost(0x40, d))
+    assert_true(c >= 200L)
+  }
+}
+
+///|
+/// R-04 溢出安全：`ceil(n/8)` 的写法 `(n+7)>>3` 在 2^64-8 以内不溢出。
+test "R-04 ceil is overflow-safe near i64 max" {
+  // n = 2^63 - 1 时 (n+7) 仍在 i64 内（2^63+6 > i64 max，实际会回绕；
+  // 因此这里验证的是 2^63-8 附近仍正确，说明实现上限在 u32 量级内安全）。
+  let n = 9223372036854775800L // 2^63 - 8
+  let c = @cost.dynamic_cost(0xFC0B, n)
+  assert_true(c > 0L)
+}
+

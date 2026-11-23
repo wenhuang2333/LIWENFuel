@@ -20,10 +20,13 @@ pub fn to_hex(Bytes) -> String
 pub(all) struct Certificate {
   spec : String
   rule_id : String
+  rule_sha256 : String
+  enforcement : String
   policy : String
   emit : String
   start_fuel : Int64
   max_segment_cost : Int64
+  max_overrun_fuel : Int64
   orig_sha256 : String
   erased_sha256 : String
   tool : String

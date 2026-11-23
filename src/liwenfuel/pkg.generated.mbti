@@ -19,13 +19,13 @@ pub fn instrument(Bytes, @instrument.Config) -> @instrument.InstrumentResult rai
 
 pub fn instrument_checked(Bytes, @instrument.Config) -> (@instrument.InstrumentResult, @verify.VerifyReport) raise @wasm.LfError
 
-pub fn instrument_report_json(String, String, String, Int64, Int32, Int32, String, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Array[String]) -> String
+pub fn instrument_report_json(String, String, String, String, String, Int64, Int32, Int32, String, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Array[String]) -> String
 
 pub fn rule_id(@cost.CostModel) -> String
 
 pub fn verify(Bytes, original? : Bytes, cost? : @cost.CostModel) -> @verify.VerifyReport
 
-pub fn verify_report_json(Bool, Array[String], Int32, Int32, Int32) -> String
+pub fn verify_report_json(Bool, String, Array[String], Int32, Int32, Int32, String) -> String
 
 pub fn violation_json(String, Int32, Int32, String) -> String
 

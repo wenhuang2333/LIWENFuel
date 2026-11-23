@@ -105,7 +105,7 @@ test "FR-06 G_FUEL initialized to start-fuel" {
 test "FR-09 start-fuel configurable" {
   let input = module_with_body(b"\x41\x01\x0b")
   let cfg = @instrument.Config::{
-    policy: @instrument.Policy::Eager,
+    policy: @instrument.Policy::Strict,
     emit: @instrument.Emit::Inline,
     start_fuel: 500L,
     prefix: "__lf_",

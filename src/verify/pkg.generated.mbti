@@ -13,7 +13,7 @@ pub fn check_v2(ScanResult, Int32, VerifyConfig, Array[Violation]) -> Unit
 
 pub fn check_v3(@wasm.Module, @wasm.Module, Array[Array[@wasm.Instr]], Abi, Array[Violation]) -> Unit
 
-pub fn check_v4(@wasm.Module, Bytes?, String, String, Array[Violation]) -> Unit
+pub fn check_v4(@wasm.Module, Bytes?, String, String, String, Array[Violation]) -> Unit
 
 pub fn identify_abi(@wasm.Module, String) -> Abi
 
@@ -66,6 +66,7 @@ pub(all) struct SegReq {
   cost : Int32
   is_loop_head : Bool
   is_entry : Bool
+  call_target : Int32
 }
 
 pub(all) struct VerifyConfig {
@@ -73,11 +74,13 @@ pub(all) struct VerifyConfig {
   cost : @cost.CostModel
   prefix : String
   check_lazy : Bool
+  check_points : Bool
 }
 pub fn VerifyConfig::default() -> Self
 
 pub(all) struct VerifyReport {
   ok : Bool
+  verification_level : String
   violations : Array[Violation]
   functions_checked : Int32
   charge_points : Int32

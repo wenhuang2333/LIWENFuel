@@ -101,7 +101,16 @@ pub fn canonical_encoding(m : CostModel) -> Bytes {
 /// 成本表的 `rule_id`：规范化编码的 SHA-256 前 16 个十六进制字符（LFS-1 §4.5）。
 ///
 /// 同一张表得到同一 `rule_id`；`rule_id` 变化即视为不同的计量口径。
+/// `rule_id` 只用于展示；绑定与比对使用完整的 `rule_sha256`。
 pub fn rule_id(m : CostModel) -> String {
-  let hex = @cert.sha256_hex(canonical_encoding(m))
+  let hex = rule_sha256(m)
   hex[0:16].to_owned()
+}
+
+///|
+/// 成本表规范化编码的完整 SHA-256（64 个十六进制字符）。
+///
+/// 证书、`conform` 与验证器用它绑定“完整规则摘要”；短 `rule_id` 仅是它的前缀。
+pub fn rule_sha256(m : CostModel) -> String {
+  @cert.sha256_hex(canonical_encoding(m))
 }

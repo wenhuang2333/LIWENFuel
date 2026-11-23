@@ -9,6 +9,8 @@ pub(all) struct VerifyConfig {
   prefix : String
   /// 是否检查 lazy 检查点（P1）
   check_lazy : Bool
+  /// 是否检查检查点完整性（strict 的“每段都要有检查”）。lazy 的 VF-204 也用它。
+  check_points : Bool
 }
 
 ///|
@@ -19,6 +21,7 @@ pub fn VerifyConfig::default() -> VerifyConfig {
     cost: @cost.default_cost_model(),
     prefix: "__lf_",
     check_lazy: false,
+    check_points: false,
   }
 }
 
@@ -41,6 +44,7 @@ pub fn verify(
       violations.push({ code: err.code(), func: -1, offset: err.offset(), message: err.describe() })
       return {
         ok: false,
+        verification_level: "structural",
         violations,
         functions_checked: 0,
         charge_points: 0,
@@ -90,6 +94,7 @@ pub fn verify(
           violations.push({ code: "VF-301", func: -1, offset: err.offset(), message: "original undecodable: " + err.describe() })
           return {
             ok: false,
+            verification_level: "original-bound",
             violations,
             functions_checked: n_orig_funcs,
             charge_points: total_charges,
@@ -109,9 +114,14 @@ pub fn verify(
     }
   }
   // V4：证书绑定
-  check_v4(m, original, @cost.rule_id(cfg.cost), erased_sha, violations)
+  check_v4(m, original, @cost.rule_id(cfg.cost), @cost.rule_sha256(cfg.cost), erased_sha, violations)
+  let level = match original {
+    Some(_) => "original-bound"
+    None => "structural"
+  }
   {
     ok: violations.length() == 0,
+    verification_level: level,
     violations,
     functions_checked: n_orig_funcs,
     charge_points: total_charges,

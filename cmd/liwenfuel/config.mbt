@@ -4,12 +4,13 @@ pub fn build_config(opts : Opts) -> @instrument.Config raise UsageError {
   let policy = match opts.policy {
     Some(p) => {
       match p {
-        "eager" => @instrument.Policy::Eager
-        "lazy" => @instrument.Policy::Lazy
+        // 兼容旧标签 eager/lazy；新名称 strict/bounded-lazy 语义更明确。
+        "strict" | "eager" => @instrument.Policy::Strict
+        "bounded-lazy" | "bounded_lazy" | "lazy" => @instrument.Policy::BoundedLazy
         _ => raise UsageError("unknown policy: " + p)
       }
     }
-    None => @instrument.Policy::Eager
+    None => @instrument.Policy::Strict
   }
   let emit = match opts.emit {
     Some(e) => {
@@ -54,12 +55,18 @@ pub fn build_config(opts : Opts) -> @instrument.Config raise UsageError {
 }
 
 ///|
-/// 策略的显示名。
+/// 策略的显示名（短标签）。
 pub fn policy_name(p : @instrument.Policy) -> String {
   match p {
-    @instrument.Policy::Eager => "eager"
-    @instrument.Policy::Lazy => "lazy"
+    @instrument.Policy::Strict => "eager"
+    @instrument.Policy::BoundedLazy => "lazy"
   }
+}
+
+///|
+/// 强制级别的稳定名称：`strict` / `bounded_lazy`。
+pub fn enforcement_name(p : @instrument.Policy) -> String {
+  @instrument.enforcement_name(p)
 }
 
 ///|

@@ -125,6 +125,7 @@ test "T4 M04: in default mode, +1 charge is accepted (equivalent mutant)" {
     cost: @cost.default_cost_model(),
     prefix: "__lf_",
     check_lazy: false,
+    check_points: false,
   }
   let r2 = @verify.verify(mutated, Some(input), cfg)
   assert_false(r2.ok)
@@ -235,4 +236,121 @@ test "T4 M16: stray fragment in a dead zone is rejected (VF-203)" {
     }
   }
   assert_true(stray)
+}
+
+///|
+/// 把模块的自定义节 `liwenfuel.cert` 换成给定载荷，其余不动。
+fn with_cert_payload(m : @wasm.Module, payload : Bytes) -> Bytes {
+  let customs : Array[@wasm.Custom] = []
+  for c in m.customs {
+    if c.name == "liwenfuel.cert" {
+      customs.push({ name: c.name, payload })
+    } else {
+      customs.push(c)
+    }
+  }
+  @wasm.encode_module({
+    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
+    exports: m.exports, start: m.start, codes: m.codes,
+    passthrough: m.passthrough, customs,
+  })
+}
+
+///|
+/// 文本替换（用于篡改证书 JSON 里的字段值）。
+fn replace_sub(s : String, from : String, to : String) -> String {
+  match find_substring(s, from) {
+    Some(i) => s[0:i].to_owned() + to + s[i + from.length():].to_owned()
+    None => s
+  }
+}
+
+///|
+/// 简单子串查找。
+fn find_substring(s : String, needle : String) -> Int? {
+  if needle.length() == 0 {
+    return Some(0)
+  }
+  let mut i = 0
+  while i + needle.length() <= s.length() {
+    let mut k = 0
+    let mut ok = true
+    while k < needle.length() {
+      if s[i + k] != needle[k] {
+        ok = false
+        break
+      }
+      k = k + 1
+    }
+    if ok {
+      return Some(i)
+    }
+    i = i + 1
+  }
+  None
+}
+
+///|
+/// T4 M17：篡改证书里的 rule_sha256 必须被 VF-401 拒绝。
+test "T4 M17: tampered rule_sha256 is rejected (VF-401)" {
+  let input = build_module(b"\x41\x01\x41\x02\x6a\x0b", false, false, "run")
+  let out = @instrument.instrument(input, @instrument.Config::default())
+  let m = @wasm.decode_module(out.bytes)
+  let mut cert = ""
+  for c in m.customs {
+    if c.name == "liwenfuel.cert" {
+      cert = @utf8.decode_lossy(c.payload)
+    }
+  }
+  // 把 rule_sha256 的完整摘要改一个字符
+  let mut changed = ""
+  let mut i = 0
+  let mut flipped = false
+  // 找到 "rule_sha256":" 之后第一个字符并翻转
+  match find_substring(cert, "rule_sha256\":\"") {
+    Some(anchor) => {
+      let at = anchor + "rule_sha256\":\"".length()
+      while i < cert.length() {
+        let ch = cert[i]
+        if !flipped && i == at {
+          changed = changed + (if ch == '0' { "1" } else { "0" })
+          flipped = true
+        } else {
+          changed = changed + ch.to_int().unsafe_to_char().to_string()
+        }
+        i = i + 1
+      }
+    }
+    None => abort("no rule_sha256 in cert")
+  }
+  let mutated = with_cert_payload(m, @utf8.encode(changed))
+  assert_rejected(mutated, input, "VF-401")
+}
+
+///|
+/// T4 M18：篡改证书里的 erased_sha256 必须被 VF-401 拒绝。
+test "T4 M18: tampered erased_sha256 is rejected (VF-401)" {
+  let input = build_module(b"\x41\x2a\x0b", false, false, "run")
+  let out = @instrument.instrument(input, @instrument.Config::default())
+  let m = @wasm.decode_module(out.bytes)
+  let mut cert = ""
+  for c in m.customs {
+    if c.name == "liwenfuel.cert" {
+      cert = @utf8.decode_lossy(c.payload)
+    }
+  }
+  let mutated_cert = replace_sub(cert, "erased_sha256\":\"", "erased_sha256\":\"0")
+  // 去掉原来第一个字符之外的影响：直接把前缀后的首字符整体替换为 "0"+原值
+  let mutated = with_cert_payload(m, @utf8.encode(mutated_cert))
+  assert_rejected(mutated, input, "VF-401")
+}
+
+///|
+/// T4 M19：整段证书替换为畸形 JSON 必须被 VF-401 拒绝（不得当作“无证书”放行）。
+test "T4 M19: malformed certificate is rejected (VF-401)" {
+  let input = build_module(b"\x41\x2a\x0b", false, false, "run")
+  let out = @instrument.instrument(input, @instrument.Config::default())
+  let m = @wasm.decode_module(out.bytes)
+  let mutated = with_cert_payload(m, b"not-json")
+  assert_rejected(mutated, input, "VF-401")
 }

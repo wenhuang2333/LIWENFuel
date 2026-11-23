@@ -3,6 +3,10 @@
 ///
 /// 对擦除后的序列独立重新切分；每个成本 > 0 的分段起点必须紧跟一条扣费记录，
 /// 金额 ≥ 分段成本（`--exact` 要求相等）；未被任何分段消费的扣费记录 → VF-203。
+///
+/// `check_points` 为真时额外要求每个检查点分段带有检查（VF-204）：
+/// - `Strict` 策略要求每个分段都带检查；
+/// - `BoundedLazy` 策略只要求检查点（环头、入口、含调用段）带检查。
 pub fn check_v2(
   scan : ScanResult,
   func_index : Int,
@@ -30,14 +34,22 @@ pub fn check_v2(
       })
     } else {
       used[found] = true
-      // lazy 策略：环头与含调用函数入口必须有检查（LFS-1 §4.4.2 VF-204）。
-      if cfg.check_lazy && (seg.is_loop_head || seg.is_entry) && !scan.charges[found].has_check {
-        violations.push({
-          code: "VF-204",
-          func: func_index,
-          offset: seg.start,
-          message: "missing check at loop head or function entry",
-        })
+      // 检查点完整性（VF-204）。strict 要求每个分段带检查；
+      // bounded-lazy 只要求检查点带检查（其余段允许只有扣费）。
+      if cfg.check_points {
+        let needs_check = if cfg.check_lazy {
+          seg.is_loop_head || seg.is_entry || seg.call_target >= 0
+        } else {
+          true
+        }
+        if needs_check && !scan.charges[found].has_check {
+          violations.push({
+            code: "VF-204",
+            func: func_index,
+            offset: seg.start,
+            message: "missing check at segment start (enforcement requires a check here)",
+          })
+        }
       }
       let amount = scan.charges[found].amount
       if cfg.exact {

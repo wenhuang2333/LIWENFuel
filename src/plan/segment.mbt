@@ -36,6 +36,9 @@ pub struct Segment {
   is_loop_head : Bool
   /// 该分段是否位于函数入口
   is_entry : Bool
+  /// 命中该分段的最后一条 `call` 的目标索引（无调用为 -1）。
+  /// 用于判断入口检查是否足以覆盖函数体内全部调用（LFS-1 §4.4.2）。
+  call_target : Int
 }
 
 ///|
@@ -45,17 +48,73 @@ pub struct FuncPlan {
   func_index : Int
   /// 各分段的计量点
   segments : Array[Segment]
-  /// 最大分段成本（eager 策略的超支上界，LFS-1 §4.4.2）
+  /// 最大分段成本（strict 策略的超支上界，LFS-1 §4.4.2）
   max_segment_cost : Int
   /// 动态指令站点数量
   dynamic_sites : Array[(Int, Int)]
+  /// 是否含有“无法静态限定成本”的动态指令。
+  /// 只要出现，bounded-lazy 就无法给出可证明的超额上界，必须拒绝或退化为 strict。
+  dynamic_unbounded : Bool
+}
+
+///|
+/// 分段是否为检查点（LFS-1 §4.4.2）。
+///
+/// 检查点集合（strict 与 bounded-lazy 共用）：环头、函数入口，
+/// 以及含内部调用（`call_target >= 0`）的分段——任何 `call` 之前先检查。
+/// 入口分段在任何直线/分支结构下都最先执行，入口检查覆盖了“函数内全部调用”
+/// 与“函数返回前”的边界，因此不需要在 Return/End 额外放检查。
+pub fn Segment::is_check_point(self : Segment) -> Bool {
+  self.is_loop_head || self.is_entry || self.call_target >= 0
+}
+
+///|
+/// 动态指令中成本无法静态限定的那些（依赖运行期数据）。
+fn is_unbounded_dynamic(opcode : Int) -> Bool {
+  match opcode {
+    0x40 | 0xFC08 | 0xFC0A | 0xFC0B | 0xFC0C | 0xFC0E | 0xFC0F | 0xFC11 => true
+    _ => false
+  }
+}
+
+///|
+/// 一个函数的 bounded-lazy 超额上界（LFS-1 §4.4.2）。
+///
+/// 检查点把函数体切成若干块；燃料恰在块内耗尽时，块内剩余指令仍会执行，
+/// 因此块内累计成本就是该函数的最大可能超额。取所有块的最大值即
+/// `max_overrun_fuel`：任一检查点处剩余燃料 ≥ 0，其后未检查的累计成本不超过它。
+///
+/// 含无法静态限定的动态指令时返回 -1（调用方必须拒绝或退化为 strict）。
+pub fn FuncPlan::max_overrun_fuel(self : FuncPlan) -> Int {
+  if self.dynamic_unbounded {
+    return -1
+  }
+  let mut run = 0
+  let mut best = 0
+  for seg in self.segments {
+    if seg.is_check_point() {
+      run = seg.cost
+    } else {
+      run = run + seg.cost
+    }
+    if run > best {
+      best = run
+    }
+  }
+  best
 }
 
 ///|
 /// 规划一个函数的分段。
 pub fn Planner::plan_func(self : Planner, func_index : Int, body : @wasm.FuncBody) -> FuncPlan {
   let tree = build_tree(body.instrs) catch {
-    _ => return { func_index, segments: [], max_segment_cost: 0, dynamic_sites: [] }
+    _ => return {
+      func_index,
+      segments: [],
+      max_segment_cost: 0,
+      dynamic_sites: [],
+      dynamic_unbounded: false,
+    }
   }
   let ctx = PlanCtx::{
     cost: self.cost,
@@ -69,11 +128,18 @@ pub fn Planner::plan_func(self : Planner, func_index : Int, body : @wasm.FuncBod
   for s in ctx.dynamic_sites {
     dyn_sites.push(s)
   }
+  let mut dyn_unbounded = false
+  for (_, opcode) in dyn_sites {
+    if is_unbounded_dynamic(opcode) {
+      dyn_unbounded = true
+    }
+  }
   {
     func_index,
     segments: ctx.segments,
     max_segment_cost: ctx.max_segment_cost,
     dynamic_sites: dyn_sites,
+    dynamic_unbounded: dyn_unbounded,
   }
 }
 
@@ -106,6 +172,7 @@ fn plan_seq_marked(
       offset: ctx.segments[before].offset,
       is_loop_head: true,
       is_entry: ctx.segments[before].is_entry,
+      call_target: ctx.segments[before].call_target,
     }
   }
 }
@@ -188,12 +255,14 @@ priv struct SegState {
   is_loop_head : Bool
   is_entry : Bool
   mut closed : Bool
+  /// 本段内最后一条 `call` 的目标索引（无调用为 -1）
+  mut call_target : Int
 }
 
 ///|
 /// 新建分段。
 fn SegState::new(start_index : Int, is_entry : Bool) -> SegState {
-  { start_index, length: 0, cost: 0, offset: -1, is_loop_head: false, is_entry, closed: false }
+  { start_index, length: 0, cost: 0, offset: -1, is_loop_head: false, is_entry, closed: false, call_target: -1 }
 }
 
 ///|
@@ -204,6 +273,13 @@ fn SegState::add(self : SegState, ctx : PlanCtx, instr : @wasm.Instr) -> Unit {
   }
   self.length = self.length + 1
   self.cost = self.cost + instr_cost(ctx, instr)
+  // 记下段内最后一条调用指令的目标；用于判定该段是否为检查点。
+  if instr.opcode == 0x10 || instr.opcode == 0x12 {
+    match instr.imm {
+      @wasm.Imm::Idx(t) => self.call_target = t
+      _ => ()
+    }
+  }
 }
 
 ///|
@@ -221,6 +297,7 @@ fn SegState::close(self : SegState, ctx : PlanCtx) -> Unit {
       offset: self.offset,
       is_loop_head: self.is_loop_head,
       is_entry: self.is_entry,
+      call_target: self.call_target,
     })
     if self.cost > ctx.max_segment_cost {
       ctx.max_segment_cost = self.cost

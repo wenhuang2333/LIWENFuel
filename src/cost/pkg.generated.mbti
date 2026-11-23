@@ -22,6 +22,8 @@ pub fn dynamic_cost(Int32, Int64) -> Int64
 
 pub fn rule_id(CostModel) -> String
 
+pub fn rule_sha256(CostModel) -> String
+
 pub fn validate_cost_model(CostModel) -> Unit raise @wasm.LfError
 
 // Errors

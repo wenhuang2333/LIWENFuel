@@ -19,11 +19,19 @@ pub(all) struct Config {
 
 ///|
 /// 检查策略（LFS-1 §4.4.2）。
+///
+/// 两个策略都是**预扣费**：每个计量点在执行本段业务指令前扣除本段成本。
+/// 区别只在“何时检查剩余燃料是否 < 0”：
+/// - `Strict`：每个计量点扣费后立即检查。任一时刻剩余为负即在本段执行前 trap，
+///   预算边界严格（超额执行至多为本段成本）。
+/// - `BoundedLazy`：只在检查点（环头、函数入口、含内部调用的分段）扣费后检查，
+///   从而减少内联检查的体积。检查点之间的未检查累计成本有可证明上界
+///   `max_overrun_fuel`，写入证书与报告；无法证明时拒绝生成。
 pub(all) enum Policy {
-  /// 每个计量点扣费后立即检查（P0）
-  Eager
-  /// 计量点只扣费，检查点仅在环头与含调用函数入口（P1）
-  Lazy
+  /// 每个计量点扣费后立即检查（严格预算边界）
+  Strict
+  /// 只在检查点检查；超额有可证明上界
+  BoundedLazy
 }
 
 ///|
@@ -45,10 +53,10 @@ pub(all) enum DynamicMode {
 }
 
 ///|
-/// 默认配置：eager + inline + helper + start-fuel 1e8。
+/// 默认配置：strict + inline + helper + start-fuel 1e8。
 pub fn Config::default() -> Config {
   {
-    policy: Policy::Eager,
+    policy: Policy::Strict,
     emit: Emit::Inline,
     start_fuel: 100000000L,
     prefix: "__lf_",
@@ -71,6 +79,9 @@ pub(all) struct InstrumentResult {
   charge_points : Int
   /// 最大分段成本
   max_segment_cost : Int
+  /// 该策略下的最大超额执行成本（strict 为 0 或最大段成本之外的上界；
+  /// bounded-lazy 为可证明上界）。见 `Policy`。
+  max_overrun_fuel : Int
   /// 动态指令站点：grow / bulk8 / bulk1 的数量
   dyn_grow : Int
   dyn_bulk8 : Int
@@ -143,6 +154,7 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
   let planner = @plan.Planner::new(cm, n_imp_f)
   let mut total_charge = 0
   let mut max_seg = 0
+  let mut max_overrun = 0
   let mut dyn_grow_n = 0
   let mut dyn_bulk8_n = 0
   let mut dyn_bulk1_n = 0
@@ -168,6 +180,24 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
     }
     if is_reject && fp.dynamic_sites.length() > 0 {
       raise @wasm.LfError::Unsupported("dynamic-cost instruction with --dynamic reject", 0)
+    }
+    // bounded-lazy 必须能证明超额上界；含无法静态限定的动态指令时拒绝，
+    // 而不是给出一个“看起来有界、实际没有”的模块（LFS-1 §4.4.2）。
+    let is_bounded_lazy = match cfg.policy {
+      Policy::BoundedLazy => true
+      Policy::Strict => false
+    }
+    if is_bounded_lazy {
+      let ov = fp.max_overrun_fuel()
+      if ov < 0 {
+        raise @wasm.LfError::Unsupported(
+          "bounded-lazy cannot bound dynamic cost in function " + fi.to_string() + "; use strict",
+          0,
+        )
+      }
+      if ov > max_overrun {
+        max_overrun = ov
+      }
     }
     // 5. 重写函数体
     let rewritten = rewrite_func(body, fp, idx, cfg)
@@ -208,10 +238,13 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
       let cert = @cert.Certificate::{
         spec: "LFS-1",
         rule_id: @cost.rule_id(cm),
+        rule_sha256: @cost.rule_sha256(cm),
+        enforcement: enforcement_name(cfg.policy),
         policy: policy_name(cfg.policy),
         emit: emit_name(cfg.emit),
         start_fuel: cfg.start_fuel,
         max_segment_cost: Int64::from_int(max_seg),
+        max_overrun_fuel: Int64::from_int(max_overrun),
         orig_sha256: orig_sha,
         erased_sha256: erased_sha,
         tool: "liwenfuel@0.1.0",
@@ -240,6 +273,7 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
     bytes,
     charge_points: total_charge,
     max_segment_cost: max_seg,
+    max_overrun_fuel: max_overrun,
     dyn_grow: dyn_grow_n,
     dyn_bulk8: dyn_bulk8_n,
     dyn_bulk1: dyn_bulk1_n,
@@ -261,17 +295,15 @@ fn rewrite_func(
   // 建立「指令下标 -> 片段」映射，键为分段起点下标
   let charge_at : Array[Array[@wasm.Instr]] = Array::make(body.instrs.length(), [])
   let is_lazy = match cfg.policy {
-    Policy::Lazy => true
-    Policy::Eager => false
+    Policy::BoundedLazy => true
+    Policy::Strict => false
   }
   for seg in fp.segments {
     if seg.start_index < body.instrs.length() {
       let off = body.instrs[seg.start_index].offset
       if is_lazy {
-        // S-LAZY：计量点只扣费；检查点仅在环头与含调用函数入口。
-        let need_check = seg.is_loop_head || seg.is_entry || body_has_call(body)
-        if need_check {
-          // 扣费 + 检查 = 完整 S-EAGER 形态
+        // BoundedLazy：计量点只扣费；在检查点（环头、入口、含调用段）扣费后检查。
+        if seg.is_check_point() {
           charge_at[seg.start_index] = eager_fragment(idx, seg.cost, off)
         } else {
           charge_at[seg.start_index] = charge_only_fragment(idx, seg.cost, off)
@@ -349,11 +381,20 @@ fn matches_eager(instrs : Array[@wasm.Instr], i : Int) -> Bool {
 
 
 ///|
-/// 策略的显示名。
+/// 策略的显示名（兼容短标签）。
 pub fn policy_name(p : Policy) -> String {
   match p {
-    Policy::Eager => "eager"
-    Policy::Lazy => "lazy"
+    Policy::Strict => "eager"
+    Policy::BoundedLazy => "lazy"
+  }
+}
+
+///|
+/// 强制级别的稳定名称（写入证书与报告）：`strict` / `bounded_lazy`。
+pub fn enforcement_name(p : Policy) -> String {
+  match p {
+    Policy::Strict => "strict"
+    Policy::BoundedLazy => "bounded_lazy"
   }
 }
 
@@ -400,16 +441,4 @@ fn encode_erased_view(orig : @wasm.Module, instrumented : @wasm.Module) -> Bytes
     passthrough: instrumented.passthrough,
     customs,
   })
-}
-
-
-///|
-/// 函数体是否含 `call` 指令（lazy 策略的入口检查条件，LFS-1 §4.4.2）。
-fn body_has_call(body : @wasm.FuncBody) -> Bool {
-  for instr in body.instrs {
-    if instr.opcode == 0x10 || instr.opcode == 0x12 {
-      return true
-    }
-  }
-  false
 }

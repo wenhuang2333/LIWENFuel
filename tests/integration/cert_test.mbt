@@ -69,7 +69,7 @@ test "FR-14 tampered certificate is rejected (VF-401)" {
 test "FR-14 cert off means no certificate section" {
   let input = build_module(b"\x41\x01\x0b", false, false, "run")
   let cfg = @instrument.Config::{
-    policy: @instrument.Policy::Eager,
+    policy: @instrument.Policy::Strict,
     emit: @instrument.Emit::Inline,
     start_fuel: 100000000L,
     prefix: "__lf_",

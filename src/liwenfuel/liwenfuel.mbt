@@ -34,6 +34,7 @@ pub fn verify(
     cost: cost.unwrap_or(@cost.default_cost_model()),
     prefix: "__lf_",
     check_lazy: false,
+    check_points: true,
   }
   @verify.verify(instrumented, original, cfg)
 }
@@ -45,11 +46,17 @@ pub fn instrument_checked(
   config : @instrument.Config,
 ) -> (@instrument.InstrumentResult, @verify.VerifyReport) raise @wasm.LfError {
   let result = @instrument.instrument(input, config)
+  // 用策略决定检查点完整性检查：strict 要求每段带检查，bounded-lazy 要求检查点带检查。
+  let is_bounded_lazy = match config.policy {
+    @instrument.Policy::BoundedLazy => true
+    @instrument.Policy::Strict => false
+  }
   let cfg = @verify.VerifyConfig::{
     exact: false,
     cost: @cost.default_cost_model(),
     prefix: config.prefix,
-    check_lazy: false,
+    check_lazy: is_bounded_lazy,
+    check_points: true,
   }
   let report = @verify.verify(result.bytes, Some(input), cfg)
   (result, report)

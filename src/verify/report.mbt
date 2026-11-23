@@ -16,6 +16,8 @@ pub(all) struct Violation {
 pub(all) struct VerifyReport {
   /// 是否全部通过
   ok : Bool
+  /// 验证等级：`structural`（无原模块，仅 V1/V2/V4）或 `original-bound`（含 V3）
+  verification_level : String
   /// 违规清单
   violations : Array[Violation]
   /// 检查过的函数数

@@ -42,10 +42,13 @@ fn cmd_instrument(argv : Array[String]) -> Int {
       return 1
     }
   }
-  let rule_id = @cost.rule_id(@cost.default_cost_model())
+  let cm = @cost.default_cost_model()
+  let rule_id = @cost.rule_id(cm)
   let report = @facade.instrument_report_json(
     rule_id,
+    @cost.rule_sha256(cm),
     policy_name(cfg.policy),
+    enforcement_name(cfg.policy),
     emit_name(cfg.emit),
     cfg.start_fuel,
     input.length(),
@@ -54,6 +57,7 @@ fn cmd_instrument(argv : Array[String]) -> Int {
     result.output_bytes,
     result.charge_points,
     result.max_segment_cost,
+    result.max_overrun_fuel,
     result.dyn_grow,
     result.dyn_bulk8,
     result.dyn_bulk1,
@@ -73,6 +77,7 @@ fn cmd_instrument(argv : Array[String]) -> Int {
   } else {
     println("instrumented " + path + " -> " + opts.output.unwrap())
     println("  rule_id=" + rule_id)
+    println("  enforcement=" + enforcement_name(cfg.policy) + " max_overrun_fuel=" + result.max_overrun_fuel.to_string())
     println("  charge_points=" + result.charge_points.to_string() + " max_segment_cost=" + result.max_segment_cost.to_string())
     println("  input=" + input.length().to_string() + "B output=" + result.output_bytes.to_string() + "B")
     for w in result.warnings {
@@ -112,7 +117,9 @@ fn cmd_verify(argv : Array[String]) -> Int {
     exact: opts.exact,
     cost: @cost.default_cost_model(),
     prefix: opts.prefix.unwrap_or("__lf_"),
-    check_lazy: false,
+    check_lazy: opts.policy == Some("bounded-lazy") || opts.policy == Some("bounded_lazy") ||
+      opts.policy == Some("lazy"),
+    check_points: true,
   }
   let report = @verify.verify(instrumented, original, cfg)
   if opts.json {
@@ -120,13 +127,23 @@ fn cmd_verify(argv : Array[String]) -> Int {
     for v in report.violations {
       vs.push(@facade.violation_json(v.code, v.func, v.offset, v.message))
     }
-    println(@facade.verify_report_json(report.ok, vs, report.functions_checked, report.charge_points, report.max_segment_cost))
+    println(@facade.verify_report_json(
+      report.ok,
+      report.verification_level,
+      vs,
+      report.functions_checked,
+      report.charge_points,
+      report.max_segment_cost,
+      report.erased_sha256,
+    ))
   } else if report.ok {
     println("ok: " + report.functions_checked.to_string() + " functions, " +
       report.charge_points.to_string() + " charge points, max_segment_cost=" +
       report.max_segment_cost.to_string())
+    println("  verification_level=" + report.verification_level)
+    println("  erased_sha256=" + report.erased_sha256)
   } else {
-    println("FAILED: " + report.violations.length().to_string() + " violation(s)")
+    println("FAILED: " + report.violations.length().to_string() + " violation(s) (verification_level=" + report.verification_level + ")")
     for v in report.violations {
       println("  " + v.code + " func=" + v.func.to_string() + " offset=" + v.offset.to_string() + " " + v.message)
     }

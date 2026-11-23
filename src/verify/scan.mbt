@@ -42,6 +42,8 @@ pub(all) struct SegReq {
   is_loop_head : Bool
   /// 是否函数入口
   is_entry : Bool
+  /// 分段内最后一条 `call` 的目标索引（无调用为 -1）
+  call_target : Int
 }
 
 ///|
@@ -229,6 +231,7 @@ fn rescan(
   let mut seg_cost = 0
   let mut seg_is_loop = false
   let mut seen_instr_in_seg = false
+  let mut seg_call_target = -1
   // 下一个分段是否为环头：`loop` 指令之后的第一个分段（LFS-1 §4.4.2）
   let mut next_is_loop_head = false
   let mut dead = false
@@ -246,9 +249,10 @@ fn rescan(
         seen_instr_in_seg = true
       }
       // 关闭当前分段
-      flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0)
+      flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0, seg_call_target)
       seg_cost = 0
       seg_is_loop = false
+      seg_call_target = -1
       seen_instr_in_seg = false
       dead = false
       if code == 0x03 {
@@ -264,17 +268,19 @@ fn rescan(
         seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
         seen_instr_in_seg = true
       }
-      flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0)
+      flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0, seg_call_target)
       seg_cost = 0
       seg_is_loop = false
+      seg_call_target = -1
       seen_instr_in_seg = false
       dead = false
       i = i + 1
     } else if code == 0x0B {
       // end：终结当前分段
-      flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0)
+      flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0, seg_call_target)
       seg_cost = 0
       seg_is_loop = false
+      seg_call_target = -1
       seen_instr_in_seg = false
       dead = false
       i = i + 1
@@ -288,11 +294,18 @@ fn rescan(
           }
         }
         seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
+        if code == 0x12 {
+          match instr.imm {
+            @wasm.Imm::Idx(t) => seg_call_target = t
+            _ => ()
+          }
+        }
         seen_instr_in_seg = true
       }
-      flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0)
+      flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0, seg_call_target)
       seg_cost = 0
       seg_is_loop = false
+      seg_call_target = -1
       seen_instr_in_seg = false
       if is_unconditional(code) {
         dead = true
@@ -308,12 +321,19 @@ fn rescan(
           }
         }
         seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
+        // 记下段内最后一条 call / call_ref 的目标；用于检查点完整性（VF-204）。
+        if code == 0x10 || code == 0x14 {
+          match instr.imm {
+            @wasm.Imm::Idx(t) => seg_call_target = t
+            _ => ()
+          }
+        }
         seen_instr_in_seg = true
       }
       i = i + 1
     }
   }
-  flush_seg(out, seg_start, seg_cost, seg_is_loop, false)
+  flush_seg(out, seg_start, seg_cost, seg_is_loop, false, seg_call_target)
   out
 }
 
@@ -325,11 +345,12 @@ fn flush_seg(
   cost : Int,
   is_loop : Bool,
   entry_hint : Bool,
+  call_target : Int,
 ) -> Unit {
   if cost > 0 {
     // 函数入口分段的两条判据：调用方给的提示，或分段起点就是函数体首条指令。
     let is_entry = entry_hint || start == 0
-    out.push({ start, cost, is_loop_head: is_loop, is_entry })
+    out.push({ start, cost, is_loop_head: is_loop, is_entry, call_target })
   }
 }
 

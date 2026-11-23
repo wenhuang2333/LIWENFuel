@@ -68,7 +68,7 @@ async test "T6 boundary: fuel=N passes and exhausts exactly" {
       // i32.const 1 ; i32.const 2 ; i32.add ; end，分段成本 3
       let input = module_i32(b"\x41\x01\x41\x02\x6a\x0b")
       let cfg = @instrument.Config::{
-        policy: @instrument.Policy::Eager,
+        policy: @instrument.Policy::Strict,
         emit: @instrument.Emit::Inline,
         start_fuel: 3L,
         prefix: "__lf_",
@@ -82,6 +82,42 @@ async test "T6 boundary: fuel=N passes and exhausts exactly" {
       let r = eng.invoke(p_out, "run", [])
       assert_eq(r.exit_code, 0)
       assert_eq(r.stdout.trim().to_owned(), "3")
+    }
+  }
+}
+
+///|
+/// 路线图 R-01（strict 边界）：直线函数在预算低于真实成本时不得静默正常返回，
+/// 必须在执行本段业务指令前 trap。这是 strict 与旧 lazy 语义的分界线。
+async test "R-01 strict: straight-line below cost traps, does not return" {
+  match engine_path() {
+    None => println("skipped: set LIWENFUEL_WASM5 to run engine tests")
+    Some(exe) => {
+      let eng = @engine.ProcessEngine::new(exe)
+      let input = module_i32(b"\x41\x01\x41\x02\x6a\x0b") // 成本 3，返回 3
+      let mk = fn(fuel : Int64) raise {
+        @instrument.instrument(input, @instrument.Config::{
+          policy: @instrument.Policy::Strict,
+          emit: @instrument.Emit::Inline,
+          start_fuel: fuel,
+          prefix: "__lf_",
+          dynamic: @instrument.DynamicMode::Helper,
+          keep_debug: false,
+          cert: true,
+        })
+      }
+      let p_ok = write_temp("r01_ok.wasm", mk(3L).bytes)
+      let p_low = write_temp("r01_low.wasm", mk(2L).bytes)
+      let p_zero = write_temp("r01_zero.wasm", mk(0L).bytes)
+      // fuel=3 恰好够：返回 3
+      let ok = eng.invoke(p_ok, "run", [])
+      assert_eq(ok.exit_code, 0)
+      assert_eq(ok.stdout.trim().to_owned(), "3")
+      // fuel=2 / 0：必须 trap（引擎以非零退出或 Unreachable 文本体现）
+      let low = eng.invoke(p_low, "run", [])
+      assert_true(low.exit_code != 0 || low.stdout.contains("Unreachable"))
+      let zero = eng.invoke(p_zero, "run", [])
+      assert_true(zero.exit_code != 0 || zero.stdout.contains("Unreachable"))
     }
   }
 }
@@ -113,7 +149,7 @@ async test "T6 infinite loop traps after metering" {
       push_section(res, 10, cp)
       let input = Bytes::from_array(res)
       let cfg = @instrument.Config::{
-        policy: @instrument.Policy::Eager,
+        policy: @instrument.Policy::Strict,
         emit: @instrument.Emit::Inline,
         start_fuel: 1000L,
         prefix: "__lf_",

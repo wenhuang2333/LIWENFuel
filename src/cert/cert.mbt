@@ -8,9 +8,13 @@
 pub(all) struct Certificate {
   /// 规格版本
   spec : String
-  /// 成本表指纹
+  /// 成本表指纹（短，仅展示）
   rule_id : String
-  /// 检查策略
+  /// 成本表完整摘要（SHA-256，64 位十六进制）；绑定与比对用它
+  rule_sha256 : String
+  /// 强制级别：`strict` / `bounded_lazy`
+  enforcement : String
+  /// 检查策略短标签（`eager` / `lazy`，兼容旧字段）
   policy : String
   /// 发射模式
   emit : String
@@ -18,6 +22,8 @@ pub(all) struct Certificate {
   start_fuel : Int64
   /// 最大分段成本
   max_segment_cost : Int64
+  /// 该策略下的最大超额执行成本（strict 段执行前的上界；bounded-lazy 的检查点间隔上界）
+  max_overrun_fuel : Int64
   /// 原模块摘要
   orig_sha256 : String
   /// 擦除后模块摘要
@@ -32,13 +38,20 @@ pub const CERT_SECTION_NAME : String = "liwenfuel.cert"
 
 ///|
 /// 把证书序列化为 UTF-8 JSON 字节（键按字典序）。
+///
+/// 键序：emit, enforcement, erased_sha256, max_overrun_fuel, max_segment_cost,
+/// orig_sha256, policy, rule_id, rule_sha256, spec, start_fuel, tool。
 pub fn Certificate::to_bytes(self : Certificate) -> Bytes {
   let buf = StringBuilder()
   buf.write_string("{\"emit\":\"")
   buf.write_string(self.emit)
+  buf.write_string("\",\"enforcement\":\"")
+  buf.write_string(self.enforcement)
   buf.write_string("\",\"erased_sha256\":\"")
   buf.write_string(self.erased_sha256)
-  buf.write_string("\",\"max_segment_cost\":")
+  buf.write_string("\",\"max_overrun_fuel\":")
+  buf.write_string(self.max_overrun_fuel.to_string())
+  buf.write_string(",\"max_segment_cost\":")
   buf.write_string(self.max_segment_cost.to_string())
   buf.write_string(",\"orig_sha256\":\"")
   buf.write_string(self.orig_sha256)
@@ -46,6 +59,8 @@ pub fn Certificate::to_bytes(self : Certificate) -> Bytes {
   buf.write_string(self.policy)
   buf.write_string("\",\"rule_id\":\"")
   buf.write_string(self.rule_id)
+  buf.write_string("\",\"rule_sha256\":\"")
+  buf.write_string(self.rule_sha256)
   buf.write_string("\",\"spec\":\"")
   buf.write_string(self.spec)
   buf.write_string("\",\"start_fuel\":")
@@ -57,28 +72,32 @@ pub fn Certificate::to_bytes(self : Certificate) -> Bytes {
 }
 
 ///|
-/// 从证书字节解析出字段的原始文本（最小解析：不依赖 JSON 库）。
+/// 从证书字节解析出字段（最小解析：不依赖 JSON 库）。
 ///
-/// 返回 `(rule_id, orig_sha256, erased_sha256, policy, emit, start_fuel)`；
-/// 任一字段缺失返回 `None`。
+/// 返回完整证书；任一必需字段缺失返回 `None`。
 pub fn parse_certificate(bytes : Bytes) -> Certificate? {
   let s = @utf8.decode_lossy(bytes)
   let rule_id = extract_string_field(s, "rule_id")
+  let rule_sha256 = extract_string_field(s, "rule_sha256")
   let orig = extract_string_field(s, "orig_sha256")
   let erased = extract_string_field(s, "erased_sha256")
   let policy = extract_string_field(s, "policy")
   let emit = extract_string_field(s, "emit")
   let start_fuel = extract_int_field(s, "start_fuel")
   let max_seg = extract_int_field(s, "max_segment_cost")
+  let max_overrun = extract_int_field(s, "max_overrun_fuel")
   match (rule_id, orig, erased, policy, emit, start_fuel, max_seg) {
     (Some(r), Some(o), Some(e), Some(p), Some(m), Some(sf), Some(ms)) =>
       Some({
-        spec: "LFS-1",
+        spec: extract_string_field(s, "spec").unwrap_or("LFS-1"),
         rule_id: r,
+        rule_sha256: rule_sha256.unwrap_or(""),
+        enforcement: extract_string_field(s, "enforcement").unwrap_or(""),
         policy: p,
         emit: m,
         start_fuel: sf,
         max_segment_cost: ms,
+        max_overrun_fuel: max_overrun.unwrap_or(0L),
         orig_sha256: o,
         erased_sha256: e,
         tool: extract_string_field(s, "tool").unwrap_or(""),

@@ -28,7 +28,9 @@ fn json_str(s : String) -> String {
 /// 插桩报告（DOC-07 §7.3 第一段）。
 pub fn instrument_report_json(
   rule_id : String,
+  rule_sha256 : String,
   policy : String,
+  enforcement : String,
   emit : String,
   start_fuel : Int64,
   input_bytes : Int,
@@ -37,6 +39,7 @@ pub fn instrument_report_json(
   output_bytes : Int,
   charge_points : Int,
   max_segment_cost : Int,
+  max_overrun_fuel : Int,
   dyn_grow : Int,
   dyn_bulk8 : Int,
   dyn_bulk1 : Int,
@@ -53,7 +56,9 @@ pub fn instrument_report_json(
   w.write_string("  \"spec\": \"LFS-1\",\n")
   w.write_string("  \"tool\": \"liwenfuel@0.1.0\",\n")
   w.write_string("  \"rule_id\": " + json_str(rule_id) + ",\n")
+  w.write_string("  \"rule_sha256\": " + json_str(rule_sha256) + ",\n")
   w.write_string("  \"policy\": " + json_str(policy) + ",\n")
+  w.write_string("  \"enforcement\": " + json_str(enforcement) + ",\n")
   w.write_string("  \"emit\": " + json_str(emit) + ",\n")
   w.write_string("  \"start_fuel\": " + start_fuel.to_string() + ",\n")
   w.write_string("  \"input\": {\n")
@@ -68,6 +73,7 @@ pub fn instrument_report_json(
   w.write_string("  \"plan\": {\n")
   w.write_string("    \"charge_points\": " + charge_points.to_string() + ",\n")
   w.write_string("    \"max_segment_cost\": " + max_segment_cost.to_string() + ",\n")
+  w.write_string("    \"max_overrun_fuel\": " + max_overrun_fuel.to_string() + ",\n")
   w.write_string("    \"dynamic_sites\": {\n")
   w.write_string("      \"grow\": " + dyn_grow.to_string() + ",\n")
   w.write_string("      \"bulk8\": " + dyn_bulk8.to_string() + ",\n")
@@ -104,14 +110,18 @@ pub fn violation_json(code : String, func : Int, offset : Int, message : String)
 /// 验证报告（DOC-07 §7.3 第二段）。
 pub fn verify_report_json(
   ok : Bool,
+  verification_level : String,
   violations : Array[String],
   functions_checked : Int,
   charge_points : Int,
   max_segment_cost : Int,
+  erased_sha256 : String,
 ) -> String {
   let w = StringBuilder()
   w.write_string("{\n")
   w.write_string("  \"ok\": " + (if ok { "true" } else { "false" }) + ",\n")
+  w.write_string("  \"verification_level\": " + json_str(verification_level) + ",\n")
+  w.write_string("  \"erased_sha256\": " + json_str(erased_sha256) + ",\n")
   w.write_string("  \"violations\": [")
   if violations.length() > 0 {
     w.write_string("\n")
