@@ -113,3 +113,30 @@ pub fn parse_decimal_i64(s : String) -> Int64? {
   }
   Some(if neg { -v } else { v })
 }
+
+///|
+/// 执行一次预算调用并分类（路线图 R-02）。
+///
+/// **进程级适配器的分类边界**：本适配器每次调用都新起进程、新实例。trap 之后
+/// 能读到的 `__lf_status` 属于一个**全新实例**（其 `G_STATUS` 初值为 0），而不是
+/// 发生 trap 的那个实例。把它当成 0 会把燃料耗尽误分类为业务 trap——这正是
+/// R-02 禁止的猜测。因此这里对任何 trap 都返回 `UnclassifiedTrap`：诚实地说
+/// “当前适配器无法可靠分类”。要区分耗尽与业务 trap，需要能在**同一实例**上
+/// trap 后读状态的适配器（库内嵌），见 `classify` 的四态定义。
+pub async fn ProcessEngine::invoke_classified(
+  self : ProcessEngine,
+  module_path : String,
+  func : String,
+  args : Array[String],
+) -> BudgetOutcome {
+  let r = self.invoke(module_path, func, args)
+  let trapped = r.exit_code != 0 || r.stdout.contains("Unreachable")
+  // 进程级适配器无法观测 trap 实例的状态：一律 None ⇒ UnclassifiedTrap。
+  let status : Int? = None
+  {
+    class: classify(trapped, status),
+    exit_code: r.exit_code,
+    stdout: r.stdout,
+    status,
+  }
+}
