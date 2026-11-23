@@ -9,9 +9,9 @@ import {
 }
 
 // Values
-pub fn bound_bounded_json(String, Int64) -> String
+pub fn bound_bounded_json(String, Int64, Int64) -> String
 
-pub fn bound_unbounded_json(String, String, Int32, Int32) -> String
+pub fn bound_unbounded_json(String, String, Int32, Int32, Array[Int32]) -> String
 
 pub fn default_cost_model() -> @cost.CostModel
 

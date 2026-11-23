@@ -146,14 +146,45 @@ pub fn verify_report_json(
 }
 
 ///|
-/// `bound` 报告：有上界（DOC-07 §7.3 第三段）。
-pub fn bound_bounded_json(export_name : String, bound : Int64) -> String {
-  "{ \"export\": " + json_str(export_name) + ", \"result\": \"Bounded\", \"bound\": " + bound.to_string() + " }\n"
+/// `bound` 报告：有上界。
+///
+/// `import_call_cost` 单列，说明该上界中导入调用折算的部分（路线图 §3.5：
+/// 导入函数按固定权重计费，Host 内部工作量不计入）。
+pub fn bound_bounded_json(
+  export_name : String,
+  bound : Int64,
+  import_call_cost : Int64,
+) -> String {
+  "{ \"export\": " + json_str(export_name) + ", \"result\": \"Bounded\", \"bound\": " +
+  bound.to_string() + ", \"import_call_cost\": " + import_call_cost.to_string() +
+  ", \"host_work\": \"excluded\" }\n"
 }
 
 ///|
-/// `bound` 报告：无上界（DOC-07 §7.3 第四段）。
-pub fn bound_unbounded_json(export_name : String, reason : String, func : Int, offset : Int) -> String {
-  "{ \"export\": " + json_str(export_name) + ", \"result\": \"Unbounded\", \"reason\": " + json_str(reason) +
-  ", \"func\": " + func.to_string() + ", \"offset\": " + offset.to_string() + " }\n"
+/// `bound` 报告：无上界。
+///
+/// 除原因外给出拒绝点（`func` + 模块绝对字节偏移 `offset`）与依赖链
+/// （`chain`，形如 `0>3>7`），便于定位是哪个被调函数导致无界（路线图 §4.3）。
+pub fn bound_unbounded_json(
+  export_name : String,
+  reason : String,
+  func : Int,
+  offset : Int,
+  chain : Array[Int],
+) -> String {
+  let ch = StringBuilder()
+  ch.write_string("[")
+  let mut i = 0
+  for c in chain {
+    if i > 0 {
+      ch.write_string(",")
+    }
+    ch.write_string(c.to_string())
+    i = i + 1
+  }
+  ch.write_string("]")
+  "{ \"export\": " + json_str(export_name) + ", \"result\": \"Unbounded\", \"reason\": " +
+  json_str(reason) + ", \"func\": " + func.to_string() + ", \"offset\": " +
+  offset.to_string() + ", \"chain\": " + ch.to_string() +
+  ", \"host_work\": \"excluded\" }\n"
 }

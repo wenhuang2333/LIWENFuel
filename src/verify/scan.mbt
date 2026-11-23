@@ -235,6 +235,10 @@ fn rescan(
   // 下一个分段是否为环头：`loop` 指令之后的第一个分段（LFS-1 §4.4.2）
   let mut next_is_loop_head = false
   let mut dead = false
+  // 死区嵌套深度：无条件转移后进入嵌套 block/loop/if 时，其内部仍是死区，
+  // 直到对应的 `end` 才结束（LFS-1 §4.4.1 R4）。用计数而不是布尔，
+  // 否则进入嵌套结构会把 `dead` 清掉，使死区内出现假的 VF-201。
+  let mut dead_depth = 0
   let mut i = 0
   while i < instrs.length() {
     let instr = instrs[i]
@@ -247,6 +251,9 @@ fn rescan(
         }
         seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
         seen_instr_in_seg = true
+      } else {
+        // 死区中的嵌套结构：进入更深一层，直到其 `end` 前都保持死区。
+        dead_depth = dead_depth + 1
       }
       // 关闭当前分段
       flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0, seg_call_target)
@@ -254,7 +261,6 @@ fn rescan(
       seg_is_loop = false
       seg_call_target = -1
       seen_instr_in_seg = false
-      dead = false
       if code == 0x03 {
         next_is_loop_head = true
       }
@@ -273,7 +279,10 @@ fn rescan(
       seg_is_loop = false
       seg_call_target = -1
       seen_instr_in_seg = false
-      dead = false
+      // else 结束的是 if 的 then 分支；仅当不在死区嵌套中才清除死区。
+      if dead_depth == 0 {
+        dead = false
+      }
       i = i + 1
     } else if code == 0x0B {
       // end：终结当前分段
@@ -282,7 +291,15 @@ fn rescan(
       seg_is_loop = false
       seg_call_target = -1
       seen_instr_in_seg = false
-      dead = false
+      // 关闭一层死区嵌套；只有最外层 `end` 才真正退出死区。
+      if dead_depth > 0 {
+        dead_depth = dead_depth - 1
+        if dead_depth == 0 {
+          dead = false
+        }
+      } else {
+        dead = false
+      }
       i = i + 1
     } else if is_terminator(code) {
       if !dead {

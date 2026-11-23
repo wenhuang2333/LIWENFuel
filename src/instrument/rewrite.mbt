@@ -237,6 +237,9 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
     true => {
       let cert = @cert.Certificate::{
         spec: "LFS-1",
+        spec_version: "LFS-1",
+        cost_model_id: "cost-v1",
+        support_profile: "core-mvp",
         abi_version: "LFS-1.abi.1",
         rule_id: @cost.rule_id(cm),
         rule_sha256: @cost.rule_sha256(cm),

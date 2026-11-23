@@ -22,6 +22,7 @@ pub(all) enum Bound {
 pub(all) struct BoundReport {
   funcs : Array[FuncBound]
   exports : Array[(String, Bound)]
+  export_details : Array[(String, FuncBound)]
 }
 
 pub(all) struct Built {
@@ -33,6 +34,10 @@ pub(all) struct Built {
 pub(all) struct FuncBound {
   func_index : Int32
   bound : Bound
+  cost : Int64
+  import_call_cost : Int64
+  reason_pos : Int32
+  chain : Array[Int32]
 }
 
 pub struct FuncPlan {

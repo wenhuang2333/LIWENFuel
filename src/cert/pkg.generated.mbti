@@ -2,6 +2,8 @@
 package "zhanshishan/liwenfuel/src/cert"
 
 // Values
+pub const CERT_MAX_BYTES : Int32 = 8192
+
 pub const CERT_SECTION_NAME : String = "liwenfuel.cert"
 
 pub fn digest_hex(Bytes) -> String
@@ -19,6 +21,9 @@ pub fn to_hex(Bytes) -> String
 // Types and methods
 pub(all) struct Certificate {
   spec : String
+  spec_version : String
+  cost_model_id : String
+  support_profile : String
   abi_version : String
   rule_id : String
   rule_sha256 : String

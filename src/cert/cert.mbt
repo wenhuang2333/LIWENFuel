@@ -8,6 +8,12 @@
 pub(all) struct Certificate {
   /// 规格版本
   spec : String
+  /// 规格版本的显式数值字段（`spec` 的稳定别名，路线图 §3.3）
+  spec_version : String
+  /// 成本模型 ID（`cost-v1`，路线图 §3.3）
+  cost_model_id : String
+  /// 支持特性 profile（当前固定 `core-mvp`，路线图 §3.3）
+  support_profile : String
   /// ABI 版本（I-01 收据字段）
   abi_version : String
   /// 成本表指纹（短，仅展示）
@@ -43,18 +49,39 @@ pub(all) struct Certificate {
 pub const CERT_SECTION_NAME : String = "liwenfuel.cert"
 
 ///|
+/// 证书载荷的最大字节数（路线图 §3.3）。
+///
+/// 收据是固定字段集的 JSON，远小于 1 KiB。设上限可挡住"用超大 custom
+/// section 拖垮解析"的输入；超限一律视为畸形。
+pub const CERT_MAX_BYTES : Int = 8192
+
+///|
+/// 证书的全部字段键，供重复键检测使用（路线图 §3.3）。
+fn cert_keys() -> Array[String] {
+  [
+    "abi_version", "charge_points", "cost_model_id", "emit", "enforcement",
+    "erased_sha256", "max_overrun_fuel", "max_segment_cost", "opcode_coverage",
+    "orig_sha256", "policy", "rule_id", "rule_sha256", "spec", "spec_version",
+    "start_fuel", "support_profile", "tool",
+  ]
+}
+
+///|
 /// 把证书序列化为 UTF-8 JSON 字节（键按字典序）。
 ///
-/// 键序：abi_version, charge_points, emit, enforcement, erased_sha256,
-/// max_overrun_fuel, max_segment_cost, opcode_coverage, orig_sha256, policy,
-/// rule_id, rule_sha256, spec, start_fuel, tool。
+/// 键序：abi_version, charge_points, cost_model_id, emit, enforcement,
+/// erased_sha256, max_overrun_fuel, max_segment_cost, opcode_coverage,
+/// orig_sha256, policy, rule_id, rule_sha256, spec, spec_version, start_fuel,
+/// support_profile, tool。
 pub fn Certificate::to_bytes(self : Certificate) -> Bytes {
   let buf = StringBuilder()
   buf.write_string("{\"abi_version\":\"")
   buf.write_string(self.abi_version)
   buf.write_string("\",\"charge_points\":")
   buf.write_string(self.charge_points.to_string())
-  buf.write_string(",\"emit\":\"")
+  buf.write_string(",\"cost_model_id\":\"")
+  buf.write_string(self.cost_model_id)
+  buf.write_string("\",\"emit\":\"")
   buf.write_string(self.emit)
   buf.write_string("\",\"enforcement\":\"")
   buf.write_string(self.enforcement)
@@ -76,9 +103,13 @@ pub fn Certificate::to_bytes(self : Certificate) -> Bytes {
   buf.write_string(self.rule_sha256)
   buf.write_string("\",\"spec\":\"")
   buf.write_string(self.spec)
+  buf.write_string("\",\"spec_version\":\"")
+  buf.write_string(self.spec_version)
   buf.write_string("\",\"start_fuel\":")
   buf.write_string(self.start_fuel.to_string())
-  buf.write_string(",\"tool\":\"")
+  buf.write_string(",\"support_profile\":\"")
+  buf.write_string(self.support_profile)
+  buf.write_string("\",\"tool\":\"")
   buf.write_string(self.tool)
   buf.write_string("\"}")
   @utf8.encode(buf.to_string())
@@ -87,9 +118,24 @@ pub fn Certificate::to_bytes(self : Certificate) -> Bytes {
 ///|
 /// 从证书字节解析出字段（最小解析：不依赖 JSON 库）。
 ///
-/// 返回完整证书；任一必需字段缺失返回 `None`。
+/// 路线图 §3.3 的规范编码要求在此落实：
+/// - **最大尺寸**：超过 [`CERT_MAX_BYTES`] 直接拒绝；
+/// - **UTF-8**：必须是合法 UTF-8，非法字节拒绝（不做有损替换）；
+/// - **重复键**：同一键出现多次即拒绝；
+/// - **未知键**：出现任何不属于固定字段集的键即拒绝。
+///
+/// 键序/取值/格式的规范性由 V4 的逐字节重序列化再兜一次底。
+/// 返回完整证书；任一必需字段缺失或上述约束不满足返回 `None`。
 pub fn parse_certificate(bytes : Bytes) -> Certificate? {
-  let s = @utf8.decode_lossy(bytes)
+  if bytes.length() > CERT_MAX_BYTES {
+    return None
+  }
+  let s = @utf8.decode(bytes.exact_view()) catch {
+    _ => return None
+  }
+  if !keys_are_canonical(s) {
+    return None
+  }
   let rule_id = extract_string_field(s, "rule_id")
   let rule_sha256 = extract_string_field(s, "rule_sha256")
   let orig = extract_string_field(s, "orig_sha256")
@@ -103,6 +149,9 @@ pub fn parse_certificate(bytes : Bytes) -> Certificate? {
     (Some(r), Some(o), Some(e), Some(p), Some(m), Some(sf), Some(ms)) =>
       Some({
         spec: extract_string_field(s, "spec").unwrap_or("LFS-1"),
+        spec_version: extract_string_field(s, "spec_version").unwrap_or(""),
+        cost_model_id: extract_string_field(s, "cost_model_id").unwrap_or(""),
+        support_profile: extract_string_field(s, "support_profile").unwrap_or(""),
         abi_version: extract_string_field(s, "abi_version").unwrap_or(""),
         rule_id: r,
         rule_sha256: rule_sha256.unwrap_or(""),
@@ -119,6 +168,68 @@ pub fn parse_certificate(bytes : Bytes) -> Certificate? {
         tool: extract_string_field(s, "tool").unwrap_or(""),
       })
     _ => None
+  }
+}
+
+///|
+/// 扫描 JSON 对象的键：每个键必须唯一且属于固定字段集。
+///
+/// 只识别 `"key":` 形态（键名后紧跟冒号），足以覆盖收据的扁平结构。
+fn keys_are_canonical(s : String) -> Bool {
+  let seen : Array[String] = []
+  let n = s.length()
+  let mut i = 0
+  while i < n {
+    if s[i].to_int() == 0x22 {
+      // 找到匹配的收尾引号
+      match find_char(s, i + 1, '"') {
+        Some(end) => {
+          // 键名后必须是冒号（跳过空白）
+          let mut k = end + 1
+          while k < n && is_json_ws(s[k]) {
+            k = k + 1
+          }
+          if k < n && s[k].to_int() == 0x3A {
+            let key = s[i + 1:end].to_owned()
+            if !key_known(key) {
+              return false
+            }
+            if seen.contains(key) {
+              return false
+            }
+            seen.push(key)
+            i = end + 1
+          } else {
+            // 不是键（是普通字符串值），跳过它
+            i = end + 1
+          }
+        }
+        None => return false
+      }
+    } else {
+      i = i + 1
+    }
+  }
+  true
+}
+
+///|
+/// 键是否属于固定字段集。
+fn key_known(key : String) -> Bool {
+  for k in cert_keys() {
+    if k == key {
+      return true
+    }
+  }
+  false
+}
+
+///|
+/// JSON 中的空白字符。
+fn is_json_ws(cu : UInt16) -> Bool {
+  match cu.to_int() {
+    0x20 | 0x09 | 0x0A | 0x0D => true
+    _ => false
   }
 }
 

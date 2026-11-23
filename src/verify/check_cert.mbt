@@ -100,6 +100,24 @@ pub fn check_v4(
               message: "certificate abi_version unsupported: " + cert.abi_version,
             })
           }
+          // 收据声明的规格/成本模型/特性 profile 必须与验证器自身一致，
+          // 否则收据是在用别的口径描述本模块（路线图 §3.3）。
+          if cert.spec_version != "" && cert.spec_version != "LFS-1" {
+            violations.push({
+              code: "VF-401",
+              func: -1,
+              offset: -1,
+              message: "certificate spec_version unsupported: " + cert.spec_version,
+            })
+          }
+          if cert.cost_model_id != "" && cert.cost_model_id != "cost-v1" {
+            violations.push({
+              code: "VF-401",
+              func: -1,
+              offset: -1,
+              message: "certificate cost_model_id mismatch: " + cert.cost_model_id,
+            })
+          }
           match original {
             Some(orig) => {
               let want = @cert.sha256_hex(orig)
