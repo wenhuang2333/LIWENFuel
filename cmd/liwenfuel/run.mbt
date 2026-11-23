@@ -50,12 +50,17 @@ async fn cmd_run(argv : Array[String]) -> Int {
   match @env.get_env_var("LIWENFUEL_WASM5") {
     Some(exe) => {
       let eng = @engine.ProcessEngine::new(exe)
-      let obs = eng.invoke(path, invoke, opts.args)
+      let obs = eng.invoke_classified(path, invoke, opts.args)
       println("stdout: " + obs.stdout)
-      if obs.exit_code == 0 {
-        0
-      } else {
-        21
+      println("class: " + obs.class.name())
+      // 退出码：正常 0；耗尽沿用 21（历史约定），并靠 class 区分原因。
+      match obs.class {
+        @engine.CallClass::Completed => 0
+        @engine.CallClass::FuelExhausted => 21
+        @engine.CallClass::GuestTrap => 21
+        @engine.CallClass::UnclassifiedTrap =>
+          // 无法分类不猜测为耗尽，用独立退出码。
+          22
       }
     }
     None => {

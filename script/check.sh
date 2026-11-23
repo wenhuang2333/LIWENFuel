@@ -59,7 +59,11 @@ fi
 echo "== 7. corpus regression (O8) =="
 sh script/corpus.sh
 
-echo "== 8. evidence =="
+echo "== 8. benchmark (Phase 3, evidence only) =="
+sh script/bench.sh > docs/evidence/benchmark.md 2>&1 || echo "   benchmark skipped (missing corpus or python3)"
+echo "   wrote docs/evidence/benchmark.md"
+
+echo "== 9. evidence =="
 mkdir -p docs/evidence
 {
   echo "# check.sh 证据摘要"

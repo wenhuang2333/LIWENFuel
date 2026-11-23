@@ -165,3 +165,43 @@ async test "T6 infinite loop traps after metering" {
     }
   }
 }
+
+///|
+/// 路线图 R-02：进程级适配器对 trap 必须诚实返回 UnclassifiedTrap，
+/// 不能把燃料耗尽猜测成 guest_trap；正常结束则返回 completed。
+async test "R-02 process adapter: completed vs unclassified trap" {
+  match engine_path() {
+    None => println("skipped: set LIWENFUEL_WASM5 to run engine tests")
+    Some(exe) => {
+      let eng = @engine.ProcessEngine::new(exe)
+      let input = module_i32(b"\x41\x01\x41\x02\x6a\x0b")
+      let ok = @instrument.instrument(input, @instrument.Config::{
+        policy: @instrument.Policy::Strict,
+        emit: @instrument.Emit::Inline,
+        start_fuel: 3L,
+        prefix: "__lf_",
+        dynamic: @instrument.DynamicMode::Helper,
+        keep_debug: false,
+        cert: true,
+      })
+      let low = @instrument.instrument(input, @instrument.Config::{
+        policy: @instrument.Policy::Strict,
+        emit: @instrument.Emit::Inline,
+        start_fuel: 2L,
+        prefix: "__lf_",
+        dynamic: @instrument.DynamicMode::Helper,
+        keep_debug: false,
+        cert: true,
+      })
+      let p_ok = write_temp("r02_ok.wasm", ok.bytes)
+      let p_low = write_temp("r02_low.wasm", low.bytes)
+      let a = eng.invoke_classified(p_ok, "run", [])
+      assert_eq(a.class.name(), "completed")
+      assert_false(a.class.must_discard())
+      let b = eng.invoke_classified(p_low, "run", [])
+      // 进程级适配器无法读 trap 实例状态：必须不可分类，且必须丢弃实例。
+      assert_eq(b.class.name(), "unclassified_trap")
+      assert_true(b.class.must_discard())
+    }
+  }
+}
