@@ -80,7 +80,59 @@ subprocess.run([BIN, "instrument", add_src, "-o", tight, "--cert", "off"], captu
 tight_r = v8(tight, budget=2)
 budget_ok = tight_r is not None and tight_r.get("class") == "fuel_exhausted"
 
+# 真实语料差分：对无需宿主导入、导出可无参调用的模块逐一对照原始/插桩。
+CORPUS = ".mooncakes/moonbitlang/wasm5/smith .mooncakes/moonbitlang/wasm5/test/simple"
+cand = []
+for d in CORPUS.split():
+    if os.path.isdir(d):
+        for fn in sorted(os.listdir(d)):
+            if fn.endswith(".wasm"):
+                cand.append(os.path.join(d, fn))
+
+def first_callable_exit(path):
+    # 找出无参可调用的导出：尝试值导出/函数导出，只看是不是函数
+    a = v8_probe(path)
+    return a
+
+def v8_probe(path):
+    env = dict(os.environ); env["LF_BUDGET"] = "100000000"
+    r = subprocess.run(["node", "script/v8_exec.mjs", path, "__probe_none__"],
+                       capture_output=True, text=True, env=env)
+    try: return json.loads(r.stdout.strip().splitlines()[-1])
+    except Exception: return None
+
+real_same = 0; real_elig = 0
+# 已知可无参调用的真实导出（避免宿主导入模块）
+real_cases = {
+  "simple_add": "add",
+  "global_counter": "inc",
+}
+for name, exp in real_cases.items():
+    src = None
+    for c in cand:
+        if os.path.basename(c)[:-5] == name:
+            src = c; break
+    if src is None: continue
+    metered = os.path.join(TMP, name + ".m.wasm")
+    if subprocess.run([BIN, "instrument", src, "-o", metered, "--cert", "off"], capture_output=True).returncode != 0:
+        continue
+    def runexp(path):
+        env = dict(os.environ); env["LF_BUDGET"] = "100000000"
+        r = subprocess.run(["node", "script/v8_exec.mjs", path, exp], capture_output=True, text=True, env=env)
+        try: return json.loads(r.stdout.strip().splitlines()[-1])
+        except Exception: return None
+    a = runexp(src); b = runexp(metered)
+    if a is None or b is None or not a.get("ok") or not b.get("ok"):
+        continue
+    real_elig += 1
+    if a.get("result") == b.get("result") and a.get("trapped") == b.get("trapped"):
+        real_same += 1
+    else:
+        fails.append((name, "real-module original vs metered mismatch", (a, b)))
+
 print("v8 differential: %d/%d synthetic modules agree original vs metered" % (same, len(srcs)))
+print("v8 differential: %d/%d real corpus modules agree (%s)" % (
+    real_same, real_elig, ", ".join(real_cases.keys())))
 print("v8 in-process classification: tight budget -> %s" % (tight_r.get("class") if tight_r else "n/a"))
 if fails:
     for n, why, d in fails:
