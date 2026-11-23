@@ -406,3 +406,47 @@ fn cmd_spec(argv : Array[String]) -> Int {
   println(w.to_string())
   0
 }
+
+///|
+/// `capabilities` 子命令（路线图 Phase 4）：列出本工具与可用运行时适配器的能力。
+///
+/// 宿主据此决定能否依赖某个能力：
+/// - `can_classify_traps`：能否区分燃料耗尽与业务 trap（需同实例语义）；
+/// - `can_set_runtime_budget`：能否在调用前设置运行期预算。
+fn cmd_capabilities(argv : Array[String]) -> Int {
+  let _ = parse_opts(argv, 2) catch {
+    e => {
+      eprintln(describe_usage(e))
+      return 1
+    }
+  }
+  let cm = @cost.default_cost_model()
+  let w = StringBuilder()
+  w.write_string("{\n")
+  w.write_string("  \"tool\": \"liwenfuel@0.1.0\",\n")
+  w.write_string("  \"spec\": \"LFS-1\",\n")
+  w.write_string("  \"cost_model\": \"cost-v1\",\n")
+  w.write_string("  \"rule_id\": " + json_q(@cost.rule_id(cm)) + ",\n")
+  w.write_string("  \"rule_sha256\": " + json_q(@cost.rule_sha256(cm)) + ",\n")
+  w.write_string("  \"opcodes_covered\": " + @wasm.op_table().length().to_string() + ",\n")
+  w.write_string("  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n")
+  w.write_string("  \"verification_levels\": [\"structural\", \"original-bound\"],\n")
+  w.write_string("  \"engines\": [")
+  // 引擎适配器：按 LIWENFUEL_WASM5 是否配置给出。
+  let engines = match @env.get_env_var("LIWENFUEL_WASM5") {
+    Some(exe) => {
+      let eng = @engine.ProcessEngine::new(exe)
+      let info = eng.info()
+      w.write_string("\n    { \"name\": \"" + info.name + "\", \"version\": \"" + info.version +
+        "\", \"capability\": \"process_per_call\", \"can_classify_traps\": false, " +
+        "\"can_set_runtime_budget\": false }")
+      1
+    }
+    None => 0
+  }
+  let _ = engines
+  w.write_string("\n  ]\n")
+  w.write_string("}\n")
+  println(w.to_string())
+  0
+}

@@ -33,6 +33,7 @@ async fn run_cli(argv : Array[String]) -> Int {
     "bound" => cmd_bound(argv)
     "run" => cmd_run(argv)
     "conform" => cmd_conform(argv)
+    "capabilities" => cmd_capabilities(argv)
     "--help" | "-h" | "help" => {
       print_usage()
       0
@@ -66,6 +67,7 @@ fn print_usage() -> Unit {
   println("  bound <in.wasm> [--export NAME]       static worst-case fuel")
   println("  run <m.wasm> --invoke NAME            execute via an engine")
   println("  conform [--vectors DIR]               run conformance vectors")
+  println("  capabilities                          print engine adapter capabilities (JSON)")
   println("")
   println("Exit codes: 0 ok, 1 usage, 2 rejected input, 3 verify failed,")
   println("            4 engine error, 5 config error, 20 out of fuel, 21 trap, 70 internal")

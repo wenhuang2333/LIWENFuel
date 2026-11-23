@@ -3,9 +3,23 @@
 ///
 /// 只处理 native：要求本机存在 wasm5 CLI。引擎不可用时调用方应把相关
 /// 测试标记为 skipped。
+///
+/// 能力声明：每次调用新起进程 ⇒ `ProcessPerCall` ⇒ **不能**可靠分类 trap
+/// （路线图 R-02 / Phase 4）。
 pub struct ProcessEngine {
   /// wasm5 可执行文件路径
   wasm5_path : String
+}
+
+///|
+/// 本适配器的能力声明。
+pub fn ProcessEngine::info(self : ProcessEngine) -> AdapterInfo {
+  let _ = self
+  {
+    name: "wasm5",
+    capability: AdapterCapability::ProcessPerCall,
+    version: "0.1.1",
+  }
 }
 
 ///|
@@ -134,7 +148,7 @@ pub async fn ProcessEngine::invoke_classified(
   // 进程级适配器无法观测 trap 实例的状态：一律 None ⇒ UnclassifiedTrap。
   let status : Int? = None
   {
-    class: classify(trapped, status),
+    class: classify_for(self.info().capability, trapped, status),
     exit_code: r.exit_code,
     stdout: r.stdout,
     status,
