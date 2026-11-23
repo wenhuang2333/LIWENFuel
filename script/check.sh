@@ -56,6 +56,9 @@ else
   echo "   skipped: LIWENFUEL_WASM5 未设置"
 fi
 
+echo "== 6b. cross-runtime differential (T3, V8 second engine) =="
+sh script/diff.sh
+
 echo "== 7. corpus regression (O8) =="
 sh script/corpus.sh
 
