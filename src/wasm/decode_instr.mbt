@@ -98,8 +98,16 @@ fn decode_imm(
       }
       Imm::U32(idx)
     }
+    ImmKind::MemFill => {
+      // memory.fill：一个内存索引（保留原值以便逐字节还原）。
+      let idx = u32_index(read_uleb32(r))
+      if idx != 0 {
+        raise LfError::Unsupported("multi-memory", r.offset())
+      }
+      Imm::U32(idx)
+    }
     ImmKind::Mem2 => {
-      // memory.copy / memory.fill：两个内存索引。保留原值以便逐字节还原。
+      // memory.copy：两个内存索引（源、目标）。保留原值以便逐字节还原。
       let a = u32_index(read_uleb32(r))
       let b = u32_index(read_uleb32(r))
       if a != 0 || b != 0 {

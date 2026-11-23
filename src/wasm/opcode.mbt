@@ -45,6 +45,8 @@ pub(all) enum ImmKind {
   MemArg
   /// memory.size / memory.grow：一个内存索引
   MemIdx
+  /// memory.fill：一个内存索引（易与 memory.copy 混淆：后者才是两个）
+  MemFill
   /// memory.copy / memory.fill：两个内存索引
   Mem2
   /// memory.init：数据段索引 + 内存索引

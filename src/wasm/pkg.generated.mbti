@@ -173,6 +173,7 @@ pub(all) enum ImmKind {
   F64
   MemArg
   MemIdx
+  MemFill
   Mem2
   DataIdx
   Table2

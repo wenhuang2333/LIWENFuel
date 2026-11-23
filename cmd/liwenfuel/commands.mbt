@@ -349,3 +349,60 @@ fn cmd_bound(argv : Array[String]) -> Int {
   }
   0
 }
+
+///|
+/// `spec` 子命令：输出机器可读的规则定义（LFS-1 cost-v1）。
+///
+/// 与 `cost-table` 的区别：这里给出**规则语义**而非逐 opcode 成本——
+/// 动态成本公式、操作数解释、失败计费、舍入、检查点与超额上界定义、
+/// 以及完整规则摘要。用于第三方按同一份定义复核实现。
+fn cmd_spec(argv : Array[String]) -> Int {
+  let _ = parse_opts(argv, 2) catch {
+    e => {
+      eprintln(describe_usage(e))
+      return 1
+    }
+  }
+  let cm = @cost.default_cost_model()
+  let w = StringBuilder()
+  w.write_string("{\n")
+  w.write_string("  \"spec\": \"LFS-1\",\n")
+  w.write_string("  \"tool\": \"liwenfuel@0.1.0\",\n")
+  w.write_string("  \"cost_model\": \"cost-v1\",\n")
+  w.write_string("  \"rule_id\": " + json_q(@cost.rule_id(cm)) + ",\n")
+  w.write_string("  \"rule_sha256\": " + json_q(@cost.rule_sha256(cm)) + ",\n")
+  w.write_string("  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n")
+  w.write_string("            \"exhausted_when\": \"F < 0\" },\n")
+  w.write_string("  \"opcodes_covered\": " + @wasm.op_table().length().to_string() + ",\n")
+  w.write_string("  \"import_call_cost\": " + cm.import_call_cost.to_string() + ",\n")
+  w.write_string("  \"dynamic\": [\n")
+  w.write_string("    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n")
+  w.write_string("      \"operand\": \"delta (u32, unsigned), multiply in i64\" },\n")
+  w.write_string("    { \"op\": \"memory.fill|copy|init\", \"formula\": \"10 + ceil(n / 8)\",\n")
+  w.write_string("      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n")
+  w.write_string("      \"boundary\": \"base only when n = 0\" },\n")
+  w.write_string("    { \"op\": \"table.copy|init\", \"formula\": \"10 + n\", \"operand\": \"n (u32, unsigned)\" },\n")
+  w.write_string("    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n")
+  w.write_string("      \"note\": \"fixed weight, not scaled with n (LIM-3)\" }\n")
+  w.write_string("  ],\n")
+  w.write_string("  \"charging\": {\n")
+  w.write_string("    \"granularity\": \"segment (basic block)\",\n")
+  w.write_string("    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n")
+  w.write_string("    \"failure\": \"grow/size charges are by requested work, independent of success\",\n")
+  w.write_string("    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n")
+  w.write_string("  },\n")
+  w.write_string("  \"enforcement\": {\n")
+  w.write_string("    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n")
+  w.write_string("    \"bounded_lazy\": {\n")
+  w.write_string("      \"check\": \"after charge at check points only\",\n")
+  w.write_string("      \"check_points\": \"loop head, function entry, call-bearing segment\",\n")
+  w.write_string("      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n")
+  w.write_string("    }\n")
+  w.write_string("  },\n")
+  w.write_string("  \"verification_levels\": [\"structural\", \"original-bound\"],\n")
+  w.write_string("  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n")
+  w.write_string("                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n")
+  w.write_string("}\n")
+  println(w.to_string())
+  0
+}

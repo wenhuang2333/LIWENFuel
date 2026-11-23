@@ -64,6 +64,22 @@ pub fn decode_module(bytes : Bytes) -> Module raise LfError {
       }
       SEC_CODE => decode_codes(payload, payload_abs_start, codes)
       SEC_CUSTOM => decode_custom(payload, customs)
+      SEC_TABLE => {
+        // fail-closed：多表未支持。
+        let n = count_entries(payload, "table")
+        if n > 1 {
+          raise LfError::Unsupported("multiple tables", section_start)
+        }
+        passthrough.push((id, payload))
+      }
+      SEC_MEMORY => {
+        // fail-closed：多内存未支持（MVP 只有一张内存，指令层用内存索引 0）。
+        let n = count_entries(payload, "memory")
+        if n > 1 {
+          raise LfError::Unsupported("multi-memory", section_start)
+        }
+        passthrough.push((id, payload))
+      }
       _ => passthrough.push((id, payload))
     }
   }
@@ -117,6 +133,16 @@ fn decode_types(payload : Bytes, out : Array[Bytes]) -> Unit raise LfError {
   if !r.at_end() {
     raise LfError::Malformed("trailing bytes in type section", r.offset())
   }
+}
+
+///|
+/// 读一个节的向量长度（首字节起 u32 LEB），用于表/内存节的条目数检查。
+fn count_entries(payload : Bytes, what : String) -> Int raise LfError {
+  if payload.length() == 0 {
+    raise LfError::Malformed("empty " + what + " section", 0)
+  }
+  let r = Reader::new(payload)
+  u32_index(read_uleb32(r))
 }
 
 ///|

@@ -239,7 +239,7 @@ pub fn op_table() -> Array[OpInfo] {
   t.push({ name: "memory.init", opcode: 0xFC08, imm: ImmKind::DataIdx, feature: Feature::BulkMem, class: CostClass::K6 })
   t.push({ name: "data.drop", opcode: 0xFC09, imm: ImmKind::Idx, feature: Feature::BulkMem, class: CostClass::K4 })
   t.push({ name: "memory.copy", opcode: 0xFC0A, imm: ImmKind::Mem2, feature: Feature::BulkMem, class: CostClass::K6 })
-  t.push({ name: "memory.fill", opcode: 0xFC0B, imm: ImmKind::Mem2, feature: Feature::BulkMem, class: CostClass::K6 })
+  t.push({ name: "memory.fill", opcode: 0xFC0B, imm: ImmKind::MemFill, feature: Feature::BulkMem, class: CostClass::K6 })
   t.push({ name: "table.init", opcode: 0xFC0C, imm: ImmKind::ElemIdx, feature: Feature::BulkMem, class: CostClass::K6 })
   t.push({ name: "elem.drop", opcode: 0xFC0D, imm: ImmKind::Idx, feature: Feature::BulkMem, class: CostClass::K4 })
   t.push({ name: "table.copy", opcode: 0xFC0E, imm: ImmKind::Table2, feature: Feature::BulkMem, class: CostClass::K6 })

@@ -177,3 +177,35 @@ test "D06 instruction offsets are absolute" {
   assert_eq(src.length(), 36)
 }
 
+
+///|
+/// 回归：`memory.fill` 只带一个内存索引（此前误按两个读，导致合法模块解析失败）。
+test "bulk: memory.fill takes one memory index and roundtrips" {
+  // 类型/函数/内存 + code: i32.const0 x3 ; memory.fill 0 ; end
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x05\x03\x01\x00\x01" +
+    b"\x0a\x0d\x01\x0b\x00\x41\x00\x41\x00\x41\x00\xfc\x0b\x00\x0b"
+  let m = @wasm.decode_module(src)
+  assert_eq(m.codes.length(), 1)
+  assert_eq(@wasm.encode_module(m), src)
+}
+
+///|
+/// 回归：两张表（多表）必须 fail-closed 拒绝（LF-E002），不能当普通模块接受。
+test "bulk: multiple tables rejected" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x04\x07\x02\x70\x00\x01\x70\x00\x01"
+  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e.code(), "LF-E002")
+}
+
+///|
+/// 回归：两张内存（多内存）必须在节层拒绝（LF-E002）。
+test "bulk: multiple memories rejected at section level" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x05\x05\x02\x00\x01\x00\x01"
+  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e.code(), "LF-E002")
+}
