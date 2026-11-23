@@ -59,11 +59,22 @@ fi
 echo "== 6b. cross-runtime differential (T3, V8 second engine) =="
 sh script/diff.sh
 
+echo "== 6c. instance lifecycle / concurrency (R-05, V8) =="
+sh script/r05.sh
+
 echo "== 7. corpus regression (O8) =="
 sh script/corpus.sh
 
 echo "== 8. benchmark (Phase 3, evidence only) =="
 sh script/bench.sh > docs/evidence/benchmark.md 2>&1 || echo "   benchmark skipped (missing corpus or python3)"
+{
+  echo
+  echo "## 运行时开销（V8，Phase 3）"
+  echo
+  echo '```'
+  sh script/reoh.sh 2>&1 || echo "skipped"
+  echo '```'
+} >> docs/evidence/benchmark.md
 echo "   wrote docs/evidence/benchmark.md"
 
 echo "== 9. evidence =="
