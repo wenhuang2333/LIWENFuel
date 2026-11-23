@@ -114,7 +114,16 @@ pub fn verify(
     }
   }
   // V4：证书绑定
-  check_v4(m, original, @cost.rule_id(cfg.cost), @cost.rule_sha256(cfg.cost), erased_sha, violations)
+  check_v4(
+    m,
+    original,
+    @cost.rule_id(cfg.cost),
+    @cost.rule_sha256(cfg.cost),
+    erased_sha,
+    total_charges,
+    max_seg,
+    violations,
+  )
   let level = match original {
     Some(_) => "original-bound"
     None => "structural"

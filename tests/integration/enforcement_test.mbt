@@ -126,3 +126,93 @@ test "Phase1 certificate carries rule_sha256, enforcement, max_overrun_fuel" {
   assert_true(text.contains("bounded_lazy"))
   assert_true(text.contains("max_overrun_fuel"))
 }
+///|
+/// I-01：计量收据（receipt）应携带第三方核验所需的声明。
+test "I-01 receipt carries coverage, abi version and overrun" {
+  let input = build_module(b"\x41\x01\x41\x02\x6a\x0b", false, false, "run")
+  let out = @instrument.instrument(input, @instrument.Config::default())
+  let m = @wasm.decode_module(out.bytes)
+  let mut payload = b""
+  for c in m.customs {
+    if c.name == "liwenfuel.cert" {
+      payload = c.payload
+    }
+  }
+  assert_true(payload.length() > 0)
+  let cert = match @cert.parse_certificate(payload) {
+    Some(c) => c
+    None => abort("certificate did not parse")
+  }
+  // 规则身份：短 ID + 完整摘要
+  assert_eq(cert.rule_id.length(), 16)
+  assert_eq(cert.rule_sha256.length(), 64)
+  // 强制级别与超额上界
+  assert_eq(cert.enforcement, "strict")
+  assert_eq(cert.max_overrun_fuel, 0L)
+  // 覆盖率与检查点计数（收据的“计量声明”部分）
+  assert_eq(cert.opcode_coverage, 209L)
+  assert_true(cert.charge_points >= 1L)
+  // ABI 版本与工具版本
+  assert_eq(cert.abi_version, "LFS-1.abi.1")
+  assert_eq(cert.tool, "liwenfuel@0.1.0")
+}
+
+///|
+/// I-01：收据的键序是规范的一部分——序列化后必须按字典序排列且可往返。
+test "I-01 receipt serializes deterministically and round-trips" {
+  let input = build_module(b"\x41\x2a\x0b", false, false, "run")
+  let out = @instrument.instrument(input, @instrument.Config::default())
+  let m = @wasm.decode_module(out.bytes)
+  let mut payload = b""
+  for c in m.customs {
+    if c.name == "liwenfuel.cert" {
+      payload = c.payload
+    }
+  }
+  let cert = match @cert.parse_certificate(payload) {
+    Some(c) => c
+    None => abort("certificate did not parse")
+  }
+  let again = cert.to_bytes()
+  assert_eq(again, payload)
+  let text = @utf8.decode_lossy(payload)
+  // 键序检查：abi_version < charge_points < emit < enforcement < erased_sha256 ...
+  let before = fn(a : String, b : String) -> Bool {
+    let ia = find_pos(text, a)
+    let ib = find_pos(text, b)
+    match (ia, ib) {
+      (Some(x), Some(y)) => x < y
+      _ => false
+    }
+  }
+  assert_true(before("\"abi_version\"", "\"charge_points\""))
+  assert_true(before("\"charge_points\"", "\"emit\""))
+  assert_true(before("\"emit\"", "\"enforcement\""))
+  assert_true(before("\"enforcement\"", "\"erased_sha256\""))
+  assert_true(before("\"rule_id\"", "\"rule_sha256\""))
+}
+
+///|
+/// 在字符串中找子串的起始下标。
+fn find_pos(s : String, needle : String) -> Int? {
+  if needle.length() == 0 {
+    return Some(0)
+  }
+  let mut i = 0
+  while i + needle.length() <= s.length() {
+    let mut k = 0
+    let mut ok = true
+    while k < needle.length() {
+      if s[i + k] != needle[k] {
+        ok = false
+        break
+      }
+      k = k + 1
+    }
+    if ok {
+      return Some(i)
+    }
+    i = i + 1
+  }
+  None
+}

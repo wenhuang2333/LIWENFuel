@@ -13,7 +13,7 @@ pub fn check_v2(ScanResult, Int32, VerifyConfig, Array[Violation]) -> Unit
 
 pub fn check_v3(@wasm.Module, @wasm.Module, Array[Array[@wasm.Instr]], Abi, Array[Violation]) -> Unit
 
-pub fn check_v4(@wasm.Module, Bytes?, String, String, String, Array[Violation]) -> Unit
+pub fn check_v4(@wasm.Module, Bytes?, String, String, String, Int32, Int32, Array[Violation]) -> Unit
 
 pub fn identify_abi(@wasm.Module, String) -> Abi
 

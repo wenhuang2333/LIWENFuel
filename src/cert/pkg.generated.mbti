@@ -19,6 +19,7 @@ pub fn to_hex(Bytes) -> String
 // Types and methods
 pub(all) struct Certificate {
   spec : String
+  abi_version : String
   rule_id : String
   rule_sha256 : String
   enforcement : String
@@ -27,6 +28,8 @@ pub(all) struct Certificate {
   start_fuel : Int64
   max_segment_cost : Int64
   max_overrun_fuel : Int64
+  opcode_coverage : Int64
+  charge_points : Int64
   orig_sha256 : String
   erased_sha256 : String
   tool : String

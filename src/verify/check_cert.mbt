@@ -11,6 +11,8 @@ pub fn check_v4(
   rule_id : String,
   rule_sha256 : String,
   erased_sha256 : String,
+  charge_points : Int,
+  max_segment_cost : Int,
   violations : Array[Violation],
 ) -> Unit {
   // 找到证书自定义节
@@ -33,6 +35,16 @@ pub fn check_v4(
           })
         }
         Some(cert) => {
+          // 收据必须是规范编码：重新序列化后与原始载荷逐字节相同。
+          // 这能捕捉任何键名、键序、取值或格式层面的篡改（I-01）。
+          if cert.to_bytes() != payload {
+            violations.push({
+              code: "VF-401",
+              func: -1,
+              offset: -1,
+              message: "certificate is not canonical (tampered or non-canonical encoding)",
+            })
+          }
           // 绑定完整规则摘要；旧证书只有短 rule_id 时退化为短 ID 比对。
           if cert.rule_sha256 != "" && cert.rule_sha256 != rule_sha256 {
             violations.push({
@@ -56,6 +68,36 @@ pub fn check_v4(
               func: -1,
               offset: -1,
               message: "certificate erased_sha256 mismatch",
+            })
+          }
+          // 收据的计量声明必须与重算结果一致：计量点数与最大分段成本。
+          // 否则收据可以在“看起来合规”的外壳里谎报覆盖情况。
+          if cert.charge_points > 0 && cert.charge_points != Int64::from_int(charge_points) {
+            violations.push({
+              code: "VF-401",
+              func: -1,
+              offset: -1,
+              message: "certificate charge_points mismatch: " +
+                cert.charge_points.to_string() + " vs " + charge_points.to_string(),
+            })
+          }
+          if cert.max_segment_cost > 0 &&
+            cert.max_segment_cost != Int64::from_int(max_segment_cost) {
+            violations.push({
+              code: "VF-401",
+              func: -1,
+              offset: -1,
+              message: "certificate max_segment_cost mismatch: " +
+                cert.max_segment_cost.to_string() + " vs " + max_segment_cost.to_string(),
+            })
+          }
+          // ABI 版本必须与本验证器支持的版本一致（防止旧 ABI 收据被当作新 ABI）。
+          if cert.abi_version != "" && cert.abi_version != "LFS-1.abi.1" {
+            violations.push({
+              code: "VF-401",
+              func: -1,
+              offset: -1,
+              message: "certificate abi_version unsupported: " + cert.abi_version,
             })
           }
           match original {

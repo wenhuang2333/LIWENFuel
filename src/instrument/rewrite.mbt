@@ -237,6 +237,7 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
     true => {
       let cert = @cert.Certificate::{
         spec: "LFS-1",
+        abi_version: "LFS-1.abi.1",
         rule_id: @cost.rule_id(cm),
         rule_sha256: @cost.rule_sha256(cm),
         enforcement: enforcement_name(cfg.policy),
@@ -245,6 +246,8 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
         start_fuel: cfg.start_fuel,
         max_segment_cost: Int64::from_int(max_seg),
         max_overrun_fuel: Int64::from_int(max_overrun),
+        opcode_coverage: Int64::from_int(@wasm.op_table().length()),
+        charge_points: Int64::from_int(total_charge),
         orig_sha256: orig_sha,
         erased_sha256: erased_sha,
         tool: "liwenfuel@0.1.0",
