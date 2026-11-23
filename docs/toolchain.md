@@ -8,8 +8,8 @@ DOC-09 §9.2 要求记录 `moon version` 的完整输出；任何升级都要重
 | --- | --- |
 | 基线 | `moon 0.1.20261016 (1af328f 2026-10-16)` |
 | 特征开关 | `rr_moon_mod`、`rr_moon_pkg` |
-| 记录日期 | 2026-11-23 |
-| 引擎 | wasm5 `0.1.1`，本地构建 `main.exe` |
+| 记录日期 | 2026-11-24 |
+| 引擎 | wasm5 `0.1.1`，由 `.mooncakes/moonbitlang/wasm5` 本地构建 |
 
 `moon version` 原始输出：
 

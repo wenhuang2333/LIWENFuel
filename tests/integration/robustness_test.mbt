@@ -91,3 +91,49 @@ test "NFR-02 determinism: same input twice gives identical bytes" {
   let r2 = @instrument.instrument(input, @instrument.Config::default())
   assert_eq(r1.bytes, r2.bytes)
 }
+
+///|
+/// 路线图 T5：对 verify 与证书解析做确定性变异扫描，任何输入都不得 panic。
+/// `moon test` 中 panic 即失败，因此“通过”本身即在证明不 panic。
+test "T5 fuzz: verify and certificate parsing never panic" {
+  let input = build_module(b"\x41\x01\x41\x02\x6a\x0b", false, false, "run")
+  let out = @instrument.instrument(input, @instrument.Config::default())
+  let bytes = out.bytes.to_array()
+  let mut pos = 0
+  while pos < bytes.length() {
+    // 单字节翻转后交给 verify（带原模块），只要求不 panic。
+    let mut1 = bytes.copy()
+    mut1[pos] = (mut1[pos].to_int() ^ 0xFF).to_byte()
+    let _r1 = try @verify.verify(Bytes::from_array(mut1), Some(input), @verify.VerifyConfig::default()) catch {
+      _ => 0
+    } noraise {
+      _rep => 1
+    }
+    pos = pos + 1
+  }
+  // 证书解析：任意截断/篡改都只应返回 None，不得 panic。
+  let mut cut = 0
+  let cert = match @wasm.decode_module(out.bytes) {
+    m => {
+      let mut p = b""
+      for c in m.customs {
+        if c.name == "liwenfuel.cert" {
+          p = c.payload
+        }
+      }
+      p
+    }
+  }
+  let cb = cert.to_array()
+  while cut <= cb.length() {
+    let prefix : Array[Byte] = []
+    let mut i = 0
+    while i < cut {
+      prefix.push(cb[i])
+      i = i + 1
+    }
+    let _c = @cert.parse_certificate(Bytes::from_array(prefix))
+    cut = cut + 1
+  }
+  assert_true(true)
+}
