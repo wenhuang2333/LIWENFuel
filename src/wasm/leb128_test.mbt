@@ -60,13 +60,12 @@ test "NFR-07 LEB128 length limits rejected" {
 }
 
 ///|
-test "NFR-07 non-canonical encodings rejected" {
+test "NFR-07 padded LEB128 accepted within width" {
+  // 规范允许填充编码；`0x80 0x00` 表示 0，`0xff 0x7f` 表示 -1。
   let r1 = @wasm.Reader::new(b"\x80\x00")
-  let e1 = try @wasm.read_uleb32(r1) catch { err => err } noraise { _ => abort("expected error") }
-  assert_eq(e1.code(), "LF-E001")
+  assert_eq(@wasm.read_uleb32(r1), 0U)
   let r2 = @wasm.Reader::new(b"\xff\x7f")
-  let e2 = try @wasm.read_sleb32(r2) catch { err => err } noraise { _ => abort("expected error") }
-  assert_eq(e2.code(), "LF-E001")
+  assert_eq(@wasm.read_sleb32(r2), -1)
 }
 
 ///|

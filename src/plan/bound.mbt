@@ -210,10 +210,12 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int) -> PathR
         let c = @cost.CostModel::cost_of(self.cm, 0x04)
         let t = self.path_seq(then_body, 0)
         let e = self.path_seq(else_body, 0)
+        // 无界性在分支合并中优先：任一侧无界则整体无界（D04）。
+        // 只要一侧无界，该分支就可能被执行且成本无上界，上界不成立。
         let max_branch = match (t, e) {
           (PathResult::Ok(a), PathResult::Ok(b)) => if a > b { a } else { b }
-          (PathResult::Ok(a), PathResult::Unbounded(_)) => a
-          (PathResult::Unbounded(_), PathResult::Ok(b)) => b
+          (PathResult::Ok(_), PathResult::Unbounded(r)) => return PathResult::Unbounded(r)
+          (PathResult::Unbounded(r), PathResult::Ok(_)) => return PathResult::Unbounded(r)
           (PathResult::Unbounded(r1), PathResult::Unbounded(_)) => return PathResult::Unbounded(r1)
         }
         acc = acc + Int64::from_int(c) + max_branch

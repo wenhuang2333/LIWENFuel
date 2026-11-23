@@ -33,21 +33,24 @@ pub fn decode_module(bytes : Bytes) -> Module raise LfError {
   let codes : Array[FuncBody] = []
   let passthrough : Array[(Int, Bytes)] = []
   let customs : Array[Custom] = []
-  let mut last_section : Int = 0
+  let mut last_rank : Int = 0
   while !r.at_end() {
     let section_start = r.offset()
     let id = r.read_byte().to_int()
     let size = u32_index(read_uleb32(r))
+    // 节载荷在模块中的绝对偏移（D06）
+    let payload_abs_start = r.offset()
     let payload = r.read_bytes(size)
     if id != SEC_CUSTOM {
       if id < 1 || id > 12 {
         raise LfError::Malformed("unknown section id " + id.to_string(), section_start)
       }
-      // 节序检查
-      if id <= last_section {
+      // 节序检查：用规范物理秩比较（数据计数节在元素与代码之间，D05）
+      let rank = section_rank(id)
+      if rank <= last_rank {
         raise LfError::Malformed("section out of order: " + section_name(id), section_start)
       }
-      last_section = id
+      last_rank = rank
     }
     match id {
       SEC_TYPE => decode_types(payload, types)
@@ -59,7 +62,7 @@ pub fn decode_module(bytes : Bytes) -> Module raise LfError {
         let sr = Reader::new(payload)
         start = Some(u32_index(read_uleb32(sr)))
       }
-      SEC_CODE => decode_codes(payload, codes)
+      SEC_CODE => decode_codes(payload, payload_abs_start, codes)
       SEC_CUSTOM => decode_custom(payload, customs)
       _ => passthrough.push((id, payload))
     }
@@ -90,6 +93,10 @@ fn decode_types(payload : Bytes, out : Array[Bytes]) -> Unit raise LfError {
     let start = r.offset()
     let tag = r.read_byte()
     if tag != b'\x60' {
+      // GC 的 rec group 以 0x4E 起头；这是不支持特性（LF-E002），不是畸形（D09）。
+      if tag.to_int() == 0x4E {
+        raise LfError::Unsupported("GC (rec group)", start)
+      }
       raise LfError::Malformed("type form must be 0x60", start)
     }
     let np = u32_index(read_uleb32(r))
@@ -130,7 +137,7 @@ pub fn read_valtype(r : Reader) -> Byte raise LfError {
 }
 
 ///|
-/// 导入节。
+/// 导入节。描述符按原始字节保存，读写原样往返（D01/D02/D13）。
 fn decode_imports(payload : Bytes, out : Array[Import]) -> Unit raise LfError {
   let r = Reader::new(payload)
   let n = u32_index(read_uleb32(r))
@@ -139,16 +146,44 @@ fn decode_imports(payload : Bytes, out : Array[Import]) -> Unit raise LfError {
     let mod_name = read_name(r)
     let field_name = read_name(r)
     let kind = r.read_byte()
-    let desc = match kind.to_int() {
-      0x00 => u32_index(read_uleb32(r)) // 函数类型索引
-      0x01 => read_table_desc(r) // 表类型 flags
-      0x02 => read_memory_desc(r) // 内存类型 flags
-      0x03 => {
-        // 全局类型
-        read_globaltype(r)
+    let desc_start = r.offset()
+    match kind.to_int() {
+      0x00 => {
+        // 函数类型索引
+        let _ = u32_index(read_uleb32(r))
       }
-      _ => raise LfError::Malformed("bad import kind", r.offset())
+      0x01 => {
+        // 表类型：elemtype + limits；elemtype 必须是受支持的引用类型
+        let elem_off = r.offset()
+        let elem_type = r.read_byte()
+        if elem_type.to_int() != 0x70 && elem_type.to_int() != 0x6F {
+          raise LfError::Unsupported("table element type 0x" + hex_of(elem_type.to_int()), elem_off)
+        }
+        let _ = read_limits(r)
+      }
+      0x02 => {
+        // 内存类型：limits；memory64 被拒
+        let _ = read_memory_desc(r)
+      }
+      0x03 => {
+        // 全局类型：valtype + mutability
+        let _ = read_valtype(r)
+        let mut_off = r.offset()
+        let mutability = r.read_byte()
+        if mutability.to_int() > 1 {
+          raise LfError::Malformed("bad global mutability", mut_off)
+        }
+      }
+      _ => {
+        // kind 0x04 是异常处理的 tag 导入；列为不支持特性（LF-E002），
+        // 而不是畸形（LF-E001）（D09）。
+        if kind.to_int() == 0x04 {
+          raise LfError::Unsupported("exception handling (tag import)", r.offset())
+        }
+        raise LfError::Malformed("bad import kind", r.offset())
+      }
     }
+    let desc = payload[desc_start : r.offset()].to_owned()
     out.push({ module_name: mod_name, field_name, kind, desc })
     i = i + 1
   }
@@ -158,53 +193,37 @@ fn decode_imports(payload : Bytes, out : Array[Import]) -> Unit raise LfError {
 }
 
 ///|
-/// 读表类型，返回限制的 flags。fail-closed：多表被拒。
-fn read_table_desc(r : Reader) -> Int raise LfError {
-  let off = r.offset()
-  let elem_type = r.read_byte()
-  if elem_type.to_int() != 0x70 && elem_type.to_int() != 0x6F {
-    raise LfError::Unsupported("table element type 0x" + hex_of(elem_type.to_int()), off)
-  }
-  let flags = read_limits(r)
-  // 单表在实现上被支持；多表在实例化阶段由引擎决定。此处不额外拒绝，
-  // 因为 MVP 模块只有 0 张或 1 张表。
-  flags
+/// 读内存类型，校验 memory64。限制本身由 `read_limits` 读入。
+fn read_memory_desc(r : Reader) -> Unit raise LfError {
+  let _ = read_limits(r)
 }
 
 ///|
-/// 读内存类型，返回限制的 flags。fail-closed：memory64 被拒。
-fn read_memory_desc(r : Reader) -> Int raise LfError {
-  let flags = read_limits(r)
-  // bit 2 表示 memory64
-  if ((flags) & 0x04) != 0 {
-    raise LfError::Unsupported("memory64", r.offset())
-  }
-  flags
-}
-
-///|
-/// 读限制：flags 字节 + 可选 max。
-pub fn read_limits(r : Reader) -> Int raise LfError {
+/// 读限制：flags（u32 LEB）+ 可选 max。
+///
+/// 按 Wasm 规范，flags bit 0 表示“有 max”，bit 1 是 threads 的 shared 标记，
+/// bit 2 是 64 位（memory64/table64，本项目 fail-closed）。只有 bit 0 置位时才读
+/// max，其余情况不再无条件多读一个值（D01）。
+pub fn read_limits(r : Reader) -> Unit raise LfError {
   let off = r.offset()
   let flags = u32_index(read_uleb32(r))
-  if ((flags) & 0x04) != 0 {
+  if (flags & 0x04) != 0 {
     raise LfError::Unsupported("memory64/table64", off)
   }
-  if ((flags) & 0x02) != 0 {
-    let _ = u32_index(read_uleb32(r))
+  let _ = u32_index(read_uleb32(r)) // min
+  if (flags & 0x01) != 0 {
+    let _ = u32_index(read_uleb32(r)) // max
   }
-  let _ = u32_index(read_uleb32(r))
-  flags
 }
 
 ///|
 /// 读全局类型，返回类型字节。
 fn read_globaltype(r : Reader) -> Int raise LfError {
-  let off = r.offset()
   let ty = read_valtype(r)
+  let mut_off = r.offset()
   let mutability = r.read_byte()
   if mutability.to_int() > 1 {
-    raise LfError::Malformed("bad global mutability", off)
+    raise LfError::Malformed("bad global mutability", mut_off)
   }
   ty.to_int()
 }
@@ -319,19 +338,25 @@ fn decode_exports(payload : Bytes, out : Array[Export]) -> Unit raise LfError {
 }
 
 ///|
-/// 代码节。
-fn decode_codes(payload : Bytes, out : Array[FuncBody]) -> Unit raise LfError {
+/// 代码节。`code_payload_start` 是代码节载荷在模块中的绝对偏移，用于把指令
+/// 偏移从“函数体相对”换算成“模块绝对”（D06）。
+fn decode_codes(
+  payload : Bytes,
+  code_payload_start : Int,
+  out : Array[FuncBody],
+) -> Unit raise LfError {
   let r = Reader::new(payload)
   let n = u32_index(read_uleb32(r))
   let decoder = InstrDecoder::new()
   let mut i = 0
   while i < n {
-    let body_start = r.offset()
     let size = u32_index(read_uleb32(r))
     if size > MAX_FUNC_BODY_BYTES {
       raise LfError::LimitExceeded("function body size")
     }
     let body = r.read_bytes(size)
+    // 函数体在模块中的绝对起点 = 载荷绝对起点 + 读取函数体后载荷内偏移
+    let body_abs_start = code_payload_start + r.offset()
     let br = Reader::new(body)
     // 局部变量
     let locals = []
@@ -348,16 +373,21 @@ fn decode_codes(payload : Bytes, out : Array[FuncBody]) -> Unit raise LfError {
     let mut depth = 0
     while !br.at_end() {
       let instr = decoder.decode_instr(br, depth)
-      if instr.opcode == 0x02 || instr.opcode == 0x03 || instr.opcode == 0x04 {
+      let absolute = Instr::{
+        opcode: instr.opcode,
+        name: instr.name,
+        imm: instr.imm,
+        offset: body_abs_start + instr.offset,
+      }
+      if absolute.opcode == 0x02 || absolute.opcode == 0x03 || absolute.opcode == 0x04 {
         depth = depth + 1
-      } else if instr.opcode == 0x0B {
+      } else if absolute.opcode == 0x0B {
         if depth > 0 {
           depth = depth - 1
         }
       }
-      instrs.push(instr)
+      instrs.push(absolute)
     }
-    let _ = body_start
     out.push({ locals, instrs })
     i = i + 1
   }

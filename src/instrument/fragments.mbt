@@ -27,11 +27,7 @@ pub struct Indices {
 ///|
 /// 构造一条指令（助记名由操作码表查得）。
 fn mk(opcode : Int, imm : @wasm.Imm, offset : Int) -> @wasm.Instr {
-  let name = match @wasm.OpIndex::new().get(opcode) {
-    Some(info) => info.name
-    None => "?"
-  }
-  { opcode, name, imm, offset }
+  { opcode, name: @wasm.opcode_name(opcode), imm, offset }
 }
 
 ///|

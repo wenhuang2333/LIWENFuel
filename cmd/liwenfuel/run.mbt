@@ -23,6 +23,19 @@ async fn cmd_run(argv : Array[String]) -> Int {
       return 1
     }
   }
+  // `--fuel`（运行时预算）在当前子进程适配器下无法生效：wasm5 CLI 每次进程
+  // 只在一台新实例上调用一个导出函数，没有“先 __lf_fuel_set 再调用”的入口。
+  // 静默忽略会让调用方误以为限流生效（D03），因此显式拒绝、退出 4。
+  // 需要固定预算时，用 `instrument --start-fuel N` 在插桩期设定 G_FUEL 初值。
+  match opts.fuel {
+    Some(_) => {
+      eprintln(
+        "--fuel is not supported by the wasm5 subprocess adapter: it cannot set a runtime budget before invoking. Use `instrument --start-fuel N` to set the initial budget instead.",
+      )
+      return 4
+    }
+    None => ()
+  }
   let input = match read_input(path) {
     Some(b) => b
     None => return 2

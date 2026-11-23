@@ -265,8 +265,13 @@ fn export_signature_ok(m : @wasm.Module, func_index : Int, want : Bytes) -> Bool
     for imp in m.imports {
       if imp.kind == 0x00 {
         if k == func_index {
-          if imp.desc >= 0 && imp.desc < m.types.length() {
-            return m.types[imp.desc] == want
+          match imp.func_type_index() {
+            Some(idx) => {
+              if idx >= 0 && idx < m.types.length() {
+                return m.types[idx] == want
+              }
+            }
+            None => ()
           }
         }
         k = k + 1

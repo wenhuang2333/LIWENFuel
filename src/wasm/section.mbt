@@ -20,9 +20,25 @@ pub const SEC_DATACOUNT : Int = 12
 
 ///|
 /// 规范节序表。自定义节（0）不参与排序。
+///
+/// 注意：数据计数节（12）在物理位置上是 “数据计数值”，规范要求它出现在
+/// **元素节之后、代码节之前**（见 `section_rank`），不是按 id 排在最后。
 pub fn canonical_section_order() -> Array[Int] {
   [SEC_TYPE, SEC_IMPORT, SEC_FUNCTION, SEC_TABLE, SEC_MEMORY, SEC_GLOBAL,
-   SEC_EXPORT, SEC_START, SEC_ELEMENT, SEC_CODE, SEC_DATA, SEC_DATACOUNT]
+   SEC_EXPORT, SEC_START, SEC_ELEMENT, SEC_DATACOUNT, SEC_CODE, SEC_DATA]
+}
+
+///|
+/// 节 id 的规范物理秩。用于编解码的节序检查（D05）。
+///
+/// 秩用 2 倍刻度，数据计数节（id 12）取 19，严格落在元素节（9→18）与
+/// 代码节（10→20）之间。自定义节（0）不参与排序。
+pub fn section_rank(id : Int) -> Int {
+  if id == SEC_DATACOUNT {
+    19
+  } else {
+    id * 2
+  }
 }
 
 ///|

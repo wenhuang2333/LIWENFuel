@@ -4,7 +4,8 @@
 /// 按 NFR-07，单个 LEB128 最长 5 字节（32 位）或 10 字节（64 位）；
 /// 超出即视为畸形输入并抛 LF-E001。
 ///
-/// 编码必须是最短形式：非最短编码（例如 `0x80 0x00` 表示 0）判为畸形。
+/// 填充编码（padded，例如 `0x80 0x00` 表示 0）在 Wasm 规范中合法，
+/// 只要不超过位宽上限即可；这里接受填充，只拒绝超长与溢出（D01 同类修正）。
 ///
 /// 32 位无符号量用 `UInt32` 承载，因为 MoonBit 的 `Int` 是 32 位有符号数。
 pub fn read_uleb32(r : Reader) -> UInt32 raise LfError {
@@ -26,10 +27,6 @@ pub fn read_uleb32(r : Reader) -> UInt32 raise LfError {
     acc = acc | (payload.reinterpret_as_uint() << shift)
     shift = shift + 7
     if ((b.to_int()) & 0x80) == 0 {
-      // 最短性检查：末字节为 0 且不是单字节编码时，多余
-      if count > 1 && payload == 0 {
-        raise LfError::Malformed("non-canonical u32 LEB128", start)
-      }
       break
     }
   }
@@ -42,7 +39,6 @@ pub fn read_sleb32(r : Reader) -> Int raise LfError {
   let mut acc : UInt32 = 0U
   let mut shift : Int = 0
   let mut count : Int = 0
-  let mut prev_payload : Int = -1
   let start = r.offset()
   while true {
     if count >= 5 {
@@ -67,20 +63,10 @@ pub fn read_sleb32(r : Reader) -> Int raise LfError {
         if ((b.to_int()) & 0x40) != 0 {
           acc = acc | (4294967295U << shift)
         }
-        // 最短性检查：末字节 0x00 而前字节符号位为 0，或末字节 0x7F 而前字节符号位为 1
-        if count > 1 {
-          let prev_sign = (prev_payload & 0x40) != 0
-          if payload == 0x00 && !prev_sign {
-            raise LfError::Malformed("non-canonical i32 LEB128", start)
-          }
-          if payload == 0x7F && prev_sign {
-            raise LfError::Malformed("non-canonical i32 LEB128", start)
-          }
-        }
+        // 填充编码在规范中合法，不再做最短性检查（D01 同类修正）
       }
       break
     }
-    prev_payload = payload
   }
   acc.reinterpret_as_int()
 }

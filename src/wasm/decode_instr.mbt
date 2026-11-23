@@ -144,5 +144,16 @@ fn decode_imm(
         _ => Imm::None
       }
     }
+    ImmKind::SelectT => {
+      // select：vec(valtype)，每个 valtype 一个字节（本项目支持的 valtype 都是单字节）
+      let n = u32_index(read_uleb32(r))
+      let types = []
+      let mut i = 0
+      while i < n {
+        types.push(read_valtype(r))
+        i = i + 1
+      }
+      Imm::ValTypes(types)
+    }
   }
 }

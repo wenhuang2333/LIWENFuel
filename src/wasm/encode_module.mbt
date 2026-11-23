@@ -29,16 +29,9 @@ pub fn encode_module(m : Module) -> Bytes {
       push_name(payload, imp.module_name)
       push_name(payload, imp.field_name)
       payload.push(imp.kind)
-      match imp.kind.to_int() {
-        0x00 => push_uleb(payload, imp.desc)
-        0x01 | 0x02 => {
-          push_uleb(payload, imp.desc)
-          push_uleb(payload, 0)
-        }
-        _ => {
-          payload.push(imp.desc.to_byte())
-          payload.push(b'\x00')
-        }
+      // 描述符原样写出（D01/D02/D13）
+      for b in imp.desc.to_array() {
+        payload.push(b)
       }
     }
     push_section(out, SEC_IMPORT, Bytes::from_array(payload))
@@ -95,6 +88,12 @@ pub fn encode_module(m : Module) -> Bytes {
       push_section(out, id, payload)
     }
   }
+  // 数据计数节：规范位置在元素之后、代码之前（D05）
+  for (id, payload) in m.passthrough {
+    if id == SEC_DATACOUNT {
+      push_section(out, id, payload)
+    }
+  }
   // 代码节
   if m.codes.length() > 0 {
     let payload = []
@@ -111,12 +110,6 @@ pub fn encode_module(m : Module) -> Bytes {
   // 数据节
   for (id, payload) in m.passthrough {
     if id == SEC_DATA {
-      push_section(out, id, payload)
-    }
-  }
-  // 数据计数节：规范位置在 element 之前
-  for (id, payload) in m.passthrough {
-    if id == SEC_DATACOUNT {
       push_section(out, id, payload)
     }
   }

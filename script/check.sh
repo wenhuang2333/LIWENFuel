@@ -56,7 +56,10 @@ else
   echo "   skipped: LIWENFUEL_WASM5 未设置"
 fi
 
-echo "== 7. evidence =="
+echo "== 7. corpus regression (O8) =="
+sh script/corpus.sh
+
+echo "== 8. evidence =="
 mkdir -p docs/evidence
 {
   echo "# check.sh 证据摘要"

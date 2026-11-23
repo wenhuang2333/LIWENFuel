@@ -99,3 +99,66 @@ test "NFR-07 bad magic and version" {
   let v2 = try @wasm.decode_module(b"\x00\x61\x73\x6d\x02\x00\x00\x00") catch { err => err } noraise { _ => abort("expected") }
   assert_eq(v2.code(), "LF-E001")
 }
+
+///|
+/// D01：内存导入带 min+max 必须被接受（此前因 limits 读错位被拒）。
+test "D01 memory import with min+max decodes" {
+  // import "e"."m" mem flags=1 min=1 max=10
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x02\x09\x01\x01\x65\x01\x6d\x02\x01\x01\x0a"
+  let m = @wasm.decode_module(src)
+  assert_eq(m.imports.length(), 1)
+  assert_eq(m.imports[0].kind, b'\x02')
+  assert_eq(@wasm.encode_module(m), src)
+}
+
+///|
+/// D01：表导入带 min+max 必须被接受且逐字节往返。
+test "D01 table import with min+max roundtrips" {
+  // import "e"."t" table elemtype=0x70 flags=1 min=1 max=10
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x02\x0a\x01\x01\x65\x01\x74\x01\x70\x01\x01\x0a"
+  let m = @wasm.decode_module(src)
+  assert_eq(m.imports.length(), 1)
+  assert_eq(m.imports[0].kind, b'\x01')
+  assert_eq(@wasm.encode_module(m), src)
+}
+
+///|
+/// D02：可变全局导入的 mutability 必须逐字节保留（此前被写成 0）。
+test "D02 mutable global import roundtrips byte-for-byte" {
+  // import "e"."g" global i64 mut
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x02\x08\x01\x01\x65\x01\x67\x03\x7e\x01"
+  let m = @wasm.decode_module(src)
+  assert_eq(m.imports[0].kind, b'\x03')
+  assert_eq(@wasm.encode_module(m), src)
+}
+
+///|
+/// D05：数据计数节位于元素与代码之间时，规范顺序必须被接受并保持位置。
+test "D05 datacount between element and code is accepted" {
+  // 类型/函数/导出 + (无) + datacount(0) + code
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x0c\x01\x00" +
+    b"\x0a\x04\x01\x02\x00\x0b"
+  let m = @wasm.decode_module(src)
+  assert_eq(m.codes.length(), 1)
+  assert_eq(@wasm.encode_module(m), src)
+}
+
+///|
+/// D09：GC rec group 与 tag 导入应分类为不支持（LF-E002），而非畸形（LF-E001）。
+test "D09 GC rec group and tag import are LF-E002" {
+  let gc = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x05\x01\x4e\x00\x00\x00\x00"
+  let e1 = try @wasm.decode_module(gc) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e1.code(), "LF-E002")
+  let tag = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x02\x08\x01\x01\x65\x01\x74\x04\x00\x01"
+  let e2 = try @wasm.decode_module(tag) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e2.code(), "LF-E002")
+}
+

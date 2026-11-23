@@ -30,6 +30,8 @@ pub(all) enum Imm {
   CallIndirect(Int, Int)
   /// ref.null 的堆类型
   RefType(Byte)
+  /// select 的类型列表
+  ValTypes(Array[Byte])
 }
 
 ///|
@@ -64,7 +66,11 @@ pub(all) struct FuncBody {
 }
 
 ///|
-/// 导入项。函数导入只需知道类型索引，全局导入只需知道类型字节。
+/// 导入项。
+///
+/// 描述符按原始字节保存（`desc` 不含 `kind` 字节），解码校验、编码原样往返。
+/// 这样表/内存的 `flags`+`min`+`max`、全局的 `valtype`+`mutability` 都能逐字节保留，
+/// 不会像单字段 `Int` 那样在重新编码时丢失信息（D01/D02/D09/D13）。
 pub(all) struct Import {
   /// 模块名
   module_name : String
@@ -72,8 +78,22 @@ pub(all) struct Import {
   field_name : String
   /// 种类字节：0x00 函数、0x01 表、0x02 内存、0x03 全局
   kind : Byte
-  /// 函数：类型索引；表/内存：限制的 flags 字节；全局：类型字节
-  desc : Int
+  /// 描述符原始字节（不含 `kind`）
+  desc : Bytes
+}
+
+///|
+/// 函数导入的类型索引；非函数导入或描述符非法返回 `None`。
+pub fn Import::func_type_index(self : Import) -> Int? {
+  if self.kind == 0x00 && self.desc.length() > 0 {
+    let r = Reader::new(self.desc)
+    let idx = u32_index(read_uleb32(r)) catch {
+      _ => return None
+    }
+    Some(idx)
+  } else {
+    None
+  }
 }
 
 ///|

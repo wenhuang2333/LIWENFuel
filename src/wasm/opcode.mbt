@@ -11,10 +11,15 @@ pub(all) enum Feature {
   BulkMem
   /// 引用类型（0xD0–0xD2）
   RefTypes
+  /// 扩展引用类型（0xD3–0xD6：ref.eq / ref.as_non_null / br_on_null 等）
+  RefTypesExt
+  /// typed function references（0x14 call_ref / 0x15 return_call_ref）
+  TypedFuncRef
+  /// 异常处理（tag 导入、tag 段、throw/try）
+  ExceptionHandling
   /// 尾调用（0x12/0x13）
   TailCall
 }
-
 ///|
 /// 立即数种类。决定解码器在操作码之后还要读多少字节。
 pub(all) enum ImmKind {
@@ -50,6 +55,8 @@ pub(all) enum ImmKind {
   ElemIdx
   /// 各操作码的专属立即数
   Special
+  /// select 带类型立即数：vec(valtype)
+  SelectT
 }
 
 ///|

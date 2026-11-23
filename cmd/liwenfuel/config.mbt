@@ -15,7 +15,10 @@ pub fn build_config(opts : Opts) -> @instrument.Config raise UsageError {
     Some(e) => {
       match e {
         "inline" => @instrument.Emit::Inline
-        "call" => @instrument.Emit::Call
+        // `--emit call`（FR-15）尚未实现；显式拒绝，避免静默降级成 inline（D08）。
+        "call" => raise UsageError(
+          "--emit call is not implemented yet (FR-15); use --emit inline (the default)",
+        )
         _ => raise UsageError("unknown emit: " + e)
       }
     }

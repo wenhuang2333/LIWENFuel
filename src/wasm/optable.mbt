@@ -31,9 +31,15 @@ pub fn op_table() -> Array[OpInfo] {
   t.push({ name: "call_indirect", opcode: 0x11, imm: ImmKind::Special, feature: Feature::Mvp, class: CostClass::K5 })
   t.push({ name: "return_call", opcode: 0x12, imm: ImmKind::Idx, feature: Feature::TailCall, class: CostClass::K5 })
   t.push({ name: "return_call_indirect", opcode: 0x13, imm: ImmKind::Special, feature: Feature::TailCall, class: CostClass::K5 })
+  // typed function references：call_ref / return_call_ref（类型索引立即数）。
+  // 当前 fail-closed：解码后由验证阶段以 LF-E002 拒绝（特性未实现）。
+  t.push({ name: "call_ref", opcode: 0x14, imm: ImmKind::Idx, feature: Feature::TypedFuncRef, class: CostClass::K5 })
+  t.push({ name: "return_call_ref", opcode: 0x15, imm: ImmKind::Idx, feature: Feature::TypedFuncRef, class: CostClass::K5 })
   // ---- 参数与变量 ----
   t.push({ name: "drop", opcode: 0x1A, imm: ImmKind::None, feature: Feature::Mvp, class: CostClass::K1 })
   t.push({ name: "select", opcode: 0x1B, imm: ImmKind::None, feature: Feature::Mvp, class: CostClass::K1 })
+  // select 带类型立即数（多值）：立即数是 vec(valtype)
+  t.push({ name: "select_t", opcode: 0x1C, imm: ImmKind::SelectT, feature: Feature::Mvp, class: CostClass::K1 })
   t.push({ name: "local.get", opcode: 0x20, imm: ImmKind::Idx, feature: Feature::Mvp, class: CostClass::K1 })
   t.push({ name: "local.set", opcode: 0x21, imm: ImmKind::Idx, feature: Feature::Mvp, class: CostClass::K1 })
   t.push({ name: "local.tee", opcode: 0x22, imm: ImmKind::Idx, feature: Feature::Mvp, class: CostClass::K1 })
@@ -215,6 +221,12 @@ pub fn op_table() -> Array[OpInfo] {
   t.push({ name: "ref.null", opcode: 0xD0, imm: ImmKind::Special, feature: Feature::RefTypes, class: CostClass::K1 })
   t.push({ name: "ref.is_null", opcode: 0xD1, imm: ImmKind::None, feature: Feature::RefTypes, class: CostClass::K1 })
   t.push({ name: "ref.func", opcode: 0xD2, imm: ImmKind::Idx, feature: Feature::RefTypes, class: CostClass::K3 })
+  // 扩展引用类型（D07）：ref.eq / ref.as_non_null / br_on_null / br_on_non_null。
+  // 前两个无立即数；br_on_* 带一个标签索引。
+  t.push({ name: "ref.eq", opcode: 0xD3, imm: ImmKind::None, feature: Feature::RefTypesExt, class: CostClass::K1 })
+  t.push({ name: "ref.as_non_null", opcode: 0xD4, imm: ImmKind::None, feature: Feature::RefTypesExt, class: CostClass::K1 })
+  t.push({ name: "br_on_null", opcode: 0xD5, imm: ImmKind::Idx, feature: Feature::RefTypesExt, class: CostClass::K2 })
+  t.push({ name: "br_on_non_null", opcode: 0xD6, imm: ImmKind::Idx, feature: Feature::RefTypesExt, class: CostClass::K2 })
   // ---- 0xFC 前缀：饱和转换、批量内存 ----
   t.push({ name: "i32.trunc_sat_f32_s", opcode: 0xFC00, imm: ImmKind::None, feature: Feature::SatConv, class: CostClass::K3 })
   t.push({ name: "i32.trunc_sat_f32_u", opcode: 0xFC01, imm: ImmKind::None, feature: Feature::SatConv, class: CostClass::K3 })
@@ -235,4 +247,21 @@ pub fn op_table() -> Array[OpInfo] {
   t.push({ name: "table.size", opcode: 0xFC10, imm: ImmKind::Idx, feature: Feature::BulkMem, class: CostClass::K4 })
   t.push({ name: "table.fill", opcode: 0xFC11, imm: ImmKind::Idx, feature: Feature::BulkMem, class: CostClass::K6 })
   t
+}
+
+///|
+/// 助记名查表：只查名称、不建索引，避免每个指令片段重建 64 KiB 索引表（O10）。
+fn mnemonic_of(opcode : Int) -> String {
+  for info in op_table() {
+    if info.opcode == opcode {
+      return info.name
+    }
+  }
+  "?"
+}
+
+///|
+/// 操作码的助记名；未知操作码返回 `"?"`。
+pub fn opcode_name(opcode : Int) -> String {
+  mnemonic_of(opcode)
 }

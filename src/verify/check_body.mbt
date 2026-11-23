@@ -87,6 +87,29 @@ pub fn check_v3(
   abi : Abi,
   violations : Array[Violation]
 ) -> Unit {
+  // 导入段必须逐字节不变（插桩只追加，不改写在先的函数/全局导入语义）。
+  // V3 之前不比较 import，导致 import 描述符被改写后仍放行（D02/D13）。
+  if orig.imports.length() != instrumented.imports.length() {
+    violations.push({
+      code: "VF-301",
+      func: -1,
+      offset: -1,
+      message: "import count changed: " + orig.imports.length().to_string() + " vs " + instrumented.imports.length().to_string(),
+    })
+  } else {
+    let mut k = 0
+    while k < orig.imports.length() {
+      if !import_equal(orig.imports[k], instrumented.imports[k]) {
+        violations.push({
+          code: "VF-301",
+          func: -1,
+          offset: -1,
+          message: "import changed: " + orig.imports[k].module_name + "." + orig.imports[k].field_name,
+        })
+      }
+      k = k + 1
+    }
+  }
   // 函数体逐指令比较
   let n = orig.codes.length()
   if n != erased_bodies.length() {
@@ -191,6 +214,66 @@ fn imm_equal(a : @wasm.Imm, b : @wasm.Imm) -> Bool {
     (@wasm.Imm::BlockType(x), @wasm.Imm::BlockType(y)) => x == y
     (@wasm.Imm::CallIndirect(x1, x2), @wasm.Imm::CallIndirect(y1, y2)) => x1 == y1 && x2 == y2
     (@wasm.Imm::RefType(x), @wasm.Imm::RefType(y)) => x == y
+    (@wasm.Imm::ValTypes(x), @wasm.Imm::ValTypes(y)) => byte_arrays_equal(x, y)
+    (@wasm.Imm::BrTable(t1, d1), @wasm.Imm::BrTable(t2, d2)) =>
+      d1 == d2 && int_arrays_equal(t1, t2)
     _ => false
   }
+}
+
+///|
+/// 两个导入项是否等价（名称、种类、描述符原始字节）。
+fn import_equal(a : @wasm.Import, b : @wasm.Import) -> Bool {
+  a.module_name == b.module_name &&
+  a.field_name == b.field_name &&
+  a.kind == b.kind &&
+  bytes_equal(a.desc, b.desc)
+}
+
+///|
+/// 两个字节串是否逐字节相等。
+fn bytes_equal(a : Bytes, b : Bytes) -> Bool {
+  if a.length() != b.length() {
+    return false
+  }
+  let mut i = 0
+  while i < a.length() {
+    if a[i] != b[i] {
+      return false
+    }
+    i = i + 1
+  }
+  true
+}
+
+///|
+/// 两个字节数组是否逐元素相等。
+fn byte_arrays_equal(a : Array[Byte], b : Array[Byte]) -> Bool {
+  if a.length() != b.length() {
+    return false
+  }
+  let mut i = 0
+  while i < a.length() {
+    if a[i] != b[i] {
+      return false
+    }
+    i = i + 1
+  }
+  true
+}
+
+///|
+/// 两个整数数组是否逐元素相等。
+fn int_arrays_equal(a : Array[Int], b : Array[Int]) -> Bool {
+  if a.length() != b.length() {
+    return false
+  }
+  let mut i = 0
+  while i < a.length() {
+    if a[i] != b[i] {
+      return false
+    }
+    i = i + 1
+  }
+  true
 }

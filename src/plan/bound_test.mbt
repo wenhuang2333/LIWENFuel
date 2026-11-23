@@ -136,3 +136,25 @@ fn bound_is(b : @plan.Bound, want : Int64) -> Bool {
     _ => false
   }
 }
+
+///|
+/// D04：递归落在 `if` 的 then 侧时，整体必须判为无界（无界性在分支合并中优先）。
+test "D04 recursion inside if-then is Unbounded" {
+  // local.get 0 ; if ; call 0 ; end ; end
+  let b = bound_of(b"\x20\x00\x04\x40\x10\x00\x0b\x0b")
+  match b {
+    @plan.Bound::Unbounded(@plan.UnboundReason::Recursion) => ()
+    _ => abort("expected Unbounded(Recursion) for then-side recursion")
+  }
+}
+
+///|
+/// D04 对照：递归落在 `if` 的 else 侧时同样判无界。
+test "D04 recursion inside if-else is Unbounded" {
+  // local.get 0 ; if ; else call 0 ; end ; end
+  let b = bound_of(b"\x20\x00\x04\x40\x05\x10\x00\x0b\x0b")
+  match b {
+    @plan.Bound::Unbounded(@plan.UnboundReason::Recursion) => ()
+    _ => abort("expected Unbounded(Recursion) for else-side recursion")
+  }
+}

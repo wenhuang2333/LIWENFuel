@@ -72,6 +72,8 @@ $BIN run plugin.metered.wasm --invoke run --fuel 1000000
 
 ## 已知边界
 
-- `--emit call`（FR-15）尚未接线，当前只发射 inline 片段。
+- `--emit call`（FR-15）尚未接线：传入会报用法错误，只发射 inline 片段。
+- `run --fuel` 在子进程适配器下无法设置预算，会报错退出 4；用 `instrument --start-fuel` 设定初始预算。
+- 异常处理、GC、多内存按 `LF-E002` 拒绝（与 `docs/LFS-1.md` §4.10 一致）。
 - 引擎执行限 native，经 `LIWENFUEL_WASM5` 指定外部 wasm5。
 - 证书只做绑定，不做数字签名（ADR-007）。

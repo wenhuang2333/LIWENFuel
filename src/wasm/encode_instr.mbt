@@ -68,6 +68,12 @@ pub fn encode_instr(instr : Instr) -> Bytes {
       push_uleb(out, table)
     }
     Imm::RefType(b) => out.push(b)
+    Imm::ValTypes(types) => {
+      push_uleb(out, types.length())
+      for t in types {
+        out.push(t)
+      }
+    }
   }
   Bytes::from_array(out)
 }

@@ -6,3 +6,44 @@ test "T4 verify: minimal valid module passes" {
   // 空模块没有 ABI，应报 VF-101
   assert_false(r.ok)
 }
+
+///|
+/// D02：原模块与插桩模块的 import 描述符不同时，V3 必须报 VF-301（不放松）。
+test "D02 V3 flags changed import descriptor" {
+  let base = b"\x00\x61\x73\x6d\x01\x00\x00\x00"
+  // 原模块：import "e"."g" global i64 mut
+  let orig = base + b"\x02\x08\x01\x01\x65\x01\x67\x03\x7e\x01"
+  // 插桩模块：同一 import 但 mutability 被改成 0（模拟旧编码缺陷）
+  let tampered = base + b"\x02\x08\x01\x01\x65\x01\x67\x03\x7e\x00"
+  let r = @verify.verify(tampered, Some(orig), @verify.VerifyConfig::default())
+  let mut saw_vf301 = false
+  for v in r.violations {
+    if v.code == "VF-301" {
+      saw_vf301 = true
+    }
+  }
+  assert_true(saw_vf301)
+}
+
+///|
+/// 回归：含 `br_table` 的模块擦除后必须与原模块等价（此前 imm_equal 缺
+/// BrTable 分支，任何 br_table 都被误报 VF-301）。
+test "V3 br_table erases equal (no false positive)" {
+  // block; i32.const 0; br_table [0] default 0; end; end
+  let body = b"\x02\x40\x41\x00\x0e\x01\x00\x00\x0b\x0b"
+  let fb = b"\x00" + body
+  let mut mod_ = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x0a"
+  mod_ = mod_ + @wasm.encode_uleb32((1 + fb.length()).reinterpret_as_uint()) + b"\x01"
+  mod_ = mod_ + @wasm.encode_uleb32(fb.length().reinterpret_as_uint()) + fb
+  let r = @verify.verify(mod_, Some(mod_), @verify.VerifyConfig::default())
+  let mut saw_301 = false
+  for v in r.violations {
+    if v.code == "VF-301" {
+      saw_301 = true
+    }
+  }
+  assert_false(saw_301)
+}
