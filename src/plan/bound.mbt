@@ -165,6 +165,14 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int) -> PathR
         if instr.opcode == 0x11 || instr.opcode == 0x13 {
           return PathResult::Unbounded(UnboundReason::IndirectCall)
         }
+        // call_ref / return_call_ref 通过函数引用调用，目标无法静态确定，同样无上界。
+        if instr.opcode == 0x14 || instr.opcode == 0x15 {
+          return PathResult::Unbounded(UnboundReason::IndirectCall)
+        }
+        // br_on_null / br_on_non_null 是条件分支，可能跳过后续计费，不能按直线累计。
+        if instr.opcode == 0xD5 || instr.opcode == 0xD6 {
+          return PathResult::Unbounded(UnboundReason::IndirectCall)
+        }
         let c = self.instr_cost(instr)
         if instr.opcode == 0x10 {
           match instr.imm {

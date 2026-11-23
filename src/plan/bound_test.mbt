@@ -158,3 +158,14 @@ test "D04 recursion inside if-else is Unbounded" {
     _ => abort("expected Unbounded(Recursion) for else-side recursion")
   }
 }
+
+///|
+/// 回归：`call_ref`（通过函数引用调用）目标不可静态确定，bound 必须给无界，
+/// 不能误报 Bounded（路线图 I-03 / 安全前提）。
+test "bound: call_ref is Unbounded(IndirectCall)" {
+  let b = bound_of(b"\x14\x00\x0b")
+  match b {
+    @plan.Bound::Unbounded(@plan.UnboundReason::IndirectCall) => ()
+    _ => abort("expected Unbounded(IndirectCall) for call_ref")
+  }
+}
