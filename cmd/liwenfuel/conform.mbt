@@ -51,10 +51,32 @@ async fn cmd_conform(argv : Array[String]) -> Int {
         failed = failed + 1
       } else {
         let module_path = dir + "/" + mod_name
-        let _obs = eng.invoke(module_path, invoke, [])
+        let obs = eng.invoke_classified(module_path, invoke, [])
         let fuel = eng.fuel_get(module_path)
         let status = eng.status(module_path)
+        let want_class = json_get_string(text, "expect_class")
+        let want_trap = json_get_bool(text, "expect_trap")
         let mut ok = true
+        match want_class {
+          Some(w) => {
+            if obs.class.name() != w {
+              ok = false
+            }
+          }
+          None => ()
+        }
+        match want_trap {
+          Some(w) => {
+            let trapped = match obs.class {
+              @engine.CallClass::Completed => false
+              _ => true
+            }
+            if trapped != w {
+              ok = false
+            }
+          }
+          None => ()
+        }
         match want_fuel {
           Some(w) => {
             let got = match fuel {
@@ -190,4 +212,26 @@ fn find_quote(s : String, from : Int) -> Int? {
     i = i + 1
   }
   None
+}
+
+///|
+/// 从 JSON 文本取布尔值字段（`"key": true` / `false`）。
+fn json_get_bool(s : String, key : String) -> Bool? {
+  let needle = "\"" + key + "\":"
+  match find_substr(s, needle) {
+    Some(start) => {
+      let mut from = start + needle.length()
+      while from < s.length() && s[from].to_int() == 0x20 {
+        from = from + 1
+      }
+      if from + 4 <= s.length() && s[from:from + 4].to_owned() == "true" {
+        Some(true)
+      } else if from + 5 <= s.length() && s[from:from + 5].to_owned() == "false" {
+        Some(false)
+      } else {
+        None
+      }
+    }
+    None => None
+  }
 }

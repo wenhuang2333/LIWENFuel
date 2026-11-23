@@ -31,11 +31,16 @@ PY
 # 插桩（固定 start-fuel）
 "$BIN" instrument src_add.wasm -o add.metered.wasm --start-fuel 100 --cert off >/dev/null
 "$BIN" instrument src_const.wasm -o const.metered.wasm --start-fuel 50 --cert off >/dev/null
+# 预算不足：add 模块成本 3，start-fuel 2 ⇒ strict 在计量点 trap。
+"$BIN" instrument src_add.wasm -o trap.metered.wasm --start-fuel 2 --cert off >/dev/null
 
 cat > add.json <<'JSON'
-{ "module": "add.metered.wasm", "invoke": "run", "expect_status": 0 }
+{ "module": "add.metered.wasm", "invoke": "run", "expect_status": 0, "expect_trap": false, "expect_class": "completed" }
 JSON
 cat > const.json <<'JSON'
-{ "module": "const.metered.wasm", "invoke": "run", "expect_status": 0 }
+{ "module": "const.metered.wasm", "invoke": "run", "expect_status": 0, "expect_trap": false, "expect_class": "completed" }
+JSON
+cat > trap.json <<'JSON'
+{ "module": "trap.metered.wasm", "invoke": "run", "expect_status": 0, "expect_trap": true, "expect_class": "unclassified_trap" }
 JSON
 echo "vectors written"

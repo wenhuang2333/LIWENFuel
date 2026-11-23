@@ -1,0 +1,1 @@
+{ "module": "trap.metered.wasm", "invoke": "run", "expect_status": 0, "expect_trap": true, "expect_class": "unclassified_trap" }
