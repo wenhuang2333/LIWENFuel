@@ -354,9 +354,9 @@ fn decode_codes(
     if size > MAX_FUNC_BODY_BYTES {
       raise LfError::LimitExceeded("function body size")
     }
-    let body = r.read_bytes(size)
-    // 函数体在模块中的绝对起点 = 载荷绝对起点 + 读取函数体后载荷内偏移
+    // 函数体在模块中的绝对起点 = 载荷绝对起点 + 读取 size 后载荷内当前偏移
     let body_abs_start = code_payload_start + r.offset()
+    let body = r.read_bytes(size)
     let br = Reader::new(body)
     // 局部变量
     let locals = []
@@ -368,6 +368,8 @@ fn decode_codes(
       locals.push({ count, valtype: ty })
       j = j + 1
     }
+    // 指令偏移：函数体绝对起点 + 函数体内偏移（含局部声明后的偏移）
+    let instr_base = body_abs_start + br.offset()
     // 指令
     let instrs = []
     let mut depth = 0
@@ -377,7 +379,7 @@ fn decode_codes(
         opcode: instr.opcode,
         name: instr.name,
         imm: instr.imm,
-        offset: body_abs_start + instr.offset,
+        offset: instr_base + instr.offset,
       }
       if absolute.opcode == 0x02 || absolute.opcode == 0x03 || absolute.opcode == 0x04 {
         depth = depth + 1

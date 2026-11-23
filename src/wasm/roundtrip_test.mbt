@@ -162,3 +162,18 @@ test "D09 GC rec group and tag import are LF-E002" {
   assert_eq(e2.code(), "LF-E002")
 }
 
+///|
+/// D06：指令偏移必须是模块绝对偏移（`i32.const` 在 `const42` 模块的第 34 字节）。
+test "D06 instruction offsets are absolute" {
+  // 类型/函数/导出 + code：函数体 = 00 41 2a 0b，i32.const 位于总偏移 34。
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x05\x01\x60\x00\x01\x7f" +
+    b"\x03\x02\x01\x00" +
+    b"\x07\x07\x01\x03\x72\x75\x6e\x00\x00" +
+    b"\x0a\x06\x01\x04\x00\x41\x2a\x0b"
+  let m = @wasm.decode_module(src)
+  assert_eq(m.codes[0].instrs[0].opcode, 0x41)
+  assert_eq(m.codes[0].instrs[0].offset, 34)
+  assert_eq(src.length(), 36)
+}
+
