@@ -3,12 +3,14 @@ import {
   "zhanshishan/liwenfuel/src/instrument",
   "zhanshishan/liwenfuel/src/verify",
   "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/plan",
   "zhanshishan/liwenfuel/src/cert",
   "zhanshishan/liwenfuel/src/engine",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/x/fs",
   "moonbitlang/async",
+  "moonbitlang/core/random",
 } for "test"
 
 pkgtype(kind: "library")

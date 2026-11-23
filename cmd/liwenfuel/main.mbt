@@ -33,6 +33,7 @@ async fn run_cli(argv : Array[String]) -> Int {
     "bound" => cmd_bound(argv)
     "run" => cmd_run(argv)
     "conform" => cmd_conform(argv)
+    "conformance" => cmd_conformance(argv)
     "capabilities" => cmd_capabilities(argv)
     "--help" | "-h" | "help" => {
       print_usage()
@@ -59,18 +60,22 @@ fn print_usage() -> Unit {
   println("Usage: liwenfuel <command> [options]")
   println("")
   println("Commands:")
-  println("  instrument <in.wasm> -o <out.wasm>   inject metering")
-  println("  verify <m.wasm> [--original in.wasm] independently verify")
+  println("  instrument <in.wasm|dir|-> -o <out.wasm|dir|->   inject metering")
+  println("  verify <m.wasm|-> [--original in.wasm]   independently verify")
   println("  inspect <in.wasm>                     decode and report structure")
   println("  cost-table                            print cost model and rule_id")
   println("  spec                                  print machine-readable rule spec (JSON)")
   println("  bound <in.wasm> [--export NAME]       static worst-case fuel")
   println("  run <m.wasm> --invoke NAME            execute via an engine")
   println("  conform [--vectors DIR]               run conformance vectors")
+  println("  conformance --vectors DIR             cross-runtime conformance lab (wasm5 + v8)")
   println("  capabilities                          print engine adapter capabilities (JSON)")
   println("")
   println("Exit codes: 0 ok, 1 usage, 2 rejected input, 3 verify failed,")
-  println("            4 engine error, 5 config error, 20 out of fuel, 21 trap, 70 internal")
+  println("            4 engine error, 5 config error, 20 out of fuel, 21 trap, 22 unclassified trap, 70 internal")
+  println("")
+  println("Paths: `-` means standard input/output. Directories trigger batch mode (instrument).")
+  println("Outputs are written atomically (temp file + rename).")
 }
 
 ///|

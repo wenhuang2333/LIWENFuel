@@ -32,6 +32,14 @@ done
 echo "== 4. integration tests (native) =="
 moon test --target native tests/integration 2>&1 | grep -E "Total tests|^Error|skipped"
 
+echo "== 4b. fuzz metric (T5) =="
+FUZZ=$(moon test --target native tests/integration 2>&1 | grep -E "^FUZZ_|^CERT_FUZZ_" | tr '\n' ' ')
+echo "   $FUZZ"
+{
+  echo "$FUZZ"
+} > docs/evidence/fuzz.txt
+echo "   wrote docs/evidence/fuzz.txt"
+
 echo "== 5. cross-backend determinism (NFR-02) =="
 DIGESTS=""
 for t in wasm wasm-gc js native; do
@@ -62,8 +70,18 @@ sh script/diff.sh
 echo "== 6c. instance lifecycle / concurrency (R-05, V8) =="
 sh script/r05.sh
 
+echo "== 6d. cross-runtime conformance lab (I-04) =="
+if [ -n "${LIWENFUEL_WASM5:-}" ] && command -v node >/dev/null 2>&1; then
+  _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe conformance --vectors tests/lab_vectors || exit 1
+else
+  echo "   skipped: needs LIWENFUEL_WASM5 and node"
+fi
+
 echo "== 7. corpus regression (O8) =="
 sh script/corpus.sh
+
+echo "== 7b. official WebAssembly test suite (§5.1) =="
+sh script/spec_suite.sh || exit 1
 
 echo "== 8. benchmark (Phase 3, evidence only) =="
 sh script/bench.sh > docs/evidence/benchmark.md 2>&1 || echo "   benchmark skipped (missing corpus or python3)"

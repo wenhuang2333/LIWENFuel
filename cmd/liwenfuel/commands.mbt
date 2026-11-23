@@ -1,6 +1,9 @@
 ///|
 /// `instrument` 子命令。
-fn cmd_instrument(argv : Array[String]) -> Int {
+///
+/// `in.wasm` 为 `-` 时从标准输入读，`-o -` 写标准输出；为目录时进入批量模式，
+/// 逐 `*.wasm` 输出到 `-o <dir>`。输出一律原子写入（路线图 §3.7）。
+async fn cmd_instrument(argv : Array[String]) -> Int {
   let opts = parse_opts(argv, 2) catch {
     e => {
       eprintln(describe_usage(e))
@@ -8,13 +11,16 @@ fn cmd_instrument(argv : Array[String]) -> Int {
     }
   }
   if opts.positional.length() < 1 {
-    eprintln("usage: liwenfuel instrument <in.wasm> -o <out.wasm>")
+    eprintln("usage: liwenfuel instrument <in.wasm|dir|-> -o <out.wasm|dir|->")
     return 1
   }
   let path = opts.positional[0]
-  let input = match read_input(path) {
-    Some(b) => b
-    None => return 2
+  let out_opt = match opts.output {
+    Some(o) => o
+    None => {
+      eprintln("missing -o <out.wasm>")
+      return 1
+    }
   }
   let cfg = build_config(opts) catch {
     e => {
@@ -22,25 +28,34 @@ fn cmd_instrument(argv : Array[String]) -> Int {
       return 1
     }
   }
+  // 批量模式：输入目录 → 输出目录。
+  if is_directory(path) {
+    return instrument_batch(path, out_opt, cfg, opts)
+  }
+  let input = match read_input_or_stdin(path) {
+    Some(b) => b
+    None => return 2
+  }
+  instrument_one(path, out_opt, input, cfg, opts)
+}
+
+///|
+/// 插桩单个模块（已读入内容）。返回退出码。
+async fn instrument_one(
+  path : String,
+  out_path : String,
+  input : Bytes,
+  cfg : @instrument.Config,
+  opts : Opts,
+) -> Int {
   let result = @instrument.instrument(input, cfg) catch {
     e => {
       eprintln(e.describe())
       return exit_code_of(e)
     }
   }
-  match opts.output {
-    Some(out_path) => {
-      @fs.write_bytes_to_file(out_path, result.bytes) catch {
-        _ => {
-          eprintln("cannot write " + out_path)
-          return 4
-        }
-      }
-    }
-    None => {
-      eprintln("missing -o <out.wasm>")
-      return 1
-    }
+  if !write_output_atomic(out_path, result.bytes) {
+    return 4
   }
   let cm = @cost.default_cost_model()
   let rule_id = @cost.rule_id(cm)
@@ -66,16 +81,14 @@ fn cmd_instrument(argv : Array[String]) -> Int {
   )
   match opts.report {
     Some(rp) => {
-      @fs.write_string_to_file(rp, report) catch {
-        _ => ()
-      }
+      let _ = write_text_atomic(rp, report)
     }
     None => ()
   }
   if opts.json {
     println(report)
   } else {
-    println("instrumented " + path + " -> " + opts.output.unwrap())
+    println("instrumented " + path + " -> " + out_path)
     println("  rule_id=" + rule_id)
     println("  enforcement=" + enforcement_name(cfg.policy) + " max_overrun_fuel=" + result.max_overrun_fuel.to_string())
     println("  charge_points=" + result.charge_points.to_string() + " max_segment_cost=" + result.max_segment_cost.to_string())
@@ -88,8 +101,48 @@ fn cmd_instrument(argv : Array[String]) -> Int {
 }
 
 ///|
+/// 批量插桩：`dir/*.wasm` → `outdir/<name>.<ext>`。
+///
+/// 单个文件失败不中断其余文件；退出码取最坏值（路线图 §3.7 汇总规则）。
+async fn instrument_batch(
+  dir : String,
+  out_dir : String,
+  cfg : @instrument.Config,
+  opts : Opts,
+) -> Int {
+  try {
+    @fs.create_dir(out_dir)
+  } catch {
+    _ => ()
+  }
+  let files = list_files_with_suffix(dir, ".wasm")
+  if files.length() == 0 {
+    eprintln("no .wasm files in " + dir)
+    return 2
+  }
+  let codes : Array[Int] = []
+  for name in files {
+    let in_path = dir + "/" + name
+    let out_path = out_dir + "/" + name
+    let input = match read_input_or_stdin(in_path) {
+      Some(b) => b
+      None => {
+        codes.push(2)
+        continue
+      }
+    }
+    let code = instrument_one(in_path, out_path, input, cfg, opts) catch {
+      _ => 4
+    }
+    codes.push(code)
+  }
+  println("batch: " + files.length().to_string() + " file(s) from " + dir + " -> " + out_dir)
+  aggregate_exit(codes)
+}
+
+///|
 /// `verify` 子命令。
-fn cmd_verify(argv : Array[String]) -> Int {
+async fn cmd_verify(argv : Array[String]) -> Int {
   let opts = parse_opts(argv, 2) catch {
     e => {
       eprintln(describe_usage(e))
@@ -100,13 +153,13 @@ fn cmd_verify(argv : Array[String]) -> Int {
     eprintln("usage: liwenfuel verify <m.wasm> [--original in.wasm]")
     return 1
   }
-  let instrumented = match read_input(opts.positional[0]) {
+  let instrumented = match read_input_or_stdin(opts.positional[0]) {
     Some(b) => b
     None => return 2
   }
   let original = match opts.original {
     Some(p) => {
-      match read_input(p) {
+      match read_input_or_stdin(p) {
         Some(b) => Some(b)
         None => return 2
       }
@@ -325,20 +378,47 @@ fn cmd_bound(argv : Array[String]) -> Int {
     }
     None => ()
   }
-  for (name, b) in report.exports {
-    match b {
+  for (name, fb) in report.export_details {
+    match fb.bound {
       @plan.Bound::Bounded(v) => {
         if opts.json {
-          println(@facade.bound_bounded_json(name, v))
+          println(@facade.bound_bounded_json(name, v, fb.import_call_cost))
         } else {
-          println(name + ": Bounded(" + v.to_string() + ")")
+          let note = if fb.import_call_cost > 0L {
+            " (import calls charged " + fb.import_call_cost.to_string() +
+            ", host work excluded)"
+          } else {
+            ""
+          }
+          println(name + ": Bounded(" + v.to_string() + ")" + note)
         }
       }
       @plan.Bound::Unbounded(r) => {
         if opts.json {
-          println(@facade.bound_unbounded_json(name, r.name(), 0, 0))
+          println(@facade.bound_unbounded_json(name, r.name(), fb.func_index, fb.reason_pos, fb.chain))
         } else {
-          println(name + ": Unbounded(" + r.name() + ")")
+          let loc = if fb.reason_pos >= 0 {
+            " at func " + fb.func_index.to_string() + " offset " + fb.reason_pos.to_string()
+          } else if fb.func_index >= 0 {
+            " at func " + fb.func_index.to_string()
+          } else {
+            ""
+          }
+          let chs = if fb.chain.length() > 1 {
+            let b = StringBuilder()
+            let mut k = 0
+            for c in fb.chain {
+              if k > 0 {
+                b.write_string(">")
+              }
+              b.write_string(c.to_string())
+              k = k + 1
+            }
+            " via " + b.to_string()
+          } else {
+            ""
+          }
+          println(name + ": Unbounded(" + r.name() + ")" + loc + chs)
         }
       }
     }
