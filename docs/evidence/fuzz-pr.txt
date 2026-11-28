@@ -1,0 +1,14 @@
+mode=pr
+seed=pr-fixed-v1
+iters=400
+moon=moon 0.1.20261016 (1af328f 2026-10-16)
+platform=Darwin 25.5.0 arm64
+FUZZ_SAVE=disabled
+FUZZ_ITERS=400
+FUZZ_SEED=pr-fixed-v1
+FUZZ_REASON ok=15
+FUZZ_REASON decode=385
+CERT_FUZZ_ACCEPTED=12
+CERT_FUZZ_REJECTED=388
+CERT_FUZZ_SEED=pr-fixed-v1
+FUZZ_REPLAY=disabled

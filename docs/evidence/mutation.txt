@@ -1,0 +1,4 @@
+mutation: tests=44 ids=27/27 unsound=26 killed=26/26 equivalent=1/1
+corpus-mutation: modules=26 skipped=2 positions=487 dynamic=13 unsound=961 killed=961/961 equivalent=474/474
+missing_ids: none
+no_rejection_assertion: none

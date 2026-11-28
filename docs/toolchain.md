@@ -6,26 +6,38 @@ DOC-09 §9.2 要求记录 `moon version` 的完整输出；任何升级都要重
 
 | 项 | 值 |
 | --- | --- |
-| 基线 | `moon 0.1.20261016 (1af328f 2026-10-16)` |
-| 特征开关 | `rr_moon_mod`、`rr_moon_pkg` |
-| 记录日期 | 2026-11-24 |
+| 基线 | `moon 0.1.20261126 (ccd306a 2026-11-26)` |
+| 编译器 | `moonc v1.0.0-rc1+3c0520448 (2026-11-26)` |
+| 记录日期 | 2026-11-28 |
 | 引擎 | wasm5 `0.1.1`，由 `.mooncakes/moonbitlang/wasm5` 本地构建 |
 
-`moon version` 原始输出：
+`moon version --all` 原始输出：
 
 ```
-moon 0.1.20261016 (1af328f 2026-10-16)
-
-Feature flags enabled: rr_moon_mod,rr_moon_pkg
+moon 0.1.20261126 (ccd306a 2026-11-26)
+moonc v1.0.0-rc1+3c0520448 (2026-11-26)
+moonrun 0.1.20261126 (ccd306a 2026-11-26)
 ```
 
 ## 依赖
 
-见 `moon.mod`：`moonbitlang/wasm5@0.1.1`、`moonbitlang/x@0.5.6`、`moonbitlang/async@0.20.2`。
+见 `moon.mod`：`moonbitlang/wasm5@0.1.1`、`moonbitlang/x@0.5.6`、`moonbitlang/async@0.22.10`。
 
 ## 目标
 
-`preferred_target = "wasm"`；CI 与 `script/check.sh` 显式覆盖 `wasm`、`wasm-gc`、`js`、`native` 四个目标。CLI 与引擎适配器限 native。
+`preferred_target = "native"`，因为模块根包含 native-only 的 CLI 可执行包；库包仍由
+CI 与 `script/check.sh` 显式覆盖 `wasm`、`wasm-gc`、`js`、`native` 四个目标。
+CLI 与引擎适配器限 native。
+
+## 2026-11-28 工具链迁移
+
+- `moonbitlang/async` 0.20.2 在 0.1.20261126 下无法编译（`impl` 方法未显式
+  `extend`），升级到 0.22.10。
+- 编译器要求显式转换：`Int64::from_int(x)` → `x.to_int64()`，
+  `UInt64::extend_uint(x)` → `x.to_uint64()`；共替换 56 处，覆盖 `src` 与 `cmd`。
+- `cmd/liwenfuel` 不再直接依赖 `moonbitlang/async` 包，只保留
+  `async/process`、`async/fs`、`async/stdio` 子包。
+- 迁移后 `script/check.sh` 全绿；证据见 `docs/evidence/check-summary.md`。
 
 ## 升级流程
 
