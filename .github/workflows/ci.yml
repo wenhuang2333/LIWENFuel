@@ -14,6 +14,8 @@ jobs:
           echo "$HOME/.moon/bin" >> $GITHUB_PATH
       - name: Show toolchain
         run: moon version --all
+      - name: Update registry index
+        run: moon update
       - name: Dependency direction
         run: sh script/check-deps.sh
       - name: Build CLI (native)
