@@ -1,0 +1,86 @@
+{
+  "lia_version": "0.1",
+  "module": {
+    "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+    "bytes": 39
+  },
+  "sources": [
+    {
+      "tool": "liwenfuel@0.1.0",
+      "identity": {
+        "spec": "LFS-1",
+        "cost_model": "cost-v1",
+        "rule_id": "29c4f2e4f979920a",
+        "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
+        "verification_level": "original-bound"
+      },
+      "coverage": {
+        "opcodes_covered": 209,
+        "charge_points": 1
+      },
+      "verification": {
+        "tool": "liwenfuel verify",
+        "ok": true,
+        "level": "original-bound"
+      },
+      "bound": {
+        "type": "Bounded",
+        "value": 3
+      }
+    },
+    {
+      "tool": "wasm-tools-reference-counter@0.1",
+      "identity": {
+        "spec": "none",
+        "cost_model": "ric-v0",
+        "rule_id": "31f3339702640568",
+        "rule_sha256": "31f333970264056859aeb7c1b4da6711bc07f4a1b15edde7599648904217383d",
+        "verification_level": "binary-validation"
+      },
+      "coverage": {
+        "instructions": 4,
+        "top_opcodes": {
+          "i32_const": 2,
+          "i32_add": 1,
+          "end": 1
+        }
+      },
+      "verification": {
+        "tool": "wasm-tools validate",
+        "ok": true,
+        "detail": ""
+      },
+      "bound": {
+        "type": "not-provided",
+        "value": null
+      }
+    }
+  ],
+  "comparisons": [
+    {
+      "dimension": "format",
+      "outcome": "parseable",
+      "detail": "both descriptions are structured JSON"
+    },
+    {
+      "dimension": "module_identity",
+      "outcome": "identical",
+      "detail": "same SHA-256"
+    },
+    {
+      "dimension": "rule_identity",
+      "outcome": "different",
+      "detail": "cost-v1 vs ric-v0"
+    },
+    {
+      "dimension": "semantics",
+      "outcome": "not-assessed",
+      "detail": "RIC does not execute modules"
+    },
+    {
+      "dimension": "fuel_values",
+      "outcome": "not-comparable",
+      "detail": "different cost models"
+    }
+  ]
+}

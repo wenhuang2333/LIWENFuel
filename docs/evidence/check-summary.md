@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-11-28 18:41:01
+生成时间：2026-11-28 18:51:26
 
 ## 规则指纹
 
@@ -43,6 +43,14 @@ schema: ok
 ## 真实 MoonBit 示例
 
 moonbit-example: ok
+
+## 五个评审演示
+
+demos: ran 01-05 (see docs/evidence/demos.txt)
+
+## LIA 0.1
+
+lia: ok
 
 ## 外部验证器（P0-4）
 

@@ -1,0 +1,79 @@
+######## demo/01-instrument-verify.sh
+== 1. 静态上界 ==
+run: Bounded(3)
+== 2. 插桩 ==
+instrumented /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/add.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//lf_demo1.36062/add.metered.wasm
+  rule_id=29c4f2e4f979920a
+  enforcement=strict max_overrun_fuel=0
+  charge_points=1 max_segment_cost=3
+  input=39B output=1387B
+
+== 3. 独立验证 ==
+ok: 1 functions, 1 charge points, max_segment_cost=3
+  verification_level=original-bound
+  erased_sha256=0ccb3fd27ff69aba36a140aaec0c8b9fdf1a766e8cecb515eeaa4b36fe8baac0
+== 4. 在 V8 上执行 ==
+  "fuel_used": 3,
+  "class": "completed",
+  "result": "3"
+预期：result 3，fuel_used 3，class completed
+
+######## demo/02-tamper-detect.sh
+generated four tampered modules
+== tamper: charge ==
+FAILED: 1 violation(s) (verification_level=original-bound)
+  VF-202 func=0 offset=0 charge amount 2 < segment cost 3
+== tamper: business ==
+FAILED: 2 violation(s) (verification_level=original-bound)
+  VF-301 func=0 offset=36 instruction mismatch at index 1
+  VF-401 func=-1 offset=-1 certificate erased_sha256 mismatch
+== tamper: rule ==
+FAILED: 1 violation(s) (verification_level=original-bound)
+  VF-401 func=-1 offset=-1 certificate rule_sha256 mismatch: 09c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055 vs 29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055
+== tamper: fuel ==
+FAILED: 2 violation(s) (verification_level=original-bound)
+  VF-401 func=-1 offset=-1 certificate erased_sha256 mismatch
+  VF-105 func=-1 offset=-1 G_FUEL initializer 99999999 does not match certificate start_fuel 100000000
+结论：四类篡改全部被拒绝。删除计量点与修改动态成本 Helper 见变异套件 M01–M27。
+
+######## demo/03-conditional-bound.sh
+== 条件上界（n0 in [0, 1024]）==
+  expression: (14 + ceil_div(n0, 8))
+  constraints: n0 in [0, 1024]
+  verification_level: conditional-bound
+== 预算 142：应该完成 ==
+  "fuel_used": 142,
+  "class": "completed",
+  "conditional_bound": { "expression": "(14 + ceil_div(n0, 8))", "value": 142, "budget": 142, "precondition_enforced": true, "measured": 142, "within_bound": true }
+== 预算 141：应在执行前拒绝（exit 20）==
+refused: conditional bound 142 exceeds the invocation budget 141
+结论：同一条件上界既用于执行前决策，也被实测值复核。
+
+######## demo/04-multiruntime.sh
+== wasm5 未配置：单运行时 C0–C4，不构成双运行时结论 ==
+conformance levels: 1 runtime(s): v8
+
+C0: PASS (2/2)  binary acceptance
+C1: PASS (2/2)  guest semantics
+C2: PASS (1/1)  fuel ledger
+C3: PASS (3/3)  exhaustion semantics
+C4: PASS (30/30)  dynamic-cost vectors
+
+overall: PASS (all five levels passed)
+
+未执行：wasm5 侧对照（设置 LIWENFUEL_WASM5 后重跑本演示）
+
+######## demo/05-ci-action.sh
+Finished. moon: no work to do
+== 预算 7：应通过 ==
+  "bound": 7,
+  "decision": "pass",
+== 预算 6：应阻断 ==
+  "bound": 7,
+  "verification_ok": true,
+  "decision": "fail",
+  "problems": [
+    "bound 7 exceeds budget 6"
+  ]
+结论：预算内的模块通过，超出预算的模块阻断合并。
+
