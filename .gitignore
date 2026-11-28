@@ -2,4 +2,6 @@ _build/
 target/
 .mooncakes/
 .DS_Store
+temp/
+.golden-digests.*
 tests/conform/*.wasm

@@ -12,14 +12,19 @@ jobs:
         run: |
           curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
           echo "$HOME/.moon/bin" >> $GITHUB_PATH
+      - name: Show toolchain
+        run: moon version --all
       - name: Dependency direction
         run: sh script/check-deps.sh
+      - name: Build CLI (native)
+        run: moon build --target native cmd/liwenfuel
       - name: Check (four backends)
         run: |
           for t in wasm wasm-gc js native; do
             moon check --target "$t" --deny-warn \
               src/wasm src/cost src/plan src/instrument src/verify src/cert src/liwenfuel
           done
-          moon check --target native --deny-warn cmd/liwenfuel
+      - name: Check native-only packages
+        run: moon check --target native --deny-warn src/engine src/lab src/symbolic cmd/liwenfuel
       - name: Test (four backends)
         run: sh script/check.sh

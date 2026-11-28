@@ -1,5 +1,7 @@
 # LIWENFuel
 
+[![CI](https://github.com/wenhuang2333/LIWENFuel/actions/workflows/ci.yml/badge.svg)](https://github.com/wenhuang2333/LIWENFuel/actions/workflows/ci.yml)
+
 > 把 Wasm 的燃料计量从“某个运行时的内部机制”，变成一份有规格、可移植、
 > 能被第三方验算的“模块变换 + 验证器 + 静态上界分析”，用纯 MoonBit 实现。
 
@@ -13,24 +15,51 @@ wasmoon、V8、Wasmtime 上燃料读数一致。
 - **可静态求上界**：对无循环、无递归、无间接调用的导出函数给出可证明的最坏燃料。
 - **规格化**：LFS-1 把成本模型、ABI、语义与验证规则写成规格（见 `docs/LFS-1.md`）。
 
+## 安装
+
+需要 MoonBit 工具链（`moonc` 1.0.0-rc1 或更新）。从 mooncakes.io 安装 CLI：
+
+```sh
+moon install zhanshishan/liwenfuel/cmd/liwenfuel
+```
+
+在其它 MoonBit 项目中作为库使用：
+
+```sh
+moon add zhanshishan/liwenfuel@0.1.0
+```
+
 ## 快速开始
 
 ```sh
+# 从源码构建 CLI
 moon build cmd/liwenfuel --target native
 BIN=_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
 
-$BIN instrument plugin.wasm -o plugin.metered.wasm --report report.json
-$BIN verify plugin.metered.wasm --original plugin.wasm
-$BIN bound plugin.wasm --export run
-$BIN inspect plugin.metered.wasm
+# 仓库自带的最小模块：examples/add.wasm（源码 examples/add.wat）
+$BIN instrument examples/add.wasm -o /tmp/add.metered.wasm --report /tmp/add.report.json
+$BIN verify /tmp/add.metered.wasm --original examples/add.wasm
+$BIN bound examples/add.wasm --export run
+$BIN inspect /tmp/add.metered.wasm
 $BIN cost-table
 ```
 
-在真实引擎上执行（任选其一）：
+预期输出（节选）：
+
+```
+instrumented examples/add.wasm -> /tmp/add.metered.wasm
+  rule_id=29c4f2e4f979920a
+  charge_points=1 max_segment_cost=3
+ok: 1 functions, 1 charge points, max_segment_cost=3
+  verification_level=original-bound
+run: Bounded(3)
+```
+
+在真实引擎上执行：
 
 ```sh
 export LIWENFUEL_WASM5=/path/to/wasm5
-$BIN run plugin.metered.wasm --invoke run --fuel 1000000
+$BIN run /tmp/add.metered.wasm --invoke run --fuel 100
 ```
 
 宿主侧的使用约定：每次调用导出函数前先 `__lf_fuel_set(budget)`；
@@ -67,8 +96,18 @@ $BIN run plugin.metered.wasm --invoke run --fuel 1000000
 | 文件 | 内容 |
 | --- | --- |
 | `check-summary.md` | 门禁摘要与跨后端黄金摘要 |
+| `mutation-report.md` | M01–M27 变异杀伤报告 |
+| `fuzz.txt` | 差分 fuzz 结果 |
+| `benchmark.md` | 26 个语料模块的 instrument / verify / bound 延迟与 RSS |
+| `calibration.md` | 成本表校准样本 |
 | `bugs.md` | 开发中真实发现并修复的 7 个缺陷 |
 | `dynamic-boundary.md` | FR-07 动态成本边界实测 |
+
+## 发布
+
+- 版本 0.1.0，Apache-2.0。
+- GitHub: <https://github.com/wenhuang2333/LIWENFuel>
+- mooncakes: <https://mooncakes.io/docs/zhanshishan/liwenfuel>
 
 ## 已知边界
 
