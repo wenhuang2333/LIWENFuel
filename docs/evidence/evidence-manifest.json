@@ -1,0 +1,156 @@
+{
+  "manifest_version": "evidence-v1",
+  "generated_at": "2026-11-28T18:19:08.910062+08:00",
+  "source": {
+    "git_sha": "07b5470210319b223017f07ddf3e4e7b8c0fd17f",
+    "branch": "worktree-fix-d01-d13",
+    "tag": "",
+    "dirty": true,
+    "dirty_paths": [
+      "M docs/evidence/benchmark.md",
+      " M docs/evidence/calibration.md",
+      " M docs/evidence/check-summary.md",
+      "?? docs/evidence/evidence-manifest.json",
+      "?? docs/evidence/schema-check.txt"
+    ]
+  },
+  "toolchain": {
+    "raw": [
+      "moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon",
+      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/.moon/bin/moonc",
+      "moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moonrun"
+    ],
+    "moon": "0.1.20261126",
+    "moonc": "v1.0.0-rc1+3c0520448",
+    "moonrun": "0.1.20261126",
+    "platform": "macOS-26.5.1-arm64-arm-64bit",
+    "machine": "arm64"
+  },
+  "dependencies": {
+    "declared": [
+      "moonbitlang/async@0.22.10",
+      "moonbitlang/wasm5@0.1.1",
+      "moonbitlang/x@0.5.6"
+    ],
+    "resolved": [
+      "moonbitlang/async@0.20.2",
+      "moonbitlang/async@0.22.10",
+      "moonbitlang/async_examples@0.3.0",
+      "moonbitlang/async_test_programs@0.0.1",
+      "moonbitlang/wasm5@0.1.1",
+      "moonbitlang/x@0.5.6"
+    ],
+    "moon_mod_sha256": "04fc443156013dc76eed1a891ef2047838cc6000d1e848403f4056759616978f",
+    "lock_digest_sha256": "2c594d83e26799f955ed5a3a4b5b5c509459a55ab24554a1c134e8d1eac2b8bb",
+    "lock_digest_basis": "sorted resolved moon.mod name@version lines"
+  },
+  "gate": {
+    "command": "sh script/check.sh",
+    "exit_code": 0,
+    "evidence": "docs/evidence/check-summary.md"
+  },
+  "summary": {
+    "present": true,
+    "rule_id": "29c4f2e4f979920a",
+    "goldens": {
+      "count": 4,
+      "unique": 1,
+      "value": "4fdc50fe05cecdd1d030482fa7c51e6b37da17b747e767f14ceded1c983a3961"
+    },
+    "integration": {
+      "total": 141,
+      "not_executed": 8,
+      "executed_passed": 133
+    },
+    "spec_suite": "not executed (WABT_DIR / reference_tests unavailable)",
+    "schema_contract": "ok",
+    "not_executed_notes": [
+      "wasm5 引擎：未配置 LIWENFUEL_WASM5，引擎级测试与 conformance lab 未执行",
+      "集成测试环境 skip：8 条（wasm5 / node / python3 缺失）；执行并通过 133 条（total 141）",
+      "官方 WebAssembly 套件：not executed (WABT_DIR / reference_tests unavailable)"
+    ]
+  },
+  "evidence": [
+    {
+      "path": "docs/evidence/README.md",
+      "bytes": 1474,
+      "sha256": "b38f4bc360a18cae0e234f2a8c11010dea69080dc8c0d92b4b22cd1af436f25b",
+      "mtime": "2026-11-28T10:18:06.289765+00:00"
+    },
+    {
+      "path": "docs/evidence/benchmark.md",
+      "bytes": 3287,
+      "sha256": "1e1c653c8ca842270e8c5d08f8e074c354617ac0b62d79df0b227e8c4b9b0c25",
+      "mtime": "2026-11-28T10:19:08.143355+00:00"
+    },
+    {
+      "path": "docs/evidence/bugs.md",
+      "bytes": 3277,
+      "sha256": "f92151379649cd7d436529d0886f211229ece4b9791512ec3358ba11d810cf64",
+      "mtime": "2026-11-23T10:51:45.644710+00:00"
+    },
+    {
+      "path": "docs/evidence/calibration.md",
+      "bytes": 2154,
+      "sha256": "f5506720ad9c28002a3185a83f941e059ff7847dea8656f7139075cb4cfb7e8d",
+      "mtime": "2026-11-28T10:19:08.866203+00:00"
+    },
+    {
+      "path": "docs/evidence/check-summary.md",
+      "bytes": 1222,
+      "sha256": "a71a545186ad62fbb633bf58291985cdc7b76fb134a9dc0220099f21a6892f31",
+      "mtime": "2026-11-28T10:19:08.877655+00:00"
+    },
+    {
+      "path": "docs/evidence/dynamic-boundary.md",
+      "bytes": 917,
+      "sha256": "ecc40d70507ad05632f8e3af47d0e8e71d8cbb78c619b86f1e07969f51357648",
+      "mtime": "2026-11-23T10:51:45.645802+00:00"
+    },
+    {
+      "path": "docs/evidence/fuzz-nightly.txt",
+      "bytes": 399,
+      "sha256": "6ad783ac9fed4d91ef5a1a17233f31f50e3d812800c46630eded9e02008361d4",
+      "mtime": "2026-11-24T20:36:34.553832+00:00"
+    },
+    {
+      "path": "docs/evidence/fuzz-pr.txt",
+      "bytes": 298,
+      "sha256": "19b5a76182096aa44d81001c0e247fe7de5227476609869a1edcffb2a90bed6a",
+      "mtime": "2026-11-26T12:28:07.612378+00:00"
+    },
+    {
+      "path": "docs/evidence/fuzz.txt",
+      "bytes": 233,
+      "sha256": "5161a2f4f40710afc7f47bfd03ed42ba540c613661e6e5ede19fbf243ddca253",
+      "mtime": "2026-11-28T10:18:46.179007+00:00"
+    },
+    {
+      "path": "docs/evidence/landscape-2026-11-23.md",
+      "bytes": 1986,
+      "sha256": "275673ddb4662aff591afcc55927fc4047670ec4ac6596b6e29bbcb2f43f74d4",
+      "mtime": "2026-11-23T10:51:45.646282+00:00"
+    },
+    {
+      "path": "docs/evidence/mutation-report.md",
+      "bytes": 501,
+      "sha256": "b3763095f0b2d852dfcaebd00bdd929f88dd4a39a58a760cd246d234c747d32d",
+      "mtime": "2026-11-28T10:18:51.593668+00:00"
+    },
+    {
+      "path": "docs/evidence/mutation.txt",
+      "bytes": 224,
+      "sha256": "3c83e7933336fb95019601b3b78ba65858bf41ec8a4134389dfe5e78bb354c39",
+      "mtime": "2026-11-28T10:18:51.593507+00:00"
+    },
+    {
+      "path": "docs/evidence/schema-check.txt",
+      "bytes": 636,
+      "sha256": "2d0c2dd149835a0341c326237145d8e9882bda60c37d3d9e1918dd4da33fc0ae",
+      "mtime": "2026-11-28T10:18:53.141428+00:00"
+    }
+  ],
+  "auxiliary": {
+    "note": "mtime is recorded for humans; verification compares sha256 and bytes only"
+  }
+}

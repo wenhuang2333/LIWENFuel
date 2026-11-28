@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-11-28 17:06:14
+生成时间：2026-11-28 18:19:08
 
 ## 规则指纹
 
@@ -35,6 +35,10 @@ corpus-mutation: modules=26 skipped=2 positions=487 dynamic=13 unsound=961 kille
 ## 官方套件
 
 spec: not executed (WABT_DIR / reference_tests unavailable)
+
+## CLI JSON 契约（P1-2）
+
+schema: ok
 
 ## 未执行项
 
