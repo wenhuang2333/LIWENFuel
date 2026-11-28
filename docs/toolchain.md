@@ -39,6 +39,19 @@ CLI 与引擎适配器限 native。
   `async/process`、`async/fs`、`async/stdio` 子包。
 - 迁移后 `script/check.sh` 全绿；证据见 `docs/evidence/check-summary.md`。
 
+## CI 版本锁定
+
+上游安装器只对 `latest` 通道提供可下载产物：钉住 `0.1.20261126` 的
+`binaries/...` 与 `cores/...` 均返回 403。因此 CI 无法固定到某个夜间版本，
+采取两条缓解措施：
+
+1. `script/check-toolchain.sh` 强制 `moonc` 主版本 ≥ 1（`1.0.0-rc1` 下限），
+   低于下限直接失败；
+2. 每次门禁把 `moon version --all` 的原文写入 `evidence-manifest.json`，
+   报告可以反查到实际使用的版本。
+
+这不等同于可复现的固定版本；真正的锁定要等上游提供可长期下载的版本通道。
+
 ## 外部工具
 
 | 工具 | 版本 | 用途 | 安装 |

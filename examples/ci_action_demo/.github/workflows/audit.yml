@@ -1,0 +1,26 @@
+# Copy this file into a third-party MoonBit project's repository.
+# It builds the project for Wasm, then lets LIWENFuel bound the export,
+# instrument it, verify it independently, and block the merge when the
+# static bound exceeds the declared budget.
+name: liwenfuel-audit
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the MoonBit library to Wasm
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> $GITHUB_PATH
+          moon build --target wasm lib
+      - name: Audit the add3 export (budget 7)
+        uses: wenhuang2333/LIWENFuel/.github/actions/liwenfuel-audit@v0.1.1
+        with:
+          module: _build/wasm/debug/build/lib/lib.wasm
+          export: add3
+          budget: 7

@@ -14,6 +14,8 @@ jobs:
           echo "$HOME/.moon/bin" >> $GITHUB_PATH
       - name: Show toolchain
         run: moon version --all
+      - name: Check toolchain floor
+        run: sh script/check-toolchain.sh
       - name: Update registry index
         run: moon update
       - name: Install JSON Schema validator

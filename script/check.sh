@@ -16,6 +16,9 @@ cd "$(dirname "$0")/.."
 
 CLI="$PWD/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"
 
+echo "== 0a. toolchain floor (moonc >= 1.0.0-rc1) =="
+sh script/check-toolchain.sh
+
 echo "== 0. build native CLI (required by CLI and integration tests) =="
 moon build --target native cmd/liwenfuel
 if [ ! -x "$CLI" ]; then
@@ -202,6 +205,33 @@ if grep -q 'not executed: node unavailable' docs/evidence/moonbit-example.txt; t
   MOONBIT_EX_STATUS="executed without node (run step not executed)"
 fi
 
+echo "== 5c. five review demos =="
+if sh script/demo.sh > docs/evidence/demos.txt 2>&1; then
+  tail -3 docs/evidence/demos.txt
+else
+  cat docs/evidence/demos.txt
+  echo "   FAIL: a review demo failed"
+  exit 1
+fi
+
+echo "== 5d. LIA 0.1 reference mapping =="
+LIA_WT="${WASM_TOOLS:-}"
+if [ -z "$LIA_WT" ] && [ -x "$PWD/temp/tools/cargo-bin/bin/wasm-tools" ]; then
+  LIA_WT="$PWD/temp/tools/cargo-bin/bin/wasm-tools"
+fi
+LIA_STATUS="not executed (wasm-tools unavailable)"
+if command -v python3 >/dev/null 2>&1 && [ -n "$LIA_WT" ]; then
+  if python3 examples/lia/lia_adapter.py --module examples/add.wasm --cli "$CLI" \
+       --wasm-tools "$LIA_WT" --out docs/evidence/lia-example.json; then
+    LIA_STATUS="ok"
+  else
+    echo "   FAIL: LIA adapter failed"
+    exit 1
+  fi
+else
+  echo "   $LIA_STATUS"
+fi
+
 echo "== 6. conformance vectors (FR-20) =="
 if [ -n "${LIWENFUEL_WASM5:-}" ]; then
   LIWENFUEL_BIN="$CLI" sh tests/conform/gen.sh >/dev/null
@@ -368,6 +398,14 @@ echo "== 9. evidence =="
   echo "## 真实 MoonBit 示例"
   echo
   echo "moonbit-example: $MOONBIT_EX_STATUS"
+  echo
+  echo "## 五个评审演示"
+  echo
+  echo "demos: ran 01-05 (see docs/evidence/demos.txt)"
+  echo
+  echo "## LIA 0.1"
+  echo
+  echo "lia: $LIA_STATUS"
   echo
   echo "## 外部验证器（P0-4）"
   echo

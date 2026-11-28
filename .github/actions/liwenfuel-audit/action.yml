@@ -1,0 +1,64 @@
+name: LIWENFuel audit
+description: Bound, instrument and independently verify a Wasm module, failing when the bound exceeds an explicit fuel budget.
+branding:
+  icon: shield
+  color: blue
+inputs:
+  module:
+    description: Path to the Wasm module to audit.
+    required: true
+  export:
+    description: Exported function whose static bound is enforced.
+    required: true
+  budget:
+    description: Maximum allowed fuel bound for that export.
+    required: true
+  cli-version:
+    description: LIWENFuel version installed from mooncakes.io.
+    required: false
+    default: "0.1.0"
+  out:
+    description: Directory for JSON reports and the instrumented module.
+    required: false
+    default: liwenfuel-audit
+outputs:
+  bound:
+    description: Static bound reported for the export.
+    value: ${{ steps.audit.outputs.bound }}
+  decision:
+    description: pass or fail.
+    value: ${{ steps.audit.outputs.decision }}
+runs:
+  using: composite
+  steps:
+    - name: Ensure MoonBit and the LIWENFuel CLI
+      shell: bash
+      run: |
+        if ! command -v moon >/dev/null 2>&1; then
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          export PATH="$HOME/.moon/bin:$PATH"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+        fi
+        BIN_DIR="$RUNNER_TEMP/liwenfuel-bin"
+        mkdir -p "$BIN_DIR"
+        moon install "zhanshishan/liwenfuel/cmd/liwenfuel@${{ inputs.cli-version }}" --bin "$BIN_DIR"
+        echo "$BIN_DIR" >> "$GITHUB_PATH"
+    - name: Run audit
+      id: audit
+      shell: bash
+      run: |
+        bash "${{ github.action_path }}/audit.sh" \
+          --module "${{ inputs.module }}" \
+          --export "${{ inputs.export }}" \
+          --budget "${{ inputs.budget }}" \
+          --out "${{ inputs.out }}"
+        BOUND=$(python3 -c "import json;print(json.load(open('${{ inputs.out }}/audit-summary.json'))['bound'])")
+        echo "bound=$BOUND" >> "$GITHUB_OUTPUT"
+        echo "decision=pass" >> "$GITHUB_OUTPUT"
+    - name: Upload audit reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: liwenfuel-audit
+        path: ${{ inputs.out }}/
+        if-no-files-found: warn
