@@ -82,6 +82,8 @@ pub fn section_rank(Int32) -> Int32
 
 pub fn skip_const_expr(Reader) -> Unit raise LfError
 
+pub fn u32_bits(UInt32) -> Int32
+
 pub fn u32_index(UInt32) -> Int32 raise LfError
 
 // Errors

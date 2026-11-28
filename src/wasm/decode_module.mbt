@@ -42,6 +42,11 @@ pub fn decode_module(bytes : Bytes) -> Module raise LfError {
     let payload_abs_start = r.offset()
     let payload = r.read_bytes(size)
     if id != SEC_CUSTOM {
+      // 13 = tag 节，属于异常处理提案；按不支持特性拒绝（LF-E002），
+      // 不是畸形（LF-E001）。
+      if id == 13 {
+        raise LfError::Unsupported("exception handling (tag section)", section_start)
+      }
       if id < 1 || id > 12 {
         raise LfError::Malformed("unknown section id " + id.to_string(), section_start)
       }

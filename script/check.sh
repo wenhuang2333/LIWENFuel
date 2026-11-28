@@ -318,11 +318,12 @@ echo "   ok: 8 concurrent writers, valid output, no temp leftovers"
 
 echo "== 7b. official WebAssembly test suite (§5.1) =="
 set +e
-sh script/spec_suite.sh
+sh script/spec_suite.sh > docs/evidence/spec-suite.txt 2>&1
 SPEC_RC=$?
 set -e
+cat docs/evidence/spec-suite.txt
 if [ "$SPEC_RC" = "77" ]; then
-  SPEC_STATUS="not executed (WABT_DIR / reference_tests unavailable)"
+  SPEC_STATUS="not executed (wat2wasm / reference_tests unavailable)"
   echo "   NOT EXECUTED: $SPEC_STATUS"
 elif [ "$SPEC_RC" != "0" ]; then
   echo "   FAIL: official suite exited $SPEC_RC"
@@ -390,6 +391,12 @@ echo "== 9. evidence =="
   echo "## 官方套件"
   echo
   echo "spec: $SPEC_STATUS"
+  if [ -s docs/evidence/spec-suite.txt ]; then
+    echo
+    echo '```'
+    grep -E '^spec: ' docs/evidence/spec-suite.txt || true
+    echo '```'
+  fi
   echo
   echo "## CLI JSON 契约（P1-2）"
   echo
@@ -413,7 +420,7 @@ echo "== 9. evidence =="
   if [ -s docs/evidence/external-validator.txt ]; then
     echo
     echo '```'
-    grep -E '^external-validator: originals=|^large-module:' docs/evidence/external-validator.txt || true
+    grep -E '^external-validator: originals=|^external-validator: wabt|^large-module:' docs/evidence/external-validator.txt || true
     echo '```'
   fi
   echo

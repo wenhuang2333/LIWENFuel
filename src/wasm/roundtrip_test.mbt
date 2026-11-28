@@ -59,6 +59,20 @@ test "FR-01 roundtrip preserves locals" {
 }
 
 ///|
+/// FR-01：memarg offset 是任意 u32，`0xFFFFFFFF` 必须解码并能逐字节还原
+/// （官方套件 address.wast 的合法编码）。
+test "FR-01 roundtrip accepts memarg offset 0xFFFFFFFF" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x05\x03\x01\x00\x01" +
+    b"\x0a\x0e\x01\x0c\x00\x41\x00\x28\x02\xff\xff\xff\xff\x0f\x1a\x0b"
+  let m = @wasm.decode_module(src)
+  assert_eq(m.codes[0].instrs[1].opcode, 0x28)
+  assert_eq(@wasm.encode_module(m), src)
+}
+
+///|
 test "FR-02 reject SIMD opcode" {
   let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x01\x04\x01\x60\x00\x00" +

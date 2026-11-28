@@ -220,3 +220,12 @@ pub fn u32_index(v : UInt32) -> Int raise LfError {
   }
   v.reinterpret_as_int()
 }
+
+///|
+/// 把 `UInt32` 按位重解释为 `Int`，不做索引范围检查。
+///
+/// 用于 memarg 的 align/offset：规范允许取值到 `0xFFFFFFFF`，它们不是数组
+/// 下标。编码时 `push_uleb` 会经 `reinterpret_as_uint` 还原同样的位模式。
+pub fn u32_bits(v : UInt32) -> Int {
+  v.reinterpret_as_int()
+}

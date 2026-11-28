@@ -86,8 +86,10 @@ fn decode_imm(
     }
     ImmKind::F64 => Imm::F64Bits(r.read_i64_le())
     ImmKind::MemArg => {
-      let align = u32_index(read_uleb32(r))
-      let offset = u32_index(read_uleb32(r))
+      // align/offset 是任意 u32，不是索引；offset=0xFFFFFFFF 在官方套件
+      // 的 address 测试里是合法编码。
+      let align = u32_bits(read_uleb32(r))
+      let offset = u32_bits(read_uleb32(r))
       Imm::MemArg(align, offset)
     }
     ImmKind::MemIdx => {

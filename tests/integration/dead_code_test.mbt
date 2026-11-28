@@ -33,3 +33,22 @@ test "verify: dead code inside nested if does not yield false VF-201" {
   }
   assert_true(report.ok)
 }
+
+///|
+/// 回归：死区里的动态成本指令不得要求辅助调用（路线图 §5.1 官方套件
+/// 的 br/return/unreachable 测试暴露的真实缺陷）。
+///
+/// 形态：`(block (i32.const 0) (br 0) (memory.grow) (drop))`。
+test "verify: dead dynamic instruction does not yield VF-205" {
+  // block; i32.const 0; br 0; memory.grow; drop; end; end
+  let body : Bytes = b"\x02\x40\x41\x00\x0c\x00\x40\x00\x1a\x0b\x0b"
+  let report = instrument_and_verify(body, true) catch {
+    _ => abort("instrument/verify failed")
+  }
+  if !report.ok {
+    for v in report.violations {
+      println(v.code + " " + v.message)
+    }
+  }
+  assert_true(report.ok)
+}

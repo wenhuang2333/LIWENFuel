@@ -184,12 +184,20 @@ pub fn scan_function(
   let dyn_calls : Array[(Int, Int)] = []
   let dyn_sites : Array[(Int, Int)] = []
   let stray = 0
+  // R4 死区：无条件转移后到匹配的 else/end 之间不计量。动态点与辅助调用
+  // 同样按这个口径收集，否则官方套件里的 `memory.grow (br ...)` 会把
+  // 死区中的动态指令误报成 VF-205。
+  let mut dead = false
+  let mut dead_depth = 0
   let mut i = 0
   while i < instrs.length() {
     match match_fragment(instrs, i, fuel_global, status_global, exhaust_func, dyn_funcs) {
       Some(frag) => {
+        // 片段是原子单位，内部结构不改变外层死区状态。
         if frag.kind == "dyn" {
-          dyn_calls.push((erased.length(), frag.target))
+          if !dead {
+            dyn_calls.push((erased.length(), frag.target))
+          }
         } else {
           charges.push({
             pos: erased.length(),
@@ -200,11 +208,36 @@ pub fn scan_function(
         i = i + frag.len
       }
       None => {
-        // 动态成本指令必须在擦除后序列里留下记录，供 V2 与辅助调用比对。
-        if dyn_kind_code(instrs[i].opcode) >= 0 {
-          dyn_sites.push((erased.length(), instrs[i].opcode))
+        let code = instrs[i].opcode
+        // 动态成本指令必须在擦除后序列里留下记录，供 V2 与辅助调用比对；
+        // 死区里的指令不执行，也不参与计量。
+        if dyn_kind_code(code) >= 0 && !dead {
+          dyn_sites.push((erased.length(), code))
         }
         erased.push(instrs[i])
+        if dead {
+          if code == 0x02 || code == 0x03 || code == 0x04 {
+            // 死区中的嵌套结构：直到它自己的 end 前都保持死区。
+            dead_depth = dead_depth + 1
+          } else if code == 0x05 {
+            // 只有最外层 if 的 else 才恢复可达。
+            if dead_depth == 0 {
+              dead = false
+            }
+          } else if code == 0x0B {
+            if dead_depth > 0 {
+              dead_depth = dead_depth - 1
+              if dead_depth == 0 {
+                dead = false
+              }
+            } else {
+              dead = false
+            }
+          }
+        } else if is_unconditional(code) {
+          dead = true
+          dead_depth = 0
+        }
         i = i + 1
       }
     }
