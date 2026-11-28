@@ -27,6 +27,16 @@ echo "   ok: $CLI"
 echo "== 1. dependency direction (red line 4) =="
 ./script/check-deps.sh
 
+echo "== 1b. embedded V8 executor is current =="
+if command -v python3 >/dev/null 2>&1; then
+  python3 script/embed_v8_exec.py --check || {
+    echo "   FAIL: cmd/liwenfuel/v8_exec_embed.mbt is stale"
+    exit 1
+  }
+else
+  echo "   not executed: python3 missing"
+fi
+
 echo "== 2. four-backend check --deny-warn =="
 for t in wasm wasm-gc js native; do
   echo "   [$t] check"
@@ -179,6 +189,19 @@ fi
 GOLDEN=$(awk 'NR==1{print $2}' "$GOLDEN_FILE")
 echo "   identical on all backends"
 
+echo "== 5b. real MoonBit example (build -> bound -> instrument -> verify -> run) =="
+MOONBIT_EX_STATUS="ok"
+if sh examples/moonbit_add/run.sh > docs/evidence/moonbit-example.txt 2>&1; then
+  tail -3 docs/evidence/moonbit-example.txt
+else
+  cat docs/evidence/moonbit-example.txt
+  echo "   FAIL: examples/moonbit_add/run.sh failed"
+  exit 1
+fi
+if grep -q 'not executed: node unavailable' docs/evidence/moonbit-example.txt; then
+  MOONBIT_EX_STATUS="executed without node (run step not executed)"
+fi
+
 echo "== 6. conformance vectors (FR-20) =="
 if [ -n "${LIWENFUEL_WASM5:-}" ]; then
   LIWENFUEL_BIN="$CLI" sh tests/conform/gen.sh >/dev/null
@@ -195,6 +218,22 @@ sh script/r05.sh
 
 echo "== 6g. per-call staging isolation under concurrency (R-04, V8) =="
 sh script/r04.sh
+
+echo "== 6h. external validator differential (P0-4, wasm-tools) =="
+EXTVAL_STATUS="not executed (wasm-tools unavailable)"
+set +e
+sh script/external_validate.sh > docs/evidence/external-validator.txt 2>&1
+EXT_RC=$?
+set -e
+cat docs/evidence/external-validator.txt
+case "$EXT_RC" in
+  0) EXTVAL_STATUS="ok" ;;
+  77) EXTVAL_STATUS="not executed (wasm-tools unavailable)" ;;
+  *)
+    echo "   FAIL: external validator differential failed (exit $EXT_RC)"
+    exit 1
+    ;;
+esac
 
 echo "== 6e. run --fuel on V8 same-instance adapter (Phase 3) =="
 if command -v node >/dev/null 2>&1; then
@@ -326,6 +365,20 @@ echo "== 9. evidence =="
   echo
   echo "schema: $SCHEMA_STATUS"
   echo
+  echo "## 真实 MoonBit 示例"
+  echo
+  echo "moonbit-example: $MOONBIT_EX_STATUS"
+  echo
+  echo "## 外部验证器（P0-4）"
+  echo
+  echo "external-validator: $EXTVAL_STATUS"
+  if [ -s docs/evidence/external-validator.txt ]; then
+    echo
+    echo '```'
+    grep -E '^external-validator: originals=|^large-module:' docs/evidence/external-validator.txt || true
+    echo '```'
+  fi
+  echo
   echo "## 未执行项"
   echo
   if [ -n "${LIWENFUEL_WASM5:-}" ]; then
@@ -334,13 +387,19 @@ echo "== 9. evidence =="
     echo "- wasm5 引擎：未配置 LIWENFUEL_WASM5，引擎级测试与 conformance lab 未执行"
   fi
   if [ "$NOTEXEC_N" != "0" ]; then
-    printf '%s\n' "- 集成测试环境 skip：$NOTEXEC_N 条（wasm5 / node / python3 缺失）；执行并通过 $EXECUTED_N 条（total ${TOTAL_N}）"
+    printf '%s\n' "- 集成测试环境 skip：$NOTEXEC_N 条（引擎或可选依赖缺失，多为未配置 wasm5）；执行并通过 $EXECUTED_N 条（total ${TOTAL_N}）"
   fi
   if [ "$SPEC_STATUS" != "ok" ]; then
     echo "- 官方 WebAssembly 套件：$SPEC_STATUS"
   fi
   if [ "$SCHEMA_STATUS" != "ok" ]; then
     echo "- CLI JSON 契约：$SCHEMA_STATUS"
+  fi
+  if [ "$EXTVAL_STATUS" != "ok" ]; then
+    echo "- 外部验证器：$EXTVAL_STATUS"
+  fi
+  if [ "$MOONBIT_EX_STATUS" != "ok" ]; then
+    echo "- 真实 MoonBit 示例：$MOONBIT_EX_STATUS"
   fi
 } > docs/evidence/check-summary.md
 echo "   wrote docs/evidence/check-summary.md"

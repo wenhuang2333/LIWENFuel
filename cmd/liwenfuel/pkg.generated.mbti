@@ -12,6 +12,10 @@ pub fn build_config(Opts) -> @instrument.Config raise UsageError
 
 pub fn describe_usage(UsageError) -> String
 
+pub fn drop_file(String) -> Unit
+
+pub fn drop_stage_dir(String) -> Unit
+
 pub fn emit_name(@instrument.Emit) -> String
 
 pub fn enforcement_name(@instrument.Policy) -> String
@@ -19,6 +23,8 @@ pub fn enforcement_name(@instrument.Policy) -> String
 pub fn is_directory(String) -> Bool
 
 pub fn list_files_with_suffix(String, String) -> Array[String]
+
+pub fn make_stage_dir(String) -> String
 
 pub fn parse_i32(String) -> Int32 raise UsageError
 
@@ -29,6 +35,8 @@ pub fn parse_opts(Array[String], Int32) -> Opts raise UsageError
 pub fn policy_name(@instrument.Policy) -> String
 
 pub async fn read_input_or_stdin(String) -> Bytes?
+
+pub fn v8_exec_script(String) -> String
 
 pub async fn write_output_atomic(String, Bytes) -> Bool
 

@@ -304,26 +304,8 @@ async fn run_v8_exec(
   args : Array[String],
   budget : Int64,
 ) -> (Int, String) {
-  let dir = @env.get_env_var("TMPDIR").unwrap_or("/tmp")
   let digest = @cert.sha256_hex(input)
-  let mut stage_dir = ""
-  let mut attempt = 0
-  while attempt < 64 && stage_dir == "" {
-    let cand = dir + "/liwenfuel-run-" + @env.now().to_string() + "-" + attempt.to_string()
-    let made = try {
-      @fs.create_dir(cand)
-      true
-    } catch {
-      _ => false
-    } noraise {
-      ok => ok
-    }
-    if made {
-      stage_dir = cand
-    } else {
-      attempt = attempt + 1
-    }
-  }
+  let stage_dir = make_stage_dir("liwenfuel-run")
   if stage_dir == "" {
     eprintln("cannot stage the module for the executor: no unique temporary directory")
     return (4, "")
@@ -342,7 +324,7 @@ async fn run_v8_exec(
   }
   argv.push("LF_EXPECT_SHA256=" + digest)
   argv.push("node")
-  argv.push("script/v8_exec.mjs")
+  argv.push(v8_exec_script(stage_dir))
   argv.push(staged)
   argv.push(invoke)
   for a in args {
@@ -362,16 +344,9 @@ async fn run_v8_exec(
 ///|
 /// 删除本次调用的暂存文件与独占目录。
 fn remove_staged(staged : String, stage_dir : String) -> Unit {
-  let _ = try {
-    @fs.remove_file(staged)
-  } catch {
-    _ => ()
-  }
-  let _ = try {
-    @fs.remove_dir(stage_dir)
-  } catch {
-    _ => ()
-  }
+  drop_file(staged)
+  drop_file(stage_dir + "/v8_exec.mjs")
+  drop_stage_dir(stage_dir)
 }
 
 ///|

@@ -55,7 +55,21 @@ ok: 1 functions, 1 charge points, max_segment_cost=3
 run: Bounded(3)
 ```
 
-在真实引擎上执行：
+在真实引擎上执行（V8 适配器不需要 wasm5；执行器已内嵌在 CLI 中）：
+
+```sh
+$BIN run /tmp/add.metered.wasm --invoke run --engine v8 --fuel 100
+```
+
+真实 MoonBit 工程示例（构建 → 分析 → 插桩 → 验证 → 执行）：
+
+```sh
+sh examples/moonbit_add/run.sh
+# add3: Bounded(7)
+# "fuel_used": 7, "result": "6"
+```
+
+需要 wasm5 时：
 
 ```sh
 export LIWENFUEL_WASM5=/path/to/wasm5
@@ -84,7 +98,8 @@ $BIN run /tmp/add.metered.wasm --invoke run --fuel 100
 `wasm`、`wasm-gc`、`js`、`native` 四后端通过测试；CLI 与引擎适配器限 native。
 同一输入在四后端产出逐字节相同的插桩模块（黄金摘要一致）。
 
-在 wasm5 真实引擎上已验证：
+以下 wasm5 结论来自此前带引擎的运行；本轮门禁没有配置 wasm5，未重新执行，
+状态以 `check-summary.md` 的“未执行项”为准：
 
 - **引擎无关**：同一模块的原始与插桩版本返回相同结果（T5 差分）。
 - **耗尽语义**：无限循环插桩后有界时间 trap；`fuel=N` 通过且余量 0、`fuel=N−1` 耗尽。
@@ -96,9 +111,13 @@ $BIN run /tmp/add.metered.wasm --invoke run --fuel 100
 | 文件 | 内容 |
 | --- | --- |
 | `check-summary.md` | 门禁摘要与跨后端黄金摘要 |
+| `evidence-manifest.json` | 源码 SHA、工具链、依赖摘要与每个证据文件的 SHA-256 |
 | `mutation-report.md` | M01–M27 变异杀伤报告 |
-| `fuzz.txt` | 差分 fuzz 结果 |
-| `benchmark.md` | 26 个语料模块的 instrument / verify / bound 延迟与 RSS |
+| `fuzz.txt` / `fuzz-nightly.txt` / `fuzz-release.txt` | PR 400、夜间 10,000、发布 20,000 次 fuzz |
+| `benchmark.md` | 27 个模块（含 1 MiB）的 instrument / verify / bound 延迟、RSS 与长时漂移 |
+| `external-validator.txt` | wasm-tools 对原模块与插桩产物的独立校验 |
+| `schema-check.txt` | 11 条 CLI JSON 契约的 schema 校验结果 |
+| `moonbit-example.txt` | 真实 MoonBit 工程端到端输出 |
 | `calibration.md` | 成本表校准样本 |
 | `bugs.md` | 开发中真实发现并修复的 7 个缺陷 |
 | `dynamic-boundary.md` | FR-07 动态成本边界实测 |

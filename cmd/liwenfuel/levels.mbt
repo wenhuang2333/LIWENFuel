@@ -58,6 +58,13 @@ async fn cmd_conformance_levels(argv : Array[String]) -> Int {
   let caps = @engine.v8_capabilities()
   let engines : Array[String] = ["v8"]
   let files = list_files_with_suffix(dir, ".json")
+  // 发布版 CLI 不带 script/ 目录：执行器从内嵌源码落到本次调用独占的目录。
+  let stage = make_stage_dir("liwenfuel-levels")
+  if stage == "" {
+    eprintln("cannot create a staging directory for the V8 executor")
+    return 4
+  }
+  let v8_script = v8_exec_script(stage)
   // 按等级分桶
   let mut c0_p = 0
   let mut c0_m = 0
@@ -91,7 +98,7 @@ async fn cmd_conformance_levels(argv : Array[String]) -> Int {
       continue
     }
     let module_path = dir + "/" + mod_name
-    let obs = run_vector(module_path, invoke, text)
+    let obs = run_vector(v8_script, module_path, invoke, text)
     let pass = match_vector(text, obs)
     match level {
       "C0" => {
@@ -138,6 +145,8 @@ async fn cmd_conformance_levels(argv : Array[String]) -> Int {
       }
     }
   }
+  drop_file(stage + "/v8_exec.mjs")
+  drop_stage_dir(stage)
   // 能力判据：C2 要后置账本，C3 要 trap 分类。
   let levels : Array[@lab.LevelResult] = [
     level_result(@lab.Level::C0, has_c0, c0_p, c0_m, caps, @engine.v8_capabilities(), ""),
@@ -216,7 +225,12 @@ fn level_result(
 
 ///|
 /// 用 V8 同实例适配器执行一个向量。
-async fn run_vector(module_path : String, invoke : String, vec_text : String) -> VecObs {
+async fn run_vector(
+  script : String,
+  module_path : String,
+  invoke : String,
+  vec_text : String,
+) -> VecObs {
   // 预算口径由向量声明：
   // - `"budget": {"mode": "instrument"}`：用插桩期 start_fuel，运行期**不**设预算
   //   （C3 耗尽语义靠的正是插桩期预算，不能再被 --fuel 覆盖）；
@@ -231,7 +245,7 @@ async fn run_vector(module_path : String, invoke : String, vec_text : String) ->
     argv.push("LF_BUDGET=" + budget)
   }
   argv.push("node")
-  argv.push("script/v8_exec.mjs")
+  argv.push(script)
   argv.push(module_path)
   argv.push(invoke)
   let (code, out) = @process.collect_stdout("env", argv) catch {

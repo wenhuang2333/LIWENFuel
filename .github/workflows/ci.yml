@@ -18,6 +18,13 @@ jobs:
         run: moon update
       - name: Install JSON Schema validator
         run: sudo apt-get update && sudo apt-get install -y python3-jsonschema
+      - name: Install wasm-tools (external validator)
+        run: |
+          curl -fsSL https://github.com/bytecodealliance/wasm-tools/releases/download/v1.263.0/wasm-tools-1.263.0-x86_64-linux.tar.gz -o /tmp/wasm-tools.tar.gz
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf /tmp/wasm-tools.tar.gz -C /tmp
+          cp /tmp/wasm-tools-1.263.0-x86_64-linux/wasm-tools "$HOME/.local/bin/"
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
       - name: Dependency direction
         run: sh script/check-deps.sh
       - name: Build CLI (native)

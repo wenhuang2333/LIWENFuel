@@ -39,6 +39,32 @@ CLI 与引擎适配器限 native。
   `async/process`、`async/fs`、`async/stdio` 子包。
 - 迁移后 `script/check.sh` 全绿；证据见 `docs/evidence/check-summary.md`。
 
+## 外部工具
+
+| 工具 | 版本 | 用途 | 安装 |
+| --- | --- | --- | --- |
+| wasm-tools | 1.263.0 | 独立解码/校验插桩产物（P0-4） | `cargo install wasm-tools --version 1.263.0 --locked --root temp/tools/cargo-bin` |
+| node | 24.x | V8 同实例执行器、C0–C4、基准 | 系统安装 |
+| python3 | 3.12 | schema 校验、证据清单、大规模模块生成 | 系统安装 |
+
+`script/external_validate.sh` 依次查找 `WASM_TOOLS`、`temp/tools/cargo-bin/bin/wasm-tools`、
+`PATH`；都找不到时退出 77，门禁记为 `not executed`，不记为通过。
+
+## 内嵌 V8 执行器
+
+发布到 mooncakes 的 CLI 只是单个可执行文件，`script/v8_exec.mjs` 不会随包安装。
+因此该文件在构建时嵌入 `cmd/liwenfuel/v8_exec_embed.mbt`，运行时若当前目录没有
+`script/v8_exec.mjs`，就把内嵌源码写入本次调用独占的暂存目录再交给 node。
+`LIWENFUEL_V8_EXEC` 可显式覆盖路径。
+
+修改 `script/v8_exec.mjs` 后必须运行：
+
+```sh
+python3 script/embed_v8_exec.py
+```
+
+`script/check.sh` 的 1b 步会检查生成文件是否过期。
+
 ## 升级流程
 
 1. 升级 MoonBit 工具链，记录新的 `moon version` 到本文件。

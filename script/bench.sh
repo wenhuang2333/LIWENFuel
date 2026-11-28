@@ -19,6 +19,14 @@ TMP="${TMPDIR:-/tmp}/liwenfuel_bench.$$"
 mkdir -p "$TMP"
 trap 'rm -rf "$TMP"' EXIT
 
+# 规模样本：1 MiB 合成模块（确定性生成，见 tests/large/gen_large.py）。
+# 它只用于测量工具随模块规模的增长，不代表真实工作负载。
+LARGE_DIR="$TMP/large"
+if command -v python3 >/dev/null 2>&1 \
+   && python3 tests/large/gen_large.py "$LARGE_DIR" >/dev/null 2>&1; then
+  CORPUS="$CORPUS $LARGE_DIR"
+fi
+
 MOON_VER=$(moon version 2>/dev/null | head -1)
 OS_VER=$(uname -smr 2>/dev/null)
 CPU=$(sysctl -n machdep.cpu.brand_string 2>/dev/null || grep -m1 'model name' /proc/cpuinfo 2>/dev/null | sed 's/.*: //')
@@ -145,4 +153,22 @@ if files:
     print()
     for stage, v in (("instrument", ri_ins), ("verify", ri_ver), ("bound", ri_bnd)):
         print("- %s: %s" % (stage, ("%d KiB" % v) if v is not None else "n/a"))
+
+# 长时运行稳定性：对最大模块连续 instrument，比较前 1/4 与后 1/4 的 p50。
+# 只观察漂移，不设阈值——阈值需要另一次校准，不能在这里发明。
+if files:
+    big = max(files, key=os.path.getsize)
+    out = os.path.join(TMP, "longrun.m.wasm")
+    runs = []
+    for _ in range(40):
+        t, _ = timed([BIN, "instrument", big, "-o", out, "--cert", "off"])
+        runs.append(t)
+    q = max(1, len(runs) // 4)
+    first = pct(runs[:q], 50)
+    last = pct(runs[-q:], 50)
+    drift = ((last - first) / first * 100.0) if first else 0.0
+    print()
+    print("**Long-run stability** on the same module: %d consecutive instrument runs, "
+          "first-quarter p50 %.2f ms, last-quarter p50 %.2f ms, drift %+.1f%%" % (
+              len(runs), first, last, drift))
 PY

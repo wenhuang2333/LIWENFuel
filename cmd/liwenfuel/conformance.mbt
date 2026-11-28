@@ -56,6 +56,13 @@ async fn cmd_conformance(argv : Array[String]) -> Int {
     eprintln("no .json vectors in " + dir)
     return 2
   }
+  // 发布版 CLI 不带 script/ 目录：执行器从内嵌源码落到本次调用独占的目录。
+  let stage = make_stage_dir("liwenfuel-lab")
+  if stage == "" {
+    eprintln("cannot create a staging directory for the V8 executor")
+    return 4
+  }
+  let v8_script = v8_exec_script(stage)
   let rows : Array[@lab.LabRow] = []
   for f in files {
     let path = dir + "/" + f
@@ -74,7 +81,7 @@ async fn cmd_conformance(argv : Array[String]) -> Int {
       let o = if eng == "wasm5" {
         observe_wasm5(wasm5_exe.unwrap_or(""), module_path, invoke)
       } else {
-        observe_v8(module_path, invoke)
+        observe_v8(v8_script, module_path, invoke)
       }
       obs.push(o)
     }
@@ -92,6 +99,8 @@ async fn cmd_conformance(argv : Array[String]) -> Int {
     }
     None => ()
   }
+  drop_file(stage + "/v8_exec.mjs")
+  drop_stage_dir(stage)
   @lab.exit_code_of(report)
 }
 
@@ -139,9 +148,13 @@ async fn read_wasm5_i64(exe : String, module_path : String, name : String) -> In
 ///
 /// V8 在同一实例上 set → call → get，因此 fuel/status 是真正可比较的
 /// 后置账本，标为 `PostCallSameInstance`。
-async fn observe_v8(module_path : String, invoke : String) -> @lab.LabObservation {
+async fn observe_v8(
+  script : String,
+  module_path : String,
+  invoke : String,
+) -> @lab.LabObservation {
   let (code, out) = @process.collect_stdout("node", [
-    "script/v8_exec.mjs", module_path, invoke,
+    script, module_path, invoke,
   ])
   if code != 0 {
     return {
