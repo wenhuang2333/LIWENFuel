@@ -6,7 +6,7 @@
   },
   "sources": [
     {
-      "tool": "liwenfuel@0.1.0",
+      "tool": "liwenfuel@0.1.1",
       "identity": {
         "spec": "LFS-1",
         "cost_model": "cost-v1",

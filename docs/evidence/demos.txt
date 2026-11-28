@@ -2,7 +2,7 @@
 == 1. 静态上界 ==
 run: Bounded(3)
 == 2. 插桩 ==
-instrumented /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/add.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//lf_demo1.36062/add.metered.wasm
+instrumented /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/add.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//lf_demo1.48620/add.metered.wasm
   rule_id=29c4f2e4f979920a
   enforcement=strict max_overrun_fuel=0
   charge_points=1 max_segment_cost=3

@@ -6,8 +6,7 @@
 > 能被第三方验算的“模块变换 + 验证器 + 静态上界分析”，用纯 MoonBit 实现。
 
 LIWENFuel 是引擎无关（engine-agnostic）的 WebAssembly 指令级燃料计量内核。
-它输出标准 Wasm 模块，不要求引擎提供任何计量钩子；同一模块在 wasm5、
-wasmoon、V8、Wasmtime 上燃料读数一致。
+它输出标准 Wasm 模块，不要求引擎提供任何计量钩子；同一模块在已配置适配器的运行时（当前为 wasm5 与 V8）上按同一规则计量。
 
 - **引擎无关**：输出标准 Wasm，计量以可变全局 + 内联片段实现，不新增 import。
 - **可独立验证**：验证器只依赖解码器与成本表，用擦除等价证明“去掉计量代码后
@@ -26,7 +25,7 @@ moon install zhanshishan/liwenfuel/cmd/liwenfuel
 在其它 MoonBit 项目中作为库使用：
 
 ```sh
-moon add zhanshishan/liwenfuel@0.1.0
+moon add zhanshishan/liwenfuel@0.1.1
 ```
 
 ## 快速开始
@@ -124,7 +123,7 @@ $BIN run /tmp/add.metered.wasm --invoke run --fuel 100
 
 ## 发布
 
-- 版本 0.1.0，Apache-2.0。
+- 版本 0.1.1，Apache-2.0。
 - GitHub: <https://github.com/wenhuang2333/LIWENFuel>
 - mooncakes: <https://mooncakes.io/docs/zhanshishan/liwenfuel>
 
