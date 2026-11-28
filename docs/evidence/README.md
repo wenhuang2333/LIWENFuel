@@ -5,8 +5,10 @@
 
 ## evidence-manifest.json
 
-- `source`：生成时的 Git SHA、分支、标签和脏文件列表。`dirty=true` 时，
-  清单描述的是“工作树 + 未提交改动”，不能当作某个 tag 的复现记录。
+- `source`：生成时的 Git SHA、分支、标签和脏文件列表。`docs/evidence/`
+  下的门禁输出不计入脏文件，它们由 `evidence[*]` 的 SHA-256 单独记录；
+  其余路径出现在 `dirty_paths` 时，`dirty=true`，清单描述的是“工作树 +
+  未提交改动”，不能当作某个 tag 的复现记录。
 - `toolchain`：`moon version --all` 原文与解析后的版本；`moonc` 必须不低于
   `1.0.0-rc1`。
 - `dependencies`：`moon.mod` 的 SHA-256 与已解析依赖的 `name@version` 摘要；

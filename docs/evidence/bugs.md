@@ -59,3 +59,31 @@
   是否保留 ABI 函数体处理不同。
 - 修复：统一为“结构节取自插桩模块、原函数体恢复、剔除证书节、保留 ABI 函数体”。
 - 发现者：`tests/integration/cert_test.mbt`。
+
+## B08 死区里的动态指令被误报 VF-205
+
+- 现象：官方套件 `br`、`return`、`unreachable` 的首个模块插桩成功，但 verify 报
+  `VF-205 dynamic cost instruction has no helper call before it`。
+- 根因：规划器按 R4 跳过无条件转移后的死区，不插辅助调用；验证器却把死区里的
+  `memory.grow` 也记入 `dyn_sites`，要求一条永远不会执行的辅助调用。
+- 修复：验证器扫描时维护死区与嵌套深度，死区里的动态点与辅助调用都不再收集；
+  新增 `tests/integration/dead_code_test.mbt` 的 `memory.grow (br ...)` 回归。
+- 发现者：官方套件全量扫描 98 个 `.wast`。
+
+## B09 memarg offset 0xFFFFFFFF 被当成非法索引
+
+- 现象：官方套件 `address.wast` 是合法 MVP 模块，`wasm-validate` 接受，但
+  `instrument` 报 `LF-E001 u32 value exceeds addressable range`。
+- 根因：memarg 的 align/offset 复用了 `u32_index`，该函数把大于 `2^31−1` 的
+  u32 视为畸形；这两个字段是任意 u32，不是数组下标。
+- 修复：新增 `u32_bits` 按位重解释，memarg 解码保留完整 32 位；编码经
+  `reinterpret_as_uint` 原样写回，并加 roundtrip 测试。
+- 发现者：官方套件全量扫描。
+
+## B10 异常处理 tag 节被报成畸形而不是不支持
+
+- 现象：含 tag 节的 EH 模块报 `LF-E001 unknown section id 13`，与“特性不支持”
+  的 LF-E002 混淆。
+- 根因：模块解码只接受节 id 1–12，13 落入未知节。
+- 修复：节 id 13 显式报 `LF-E002 exception handling (tag section)`。
+- 发现者：官方套件 `imports`、`instance`、`try_table`。

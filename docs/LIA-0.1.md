@@ -63,7 +63,7 @@ LIWENFuel 给出 `Bounded(3)`；参考计数器统计 4 条指令。两者不是
 | --- | --- | --- |
 | `examples/add.wasm` | 仓库自带 39 字节模块 | 静态上界与指令覆盖的最小对照 |
 | `demo/gen_vectors.py` 生成的 `fill.wasm` | 动态 `memory.fill` | 条件上界与动态成本 |
-| `tests/lab_vectors/*.metered.wasm` | 引擎执行向量 | 语义与燃料账本（需要 wasm5） |
+| `tests/lab_vectors/*.metered.wasm` | 引擎执行向量 | 语义与燃料账本（wasm5 与 V8 均已配置） |
 
 ## 5. 复现
 

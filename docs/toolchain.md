@@ -9,7 +9,7 @@ DOC-09 §9.2 要求记录 `moon version` 的完整输出；任何升级都要重
 | 基线 | `moon 0.1.20261126 (ccd306a 2026-11-26)` |
 | 编译器 | `moonc v1.0.0-rc1+3c0520448 (2026-11-26)` |
 | 记录日期 | 2026-11-28 |
-| 引擎 | wasm5 `0.1.1`，由 `.mooncakes/moonbitlang/wasm5` 本地构建 |
+| 引擎 | wasm5 CLI：`$HOME/.moon/bin/wasm5`（该 CLI 不提供 `--version`） |
 
 `moon version --all` 原始输出：
 
@@ -57,6 +57,7 @@ CLI 与引擎适配器限 native。
 | 工具 | 版本 | 用途 | 安装 |
 | --- | --- | --- | --- |
 | wasm-tools | 1.263.0 | 独立解码/校验插桩产物（P0-4） | `cargo install wasm-tools --version 1.263.0 --locked --root temp/tools/cargo-bin` |
+| WABT | 1.0.42 | 官方套件 WAT→Wasm 转换、`wasm-validate` 第二校验器 | `brew install wabt` |
 | node | 24.x | V8 同实例执行器、C0–C4、基准 | 系统安装 |
 | python3 | 3.12 | schema 校验、证据清单、大规模模块生成 | 系统安装 |
 
@@ -77,6 +78,26 @@ python3 script/embed_v8_exec.py
 ```
 
 `script/check.sh` 的 1b 步会检查生成文件是否过期。
+
+## wasm5 双运行时
+
+本机 wasm5 位于 `$HOME/.moon/bin/wasm5`。设置 `LIWENFUEL_WASM5` 后，
+`check.sh` 会执行引擎测试、`conform` 向量、跨运行时 conformance lab 与 C0–C4
+分级测试；结果写入 `docs/evidence/check-summary.md`。CI 的 MoonBit 安装若自带
+wasm5，workflow 会自动导出该变量；没有时相关步骤仍记为 not executed。
+
+## 官方套件与 WABT
+
+`script/spec_suite.sh` 默认遍历
+`.mooncakes/moonbitlang/wasm5/test/reference_tests` 下全部 98 个 `.wast`，
+抽取每个文件的首个模块，用原生 `wat2wasm`（或 `WABT_DIR` 指向的 npm
+`wat2wasm.mjs`）转成二进制，再走 `instrument → verify`。结果按 ok、rejected、
+wat_rejected、no_module 分类，分类之和必须等于语料数；只有 ok 计入通过。
+`LIWENFUEL_SPEC_SEEDS` 可把范围收窄到固定种子集。
+
+`script/external_validate.sh` 在 `wasm-validate` 可用时，对 wasm-tools 已接受的
+每个插桩输出再做一次 WABT 校验；WABT 自己就无法接受的原模块记为
+`wabt-unsupported-input`，不进入差分，也不冒充通过。
 
 ## 升级流程
 

@@ -20,6 +20,16 @@ jobs:
         run: moon update
       - name: Install JSON Schema validator
         run: sudo apt-get update && sudo apt-get install -y python3-jsonschema
+      - name: Install WABT (optional, official suite input)
+        run: sudo apt-get install -y wabt || echo "wabt unavailable; official suite will be recorded as not executed"
+      - name: Configure wasm5 engine (if bundled)
+        run: |
+          if [ -x "$HOME/.moon/bin/wasm5" ]; then
+            echo "LIWENFUEL_WASM5=$HOME/.moon/bin/wasm5" >> "$GITHUB_ENV"
+            echo "wasm5 found"
+          else
+            echo "wasm5 not installed; engine tests will be recorded as not executed"
+          fi
       - name: Install wasm-tools (external validator)
         run: |
           curl -fsSL https://github.com/bytecodealliance/wasm-tools/releases/download/v1.263.0/wasm-tools-1.263.0-x86_64-linux.tar.gz -o /tmp/wasm-tools.tar.gz

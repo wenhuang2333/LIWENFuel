@@ -24,5 +24,9 @@ python3 tests/levels/gen_levels.py /tmp/levels "$BIN"
 "$BIN" conformance --vectors tests/lab_vectors
 ```
 
-当前证据以 `docs/evidence/check-summary.md` 为准；wasm5 未配置时双运行时矩阵
-明确记为未执行。JSON 契约见 `docs/schema/conformance-levels.schema.json`。
+当前证据以 `docs/evidence/check-summary.md` 为准。2026-11-28 配置 wasm5 后，
+双运行时 lab 的 2 个向量语义结果一致（2/2 comparable）；C0–C4 在 V8 上
+C0 2/2、C1 2/2、C2 1/1、C3 3/3、C4 30/30 全部 PASS。Trap 与 Fuel Ledger
+因两适配器观测阶段不同（process_per_call vs same_instance）保持
+not_comparable，不计入通过率。JSON 契约见
+`docs/schema/conformance-levels.schema.json`。

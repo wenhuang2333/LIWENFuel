@@ -97,13 +97,18 @@ $BIN run /tmp/add.metered.wasm --invoke run --fuel 100
 `wasm`、`wasm-gc`、`js`、`native` 四后端通过测试；CLI 与引擎适配器限 native。
 同一输入在四后端产出逐字节相同的插桩模块（黄金摘要一致）。
 
-以下 wasm5 结论来自此前带引擎的运行；本轮门禁没有配置 wasm5，未重新执行，
-状态以 `check-summary.md` 的“未执行项”为准：
+2026-11-28 的本轮门禁在配置了 wasm5 的环境实际执行了引擎级测试，
+`check-summary.md` 中“未执行项”为空：
 
-- **引擎无关**：同一模块的原始与插桩版本返回相同结果（T5 差分）。
-- **耗尽语义**：无限循环插桩后有界时间 trap；`fuel=N` 通过且余量 0、`fuel=N−1` 耗尽。
-- **动态成本**：`memory.grow(1)` 的扣费精确为 `200 + 8192`（FR-07 边界）。
-- **start-fuel**：含死循环 start 函数的模块在实例化阶段耗尽（FR-09）。
+- **引擎测试**：集成测试 142/142 执行通过，0 条因缺 wasm5 跳过。
+- **T5 / T6**：原始与插桩模块在 wasm5 上返回相同结果；`fuel=N` 通过且余量 0，
+  `fuel=N−1` 在调用前耗尽，无限循环在插桩后有界时间 trap。
+- **双运行时对照**：`conform` 3/3 向量通过；conformance lab 的 2 个向量在
+  wasm5 与 V8 上语义结果一致（2/2 comparable），Trap 与 Fuel Ledger 因观测
+  阶段不同单列为 not_comparable。
+- **C0–C4**：在 V8 运行时上 C0 2/2、C1 2/2、C2 1/1、C3 3/3、C4 30/30 全部通过。
+- **官方套件**：98 个官方 `.wast` 中 65 个完成 instrument → verify，9 个按
+  LF-E002 拒绝，23 个无法由 WABT 转成二进制，1 个抽不出模块，0 失败。
 
 可复现的数字由 `script/check.sh` 生成，证据在 `docs/evidence/`：
 
@@ -114,11 +119,12 @@ $BIN run /tmp/add.metered.wasm --invoke run --fuel 100
 | `mutation-report.md` | M01–M27 变异杀伤报告 |
 | `fuzz.txt` / `fuzz-nightly.txt` / `fuzz-release.txt` | PR 400、夜间 10,000、发布 20,000 次 fuzz |
 | `benchmark.md` | 27 个模块（含 1 MiB）的 instrument / verify / bound 延迟、RSS 与长时漂移 |
-| `external-validator.txt` | wasm-tools 对原模块与插桩产物的独立校验 |
-| `schema-check.txt` | 11 条 CLI JSON 契约的 schema 校验结果 |
+| `external-validator.txt` | wasm-tools 与 WABT `wasm-validate` 对原模块与插桩产物的独立校验 |
+| `spec-suite.txt` | 98 个官方 `.wast` 的分类统计与失败数 |
+| `schema-check.txt` | 13 条 CLI JSON 契约的 schema 校验结果 |
 | `moonbit-example.txt` | 真实 MoonBit 工程端到端输出 |
 | `calibration.md` | 成本表校准样本 |
-| `bugs.md` | 开发中真实发现并修复的 7 个缺陷 |
+| `bugs.md` | 开发中真实发现并修复的 10 个缺陷 |
 | `dynamic-boundary.md` | FR-07 动态成本边界实测 |
 
 ## 发布
