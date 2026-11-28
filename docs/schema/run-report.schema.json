@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/run-report.schema.json",
+  "title": "LIWENFuel run report",
+  "description": "Output of `liwenfuel run <metered.wasm> --invoke NAME --json`. Fuel readings are null when the adapter cannot observe them; they are not silently reported as zero.",
+  "type": "object",
+  "required": ["schema_version", "engine", "engine_version", "adapter_capability", "instance_lifecycle", "budget_set", "fuel_before", "fuel_after", "fuel_used", "status", "class", "trapped", "result"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "report-v1" },
+    "engine": { "const": "v8" },
+    "engine_version": { "type": "string" },
+    "adapter_capability": { "const": "same_instance" },
+    "instance_lifecycle": { "const": "set_and_call_and_get_on_one_instance" },
+    "budget_set": { "type": "boolean" },
+    "fuel_before": { "type": ["integer", "null"] },
+    "fuel_after": { "type": ["integer", "null"] },
+    "fuel_used": { "type": ["integer", "null"] },
+    "status": { "type": ["integer", "null"] },
+    "class": {
+      "enum": ["completed", "fuel_exhausted", "guest_trap", "unclassified_trap"]
+    },
+    "trapped": { "type": "boolean" },
+    "result": { "type": "string" },
+    "conditional_bound": {
+      "type": "object",
+      "required": ["expression", "value", "budget", "precondition_enforced", "measured", "within_bound"],
+      "additionalProperties": false,
+      "properties": {
+        "expression": { "type": "string" },
+        "value": { "type": "integer", "minimum": 0 },
+        "budget": { "type": "integer", "minimum": 0 },
+        "precondition_enforced": { "const": true },
+        "measured": { "type": ["integer", "null"] },
+        "within_bound": { "type": "boolean" }
+      }
+    }
+  }
+}

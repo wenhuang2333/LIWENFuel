@@ -295,6 +295,7 @@ fn cmd_inspect(argv : Array[String]) -> Int {
   if opts.json {
     let w = StringBuilder()
     w.write_string("{\n")
+    w.write_string("  \"schema_version\": \"report-v1\",\n")
     w.write_string("  \"spec\": \"LFS-1\",\n")
     w.write_string("  \"bytes\": " + input.length().to_string() + ",\n")
     w.write_string("  \"functions\": " + m.funcs.length().to_string() + ",\n")
@@ -354,6 +355,7 @@ fn cmd_cost_table(argv : Array[String]) -> Int {
   if opts.json {
     let w = StringBuilder()
     w.write_string("{\n")
+    w.write_string("  \"schema_version\": \"report-v1\",\n")
     w.write_string("  \"spec\": \"LFS-1\",\n")
     w.write_string("  \"name\": \"cost-v1\",\n")
     w.write_string("  \"rule_id\": " + json_q(rid) + ",\n")
@@ -685,6 +687,7 @@ fn build_claim_json(
 ) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
+  b.write_string("  \"schema_version\": \"report-v1\",\n")
   b.write_string("  \"export\": " + json_q(exported) + ",\n")
   b.write_string("  \"module_sha256\": " + json_q(input_sha) + ",\n")
   b.write_string(claim.to_json("  ") + ",\n")
@@ -1201,6 +1204,7 @@ fn cmd_spec(argv : Array[String]) -> Int {
   let cm = @cost.default_cost_model()
   let w = StringBuilder()
   w.write_string("{\n")
+  w.write_string("  \"schema_version\": \"report-v1\",\n")
   w.write_string("  \"spec\": \"LFS-1\",\n")
   w.write_string("  \"tool\": \"liwenfuel@0.1.0\",\n")
   w.write_string("  \"cost_model\": \"cost-v1\",\n")
@@ -1281,6 +1285,7 @@ fn cmd_capabilities(argv : Array[String]) -> Int {
   let cm = @cost.default_cost_model()
   let w = StringBuilder()
   w.write_string("{\n")
+  w.write_string("  \"schema_version\": \"report-v1\",\n")
   w.write_string("  \"tool\": \"liwenfuel@0.1.0\",\n")
   w.write_string("  \"spec\": \"LFS-1\",\n")
   w.write_string("  \"cost_model\": \"cost-v1\",\n")

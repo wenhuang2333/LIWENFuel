@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/conformance-levels.schema.json",
+  "title": "LIWENFuel C0-C4 graded conformance report",
+  "description": "Output of `liwenfuel conformance-levels --vectors DIR --json`. Only PASS counts as a pass; SKIP, NOT_APPLICABLE and NOT_COMPARABLE are reported separately.",
+  "type": "object",
+  "required": ["schema_version", "spec", "engines", "all_pass", "levels"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "report-v1" },
+    "spec": { "const": "LFS-1" },
+    "engines": { "type": "array", "items": { "type": "string" } },
+    "all_pass": { "type": "boolean" },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["level", "title", "verdict", "passed", "measured", "detail"],
+        "additionalProperties": false,
+        "properties": {
+          "level": { "enum": ["C0", "C1", "C2", "C3", "C4"] },
+          "title": { "type": "string" },
+          "verdict": {
+            "enum": ["PASS", "FAIL", "SKIP", "NOT_APPLICABLE", "NOT_COMPARABLE"]
+          },
+          "passed": { "type": "integer", "minimum": 0 },
+          "measured": { "type": "integer", "minimum": 0 },
+          "detail": { "type": "string" }
+        }
+      }
+    }
+  }
+}

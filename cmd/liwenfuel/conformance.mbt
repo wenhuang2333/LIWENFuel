@@ -305,6 +305,7 @@ fn disp(s : String) -> String {
 fn conformance_json(r : @lab.LabReport) -> String {
   let w = StringBuilder()
   w.write_string("{\n")
+  w.write_string("  \"schema_version\": \"report-v1\",\n")
   w.write_string("  \"spec\": \"LFS-1\",\n")
   w.write_string("  \"engines\": [")
   let mut i = 0

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/conform-report.schema.json",
+  "title": "LIWENFuel conform report",
+  "description": "Output of `liwenfuel conform --vectors DIR --json`. A vector with `ok=false` is a failed expectation; a malformed vector file is recorded without inventing readings.",
+  "type": "object",
+  "required": ["schema_version", "spec", "engine", "total", "passed", "failed", "vectors"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "report-v1" },
+    "spec": { "const": "LFS-1" },
+    "engine": { "const": "wasm5-process-per-call" },
+    "total": { "type": "integer", "minimum": 0 },
+    "passed": { "type": "integer", "minimum": 0 },
+    "failed": { "type": "integer", "minimum": 0 },
+    "vectors": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["vector", "ok", "class", "fuel", "status", "error"],
+            "additionalProperties": false,
+            "properties": {
+              "vector": { "type": "string", "minLength": 1 },
+              "ok": { "type": "boolean" },
+              "class": {
+                "enum": ["completed", "fuel_exhausted", "guest_trap", "unclassified_trap"]
+              },
+              "fuel": { "type": ["integer", "null"] },
+              "status": { "type": ["integer", "null"] },
+              "error": { "type": "string" }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["vector", "ok", "error"],
+            "additionalProperties": false,
+            "properties": {
+              "vector": { "type": "string", "minLength": 1 },
+              "ok": { "const": false },
+              "error": { "const": "malformed vector" }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

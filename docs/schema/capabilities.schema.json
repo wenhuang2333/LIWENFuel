@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/capabilities.schema.json",
+  "title": "LIWENFuel capabilities report",
+  "description": "Output of `liwenfuel capabilities`. Adapters declare capabilities as explicit booleans; an absent capability is false, never inferred from the runtime name.",
+  "type": "object",
+  "required": ["schema_version", "tool", "spec", "cost_model", "rule_id", "rule_sha256", "opcodes_covered", "enforcements", "verification_levels", "cost_models", "adapters", "conformance_levels", "engines"],
+  "properties": {
+    "schema_version": { "const": "report-v1" },
+    "tool": { "type": "string" },
+    "spec": { "const": "LFS-1" },
+    "cost_model": { "type": "string" },
+    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "rule_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "opcodes_covered": { "type": "integer", "minimum": 1 },
+    "enforcements": { "type": "array", "items": { "enum": ["strict", "bounded_lazy"] } },
+    "verification_levels": {
+      "type": "array",
+      "items": { "enum": ["structural", "original-bound", "conditional-bound"] }
+    },
+    "cost_models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "status", "verifier_support", "table_fee"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "status": { "enum": ["frozen", "evaluating"] },
+          "verifier_support": { "type": "string" },
+          "table_fee": { "type": "string" }
+        }
+      }
+    },
+    "adapters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["adapter_id", "capabilities"],
+        "additionalProperties": false,
+        "properties": {
+          "adapter_id": { "type": "string" },
+          "capabilities": {
+            "type": "object",
+            "required": ["same_instance_execution", "pre_execution_budget", "post_execution_ledger", "trap_classification", "memory_limit", "wall_clock_limit"],
+            "additionalProperties": false,
+            "properties": {
+              "same_instance_execution": { "type": "boolean" },
+              "pre_execution_budget": { "type": "boolean" },
+              "post_execution_ledger": { "type": "boolean" },
+              "trap_classification": { "type": "boolean" },
+              "memory_limit": { "type": "boolean" },
+              "wall_clock_limit": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "conformance_levels": { "type": "array", "items": { "enum": ["C0", "C1", "C2", "C3", "C4"] } },
+    "engines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "version", "capability", "can_classify_traps", "can_set_runtime_budget"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "version": { "type": "string" },
+          "capability": { "type": "string" },
+          "can_classify_traps": { "type": "boolean" },
+          "can_set_runtime_budget": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/cost-table.schema.json",
+  "title": "LIWENFuel cost table",
+  "description": "Output of `liwenfuel cost-table --json`. `cost` is the static table entry; `segment_cost` adds the constant part of fixed-weight dynamic ops (table.grow/fill: 100).",
+  "type": "object",
+  "required": ["schema_version", "spec", "name", "rule_id", "note", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "report-v1" },
+    "spec": { "const": "LFS-1" },
+    "name": { "type": "string" },
+    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "note": { "type": "string" },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["opcode", "name", "cost", "segment_cost"],
+        "additionalProperties": false,
+        "properties": {
+          "opcode": { "type": "integer", "minimum": 0, "maximum": 65535 },
+          "name": { "type": "string" },
+          "cost": { "type": "integer", "minimum": 0 },
+          "segment_cost": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

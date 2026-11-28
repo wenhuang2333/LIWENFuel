@@ -165,6 +165,7 @@ async fn run_v8(input : Bytes, invoke : String, opts : Opts, under : UnderCheck?
   if opts.json {
     let w = StringBuilder()
     w.write_string("{\n")
+    w.write_string("  \"schema_version\": \"report-v1\",\n")
     w.write_string("  \"engine\": \"v8\",\n")
     w.write_string("  \"engine_version\": " + json_q(extract_scalar(text, "engineVersion")) + ",\n")
     w.write_string("  \"adapter_capability\": \"same_instance\",\n")

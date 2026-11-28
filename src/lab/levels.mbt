@@ -232,6 +232,7 @@ pub fn LeveledReport::render(self : LeveledReport) -> String {
 pub fn LeveledReport::render_json(self : LeveledReport) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
+  b.write_string("  \"schema_version\": \"report-v1\",\n")
   b.write_string("  \"spec\": \"LFS-1\",\n")
   b.write_string("  \"engines\": [")
   let mut i = 0

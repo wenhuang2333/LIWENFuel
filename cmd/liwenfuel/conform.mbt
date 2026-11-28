@@ -35,6 +35,7 @@ async fn cmd_conform(argv : Array[String]) -> Int {
   let mut total = 0
   let mut passed = 0
   let mut failed = 0
+  let rows : Array[String] = []
   for entry in entries {
     if entry.has_suffix(".json") {
       total = total + 1
@@ -47,7 +48,12 @@ async fn cmd_conform(argv : Array[String]) -> Int {
       let want_fuel = json_get_int(text, "expect_fuel")
       let want_status = json_get_int(text, "expect_status")
       if mod_name == "" {
-        println("  " + entry + ": malformed vector")
+        if opts.json {
+          rows.push("{ \"vector\": " + json_q(entry) +
+            ", \"ok\": false, \"error\": \"malformed vector\" }")
+        } else {
+          println("  " + entry + ": malformed vector")
+        }
         failed = failed + 1
       } else {
         let module_path = dir + "/" + mod_name
@@ -103,20 +109,75 @@ async fn cmd_conform(argv : Array[String]) -> Int {
         }
         if ok {
           passed = passed + 1
-          println("  " + entry + ": pass")
+          if opts.json {
+            rows.push(conform_row_json(entry, true, obs.class.name(), fuel, status, ""))
+          } else {
+            println("  " + entry + ": pass")
+          }
         } else {
           failed = failed + 1
-          println("  " + entry + ": FAIL")
+          if opts.json {
+            rows.push(conform_row_json(entry, false, obs.class.name(), fuel, status, "expectation mismatch"))
+          } else {
+            println("  " + entry + ": FAIL")
+          }
         }
       }
     }
   }
-  println("conform: " + passed.to_string() + "/" + total.to_string() + " vectors pass")
+  if opts.json {
+    let w = StringBuilder()
+    w.write_string("{\n")
+    w.write_string("  \"schema_version\": \"report-v1\",\n")
+    w.write_string("  \"spec\": \"LFS-1\",\n")
+    w.write_string("  \"engine\": \"wasm5-process-per-call\",\n")
+    w.write_string("  \"total\": " + total.to_string() + ",\n")
+    w.write_string("  \"passed\": " + passed.to_string() + ",\n")
+    w.write_string("  \"failed\": " + failed.to_string() + ",\n")
+    w.write_string("  \"vectors\": [\n")
+    let mut i = 0
+    for r in rows {
+      w.write_string("    " + r)
+      if i < rows.length() - 1 {
+        w.write_string(",")
+      }
+      w.write_string("\n")
+      i = i + 1
+    }
+    w.write_string("  ]\n")
+    w.write_string("}\n")
+    println(w.to_string())
+  } else {
+    println("conform: " + passed.to_string() + "/" + total.to_string() + " vectors pass")
+  }
   if failed == 0 {
     0
   } else {
     3
   }
+}
+
+///|
+/// 单个一致性向量的 JSON 行。燃料/状态为 `null` 表示该适配器读不到。
+fn conform_row_json(
+  vector : String,
+  ok : Bool,
+  class_name : String,
+  fuel : Int64?,
+  status : Int?,
+  error : String,
+) -> String {
+  let f = match fuel {
+    Some(v) => v.to_string()
+    None => "null"
+  }
+  let s = match status {
+    Some(v) => v.to_string()
+    None => "null"
+  }
+  "{" + " \"vector\": " + json_q(vector) + ", \"ok\": " +
+  (if ok { "true" } else { "false" }) + ", \"class\": " + json_q(class_name) +
+  ", \"fuel\": " + f + ", \"status\": " + s + ", \"error\": " + json_q(error) + " }"
 }
 
 ///|

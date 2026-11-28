@@ -1,19 +1,25 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/instrument-report.schema.json",
   "title": "LIWENFuel instrument report",
+  "description": "Output of `liwenfuel instrument <in.wasm> --json`. Key order is part of the specification; values are integers so all four backends agree byte for byte.",
   "type": "object",
-  "required": ["spec", "tool", "rule_id", "policy", "emit", "start_fuel", "input", "output", "plan", "warnings"],
+  "required": ["schema_version", "spec", "tool", "rule_id", "rule_sha256", "policy", "enforcement", "emit", "start_fuel", "input", "output", "plan", "warnings"],
   "additionalProperties": false,
   "properties": {
+    "schema_version": { "const": "report-v1" },
     "spec": { "const": "LFS-1" },
     "tool": { "type": "string" },
     "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "rule_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
     "policy": { "enum": ["eager", "lazy"] },
+    "enforcement": { "enum": ["strict", "bounded_lazy"] },
     "emit": { "enum": ["inline", "call"] },
     "start_fuel": { "type": "integer" },
     "input": {
       "type": "object",
       "required": ["bytes", "functions", "sha256"],
+      "additionalProperties": false,
       "properties": {
         "bytes": { "type": "integer", "minimum": 0 },
         "functions": { "type": "integer", "minimum": 0 },
@@ -23,6 +29,7 @@
     "output": {
       "type": "object",
       "required": ["bytes", "growth_permille"],
+      "additionalProperties": false,
       "properties": {
         "bytes": { "type": "integer", "minimum": 0 },
         "growth_permille": { "type": "integer", "minimum": 0 }
@@ -30,13 +37,16 @@
     },
     "plan": {
       "type": "object",
-      "required": ["charge_points", "max_segment_cost", "dynamic_sites", "flat_table_ops"],
+      "required": ["charge_points", "max_segment_cost", "max_overrun_fuel", "dynamic_sites", "flat_table_ops"],
+      "additionalProperties": false,
       "properties": {
         "charge_points": { "type": "integer", "minimum": 0 },
         "max_segment_cost": { "type": "integer", "minimum": 0 },
+        "max_overrun_fuel": { "type": "integer", "minimum": 0 },
         "dynamic_sites": {
           "type": "object",
           "required": ["grow", "bulk8", "bulk1"],
+          "additionalProperties": false,
           "properties": {
             "grow": { "type": "integer", "minimum": 0 },
             "bulk8": { "type": "integer", "minimum": 0 },

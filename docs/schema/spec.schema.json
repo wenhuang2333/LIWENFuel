@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/spec.schema.json",
+  "title": "LIWENFuel machine-readable rule spec",
+  "description": "Output of `liwenfuel spec`. The identity fields (rule_id, rule_sha256) are recomputed by the verifier; consumers must compare them rather than trust the label `cost-v1`.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "spec",
+    "tool",
+    "cost_model",
+    "rule_id",
+    "rule_sha256",
+    "fuel",
+    "opcodes_covered",
+    "import_call_cost",
+    "dynamic",
+    "charging",
+    "enforcement",
+    "verification_levels",
+    "cost_models",
+    "unsupported"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "report-v1"
+    },
+    "spec": {
+      "const": "LFS-1"
+    },
+    "tool": {
+      "type": "string"
+    },
+    "cost_model": {
+      "type": "string"
+    },
+    "rule_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "rule_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "fuel": {
+      "type": "object",
+      "required": [
+        "signed",
+        "bits",
+        "fuel_max",
+        "exhausted_when"
+      ],
+      "properties": {
+        "signed": {
+          "const": true
+        },
+        "bits": {
+          "const": 64
+        },
+        "fuel_max": {
+          "type": "integer"
+        },
+        "exhausted_when": {
+          "type": "string"
+        }
+      }
+    },
+    "opcodes_covered": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "import_call_cost": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "dynamic": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "op",
+          "formula",
+          "charged_by"
+        ],
+        "properties": {
+          "op": {
+            "type": "string"
+          },
+          "formula": {
+            "type": "string"
+          },
+          "operand": {
+            "type": "string"
+          },
+          "charged_by": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "charging": {
+      "type": "object"
+    },
+    "enforcement": {
+      "type": "object",
+      "required": [
+        "strict",
+        "bounded_lazy"
+      ],
+      "properties": {
+        "strict": {
+          "type": "object"
+        },
+        "bounded_lazy": {
+          "type": "object"
+        }
+      }
+    },
+    "verification_levels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cost_models": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "unsupported": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

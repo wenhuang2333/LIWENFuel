@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/verify-report.schema.json",
+  "title": "LIWENFuel verify report",
+  "description": "Output of `liwenfuel verify <metered.wasm> [--original <in.wasm>] --json`. `ok=false` with a non-empty `violations` array is a sound rejection, not a crash.",
+  "type": "object",
+  "required": ["schema_version", "ok", "verification_level", "erased_sha256", "violations", "stats"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "report-v1" },
+    "ok": { "type": "boolean" },
+    "verification_level": {
+      "enum": ["structural", "original-bound", "conditional-bound"]
+    },
+    "erased_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "func", "offset", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "code": { "type": "string", "pattern": "^VF-[0-9]{3}$" },
+          "func": { "type": "integer", "minimum": 0 },
+          "offset": { "type": "integer", "minimum": 0 },
+          "message": { "type": "string" }
+        }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "required": ["functions_checked", "charge_points", "max_segment_cost"],
+      "additionalProperties": false,
+      "properties": {
+        "functions_checked": { "type": "integer", "minimum": 0 },
+        "charge_points": { "type": "integer", "minimum": 0 },
+        "max_segment_cost": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

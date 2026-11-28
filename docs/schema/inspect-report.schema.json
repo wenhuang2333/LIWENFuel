@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/inspect-report.schema.json",
+  "title": "LIWENFuel inspect report",
+  "description": "Output of `liwenfuel inspect <in.wasm> --json`: module structure and the metering plan that `instrument` would produce, without writing a metered module.",
+  "type": "object",
+  "required": ["schema_version", "spec", "bytes", "functions", "imported_functions", "globals", "exports", "charge_points", "max_segment_cost", "rule_id"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "report-v1" },
+    "spec": { "const": "LFS-1" },
+    "bytes": { "type": "integer", "minimum": 0 },
+    "functions": { "type": "integer", "minimum": 0 },
+    "imported_functions": { "type": "integer", "minimum": 0 },
+    "globals": { "type": "integer", "minimum": 0 },
+    "exports": { "type": "integer", "minimum": 0 },
+    "charge_points": { "type": "integer", "minimum": 0 },
+    "max_segment_cost": { "type": "integer", "minimum": 0 },
+    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" }
+  }
+}

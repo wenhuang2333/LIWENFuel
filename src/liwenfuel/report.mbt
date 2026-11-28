@@ -53,6 +53,7 @@ pub fn instrument_report_json(
   }
   let w = StringBuilder()
   w.write_string("{\n")
+  w.write_string("  \"schema_version\": \"report-v1\",\n")
   w.write_string("  \"spec\": \"LFS-1\",\n")
   w.write_string("  \"tool\": \"liwenfuel@0.1.0\",\n")
   w.write_string("  \"rule_id\": " + json_str(rule_id) + ",\n")
@@ -119,6 +120,7 @@ pub fn verify_report_json(
 ) -> String {
   let w = StringBuilder()
   w.write_string("{\n")
+  w.write_string("  \"schema_version\": \"report-v1\",\n")
   w.write_string("  \"ok\": " + (if ok { "true" } else { "false" }) + ",\n")
   w.write_string("  \"verification_level\": " + json_str(verification_level) + ",\n")
   w.write_string("  \"erased_sha256\": " + json_str(erased_sha256) + ",\n")
@@ -155,7 +157,8 @@ pub fn bound_bounded_json(
   bound : Int64,
   import_call_cost : Int64,
 ) -> String {
-  "{ \"export\": " + json_str(export_name) + ", \"result\": \"Bounded\", \"bound\": " +
+  "{ \"schema_version\": \"report-v1\", \"export\": " + json_str(export_name) +
+  ", \"result\": \"Bounded\", \"bound\": " +
   bound.to_string() + ", \"import_call_cost\": " + import_call_cost.to_string() +
   ", \"host_work\": \"excluded\" }\n"
 }
@@ -183,7 +186,8 @@ pub fn bound_unbounded_json(
     i = i + 1
   }
   ch.write_string("]")
-  "{ \"export\": " + json_str(export_name) + ", \"result\": \"Unbounded\", \"reason\": " +
+  "{ \"schema_version\": \"report-v1\", \"export\": " + json_str(export_name) +
+  ", \"result\": \"Unbounded\", \"reason\": " +
   json_str(reason) + ", \"func\": " + func.to_string() + ", \"offset\": " +
   offset.to_string() + ", \"chain\": " + ch.to_string() +
   ", \"host_work\": \"excluded\" }\n"

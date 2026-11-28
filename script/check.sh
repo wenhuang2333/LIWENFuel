@@ -121,6 +121,28 @@ echo "   wrote docs/evidence/fuzz.txt"
 echo "== 4c. mutation catalog M01-M27 (T4) =="
 sh script/mutation.sh
 
+echo "== 4d. CLI JSON schema contract (P1-2) =="
+# 退出码 77 = 本机没有 python3 jsonschema，记为 not executed；
+# 其它非零 = 契约真的坏了，必须失败。
+SCHEMA_STATUS="not executed (python3 jsonschema unavailable)"
+if command -v python3 >/dev/null 2>&1; then
+  set +e
+  python3 script/schema_check.py --cli "$CLI" > docs/evidence/schema-check.txt 2>&1
+  SC_RC=$?
+  set -e
+  cat docs/evidence/schema-check.txt
+  case "$SC_RC" in
+    0) SCHEMA_STATUS="ok" ;;
+    77) SCHEMA_STATUS="not executed (python3 jsonschema unavailable)" ;;
+    *)
+      echo "   FAIL: CLI JSON schema contract failed (exit $SC_RC)"
+      exit 1
+      ;;
+  esac
+else
+  echo "   not executed: python3 missing"
+fi
+
 echo "== 5. cross-backend determinism (NFR-02) =="
 GOLDEN_FILE="$PWD/.golden-digests.$$"
 : > "$GOLDEN_FILE"
@@ -300,6 +322,10 @@ echo "== 9. evidence =="
   echo
   echo "spec: $SPEC_STATUS"
   echo
+  echo "## CLI JSON 契约（P1-2）"
+  echo
+  echo "schema: $SCHEMA_STATUS"
+  echo
   echo "## 未执行项"
   echo
   if [ -n "${LIWENFUEL_WASM5:-}" ]; then
@@ -313,8 +339,25 @@ echo "== 9. evidence =="
   if [ "$SPEC_STATUS" != "ok" ]; then
     echo "- 官方 WebAssembly 套件：$SPEC_STATUS"
   fi
+  if [ "$SCHEMA_STATUS" != "ok" ]; then
+    echo "- CLI JSON 契约：$SCHEMA_STATUS"
+  fi
 } > docs/evidence/check-summary.md
 echo "   wrote docs/evidence/check-summary.md"
+
+echo "== 9b. evidence manifest (P0-3) =="
+if command -v python3 >/dev/null 2>&1; then
+  python3 script/evidence_manifest.py --gate-exit 0 --command "sh script/check.sh" || {
+    echo "   FAIL: evidence manifest generation failed"
+    exit 1
+  }
+  python3 script/evidence_manifest.py --verify docs/evidence/evidence-manifest.json || {
+    echo "   FAIL: evidence manifest does not match the evidence on disk"
+    exit 1
+  }
+else
+  echo "   not executed: python3 missing (evidence-manifest.json not refreshed)"
+fi
 
 if [ "$SPEC_STATUS" != "ok" ] || [ -z "${LIWENFUEL_WASM5:-}" ]; then
   echo "== gate passed; some checks were NOT EXECUTED (see docs/evidence/check-summary.md) =="

@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/conformance-report.schema.json",
+  "title": "LIWENFuel cross-runtime conformance lab report",
+  "description": "Output of `liwenfuel conformance --vectors DIR --json`. Comparison verdicts are string enums; observations keep the engine, adapter capability and observation phase so non-comparable readings are not counted as passes.",
+  "type": "object",
+  "required": ["schema_version", "spec", "engines", "total", "result", "trap", "ledger", "execution_errors", "vectors"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "report-v1" },
+    "spec": { "const": "LFS-1" },
+    "engines": { "type": "array", "items": { "type": "string" } },
+    "total": { "type": "integer", "minimum": 0 },
+    "result": { "$ref": "#/$defs/counts" },
+    "trap": { "$ref": "#/$defs/counts" },
+    "ledger": { "$ref": "#/$defs/counts" },
+    "execution_errors": { "type": "integer", "minimum": 0 },
+    "vectors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["vector", "result", "trap", "ledger", "observations"],
+        "additionalProperties": false,
+        "properties": {
+          "vector": { "type": "string", "minLength": 1 },
+          "result": { "type": "string" },
+          "trap": { "type": "string" },
+          "ledger": { "type": "string" },
+          "observations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["engine", "capability", "ok", "result", "trapped", "fuel", "fuel_phase", "status", "status_phase", "class", "error"],
+              "additionalProperties": false,
+              "properties": {
+                "engine": { "type": "string" },
+                "capability": { "type": "string" },
+                "ok": { "type": "boolean" },
+                "result": { "type": "string" },
+                "trapped": { "type": "boolean" },
+                "fuel": { "type": ["integer", "null"] },
+                "fuel_phase": { "enum": ["pre_call", "post_call_same_instance", "fresh_instance"] },
+                "status": { "type": ["integer", "null"] },
+                "status_phase": { "enum": ["pre_call", "post_call_same_instance", "fresh_instance"] },
+                "class": { "type": "string" },
+                "error": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "counts": {
+      "type": "object",
+      "required": ["pass", "measured"],
+      "additionalProperties": false,
+      "properties": {
+        "pass": { "type": "integer", "minimum": 0 },
+        "measured": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

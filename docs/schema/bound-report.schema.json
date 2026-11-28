@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/bound-report.schema.json",
+  "title": "LIWENFuel bound report",
+  "description": "Output of `liwenfuel bound <in.wasm> [--export NAME] --json`. Three mutually exclusive shapes: a constant bound, an honest refusal with the blocking call chain, or a conditional bound produced by --symbolic.",
+  "type": "object",
+  "required": ["schema_version"],
+  "properties": {
+    "schema_version": { "const": "report-v1" },
+    "host_work": { "const": "excluded" }
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/bounded"
+    },
+    {
+      "$ref": "#/$defs/unbounded"
+    },
+    {
+      "$ref": "#/$defs/conditional"
+    }
+  ],
+  "$defs": {
+    "bounded": {
+      "type": "object",
+      "required": ["schema_version", "export", "result", "bound", "import_call_cost", "host_work"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": { "const": "report-v1" },
+        "export": { "type": "string", "minLength": 1 },
+        "result": { "const": "Bounded" },
+        "bound": { "type": "integer", "minimum": 0 },
+        "import_call_cost": { "type": "integer", "minimum": 0 },
+        "host_work": { "const": "excluded" }
+      }
+    },
+    "unbounded": {
+      "type": "object",
+      "required": ["schema_version", "export", "result", "reason", "func", "offset", "chain", "host_work"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": { "const": "report-v1" },
+        "export": { "type": "string", "minLength": 1 },
+        "result": { "const": "Unbounded" },
+        "reason": { "type": "string", "minLength": 1 },
+        "func": { "type": "integer", "minimum": 0 },
+        "offset": { "type": "integer", "minimum": 0 },
+        "chain": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+        "host_work": { "const": "excluded" }
+      }
+    },
+    "conditional": {
+      "type": "object",
+      "required": ["schema_version", "export", "module_sha256", "bound_type", "expression", "expression_hash", "verification_level", "constraints", "constraint_hash", "parameters", "precondition_enforced", "host_work"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": { "const": "report-v1" },
+        "export": { "type": "string", "minLength": 1 },
+        "module_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "bound_type": { "const": "conditional" },
+        "expression": { "type": "string", "minLength": 1 },
+        "expression_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "verification_level": { "const": "conditional-bound" },
+        "constraints": { "type": "string" },
+        "constraint_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["index", "wasm_type", "bit_width", "interpretation", "minimum", "maximum"],
+            "additionalProperties": false,
+            "properties": {
+              "index": { "type": "integer", "minimum": 0 },
+              "wasm_type": { "const": "i32" },
+              "bit_width": { "const": 32 },
+              "interpretation": { "const": "unsigned" },
+              "minimum": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+              "maximum": { "type": "integer", "minimum": 0, "maximum": 4294967295 }
+            }
+          }
+        },
+        "precondition_enforced": { "const": false },
+        "host_work": { "const": "excluded" }
+      }
+    }
+  }
+}

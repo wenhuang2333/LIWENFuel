@@ -16,6 +16,8 @@ jobs:
         run: moon version --all
       - name: Update registry index
         run: moon update
+      - name: Install JSON Schema validator
+        run: sudo apt-get update && sudo apt-get install -y python3-jsonschema
       - name: Dependency direction
         run: sh script/check-deps.sh
       - name: Build CLI (native)
