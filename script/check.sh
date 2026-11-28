@@ -424,27 +424,39 @@ echo "== 9. evidence =="
     echo '```'
   fi
   echo
-  echo "## 未执行项"
+  echo "## 第二执行环境"
   echo
   if [ -n "${LIWENFUEL_WASM5:-}" ]; then
-    echo "- wasm5 引擎：$LIWENFUEL_WASM5"
+    echo "- wasm5：已配置（$LIWENFUEL_WASM5）"
   else
-    echo "- wasm5 引擎：未配置 LIWENFUEL_WASM5，引擎级测试与 conformance lab 未执行"
+    echo "- wasm5：未配置，引擎级测试与 conformance lab 未执行"
   fi
+  echo
+  echo "## 未执行项"
+  echo
+  UNEXEC=0
   if [ "$NOTEXEC_N" != "0" ]; then
-    printf '%s\n' "- 集成测试环境 skip：$NOTEXEC_N 条（引擎或可选依赖缺失，多为未配置 wasm5）；执行并通过 $EXECUTED_N 条（total ${TOTAL_N}）"
+    printf '%s\n' "- 集成测试环境 skip：$NOTEXEC_N 条（引擎或可选依赖缺失）；执行并通过 $EXECUTED_N 条（total ${TOTAL_N}）"
+    UNEXEC=1
   fi
   if [ "$SPEC_STATUS" != "ok" ]; then
     echo "- 官方 WebAssembly 套件：$SPEC_STATUS"
+    UNEXEC=1
   fi
   if [ "$SCHEMA_STATUS" != "ok" ]; then
     echo "- CLI JSON 契约：$SCHEMA_STATUS"
+    UNEXEC=1
   fi
   if [ "$EXTVAL_STATUS" != "ok" ]; then
     echo "- 外部验证器：$EXTVAL_STATUS"
+    UNEXEC=1
   fi
   if [ "$MOONBIT_EX_STATUS" != "ok" ]; then
     echo "- 真实 MoonBit 示例：$MOONBIT_EX_STATUS"
+    UNEXEC=1
+  fi
+  if [ "$UNEXEC" = "0" ]; then
+    echo "- 无"
   fi
 } > docs/evidence/check-summary.md
 echo "   wrote docs/evidence/check-summary.md"

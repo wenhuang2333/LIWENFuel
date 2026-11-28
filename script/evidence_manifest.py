@@ -89,7 +89,8 @@ def git_state(root):
     # docs/evidence/ 是门禁自己的输出目录：其中文件在生成清单时必然与
     # HEAD 不同。它们由 evidence[*].sha256 记录，不应把源码身份标成 dirty。
     def is_evidence_output(line):
-        path = line[3:].strip().strip('"')
+        stripped = line.strip()
+        path = stripped[2:].strip().strip('"') if len(stripped) > 2 else ""
         return path.startswith("docs/evidence/")
     dirty_paths = [l for l in status.splitlines()
                    if l.strip() and not is_evidence_output(l)]
