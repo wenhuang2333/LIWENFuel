@@ -427,7 +427,7 @@ echo "== 9. evidence =="
   echo "## 第二执行环境"
   echo
   if [ -n "${LIWENFUEL_WASM5:-}" ]; then
-    echo "- wasm5：已配置（$LIWENFUEL_WASM5）"
+    echo "- wasm5：已配置（${LIWENFUEL_WASM5}）"
   else
     echo "- wasm5：未配置，引擎级测试与 conformance lab 未执行"
   fi
