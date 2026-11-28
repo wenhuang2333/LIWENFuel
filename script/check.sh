@@ -209,7 +209,7 @@ rm -rf "$AW_DIR"
 mkdir -p "$AW_DIR"
 PIDS=""
 for i in 1 2 3 4 5 6 7 8; do
-  "$CLI" instrument tests/conform/src_add.wasm -o "$AW_DIR/out.wasm" >/dev/null 2>&1 &
+  "$CLI" instrument examples/add.wasm -o "$AW_DIR/out.wasm" >/dev/null 2>&1 &
   PIDS="$PIDS $!"
 done
 AW_FAIL=0
