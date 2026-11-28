@@ -1,17 +1,38 @@
 {
   "manifest_version": "evidence-v1",
-  "generated_at": "2026-11-28T18:19:08.910062+08:00",
+  "generated_at": "2026-11-28T18:41:01.843875+08:00",
   "source": {
-    "git_sha": "07b5470210319b223017f07ddf3e4e7b8c0fd17f",
+    "git_sha": "e9e98a7d0022c563e6594599907707af5af55cd3",
     "branch": "worktree-fix-d01-d13",
     "tag": "",
     "dirty": true,
     "dirty_paths": [
-      "M docs/evidence/benchmark.md",
+      "M .github/workflows/ci.yml",
+      " M README.mbt.md",
+      " M cmd/liwenfuel/conformance.mbt",
+      " M cmd/liwenfuel/levels.mbt",
+      " M cmd/liwenfuel/pkg.generated.mbti",
+      " M cmd/liwenfuel/run.mbt",
+      " M docs/evidence/benchmark.md",
       " M docs/evidence/calibration.md",
       " M docs/evidence/check-summary.md",
-      "?? docs/evidence/evidence-manifest.json",
-      "?? docs/evidence/schema-check.txt"
+      " M docs/evidence/evidence-manifest.json",
+      " M docs/evidence/fuzz-nightly.txt",
+      " M docs/toolchain.md",
+      " M examples/README.md",
+      " M script/bench.sh",
+      " M script/check.sh",
+      "?? .github/workflows/fuzz-nightly.yml",
+      "?? .github/workflows/fuzz-release.yml",
+      "?? cmd/liwenfuel/v8_exec_embed.mbt",
+      "?? cmd/liwenfuel/v8_script.mbt",
+      "?? docs/evidence/external-validator.txt",
+      "?? docs/evidence/fuzz-release.txt",
+      "?? docs/evidence/moonbit-example.txt",
+      "?? examples/moonbit_add/",
+      "?? script/embed_v8_exec.py",
+      "?? script/external_validate.sh",
+      "?? tests/large/"
     ]
   },
   "toolchain": {
@@ -66,7 +87,7 @@
     "schema_contract": "ok",
     "not_executed_notes": [
       "wasm5 引擎：未配置 LIWENFUEL_WASM5，引擎级测试与 conformance lab 未执行",
-      "集成测试环境 skip：8 条（wasm5 / node / python3 缺失）；执行并通过 133 条（total 141）",
+      "集成测试环境 skip：8 条（引擎或可选依赖缺失，多为未配置 wasm5）；执行并通过 133 条（total 141）",
       "官方 WebAssembly 套件：not executed (WABT_DIR / reference_tests unavailable)"
     ]
   },
@@ -79,9 +100,9 @@
     },
     {
       "path": "docs/evidence/benchmark.md",
-      "bytes": 3287,
-      "sha256": "1e1c653c8ca842270e8c5d08f8e074c354617ac0b62d79df0b227e8c4b9b0c25",
-      "mtime": "2026-11-28T10:19:08.143355+00:00"
+      "bytes": 3600,
+      "sha256": "1cbf69b61cabf8dd022ae2ccca49fa9592041b07e6e13fbdb6ddcb96ae7bf15f",
+      "mtime": "2026-11-28T10:41:01.091990+00:00"
     },
     {
       "path": "docs/evidence/bugs.md",
@@ -92,14 +113,14 @@
     {
       "path": "docs/evidence/calibration.md",
       "bytes": 2154,
-      "sha256": "f5506720ad9c28002a3185a83f941e059ff7847dea8656f7139075cb4cfb7e8d",
-      "mtime": "2026-11-28T10:19:08.866203+00:00"
+      "sha256": "ef698e9741a9f591060531048d1faaf4ba34f9af64f8f217c8d378b7766e5aa3",
+      "mtime": "2026-11-28T10:41:01.809028+00:00"
     },
     {
       "path": "docs/evidence/check-summary.md",
-      "bytes": 1222,
-      "sha256": "a71a545186ad62fbb633bf58291985cdc7b76fb134a9dc0220099f21a6892f31",
-      "mtime": "2026-11-28T10:19:08.877655+00:00"
+      "bytes": 1557,
+      "sha256": "dcf1553a4802d6cbacd4a44e7fa3ea474596f07d7f4ff8c3f6092f573e70d8e0",
+      "mtime": "2026-11-28T10:41:01.820365+00:00"
     },
     {
       "path": "docs/evidence/dynamic-boundary.md",
@@ -108,10 +129,16 @@
       "mtime": "2026-11-23T10:51:45.645802+00:00"
     },
     {
+      "path": "docs/evidence/external-validator.txt",
+      "bytes": 392,
+      "sha256": "83458eedb869e7a1dd501c680995c6cdbe7fd744774908cc2070e80fc06b10f1",
+      "mtime": "2026-11-28T10:40:33.426488+00:00"
+    },
+    {
       "path": "docs/evidence/fuzz-nightly.txt",
-      "bytes": 399,
-      "sha256": "6ad783ac9fed4d91ef5a1a17233f31f50e3d812800c46630eded9e02008361d4",
-      "mtime": "2026-11-24T20:36:34.553832+00:00"
+      "bytes": 413,
+      "sha256": "a1c146372d7486278a5dbf081ad2c5da0616d91168764a04759e176860c585f5",
+      "mtime": "2026-11-28T10:28:16.861846+00:00"
     },
     {
       "path": "docs/evidence/fuzz-pr.txt",
@@ -120,10 +147,16 @@
       "mtime": "2026-11-26T12:28:07.612378+00:00"
     },
     {
+      "path": "docs/evidence/fuzz-release.txt",
+      "bytes": 415,
+      "sha256": "a85568d281db15e3c9be6c2d00de144f9a03808041dc0f6b4e9fec4c68c2bb25",
+      "mtime": "2026-11-28T10:28:27.490145+00:00"
+    },
+    {
       "path": "docs/evidence/fuzz.txt",
       "bytes": 233,
       "sha256": "5161a2f4f40710afc7f47bfd03ed42ba540c613661e6e5ede19fbf243ddca253",
-      "mtime": "2026-11-28T10:18:46.179007+00:00"
+      "mtime": "2026-11-28T10:40:14.839305+00:00"
     },
     {
       "path": "docs/evidence/landscape-2026-11-23.md",
@@ -132,22 +165,28 @@
       "mtime": "2026-11-23T10:51:45.646282+00:00"
     },
     {
+      "path": "docs/evidence/moonbit-example.txt",
+      "bytes": 1239,
+      "sha256": "95419c55b1f6b7ec3fa826b41f1e1f41d46f1ffeb0d632992ab6754d7bcd66c3",
+      "mtime": "2026-11-28T10:40:31.120834+00:00"
+    },
+    {
       "path": "docs/evidence/mutation-report.md",
       "bytes": 501,
       "sha256": "b3763095f0b2d852dfcaebd00bdd929f88dd4a39a58a760cd246d234c747d32d",
-      "mtime": "2026-11-28T10:18:51.593668+00:00"
+      "mtime": "2026-11-28T10:40:20.523388+00:00"
     },
     {
       "path": "docs/evidence/mutation.txt",
       "bytes": 224,
       "sha256": "3c83e7933336fb95019601b3b78ba65858bf41ec8a4134389dfe5e78bb354c39",
-      "mtime": "2026-11-28T10:18:51.593507+00:00"
+      "mtime": "2026-11-28T10:40:20.523246+00:00"
     },
     {
       "path": "docs/evidence/schema-check.txt",
       "bytes": 636,
       "sha256": "2d0c2dd149835a0341c326237145d8e9882bda60c37d3d9e1918dd4da33fc0ae",
-      "mtime": "2026-11-28T10:18:53.141428+00:00"
+      "mtime": "2026-11-28T10:40:22.019666+00:00"
     }
   ],
   "auxiliary": {

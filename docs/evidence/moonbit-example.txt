@@ -1,0 +1,33 @@
+== build the MoonBit library to Wasm ==
+Finished. moon: no work to do
+Artifacts:
+  example/moonbit_add/lib  wasm  /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/moonbit_add/_build/wasm/debug/build/lib/lib.wasm
+  /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/moonbit_add/_build/wasm/debug/build/lib/lib.wasm (325 bytes)
+== inspect ==
+module: 325 bytes
+  functions: 1 (imported 0)
+  globals: 0  exports: 1
+  charge points: 1  max_segment_cost: 7
+== static bound for add3 (3 + 4 + 0 implicit ops) ==
+  add3: Bounded(7)
+== instrument + verify ==
+ok: 1 functions, 1 charge points, max_segment_cost=7
+  verification_level=original-bound
+  erased_sha256=3014acea1e90314a54b1b873749ffc7e74d81c8caaeece3443c4fa089dc24af2
+== execute on V8 with a 100-fuel budget ==
+{
+  "schema_version": "report-v1",
+  "engine": "v8",
+  "engine_version": "13.6.233.17-node.48",
+  "adapter_capability": "same_instance",
+  "instance_lifecycle": "set_and_call_and_get_on_one_instance",
+  "budget_set": true,
+  "fuel_before": 100,
+  "fuel_after": 93,
+  "fuel_used": 7,
+  "status": 0,
+  "class": "completed",
+  "trapped": false,
+  "result": "6"
+}
+  ok: result 6, fuel used 7 = static bound

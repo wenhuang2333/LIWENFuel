@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-11-28 18:19:08
+生成时间：2026-11-28 18:41:01
 
 ## 规则指纹
 
@@ -40,8 +40,21 @@ spec: not executed (WABT_DIR / reference_tests unavailable)
 
 schema: ok
 
+## 真实 MoonBit 示例
+
+moonbit-example: ok
+
+## 外部验证器（P0-4）
+
+external-validator: ok
+
+```
+external-validator: originals=30 valid=29 invalid-input=1 instrumented=27 outputs-valid=27 unsupported=2 fixtures=6 fixtures-valid=6 mismatches=0 negative-control=ok
+large-module: in=1070954 out=1113032
+```
+
 ## 未执行项
 
 - wasm5 引擎：未配置 LIWENFUEL_WASM5，引擎级测试与 conformance lab 未执行
-- 集成测试环境 skip：8 条（wasm5 / node / python3 缺失）；执行并通过 133 条（total 141）
+- 集成测试环境 skip：8 条（引擎或可选依赖缺失，多为未配置 wasm5）；执行并通过 133 条（total 141）
 - 官方 WebAssembly 套件：not executed (WABT_DIR / reference_tests unavailable)

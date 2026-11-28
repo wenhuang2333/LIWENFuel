@@ -1,0 +1,4 @@
+  invalid-input: .mooncakes/moonbitlang/wasm5/smith/coverage_table.wasm (error: type mismatch: expected i32, found (ref $type) (at offset 0x34))
+external-validator: originals=30 valid=29 invalid-input=1 instrumented=27 outputs-valid=27 unsupported=2 fixtures=6 fixtures-valid=6 mismatches=0 negative-control=ok
+external-validator: tool=wasm-tools 1.263.0
+large-module: in=1070954 out=1113032

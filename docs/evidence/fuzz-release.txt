@@ -1,0 +1,14 @@
+mode=release
+seed=release-20261128
+iters=20000
+moon=moon 0.1.20261126 (ccd306a 2026-11-26)
+platform=Darwin 25.5.0 arm64
+FUZZ_SAVE=/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/temp/fuzz-archive
+FUZZ_ITERS=20000
+FUZZ_SEED=release-20261128
+FUZZ_REASON ok=634
+FUZZ_REASON decode=19366
+CERT_FUZZ_ACCEPTED=441
+CERT_FUZZ_REJECTED=19559
+CERT_FUZZ_SEED=release-20261128
+FUZZ_REPLAY=disabled
