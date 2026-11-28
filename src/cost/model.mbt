@@ -23,6 +23,38 @@ pub const GROW_BASE : Int = 200
 pub const GROW_PER_PAGE : Int = 8192
 
 ///|
+/// `table.grow` / `table.fill` 的固定权重（LIM-3）。
+///
+/// 这是 cost-v1 对这两条指令的定义：逻辑费率，不随 n 增长。
+/// 它是 `dynamic_cost_sha256` 里 `table.grow|100|0|n|ignored|fixed` 那一行
+/// 的数值来源，插桩器与验证器都从这里读，避免两处写死不同数字。
+pub const TABLE_FIXED_COST : Int = 100
+
+///|
+/// 动态指令中成本为**常数**的那部分（扣除 n 相关部分）。
+///
+/// 只有 `table.grow` / `table.fill` 属于这一类：cost-v1 把 `n` 标为 ignored，
+/// 因此它们的全部成本都是常数。这部分可以和静态成本一样并入所在分段，
+/// 由分段预扣费覆盖，不需要运行时读操作数。
+///
+/// 其余动态指令返回 0，它们的成本仍由执行前的辅助函数按操作数计算。
+pub fn fixed_dynamic_cost(opcode : Int) -> Int {
+  match opcode {
+    0xFC0F | 0xFC11 => TABLE_FIXED_COST
+    _ => 0
+  }
+}
+
+///|
+/// 指令在分段预扣费中应计的静态成本：静态表成本 + 动态指令的常数部分。
+///
+/// 插桩器与验证器各自独立调用它，因此“该扣多少”只有一个定义来源；
+/// 差别只在两边各自重算并互相核对（ADR-008）。
+pub fn CostModel::segment_cost(self : CostModel, opcode : Int) -> Int {
+  self.cost_of(opcode) + fixed_dynamic_cost(opcode)
+}
+
+///|
 /// K5 类中按指令细分的成本（LFS-1 §4.5）。
 fn k5_cost(opcode : Int) -> Int {
   match opcode {
@@ -109,25 +141,25 @@ pub fn dynamic_cost(opcode : Int, n : Int64) -> Int64 {
   match opcode {
     0x40 => {
       // memory.grow：Δ 按无符号 32 位扩展为 i64
-      Int64::from_int(GROW_BASE) + (n * Int64::from_int(GROW_PER_PAGE))
+      (GROW_BASE).to_int64() + (n * (GROW_PER_PAGE).to_int64())
     }
     0xFC0A | 0xFC0B => {
       // memory.copy / memory.fill：10 + ⌈n/8⌉
-      Int64::from_int(DYN_BASE) + ((n + 7L) >> 3)
+      (DYN_BASE).to_int64() + ((n + 7L) >> 3)
     }
     0xFC08 | 0xFC0C => {
       // memory.init / table.init：10 + n
-      Int64::from_int(DYN_BASE) + n
+      (DYN_BASE).to_int64() + n
     }
     0xFC0E => {
       // table.copy：10 + n
-      Int64::from_int(DYN_BASE) + n
+      (DYN_BASE).to_int64() + n
     }
     0xFC0F | 0xFC11 => {
       // table.grow / table.fill：固定权重（LIM-3）
-      Int64::from_int(100)
+      (TABLE_FIXED_COST).to_int64()
     }
-    _ => Int64::from_int(0)
+    _ => (0).to_int64()
   }
 }
 

@@ -105,30 +105,6 @@ fn is_ws(cu : UInt16) -> Bool {
 }
 
 ///|
-/// 解析十进制 i64。
-pub fn parse_decimal_i64(s : String) -> Int64? {
-  let mut v : Int64 = 0L
-  let mut i = 0
-  let mut neg = false
-  if s.length() > 0 && s[0].to_int() == 0x2D {
-    neg = true
-    i = 1
-  }
-  if i >= s.length() {
-    return None
-  }
-  while i < s.length() {
-    let c = s[i].to_int()
-    if c < 0x30 || c > 0x39 {
-      return None
-    }
-    v = v * 10L + Int64::from_int(c - 0x30)
-    i = i + 1
-  }
-  Some(if neg { -v } else { v })
-}
-
-///|
 /// 执行一次预算调用并分类（路线图 R-02）。
 ///
 /// **进程级适配器的分类边界**：本适配器每次调用都新起进程、新实例。trap 之后

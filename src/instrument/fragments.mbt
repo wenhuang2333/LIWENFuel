@@ -54,7 +54,7 @@ fn op(code : Int) -> @wasm.Instr {
 pub fn eager_fragment(idx : Indices, cost : Int, offset : Int) -> Array[@wasm.Instr] {
   [
     mk(0x23, @wasm.Imm::Idx(idx.fuel_global), offset),
-    mk(0x42, @wasm.Imm::I64(Int64::from_int(cost)), offset),
+    mk(0x42, @wasm.Imm::I64((cost).to_int64()), offset),
     op(0x7D), // i64.sub
     mk(0x24, @wasm.Imm::Idx(idx.fuel_global), offset),
     mk(0x23, @wasm.Imm::Idx(idx.fuel_global), offset),
@@ -71,7 +71,7 @@ pub fn eager_fragment(idx : Indices, cost : Int, offset : Int) -> Array[@wasm.In
 pub fn charge_only_fragment(idx : Indices, cost : Int, offset : Int) -> Array[@wasm.Instr] {
   [
     mk(0x23, @wasm.Imm::Idx(idx.fuel_global), offset),
-    mk(0x42, @wasm.Imm::I64(Int64::from_int(cost)), offset),
+    mk(0x42, @wasm.Imm::I64((cost).to_int64()), offset),
     op(0x7D), // i64.sub
     mk(0x24, @wasm.Imm::Idx(idx.fuel_global), offset),
   ]
@@ -94,12 +94,14 @@ pub fn check_only_fragment(idx : Indices, offset : Int) -> Array[@wasm.Instr] {
 /// 动态指令前插入的辅助调用（LFS-1 §4.6 插入规则）。
 ///
 /// 辅助函数栈中性，原样返回参数，所以插在动态指令前不改变栈。
+///
+/// `table.grow` / `table.fill` 不在这里出现：它们的成本是常数 100，
+/// 已并入所在分段的预扣费（见 `@cost.CostModel::segment_cost`）。
 pub fn dyn_call(kind : @wasm.DynKind, idx : Indices, offset : Int) -> Array[@wasm.Instr] {
   match kind {
     @wasm.DynKind::Grow => [mk(0x10, @wasm.Imm::Idx(idx.dyn_grow), offset)]
     @wasm.DynKind::Bulk8 => [mk(0x10, @wasm.Imm::Idx(idx.dyn_bulk8), offset)]
     @wasm.DynKind::Bulk1 => [mk(0x10, @wasm.Imm::Idx(idx.dyn_bulk1), offset)]
-    @wasm.DynKind::FixedTable => []
   }
 }
 
@@ -189,10 +191,10 @@ pub fn status_body(idx : Indices) -> Array[@wasm.Instr] {
 pub fn dyn_grow_body(idx : Indices) -> Array[@wasm.Instr] {
   [
     mk(0x23, @wasm.Imm::Idx(idx.fuel_global), -1),
-    mk(0x42, @wasm.Imm::I64(Int64::from_int(@cost.GROW_BASE)), -1),
+    mk(0x42, @wasm.Imm::I64((@cost.GROW_BASE).to_int64()), -1),
     mk(0x20, @wasm.Imm::Idx(0), -1), // local.get 0
     op(0xAD), // i64.extend_i32_u
-    mk(0x42, @wasm.Imm::I64(Int64::from_int(@cost.GROW_PER_PAGE)), -1),
+    mk(0x42, @wasm.Imm::I64((@cost.GROW_PER_PAGE).to_int64()), -1),
     op(0x7E), // i64.mul
     op(0x7C), // i64.add
     op(0x7D), // i64.sub
@@ -216,7 +218,7 @@ pub fn dyn_grow_body(idx : Indices) -> Array[@wasm.Instr] {
 pub fn dyn_bulk8_body(idx : Indices) -> Array[@wasm.Instr] {
   [
     mk(0x23, @wasm.Imm::Idx(idx.fuel_global), -1),
-    mk(0x42, @wasm.Imm::I64(Int64::from_int(@cost.DYN_BASE)), -1),
+    mk(0x42, @wasm.Imm::I64((@cost.DYN_BASE).to_int64()), -1),
     mk(0x20, @wasm.Imm::Idx(2), -1), // local.get 2
     op(0xAD), // i64.extend_i32_u
     mk(0x42, @wasm.Imm::I64(7L), -1),
@@ -246,7 +248,7 @@ pub fn dyn_bulk8_body(idx : Indices) -> Array[@wasm.Instr] {
 pub fn dyn_bulk1_body(idx : Indices) -> Array[@wasm.Instr] {
   [
     mk(0x23, @wasm.Imm::Idx(idx.fuel_global), -1),
-    mk(0x42, @wasm.Imm::I64(Int64::from_int(@cost.DYN_BASE)), -1),
+    mk(0x42, @wasm.Imm::I64((@cost.DYN_BASE).to_int64()), -1),
     mk(0x20, @wasm.Imm::Idx(2), -1),
     op(0xAD), // i64.extend_i32_u
     op(0x7C), // i64.add

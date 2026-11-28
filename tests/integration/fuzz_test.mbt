@@ -17,8 +17,78 @@
 const MAX_INPUT_BYTES : Int = 1 << 16
 
 ///|
-/// 每个目标的迭代次数。固定值保证可复现与 CI 时长可控。
-const FUZZ_ITERS : Int = 400
+/// 每个目标的默认迭代次数。门禁用这个值保证可复现与时长可控；
+/// `LIWENFUEL_FUZZ_ITERS` 可把它提高到 20000（夜间/发布模式）。
+const DEFAULT_FUZZ_ITERS : Int = 400
+
+///|
+/// 迭代次数：默认 400，环境变量可覆盖，上限 20000（资源有界）。
+fn fuzz_iters() -> Int {
+  match @env.get_env_var("LIWENFUEL_FUZZ_ITERS") {
+    Some(s) =>
+      match @engine.parse_decimal_i64(s) {
+        Some(v) => if v >= 1L && v <= 20000L { v.to_int() } else { DEFAULT_FUZZ_ITERS }
+        None => DEFAULT_FUZZ_ITERS
+      }
+    None => DEFAULT_FUZZ_ITERS
+  }
+}
+
+///|
+/// 随机种子字节。设置了 `LIWENFUEL_FUZZ_SEED` 时以它派生，便于跨运行复现；
+/// 否则使用固定的 v1 种子。种子本身打印到 `FUZZ_SEED=` 行。
+fn fuzz_rng_seed(default_seed : String) -> Bytes {
+  match @env.get_env_var("LIWENFUEL_FUZZ_SEED") {
+    Some(s) => seed32(default_seed + ":" + s)
+    None => @utf8.encode(default_seed)
+  }
+}
+
+///|
+/// 把任意标签压成 32 字节种子（ChaCha8 的要求）。同一标签跨平台稳定。
+fn seed32(label : String) -> Bytes {
+  let out : Array[Byte] = []
+  let mut i = 0
+  while out.length() < 32 {
+    let c = if i < label.length() { label[i].to_int() } else { i }
+    let v = (c * 31 + i * 17) & 0xFF
+    out.push(v.to_byte())
+    i = i + 1
+  }
+  Bytes::from_array(out)
+}
+
+///|
+/// 打印本次运行的种子标签（设置了环境变量时就是它本身）。
+fn fuzz_seed_label(default_seed : String) -> String {
+  match @env.get_env_var("LIWENFUEL_FUZZ_SEED") {
+    Some(s) => s
+    None => default_seed
+  }
+}
+
+///|
+/// 可选的崩溃归档目录。设置后每轮迭代前把当前输入与元数据写入
+/// `last.fuzz` / `last.meta`；进程在解析中 panic 时，最后一条输入仍可复现。
+fn fuzz_save_input(dir : String, input : Bytes, iteration : Int, kind : Int, seed_label : String) -> Unit {
+  let _ = try @fs.create_dir(dir) catch {
+    _ => ()
+  } noraise {
+    _ => ()
+  }
+  let _ = try @fs.write_bytes_to_file(dir + "/last.fuzz", input) catch {
+    _ => ()
+  } noraise {
+    _ => ()
+  }
+  let meta = "iteration=" + iteration.to_string() + "\nseed=" + seed_label +
+    "\nkind=" + kind.to_string() + "\n"
+  let _ = try @fs.write_bytes_to_file(dir + "/last.meta", @utf8.encode(meta)) catch {
+    _ => ()
+  } noraise {
+    _ => ()
+  }
+}
 
 ///|
 /// 一个合法的种子模块：导出 `run`，返回常量 42。
@@ -164,19 +234,34 @@ fn classify_input(input : Bytes) -> String {
 /// 每条输入都被分类，统计写入 `FUZZ_*` 行供门禁采集。
 test "T5 fuzz corpus: no crash, no hang, reasons accounted" {
   let seed = fuzz_seed()
-  let rng = @random.Rand::chacha8(seed=b"LIWENFUEL-FUZZ-v1-0123456789abcd")
+  let iters = fuzz_iters()
+  let seed_label = fuzz_seed_label("LIWENFUEL-FUZZ-v1-0123456789abcd")
+  let rng = @random.Rand::chacha8(
+    seed=fuzz_rng_seed("LIWENFUEL-FUZZ-v1-0123456789abcd"),
+  )
+  let save_dir = @env.get_env_var("LIWENFUEL_FUZZ_SAVE_DIR")
+  let save_label = match save_dir {
+    Some(d) => d
+    None => "disabled"
+  }
+  println("FUZZ_SAVE=" + save_label)
   let counts : Map[String, Int] = Map::new()
   let mut i = 0
-  while i < FUZZ_ITERS {
+  while i < iters {
     let kind = rng.int(limit=6)
     let input = mutate(seed, rng, kind)
+    match save_dir {
+      Some(dir) => fuzz_save_input(dir, input, i, kind, seed_label)
+      None => ()
+    }
     let verdict = classify_input(input)
     let prev = counts.get(verdict).unwrap_or(0)
     counts[verdict] = prev + 1
     i = i + 1
   }
-  let total : Int = FUZZ_ITERS
+  let total : Int = iters
   println("FUZZ_ITERS=" + total.to_string())
+  println("FUZZ_SEED=" + seed_label)
   let keys : Array[String] = []
   for k, _ in counts {
     keys.push(k)
@@ -215,11 +300,15 @@ test "T5 fuzz certificate parser: no crash, canonical or None" {
     }
   }
   assert_true(cert_bytes.length() > 0)
-  let rng = @random.Rand::chacha8(seed=b"LIWENFUEL-CERT-FUZZ-v1-012345678")
+  let iters = fuzz_iters()
+  let seed_label = fuzz_seed_label("LIWENFUEL-CERT-FUZZ-v1-012345678")
+  let rng = @random.Rand::chacha8(
+    seed=fuzz_rng_seed("LIWENFUEL-CERT-FUZZ-v1-012345678"),
+  )
   let mut accepted = 0
   let mut rejected = 0
   let mut i = 0
-  while i < FUZZ_ITERS {
+  while i < iters {
     let arr = cert_bytes.to_array()
     // 1–3 处随机字节改写
     let nflip = rng.int(limit=3) + 1
@@ -244,5 +333,24 @@ test "T5 fuzz certificate parser: no crash, canonical or None" {
   }
   println("CERT_FUZZ_ACCEPTED=" + accepted.to_string())
   println("CERT_FUZZ_REJECTED=" + rejected.to_string())
-  assert_eq(accepted + rejected, FUZZ_ITERS)
+  println("CERT_FUZZ_SEED=" + seed_label)
+  assert_eq(accepted + rejected, iters)
+}
+
+///|
+/// T5 复现入口：`LIWENFUEL_FUZZ_REPLAY=<file>` 时把归档输入重新跑一遍，
+/// 打印分类结果。没设置时打印 `disabled`，不影响门禁。
+test "T5 fuzz replay: archived input is classified" {
+  match @env.get_env_var("LIWENFUEL_FUZZ_REPLAY") {
+    Some(path) => {
+      let input = try @fs.read_file_to_bytes(path) catch {
+        _ => abort("cannot read replay input: " + path)
+      } noraise {
+        b => b
+      }
+      let verdict = classify_input(input)
+      println("FUZZ_REPLAY=" + verdict)
+    }
+    None => println("FUZZ_REPLAY=disabled")
+  }
 }

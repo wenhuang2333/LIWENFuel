@@ -7,15 +7,21 @@ import {
 }
 
 // Values
+pub fn check_dyn_calls(ScanResult, Int32, Array[Int32], Array[Violation]) -> Unit
+
 pub fn check_v1(@wasm.Module, Abi, Array[Violation]) -> Unit
 
 pub fn check_v2(ScanResult, Int32, VerifyConfig, Array[Violation]) -> Unit
 
 pub fn check_v3(@wasm.Module, @wasm.Module, Array[Array[@wasm.Instr]], Abi, Array[Violation]) -> Unit
 
-pub fn check_v4(@wasm.Module, Bytes?, String, String, String, Int32, Int32, Array[Violation]) -> Unit
+pub fn check_v4(@wasm.Module, Bytes?, @cost.CostModel, Int32, String, Int32, Int32, Int32, Array[Violation]) -> Unit
+
+pub fn dyn_kind_code(Int32) -> Int32
 
 pub fn identify_abi(@wasm.Module, String) -> Abi
+
+pub fn recompute_max_overrun(Array[ScanResult], Bool) -> Int32
 
 pub fn scan_function(Array[@wasm.Instr], @cost.CostModel, Int32, Int32, Int32, Int32, Array[Int32]) -> ScanResult
 
@@ -44,6 +50,9 @@ pub struct Abi {
   dyn_grow_body_ok : Bool
   dyn_bulk8_body_ok : Bool
   dyn_bulk1_body_ok : Bool
+  dyn_grow_rate_ok : Bool
+  dyn_bulk8_rate_ok : Bool
+  dyn_bulk1_rate_ok : Bool
 }
 
 pub(all) struct Charge {
@@ -59,10 +68,12 @@ pub struct ScanResult {
   max_segment_cost : Int32
   stray : Int32
   dyn_calls : Array[(Int32, Int32)]
+  dyn_sites : Array[(Int32, Int32)]
 }
 
 pub(all) struct SegReq {
   start : Int32
+  length : Int32
   cost : Int32
   is_loop_head : Bool
   is_entry : Bool

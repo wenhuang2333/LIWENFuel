@@ -160,6 +160,85 @@ test "D04 recursion inside if-else is Unbounded" {
 }
 
 ///|
+/// 两个 `() -> ()` 函数的模块（无导出），用于跨函数成本测试。
+fn two_func_module(f0 : Bytes, f1 : Bytes) -> Bytes {
+  let res : Array[Byte] = []
+  for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() {
+    res.push(b)
+  }
+  // type: () -> ()
+  for b in b"\x01\x04\x01\x60\x00\x00".to_array() {
+    res.push(b)
+  }
+  // func: 两个，均为 type 0
+  for b in b"\x03\x03\x02\x00\x00".to_array() {
+    res.push(b)
+  }
+  // code
+  let payload : Array[Byte] = [b'\x02']
+  for body in [f0, f1] {
+    let fb : Array[Byte] = [b'\x00']
+    for x in body.to_array() {
+      fb.push(x)
+    }
+    for x in @wasm.encode_uleb32(fb.length().reinterpret_as_uint()).to_array() {
+      payload.push(x)
+    }
+    for x in fb {
+      payload.push(x)
+    }
+  }
+  res.push(b'\x0a')
+  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+    res.push(b)
+  }
+  for b in payload {
+    res.push(b)
+  }
+  Bytes::from_array(res)
+}
+
+///|
+/// 回归：`return_call` 必须把被调函数的成本计入上界。
+///
+/// 修复前 `0x12` 落到“普通指令”分支，只算尾调用指令本身的 5，
+/// 被调函数体的 200 完全漏掉——上界偏小，而偏小是危险方向
+/// （证书声称的成本会低于实际执行成本）。
+test "R-07 return_call charges the callee's cost" {
+  // func 0: return_call 1
+  // func 1: 100 × (i32.const 0 ; drop) ; end
+  let many : Array[Byte] = []
+  let mut i = 0
+  while i < 100 {
+    many.push(b'\x41')
+    many.push(b'\x00')
+    many.push(b'\x1a')
+    i = i + 1
+  }
+  let m = @wasm.decode_module(two_func_module(b"\x12\x01", Bytes::from_array(many)))
+  let analysed = @plan.analyse_module(m, @cost.default_cost_model())
+  // return_call 5 + 100 条 (const 1 + drop 1) = 205
+  match analysed[0] {
+    @plan.BoundResult::Bounded(v) =>
+      if v != 205L {
+        abort("expected 205, got " + v.to_string())
+      }
+    @plan.BoundResult::Failed(_) => abort("expected bounded, got a failure")
+  }
+}
+
+///|
+/// 回归：经 `return_call` 的自递归同样必须判无界，不能被当成普通指令跳过。
+test "R-07 return_call self-recursion is Unbounded(Recursion)" {
+  let m = @wasm.decode_module(two_func_module(b"\x12\x00", b"\x0b"))
+  let analysed = @plan.analyse_module(m, @cost.default_cost_model())
+  match analysed[0] {
+    @plan.BoundResult::Failed(@plan.BoundFail::Recursion) => ()
+    _ => abort("expected Unbounded(Recursion) for return_call self-recursion")
+  }
+}
+
+///|
 /// 回归：`call_ref`（通过函数引用调用）目标不可静态确定，bound 必须给无界，
 /// 不能误报 Bounded（路线图 I-03 / 安全前提）。
 test "bound: call_ref is Unbounded(IndirectCall)" {

@@ -6,6 +6,12 @@ import {
 }
 
 // Values
+pub const COST_V1_ID : String = "cost-v1"
+
+pub const COST_V1_RULE_SHA256 : String = "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055"
+
+pub const COST_V2_ID : String = "cost-v2"
+
 pub const DYN_BASE : Int32 = 10
 
 pub const GROW_BASE : Int32 = 200
@@ -14,17 +20,45 @@ pub const GROW_PER_PAGE : Int32 = 8192
 
 pub const IMPORT_CALL_COST : Int32 = 20
 
+pub const SUPPORT_PROFILE_VERSION : String = "core-mvp.1"
+
+pub const TABLE_FIXED_COST : Int32 = 100
+
+pub fn abi_sha256() -> String
+
 pub fn canonical_encoding(CostModel) -> Bytes
+
+pub fn cost_model_versions() -> Array[CostModelVersion]
+
+pub fn cost_v2_table_cost(Int32, Int64, Bool) -> Int64?
 
 pub fn default_cost_model() -> CostModel
 
 pub fn dynamic_cost(Int32, Int64) -> Int64
 
+pub fn dynamic_cost_sha256() -> String
+
+pub fn fixed_dynamic_cost(Int32) -> Int32
+
+pub fn policy_sha256() -> String
+
+pub fn receipt_cost_model(String) -> String?
+
 pub fn rule_id(CostModel) -> String
 
 pub fn rule_sha256(CostModel) -> String
 
+pub fn ruleset(CostModel) -> RuleSet
+
+pub fn support_profile() -> Array[FeatureRecord]
+
+pub fn support_profile_sha256() -> String
+
+pub fn support_status(String) -> String
+
 pub fn validate_cost_model(CostModel) -> Unit raise @wasm.LfError
+
+pub fn verifier_supports(String) -> Bool
 
 // Errors
 
@@ -35,9 +69,47 @@ pub struct CostModel {
   name : String
 }
 pub fn CostModel::cost_of(Self, Int32) -> Int32
+pub fn CostModel::segment_cost(Self, Int32) -> Int32
 pub fn CostModel::static_cost(Self, Int32) -> Int32?
 pub fn CostModel::with_cost(Self, Int32, Int32) -> Self
 pub fn CostModel::with_import_call_cost(Self, Int32) -> Self
+
+pub(all) enum CostModelStatus {
+  Frozen
+  Evaluating
+}
+
+pub(all) struct CostModelVersion {
+  id : String
+  status : CostModelStatus
+  table_fee : String
+}
+
+pub(all) struct FeatureRecord {
+  id : String
+  proposal : String
+  status : FeatureStatus
+}
+
+pub(all) enum FeatureStatus {
+  Verified
+  Partial
+  Unsupported
+}
+pub fn FeatureStatus::name(Self) -> String
+
+pub(all) struct RuleSet {
+  cost_model_id : String
+  profile_version : String
+  abi_version : String
+  rule_id : String
+  rule_sha256 : String
+  dynamic_cost_sha256 : String
+  policy_sha256 : String
+  support_profile_sha256 : String
+  abi_sha256 : String
+  ruleset_sha256 : String
+}
 
 // Type aliases
 

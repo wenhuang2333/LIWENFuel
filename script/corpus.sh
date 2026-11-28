@@ -20,13 +20,21 @@ if [ ! -x "$BIN" ]; then
 fi
 
 CORPUS_DIRS=".mooncakes/moonbitlang/wasm5/smith .mooncakes/moonbitlang/wasm5/test/simple"
+MIN_TOTAL="${LIWENFUEL_CORPUS_MIN:-20}"
 TMP="${TMPDIR:-/tmp}/liwenfuel_corpus.$$"
 mkdir -p "$TMP"
 trap 'rm -rf "$TMP"' EXIT
 
+# 缺语料目录是“没跑”，不是“全过”（G-04）：干净 checkout 必须先拉依赖。
+for d in $CORPUS_DIRS; do
+  if [ ! -d "$d" ]; then
+    echo "corpus: missing corpus directory $d (run \`moon install\`/build to fetch wasm5)" >&2
+    exit 1
+  fi
+done
+
 total=0; ok=0; rej=0; fail=0
 for d in $CORPUS_DIRS; do
-  [ -d "$d" ] || continue
   for f in "$d"/*.wasm; do
     [ -f "$f" ] || continue
     total=$((total + 1))
@@ -51,7 +59,15 @@ for d in $CORPUS_DIRS; do
   done
 done
 
-echo "corpus: $ok ok, $rej declared-unsupported, $fail regression (total $total)"
+echo "corpus: $ok ok, $rej declared-unsupported, $fail regression (total $total, floor $MIN_TOTAL)"
 if [ "$fail" -ne 0 ]; then
+  exit 1
+fi
+if [ "$total" -lt "$MIN_TOTAL" ]; then
+  echo "corpus: FAIL total $total is below the floor $MIN_TOTAL (empty or incomplete corpus)" >&2
+  exit 1
+fi
+if [ "$ok" -eq 0 ]; then
+  echo "corpus: FAIL no module was instrumented+verified" >&2
   exit 1
 fi

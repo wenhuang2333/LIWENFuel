@@ -86,7 +86,7 @@ pub(all) struct InstrumentResult {
   dyn_grow : Int
   dyn_bulk8 : Int
   dyn_bulk1 : Int
-  /// 使用固定权重的表操作数量（LIM-3 告警用）
+  /// 使用固定权重的表操作数量（`table.grow` / `table.fill`，LIM-3 告警用）
   flat_table_ops : Int
   /// 告警文本
   warnings : Array[String]
@@ -169,9 +169,11 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
     for (_, opcode) in fp.dynamic_sites {
       match opcode {
         0x40 => dyn_grow_n = dyn_grow_n + 1
-        0xFC0A | 0xFC0B | 0xFC08 => dyn_bulk8_n = dyn_bulk8_n + 1
-        0xFC0C => dyn_bulk1_n = dyn_bulk1_n + 1
-        _ => flat_table = flat_table + 1
+        0xFC0A | 0xFC0B => dyn_bulk8_n = dyn_bulk8_n + 1
+        0xFC08 | 0xFC0C | 0xFC0E => dyn_bulk1_n = dyn_bulk1_n + 1
+        // table.grow / table.fill：常数 100，并入分段预扣费，无辅助函数。
+        0xFC0F | 0xFC11 => flat_table = flat_table + 1
+        _ => ()
       }
     }
     let is_reject = match cfg.dynamic {
@@ -201,15 +203,30 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
     }
     // 5. 重写函数体
     let rewritten = rewrite_func(body, fp, idx, cfg)
+    let entry_check = match cfg.policy {
+      // bounded-lazy：函数入口检查必须独立于首段成本（R-02）。首段成本为 0
+      // 时规划器不登记分段，入口标记会被零成本前缀吞掉；这里补一条检查点。
+      Policy::BoundedLazy =>
+        body.instrs.length() > 0 &&
+        (fp.segments.length() == 0 || fp.segments[0].start_index > 0)
+      Policy::Strict => false
+    }
     new_codes.push({ locals: rewritten.locals, instrs: rewritten.instrs })
+    // 检查点也是计量点：证书的 `charge_points` 按擦除后片段数计，入口检查
+    // 片段同样计入（验证器从模块重算，数量必须一致）。
     total_charge = total_charge + fp.segments.length()
+    if entry_check {
+      total_charge = total_charge + 1
+    }
     if fp.max_segment_cost > max_seg {
       max_seg = fp.max_segment_cost
     }
     fi = fi + 1
   }
   if flat_table > 0 {
-    warnings.push("table.grow/fill 按固定权重计费，未随 n 增长（LIM-3）")
+    warnings.push(
+      "table.grow/fill 按固定权重 100 计费，未随 n 增长（LIM-3）；成本并入所在分段预扣费",
+    )
   }
   // FR-13：默认丢弃调试节并告警；保留时告警偏移已失效
   let mut dropped_debug = 0
@@ -235,22 +252,29 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
   let erased_sha = @cert.sha256_hex(encode_erased_view(m, out))
   let with_cert = match cfg.cert {
     true => {
+      let rs = @cost.ruleset(cm)
       let cert = @cert.Certificate::{
+        schema_version: @cert.CERT_SCHEMA_VERSION,
         spec: "LFS-1",
         spec_version: "LFS-1",
-        cost_model_id: "cost-v1",
-        support_profile: "core-mvp",
-        abi_version: "LFS-1.abi.1",
-        rule_id: @cost.rule_id(cm),
-        rule_sha256: @cost.rule_sha256(cm),
+        cost_model_id: rs.cost_model_id,
+        support_profile: rs.profile_version,
+        support_profile_sha256: rs.support_profile_sha256,
+        abi_version: rs.abi_version,
+        abi_sha256: rs.abi_sha256,
+        rule_id: rs.rule_id,
+        rule_sha256: rs.rule_sha256,
+        dynamic_cost_sha256: rs.dynamic_cost_sha256,
+        policy_sha256: rs.policy_sha256,
+        ruleset_sha256: rs.ruleset_sha256,
         enforcement: enforcement_name(cfg.policy),
         policy: policy_name(cfg.policy),
         emit: emit_name(cfg.emit),
         start_fuel: cfg.start_fuel,
-        max_segment_cost: Int64::from_int(max_seg),
-        max_overrun_fuel: Int64::from_int(max_overrun),
-        opcode_coverage: Int64::from_int(@wasm.op_table().length()),
-        charge_points: Int64::from_int(total_charge),
+        max_segment_cost: (max_seg).to_int64(),
+        max_overrun_fuel: (max_overrun).to_int64(),
+        opcode_coverage: (@wasm.op_table().length()).to_int64(),
+        charge_points: (total_charge).to_int64(),
         orig_sha256: orig_sha,
         erased_sha256: erased_sha,
         tool: "liwenfuel@0.1.0",
@@ -304,7 +328,11 @@ fn rewrite_func(
     Policy::BoundedLazy => true
     Policy::Strict => false
   }
+  let mut has_entry_segment = false
   for seg in fp.segments {
+    if seg.start_index == 0 {
+      has_entry_segment = true
+    }
     if seg.start_index < body.instrs.length() {
       let off = body.instrs[seg.start_index].offset
       if is_lazy {
@@ -319,7 +347,16 @@ fn rewrite_func(
       }
     }
   }
-  // 建立「指令下标 -> 动态辅助调用」映射
+  // 零成本结构前缀会吞掉入口分段（R-02）。bounded-lazy 的入口检查必须存在：
+  // 在函数第一条指令前补一条“只检查”的片段（金额 0），不带扣费——
+  // 零成本前缀本来就不欠费，缺的是“预算为负时在入口就停”的检查。
+  if is_lazy && !has_entry_segment && body.instrs.length() > 0 {
+    charge_at[0] = check_only_fragment(idx, body.instrs[0].offset)
+  }
+  // 建立「指令下标 -> 动态辅助调用」映射。
+  // `table.grow` / `table.fill` 虽然也在 `dynamic_sites` 里，但 `dyn_kind()` 对它们
+  // 返回 `None`：它们的成本是常数，已由 `segment_cost` 并入本段预扣费，
+  // 因此这里不插任何调用（插了会重复计费）。
   let dyn_at : Array[Array[@wasm.Instr]] = Array::make(body.instrs.length(), [])
   for (site, opcode) in fp.dynamic_sites {
     if site < body.instrs.length() {

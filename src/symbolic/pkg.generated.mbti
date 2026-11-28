@@ -1,0 +1,72 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/symbolic"
+
+// Values
+pub fn check_constraints(Array[ParamConstraint], Array[Int64]) -> Bool
+
+pub fn constraints_canonical(Array[ParamConstraint]) -> String
+
+pub fn constraints_sha256(Array[ParamConstraint]) -> String
+
+pub fn parse_expr(String) -> Expr raise ExprError
+
+pub fn unconditional_claim(Int64) -> BoundClaim
+
+pub fn validate_constraints(Array[ParamConstraint], Array[Int64]) -> Unit raise ConstraintError
+
+// Errors
+pub(all) suberror ConstraintError {
+  ConstraintMissingArg(Int32)
+  ConstraintViolated(Int32, Int64, Int64, Int64)
+  ConstraintEval(String)
+}
+
+pub(all) suberror ExprError {
+  ExprSyntax(String)
+  ExprBadDivisor
+  ExprMissingParam(Int32)
+  ExprOverflow
+  ExprNegative
+}
+
+// Types and methods
+pub(all) struct BoundClaim {
+  bound_type : String
+  expression : String
+  expression_hash : String
+  constraints : String
+  constraint_hash : String
+  verification_level : String
+}
+pub fn BoundClaim::to_json(Self, String) -> String
+
+pub(all) struct ConditionalBound {
+  expr : Expr
+  constraints : Array[ParamConstraint]
+}
+pub fn ConditionalBound::claim(Self) -> BoundClaim
+pub fn ConditionalBound::evaluate_for_call(Self, Array[Int64]) -> Int64 raise ConstraintError
+
+pub(all) enum Expr {
+  Const(Int64)
+  Param(Int32)
+  Add(Expr, Expr)
+  Sub(Expr, Expr)
+  MulConst(Expr, Int64)
+  CeilDiv(Expr, Int64)
+}
+pub fn Expr::eval(Self, Array[Int64]) -> Int64 raise ExprError
+pub fn Expr::is_safe(Self) -> Bool
+pub fn Expr::sha256(Self) -> String
+pub fn Expr::substitute(Self, Array[Self?]) -> Self?
+pub fn Expr::to_canonical(Self) -> String
+
+pub(all) struct ParamConstraint {
+  param_index : Int32
+  lo : Int64
+  hi : Int64
+}
+
+// Type aliases
+
+// Traits

@@ -1,7 +1,14 @@
 ///|
-/// `run` 与 `conform` 子命令。
+/// `run` 子命令：在真实引擎上执行插桩模块（第二轮基线 §8.1、Phase 3）。
 ///
-/// `run` 通过 `LIWENFUEL_WASM5` 指定的 wasm5 CLI 子进程执行插桩模块。
+/// 两个运行时的能力不同，命令必须**按能力说话**而不是假装一致：
+///
+/// - `--engine v8`：同一实例上 `__lf_fuel_set` → 调用 → 读 `__lf_status` /
+///   `__lf_fuel_get`。因此 `--fuel` 可用，trap 可分类，账本可比较。
+/// - `--engine wasm5`（默认）：进程级，每次调用新实例。没有“先设预算再调用”
+///   的入口，因此 `--fuel` 显式拒绝（退出 4），trap 一律 `unclassified_trap`。
+///
+/// 静默忽略 `--fuel` 会让调用方以为限流生效——这正是要避免的（D03）。
 async fn cmd_run(argv : Array[String]) -> Int {
   let opts = parse_opts(argv, 2) catch {
     e => {
@@ -12,7 +19,7 @@ async fn cmd_run(argv : Array[String]) -> Int {
   let path = match opts.positional.get(0) {
     Some(p) => p
     None => {
-      eprintln("usage: liwenfuel run <m.wasm> --fuel N --invoke NAME [--arg V]...")
+      eprintln("usage: liwenfuel run <m.wasm> --invoke NAME [--engine v8|wasm5] [--fuel N] [--arg V]... [--under-bound FILE]")
       return 1
     }
   }
@@ -23,19 +30,12 @@ async fn cmd_run(argv : Array[String]) -> Int {
       return 1
     }
   }
-  // `--fuel`（运行时预算）在当前子进程适配器下无法生效：wasm5 CLI 每次进程
-  // 只在一台新实例上调用一个导出函数，没有“先 __lf_fuel_set 再调用”的入口。
-  // 静默忽略会让调用方误以为限流生效（D03），因此显式拒绝、退出 4。
-  // 需要固定预算时，用 `instrument --start-fuel N` 在插桩期设定 G_FUEL 初值。
-  match opts.fuel {
-    Some(_) => {
-      eprintln(
-        "--fuel is not supported by the wasm5 subprocess adapter: it cannot set a runtime budget before invoking. Use `instrument --start-fuel N` to set the initial budget instead.",
-      )
-      return 4
-    }
-    None => ()
-  }
+  let engine = opts.engine.unwrap_or("wasm5")
+  // 先确认输入可读可解码，避免把“文件不存在”伪装成引擎错误。
+  //
+  // 读到的这一份字节就是后面**验证与执行共用的同一份**：V8 路径把它写进
+  // 一个只有本进程知道名字的临时文件，并把它的 SHA-256 交给执行器复核，
+  // 不再把用户给的路径交给子进程重开（R-04：验证 A、执行 B）。
   let input = match read_input(path) {
     Some(b) => b
     None => return 2
@@ -46,28 +46,357 @@ async fn cmd_run(argv : Array[String]) -> Int {
       return exit_code_of(e)
     }
   }
-  let _ = m
+  // `--fuel` 的 fail-closed 契约（R-09）：负预算与“没有 ABI 的模块”都在
+  // 执行前拒绝。静默退回模块自带初值等于把“给了预算”变成“没给预算”。
+  match opts.fuel {
+    Some(v) =>
+      if v < 0L {
+        eprintln("--fuel must be non-negative")
+        return 1
+      }
+    None => ()
+  }
+  // `--under-bound` 自己会在下面完整验证，并以“输入被拒绝”退出 2；
+  // 这里跳过，避免同一个失败被前面的预算门抢先报成 4。
+  if engine == "v8" && opts.fuel is Some(_) && opts.under_bound is None {
+    // 只检查导出名不够：未插桩模块可以伪造 `__lf_fuel_set` / `__lf_fuel_get`
+    // 导出，让“设置预算”变成一个空函数。预算可执行的前提是模块通过完整的
+    // 结构验证（ABI 模板、覆盖记账、动态调用）；否则退回 4，不进入引擎。
+    let report = @facade.verify(input)
+    if !report.ok {
+      eprintln(
+        "--fuel needs a metered module: this module does not pass verification, " +
+        "so a runtime budget cannot be enforced",
+      )
+      for v in report.violations {
+        eprintln("  " + v.code + " " + v.message)
+      }
+      return 4
+    }
+  }
+  // `--under-bound`：调用前把条件上界变成可执行拒绝。
+  // 预算必须由同实例适配器在执行前写入，所以该选项只接受 --engine v8。
+  let under = match opts.under_bound {
+    Some(_) => {
+      if engine != "v8" {
+        eprintln("--under-bound needs --engine v8: the budget must be enforced on one instance")
+        return 4
+      }
+      // R-03：claim 与证书只约束“声明”，不约束“将被执行的字节”。
+      // 在执行前对同一份输入跑完整验证（V1/V2/V4；无原模块时不做 V3），
+      // 任何违规都返回非零，未校验代码不会进入引擎。
+      let report = @facade.verify(input)
+      if !report.ok {
+        eprintln("refused: the module does not pass verification, so --under-bound cannot bind a claim to it")
+        for v in report.violations {
+          eprintln("  " + v.code + " " + v.message)
+        }
+        return 2
+      }
+      let (code, chk) = precheck_under_bound(m, invoke, opts)
+      if code != 0 {
+        return code
+      }
+      chk
+    }
+    None => None
+  }
+  match engine {
+    "v8" => run_v8(input, invoke, opts, under)
+    "wasm5" => run_wasm5(path, invoke, opts)
+    _ => {
+      eprintln("unknown --engine '" + engine + "'; supported: v8, wasm5")
+      1
+    }
+  }
+}
+
+///|
+/// V8 路径：同实例 set → call → get。
+async fn run_v8(input : Bytes, invoke : String, opts : Opts, under : UnderCheck?) -> Int {
+  // 预算通过环境变量传给子进程（v8_exec.mjs 的 LF_BUDGET）。
+  let budget = match opts.fuel {
+    Some(v) => v
+    None => -1L
+  }
+  let (code, out) = run_v8_exec(input, invoke, opts.args, budget)
+  if code != 0 {
+    eprintln("node exited " + code.to_string())
+    return 4
+  }
+  let text = out
+  let ok = json_get_bool(text, "ok").unwrap_or(false)
+  if !ok {
+    eprintln(json_get_string(text, "error").unwrap_or("v8 error"))
+    return 4
+  }
+  let trapped = json_get_bool(text, "trapped").unwrap_or(false)
+  let result = extract_scalar(text, "result")
+  let status = extract_scalar(text, "status")
+  let fuel = extract_scalar(text, "fuel")
+  let fuel_before = extract_scalar(text, "fuelBefore")
+  let budget_set = json_get_bool(text, "budgetSet").unwrap_or(false)
+  let class = extract_scalar(text, "class")
+  // R-09：调用方给了 --fuel，执行器就必须确认预算确实写入。
+  // 没有 `budget_set` 的“completed”是用模块初值跑出来的，不是本次预算。
+  if opts.fuel is Some(_) && !budget_set {
+    eprintln(
+      "refused: --fuel was given but the executor did not set the budget " +
+      "(module lacks a working __lf_fuel_set?)",
+    )
+    return 4
+  }
+  // 用量：预算前值 - 后值（仅在两者都可得且预算确已设置时）。
+  let used = used_fuel(fuel_before, fuel)
+  // 条件上界的运行时复核：正常完成的调用，实际用量不得超过 claim 的上界。
+  // trap 路径不做此比较（检查点可能已扣费），由分类与退出码负责。
+  let within_bound = match under {
+    Some(u) =>
+      if class == "completed" {
+        match parse_i64_text(used) {
+          Some(n) => n <= u.bound
+          None => false
+        }
+      } else {
+        true
+      }
+    None => true
+  }
+  if opts.json {
+    let w = StringBuilder()
+    w.write_string("{\n")
+    w.write_string("  \"engine\": \"v8\",\n")
+    w.write_string("  \"engine_version\": " + json_q(extract_scalar(text, "engineVersion")) + ",\n")
+    w.write_string("  \"adapter_capability\": \"same_instance\",\n")
+    w.write_string("  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n")
+    w.write_string("  \"budget_set\": " + budget_set.to_string() + ",\n")
+    w.write_string("  \"fuel_before\": " + json_num_or_null(fuel_before) + ",\n")
+    w.write_string("  \"fuel_after\": " + json_num_or_null(fuel) + ",\n")
+    w.write_string("  \"fuel_used\": " + json_num_or_null(used) + ",\n")
+    w.write_string("  \"status\": " + json_num_or_null(status) + ",\n")
+    w.write_string("  \"class\": " + json_q(class) + ",\n")
+    w.write_string("  \"trapped\": " + trapped.to_string() + ",\n")
+    w.write_string("  \"result\": " + json_q(result))
+    match under {
+      Some(u) => {
+        w.write_string(",\n  \"conditional_bound\": { ")
+        w.write_string("\"expression\": " + json_q(u.expression))
+        w.write_string(", \"value\": " + u.bound.to_string())
+        w.write_string(", \"budget\": " + u.budget.to_string())
+        w.write_string(", \"precondition_enforced\": true")
+        w.write_string(", \"measured\": " + json_num_or_null(used))
+        w.write_string(", \"within_bound\": " + within_bound.to_string())
+        w.write_string(" }")
+      }
+      None => ()
+    }
+    w.write_string("\n}\n")
+    println(w.to_string())
+  } else {
+    println("engine: v8 (same-instance adapter)")
+    if budget_set {
+      let shown = match opts.fuel {
+        Some(v) => v.to_string()
+        None => "?"
+      }
+      println("  budget: " + shown)
+    } else {
+      println("  budget: instrument-time start_fuel (no --fuel given)")
+    }
+    match under {
+      Some(u) => {
+        println("  conditional bound: " + u.expression + " = " + u.bound.to_string())
+        println("  precondition: satisfied by the actual arguments")
+        println("  within bound: " + within_bound.to_string() + " (measured " + used + ")")
+      }
+      None => ()
+    }
+    println("  fuel: " + fuel_before + " -> " + fuel + "  used=" + used)
+    println("  class: " + class + "  status: " + status)
+    println("  result: " + result)
+  }
+  if !within_bound {
+    let claim = match under {
+      Some(u) => u.bound.to_string()
+      None => "?"
+    }
+    eprintln("bound violated: measured " + used + " > claimed " + claim)
+    return 3
+  }
+  match class_value(class) {
+    "completed" => 0
+    "fuel_exhausted" => 20
+    "guest_trap" => 21
+    _ => 22
+  }
+}
+
+///|
+/// wasm5 路径：进程级。
+async fn run_wasm5(path : String, invoke : String, opts : Opts) -> Int {
+  // 进程级适配器无法在调用前设预算：显式拒绝，而不是静默忽略（D03）。
+  match opts.fuel {
+    Some(_) => {
+      eprintln(
+        "--fuel is not supported by the wasm5 subprocess adapter (process-per-call: " +
+        "no way to set a budget before the call on the same instance).",
+      )
+      eprintln("Use `--engine v8` for a runtime budget, or `instrument --start-fuel N` " +
+        "for an instrument-time budget.")
+      return 4
+    }
+    None => ()
+  }
   match @env.get_env_var("LIWENFUEL_WASM5") {
     Some(exe) => {
       let eng = @engine.ProcessEngine::new(exe)
       let obs = eng.invoke_classified(path, invoke, opts.args)
-      println("stdout: " + obs.stdout)
-      println("class: " + obs.class.name())
-      // 退出码：正常 0；耗尽沿用 21（历史约定），并靠 class 区分原因。
+      if opts.json {
+        let w = StringBuilder()
+        w.write_string("{\n")
+        w.write_string("  \"engine\": \"wasm5\",\n")
+        w.write_string("  \"adapter_capability\": \"process_per_call\",\n")
+        w.write_string("  \"instance_lifecycle\": \"new_instance_per_call\",\n")
+        w.write_string("  \"budget_set\": false,\n")
+        w.write_string("  \"fuel_after\": null,\n")
+        w.write_string("  \"class\": " + json_q(obs.class.name()) + ",\n")
+        w.write_string("  \"stdout\": " + json_q(obs.stdout) + "\n")
+        w.write_string("}\n")
+        println(w.to_string())
+      } else {
+        println("engine: wasm5 (process-per-call adapter)")
+        println("  stdout: " + obs.stdout)
+        println("  class: " + obs.class.name())
+        if obs.class.name() == "unclassified_trap" {
+          println("  note: this adapter cannot read the trapped instance's status; " +
+            "use --engine v8 to classify.")
+        }
+      }
       match obs.class {
         @engine.CallClass::Completed => 0
-        @engine.CallClass::FuelExhausted => 21
+        @engine.CallClass::FuelExhausted => 20
         @engine.CallClass::GuestTrap => 21
-        @engine.CallClass::UnclassifiedTrap =>
-          // 无法分类不猜测为耗尽，用独立退出码。
-          22
+        @engine.CallClass::UnclassifiedTrap => 22
       }
     }
     None => {
-      eprintln(
-        "engine not configured: set LIWENFUEL_WASM5 to a wasm5 executable path",
-      )
+      eprintln("engine not configured: set LIWENFUEL_WASM5 to a wasm5 executable path, or use --engine v8")
       4
     }
   }
+}
+
+///|
+/// 调用 v8_exec.mjs，可选通过 LF_BUDGET 传预算。返回 (退出码, 标准输出文本)。
+///
+/// 执行的模块来自 `input`（调用方已读取、必要时已校验的那一份字节），
+/// 先落到本次调用**独占**的暂存目录，再把 SHA-256 交给执行器复核。
+/// 子进程从不重开用户给的路径，因此“验证 A、执行 B”的替换窗口不成立。
+///
+/// 独占性靠 `create_dir` 的原子失败来保证：并发进程即使在同一毫秒拿到
+/// 同一个候选名，也只有一个能建成目录，其余改用下一个 attempt。早先直接
+/// 用共享路径 + `rename` 覆盖，后一个进程会覆盖/删除前一个进程的暂存文件，
+/// 导致执行器读到 ENOENT（96 路并发中 5 次退出 4）。
+async fn run_v8_exec(
+  input : Bytes,
+  invoke : String,
+  args : Array[String],
+  budget : Int64,
+) -> (Int, String) {
+  let dir = @env.get_env_var("TMPDIR").unwrap_or("/tmp")
+  let digest = @cert.sha256_hex(input)
+  let mut stage_dir = ""
+  let mut attempt = 0
+  while attempt < 64 && stage_dir == "" {
+    let cand = dir + "/liwenfuel-run-" + @env.now().to_string() + "-" + attempt.to_string()
+    let made = try {
+      @fs.create_dir(cand)
+      true
+    } catch {
+      _ => false
+    } noraise {
+      ok => ok
+    }
+    if made {
+      stage_dir = cand
+    } else {
+      attempt = attempt + 1
+    }
+  }
+  if stage_dir == "" {
+    eprintln("cannot stage the module for the executor: no unique temporary directory")
+    return (4, "")
+  }
+  let staged = stage_dir + "/module.wasm"
+  if !write_output_atomic(staged, input) {
+    remove_staged(staged, stage_dir)
+    eprintln("cannot write the staged module for the executor")
+    return (4, "")
+  }
+  // 用 `env` 包一层，避免在 MoonBit 里直接操作子进程环境。
+  let argv : Array[String] = []
+  if budget >= 0L {
+    argv.push("LF_SET_BUDGET=1")
+    argv.push("LF_BUDGET=" + budget.to_string())
+  }
+  argv.push("LF_EXPECT_SHA256=" + digest)
+  argv.push("node")
+  argv.push("script/v8_exec.mjs")
+  argv.push(staged)
+  argv.push(invoke)
+  for a in args {
+    argv.push(a)
+  }
+  let res = @process.collect_stdout("env", argv) catch {
+    _ => {
+      remove_staged(staged, stage_dir)
+      return (127, "")
+    }
+  }
+  remove_staged(staged, stage_dir)
+  let (code, out) = res
+  (code, out.text())
+}
+
+///|
+/// 删除本次调用的暂存文件与独占目录。
+fn remove_staged(staged : String, stage_dir : String) -> Unit {
+  let _ = try {
+    @fs.remove_file(staged)
+  } catch {
+    _ => ()
+  }
+  let _ = try {
+    @fs.remove_dir(stage_dir)
+  } catch {
+    _ => ()
+  }
+}
+
+///|
+/// 计算已用燃料；任一值缺失时返回空。
+fn used_fuel(before : String, after : String) -> String {
+  if before == "null" || after == "null" || before == "" || after == "" {
+    return "null"
+  }
+  match (parse_i64_text(before), parse_i64_text(after)) {
+    (Some(b), Some(a)) => (b - a).to_string()
+    _ => "null"
+  }
+}
+
+///|
+/// JSON 数字或 null。
+fn json_num_or_null(v : String) -> String {
+  if v == "null" || v == "" {
+    "null"
+  } else {
+    v
+  }
+}
+
+///|
+/// 分类名（把 JSON 里取出的字符串原样返回，供 match 使用）。
+fn class_value(s : String) -> String {
+  s
 }

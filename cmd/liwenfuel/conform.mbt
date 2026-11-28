@@ -83,7 +83,7 @@ async fn cmd_conform(argv : Array[String]) -> Int {
               Some(f) => f
               None => -1L
             }
-            if got != Int64::from_int(w) {
+            if got != (w).to_int64() {
               ok = false
             }
           }

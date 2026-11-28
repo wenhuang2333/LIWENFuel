@@ -7,9 +7,10 @@ import {
   "zhanshishan/liwenfuel/src/cert",
   "zhanshishan/liwenfuel/src/liwenfuel" @facade,
   "zhanshishan/liwenfuel/src/engine",
+  "zhanshishan/liwenfuel/src/lab",
+  "zhanshishan/liwenfuel/src/symbolic",
   "moonbitlang/x/fs",
   "moonbitlang/x/sys",
-  "moonbitlang/async",
   "moonbitlang/async/process" @process,
   "moonbitlang/async/fs" @asyncfs,
   "moonbitlang/async/stdio" @asyncstdio,
@@ -25,9 +26,11 @@ options(
     "commands.mbt": [ "native" ],
     "config.mbt": [ "native" ],
     "run.mbt": [ "native" ],
+    "under_bound.mbt": [ "native" ],
     "conform.mbt": [ "native" ],
     "io.mbt": [ "native" ],
     "conformance.mbt": [ "native" ],
+    "levels.mbt": [ "native" ],
   },
 )
 

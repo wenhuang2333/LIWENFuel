@@ -1,0 +1,118 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/lab"
+
+// Values
+pub fn compare_ledger(Array[LabObservation]) -> Comparison
+
+pub fn compare_result(Array[LabObservation]) -> Comparison
+
+pub fn compare_trap(Array[LabObservation]) -> Comparison
+
+pub fn exit_code_of(LabReport) -> Int32
+
+pub fn make_row(String, Array[LabObservation]) -> LabRow
+
+pub fn normalize_levels(Array[LevelResult]) -> Array[LevelResult]
+
+pub fn summarize(Array[LabRow], Array[String]) -> LabReport
+
+pub fn verdict_of(Int32, Int32) -> Verdict
+
+// Errors
+
+// Types and methods
+pub(all) enum Comparison {
+  Comparable
+  Mismatch
+  NotComparable
+  ExecutionError
+}
+pub fn Comparison::is_error(Self) -> Bool
+pub fn Comparison::is_measured(Self) -> Bool
+pub fn Comparison::is_pass(Self) -> Bool
+pub fn Comparison::name(Self) -> String
+
+pub(all) struct LabObservation {
+  engine : String
+  engine_version : String
+  capability : String
+  ok : Bool
+  result : String
+  trapped : Bool
+  fuel : Int64?
+  fuel_phase : ObservationPhase
+  status : Int32?
+  status_phase : ObservationPhase
+  class : String
+  error : String
+}
+pub fn LabObservation::is_same_instance(Self) -> Bool
+
+pub(all) struct LabReport {
+  rows : Array[LabRow]
+  engines : Array[String]
+  total : Int32
+  result_pass : Int32
+  result_measured : Int32
+  trap_pass : Int32
+  trap_measured : Int32
+  ledger_pass : Int32
+  ledger_measured : Int32
+  execution_errors : Int32
+}
+
+pub(all) struct LabRow {
+  vector : String
+  obs : Array[LabObservation]
+  result_cmp : Comparison
+  trap_cmp : Comparison
+  ledger_cmp : Comparison
+}
+
+pub(all) enum Level {
+  C0
+  C1
+  C2
+  C3
+  C4
+}
+pub fn Level::name(Self) -> String
+pub fn Level::title(Self) -> String
+
+pub(all) struct LevelResult {
+  level : Level
+  verdict : Verdict
+  passed : Int32
+  measured : Int32
+  detail : String
+}
+
+pub(all) struct LeveledReport {
+  engines : Array[String]
+  levels : Array[LevelResult]
+}
+pub fn LeveledReport::all_pass(Self) -> Bool
+pub fn LeveledReport::render(Self) -> String
+pub fn LeveledReport::render_json(Self) -> String
+
+pub(all) enum ObservationPhase {
+  PreCall
+  PostCallSameInstance
+  FreshInstance
+}
+pub fn ObservationPhase::name(Self) -> String
+
+pub(all) enum Verdict {
+  Pass
+  Fail
+  Skip
+  NotApplicable
+  NotComparable
+}
+pub fn Verdict::is_measured(Self) -> Bool
+pub fn Verdict::is_pass(Self) -> Bool
+pub fn Verdict::name(Self) -> String
+
+// Type aliases
+
+// Traits

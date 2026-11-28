@@ -159,7 +159,7 @@ pub fn read_sleb64(r : Reader) -> Int64 raise LfError {
       if payload == 0x7F {
         acc = acc | (0x8000000000000000UL)
       } else {
-        acc = acc | (UInt64::extend_uint(payload.reinterpret_as_uint()) << 63)
+        acc = acc | (payload.reinterpret_as_uint().to_uint64() << 63)
       }
     } else {
       acc = acc | ((b.to_uint64() & 0x7FUL) << shift)

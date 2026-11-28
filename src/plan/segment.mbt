@@ -55,6 +55,9 @@ pub struct FuncPlan {
   /// 是否含有“无法静态限定成本”的动态指令。
   /// 只要出现，bounded-lazy 就无法给出可证明的超额上界，必须拒绝或退化为 strict。
   dynamic_unbounded : Bool
+  /// 按真实控制流路径算出的 bounded-lazy 超额上界；
+  /// 无法证明（含非检查点回路或结构无法解析）为 -1。
+  overrun : Int
 }
 
 ///|
@@ -70,9 +73,12 @@ pub fn Segment::is_check_point(self : Segment) -> Bool {
 
 ///|
 /// 动态指令中成本无法静态限定的那些（依赖运行期数据）。
+///
+/// `table.grow` / `table.fill` 不在此列：cost-v1 给它们是常数 100，
+/// 常数成本并入分段预扣费，因此静态可限定，bounded-lazy 也能证明其超额上界。
 fn is_unbounded_dynamic(opcode : Int) -> Bool {
   match opcode {
-    0x40 | 0xFC08 | 0xFC0A | 0xFC0B | 0xFC0C | 0xFC0E | 0xFC0F | 0xFC11 => true
+    0x40 | 0xFC08 | 0xFC0A | 0xFC0B | 0xFC0C | 0xFC0E => true
     _ => false
   }
 }
@@ -81,27 +87,18 @@ fn is_unbounded_dynamic(opcode : Int) -> Bool {
 /// 一个函数的 bounded-lazy 超额上界（LFS-1 §4.4.2）。
 ///
 /// 检查点把函数体切成若干块；燃料恰在块内耗尽时，块内剩余指令仍会执行，
-/// 因此块内累计成本就是该函数的最大可能超额。取所有块的最大值即
-/// `max_overrun_fuel`：任一检查点处剩余燃料 ≥ 0，其后未检查的累计成本不超过它。
+/// 因此块内累计成本就是该函数的最大可能超额。取**所有真实可执行路径**上
+/// 各块的最大值即 `max_overrun_fuel`：任一检查点处剩余燃料 ≥ 0，其后未检查的
+/// 累计成本不超过它。路径级计算在 `overrun_path.mbt`；线性表在遇到被跳过的
+/// 检查点时会错误重置，因此不能直接用。
 ///
-/// 含无法静态限定的动态指令时返回 -1（调用方必须拒绝或退化为 strict）。
+/// 含无法静态限定的动态指令、或存在非检查点回路而无法证明时返回 -1
+/// （调用方必须拒绝或退化为 strict）。
 pub fn FuncPlan::max_overrun_fuel(self : FuncPlan) -> Int {
   if self.dynamic_unbounded {
     return -1
   }
-  let mut run = 0
-  let mut best = 0
-  for seg in self.segments {
-    if seg.is_check_point() {
-      run = seg.cost
-    } else {
-      run = run + seg.cost
-    }
-    if run > best {
-      best = run
-    }
-  }
-  best
+  self.overrun
 }
 
 ///|
@@ -114,6 +111,7 @@ pub fn Planner::plan_func(self : Planner, func_index : Int, body : @wasm.FuncBod
       max_segment_cost: 0,
       dynamic_sites: [],
       dynamic_unbounded: false,
+      overrun: -1,
     }
   }
   let ctx = PlanCtx::{
@@ -134,12 +132,20 @@ pub fn Planner::plan_func(self : Planner, func_index : Int, body : @wasm.FuncBod
       dyn_unbounded = true
     }
   }
+  // 路径级超额上界必须用完整的平铺指令流解析分支目标；
+  // 无动态指令时才有必要算（否则调用方会直接拒绝）。
+  let overrun = if dyn_unbounded {
+    -1
+  } else {
+    max_overrun_paths(body.instrs, ctx.segments)
+  }
   {
     func_index,
     segments: ctx.segments,
     max_segment_cost: ctx.max_segment_cost,
     dynamic_sites: dyn_sites,
     dynamic_unbounded: dyn_unbounded,
+    overrun,
   }
 }
 
@@ -307,6 +313,10 @@ fn SegState::close(self : SegState, ctx : PlanCtx) -> Unit {
 
 ///|
 /// 指令的静态成本。`call` 指向导入函数时用固定权重（LFS-1 §4.5）。
+///
+/// 动态指令中成本为常数的那些（`table.grow` / `table.fill`，固定 100）
+/// 由 `segment_cost` 并入分段成本：它们的值不依赖操作数，可以和静态成本一样
+/// 在段首预扣。其余动态指令的静态部分为 0，真实成本由辅助函数在执行前计算。
 fn instr_cost(ctx : PlanCtx, instr : @wasm.Instr) -> Int {
   if instr.opcode == 0x10 {
     match instr.imm {
@@ -320,7 +330,7 @@ fn instr_cost(ctx : PlanCtx, instr : @wasm.Instr) -> Int {
       _ => ctx.cost.cost_of(0x10)
     }
   } else {
-    ctx.cost.cost_of(instr.opcode)
+    ctx.cost.segment_cost(instr.opcode)
   }
 }
 
@@ -343,7 +353,11 @@ fn is_unconditional(instr : @wasm.Instr) -> Bool {
 }
 
 ///|
-/// 指令是否是动态成本指令。
+/// 指令是否是动态成本指令（LFS-1 §4.6 K6）。
+///
+/// 这里包含 `table.grow` / `table.fill`：它们的成本虽然是常数，仍属 K6，
+/// 因此 `--dynamic reject` 要拒绝它们、`flat_table_ops` 要统计它们。
+/// 它们是否“有界”由 `is_unbounded_dynamic` 单独判断（常数即有界）。
 fn is_dynamic_instr(instr : @wasm.Instr) -> Bool {
   match instr.opcode {
     0x40 | 0xFC08 | 0xFC0A | 0xFC0B | 0xFC0C | 0xFC0E | 0xFC0F | 0xFC11 => true

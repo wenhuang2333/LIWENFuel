@@ -24,25 +24,67 @@ pub async fn read_input_or_stdin(path : String) -> Bytes? {
 }
 
 ///|
-/// 原子写字节：临时文件 + rename。`path == "-"` 时写标准输出。
+/// 原子写字节：同目录唯一临时文件 + rename。`path == "-"` 时写标准输出。
+///
+/// 临时文件不能是固定名字 `path.lwtmp`：两个进程同时写同一个目标时会
+/// 互相覆盖、互相删除，最后 rename 的内容可能既不属于 A 也不属于 B。
+/// 这里改用 `path.lwtmp.<时间戳>.<序号>`，并用 **CreateNew** 独占创建；
+/// 命名冲突时换下一个序号重试。失败路径只删除自己创建的那个文件。
+///
+/// 并发写同一最终目标的语义：**最后成功完成 rename 的进程获胜**；
+/// 本工具不在目标文件上加锁（锁会跨进程生命周期，CI 里难以安全回收）。
 pub async fn write_output_atomic(path : String, content : Bytes) -> Bool {
   if path == "-" {
     @asyncstdio.stdout.write(content)
     return true
   }
-  let tmp = path + ".lwtmp"
-  // 先写临时文件；失败则清理并返回 false，目标文件保持原状。
-  let ok = try {
-    @fs.write_bytes_to_file(tmp, content)
+  let mut attempt = 0
+  let mut tmp = ""
+  let mut fh : @asyncfs.File? = None
+  // 64 次尝试足够覆盖同一时间戳下的高并发；冲突时序号递增。
+  while attempt < 64 && fh is None {
+    let cand = path + ".lwtmp." + @env.now().to_string() + "." + attempt.to_string()
+    let f = try @asyncfs.create(
+      cand,
+      allow_existing=false,
+      sync=@asyncfs.SyncMode::Full,
+    ) catch {
+      _ => None
+    } noraise {
+      file => Some(file)
+    }
+    match f {
+      Some(file) => {
+        tmp = cand
+        fh = Some(file)
+      }
+      None => attempt = attempt + 1
+    }
+  }
+  let file = match fh {
+    Some(file) => file
+    None => {
+      eprintln("cannot create a unique temporary file for " + path)
+      return false
+    }
+  }
+  let wrote = try {
+    file.write(content)
     true
   } catch {
     _ => false
   }
-  if !ok {
+  file.close()
+  if !wrote {
+    let _ = try {
+      @asyncfs.remove(tmp)
+    } catch {
+      _ => ()
+    }
     eprintln("cannot write " + path)
     return false
   }
-  // rename 原子替换目标。
+  // rename 原子替换目标；失败只清理本次创建的临时文件。
   let moved = try {
     @asyncfs.rename(tmp, path, replace=true)
     true
@@ -51,7 +93,7 @@ pub async fn write_output_atomic(path : String, content : Bytes) -> Bool {
   }
   if !moved {
     let _ = try {
-      @fs.remove_file(tmp)
+      @asyncfs.remove(tmp)
     } catch {
       _ => ()
     }

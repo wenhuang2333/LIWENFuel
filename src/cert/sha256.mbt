@@ -60,7 +60,7 @@ fn shr(x : Int, n : Int) -> Int {
 ///|
 /// 更新摘要，吸收 `data`。
 pub fn Sha256::update(self : Sha256, data : Bytes) -> Unit {
-  self.total_len = self.total_len + Int64::from_int(data.length())
+  self.total_len = self.total_len + data.length().to_int64()
   let mut i = 0
   while i < data.length() {
     self.buffer[self.buffered] = data[i]

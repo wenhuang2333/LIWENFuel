@@ -160,29 +160,33 @@ pub fn OpInfo::is_dynamic(self : OpInfo) -> Bool {
 
 ///|
 /// 动态指令对应的辅助函数种类。
+///
+/// `table.grow` / `table.fill` 不在此列：cost-v1 给它们的是**常数** 100
+/// （`n` 标记为 ignored），常数成本并入所在分段的预扣费即可，不需要在运行期
+/// 读操作数。LFS-1 §4.6 的插入规则同样只列了需要辅助函数的那些指令。
 pub(all) enum DynKind {
   /// memory.grow
   Grow
   /// memory.copy / memory.fill（按字节）
   Bulk8
-  /// memory.init / table.init（按元素）
+  /// memory.init / table.init / table.copy（按元素）
   Bulk1
-  /// table.copy / table.grow / table.fill：固定权重，无辅助函数
-  FixedTable
 }
 
 ///|
 /// 动态指令的辅助函数种类。
+///
+/// 这个映射是**计费口径的一部分**：每个动态操作码必须落到 cost-v1 声明的那条
+/// 公式上。`table.copy` 的公式是 `10 + n`（按元素线性），因此归入 `Bulk1`；
+/// 曾经把它和固定权重的表操作归在一起，结果是它一分钱都没扣。
 pub fn OpInfo::dyn_kind(self : OpInfo) -> DynKind? {
   match self.opcode {
-    0x40 => Some(DynKind::Grow)
-    0xFC0A => Some(DynKind::Bulk8) // memory.copy
-    0xFC0B => Some(DynKind::Bulk8) // memory.fill
-    0xFC08 => Some(DynKind::Bulk1) // memory.init
-    0xFC0C => Some(DynKind::Bulk1) // table.init
-    0xFC0E => Some(DynKind::FixedTable) // table.copy
-    0xFC0F => Some(DynKind::FixedTable) // table.grow
-    0xFC11 => Some(DynKind::FixedTable) // table.fill
-    _ => None
+    0x40 => Some(DynKind::Grow) // memory.grow：200 + 8192×Δ
+    0xFC0A => Some(DynKind::Bulk8) // memory.copy：10 + ⌈n/8⌉
+    0xFC0B => Some(DynKind::Bulk8) // memory.fill：10 + ⌈n/8⌉
+    0xFC08 => Some(DynKind::Bulk1) // memory.init：10 + n
+    0xFC0C => Some(DynKind::Bulk1) // table.init：10 + n
+    0xFC0E => Some(DynKind::Bulk1) // table.copy：10 + n
+    _ => None // table.grow / table.fill：固定 100，并入分段成本
   }
 }

@@ -2,6 +2,19 @@
 package "zhanshishan/liwenfuel/src/engine"
 
 // Values
+pub fn classify(Bool, Int32?) -> CallClass
+
+pub fn classify_for(AdapterCapability, Bool, Int32?) -> CallClass
+
+pub fn needs_same_instance_ledger() -> AdapterCapabilities
+
+pub fn needs_trap_classification() -> AdapterCapabilities
+
+pub fn parse_decimal_i64(String) -> Int64?
+
+pub fn v8_capabilities() -> AdapterCapabilities
+
+pub fn wasm5_capabilities() -> AdapterCapabilities
 
 // Errors
 pub(all) suberror EngineError {
@@ -12,10 +25,72 @@ pub(all) suberror EngineError {
 pub fn EngineError::describe(Self) -> String
 
 // Types and methods
+pub(all) struct AdapterCall {
+  class : CallClass
+  result : Int32?
+  status : Int32?
+  fuel : Int64?
+}
+
+pub(all) struct AdapterCapabilities {
+  same_instance_execution : Bool
+  pre_execution_budget : Bool
+  post_execution_ledger : Bool
+  trap_classification : Bool
+  memory_limit : Bool
+  wall_clock_limit : Bool
+}
+pub fn AdapterCapabilities::meets(Self, Self) -> Bool
+
+pub(all) enum AdapterCapability {
+  SameInstance
+  ProcessPerCall
+  NoBudget
+}
+pub fn AdapterCapability::can_classify_traps(Self) -> Bool
+
+pub(all) struct AdapterInfo {
+  name : String
+  capability : AdapterCapability
+  version : String
+}
+
+pub(all) struct BudgetOutcome {
+  class : CallClass
+  exit_code : Int32
+  stdout : String
+  status : Int32?
+}
+
+pub(all) enum CallClass {
+  Completed
+  FuelExhausted
+  GuestTrap
+  UnclassifiedTrap
+}
+pub fn CallClass::must_discard(Self) -> Bool
+pub fn CallClass::name(Self) -> String
+
 pub(all) enum CallOutcome {
   Returned(Array[Value])
   Trapped(String)
 }
+
+pub(all) struct InvokeResult {
+  exit_code : Int32
+  stdout : String
+  stderr : String
+}
+
+pub struct ProcessEngine {
+  wasm5_path : String
+}
+pub async fn ProcessEngine::fuel_get(Self, String) -> Int64?
+pub fn ProcessEngine::info(Self) -> AdapterInfo
+pub async fn ProcessEngine::invoke(Self, String, String, Array[String]) -> InvokeResult
+pub async fn ProcessEngine::invoke_classified(Self, String, String, Array[String]) -> BudgetOutcome
+pub fn ProcessEngine::new(String) -> Self
+pub async fn ProcessEngine::status(Self, String) -> Int32?
 
 pub(all) struct RunObservation {
   outcome : CallOutcome

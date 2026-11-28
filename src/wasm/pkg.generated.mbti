@@ -118,7 +118,6 @@ pub(all) enum DynKind {
   Grow
   Bulk8
   Bulk1
-  FixedTable
 }
 
 pub(all) struct Export {

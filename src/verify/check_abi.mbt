@@ -25,6 +25,13 @@ pub struct Abi {
   dyn_grow_body_ok : Bool
   dyn_bulk8_body_ok : Bool
   dyn_bulk1_body_ok : Bool
+  /// 动态辅助函数里的费率常量是否等于 cost-v1 声明的值。
+  ///
+  /// 只比形态是不够的：把 `i64.const 100` 改成 0 或 1，指令序列一模一样，
+  /// 但计费已经错了。因此把常量也纳入 V1。
+  dyn_grow_rate_ok : Bool
+  dyn_bulk8_rate_ok : Bool
+  dyn_bulk1_rate_ok : Bool
 }
 
 ///|
@@ -171,6 +178,9 @@ pub fn identify_abi(m : @wasm.Module, prefix : String) -> Abi {
     dyn_grow_body_ok: false,
     dyn_bulk8_body_ok: false,
     dyn_bulk1_body_ok: false,
+    dyn_grow_rate_ok: false,
+    dyn_bulk8_rate_ok: false,
+    dyn_bulk1_rate_ok: false,
   }
   // 检查各辅助函数体
   let mut a = idx
@@ -185,6 +195,9 @@ pub fn identify_abi(m : @wasm.Module, prefix : String) -> Abi {
       dyn_grow_body_ok: body_matches(m.codes[base + 4], expect_dyn_grow()),
       dyn_bulk8_body_ok: body_matches(m.codes[base + 5], expect_dyn_bulk8()),
       dyn_bulk1_body_ok: body_matches(m.codes[base + 6], expect_dyn_bulk1()),
+      dyn_grow_rate_ok: dyn_rates_ok(m.codes[base + 4].instrs, "grow"),
+      dyn_bulk8_rate_ok: dyn_rates_ok(m.codes[base + 5].instrs, "bulk8"),
+      dyn_bulk1_rate_ok: dyn_rates_ok(m.codes[base + 6].instrs, "bulk1"),
     }
   }
   a
@@ -205,6 +218,58 @@ fn find_export_func(m : @wasm.Module, name : String) -> Int {
 /// 函数体是否匹配给定签名序列。
 fn body_matches(body : @wasm.FuncBody, expected : Array[String]) -> Bool {
   sigs_equal(sigs(body.instrs), expected)
+}
+
+///|
+/// 函数体里第 `n` 个 `i64.const` 是否等于 `want`（0 起算）。
+///
+/// 用于核对动态辅助函数的费率常量。形态一致但常量被改写时，
+/// 指令序列不变而计费已错，这是 VF-102 必须覆盖的变异。
+fn nth_i64_const_is(instrs : Array[@wasm.Instr], n : Int, want : Int64) -> Bool {
+  let mut seen = 0
+  for instr in instrs {
+    if instr.opcode == 0x42 {
+      match instr.imm {
+        @wasm.Imm::I64(v) => {
+          if seen == n {
+            return v == want
+          }
+          seen = seen + 1
+        }
+        _ => ()
+      }
+    }
+  }
+  false
+}
+
+///|
+/// 动态辅助函数的全部 `i64.const` 常量是否与消息中声明的费率一致。
+///
+/// - `F_DYN_GROW`：常量依次为 `GROW_BASE`、`GROW_PER_PAGE`、0（检查阈值）。
+/// - `F_DYN_BULK8`：常量依次为 `DYN_BASE`、7（向上取整的加数）、3（右移位数）、0。
+/// - `F_DYN_BULK1`：常量依次为 `DYN_BASE`、0。
+///
+/// 数值取自 `@cost` 的公开常量，验证器与插桩器不各自写死一份。
+fn dyn_rates_ok(instrs : Array[@wasm.Instr], kind : String) -> Bool {
+  match kind {
+    "grow" => {
+      nth_i64_const_is(instrs, 0, (@cost.GROW_BASE).to_int64()) &&
+      nth_i64_const_is(instrs, 1, (@cost.GROW_PER_PAGE).to_int64()) &&
+      nth_i64_const_is(instrs, 2, 0L)
+    }
+    "bulk8" => {
+      nth_i64_const_is(instrs, 0, (@cost.DYN_BASE).to_int64()) &&
+      nth_i64_const_is(instrs, 1, 7L) &&
+      nth_i64_const_is(instrs, 2, 3L) &&
+      nth_i64_const_is(instrs, 3, 0L)
+    }
+    "bulk1" => {
+      nth_i64_const_is(instrs, 0, (@cost.DYN_BASE).to_int64()) &&
+      nth_i64_const_is(instrs, 1, 0L)
+    }
+    _ => false
+  }
 }
 
 ///|
@@ -240,6 +305,52 @@ pub fn check_v1(
   if !global_ok(m, abi.status_global, b'\x7f') {
     violations.push({ code: "VF-101", func: -1, offset: -1, message: "G_STATUS type or mutability wrong" })
   }
+  // VF-105：初始化值必须是单条常量。只查类型与可变性不够——把
+  // `G_FUEL` 的初值从 1000 改成 1_000_000 仍是合法模块，但实例化预算
+  // （尤其是 start function 阶段）已经与收据不符。与收据数值的绑定在 V4。
+  match global_init_const(m, abi.fuel_global) {
+    Some((ty, _)) =>
+      if ty.to_int() != 0x7E {
+        violations.push({
+          code: "VF-105",
+          func: -1,
+          offset: -1,
+          message: "G_FUEL initializer is not i64.const",
+        })
+      }
+    None =>
+      violations.push({
+        code: "VF-105",
+        func: -1,
+        offset: -1,
+        message: "G_FUEL initializer is not a single i64.const",
+      })
+  }
+  match global_init_const(m, abi.status_global) {
+    Some((ty, v)) =>
+      if ty.to_int() != 0x7F {
+        violations.push({
+          code: "VF-105",
+          func: -1,
+          offset: -1,
+          message: "G_STATUS initializer is not i32.const",
+        })
+      } else if v != 0L {
+        violations.push({
+          code: "VF-105",
+          func: -1,
+          offset: -1,
+          message: "G_STATUS must initialize to 0, got " + v.to_string(),
+        })
+      }
+    None =>
+      violations.push({
+        code: "VF-105",
+        func: -1,
+        offset: -1,
+        message: "G_STATUS initializer is not a single i32.const",
+      })
+  }
   // 辅助函数体必须与模板逐字节一致（VF-102）
   if !abi.exhaust_body_ok {
     violations.push({ code: "VF-102", func: abi.exhaust_func, offset: -1, message: "F_EXHAUST body mismatch" })
@@ -252,6 +363,26 @@ pub fn check_v1(
   }
   if !abi.status_body_ok {
     violations.push({ code: "VF-102", func: abi.status, offset: -1, message: "status body mismatch" })
+  }
+  // 动态辅助函数：形态与费率常量都必须是规范值。
+  //
+  // 之前这里只算了 `*_body_ok` 却从没判断——于是篡改一个动态辅助函数
+  // （例如把 `memory.grow` 的 200+8192×Δ 改成只扣 1，或删掉辅助调用）
+  // 能通过 V1，而 V2 只核对分段金额、不核对运行时动态计费。
+  if !abi.dyn_grow_body_ok {
+    violations.push({ code: "VF-102", func: abi.dyn_grow, offset: -1, message: "F_DYN_GROW body mismatch" })
+  } else if !abi.dyn_grow_rate_ok {
+    violations.push({ code: "VF-102", func: abi.dyn_grow, offset: -1, message: "F_DYN_GROW rate constant mismatch" })
+  }
+  if !abi.dyn_bulk8_body_ok {
+    violations.push({ code: "VF-102", func: abi.dyn_bulk8, offset: -1, message: "F_DYN_BULK8 body mismatch" })
+  } else if !abi.dyn_bulk8_rate_ok {
+    violations.push({ code: "VF-102", func: abi.dyn_bulk8, offset: -1, message: "F_DYN_BULK8 rate constant mismatch" })
+  }
+  if !abi.dyn_bulk1_body_ok {
+    violations.push({ code: "VF-102", func: abi.dyn_bulk1, offset: -1, message: "F_DYN_BULK1 body mismatch" })
+  } else if !abi.dyn_bulk1_rate_ok {
+    violations.push({ code: "VF-102", func: abi.dyn_bulk1, offset: -1, message: "F_DYN_BULK1 rate constant mismatch" })
   }
 }
 
@@ -290,6 +421,52 @@ fn export_signature_ok(m : @wasm.Module, func_index : Int, want : Bytes) -> Bool
       false
     }
   }
+}
+
+///|
+/// 解析一个全局条目的初始化表达式，要求它是**单条常量指令 + end**。
+///
+/// 返回 `(valtype, 常量值)`。`global.get`、复合表达式、类型不符都会失败。
+fn parse_global_init(entry : Bytes) -> (Byte, Int64) raise @wasm.LfError {
+  let r = @wasm.Reader::new(entry)
+  let ty = r.read_byte()
+  let _mut = r.read_byte()
+  let op = r.read_byte()
+  let v = if op.to_int() == 0x42 {
+    @wasm.read_sleb64(r)
+  } else if op.to_int() == 0x41 {
+    (@wasm.read_sleb32(r)).to_int64()
+  } else {
+    raise @wasm.LfError::Malformed("global initializer is not a constant", 0)
+  }
+  let endb = r.read_byte()
+  if endb.to_int() != 0x0B {
+    raise @wasm.LfError::Malformed("global initializer missing end", 0)
+  }
+  if !r.at_end() {
+    raise @wasm.LfError::Malformed("global initializer has trailing bytes", 0)
+  }
+  (ty, v)
+}
+
+///|
+/// 取某个全局的初始化常量；不存在、是导入全局或形态不对时返回 `None`。
+fn global_init_const(m : @wasm.Module, global_index : Int) -> (Byte, Int64)? {
+  let n_imp_g = m.imported_global_count()
+  if global_index < n_imp_g {
+    return None
+  }
+  let local_idx = global_index - n_imp_g
+  if local_idx < 0 || local_idx >= m.globals.length() {
+    return None
+  }
+  let g = m.globals[local_idx]
+  let r = try parse_global_init(g) catch {
+    _ => return None
+  } noraise {
+    v => Some(v)
+  }
+  r
 }
 
 ///|

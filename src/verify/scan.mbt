@@ -18,6 +18,11 @@ pub struct ScanResult {
   stray : Int
   /// 动态调用记录：(擦除后位置, 辅助函数索引)
   dyn_calls : Array[(Int, Int)]
+  /// 擦除后序列中的动态成本指令：(位置, 操作码)。
+  ///
+  /// V2 用它与 `dyn_calls` 独立比对：每个动态点前必须恰有一条正确种类的
+  /// 辅助调用。位置口径与 `dyn_calls` 相同（擦除后序列下标）。
+  dyn_sites : Array[(Int, Int)]
 }
 
 ///|
@@ -36,6 +41,8 @@ pub(all) struct Charge {
 pub(all) struct SegReq {
   /// 起点在擦除后序列中的下标
   start : Int
+  /// 分段长度（指令条数）
+  length : Int
   /// 分段成本
   cost : Int
   /// 是否环头
@@ -175,6 +182,7 @@ pub fn scan_function(
   let erased : Array[@wasm.Instr] = []
   let charges : Array[Charge] = []
   let dyn_calls : Array[(Int, Int)] = []
+  let dyn_sites : Array[(Int, Int)] = []
   let stray = 0
   let mut i = 0
   while i < instrs.length() {
@@ -192,6 +200,10 @@ pub fn scan_function(
         i = i + frag.len
       }
       None => {
+        // 动态成本指令必须在擦除后序列里留下记录，供 V2 与辅助调用比对。
+        if dyn_kind_code(instrs[i].opcode) >= 0 {
+          dyn_sites.push((erased.length(), instrs[i].opcode))
+        }
         erased.push(instrs[i])
         i = i + 1
       }
@@ -213,6 +225,21 @@ pub fn scan_function(
     max_segment_cost: max_seg_mut,
     stray: stray,
     dyn_calls,
+    dyn_sites,
+  }
+}
+
+///|
+/// 动态成本指令的种类：0 = grow，1 = bulk8，2 = bulk1，-1 = 非动态。
+///
+/// 验证器**不查插桩器的操作码表**，而是按 LFS-1 §4.6 的固定清单独立判断。
+/// 两边各自写一份清单，正是为了不让同一份表同时定义“应该插什么”和“插对了没有”。
+pub fn dyn_kind_code(opcode : Int) -> Int {
+  match opcode {
+    0x40 => 0
+    0xFC0A | 0xFC0B => 1
+    0xFC08 | 0xFC0C | 0xFC0E => 2
+    _ => -1
   }
 }
 
@@ -255,8 +282,8 @@ fn rescan(
         // 死区中的嵌套结构：进入更深一层，直到其 `end` 前都保持死区。
         dead_depth = dead_depth + 1
       }
-      // 关闭当前分段
-      flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0, seg_call_target)
+      // 关闭当前分段（block/loop/if 本身属于该分段）
+      flush_seg(out, seg_start, i + 1, seg_cost, seg_is_loop, i == 0, seg_call_target)
       seg_cost = 0
       seg_is_loop = false
       seg_call_target = -1
@@ -274,7 +301,7 @@ fn rescan(
         seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
         seen_instr_in_seg = true
       }
-      flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0, seg_call_target)
+      flush_seg(out, seg_start, i + 1, seg_cost, seg_is_loop, i == 0, seg_call_target)
       seg_cost = 0
       seg_is_loop = false
       seg_call_target = -1
@@ -285,8 +312,8 @@ fn rescan(
       }
       i = i + 1
     } else if code == 0x0B {
-      // end：终结当前分段
-      flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0, seg_call_target)
+      // end：终结当前分段；`end` 自身不计成本，也不属于分段
+      flush_seg(out, seg_start, i, seg_cost, seg_is_loop, i == 0, seg_call_target)
       seg_cost = 0
       seg_is_loop = false
       seg_call_target = -1
@@ -319,7 +346,7 @@ fn rescan(
         }
         seen_instr_in_seg = true
       }
-      flush_seg(out, seg_start, seg_cost, seg_is_loop, i == 0, seg_call_target)
+      flush_seg(out, seg_start, i + 1, seg_cost, seg_is_loop, i == 0, seg_call_target)
       seg_cost = 0
       seg_is_loop = false
       seg_call_target = -1
@@ -350,15 +377,19 @@ fn rescan(
       i = i + 1
     }
   }
-  flush_seg(out, seg_start, seg_cost, seg_is_loop, false, seg_call_target)
+  flush_seg(out, seg_start, instrs.length(), seg_cost, seg_is_loop, false, seg_call_target)
   out
 }
 
 ///|
 /// 登记一个分段（成本 > 0 才登记，LFS-1 §4.4.1 R6）。
+///
+/// `end_pos` 是分段之后第一条指令的下标（不含）。分段长度由它和 `start`
+/// 共同确定，供超额上界的 CFG 分析定位分段末尾的控制流指令。
 fn flush_seg(
   out : Array[SegReq],
   start : Int,
+  end_pos : Int,
   cost : Int,
   is_loop : Bool,
   entry_hint : Bool,
@@ -367,12 +398,26 @@ fn flush_seg(
   if cost > 0 {
     // 函数入口分段的两条判据：调用方给的提示，或分段起点就是函数体首条指令。
     let is_entry = entry_hint || start == 0
-    out.push({ start, cost, is_loop_head: is_loop, is_entry, call_target })
+    let length = if end_pos > start { end_pos - start } else { 0 }
+    if length > 0 {
+      out.push({
+        start,
+        length,
+        cost,
+        is_loop_head: is_loop,
+        is_entry,
+        call_target,
+      })
+    }
   }
 }
 
 ///|
 /// 指令成本；`call` 指向导入函数时用固定权重。
+///
+/// 动态指令的常数部分（`table.grow` / `table.fill` 的固定 100）同样计入分段，
+/// 与插桩器的 `@cost.CostModel::segment_cost` 口径一致——两边各自重算，
+/// 不一致就会表现为 VF-202。
 fn cost_of(cm : @cost.CostModel, imported_funcs : Int, instr : @wasm.Instr) -> Int {
   if instr.opcode == 0x10 {
     match instr.imm {
@@ -386,7 +431,7 @@ fn cost_of(cm : @cost.CostModel, imported_funcs : Int, instr : @wasm.Instr) -> I
       _ => cm.cost_of(0x10)
     }
   } else {
-    cm.cost_of(instr.opcode)
+    cm.segment_cost(instr.opcode)
   }
 }
 

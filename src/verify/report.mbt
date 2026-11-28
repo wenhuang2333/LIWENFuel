@@ -38,6 +38,7 @@ pub fn violation_name(code : String) -> String {
   match code {
     "VF-101" => "ABI 缺失或错误"
     "VF-102" => "辅助函数体不一致"
+    "VF-105" => "ABI 全局初值与收据不一致"
     "VF-201" => "缺少计量点"
     "VF-202" => "少扣费"
     "VF-203" => "游离片段"

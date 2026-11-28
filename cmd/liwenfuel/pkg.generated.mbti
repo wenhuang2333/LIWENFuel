@@ -6,11 +6,19 @@ import {
 }
 
 // Values
+pub fn aggregate_exit(Array[Int32]) -> Int32
+
 pub fn build_config(Opts) -> @instrument.Config raise UsageError
 
 pub fn describe_usage(UsageError) -> String
 
 pub fn emit_name(@instrument.Emit) -> String
+
+pub fn enforcement_name(@instrument.Policy) -> String
+
+pub fn is_directory(String) -> Bool
+
+pub fn list_files_with_suffix(String, String) -> Array[String]
 
 pub fn parse_i32(String) -> Int32 raise UsageError
 
@@ -19,6 +27,12 @@ pub fn parse_i64(String) -> Int64 raise UsageError
 pub fn parse_opts(Array[String], Int32) -> Opts raise UsageError
 
 pub fn policy_name(@instrument.Policy) -> String
+
+pub async fn read_input_or_stdin(String) -> Bytes?
+
+pub async fn write_output_atomic(String, Bytes) -> Bool
+
+pub async fn write_text_atomic(String, String) -> Bool
 
 // Errors
 pub(all) suberror UsageError {
@@ -48,7 +62,12 @@ pub struct Opts {
   args : Array[String]
   mut engine : String?
   mut vectors : String?
+  mut symbolic : Bool
+  params : Array[String]
+  mut under_bound : String?
 }
+
+type VecObs
 
 // Type aliases
 

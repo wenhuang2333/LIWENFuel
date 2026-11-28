@@ -57,16 +57,44 @@ pub fn verify(
   // 识别 ABI（V1）
   let abi = identify_abi(m, cfg.prefix)
   check_v1(m, abi, violations)
+  // 强制策略的来源：证书是**被检验的声明**，因此声明了 bounded_lazy 就按
+  // bounded_lazy 检查其检查点布置与超额上界，而不是听调用方的命令行默认值。
+  // 没有证书时才退回配置（R-04：不能让“验证器不知道策略”变成放过）。
+  let declared_lazy = match cert_enforcement(m) {
+    Some("bounded_lazy") => true
+    Some(_) => false
+    None => cfg.check_lazy
+  }
+  let has_cert = cert_enforcement(m) is Some(_)
+  let eff = VerifyConfig::{
+    exact: cfg.exact,
+    cost: cfg.cost,
+    prefix: cfg.prefix,
+    check_lazy: declared_lazy,
+    check_points: cfg.check_points || has_cert,
+  }
   // V2 + V3
   let fuel_global = abi.fuel_global
   let dyn_funcs : Array[Int] = [abi.dyn_grow, abi.dyn_bulk8, abi.dyn_bulk1]
   let mut total_charges = 0
   let mut max_seg = 0
   let erased_bodies : Array[Array[@wasm.Instr]] = []
+  let scans : Array[ScanResult] = []
   let n_orig_funcs = m.funcs.length() - 7
+  // 函数节与代码节必须一一对应；否则下面的按函数扫描会越界或漏扫。
+  // 正常模块由解码器保证，这里再挡一次畸形输入（不是“丢一个函数还能过”）。
+  if m.funcs.length() != m.codes.length() {
+    violations.push({
+      code: "VF-101",
+      func: -1,
+      offset: -1,
+      message: "function count " + m.funcs.length().to_string() +
+        " != code body count " + m.codes.length().to_string(),
+    })
+  }
   let n_imp_f = m.imported_func_count()
   let mut fi = 0
-  while fi < n_orig_funcs {
+  while fi < n_orig_funcs && fi < m.codes.length() {
     let body = m.codes[fi]
     let scan = scan_function(
       body.instrs,
@@ -77,12 +105,19 @@ pub fn verify(
       abi.exhaust_func,
       dyn_funcs,
     )
-    check_v2(scan, fi, cfg, violations)
+    check_v2(scan, fi, eff, violations)
+    check_dyn_calls(
+      scan,
+      fi,
+      [abi.dyn_grow, abi.dyn_bulk8, abi.dyn_bulk1],
+      violations,
+    )
     total_charges = total_charges + scan.charges.length()
     if scan.max_segment_cost > max_seg {
       max_seg = scan.max_segment_cost
     }
     erased_bodies.push(scan.erased)
+    scans.push(scan)
     fi = fi + 1
   }
   // V3：与提供的原模块逐指令比较
@@ -113,15 +148,19 @@ pub fn verify(
       erased_sha = @cert.sha256_hex(encode_erased(m, erased_bodies))
     }
   }
+  // V5：独立重算 bounded-lazy 的超额上界（R-04）。
+  // 口径取自配置：`check_lazy` 为真时按“只检查检查点”计算，否则每段都是检查点。
+  let recomputed_overrun = recompute_max_overrun(scans, eff.check_lazy)
   // V4：证书绑定
   check_v4(
     m,
     original,
-    @cost.rule_id(cfg.cost),
-    @cost.rule_sha256(cfg.cost),
+    cfg.cost,
+    abi.fuel_global,
     erased_sha,
     total_charges,
     max_seg,
+    recomputed_overrun,
     violations,
   )
   let level = match original {
@@ -138,6 +177,23 @@ pub fn verify(
     has_original: original is Some(_),
     erased_sha256: erased_sha,
   }
+}
+
+///|
+/// 读取证书声明的强制策略，作为**检查口径的来源**。
+///
+/// 证书本身仍不被信任：这里只取 `enforcement` 字段决定“按哪种策略检查”，
+/// 其余字段由 V4 逐项重算比对。证书畸形时返回 `None`，由 V4 报错。
+fn cert_enforcement(m : @wasm.Module) -> String? {
+  for c in m.customs {
+    if c.name == @cert.CERT_SECTION_NAME {
+      match @cert.parse_certificate(c.payload) {
+        Some(cert) => return Some(cert.enforcement)
+        None => return None
+      }
+    }
+  }
+  None
 }
 
 ///|

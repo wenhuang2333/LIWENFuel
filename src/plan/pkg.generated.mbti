@@ -7,16 +7,34 @@ import {
 }
 
 // Values
+pub fn analyse_module(@wasm.Module, @cost.CostModel) -> Array[BoundResult]
+
 pub fn bound_module(@wasm.Module, @cost.CostModel, String?) -> BoundReport
 
 pub fn build_tree(Array[@wasm.Instr]) -> Array[Tree] raise @wasm.LfError
 
+pub fn enumerate_bound(@wasm.Module, @cost.CostModel, Int32) -> Int64?
+
+pub fn max_overrun_paths(Array[@wasm.Instr], Array[Segment]) -> Int32
+
 // Errors
+pub(all) suberror EnumerateUnsupported {
+  EnumerateUnsupported
+}
 
 // Types and methods
 pub(all) enum Bound {
   Bounded(Int64)
   Unbounded(UnboundReason)
+}
+
+pub(all) enum BoundFail {
+  Loop
+  IndirectCall
+  Recursion
+  DataDependent
+  Overflow
+  Undecodable
 }
 
 pub(all) struct BoundReport {
@@ -25,10 +43,28 @@ pub(all) struct BoundReport {
   export_details : Array[(String, FuncBound)]
 }
 
+pub(all) enum BoundResult {
+  Bounded(Int64)
+  Failed(BoundFail)
+}
+
+pub(all) struct Branch {
+  depth : Int32
+  cost : Int64
+}
+
 pub(all) struct Built {
   items : Array[Tree]
   pos : Int32
   saw_end : Bool
+}
+
+pub(all) struct Flow {
+  fall : (Int64, Int64)?
+  brs : Array[Branch]
+  ret : (Int64, Int64)?
+  unreach : Bool
+  unreach_cost : Int64?
 }
 
 pub(all) struct FuncBound {
@@ -46,6 +82,7 @@ pub struct FuncPlan {
   max_segment_cost : Int32
   dynamic_sites : Array[(Int32, Int32)]
   dynamic_unbounded : Bool
+  overrun : Int32
 }
 pub fn FuncPlan::max_overrun_fuel(Self) -> Int32
 
@@ -79,6 +116,7 @@ pub(all) enum UnboundReason {
   IndirectCall
   Recursion
   DataDependent
+  Overflow
   Undecodable
 }
 pub fn UnboundReason::name(Self) -> String

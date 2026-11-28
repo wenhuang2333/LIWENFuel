@@ -43,6 +43,12 @@ pub struct Opts {
   mut engine : String?
   /// `--vectors`
   mut vectors : String?
+  /// `--symbolic`：对 `bound` 输出条件上界（表达式 + 约束）
+  mut symbolic : Bool
+  /// `--param N`：`--symbolic` 下参数个数的区间上界（可重复）
+  params : Array[String]
+  /// `--under-bound FILE`：调用前读取条件上界 claim，校验实参并比较预算
+  mut under_bound : String?
 }
 
 ///|
@@ -70,6 +76,9 @@ fn empty_opts() -> Opts {
     args: [],
     engine: None,
     vectors: None,
+    symbolic: false,
+    params: [],
+    under_bound: None,
   }
 }
 
@@ -134,6 +143,14 @@ pub fn parse_opts(argv : Array[String], start : Int) -> Opts raise UsageError {
     } else if a == "--engine" {
       i = i + 1
       o.engine = Some(need(argv, i, "--engine"))
+    } else if a == "--symbolic" {
+      o.symbolic = true
+    } else if a == "--param" {
+      i = i + 1
+      o.params.push(need(argv, i, "--param"))
+    } else if a == "--under-bound" {
+      i = i + 1
+      o.under_bound = Some(need(argv, i, "--under-bound"))
     } else if a == "--vectors" {
       i = i + 1
       o.vectors = Some(need(argv, i, "--vectors"))

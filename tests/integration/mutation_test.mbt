@@ -2,7 +2,8 @@
 /// 变异测试（T4，DOC-08 §8.3）。
 ///
 /// 对插桩输出的可变量位置生成变异体，验证器必须拒绝所有“不健全”变异体。
-/// 这里覆盖 M01/M02/M03/M09/M12/M13/M14/M16，均要求被拒。
+/// 这里覆盖 M01–M04、M09、M12–M14、M16 与 M21–M27；除 M04 在默认模式下
+/// 是等价变异体外，均要求被拒。
 ///
 /// 每个变异体都从同一插桩产物派生，避免夹具漂移。
 
@@ -54,7 +55,7 @@ fn find_eager_starts(instrs : Array[@wasm.Instr]) -> Array[Int] {
 }
 
 ///|
-test "T4 M01/M02: deleting any charge point is rejected (VF-201 or VF-203)" {
+test "T4 M01: deleting any charge point is rejected (VF-201 or VF-203)" {
   // 一个含两个分段的模块：入口段 + br_if 之后的新分段
   let input = build_module(b"\x41\x01\x0d\x00\x41\x02\x0b", false, false, "run")
   let out = @instrument.instrument(input, @instrument.Config::default())
@@ -132,6 +133,59 @@ test "T4 M04: in default mode, +1 charge is accepted (equivalent mutant)" {
 }
 
 ///|
+/// T4 M10：删除动态指令前的辅助调用必须被 VF-205 拒绝。
+///
+/// 这是本轮评审的反例：擦除视图看不见辅助调用，删除后 `erased_sha256`
+/// 不变，旧验证器直接放行。现在 V2 从动态指令本身独立推导应有的调用。
+test "T4 M10: deleting a dynamic helper call is rejected (VF-205)" {
+  let input = build_module(b"\x41\x00\x41\x01\x41\x10\xfc\x0b\x00\x0b", true, false, "run")
+  let out = @instrument.instrument(input, @instrument.Config::default())
+  assert_true(@verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok)
+  let m = @wasm.decode_module(out.bytes)
+  // 追加的 7 个函数里，F_DYN_BULK8 是倒数第 2 个。
+  let dyn_bulk8 = m.funcs.length() - 2
+  let instrs = m.codes[0].instrs
+  let new_instrs : Array[@wasm.Instr] = []
+  let mut removed = false
+  for x in instrs {
+    match x.imm {
+      @wasm.Imm::Idx(t) =>
+        if !removed && x.opcode == 0x10 && t == dyn_bulk8 {
+          removed = true
+        } else {
+          new_instrs.push(x)
+        }
+      _ => new_instrs.push(x)
+    }
+  }
+  assert_true(removed)
+  assert_rejected(replace_func0(m, new_instrs), input, "VF-205")
+}
+
+///|
+/// T4 M10（替换变体）：把 bulk8 辅助调用换成 bulk1，同样是 VF-205。
+test "T4 M10b: substituting a dynamic helper call is rejected (VF-205)" {
+  let input = build_module(b"\x41\x00\x41\x01\x41\x10\xfc\x0b\x00\x0b", true, false, "run")
+  let out = @instrument.instrument(input, @instrument.Config::default())
+  let m = @wasm.decode_module(out.bytes)
+  let dyn_bulk8 = m.funcs.length() - 2
+  let dyn_bulk1 = m.funcs.length() - 1
+  let new_instrs : Array[@wasm.Instr] = []
+  for x in m.codes[0].instrs {
+    match x.imm {
+      @wasm.Imm::Idx(t) =>
+        if x.opcode == 0x10 && t == dyn_bulk8 {
+          new_instrs.push({ opcode: 0x10, name: "call", imm: @wasm.Imm::Idx(dyn_bulk1), offset: x.offset })
+        } else {
+          new_instrs.push(x)
+        }
+      _ => new_instrs.push(x)
+    }
+  }
+  assert_rejected(replace_func0(m, new_instrs), input, "VF-205")
+}
+
+///|
 test "T4 M09: F_EXHAUST without unreachable is rejected (VF-102)" {
   let input = build_module(b"\x41\x01\x0b", false, false, "run")
   let out = @instrument.instrument(input, @instrument.Config::default())
@@ -184,8 +238,7 @@ test "T4 M13: original code reading G_FUEL is rejected (VF-302)" {
     new_instrs.push(x)
   }
   let mutated = replace_func0(m, new_instrs)
-  let r = @verify.verify(mutated, Some(input), @verify.VerifyConfig::default())
-  assert_false(r.ok)
+  assert_rejected(mutated, input, "VF-302")
 }
 
 ///|
@@ -291,8 +344,8 @@ fn find_substring(s : String, needle : String) -> Int? {
 }
 
 ///|
-/// T4 M17：篡改证书里的 rule_sha256 必须被 VF-401 拒绝。
-test "T4 M17: tampered rule_sha256 is rejected (VF-401)" {
+/// T4 M21：篡改证书里的 rule_sha256 必须被 VF-401 拒绝。
+test "T4 M21: tampered rule_sha256 is rejected (VF-401)" {
   let input = build_module(b"\x41\x01\x41\x02\x6a\x0b", false, false, "run")
   let out = @instrument.instrument(input, @instrument.Config::default())
   let m = @wasm.decode_module(out.bytes)
@@ -328,8 +381,8 @@ test "T4 M17: tampered rule_sha256 is rejected (VF-401)" {
 }
 
 ///|
-/// T4 M18：篡改证书里的 erased_sha256 必须被 VF-401 拒绝。
-test "T4 M18: tampered erased_sha256 is rejected (VF-401)" {
+/// T4 M22：篡改证书里的 erased_sha256 必须被 VF-401 拒绝。
+test "T4 M22: tampered erased_sha256 is rejected (VF-401)" {
   let input = build_module(b"\x41\x2a\x0b", false, false, "run")
   let out = @instrument.instrument(input, @instrument.Config::default())
   let m = @wasm.decode_module(out.bytes)
@@ -346,11 +399,112 @@ test "T4 M18: tampered erased_sha256 is rejected (VF-401)" {
 }
 
 ///|
-/// T4 M19：整段证书替换为畸形 JSON 必须被 VF-401 拒绝（不得当作“无证书”放行）。
-test "T4 M19: malformed certificate is rejected (VF-401)" {
+/// T4 M23：整段证书替换为畸形 JSON 必须被 VF-401 拒绝（不得当作“无证书”放行）。
+test "T4 M23: malformed certificate is rejected (VF-401)" {
   let input = build_module(b"\x41\x2a\x0b", false, false, "run")
   let out = @instrument.instrument(input, @instrument.Config::default())
   let m = @wasm.decode_module(out.bytes)
   let mutated = with_cert_payload(m, b"not-json")
+  assert_rejected(mutated, input, "VF-401")
+}
+
+///|
+/// 读取一个常量初始化全局的初值；调用方保证形态符合 ABI。
+fn global_init_value(entry : Bytes) -> Int64 raise {
+  let r = @wasm.Reader::new(entry)
+  let _ty = r.read_byte()
+  let _mut = r.read_byte()
+  let _op = r.read_byte()
+  @wasm.read_sleb64(r)
+}
+
+///|
+/// 构造 `mut i64` 全局条目，初值为 `v`。
+fn i64_global_entry(v : Int64) -> Bytes {
+  let out : Array[Byte] = [b'\x7e', b'\x01', b'\x42']
+  for b in @wasm.encode_sleb64(v).to_array() {
+    out.push(b)
+  }
+  out.push(b'\x0b')
+  Bytes::from_array(out)
+}
+
+///|
+/// 构造 `mut i32` 全局条目，初值为 `v`。
+fn i32_global_entry(v : Int) -> Bytes {
+  let out : Array[Byte] = [b'\x7f', b'\x01', b'\x41']
+  for b in @wasm.encode_sleb32(v).to_array() {
+    out.push(b)
+  }
+  out.push(b'\x0b')
+  Bytes::from_array(out)
+}
+
+///|
+/// 用替换后的全局表重编码模块。
+fn with_globals(m : @wasm.Module, globals : Array[Bytes]) -> Bytes {
+  @wasm.encode_module({
+    types: m.types, imports: m.imports, funcs: m.funcs, globals,
+    exports: m.exports, start: m.start, codes: m.codes,
+    passthrough: m.passthrough, customs: m.customs,
+  })
+}
+
+///|
+/// T4 M24：把 G_FUEL 初值改大 1，形态合法但实例化预算与收据不符，必须 VF-105。
+test "T4 M24: tampered G_FUEL initializer is rejected (VF-105)" {
+  let input = build_module(b"\x41\x01\x0b", false, false, "run")
+  let out = @instrument.instrument(input, @instrument.Config::default())
+  let m = @wasm.decode_module(out.bytes)
+  let fuel_local = m.globals.length() - 2
+  let old = global_init_value(m.globals[fuel_local])
+  let globals = m.globals.copy()
+  globals[fuel_local] = i64_global_entry(old + 1L)
+  assert_rejected(with_globals(m, globals), input, "VF-105")
+}
+
+///|
+/// T4 M25：把 G_STATUS 初值改成 1，必须 VF-105。
+test "T4 M25: non-zero G_STATUS initializer is rejected (VF-105)" {
+  let input = build_module(b"\x41\x01\x0b", false, false, "run")
+  let out = @instrument.instrument(input, @instrument.Config::default())
+  let m = @wasm.decode_module(out.bytes)
+  let status_local = m.globals.length() - 1
+  let globals = m.globals.copy()
+  globals[status_local] = i32_global_entry(1)
+  assert_rejected(with_globals(m, globals), input, "VF-105")
+}
+
+///|
+/// T4 M26：只改证书的 `start_fuel`（不动模块初值），绑定检查必须失败。
+test "T4 M26: tampered certificate start_fuel is rejected (VF-105)" {
+  let input = build_module(b"\x41\x2a\x0b", false, false, "run")
+  let out = @instrument.instrument(input, @instrument.Config::default())
+  let m = @wasm.decode_module(out.bytes)
+  let mut cert = ""
+  for c in m.customs {
+    if c.name == "liwenfuel.cert" {
+      cert = @utf8.decode_lossy(c.payload)
+    }
+  }
+  let tampered = replace_sub(cert, "\"start_fuel\":", "\"start_fuel\":1")
+  let mutated = with_cert_payload(m, @utf8.encode(tampered))
+  assert_rejected(mutated, input, "VF-105")
+}
+
+///|
+/// T4 M27：只改证书的 `max_overrun_fuel`，验证器独立重算后必须 VF-401。
+test "T4 M27: tampered certificate max_overrun_fuel is rejected (VF-401)" {
+  let input = build_module(b"\x41\x2a\x0b", false, false, "run")
+  let out = @instrument.instrument(input, @instrument.Config::default())
+  let m = @wasm.decode_module(out.bytes)
+  let mut cert = ""
+  for c in m.customs {
+    if c.name == "liwenfuel.cert" {
+      cert = @utf8.decode_lossy(c.payload)
+    }
+  }
+  let tampered = replace_sub(cert, "\"max_overrun_fuel\":", "\"max_overrun_fuel\":1")
+  let mutated = with_cert_payload(m, @utf8.encode(tampered))
   assert_rejected(mutated, input, "VF-401")
 }

@@ -4,11 +4,15 @@ package "zhanshishan/liwenfuel/src/cert"
 // Values
 pub const CERT_MAX_BYTES : Int32 = 8192
 
+pub const CERT_SCHEMA_VERSION : String = "cert-v1"
+
 pub const CERT_SECTION_NAME : String = "liwenfuel.cert"
 
 pub fn digest_hex(Bytes) -> String
 
 pub fn parse_certificate(Bytes) -> Certificate?
+
+pub fn parse_certificate_strict(Bytes) -> Certificate raise CertError
 
 pub fn sha256(Bytes) -> Bytes
 
@@ -17,16 +21,29 @@ pub fn sha256_hex(Bytes) -> String
 pub fn to_hex(Bytes) -> String
 
 // Errors
+pub(all) suberror CertError {
+  CertTooLarge
+  CertNotUtf8
+  CertNotCanonical(String)
+  CertMissingField(String)
+  CertBadField(String, String)
+}
 
 // Types and methods
 pub(all) struct Certificate {
+  schema_version : String
   spec : String
   spec_version : String
   cost_model_id : String
   support_profile : String
+  support_profile_sha256 : String
   abi_version : String
+  abi_sha256 : String
   rule_id : String
   rule_sha256 : String
+  dynamic_cost_sha256 : String
+  policy_sha256 : String
+  ruleset_sha256 : String
   enforcement : String
   policy : String
   emit : String

@@ -6,11 +6,14 @@ import {
   "zhanshishan/liwenfuel/src/plan",
   "zhanshishan/liwenfuel/src/cert",
   "zhanshishan/liwenfuel/src/engine",
+  "zhanshishan/liwenfuel/src/lab",
+  "zhanshishan/liwenfuel/src/symbolic",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/x/fs",
   "moonbitlang/async",
   "moonbitlang/core/random",
+  "moonbitlang/async/process" @process,
 } for "test"
 
 pkgtype(kind: "library")
@@ -18,5 +21,13 @@ pkgtype(kind: "library")
 options(
   targets: {
     "engine_test.mbt": [ "native" ],
+    "t2_matrix_test.mbt": [ "native" ],
+    "conformance_cli_test.mbt": [ "native" ],
+    "run_fuel_test.mbt": [ "native" ],
+    "levels_test.mbt": [ "native" ],
+    "symbolic_bound_test.mbt": [ "native" ],
+    "symbolic_shape_test.mbt": [ "native" ],
+    "under_bound_test.mbt": [ "native" ],
+    "corpus_mutation_test.mbt": [ "native" ],
   },
 )

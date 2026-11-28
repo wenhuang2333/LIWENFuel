@@ -16,7 +16,7 @@ pub fn parse_i64(s : String) -> Int64 raise UsageError {
     if c < 0x30 || c > 0x39 {
       raise UsageError("not a number: " + s)
     }
-    v = v * 10L + Int64::from_int(c - 0x30)
+    v = v * 10L + (c - 0x30).to_int64()
     i = i + 1
   }
   if neg {

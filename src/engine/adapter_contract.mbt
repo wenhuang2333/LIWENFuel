@@ -58,6 +58,97 @@ pub fn AdapterCapability::can_classify_traps(self : AdapterCapability) -> Bool {
 }
 
 ///|
+/// 适配器的**显式能力声明**（I-06，第二轮基线决策 §四）。
+///
+/// 不要用 `runtime = v8` 之类名称去推断能力。名称只说明"是谁"，能力说明
+/// "能做什么"。C0–C4 分级据此决定某一级能否执行、还是必须报
+/// `NOT_APPLICABLE`——判断依据是能力位，不是运行时名字。
+///
+/// 一个适配器可以具备其中任意子集。例如 wasm5（进程级）能执行（`same_instance_execution`
+/// 为假，因为它每次新起进程）但没有 `post_execution_ledger`；V8 全都有。
+pub(all) struct AdapterCapabilities {
+  /// 能在同一实例上执行（set → call → get 不变实例）
+  same_instance_execution : Bool
+  /// 能在调用前设置预算
+  pre_execution_budget : Bool
+  /// 能读取**该次调用后、同一实例**的账本（fuel/status）
+  post_execution_ledger : Bool
+  /// 能把 trap 分类为 fuel_exhausted / guest_trap
+  trap_classification : Bool
+  /// 能施加内存上限（宿主侧）
+  memory_limit : Bool
+  /// 能施加墙钟上限（宿主侧）
+  wall_clock_limit : Bool
+}
+
+///|
+/// V8 进程内适配器：全部能力。
+pub fn v8_capabilities() -> AdapterCapabilities {
+  {
+    same_instance_execution: true,
+    pre_execution_budget: true,
+    post_execution_ledger: true,
+    trap_classification: true,
+    memory_limit: false,
+    wall_clock_limit: false,
+  }
+}
+
+///|
+/// wasm5 子进程适配器：进程级。能执行，但不能设预算、不能读后置账本、
+/// 不能分类 trap。
+pub fn wasm5_capabilities() -> AdapterCapabilities {
+  {
+    same_instance_execution: false,
+    pre_execution_budget: false,
+    post_execution_ledger: false,
+    trap_classification: false,
+    memory_limit: false,
+    wall_clock_limit: false,
+  }
+}
+
+///|
+/// 能力对象是否满足某一测试等级的最低要求。
+///
+/// 这是 C0–C4 分级的判据：达不到就报 `NOT_APPLICABLE`，而不是硬跑再判失败。
+pub fn AdapterCapabilities::meets(self : AdapterCapabilities, need : AdapterCapabilities) -> Bool {
+  (!need.same_instance_execution || self.same_instance_execution) &&
+  (!need.pre_execution_budget || self.pre_execution_budget) &&
+  (!need.post_execution_ledger || self.post_execution_ledger) &&
+  (!need.trap_classification || self.trap_classification) &&
+  (!need.memory_limit || self.memory_limit) &&
+  (!need.wall_clock_limit || self.wall_clock_limit)
+}
+
+///|
+/// 只声明"需要在同一实例上读后置账本"的能力需求（C2 用）。
+pub fn needs_same_instance_ledger() -> AdapterCapabilities {
+  {
+    same_instance_execution: true,
+    pre_execution_budget: true,
+    post_execution_ledger: true,
+    trap_classification: false,
+    memory_limit: false,
+    wall_clock_limit: false,
+  }
+}
+
+///|
+/// 只声明"需要能分类 trap"的能力需求（C3 用）。
+pub fn needs_trap_classification() -> AdapterCapabilities {
+  {
+    same_instance_execution: true,
+    pre_execution_budget: true,
+    post_execution_ledger: false,
+    trap_classification: true,
+    memory_limit: false,
+    wall_clock_limit: false,
+  }
+}
+
+
+///|
 /// 按适配器能力与观测结果分类。
 ///
 /// - 同实例适配器：读到 status 即按 0/1 分类；读不到则 `unclassified_trap`。
