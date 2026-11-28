@@ -2,7 +2,7 @@
 == 1. 静态上界 ==
 run: Bounded(3)
 == 2. 插桩 ==
-instrumented /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/add.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//lf_demo1.48620/add.metered.wasm
+instrumented /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/add.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//lf_demo1.32795/add.metered.wasm
   rule_id=29c4f2e4f979920a
   enforcement=strict max_overrun_fuel=0
   charge_points=1 max_segment_cost=3
@@ -50,18 +50,22 @@ refused: conditional bound 142 exceeds the invocation budget 141
 结论：同一条件上界既用于执行前决策，也被实测值复核。
 
 ######## demo/04-multiruntime.sh
-== wasm5 未配置：单运行时 C0–C4，不构成双运行时结论 ==
-conformance levels: 1 runtime(s): v8
+== 双运行时矩阵（wasm5 + V8）==
+{
+  "schema_version": "report-v1",
+  "spec": "LFS-1",
+  "engines": ["wasm5", "v8"],
+  "total": 2,
+  "result": { "pass": 2, "measured": 2 },
+  "trap": { "pass": 0, "measured": 0 },
+  "ledger": { "pass": 0, "measured": 0 },
+  "execution_errors": 0,
+  "vectors": [
+    { "vector": "add.json", "result": "comparable", "trap": "not_comparable", "ledger": "not_comparable", "observations": [{ "engine": "wasm5", "capability": "process_per_call", "ok": true, "result": "3", "trapped": false, "fuel": 100, "fuel_phase": "fresh_instance", "status": 0, "status_phase": "fresh_instance", "class": "completed", "error": "" }, { "engine": "v8", "capability": "same_instance", "ok": true, "result": "3", "trapped": false, "fuel": 97, "fuel_phase": "post_call_same_instance", "status": 0, "status_phase": "post_call_same_instance", "class": "completed", "error": "" }] },
+    { "vector": "const.json", "result": "comparable", "trap": "not_comparable", "ledger": "not_comparable", "observations": [{ "engine": "wasm5", "capability": "process_per_call", "ok": true, "result": "42", "trapped": false, "fuel": 50, "fuel_phase": "fresh_instance", "status": 0, "status_phase": "fresh_instance", "class": "completed", "error": "" }, { "engine": "v8", "capability": "same_instance", "ok": true, "result": "42", "trapped": false, "fuel": 49, "fuel_phase": "post_call_same_instance", "status": 0, "status_phase": "post_call_same_instance", "class": "completed", "error": "" }] }
+  ]
+}
 
-C0: PASS (2/2)  binary acceptance
-C1: PASS (2/2)  guest semantics
-C2: PASS (1/1)  fuel ledger
-C3: PASS (3/3)  exhaustion semantics
-C4: PASS (30/30)  dynamic-cost vectors
-
-overall: PASS (all five levels passed)
-
-未执行：wasm5 侧对照（设置 LIWENFUEL_WASM5 后重跑本演示）
 
 ######## demo/05-ci-action.sh
 Finished. moon: no work to do

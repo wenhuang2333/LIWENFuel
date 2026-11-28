@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-11-28 18:53:30
+生成时间：2026-11-28 20:44:30
 
 ## 规则指纹
 
@@ -21,9 +21,9 @@ native 303357c3d9d9975070808827fff6b17e5f120674e845ca994b9e9ced13742877
 
 ## 集成测试执行分母（G-03）
 
-- total: 141
-- not executed: 8
-- executed and passed: 133
+- total: 142
+- not executed: 0
+- executed and passed: 142
 
 ## 变异目录（G-06）
 
@@ -34,7 +34,11 @@ corpus-mutation: modules=26 skipped=2 positions=487 dynamic=13 unsound=961 kille
 
 ## 官方套件
 
-spec: not executed (WABT_DIR / reference_tests unavailable)
+spec: ok
+
+```
+spec: official suite -> files=98 ok=65 rejected=9 wat_rejected=23 no_module=1 fail=0 missing=0 (floor 25 instrumented+verified)
+```
 
 ## CLI JSON 契约（P1-2）
 
@@ -58,11 +62,14 @@ external-validator: ok
 
 ```
 external-validator: originals=30 valid=29 invalid-input=1 instrumented=27 outputs-valid=27 unsupported=2 fixtures=6 fixtures-valid=6 mismatches=0 negative-control=ok
+external-validator: wabt originals-checked=29 accepted=27 rejected=2 outputs-checked=26 valid=26 mismatches=0 tool=1.0.42
 large-module: in=1070954 out=1113032
 ```
 
+## 第二执行环境
+
+- wasm5：已配置（/Users/zhanshishan/.moon/bin/wasm5）
+
 ## 未执行项
 
-- wasm5 引擎：未配置 LIWENFUEL_WASM5，引擎级测试与 conformance lab 未执行
-- 集成测试环境 skip：8 条（引擎或可选依赖缺失，多为未配置 wasm5）；执行并通过 133 条（total 141）
-- 官方 WebAssembly 套件：not executed (WABT_DIR / reference_tests unavailable)
+- 无

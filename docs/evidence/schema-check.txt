@@ -8,7 +8,7 @@
   spec: ok (spec.schema.json)
   capabilities: ok (capabilities.schema.json)
   run: ok (run-report.schema.json)
+  conform: ok (conform-report.schema.json)
+  conformance: ok (conformance-report.schema.json)
   conformance-levels: ok (conformance-levels.schema.json)
-  conform: not executed (LIWENFUEL_WASM5 unset)
-  conformance: not executed (LIWENFUEL_WASM5 unset)
-schema: 11 case(s) validated, 2 not executed
+schema: 13 case(s) validated, 0 not executed

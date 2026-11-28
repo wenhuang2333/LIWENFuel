@@ -1,24 +1,12 @@
 {
   "manifest_version": "evidence-v1",
-  "generated_at": "2026-11-28T18:53:30.602781+08:00",
+  "generated_at": "2026-11-28T20:44:30.442358+08:00",
   "source": {
-    "git_sha": "7f7162c4c6d082f32dff2f91b8cc2e01673b7dd7",
+    "git_sha": "086ec449f8ccfd2f96dc0865ca6ca1c5525f6245",
     "branch": "worktree-fix-d01-d13",
     "tag": "",
-    "dirty": true,
-    "dirty_paths": [
-      "M README.mbt.md",
-      " M cmd/liwenfuel/commands.mbt",
-      " M docs/evidence/benchmark.md",
-      " M docs/evidence/calibration.md",
-      " M docs/evidence/check-summary.md",
-      " M docs/evidence/demos.txt",
-      " M docs/evidence/lia-example.json",
-      " M moon.mod",
-      " M src/instrument/rewrite.mbt",
-      " M src/liwenfuel/report.mbt",
-      " M tests/integration/enforcement_test.mbt"
-    ]
+    "dirty": false,
+    "dirty_paths": []
   },
   "toolchain": {
     "raw": [
@@ -64,54 +52,52 @@
       "value": "303357c3d9d9975070808827fff6b17e5f120674e845ca994b9e9ced13742877"
     },
     "integration": {
-      "total": 141,
-      "not_executed": 8,
-      "executed_passed": 133
+      "total": 142,
+      "not_executed": 0,
+      "executed_passed": 142
     },
-    "spec_suite": "not executed (WABT_DIR / reference_tests unavailable)",
+    "spec_suite": "ok",
     "schema_contract": "ok",
     "not_executed_notes": [
-      "wasm5 引擎：未配置 LIWENFUEL_WASM5，引擎级测试与 conformance lab 未执行",
-      "集成测试环境 skip：8 条（引擎或可选依赖缺失，多为未配置 wasm5）；执行并通过 133 条（total 141）",
-      "官方 WebAssembly 套件：not executed (WABT_DIR / reference_tests unavailable)"
+      "无"
     ]
   },
   "evidence": [
     {
       "path": "docs/evidence/README.md",
-      "bytes": 1474,
-      "sha256": "b38f4bc360a18cae0e234f2a8c11010dea69080dc8c0d92b4b22cd1af436f25b",
-      "mtime": "2026-11-28T10:18:06.289765+00:00"
+      "bytes": 1623,
+      "sha256": "1fe3fd394073b69c05a405a66f70910fb86b0bcf49539c7eb36dbf7ee697db95",
+      "mtime": "2026-11-28T12:35:31.090243+00:00"
     },
     {
       "path": "docs/evidence/benchmark.md",
-      "bytes": 3601,
-      "sha256": "1acaa864bb9765215b4d2ddb8e8f2b4b97d5dace4bf46224b1fdb5049cef653f",
-      "mtime": "2026-11-28T10:53:29.816765+00:00"
+      "bytes": 3600,
+      "sha256": "6424015bded6bb65b11359ac11aacbb68514c35c325efd5026dd6d7ab31d1bcd",
+      "mtime": "2026-11-28T12:44:29.710522+00:00"
     },
     {
       "path": "docs/evidence/bugs.md",
-      "bytes": 3277,
-      "sha256": "f92151379649cd7d436529d0886f211229ece4b9791512ec3358ba11d810cf64",
-      "mtime": "2026-11-23T10:51:45.644710+00:00"
+      "bytes": 4934,
+      "sha256": "e612fbfd9e2b9ec4404c06e24e8653ca5e00b26152cb0ac5197a3bb12a4cc32b",
+      "mtime": "2026-11-28T12:32:58.155468+00:00"
     },
     {
       "path": "docs/evidence/calibration.md",
       "bytes": 2154,
-      "sha256": "0afcdf8ed2ea8b14e749aed662be5d7388ac933a26960fc74e4b85554e09fa48",
-      "mtime": "2026-11-28T10:53:30.566935+00:00"
+      "sha256": "3e19d942e566649779450a6585fbbc1da4ffd31dcdeb49db26c63c9ea3faa29c",
+      "mtime": "2026-11-28T12:44:30.405272+00:00"
     },
     {
       "path": "docs/evidence/check-summary.md",
-      "bytes": 1649,
-      "sha256": "cafc3a7cd4c942561853857857c76f2cb3a8a4254a39c42386336338e71df574",
-      "mtime": "2026-11-28T10:53:30.578618+00:00"
+      "bytes": 1641,
+      "sha256": "43d059506741293f92abdd4a82c0d1730172d14cd2cd38dede60cc8475095b67",
+      "mtime": "2026-11-28T12:44:30.418001+00:00"
     },
     {
       "path": "docs/evidence/demos.txt",
-      "bytes": 3172,
-      "sha256": "0fceb19610443703baa777bbc8b9bc4a514ac7920bafc984ae9c33128d303190",
-      "mtime": "2026-11-28T10:52:58.373419+00:00"
+      "bytes": 4274,
+      "sha256": "99a1150044bd47a03582792d4a04140fef4d891e8e99778bf1323957032e68e2",
+      "mtime": "2026-11-28T12:43:56.586024+00:00"
     },
     {
       "path": "docs/evidence/dynamic-boundary.md",
@@ -121,9 +107,9 @@
     },
     {
       "path": "docs/evidence/external-validator.txt",
-      "bytes": 392,
-      "sha256": "83458eedb869e7a1dd501c680995c6cdbe7fd744774908cc2070e80fc06b10f1",
-      "mtime": "2026-11-28T10:53:00.946885+00:00"
+      "bytes": 793,
+      "sha256": "1ccce65571e34c5f8c2b2abd95ca9719adb7452d316a7cf26c39ce7f298fdeb3",
+      "mtime": "2026-11-28T12:43:59.250169+00:00"
     },
     {
       "path": "docs/evidence/fuzz-nightly.txt",
@@ -147,7 +133,7 @@
       "path": "docs/evidence/fuzz.txt",
       "bytes": 233,
       "sha256": "5161a2f4f40710afc7f47bfd03ed42ba540c613661e6e5ede19fbf243ddca253",
-      "mtime": "2026-11-28T10:52:39.674798+00:00"
+      "mtime": "2026-11-28T12:43:40.047045+00:00"
     },
     {
       "path": "docs/evidence/landscape-2026-11-23.md",
@@ -159,31 +145,37 @@
       "path": "docs/evidence/lia-example.json",
       "bytes": 2060,
       "sha256": "1134e40bec87c43c01d2bbb57420f5656d2a92bd273059672d2601e39dcd3482",
-      "mtime": "2026-11-28T10:52:58.432463+00:00"
+      "mtime": "2026-11-28T12:43:56.645648+00:00"
     },
     {
       "path": "docs/evidence/moonbit-example.txt",
       "bytes": 1239,
       "sha256": "95419c55b1f6b7ec3fa826b41f1e1f41d46f1ffeb0d632992ab6754d7bcd66c3",
-      "mtime": "2026-11-28T10:52:56.644388+00:00"
+      "mtime": "2026-11-28T12:43:56.212504+00:00"
     },
     {
       "path": "docs/evidence/mutation-report.md",
       "bytes": 501,
       "sha256": "b3763095f0b2d852dfcaebd00bdd929f88dd4a39a58a760cd246d234c747d32d",
-      "mtime": "2026-11-28T10:52:45.105205+00:00"
+      "mtime": "2026-11-28T12:43:45.467764+00:00"
     },
     {
       "path": "docs/evidence/mutation.txt",
       "bytes": 224,
       "sha256": "3c83e7933336fb95019601b3b78ba65858bf41ec8a4134389dfe5e78bb354c39",
-      "mtime": "2026-11-28T10:52:45.105019+00:00"
+      "mtime": "2026-11-28T12:43:45.467597+00:00"
     },
     {
       "path": "docs/evidence/schema-check.txt",
-      "bytes": 636,
-      "sha256": "2d0c2dd149835a0341c326237145d8e9882bda60c37d3d9e1918dd4da33fc0ae",
-      "mtime": "2026-11-28T10:52:46.646921+00:00"
+      "bytes": 630,
+      "sha256": "eefecbd24b5d2d7a9b1ce67cef54afe7c8aa971ee2ace81aa7c55d4bdb9bfbb8",
+      "mtime": "2026-11-28T12:43:47.037767+00:00"
+    },
+    {
+      "path": "docs/evidence/spec-suite.txt",
+      "bytes": 128,
+      "sha256": "5922ade669b474f1667edfa47e574b196d0c1b557088b2d5f08ef66afcaa08ab",
+      "mtime": "2026-11-28T12:44:03.267995+00:00"
     }
   ],
   "auxiliary": {
