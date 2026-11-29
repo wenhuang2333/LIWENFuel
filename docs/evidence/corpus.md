@@ -1,6 +1,6 @@
 # MWCBS 语料实测
 
-生成时间：`2026-11-29T06:08:49Z`。本文件由 `script/corpus_report.py` 从同次 JSON 观测生成。
+生成时间：`2026-11-29T07:49:08Z`。本文件由 `script/corpus_report.py` 从同次 JSON 观测生成。
 
 ## 摘要
 
@@ -105,7 +105,7 @@ python3 script/corpus_report.py --out docs/evidence/corpus.json
 | wasm5:bench:fib.recursive | `.mooncakes/moonbitlang/wasm5/bench/wat/fib.recursive.wat` | https://github.com/moonbitlang/wasm5 / 0.1.1 / Apache-2.0 | `640dd08a3cf9608d857958541ce21aca9f5a999f4f3ee7a39838fcaefa08b4a6` | 61 | core-mvp+control-flow+numeric+variables | instrument+verify; run(10)=55 | ok |
 | wasm5:bench:matmul | `.mooncakes/moonbitlang/wasm5/bench/wat/matmul.wat` | https://github.com/moonbitlang/wasm5 / 0.1.1 / Apache-2.0 | `141131c144f817fab2cded3060f050e95031785f8cd4e7c02c9a1da08349fe66` | 228 | core-mvp+control-flow+globals+memory+numeric+variables | instrument+verify; run(2)=0 | ok |
 | wasm5:bench:primes | `.mooncakes/moonbitlang/wasm5/bench/wat/primes.wat` | https://github.com/moonbitlang/wasm5 / 0.1.1 / Apache-2.0 | `e64b05ec6d3c97917d6e376b19d19decb1c384ee9c94c6e5fb1a603e7d97abae` | 188 | core-mvp+control-flow+memory+numeric+variables | instrument+verify; run(5)=11 | ok |
-| moonbit:example:add3 | `examples/moonbit_add/lib/lib.mbt` | https://github.com/wenhuang2333/LIWENFuel / 0.1.1 / Apache-2.0 | `4604bc63ff2420dede98f34f10665956915f8234f39c9bc71dd4c6ae12db70b6` | 325 | core-mvp+memory+numeric+reference-types+table+variables | instrument+verify; add3(1,2,3)=6 | ok |
+| moonbit:example:add3 | `examples/moonbit_add/lib/lib.mbt` | https://github.com/wenhuang2333/LIWENFuel / 0.2.0 / Apache-2.0 | `4604bc63ff2420dede98f34f10665956915f8234f39c9bc71dd4c6ae12db70b6` | 325 | core-mvp+memory+numeric+reference-types+table+variables | instrument+verify; add3(1,2,3)=6 | ok |
 | wasm5:spec:type-rec:first-module | `.mooncakes/moonbitlang/wasm5/test/reference_tests/type-rec.wast` | https://github.com/moonbitlang/wasm5 / 0.1.1 / Apache-2.0 | `105206200dc23984983fb05c25da70059391885c0c4dff15b9905e74d0bd699e` | 104 | core-mvp+unsupported:gc | LF-E002 GC typed function reference (value type 0x64) | declared-unsupported |
 | wasm5:spec:unreachable:first-module | `.mooncakes/moonbitlang/wasm5/test/reference_tests/unreachable.wast` | https://github.com/moonbitlang/wasm5 / 0.1.1 / Apache-2.0 | `3b0e72fa44e458e563e9bcba58332af31a21a7e7a1cd5857a6cab94c87a80481` | 1785 | core-mvp+control-flow+globals+memory+numeric+reference-types+table+variables | instrument+verify; trap | ok |
 
@@ -163,9 +163,9 @@ python3 script/corpus_report.py --out docs/evidence/corpus.json
 
 ## 工具链与身份
 
-- CLI：`liwenfuel 0.1.1 (LFS-1)`，SHA256 `3973a367e4145cb636feb743c8f10f4d3bd36a82bc22af7110454fccf0b12ada`。
+- CLI：`liwenfuel 0.2.0 (LFS-1)`，SHA256 `eef52081a5bc53b13a3339cc729794fd17cc017aa6d637e5e30f4932e4e8c688`。
 - 成本模型：`cost-v1`，rule_id `29c4f2e4f979920a`。
-- MoonBit：`moon 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/toolchain-content-test/bin/moon moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/toolchain-content-test/bin/moonc moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/toolchain-content-test/bin/moonrun`。
+- MoonBit：`moon 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/moonbit/bin/moon moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/moonbit/bin/moonc moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/moonbit/bin/moonrun`。
 - WABT：`1.0.42`；wasm-tools：`wasm-tools 1.263.0`。
 - Node/V8：`v24.15.0` / `13.6.233.17-node.48`；wasm5：`0.1.1`。
 

@@ -1,8 +1,8 @@
 {
   "schema_version": "release-assets-v1",
-  "generated_at": "2026-11-29T06:09:18.522767+00:00",
+  "generated_at": "2026-11-29T07:49:38.183867+00:00",
   "source": {
-    "git_sha": "e92db4e269deae590d8a74cf165c832daa2c4a1a",
+    "git_sha": "4fbac893ffbe9de9ff70efe7510dbf7877c630db",
     "dirty": false
   },
   "assets": [
@@ -27,20 +27,20 @@
     {
       "path": "docs/MWCBS.md",
       "role": "corpus-guide",
-      "bytes": 10626,
-      "sha256": "cfb49fe0ea5c54ec1f65ca22b7c3c4e83b72d2e5473582b5cfb4c696194ddd61"
+      "bytes": 10612,
+      "sha256": "d84b9c98ff8df21e5b9a8fea864f509e8cef15d546289001bb4c22c9c3ac4711"
     },
     {
       "path": "docs/evidence/corpus.json",
       "role": "corpus-results",
-      "bytes": 306712,
-      "sha256": "2ae42a5963526b5be3ed68f224d1f32836702ffc2be019c60c793f6e1f7285f3"
+      "bytes": 306591,
+      "sha256": "2751701029c3fb5abc4501473855bfac4e1b030474131b8f76717e01f8832fa5"
     },
     {
       "path": "docs/evidence/corpus.md",
       "role": "corpus-summary",
-      "bytes": 22657,
-      "sha256": "231d0750a5c104982118998e8dd144e80e60b67940e6db2303a7f2fa5674c282"
+      "bytes": 22612,
+      "sha256": "61b2a3fd4f0362022550586f2541720e8c243102746785609aa245490fbf9821"
     },
     {
       "path": "docs/schema/audit-summary.schema.json",
@@ -130,7 +130,7 @@
       "path": "examples/ci_action_demo/.github/workflows/audit.yml",
       "role": "consumer-workflow",
       "bytes": 1049,
-      "sha256": "adaa5866f6b760a02ff61405c18380b75de897ee5d95380ebe88480b07dd957c"
+      "sha256": "82d93b62a855ef4df11678809655aa289538afe8782ba07dce29ba529635e1b6"
     },
     {
       "path": "examples/ci_action_demo/lib/lib.mbt",
@@ -184,7 +184,7 @@
       "path": "examples/lia/public-vectors.json",
       "role": "interoperability-results",
       "bytes": 230024,
-      "sha256": "9e2b8507ec19e555d098f4a6316535f6f413bbb52e9e51289e3621c503d7c887"
+      "sha256": "38021f64bc2ea5a00363418ffbe6370f5f0b08350d46da47d89f236d7d76369c"
     },
     {
       "path": "examples/lia/public-vectors.md",

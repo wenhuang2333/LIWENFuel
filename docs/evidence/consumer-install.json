@@ -1,11 +1,12 @@
 {
-  "schema_version": "consumer-install-v1",
+  "schema_version": "consumer-install-v2",
   "package": "zhanshishan/liwenfuel/cmd/liwenfuel",
-  "version": "0.1.1",
-  "cli_identity": "liwenfuel 0.1.0 (LFS-1)",
-  "cli_sha256": "bdabd98fcaec72f3781659e38729c6883b2e23540e9c01f4cbd27b8534fcfb03",
-  "installation_command": "moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.1.1 --bin <isolated-temp-bin>",
+  "version": "0.2.0",
+  "cli_identity": "liwenfuel 0.2.0 (LFS-1)",
+  "cli_output_sha256": "6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9",
+  "executable_sha256": "a1bb851b64e1d5f9b9ffbb10b7bc7a3070c328e9f7737b7baaceb395c94bbad5",
+  "installation_command": "moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.2.0 --bin <isolated-temp-bin>",
   "command_status": "ok",
-  "executed_at": "2026-11-28T21:19:37Z",
+  "executed_at": "2026-11-29T07:42:08Z",
   "source": "public-registry"
 }
