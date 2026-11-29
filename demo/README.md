@@ -10,7 +10,7 @@
 | `02-tamper-detect.sh` | `add.wasm` 与 `fill.wasm` 的真实插桩模块 | 生成五类字节篡改，逐个 `verify --original` | 删除计量点 `VF-201`；动态 Helper `VF-205`；业务指令 `VF-301`；规则摘要 `VF-401`；Fuel 初值 `VF-105`；均退出 3 | 生成器依赖固定夹具字节模式；模板变化时失败，不静默替换案例；不宣称覆盖所有攻击面 |
 | `03-conditional-bound.sh` | `fill.wasm`，参数 `n0 in [0,1024]` | 生成条件上界 → 插桩 → 预算 142 执行 → 预算 141 执行前拒绝 | `14 + ceil_div(n0,8)`；1024 时上界 142；预算 142 完成，141 退出 20 | 只覆盖已实现的 `memory.fill` 条件成本；不证明任意参数或任意动态指令；无 Node 时执行步记为未执行 |
 | `04-multiruntime.sh` | `tests/lab_vectors` 中相同模块、规则、输入和预算 | wasm5 进程适配器与 V8 同实例适配器分别执行并汇总 | 返回值可比较；新实例燃料、Trap 和账本按能力标 `not_comparable`，不进入通过率 | 仅覆盖实验室向量；进程适配器不能报告调用后余额；没有 wasm5 时只跑单运行时分级向量并明确未执行 |
-| `05-ci-action.sh` | `examples/ci_action_demo` 的独立 MoonBit 库，导出 `add3` | 构建 → 候选 Action 审计，预算 7 与 6 各一次 | 7 通过；6 在决策阶段退出 1；每次使用独立 run 目录 | 项目内消费者夹具，不是外部团队采用记录；公开 `0.1.1` 包身份差异发布前必须修复 |
+| `05-ci-action.sh` | `examples/ci_action_demo` 的独立 MoonBit 库，导出 `add3` | 构建 → 候选 Action 审计，预算 7 与 6 各一次 | 7 通过；6 在决策阶段退出 1；每次使用独立 run 目录 | 项目内消费者夹具，不是外部团队采用记录；Action 引用已推送的候选提交，公开包用 `0.2.0` |
 
 ## 复现
 

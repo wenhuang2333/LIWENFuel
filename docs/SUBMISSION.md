@@ -7,15 +7,15 @@
 
 | 项 | 当前值 / 入口 | 状态 |
 | --- | --- | --- |
-| 受测源码提交 | `docs/evidence/release-identity.json` 的 `source.tested_commit` | 本地候选已提交；与证据清单 `source.git_sha` 一致 |
+| 受测源码提交 | `docs/evidence/release-identity.json` 的 `source.tested_commit` | 候选源码已提交并推送到远端 `main`；与证据清单 `source.git_sha` 一致 |
 | 现有 `v0.1.1` 解引用 | `b64d439145a9d5b0df49fccfbea34c1b6c2218b3` | 已有；不是本轮候选修复 |
-| 新发布标签 | 无 | 待授权推送与发布 |
-| 公开包 | `zhanshishan/liwenfuel/cmd/liwenfuel@0.1.1` | 安装成功，但 CLI 回显 `0.1.0`；记录见 `docs/evidence/public-install.txt` 与 `consumer-install.json` |
-| 候选 CLI 身份 | `docs/evidence/cli-identity.txt` | 当次构建版本 `0.1.1`，含路径与 SHA-256 |
+| 新发布标签 | `v0.2.0`，解引用值见 `docs/evidence/release-identity.json` | 指向本轮受测源码提交，与证据提交分开 |
+| 公开包 | `zhanshishan/liwenfuel/cmd/liwenfuel@0.2.0` | 安装成功且 CLI 回显 `liwenfuel 0.2.0 (LFS-1)`；历史 `0.1.1` 回显 `0.1.0`；记录见 `docs/evidence/public-install.txt` 与 `consumer-install.json` |
+| 候选 CLI 身份 | `docs/evidence/cli-identity.txt` | 当次构建版本、路径、可执行文件 SHA-256 与自描述输出摘要 |
 | 工具链与依赖 | `script/toolchain.lock`、`moon.mod`、`docs/evidence/toolchain-lock.txt` | 已锁定并验证 |
-| 发布身份 | `docs/RELEASE-INDEX.md`、`docs/evidence/release-identity.json` | 清单已建立；候选状态，未发布；缺口见清单 blockers |
+| 发布身份 | `docs/RELEASE-INDEX.md`、`docs/evidence/release-identity.json` | 清单已建立；消费者记录须来自公开注册表，否则保持 fail-closed |
 | 发布资产 | `docs/evidence/release-assets.json` | 37 个文件，10 项反例通过 |
-| 安装说明 | `README.mbt.md`、`docs/REPRODUCIBILITY.md` | 已提供；公开重取仍阻断 |
+| 安装说明 | `README.mbt.md`、`docs/REPRODUCIBILITY.md` | 已提供；公开 `0.2.0` 重取身份已核对 |
 
 ## 证据与规格
 
@@ -71,7 +71,7 @@
 1. 在干净候选提交上重跑完整 Gate，记录受测源码提交。
 2. 将证据差异提交为独立证据提交，用发布标签指向受测源码提交，并保存公开消费者安装记录。
 3. 用 `docs/RELEASE-INDEX.md` 生成并校验发布身份；身份不一致时停止发布。
-4. 从公开入口重新安装并核对版本、回显和二进制摘要；失败则保留旧版并发布修复版。
+4. 从公开入口重新安装并核对版本、回显和自描述输出摘要；失败则保留旧版并发布修复版。
 5. 在独立第三方仓库运行固定 Action，保留公开日志、分支保护和处理决定。
 6. 邀请 FuelGuard 作者审阅 LIA 向量，按实际回复更新合作状态。
 7. 补齐报名、队伍和截止日证据后，才把本索引标为正式提交。

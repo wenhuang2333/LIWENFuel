@@ -17,19 +17,19 @@ LIWENFuel 是引擎无关（engine-agnostic）的 WebAssembly 指令级燃料计
 ## 安装
 
 需要锁定版本的 MoonBit 工具链；源码仓库可用 `script/install_moonbit.sh` 安装并校验摘要。
-公开 Mooncakes `0.1.1` 包目前实测回显 `liwenfuel 0.1.0 (LFS-1)`，与包版本不一致；
-消费者 Action 会 fail-closed。发布身份修复前，请从候选源码构建，不把该公开包用于准入。
+公开 Mooncakes `0.2.0` 包实测回显 `liwenfuel 0.2.0 (LFS-1)`，与包版本一致；历史 `0.1.1`
+包回显 `0.1.0`，消费者 Action 对它 fail-closed。
 
 从 mooncakes.io 安装固定 CLI 版本：
 
 ```sh
-moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.1.1
+moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.2.0
 ```
 
 在其它 MoonBit 项目中作为库使用：
 
 ```sh
-moon add zhanshishan/liwenfuel@0.1.1
+moon add zhanshishan/liwenfuel@0.2.0
 ```
 
 ## 快速开始
@@ -116,8 +116,9 @@ LIWENFUEL_WASM5="$PWD/_build/wasm5/wasm5" sh script/check.sh
 
 2026-11-29 的候选树验证使用仓库构建的 wasm5 实际执行了引擎级测试。
 候选树验证已通过四后端检查、151 项集成、16 项 Schema、变异、示例、演示、LIA、
-语料和外部验证；完整 Gate 在消费者工作流固定引用检查处失败：当前 pin 仍指向缺少新契约的
-旧 Action 提交。本地 Action 契约已通过；提交候选并更新 pin 前，不称完整 Gate 通过。
+语料和外部验证；本地 Action 契约已通过。消费者工作流的 Action pin 固定在已推送的候选提交
+`976029d692debcc7830ba880cded3e638abe4983`，CLI 版本取 `0.2.0`。完整 Gate 的当次判定以
+`docs/evidence/check-summary.md` 与 `docs/evidence/release-identity.json` 为准。
 
 - **引擎测试**：集成测试 151/151 执行通过，0 条因缺 wasm5 跳过。
 - **T5 / T6**：原始与插桩模块在 wasm5 上返回相同结果；`fuel=N` 通过且余量 0，
@@ -145,8 +146,8 @@ LIWENFUEL_WASM5="$PWD/_build/wasm5/wasm5" sh script/check.sh
 | `evidence-manifest.json` | 源码 SHA、工具链、依赖摘要、全部证据与目录外发布资产的 SHA-256 |
 | `release-assets.json` | 37 个版本化发布资产的角色、字节数与 SHA-256 |
 | `release-identity.json` | 受测源码、证据提交、标签、包、CLI、工具链、依赖和命令状态；未发布时明确阻断 |
-| `cli-identity.txt` | 候选 CLI 版本、路径与实际二进制 SHA-256 |
-| `public-install.txt` / `consumer-install.json` | 公开 `0.1.1` 包实际安装回显 `0.1.0` 的阻断记录 |
+| `cli-identity.txt` | 候选 CLI 版本、路径、实际二进制 SHA-256 与自描述输出摘要 |
+| `public-install.txt` / `consumer-install.json` | 公开包安装回显、自描述摘要与可执行文件摘要 |
 | `wasm5-build.txt` / `wasm5-engine.txt` | wasm5 隔离构建输入与实际引擎摘要、smoke 结果 |
 | `audit-contract.txt` | 消费者 Action 的 run 身份、快照、报告契约和失败归档回归 |
 | `mutation-report.md` | M01–M27 变异杀伤报告 |
@@ -165,9 +166,10 @@ LIWENFUEL_WASM5="$PWD/_build/wasm5/wasm5" sh script/check.sh
 
 ## 发布
 
-- 候选源码版本 0.1.1，Apache-2.0；尚未形成发布提交或标签。
-- 发布入口见 `docs/RELEASE-INDEX.md`；候选身份当前为 `blocked`，不能当作正式发布。
-- 公开 Mooncakes `0.1.1` 包的 CLI 回显仍为 `0.1.0`，发布身份处于阻断状态。
+- 发布源码版本 0.2.0，Apache-2.0；发布标签、证据提交与受测源码提交记录在
+  `docs/evidence/release-identity.json`。
+- 发布入口见 `docs/RELEASE-INDEX.md`；身份清单未标记 `released` 时不能当作正式发布。
+- 公开 Mooncakes `0.2.0` 包安装后回显 `liwenfuel 0.2.0 (LFS-1)`，与候选 CLI 一致。
 - GitHub: <https://github.com/wenhuang2333/LIWENFuel>
 - mooncakes: <https://mooncakes.io/docs/zhanshishan/liwenfuel>
 

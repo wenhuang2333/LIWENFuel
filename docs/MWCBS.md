@@ -134,7 +134,7 @@ V8 与 wasm5 的 Binary Validation 单元均为 `not_applicable=37`，因为该�
 
 ## 7 工具链与身份
 
-- CLI：`liwenfuel 0.1.1 (LFS-1)`，SHA-256 `40d2a63c94f31c922f8ecfe85d89a327ba87d03d84b0ad70025e273aa422b296`。
+- CLI 版本与当次构建摘要见 `docs/evidence/cli-identity.txt`，不在此重复具体值。
 - 成本模型：`cost-v1`，rule_id `29c4f2e4f979920a`，rule_sha256 `29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055`。
 - MoonBit：`0.1.20261126 (ccd306a 2026-11-26)`；WABT：`1.0.42`；wasm-tools：`1.263.0`。
 - Node：`v24.15.0`；V8：`13.6.233.17-node.48`；wasm5：`0.1.1`。

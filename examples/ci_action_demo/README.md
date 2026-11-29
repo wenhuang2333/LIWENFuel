@@ -26,13 +26,13 @@ MOON_HOME="$PWD/_build/toolchain-content-test" sh examples/ci_action_demo/toolch
 
 `.github/workflows/audit.yml` 将 checkout 和 Action 固定在完整提交，不使用浮动标签。
 工具链由夹具内的锁定脚本安装，归档 SHA-256、core SHA-256、精确版本和逐文件内容清单
-任一不符都会失败。当前 Action 引用本轮加固提交
-`2ea2536c22091afed050aadff79fd7f9c7c562d1`。该提交已保存在本地候选历史中，尚未推送
-或发布；公开工作流必须从远端实际解析该提交，并从公开入口核验 CLI 身份。
+任一不符都会失败。当前 Action 引用已推送的候选提交
+`976029d692debcc7830ba880cded3e638abe4983`，CLI 版本取 `0.2.0`。公开工作流从远端解析该
+提交，并从公开入口安装 `zhanshishan/liwenfuel/cmd/liwenfuel@0.2.0`。
 
 ## 状态与限制
 
 - 这是项目内的独立消费者布局和真实本地审计，不是外部团队已经采用的记录。
-- 当前公开 Mooncakes `0.1.1` 的 CLI 回显仍为 `liwenfuel 0.1.0`，因此不能把该工作流写成
-  已通过的公开安装证明。
+- 公开 `0.2.0` 包安装后回显 `liwenfuel 0.2.0 (LFS-1)`；历史 `0.1.1` 包回显 `0.1.0`，
+  Action 的精确版本检查会拒绝它。外部仓库的真实运行链接仍待产生。
 - 真实外部采用需要独立仓库、公开运行链接、分支保护和处理决定；本目录不预填这些证据。
