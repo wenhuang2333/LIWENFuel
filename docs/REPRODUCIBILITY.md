@@ -26,8 +26,9 @@ test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
 test -z "$(git status --porcelain)"
 ```
 
-当前候选修复仍在未提交工作树中，`fd2b2c1b0cfe00f588a750f514850b41645ee2dd`
-只是候选基线，不是本轮受测发布提交。发布索引填写前不要把该 SHA 当作交付版本。
+当前候选源码已提交；受测 SHA 以 `docs/evidence/evidence-manifest.json` 的 `source.git_sha`
+与 `docs/evidence/release-identity.json` 的 `source.tested_commit` 为准。公开包和发布标签
+尚未与本候选身份闭合。
 
 ## 3. 固定工具链、依赖和第二执行环境
 

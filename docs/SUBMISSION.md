@@ -7,14 +7,13 @@
 
 | 项 | 当前值 / 入口 | 状态 |
 | --- | --- | --- |
-| 候选基线提交 | `fd2b2c1b0cfe00f588a750f514850b41645ee2dd` | 已有；不含本轮未提交修复 |
-| 本轮候选源码 | `worktree-fix-d01-d13`，包含本轮修复 | 以 `docs/evidence/release-identity.json` 的 `source.tested_commit` 为受测身份 |
+| 受测源码提交 | `docs/evidence/release-identity.json` 的 `source.tested_commit` | 本地候选已提交；与证据清单 `source.git_sha` 一致 |
 | 现有 `v0.1.1` 解引用 | `b64d439145a9d5b0df49fccfbea34c1b6c2218b3` | 已有；不是本轮候选修复 |
-| 新发布标签 | 无 | 待授权提交与发布 |
+| 新发布标签 | 无 | 待授权推送与发布 |
 | 公开包 | `zhanshishan/liwenfuel/cmd/liwenfuel@0.1.1` | 安装成功，但 CLI 回显 `0.1.0`；记录见 `docs/evidence/public-install.txt` 与 `consumer-install.json` |
 | 候选 CLI 身份 | `docs/evidence/cli-identity.txt` | 当次构建版本 `0.1.1`，含路径与 SHA-256 |
 | 工具链与依赖 | `script/toolchain.lock`、`moon.mod`、`docs/evidence/toolchain-lock.txt` | 已锁定并验证 |
-| 发布身份 | `docs/RELEASE-INDEX.md`、`docs/evidence/release-identity.json` | 清单已建立；候选 `blocked`，未发布 |
+| 发布身份 | `docs/RELEASE-INDEX.md`、`docs/evidence/release-identity.json` | 清单已建立；候选状态，未发布；缺口见清单 blockers |
 | 发布资产 | `docs/evidence/release-assets.json` | 37 个文件，10 项反例通过 |
 | 安装说明 | `README.mbt.md`、`docs/REPRODUCIBILITY.md` | 已提供；公开重取仍阻断 |
 
@@ -59,7 +58,7 @@
 
 ## 晋级条件
 
-1. 获得授权后提交本轮修复，在干净提交上重跑完整 Gate，记录受测源码提交。
+1. 在干净候选提交上重跑完整 Gate，记录受测源码提交。
 2. 将证据差异提交为独立证据提交，用发布标签指向受测源码提交，并保存公开消费者安装记录。
 3. 用 `docs/RELEASE-INDEX.md` 生成并校验发布身份；身份不一致时停止发布。
 4. 从公开入口重新安装并核对版本、回显和二进制摘要；失败则保留旧版并发布修复版。
