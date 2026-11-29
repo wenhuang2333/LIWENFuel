@@ -62,5 +62,5 @@ Component Model 与 Wasm-GC 当前只建立 Feature Profile 和拒绝边界，�
 ## 证据入口
 
 `docs/evidence/check-summary.md` 汇总当次 Gate；`evidence-manifest.json` 绑定每个
-证据文件；`docs/REPRODUCIBILITY.md` 给出从干净提交重建的步骤。公开包身份、唯一
-发布提交和真实外部采用尚未完成，状态见 `docs/SUBMISSION.md`。
+证据文件；`docs/REPRODUCIBILITY.md` 给出从干净提交重建的步骤。公开包身份与发布提交
+见 `docs/RELEASE-INDEX.md`；真实外部采用尚未完成，状态见 `docs/SUBMISSION.md`。

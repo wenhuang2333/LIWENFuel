@@ -26,9 +26,9 @@ test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
 test -z "$(git status --porcelain)"
 ```
 
-当前候选源码已提交；受测 SHA 以 `docs/evidence/evidence-manifest.json` 的 `source.git_sha`
-与 `docs/evidence/release-identity.json` 的 `source.tested_commit` 为准。公开包和发布标签
-尚未与本候选身份闭合。
+当前候选源码已提交，发布标签 `v0.2.0` 指向本轮受测源码提交；受测 SHA 以
+`docs/evidence/evidence-manifest.json` 的 `source.git_sha` 与
+`docs/evidence/release-identity.json` 的 `source.tested_commit` 为准。
 
 ## 3. 固定工具链、依赖和第二执行环境
 
