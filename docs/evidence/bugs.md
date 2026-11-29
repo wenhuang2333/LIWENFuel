@@ -87,3 +87,16 @@
 - 根因：模块解码只接受节 id 1–12，13 落入未知节。
 - 修复：节 id 13 显式报 `LF-E002 exception handling (tag section)`。
 - 发现者：官方套件 `imports`、`instance`、`try_table`。
+
+## B11 发布身份文档提交后 `--verify` 必然失配
+
+- 现象：按 `docs/RELEASE-INDEX.md` 的顺序提交发布身份后，
+  `python3 script/release_identity.py --verify --require-released` 报
+  `release identity source does not match current state`，已发布的身份无法自证。
+- 根因：`build()` 允许 HEAD 是证据提交之后的仅证据提交，`verify()` 却把
+  `source.current_commit` 做严格等值比较；文档一旦提交，HEAD 就必然前进一个
+  仅证据提交，两个判定互相矛盾。
+- 修复：新增 `evidence_only_advance()`，`verify()` 在 `tested_commit`、`dirty` 完全相等
+  且记录提交到 HEAD 的差异全部落在 `docs/evidence/` 内时接受该差异；任何非证据改动
+  仍判失配。补 1 项回归，共 16 项。
+- 发现者：0.2.0 发布流程实测（`temp/v020_finalize.sh` 的 `--verify` 步骤）。

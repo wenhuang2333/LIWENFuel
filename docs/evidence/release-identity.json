@@ -1,27 +1,30 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-11-29T07:50:05.853283+00:00",
+  "generated_at": "2026-11-29T07:54:20.588816+00:00",
   "release": {
-    "status": "released",
-    "blockers": [],
+    "status": "candidate",
+    "blockers": [
+      "release tag not provided",
+      "evidence commit not provided"
+    ],
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
-    "tested_commit": "4fbac893ffbe9de9ff70efe7510dbf7877c630db",
-    "current_commit": "a6497916ae3dd93d5e4c633471f8b29f1b8ee99d",
+    "tested_commit": "91fafbd40f0ad6104fe323a1ed4730fe290ea3b1",
+    "current_commit": "91fafbd40f0ad6104fe323a1ed4730fe290ea3b1",
     "dirty": false
   },
   "evidence": {
-    "commit": "a6497916ae3dd93d5e4c633471f8b29f1b8ee99d",
-    "status": "verified",
+    "commit": null,
+    "status": "not provided",
     "manifest": "docs/evidence/evidence-manifest.json",
-    "manifest_sha256": "e944008842c59e2b36db162e9163b1dc6f46ad8288536f1bd8da9fd37bee9c23",
+    "manifest_sha256": "2929664aab68274650f1863f9760b04e211a4f3ff8f9d7ef9769a41a17c797a9",
     "asset_inventory": "docs/evidence/release-assets.json",
-    "asset_inventory_sha256": "b7b3208849d6d214cca2b432f9b728275c61d63f0703bf712212d92e6ce0c867"
+    "asset_inventory_sha256": "bcd1fd4f26cb754f97abf5cb972bb8df169ca662df9ca09e46802185e06bcc8a"
   },
   "tag": {
-    "name": "v0.2.0",
-    "commit": "4fbac893ffbe9de9ff70efe7510dbf7877c630db"
+    "name": null,
+    "commit": null
   },
   "package": {
     "name": "zhanshishan/liwenfuel/cmd/liwenfuel",
