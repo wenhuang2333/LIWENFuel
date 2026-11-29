@@ -1,6 +1,6 @@
 # MWCBS 语料实测
 
-生成时间：`2026-11-29T05:48:39Z`。本文件由 `script/corpus_report.py` 从同次 JSON 观测生成。
+生成时间：`2026-11-29T05:56:15Z`。本文件由 `script/corpus_report.py` 从同次 JSON 观测生成。
 
 ## 摘要
 
