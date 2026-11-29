@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/verify-report.schema.json",
   "title": "LIWENFuel verify report",
-  "description": "Output of `liwenfuel verify <metered.wasm> [--original <in.wasm>] --json`. `ok=false` with a non-empty `violations` array is a sound rejection, not a crash.",
+  "description": "Output of `liwenfuel verify <metered.wasm> [--original <in.wasm>] --json`. `ok=false` with a non-empty `violations` array is a sound rejection, not a crash. A null func or offset means that no local position is available.",
   "type": "object",
   "required": ["schema_version", "ok", "verification_level", "erased_sha256", "violations", "stats"],
   "additionalProperties": false,
@@ -12,7 +12,14 @@
     "verification_level": {
       "enum": ["structural", "original-bound", "conditional-bound"]
     },
-    "erased_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "erased_sha256": {
+      "type": "string",
+      "description": "Empty only when a rejected module cannot be decoded or erased.",
+      "anyOf": [
+        { "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        { "const": "" }
+      ]
+    },
     "violations": {
       "type": "array",
       "items": {
@@ -20,9 +27,13 @@
         "required": ["code", "func", "offset", "message"],
         "additionalProperties": false,
         "properties": {
-          "code": { "type": "string", "pattern": "^VF-[0-9]{3}$" },
-          "func": { "type": "integer", "minimum": 0 },
-          "offset": { "type": "integer", "minimum": 0 },
+          "code": { "type": "string", "pattern": "^VF-[0-9]{3}(?![\\s\\S])" },
+          "func": { "type": ["integer", "null"], "minimum": 0 },
+          "offset": {
+            "type": ["integer", "null"],
+            "minimum": 0,
+            "description": "V2 uses an index in the erased instruction sequence; V3 uses the original instruction byte offset; null means no local position is available."
+          },
           "message": { "type": "string" }
         }
       }
@@ -37,5 +48,20 @@
         "max_segment_cost": { "type": "integer", "minimum": 0 }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "ok": { "const": true } }, "required": ["ok"] },
+      "then": {
+        "properties": {
+          "erased_sha256": { "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+          "violations": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "ok": { "const": false } }, "required": ["ok"] },
+      "then": { "properties": { "violations": { "minItems": 1 } } }
+    }
+  ]
 }

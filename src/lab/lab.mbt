@@ -335,7 +335,7 @@ pub fn Comparison::is_error(self : Comparison) -> Bool {
 }
 
 ///|
-/// 退出码：执行错误 4；任一返回值不一致 3；其余 0。
+/// 退出码：执行错误 4；返回值、Trap 分类或账本任一不一致 3；其余 0。
 ///
 /// **不可比较不算失败**：它是能力差异，不是计量不一致。
 pub fn exit_code_of(r : LabReport) -> Int {
@@ -343,9 +343,10 @@ pub fn exit_code_of(r : LabReport) -> Int {
     return 4
   }
   for row in r.rows {
-    match row.result_cmp {
-      Comparison::Mismatch => return 3
-      _ => ()
+    if row.result_cmp is Comparison::Mismatch ||
+      row.trap_cmp is Comparison::Mismatch ||
+      row.ledger_cmp is Comparison::Mismatch {
+      return 3
     }
   }
   0

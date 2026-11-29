@@ -33,7 +33,11 @@ pub async fn read_input_or_stdin(path : String) -> Bytes? {
 ///
 /// 并发写同一最终目标的语义：**最后成功完成 rename 的进程获胜**；
 /// 本工具不在目标文件上加锁（锁会跨进程生命周期，CI 里难以安全回收）。
-pub async fn write_output_atomic(path : String, content : Bytes) -> Bool {
+pub async fn write_output_atomic(
+  path : String,
+  content : Bytes,
+  permission~ : Int32 = 0o644,
+) -> Bool {
   if path == "-" {
     @asyncstdio.stdout.write(content)
     return true
@@ -43,12 +47,19 @@ pub async fn write_output_atomic(path : String, content : Bytes) -> Bool {
   let mut fh : @asyncfs.File? = None
   // 64 次尝试足够覆盖同一时间戳下的高并发；冲突时序号递增。
   while attempt < 64 && fh is None {
-    let cand = path + ".lwtmp." + @env.now().to_string() + "." + attempt.to_string()
-    let f = try @asyncfs.create(
-      cand,
-      allow_existing=false,
-      sync=@asyncfs.SyncMode::Full,
-    ) catch {
+    let cand = path +
+      ".lwtmp." +
+      @env.now().to_string() +
+      "." +
+      attempt.to_string()
+    let f = try
+      @asyncfs.create(
+        cand,
+        allow_existing=false,
+        permission~,
+        sync=@asyncfs.SyncMode::Full,
+      )
+    catch {
       _ => None
     } noraise {
       file => Some(file)
@@ -76,11 +87,7 @@ pub async fn write_output_atomic(path : String, content : Bytes) -> Bool {
   }
   file.close()
   if !wrote {
-    let _ = try {
-      @asyncfs.remove(tmp)
-    } catch {
-      _ => ()
-    }
+    let _ = @asyncfs.remove(tmp) catch { _ => () }
     eprintln("cannot write " + path)
     return false
   }
@@ -92,11 +99,7 @@ pub async fn write_output_atomic(path : String, content : Bytes) -> Bool {
     _ => false
   }
   if !moved {
-    let _ = try {
-      @asyncfs.remove(tmp)
-    } catch {
-      _ => ()
-    }
+    let _ = @asyncfs.remove(tmp) catch { _ => () }
     eprintln("cannot replace " + path)
     return false
   }
@@ -143,7 +146,7 @@ pub fn list_files_with_suffix(dir : String, suffix : String) -> Array[String] {
 
 ///|
 /// 批量退出码汇总：全部成功为 0，否则取最大的非零码（最严重）。
-pub fn aggregate_exit(codes : Array[Int]) -> Int {
+pub fn aggregate_exit(codes : Array[Int32]) -> Int32 {
   let mut worst = 0
   for c in codes {
     if c > worst {

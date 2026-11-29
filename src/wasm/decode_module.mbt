@@ -21,6 +21,9 @@ pub fn decode_module(bytes : Bytes) -> Module raise LfError {
     raise LfError::Malformed("bad magic", 0)
   }
   let version = r.read_u32_le()
+  if version == 0x0001000dU {
+    raise LfError::Unsupported("component model", 4)
+  }
   if version != 1U {
     raise LfError::Malformed("unsupported version", 4)
   }

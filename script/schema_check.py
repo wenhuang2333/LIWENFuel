@@ -72,6 +72,34 @@ def fill_module():
     code = section(10, vec([uleb(len(body)) + body]))
     return b"\0asm\x01\0\0\0" + types + funcs + mem + exports + code
 
+def overflow_module():
+    """run() -> () { f0 calls f1 twice through a 64-layer DAG. }"""
+    depth = 64
+    types = section(1, vec([bytes([0x60, 0x00, 0x00])]))
+    funcs = section(3, vec([bytes([0x00]) for _ in range(depth)]))
+    exports = section(7, vec([name("run") + bytes([0x00]) + uleb(0)]))
+    bodies = []
+    for index in range(depth):
+        if index == depth - 1:
+            body = bytes([0x00, 0x41, 0x01, 0x1A, 0x0B])
+        else:
+            target = uleb(index + 1)
+            body = bytes([0x00, 0x10, *target, 0x10, *target, 0x0B])
+        bodies.append(uleb(len(body)) + body)
+    code = section(10, vec(bodies))
+    return b"\0asm\x01\0\0\0" + types + funcs + exports + code
+
+def check_strict_patterns(value, location="schema"):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            child = f"{location}.{key}"
+            if key == "pattern" and isinstance(item, str) and item.endswith("$"):
+                raise ValueError(f"{child}: use (?![\\s\\S]) instead of $ for a strict end")
+            check_strict_patterns(item, child)
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            check_strict_patterns(item, f"{location}[{index}]")
+
 def run(cli, argv, cwd):
     env = dict(os.environ)
     p = subprocess.run([cli] + argv, cwd=cwd, env=env,
@@ -104,6 +132,7 @@ def main():
     for path in sorted(schema_dir.glob("*.schema.json")):
         try:
             doc = json.loads(path.read_text(encoding="utf-8"))
+            check_strict_patterns(doc, path.name)
             Draft202012Validator.check_schema(doc)
             schemas[path.name] = Draft202012Validator(doc)
         except Exception as e:
@@ -117,45 +146,63 @@ def main():
         work.mkdir(parents=True)
     (work / "loop.wasm").write_bytes(loop_module())
     (work / "fill.wasm").write_bytes(fill_module())
+    (work / "overflow.wasm").write_bytes(overflow_module())
+    (work / "malformed.wasm").write_bytes(b"not wasm")
 
     cases = []
-    def add(case, argv, schema):
-        cases.append((case, argv, schema))
+    def add(case, argv, schema, expected_rc=0):
+        cases.append((case, argv, schema, expected_rc))
 
     add("instrument", ["instrument", "examples/add.wasm", "--json", "-o", str(work / "add.metered.wasm")], "instrument-report.schema.json")
     add("verify", ["verify", str(work / "add.metered.wasm"), "--original", "examples/add.wasm", "--json"], "verify-report.schema.json")
+    add("verify-rejected", ["verify", "examples/add.wasm", "--json"], "verify-report.schema.json", expected_rc=3)
+    add("verify-malformed", ["verify", str(work / "malformed.wasm"), "--json"], "verify-report.schema.json", expected_rc=3)
     add("bound-bounded", ["bound", "examples/add.wasm", "--export", "run", "--json"], "bound-report.schema.json")
     add("bound-unbounded", ["bound", str(work / "loop.wasm"), "--json"], "bound-report.schema.json")
+    add("bound-overflow", ["bound", str(work / "overflow.wasm"), "--json"], "bound-report.schema.json")
     add("bound-conditional", ["bound", str(work / "fill.wasm"), "--symbolic", "--param", "0:0:1024", "--export", "run", "--json"], "bound-report.schema.json")
     add("inspect", ["inspect", "examples/add.wasm", "--json"], "inspect-report.schema.json")
     add("cost-table", ["cost-table", "--json"], "cost-table.schema.json")
     add("spec", ["spec"], "spec.schema.json")
     add("capabilities", ["capabilities"], "capabilities.schema.json")
     add("run", ["run", str(work / "add.metered.wasm"), "--invoke", "run", "--engine", "v8", "--fuel", "100", "--json"], "run-report.schema.json")
+    add("run-wasm5", ["run", str(work / "add.metered.wasm"), "--invoke", "run", "--engine", "wasm5", "--json"], "run-report.schema.json")
     add("conform", ["conform", "--vectors", "tests/conform", "--json"], "conform-report.schema.json")
     add("conformance", ["conformance", "--vectors", "tests/lab_vectors", "--json"], "conformance-report.schema.json")
 
     have_node = shutil.which("node") is not None
     have_wasm5 = bool(os.environ.get("LIWENFUEL_WASM5"))
+    failures = []
     if have_node:
         lv = work / "levels"
         rc, out, err = run(sys.executable, [str(root / "tests/levels/gen_levels.py"), str(lv), str(cli)], root)
-        if rc == 0 and lv.exists():
+        if rc != 0 or not lv.exists():
+            failures.append(("conformance-levels", f"generator exit={rc}; stderr={err.strip()[:120]}"))
+        else:
             add("conformance-levels", ["conformance-levels", "--vectors", str(lv), "--json"], "conformance-levels.schema.json")
 
-    failures = []
     skipped = []
-    for case, argv, schema_name in cases:
+    validated = 0
+    valid_docs = {}
+    if not have_node:
+        skipped.append(("conformance-levels", "node unavailable"))
+    for case, argv, schema_name, expected_rc in cases:
         if case in ("conform", "conformance") and not have_wasm5:
             skipped.append((case, "LIWENFUEL_WASM5 unset"))
             continue
         if case == "run" and not have_node:
             skipped.append((case, "node unavailable"))
             continue
-        if case == "conformance-levels" and case not in [c[0] for c in cases]:
-            skipped.append((case, "node/python3 unavailable"))
+        if case == "run-wasm5" and not have_wasm5:
+            skipped.append((case, "LIWENFUEL_WASM5 unset"))
+            continue
+        if case == "conformance-levels" and not have_node:
+            skipped.append((case, "node unavailable"))
             continue
         rc, out, err = run(cli, argv, root)
+        if rc != expected_rc:
+            failures.append((case, f"exit={rc}, expected {expected_rc}; stderr={err.strip()[:120]}"))
+            continue
         if not out.strip():
             failures.append((case, f"empty stdout (exit={rc}, stderr={err.strip()[:120]})"))
             continue
@@ -169,6 +216,27 @@ def main():
             failures.append((case, "; ".join(f"{list(e.path)}: {e.message}" for e in errors[:4])))
             continue
         print(f"  {case}: ok ({schema_name})")
+        valid_docs[case] = (doc, schema_name)
+        validated += 1
+
+    negative_controls = 0
+    for case, field in (
+        ("verify", "erased_sha256"),
+        ("verify-rejected", "violation_code"),
+    ):
+        if case not in valid_docs:
+            continue
+        doc, actual_schema = valid_docs[case]
+        negative = json.loads(json.dumps(doc))
+        if field == "erased_sha256":
+            negative[field] += "\n"
+        else:
+            negative["violations"][0]["code"] += "\n"
+        if not list(schemas[actual_schema].iter_errors(negative)):
+            failures.append((f"{case}-{field}-trailing-newline", "schema accepted a trailing newline"))
+        else:
+            print(f"  {case}-{field}-trailing-newline: ok (rejected)")
+            negative_controls += 1
 
     for case, why in skipped:
         print(f"  {case}: not executed ({why})")
@@ -177,9 +245,9 @@ def main():
             print(f"  {case}: FAIL {why}")
         print(f"schema: FAIL {len(failures)} case(s)")
         return 1
-    print(f"schema: {len(cases) - len(skipped)} case(s) validated, {len(skipped)} not executed")
+    print(f"schema: {validated} case(s) validated, {negative_controls} strict-pattern negative control(s), {len(skipped)} not executed")
     if skipped:
-        return 0
+        return 77
     return 0
 
 if __name__ == "__main__":

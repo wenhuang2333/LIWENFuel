@@ -1,6 +1,8 @@
 # 参考来源与合规声明
 
-LIWENFuel **未复制任何第三方源代码**。下表列出设计参考、测试数据来源与许可。
+LIWENFuel 的计量、验证和静态上界实现由本项目编写。第三方实现通过 MoonBit 包依赖使用，
+没有复制为 `src/` 或 `cmd/` 中的项目源码；wasm5 的隔离兼容构建只在临时目录复制依赖源码。
+下表列出设计参考、测试数据来源、依赖与许可。
 
 ## 设计参考（不复制代码）
 
@@ -17,11 +19,20 @@ LIWENFuel **未复制任何第三方源代码**。下表列出设计参考、测
 
 - NIST SHA-256 测试向量：公开标准文档，非代码。
 - 手工构造的 Wasm 模块测试夹具：本项目自写。
+- wasm5 `test/reference_tests`：来自 `moonbitlang/wasm5@0.1.1`，用于官方套件回归。
 
 ## 第三方依赖
 
-运行时依赖仅 `moonbitlang/core`（核心库）。引擎测试经 `LIWENFUEL_WASM5`
-调用外部 wasm5 CLI，不把其代码包含进本项目产物。
+| 包 | 版本 | 用途 | 许可 |
+| --- | --- | --- | --- |
+| `moonbitlang/core` | `1.0.0-rc1+3c0520448` | 锁定工具链核心库 | Apache-2.0 |
+| `moonbitlang/async` | 0.22.10 | 进程、文件与标准输入输出 | Apache-2.0 |
+| `moonbitlang/x` | 0.5.6 | 项目与 wasm5 使用的扩展包 | Apache-2.0 |
+| `moonbitlang/wasm5` | 0.1.1 | 第二执行环境、官方测试语料与独立测试引擎 | Apache-2.0 |
+
+依赖源码由 MoonBit 包管理器解析到 `.mooncakes/`，各包保留自己的许可。
+`script/build_wasm5.sh` 生成的是独立测试 CLI，不把 wasm5 源码加入 LIWENFuel 的
+`src/` 或 `cmd/`；发布 CLI 通过 `LIWENFUEL_WASM5` 调用外部引擎。
 
 ## 声明
 

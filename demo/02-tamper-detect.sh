@@ -1,88 +1,36 @@
 #!/usr/bin/env bash
-# 演示 2：恶意篡改检测。
-# 对同一个插桩模块做四类字节级篡改，验证器必须拒绝并给出原因。
-# 说明：删除计量点、修改动态成本 Helper 两类在 M01–M27 变异套件中，
-# 见 script/mutation.sh 与 tests/integration/mutation_test.mbt。
+# 演示 2：对真实插桩模块做五类字节级篡改，验证器必须拒绝并给出稳定原因。
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 CLI="${LIWENFUEL_BIN:-$ROOT/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe}"
 [ -x "$CLI" ] || { echo "missing CLI: $CLI" >&2; exit 1; }
+command -v python3 >/dev/null 2>&1 || { echo "python3 required" >&2; exit 1; }
 TMP="${TMPDIR:-/tmp}/lf_demo2.$$"; mkdir -p "$TMP"; trap 'rm -rf "$TMP"' EXIT
 
 "$CLI" instrument "$ROOT/examples/add.wasm" -o "$TMP/base.wasm" >/dev/null
-
-python3 - "$TMP" <<'PY'
-import sys
-from pathlib import Path
-tmp = Path(sys.argv[1])
-b = bytearray((tmp / "base.wasm").read_bytes())
-
-def save(name, data):
-    (tmp / name).write_bytes(data)
-
-def uleb(buf, i):
-    n = 0; sh = 0
-    while True:
-        x = buf[i]; i += 1; n |= (x & 0x7F) << sh; sh += 7
-        if not x & 0x80:
-            return n, i
-
-# 1. 改小一个计量点的扣费：3 -> 2
-i = b.find(bytes([0x23, 0x00, 0x42, 0x03]))
-assert i > 0
-c = bytearray(b); c[i + 3] = 0x02; save("charge.wasm", c)
-
-# 2. 改业务指令的立即数：1 + 2 -> 1 + 5
-i = b.find(bytes([0x41, 0x01, 0x41, 0x02, 0x6A]))
-assert i > 0
-d = bytearray(b); d[i + 3] = 0x05; save("business.wasm", d)
-
-# 3. 改证书里的规则摘要
-i = b.find(b'"rule_sha256":"')
-assert i > 0
-e = bytearray(b)
-j = i + len(b'"rule_sha256":"')
-e[j] = ord('0') if e[j] != ord('0') else ord('1')
-save("rule.wasm", e)
-
-# 4. 改 G_FUEL 初值 100000000 -> 99999999
-i = 8
-while i < len(b):
-    sid = b[i]; i += 1
-    n, i = uleb(b, i)
-    payload = i
-    if sid == 6:
-        break
-    i = payload + n
-k = b.find(0x42, payload, payload + n)
-end = b.index(0x0B, k + 1)
-def sleb(v):
-    out = []
-    while True:
-        x = v & 0x7F; v >>= 7
-        if (v == 0 and not (x & 0x40)) or (v == -1 and (x & 0x40)):
-            out.append(x); break
-        out.append(x | 0x80)
-    return bytes(out)
-g = bytearray(b); g[k + 1:end] = sleb(99999999); save("fuel.wasm", g)
-print("generated four tampered modules")
-PY
+python3 "$ROOT/demo/gen_vectors.py" "$TMP" >/dev/null
+"$CLI" instrument "$TMP/fill.wasm" -o "$TMP/fill.metered.wasm" >/dev/null
+"$CLI" verify "$TMP/base.wasm" --original "$ROOT/examples/add.wasm" >/dev/null
+"$CLI" verify "$TMP/fill.metered.wasm" --original "$TMP/fill.wasm" >/dev/null
+python3 "$ROOT/demo/tamper_vectors.py" "$TMP/base.wasm" "$TMP/fill.metered.wasm" "$TMP/tampered"
 
 FAILED=0
-for case in charge business rule fuel; do
-  echo "== tamper: $case =="
+for item in delete-charge:VF-201 dynamic-helper:VF-205 business:VF-301 rule:VF-401 fuel:VF-105; do
+  case_name=${item%:*}; expected=${item#*:}
+  original="$ROOT/examples/add.wasm"
+  if [ "$case_name" = dynamic-helper ]; then original="$TMP/fill.wasm"; fi
+  echo "== tamper: $case_name（预期 $expected）=="
   set +e
-  OUT=$("$CLI" verify "$TMP/$case.wasm" --original "$ROOT/examples/add.wasm" 2>&1)
+  OUT=$("$CLI" verify "$TMP/tampered/$case_name.wasm" --original "$original" --json 2>&1)
   RC=$?
   set -e
-  echo "$OUT" | head -3
-  if [ "$RC" != "3" ] || ! echo "$OUT" | grep -q 'VF-'; then
-    echo "  FAIL: expected verification rejection (exit 3 with a VF code)"
+  echo "$OUT" | grep -E '"code"|"message"' | head -2
+  if [ "$RC" != "3" ] || ! echo "$OUT" | grep -q "\"code\": \"$expected\""; then
+    echo "  FAIL: expected verification rejection (exit 3 with $expected)"
     FAILED=1
   fi
 done
 
-if [ "$FAILED" != "0" ]; then
-  exit 1
-fi
-echo "结论：四类篡改全部被拒绝。删除计量点与修改动态成本 Helper 见变异套件 M01–M27。"
+if [ "$FAILED" != "0" ]; then exit 1; fi
+echo "结论：删除计量点、修改动态 Helper、业务指令、规则摘要和 Fuel 初值五类篡改全部被拒绝。"
+echo "限制：使用固定夹具与字节模式；模板变化时生成器fail-closed，不静默换用别的篡改。"

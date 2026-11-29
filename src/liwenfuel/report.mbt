@@ -97,12 +97,12 @@ pub fn instrument_report_json(
 }
 
 ///|
-/// 验证报告中的一条违规。
+/// 验证报告中的一条违规。缺少局部位置时序列化为 null。
 pub fn violation_json(code : String, func : Int, offset : Int, message : String) -> String {
   let w = StringBuilder()
   w.write_string("    { \"code\": " + json_str(code))
-  w.write_string(", \"func\": " + func.to_string())
-  w.write_string(", \"offset\": " + offset.to_string())
+  w.write_string(", \"func\": " + (if func < 0 { "null" } else { func.to_string() }))
+  w.write_string(", \"offset\": " + (if offset < 0 { "null" } else { offset.to_string() }))
   w.write_string(", \"message\": " + json_str(message) + " }")
   w.to_string()
 }

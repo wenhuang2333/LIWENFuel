@@ -10,8 +10,8 @@
     "tool": { "type": "string" },
     "spec": { "const": "LFS-1" },
     "cost_model": { "type": "string" },
-    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
-    "rule_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}(?![\\s\\S])" },
+    "rule_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
     "opcodes_covered": { "type": "integer", "minimum": 1 },
     "enforcements": { "type": "array", "items": { "enum": ["strict", "bounded_lazy"] } },
     "verification_levels": {

@@ -4,12 +4,14 @@
   "title": "LIWENFuel conform report",
   "description": "Output of `liwenfuel conform --vectors DIR --json`. A vector with `ok=false` is a failed expectation; a malformed vector file is recorded without inventing readings.",
   "type": "object",
-  "required": ["schema_version", "spec", "engine", "total", "passed", "failed", "vectors"],
+  "required": ["schema_version", "spec", "engine", "adapter_capability", "instance_lifecycle", "total", "passed", "failed", "vectors"],
   "additionalProperties": false,
   "properties": {
     "schema_version": { "const": "report-v1" },
     "spec": { "const": "LFS-1" },
     "engine": { "const": "wasm5-process-per-call" },
+    "adapter_capability": { "const": "process_per_call" },
+    "instance_lifecycle": { "const": "new_instance_per_call" },
     "total": { "type": "integer", "minimum": 0 },
     "passed": { "type": "integer", "minimum": 0 },
     "failed": { "type": "integer", "minimum": 0 },
@@ -19,7 +21,7 @@
         "oneOf": [
           {
             "type": "object",
-            "required": ["vector", "ok", "class", "fuel", "status", "error"],
+            "required": ["vector", "ok", "class", "fuel", "fuel_phase", "status", "status_phase", "error"],
             "additionalProperties": false,
             "properties": {
               "vector": { "type": "string", "minLength": 1 },
@@ -28,7 +30,9 @@
                 "enum": ["completed", "fuel_exhausted", "guest_trap", "unclassified_trap"]
               },
               "fuel": { "type": ["integer", "null"] },
+              "fuel_phase": { "const": "fresh_instance" },
               "status": { "type": ["integer", "null"] },
+              "status_phase": { "const": "fresh_instance" },
               "error": { "type": "string" }
             }
           },

@@ -30,7 +30,7 @@ pub struct Opts {
   /// `--json`
   mut json : Bool
   /// `--segments` 函数索引
-  mut segments : Int?
+  mut segments : Int32?
   /// `--export` 导出名
   mut export_name : String?
   /// `--fuel`
@@ -84,7 +84,7 @@ fn empty_opts() -> Opts {
 
 ///|
 /// 解析 argv（跳过程序名与子命令，子命令由调用方先行取出）。
-pub fn parse_opts(argv : Array[String], start : Int) -> Opts raise UsageError {
+pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError {
   let o = empty_opts()
   let mut i = start
   while i < argv.length() {
@@ -166,7 +166,11 @@ pub fn parse_opts(argv : Array[String], start : Int) -> Opts raise UsageError {
 
 ///|
 /// 取下一个参数，缺失即用法错误。
-fn need(argv : Array[String], i : Int, flag : String) -> String raise UsageError {
+fn need(
+  argv : Array[String],
+  i : Int32,
+  flag : String,
+) -> String raise UsageError {
   if i >= argv.length() {
     raise UsageError("missing value for " + flag)
   }

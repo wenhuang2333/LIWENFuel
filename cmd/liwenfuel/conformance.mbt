@@ -15,7 +15,7 @@
 
 ///|
 /// `conformance` 子命令。
-async fn cmd_conformance(argv : Array[String]) -> Int {
+async fn cmd_conformance(argv : Array[String]) -> Int32 {
   let opts = parse_opts(argv, 2) catch {
     e => {
       eprintln(describe_usage(e))
@@ -25,7 +25,9 @@ async fn cmd_conformance(argv : Array[String]) -> Int {
   let dir = match opts.vectors {
     Some(d) => d
     None => {
-      eprintln("usage: liwenfuel conformance --vectors DIR [--json] [--report FILE]")
+      eprintln(
+        "usage: liwenfuel conformance --vectors DIR [--json] [--report FILE]",
+      )
       return 1
     }
   }
@@ -48,7 +50,9 @@ async fn cmd_conformance(argv : Array[String]) -> Int {
     engines.push("v8")
   }
   if engines.length() < 2 {
-    eprintln("conformance lab needs at least two runtimes: set LIWENFUEL_WASM5 and install node")
+    eprintln(
+      "conformance lab needs at least two runtimes: set LIWENFUEL_WASM5 and install node",
+    )
     return 4
   }
   let files = list_files_with_suffix(dir, ".json")
@@ -62,8 +66,16 @@ async fn cmd_conformance(argv : Array[String]) -> Int {
     eprintln("cannot create a staging directory for the V8 executor")
     return 4
   }
-  let v8_script = v8_exec_script(stage)
+  let v8_script = match v8_exec_script(stage) {
+    Some(path) => path
+    None => {
+      drop_stage_dir(stage)
+      eprintln("cannot stage a verified V8 executor")
+      return 4
+    }
+  }
   let rows : Array[@lab.LabRow] = []
+  let mut vector_index = 0
   for f in files {
     let path = dir + "/" + f
     let text = match read_input_or_stdin(path) {
@@ -75,7 +87,20 @@ async fn cmd_conformance(argv : Array[String]) -> Int {
     if mod_name == "" {
       continue
     }
-    let module_path = dir + "/" + mod_name
+    let source_path = dir + "/" + mod_name
+    let module_path = match stage_module(
+      stage,
+      "vector-" + vector_index.to_string(),
+      source_path,
+    ) {
+      Some(path) => path
+      None => {
+        drop_stage_dir(stage)
+        eprintln("cannot stage module snapshot: " + source_path)
+        return 4
+      }
+    }
+    vector_index = vector_index + 1
     let obs : Array[@lab.LabObservation] = []
     for eng in engines {
       let o = if eng == "wasm5" {
@@ -106,8 +131,14 @@ async fn cmd_conformance(argv : Array[String]) -> Int {
 
 ///|
 /// 在 wasm5 CLI 上执行一个向量（进程级）。
-async fn observe_wasm5(exe : String, module_path : String, invoke : String) -> @lab.LabObservation {
-  let (code, out) = @process.collect_stdout(exe, [module_path, "--invoke", invoke])
+async fn observe_wasm5(
+  exe : String,
+  module_path : String,
+  invoke : String,
+) -> @lab.LabObservation {
+  let (code, out) = @process.collect_stdout(exe, [
+    module_path, "--invoke", invoke,
+  ])
   let text = trim_ws(out.text())
   let trapped = code != 0 || text.contains("Unreachable")
   // 进程级：调用后再起进程读到的 fuel/status 属于**新实例**。标 FreshInstance，
@@ -122,20 +153,36 @@ async fn observe_wasm5(exe : String, module_path : String, invoke : String) -> @
     engine_version: "0.1.1",
     capability: "process_per_call",
     ok: code == 0,
-    result: if trapped { "" } else { text },
+    result: if trapped {
+      ""
+    } else {
+      text
+    },
     trapped,
     fuel,
     fuel_phase: @lab.ObservationPhase::FreshInstance,
     status,
     status_phase: @lab.ObservationPhase::FreshInstance,
-    class: if trapped { "unclassified_trap" } else { "completed" },
-    error: if code == 0 { "" } else { "exit " + code.to_string() },
+    class: if trapped {
+      "unclassified_trap"
+    } else {
+      "completed"
+    },
+    error: if code == 0 {
+      ""
+    } else {
+      "exit " + code.to_string()
+    },
   }
 }
 
 ///|
 /// 在 wasm5 CLI 上调用一个 i64 导出，解析其十进制输出。
-async fn read_wasm5_i64(exe : String, module_path : String, name : String) -> Int64? {
+async fn read_wasm5_i64(
+  exe : String,
+  module_path : String,
+  name : String,
+) -> Int64? {
   let (code, out) = @process.collect_stdout(exe, [module_path, "--invoke", name])
   if code != 0 {
     return None
@@ -158,21 +205,34 @@ async fn observe_v8(
   ])
   if code != 0 {
     return {
-      engine: "v8", engine_version: "", capability: "same_instance",
-      ok: false, result: "", trapped: false,
-      fuel: None, fuel_phase: @lab.ObservationPhase::PostCallSameInstance,
-      status: None, status_phase: @lab.ObservationPhase::PostCallSameInstance,
-      class: "", error: "node exited " + code.to_string(),
+      engine: "v8",
+      engine_version: "",
+      capability: "same_instance",
+      ok: false,
+      result: "",
+      trapped: false,
+      fuel: None,
+      fuel_phase: @lab.ObservationPhase::PostCallSameInstance,
+      status: None,
+      status_phase: @lab.ObservationPhase::PostCallSameInstance,
+      class: "",
+      error: "node exited " + code.to_string(),
     }
   }
   let text = out.text()
   let ok = json_get_bool(text, "ok").unwrap_or(false)
   if !ok {
     return {
-      engine: "v8", engine_version: "", capability: "same_instance",
-      ok: false, result: "", trapped: false,
-      fuel: None, fuel_phase: @lab.ObservationPhase::PostCallSameInstance,
-      status: None, status_phase: @lab.ObservationPhase::PostCallSameInstance,
+      engine: "v8",
+      engine_version: "",
+      capability: "same_instance",
+      ok: false,
+      result: "",
+      trapped: false,
+      fuel: None,
+      fuel_phase: @lab.ObservationPhase::PostCallSameInstance,
+      status: None,
+      status_phase: @lab.ObservationPhase::PostCallSameInstance,
       class: "",
       error: json_get_string(text, "error").unwrap_or("v8 error"),
     }
@@ -205,7 +265,7 @@ async fn observe_v8(
 
 ///|
 /// 四态分类（与引擎侧 `classify` 同口径）。
-fn classify_lab(trapped : Bool, status : Int?) -> String {
+fn classify_lab(trapped : Bool, status : Int32?) -> String {
   if !trapped {
     return "completed"
   }
@@ -243,12 +303,27 @@ fn trim_ws(s : String) -> String {
 ///|
 /// 打印兼容性矩阵（人读）。
 fn print_conformance_matrix(r : @lab.LabReport) -> Unit {
-  println("conformance lab: " + r.total.to_string() + " vectors, engines: " + join(r.engines, ", "))
+  println(
+    "conformance lab: " +
+    r.total.to_string() +
+    " vectors, engines: " +
+    join(r.engines, ", "),
+  )
   println("")
   let b = StringBuilder()
   b.write_string("| vector |")
   for e in r.engines {
-    b.write_string(" " + e + " result | " + e + " fuel | " + e + " status | " + e + " class |")
+    b.write_string(
+      " " +
+      e +
+      " result | " +
+      e +
+      " fuel | " +
+      e +
+      " status | " +
+      e +
+      " class |",
+    )
   }
   b.write_string(" result | trap | ledger |")
   println(b.to_string())
@@ -263,28 +338,60 @@ fn print_conformance_matrix(r : @lab.LabReport) -> Unit {
     let line = StringBuilder()
     line.write_string("| " + row.vector + " |")
     for o in row.obs {
-      line.write_string(" " + disp(o.result) + " | " +
+      line.write_string(
+        " " +
+        disp(o.result) +
+        " | " +
         (match o.fuel {
           Some(f) => f.to_string()
           None => "?"
-        }) + " | " +
+        }) +
+        " | " +
         (match o.status {
           Some(s) => s.to_string()
           None => "?"
-        }) + " | " + disp(o.class) + " |")
+        }) +
+        " | " +
+        disp(o.class) +
+        " |",
+      )
     }
-    line.write_string(" " + row.result_cmp.name() + " | " + row.trap_cmp.name() +
-      " | " + row.ledger_cmp.name() + " |")
+    line.write_string(
+      " " +
+      row.result_cmp.name() +
+      " | " +
+      row.trap_cmp.name() +
+      " | " +
+      row.ledger_cmp.name() +
+      " |",
+    )
     println(line.to_string())
   }
   println("")
-  println("result: " + r.result_pass.to_string() + "/" + r.result_measured.to_string() +
-    "   trap: " + r.trap_pass.to_string() + "/" + r.trap_measured.to_string() +
-    "   ledger: " + r.ledger_pass.to_string() + "/" + r.ledger_measured.to_string())
+  println(
+    "result: " +
+    r.result_pass.to_string() +
+    "/" +
+    r.result_measured.to_string() +
+    "   trap: " +
+    r.trap_pass.to_string() +
+    "/" +
+    r.trap_measured.to_string() +
+    "   ledger: " +
+    r.ledger_pass.to_string() +
+    "/" +
+    r.ledger_measured.to_string(),
+  )
   if r.ledger_measured < r.total || r.trap_measured < r.total {
-    println("note: not_comparable is excluded from both numerator and denominator.")
-    println("      It reflects adapter capability (process_per_call vs same_instance),")
-    println("      not a metering mismatch, and is never counted as agreement (R-02).")
+    println(
+      "note: not_comparable is excluded from both numerator and denominator.",
+    )
+    println(
+      "      It reflects adapter capability (process_per_call vs same_instance),",
+    )
+    println(
+      "      not a metering mismatch, and is never counted as agreement (R-02).",
+    )
   }
 }
 
@@ -331,37 +438,80 @@ fn conformance_json(r : @lab.LabReport) -> String {
   }
   w.write_string("],\n")
   w.write_string("  \"total\": " + r.total.to_string() + ",\n")
-  w.write_string("  \"result\": { \"pass\": " + r.result_pass.to_string() +
-    ", \"measured\": " + r.result_measured.to_string() + " },\n")
-  w.write_string("  \"trap\": { \"pass\": " + r.trap_pass.to_string() +
-    ", \"measured\": " + r.trap_measured.to_string() + " },\n")
-  w.write_string("  \"ledger\": { \"pass\": " + r.ledger_pass.to_string() +
-    ", \"measured\": " + r.ledger_measured.to_string() + " },\n")
-  w.write_string("  \"execution_errors\": " + r.execution_errors.to_string() + ",\n")
+  w.write_string(
+    "  \"result\": { \"pass\": " +
+    r.result_pass.to_string() +
+    ", \"measured\": " +
+    r.result_measured.to_string() +
+    " },\n",
+  )
+  w.write_string(
+    "  \"trap\": { \"pass\": " +
+    r.trap_pass.to_string() +
+    ", \"measured\": " +
+    r.trap_measured.to_string() +
+    " },\n",
+  )
+  w.write_string(
+    "  \"ledger\": { \"pass\": " +
+    r.ledger_pass.to_string() +
+    ", \"measured\": " +
+    r.ledger_measured.to_string() +
+    " },\n",
+  )
+  w.write_string(
+    "  \"execution_errors\": " + r.execution_errors.to_string() + ",\n",
+  )
   w.write_string("  \"vectors\": [\n")
   let mut k = 0
   for row in r.rows {
-    w.write_string("    { \"vector\": " + json_q(row.vector) + ", \"result\": " +
-      json_q(row.result_cmp.name()) + ", \"trap\": " + json_q(row.trap_cmp.name()) +
-      ", \"ledger\": " + json_q(row.ledger_cmp.name()) + ", \"observations\": [")
+    w.write_string(
+      "    { \"vector\": " +
+      json_q(row.vector) +
+      ", \"result\": " +
+      json_q(row.result_cmp.name()) +
+      ", \"trap\": " +
+      json_q(row.trap_cmp.name()) +
+      ", \"ledger\": " +
+      json_q(row.ledger_cmp.name()) +
+      ", \"observations\": [",
+    )
     let mut j = 0
     for o in row.obs {
       if j > 0 {
         w.write_string(", ")
       }
-      w.write_string("{ \"engine\": " + json_q(o.engine) +
-        ", \"capability\": " + json_q(o.capability) +
-        ", \"ok\": " + o.ok.to_string() +
-        ", \"result\": " + json_q(o.result) + ", \"trapped\": " + o.trapped.to_string() +
-        ", \"fuel\": " + (match o.fuel {
+      w.write_string(
+        "{ \"engine\": " +
+        json_q(o.engine) +
+        ", \"capability\": " +
+        json_q(o.capability) +
+        ", \"ok\": " +
+        o.ok.to_string() +
+        ", \"result\": " +
+        json_q(o.result) +
+        ", \"trapped\": " +
+        o.trapped.to_string() +
+        ", \"fuel\": " +
+        (match o.fuel {
           Some(f) => f.to_string()
           None => "null"
-        }) + ", \"fuel_phase\": " + json_q(o.fuel_phase.name()) +
-        ", \"status\": " + (match o.status {
+        }) +
+        ", \"fuel_phase\": " +
+        json_q(o.fuel_phase.name()) +
+        ", \"status\": " +
+        (match o.status {
           Some(s) => s.to_string()
           None => "null"
-        }) + ", \"status_phase\": " + json_q(o.status_phase.name()) +
-        ", \"class\": " + json_q(o.class) + ", \"error\": " + json_q(o.error) + " }")
+        }) +
+        ", \"status_phase\": " +
+        json_q(o.status_phase.name()) +
+        ", \"class\": " +
+        json_q(o.class) +
+        ", \"error\": " +
+        json_q(o.error) +
+        " }",
+      )
       j = j + 1
     }
     w.write_string("] }")
@@ -383,7 +533,7 @@ fn extract_scalar(s : String, key : String) -> String {
   match find_sub_str(s, needle) {
     Some(start) => {
       let mut from = start + needle.length()
-      while from < s.length() && (s[from].to_int() == 0x20) {
+      while from < s.length() && s[from].to_int() == 0x20 {
         from = from + 1
       }
       if from >= s.length() {
@@ -413,7 +563,7 @@ fn extract_scalar(s : String, key : String) -> String {
 
 ///|
 /// 子串查找。
-fn find_sub_str(s : String, needle : String) -> Int? {
+fn find_sub_str(s : String, needle : String) -> Int32? {
   if needle.length() == 0 {
     return Some(0)
   }
@@ -439,7 +589,7 @@ fn find_sub_str(s : String, needle : String) -> Int? {
 
 ///|
 /// 从 `from` 起查找给定码元的字符。
-fn find_char_str(s : String, from : Int, ch : Int) -> Int? {
+fn find_char_str(s : String, from : Int32, ch : Int32) -> Int32? {
   let want = ch.to_uint16()
   let mut i = from
   while i < s.length() {

@@ -23,6 +23,7 @@ options(
     "engine_test.mbt": [ "native" ],
     "t2_matrix_test.mbt": [ "native" ],
     "conformance_cli_test.mbt": [ "native" ],
+    "conform_phase_test.mbt": [ "native" ],
     "run_fuel_test.mbt": [ "native" ],
     "levels_test.mbt": [ "native" ],
     "symbolic_bound_test.mbt": [ "native" ],

@@ -11,7 +11,7 @@ import {
   "zhanshishan/liwenfuel/src/symbolic",
   "moonbitlang/x/fs",
   "moonbitlang/x/sys",
-  "moonbitlang/async/process" @process,
+  "moonbitlang/async/process",
   "moonbitlang/async/fs" @asyncfs,
   "moonbitlang/async/stdio" @asyncstdio,
   "moonbitlang/core/env",

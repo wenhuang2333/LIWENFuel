@@ -7,14 +7,16 @@ jobs:
   gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Install MoonBit
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install locked MoonBit toolchain
+        env:
+          MOON_HOME: ${{ runner.temp }}/liwenfuel-moonbit
         run: |
-          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
-          echo "$HOME/.moon/bin" >> $GITHUB_PATH
+          sh script/install_moonbit.sh
+          echo "$MOON_HOME/bin" >> "$GITHUB_PATH"
       - name: Show toolchain
         run: moon version --all
-      - name: Check toolchain floor
+      - name: Check exact toolchain lock
         run: sh script/check-toolchain.sh
       - name: Update registry index
         run: moon update
@@ -22,25 +24,22 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y python3-jsonschema
       - name: Install WABT (optional, official suite input)
         run: sudo apt-get install -y wabt || echo "wabt unavailable; official suite will be recorded as not executed"
-      - name: Configure wasm5 engine (if bundled)
-        run: |
-          if [ -x "$HOME/.moon/bin/wasm5" ]; then
-            echo "LIWENFUEL_WASM5=$HOME/.moon/bin/wasm5" >> "$GITHUB_ENV"
-            echo "wasm5 found"
-          else
-            echo "wasm5 not installed; engine tests will be recorded as not executed"
-          fi
       - name: Install wasm-tools (external validator)
         run: |
-          curl -fsSL https://github.com/bytecodealliance/wasm-tools/releases/download/v1.263.0/wasm-tools-1.263.0-x86_64-linux.tar.gz -o /tmp/wasm-tools.tar.gz
+          curl -fsSL --retry 3 --retry-all-errors https://github.com/bytecodealliance/wasm-tools/releases/download/v1.263.0/wasm-tools-1.263.0-x86_64-linux.tar.gz -o /tmp/wasm-tools.tar.gz
+          printf '%s  %s\n' 21c036c1740a0552124c79c6e2170cb61c5b016005671a6d5bc06cf642165431 /tmp/wasm-tools.tar.gz | sha256sum -c -
           mkdir -p "$HOME/.local/bin"
           tar -xzf /tmp/wasm-tools.tar.gz -C /tmp
           cp /tmp/wasm-tools-1.263.0-x86_64-linux/wasm-tools "$HOME/.local/bin/"
-          echo "$HOME/.local/bin" >> $GITHUB_PATH
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Dependency direction
         run: sh script/check-deps.sh
       - name: Build CLI (native)
         run: moon build --target native cmd/liwenfuel
+      - name: Build locked wasm5 test engine
+        run: |
+          sh script/build_wasm5.sh | tee docs/evidence/wasm5-build.txt
+          echo "LIWENFUEL_WASM5=$GITHUB_WORKSPACE/_build/wasm5/wasm5" >> "$GITHUB_ENV"
       - name: Check (four backends)
         run: |
           for t in wasm wasm-gc js native; do
@@ -51,3 +50,10 @@ jobs:
         run: moon check --target native --deny-warn src/engine src/lab src/symbolic cmd/liwenfuel
       - name: Test (four backends)
         run: sh script/check.sh
+      - name: Upload gate evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gate-evidence-${{ github.sha }}
+          path: docs/evidence/
+          if-no-files-found: warn

@@ -8,5 +8,5 @@ for d in demo/01-instrument-verify.sh demo/02-tamper-detect.sh \
          demo/05-ci-action.sh; do
   echo "######## $d"
   sh "$d"
-  echo
+  [ "$d" = "demo/05-ci-action.sh" ] || echo
 done

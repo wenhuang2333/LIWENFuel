@@ -120,6 +120,41 @@ test "R-02 mismatch in result drives failure exit code" {
 }
 
 ///|
+test "R-02 trap-only mismatch drives failure exit code" {
+  let a : @lab.LabObservation = {
+    engine: "v8a", engine_version: "1", capability: "same_instance",
+    ok: true, result: "", trapped: true,
+    fuel: Some(0L), fuel_phase: @lab.ObservationPhase::PostCallSameInstance,
+    status: Some(1), status_phase: @lab.ObservationPhase::PostCallSameInstance,
+    class: "fuel_exhausted", error: "",
+  }
+  let b : @lab.LabObservation = {
+    engine: "v8b", engine_version: "1", capability: "same_instance",
+    ok: true, result: "", trapped: true,
+    fuel: Some(0L), fuel_phase: @lab.ObservationPhase::PostCallSameInstance,
+    status: Some(1), status_phase: @lab.ObservationPhase::PostCallSameInstance,
+    class: "guest_trap", error: "",
+  }
+  let rows = [@lab.make_row("a", [a, b])]
+  let r = @lab.summarize(rows, ["v8a", "v8b"])
+  assert_true(@lab.compare_result(rows[0].obs) is @lab.Comparison::Comparable)
+  assert_true(@lab.compare_trap(rows[0].obs) is @lab.Comparison::Mismatch)
+  assert_eq(@lab.exit_code_of(r), 3)
+}
+
+///|
+test "R-02 ledger-only mismatch drives failure exit code" {
+  let rows = [
+    @lab.make_row("a", [same_inst("3", 100L, 0), same_inst("3", 99L, 0)]),
+  ]
+  let r = @lab.summarize(rows, ["v8a", "v8b"])
+  assert_true(@lab.compare_result(rows[0].obs) is @lab.Comparison::Comparable)
+  assert_true(@lab.compare_trap(rows[0].obs) is @lab.Comparison::Comparable)
+  assert_true(@lab.compare_ledger(rows[0].obs) is @lab.Comparison::Mismatch)
+  assert_eq(@lab.exit_code_of(r), 3)
+}
+
+///|
 test "R-02 trap comparison needs both sides same-instance" {
   let a = same_inst("", 0L, 1)
   let b = proc_per_call("", 0L, 0)

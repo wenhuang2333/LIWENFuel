@@ -185,6 +185,29 @@ test "T4 mutant M14: remove ABI export → VF-101" {
 }
 
 ///|
+test "malformed metered module keeps the verification error contract" {
+  let r = @verify.verify(b"not wasm", None, @verify.VerifyConfig::default())
+  assert_false(r.ok)
+  assert_eq(r.functions_checked, 0)
+  assert_eq(r.erased_sha256, "")
+  assert_eq(r.violations.length(), 1)
+  assert_eq(r.violations[0].code, "VF-101")
+  assert_eq(r.violations[0].func, -1)
+  assert_eq(r.violations[0].offset, 0)
+  assert_true(r.violations[0].message.contains("LF-E001"))
+}
+
+///|
+test "unmetered module rejection keeps report counters non-negative" {
+  let input = build_module(b"\x41\x01\x0b", false, false, "run")
+  let r = @verify.verify(input, None, @verify.VerifyConfig::default())
+  assert_false(r.ok)
+  assert_eq(r.functions_checked, 0)
+  assert_true(has_violation(r, "VF-101"))
+  assert_eq(r.violations[0].func, -1)
+}
+
+///|
 /// 报告中是否含指定违规码。
 fn has_violation(r : @verify.VerifyReport, code : String) -> Bool {
   for v in r.violations {

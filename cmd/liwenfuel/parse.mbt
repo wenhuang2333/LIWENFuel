@@ -28,7 +28,7 @@ pub fn parse_i64(s : String) -> Int64 raise UsageError {
 
 ///|
 /// 解析十进制 i32。失败抛用法错误。
-pub fn parse_i32(s : String) -> Int raise UsageError {
+pub fn parse_i32(s : String) -> Int32 raise UsageError {
   let v = parse_i64(s)
   v.to_int()
 }

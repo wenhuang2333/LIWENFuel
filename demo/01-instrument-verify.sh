@@ -21,6 +21,8 @@ if command -v node >/dev/null 2>&1; then
   "$CLI" run "$TMP/add.metered.wasm" --invoke run --engine v8 --fuel 100 --json \
     | grep -E '"result"|"fuel_used"|"class"'
   echo "预期：result 3，fuel_used 3，class completed"
+  echo "限制：单函数固定夹具；共享 decoder/cost 仍需外部向量与差分验证。"
 else
   echo "not executed: node unavailable"
+  echo "限制：执行步未执行，不将静态与验证结果写成运行证据。"
 fi

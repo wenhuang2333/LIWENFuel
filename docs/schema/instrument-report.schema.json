@@ -10,8 +10,8 @@
     "schema_version": { "const": "report-v1" },
     "spec": { "const": "LFS-1" },
     "tool": { "type": "string" },
-    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
-    "rule_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}(?![\\s\\S])" },
+    "rule_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
     "policy": { "enum": ["eager", "lazy"] },
     "enforcement": { "enum": ["strict", "bounded_lazy"] },
     "emit": { "enum": ["inline", "call"] },
@@ -23,7 +23,7 @@
       "properties": {
         "bytes": { "type": "integer", "minimum": 0 },
         "functions": { "type": "integer", "minimum": 0 },
-        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" }
       }
     },
     "output": {

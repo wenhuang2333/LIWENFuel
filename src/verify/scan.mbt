@@ -88,7 +88,7 @@ fn match_fragment(
     instrs[i + 4].opcode == 0x23 && idx_is(instrs[i + 4].imm, fuel_global) &&
     instrs[i + 5].opcode == 0x42 &&
     instrs[i + 6].opcode == 0x53 &&
-    instrs[i + 7].opcode == 0x04 &&
+    instrs[i + 7].opcode == 0x04 && void_block_is(instrs[i + 7].imm) &&
     instrs[i + 8].opcode == 0x10 && idx_is(instrs[i + 8].imm, exhaust_func) &&
     instrs[i + 9].opcode == 0x0B {
     let amount = match instrs[i + 1].imm {
@@ -122,7 +122,7 @@ fn match_fragment(
     instrs[i].opcode == 0x23 && idx_is(instrs[i].imm, fuel_global) &&
     instrs[i + 1].opcode == 0x42 &&
     instrs[i + 2].opcode == 0x53 &&
-    instrs[i + 3].opcode == 0x04 &&
+    instrs[i + 3].opcode == 0x04 && void_block_is(instrs[i + 3].imm) &&
     instrs[i + 4].opcode == 0x10 && idx_is(instrs[i + 4].imm, exhaust_func) &&
     instrs[i + 5].opcode == 0x0B {
     let zero = match instrs[i + 1].imm {
@@ -146,6 +146,15 @@ fn match_fragment(
     }
   }
   None
+}
+
+///|
+/// blocktype 是否为规范的空类型。
+fn void_block_is(imm : @wasm.Imm) -> Bool {
+  match imm {
+    @wasm.Imm::BlockType(v) => v == b'\x40'
+    _ => false
+  }
 }
 
 ///|

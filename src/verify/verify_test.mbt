@@ -8,6 +8,11 @@ test "T4 verify: minimal valid module passes" {
 }
 
 ///|
+test "V3 violation names include dynamic helper failures" {
+  assert_eq(@verify.violation_name("VF-205"), "动态辅助调用缺失、重复或错误")
+}
+
+///|
 /// D02：原模块与插桩模块的 import 描述符不同时，V3 必须报 VF-301（不放松）。
 test "D02 V3 flags changed import descriptor" {
   let base = b"\x00\x61\x73\x6d\x01\x00\x00\x00"

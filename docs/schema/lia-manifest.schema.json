@@ -1,0 +1,474 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/lia-manifest.schema.json",
+  "title": "LIA 0.1 interoperability manifest",
+  "description": "Fail-closed normalized view of real LIWENFuel and ric-v0 command output. Parsed CLI reports are retained without alteration; null means unavailable, never success.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "lia_version",
+    "schema_version",
+    "module",
+    "instrumented_module",
+    "generated_by",
+    "status",
+    "exit_code",
+    "issues",
+    "sources",
+    "comparisons",
+    "commands",
+    "execution"
+  ],
+  "properties": {
+    "lia_version": { "const": "0.1" },
+    "schema_version": { "const": "lia-manifest-v1" },
+    "module": { "$ref": "#/$defs/module" },
+    "instrumented_module": {
+      "anyOf": [
+        { "$ref": "#/$defs/instrumentedModule" },
+        { "type": "null" }
+      ]
+    },
+    "generated_by": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool", "version"],
+      "properties": {
+        "tool": { "const": "lia_adapter.py" },
+        "version": { "const": "0.1" }
+      }
+    },
+    "status": {
+      "enum": [
+        "complete",
+        "unbounded",
+        "unsupported",
+        "verify-rejected",
+        "fuel-exhausted",
+        "runtime-trap",
+        "internal-error"
+      ]
+    },
+    "exit_code": { "type": "integer", "minimum": 0 },
+    "issues": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        { "$ref": "#/$defs/liwenfuelSource" },
+        { "$ref": "#/$defs/ricSource" }
+      ],
+      "items": false
+    },
+    "comparisons": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": { "$ref": "#/$defs/comparison" },
+      "allOf": [
+        {
+          "contains": { "properties": { "dimension": { "const": "format" } }, "required": ["dimension"] },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": { "properties": { "dimension": { "const": "module_identity" } }, "required": ["dimension"] },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": { "properties": { "dimension": { "const": "rule_identity" } }, "required": ["dimension"] },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": { "properties": { "dimension": { "const": "semantics" } }, "required": ["dimension"] },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": { "properties": { "dimension": { "const": "fuel_values" } }, "required": ["dimension"] },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      ]
+    },
+    "commands": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/command" }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "engine",
+        "invoke",
+        "arguments",
+        "fuel_budget",
+        "original",
+        "metered",
+        "semantics",
+        "detail"
+      ],
+      "properties": {
+        "status": { "enum": ["not-requested", "partial", "complete", "failed"] },
+        "engine": { "enum": ["v8", "wasm5"] },
+        "invoke": { "type": ["string", "null"] },
+        "arguments": { "type": "array", "items": { "type": "string" } },
+        "fuel_budget": { "type": ["integer", "null"], "minimum": 0 },
+        "original": {
+          "anyOf": [
+            { "$ref": "#/$defs/executionObservation" },
+            { "type": "null" }
+          ]
+        },
+        "metered": {
+          "anyOf": [
+            { "$ref": "#/$defs/executionObservation" },
+            { "type": "null" }
+          ]
+        },
+        "semantics": { "enum": ["semantically-identical", "different", "not-assessed"] },
+        "detail": { "type": "string" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "complete" } }, "required": ["status"] },
+      "then": { "properties": { "exit_code": { "const": 0 } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "unbounded" } }, "required": ["status"] },
+      "then": { "properties": { "exit_code": { "const": 2 } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "unsupported" } }, "required": ["status"] },
+      "then": { "properties": { "exit_code": { "const": 2 } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "verify-rejected" } }, "required": ["status"] },
+      "then": { "properties": { "exit_code": { "const": 3 } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "fuel-exhausted" } }, "required": ["status"] },
+      "then": { "properties": { "exit_code": { "const": 20 } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "runtime-trap" } }, "required": ["status"] },
+      "then": { "properties": { "exit_code": { "enum": [21, 22] } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "internal-error" } }, "required": ["status"] },
+      "then": { "properties": { "exit_code": { "const": 70 } } }
+    }
+  ],
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "nullableSha256": {
+      "anyOf": [
+        { "$ref": "#/$defs/sha256" },
+        { "type": "null" }
+      ]
+    },
+    "module": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "bytes"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "instrumentedModule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "bytes", "export"],
+      "properties": {
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "export": { "type": ["string", "null"] }
+      }
+    },
+    "costModelMetadata": {
+      "$anchor": "costModelMetadata",
+      "title": "LIA Cost Model Metadata",
+      "description": "Standalone strict metadata definition. version is the source report schema_version; model_id carries the cost-model version.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_id",
+        "spec_identity",
+        "rule_id",
+        "rule_sha256",
+        "unit",
+        "scope",
+        "version",
+        "status"
+      ],
+      "properties": {
+        "model_id": { "type": ["string", "null"], "minLength": 1 },
+        "spec_identity": { "type": ["string", "null"], "minLength": 1 },
+        "rule_id": {
+          "anyOf": [
+            { "type": "string", "pattern": "^[0-9a-f]{16}(?![\\s\\S])" },
+            { "type": "null" }
+          ]
+        },
+        "rule_sha256": { "$ref": "#/$defs/nullableSha256" },
+        "unit": { "type": ["string", "null"], "minLength": 1 },
+        "scope": { "type": ["string", "null"], "minLength": 1 },
+        "version": { "type": ["string", "null"], "minLength": 1 },
+        "status": { "type": ["string", "null"], "minLength": 1 }
+      }
+    },
+    "dynamicSites": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grow", "bulk8", "bulk1"],
+      "properties": {
+        "grow": { "type": "integer", "minimum": 0 },
+        "bulk8": { "type": "integer", "minimum": 0 },
+        "bulk1": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "liwenfuelCoverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "opcodes_covered", "functions", "charge_points", "dynamic_sites", "flat_table_ops"],
+      "properties": {
+        "status": { "enum": ["reported", "unavailable"] },
+        "opcodes_covered": { "type": ["integer", "null"], "minimum": 0 },
+        "functions": { "type": ["integer", "null"], "minimum": 0 },
+        "charge_points": { "type": ["integer", "null"], "minimum": 0 },
+        "dynamic_sites": {
+          "anyOf": [
+            { "$ref": "#/$defs/dynamicSites" },
+            { "type": "null" }
+          ]
+        },
+        "flat_table_ops": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "ricCoverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "instructions", "functions", "top_opcodes"],
+      "properties": {
+        "status": { "enum": ["counted", "unavailable"] },
+        "instructions": { "type": ["integer", "null"], "minimum": 0 },
+        "functions": { "type": ["integer", "null"], "minimum": 0 },
+        "top_opcodes": {
+          "type": ["object", "null"],
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "violation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "func", "offset", "message"],
+      "properties": {
+        "code": { "type": "string" },
+        "func": { "type": ["integer", "null"], "minimum": 0 },
+        "offset": { "type": ["integer", "null"], "minimum": 0 },
+        "message": { "type": "string" }
+      }
+    },
+    "verificationStats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["functions_checked", "charge_points", "max_segment_cost"],
+      "properties": {
+        "functions_checked": { "type": "integer", "minimum": 0 },
+        "charge_points": { "type": "integer", "minimum": 0 },
+        "max_segment_cost": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "ok", "level", "violations", "stats"],
+      "properties": {
+        "status": { "enum": ["passed", "rejected", "not-run", "error", "failed"] },
+        "ok": { "type": ["boolean", "null"] },
+        "level": { "type": ["string", "null"] },
+        "violations": {
+          "type": ["array", "null"],
+          "items": { "$ref": "#/$defs/violation" }
+        },
+        "stats": {
+          "anyOf": [
+            { "$ref": "#/$defs/verificationStats" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "bound": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "type", "export", "value", "reason", "expression", "constraints", "verification_level"],
+      "properties": {
+        "status": { "enum": ["bounded", "unbounded", "conditional", "not-provided", "unavailable"] },
+        "type": { "enum": ["Bounded", "Unbounded", "Conditional", "not-provided", "unavailable"] },
+        "export": { "type": ["string", "null"] },
+        "value": { "type": ["integer", "null"], "minimum": 0 },
+        "reason": { "type": ["string", "null"] },
+        "expression": { "type": ["string", "null"] },
+        "constraints": { "type": ["string", "null"] },
+        "verification_level": { "type": ["string", "null"] }
+      }
+    },
+    "executionObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "exit_code", "class", "trapped", "result", "fuel_before", "fuel_after", "fuel_used", "status_code"],
+      "properties": {
+        "status": { "enum": ["completed", "fuel-exhausted", "guest-trap", "unclassified-trap"] },
+        "exit_code": { "type": "integer", "minimum": 0 },
+        "class": { "enum": ["completed", "fuel_exhausted", "guest_trap", "unclassified_trap"] },
+        "trapped": { "type": "boolean" },
+        "result": { "type": "string" },
+        "fuel_before": { "type": ["integer", "null"] },
+        "fuel_after": { "type": ["integer", "null"] },
+        "fuel_used": { "type": ["integer", "null"] },
+        "status_code": { "type": ["integer", "null"] }
+      }
+    },
+    "liwenfuelSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_id", "tool", "module", "cost_model_metadata", "coverage", "verification", "bound", "execution"],
+      "properties": {
+        "source_id": { "const": "liwenfuel" },
+        "tool": { "type": ["string", "null"] },
+        "module": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sha256", "bytes"],
+          "properties": {
+            "sha256": { "$ref": "#/$defs/sha256" },
+            "bytes": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "cost_model_metadata": { "$ref": "#/$defs/costModelMetadata" },
+        "coverage": { "$ref": "#/$defs/liwenfuelCoverage" },
+        "verification": { "$ref": "#/$defs/verification" },
+        "bound": { "$ref": "#/$defs/bound" },
+        "execution": {
+          "anyOf": [
+            { "$ref": "#/$defs/executionObservation" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
+    "ricSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_id", "tool", "module", "cost_model_metadata", "coverage", "verification", "bound", "execution"],
+      "properties": {
+        "source_id": { "const": "ric-v0" },
+        "tool": { "const": "wasm-tools-reference-counter@0.1" },
+        "module": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sha256", "bytes"],
+          "properties": {
+            "sha256": { "$ref": "#/$defs/nullableSha256" },
+            "bytes": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "cost_model_metadata": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["model_id", "spec_identity", "rule_id", "rule_sha256", "unit", "scope", "version", "status"],
+          "properties": {
+            "model_id": { "const": "ric-v0" },
+            "spec_identity": { "const": "ric-v0: 1 per instruction" },
+            "rule_id": { "const": "31f3339702640568" },
+            "rule_sha256": { "const": "31f333970264056859aeb7c1b4da6711bc07f4a1b15edde7599648904217383d" },
+            "unit": { "const": "instructions" },
+            "scope": { "const": "function-body instruction count" },
+            "version": { "const": "0.1" },
+            "status": { "const": "reference" }
+          }
+        },
+        "coverage": { "$ref": "#/$defs/ricCoverage" },
+        "verification": { "$ref": "#/$defs/verification" },
+        "bound": { "$ref": "#/$defs/bound" },
+        "execution": { "const": null }
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dimension", "outcome", "detail"],
+      "properties": {
+        "dimension": { "enum": ["format", "module_identity", "rule_identity", "semantics", "fuel_values"] },
+        "outcome": {
+          "enum": [
+            "parseable",
+            "not-parseable",
+            "not-assessed",
+            "identical",
+            "different",
+            "rule-identical",
+            "semantically-identical",
+            "comparable",
+            "not-comparable"
+          ]
+        },
+        "detail": { "type": "string" }
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "argv", "status", "exit_code", "stderr", "stdout", "stdout_sha256", "report", "artifacts"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "argv": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "status": {
+          "enum": [
+            "ok",
+            "failed",
+            "rejected",
+            "invalid-json",
+            "invalid-report",
+            "error",
+            "fuel-exhausted",
+            "guest-trap",
+            "unclassified-trap"
+          ]
+        },
+        "exit_code": { "type": ["integer", "null"] },
+        "stderr": { "type": "string" },
+        "stdout": { "type": "string" },
+        "stdout_sha256": { "$ref": "#/$defs/sha256" },
+        "report": { "type": ["object", "null"] },
+        "artifacts": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["stdout", "stderr"],
+              "properties": {
+                "stdout": { "type": "string" },
+                "stderr": { "type": "string" }
+              }
+            },
+            { "type": "null" }
+          ]
+        }
+      }
+    }
+  }
+}

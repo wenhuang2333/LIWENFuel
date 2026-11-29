@@ -2,37 +2,36 @@
 /// 由命令行选项构造插桩配置。
 pub fn build_config(opts : Opts) -> @instrument.Config raise UsageError {
   let policy = match opts.policy {
-    Some(p) => {
+    Some(p) =>
       match p {
         // 兼容旧标签 eager/lazy；新名称 strict/bounded-lazy 语义更明确。
         "strict" | "eager" => @instrument.Policy::Strict
-        "bounded-lazy" | "bounded_lazy" | "lazy" => @instrument.Policy::BoundedLazy
+        "bounded-lazy" | "bounded_lazy" | "lazy" =>
+          @instrument.Policy::BoundedLazy
         _ => raise UsageError("unknown policy: " + p)
       }
-    }
     None => @instrument.Policy::Strict
   }
   let emit = match opts.emit {
-    Some(e) => {
+    Some(e) =>
       match e {
         "inline" => @instrument.Emit::Inline
         // `--emit call`（FR-15）尚未实现；显式拒绝，避免静默降级成 inline（D08）。
-        "call" => raise UsageError(
-          "--emit call is not implemented yet (FR-15); use --emit inline (the default)",
-        )
+        "call" =>
+          raise UsageError(
+            "--emit call is not implemented yet (FR-15); use --emit inline (the default)",
+          )
         _ => raise UsageError("unknown emit: " + e)
       }
-    }
     None => @instrument.Emit::Inline
   }
   let dynamic = match opts.dynamic {
-    Some(d) => {
+    Some(d) =>
       match d {
         "helper" => @instrument.DynamicMode::Helper
         "reject" => @instrument.DynamicMode::Reject
         _ => raise UsageError("unknown dynamic mode: " + d)
       }
-    }
     None => @instrument.DynamicMode::Helper
   }
   let start_fuel = match opts.start_fuel {

@@ -1,26 +1,53 @@
 # 路线图状态
 
-依据 `doc/LIWENFuel_近期规划.md`，本轮（2026-11-28）完成情况：
+依据 `doc/LIWENFuel_近期规划.md`，本轮（2026-11-29）完成情况：
 
 | 工作包 | 状态 | 证据 |
 | --- | --- | --- |
-| 工具链迁移与锁定 | 完成迁移；CI 仍安装最新版并打印版本 | `docs/toolchain.md` |
-| 唯一源码身份与发布 | v0.1.1 已发布；本批修复只在本地，待新标签 | GitHub release |
-| 证据清单 | 完成 `evidence-manifest.json` 与校验器 | `docs/evidence/` |
-| 外部验证器 | wasm-tools 1.263.0 与 WABT 1.0.42，0 mismatch | `external-validator.txt` |
-| 官方套件 | 98 个 `.wast`：65 通过、9 不支持、23 转换失败、1 无模块、0 失败 | `spec-suite.txt` |
-| Fuzz 分级 | PR 400、nightly 10,000、release 20,000；夜间/发布排程 | `fuzz-*.txt`、workflows |
-| 规模性能 | 1 MiB 合成模块 + RSS + 40 次漂移 | `benchmark.md` |
-| 第二执行环境 | wasm5 已配置；集成 142/142；双运行时 lab 2/2 | `check-summary.md` |
-| LFS-1 / JSON Schema | 8 条命令 schema + 校验脚本 | `docs/schema/` |
-| LIA 0.1 | 设计 + 参考适配器 | `docs/LIA-0.1.md` |
-| 真实 MoonBit 示例 | `add3` 端到端，燃料 7 = 上界 7 | `moonbit-example.txt` |
-| CI Action MVP | 复合 Action + 本地演示；独立示例仓库待授权 | `.github/actions/` |
-| 五个演示 | 01–05 全部可运行 | `demo/`、`demos.txt` |
-| Studio | 未启动（条件性） | — |
+| 工具链迁移与锁定 | 完成：二进制与 core 摘要锁定，安装后精确核对 moon、moonc、moonrun；复用安装时核对逐文件内容清单；CI 与消费者 Action 使用同一安装脚本 | `script/toolchain.lock`、`script/install_moonbit.sh`、`docs/evidence/toolchain-lock.txt`、`docs/evidence/cli-identity.txt` |
+| 唯一源码身份与发布 | 阻断：候选修复尚未提交或发布；公开 `0.1.1` 包实测回显仍为 `liwenfuel 0.1.0`；发布身份清单已建立并保持 fail-closed | `docs/RELEASE-INDEX.md`、`docs/evidence/release-identity.json` |
+| 证据清单 | 完成 `evidence-v1` 清单与 SHA-256 校验器；全深度遍历证据目录，复算 LIA/MWCBS 分母，并覆盖发布资产清单中目录外的资产 | `docs/evidence/evidence-manifest.json`、`script/evidence_manifest_test.py` |
+| 外部验证器 | wasm-tools 1.263.0 与 WABT 1.0.42；原始模块、插桩模块与负例对照分开记录 | `docs/evidence/external-validator.txt` |
+| 官方套件 | 98 个文件分为通过、拒绝、WAT 拒绝和无模块；失败与缺失单列 | `docs/evidence/spec-suite.txt` |
+| Fuzz 分级 | PR、nightly、release 使用不同迭代预算；工作流固定工具链与第三方 Action | `docs/evidence/fuzz.txt`、`.github/workflows/` |
+| 规模性能 | 1 MiB 合成模块、RSS 与漂移测量；仅作当次环境证据 | `docs/evidence/benchmark.md` |
+| 第二执行环境 | 完成：CI 从锁定 wasm5 0.1.1 源码隔离构建测试引擎，使用项目锁定的 async 0.22.10；Gate 记录引擎二进制摘要并执行 smoke | `script/build_wasm5.sh`、`docs/evidence/wasm5-build.txt`、`docs/evidence/wasm5-engine.txt` |
+| LFS-1 / JSON Schema | `report-v1` 与严格 `audit-v1`；CLI 契约逐命令校验，缺失位置统一为 `null`，进程级 `conform` 读数显式标记 `fresh_instance` | `docs/schema/`、`docs/evidence/schema-check.txt` |
+| Wasm-GC / Component 边界 | 完成 Phase A/B/C Feature Profile 与 DOC-16 技术评审；Component 和 GC 均按 `LF-E002` 拒绝，不宣称支持 | `docs/FEATURE-PROFILES.md`、`docs/evidence/feature-profile.txt` |
+| LIA 0.1 | 完成统一 Manifest、Cost Model Metadata、4 个向量族、7 个案例与 18 项回归；格式可解析、规则不同、语义未评估和燃料不可比较分别记录 | `docs/LIA-0.1.md`、`examples/lia/public-vectors.json`、`docs/evidence/lia-test.txt` |
+| MWCBS 语料 | 保留 26 ok + 2 固定不支持，新增 9 条真实资产；合计 37 条中 34 ok、3 固定不支持、0 regression，六维与运行时矩阵排除不可比项 | `docs/MWCBS.md`、`docs/evidence/corpus.json`、`docs/evidence/corpus.md` |
+| 版本化发布资产 | 37 个文件形成带角色、字节数和 SHA-256 的清单；生成、校验与 10 项反例进入 Gate | `docs/evidence/release-assets.json`、`script/release_assets_test.py` |
+| 真实 MoonBit 示例 | `add3` 完成构建、分析、插桩、验证与执行；返回值 6，燃料 7 等于静态上界 | `docs/evidence/moonbit-example.txt` |
+| CI Action MVP | 本地复合 Action 契约通过：独立 run 目录、原始快照、完整报告、预算和 `original-bound`；发布 pin 仍固定旧提交，完整 Gate 阻断 | `.github/actions/liwenfuel-audit/`、`docs/evidence/audit-contract.txt` |
+| 五个演示 | 01–05 可运行；输入、步骤、预期与限制见演示说明 | `demo/`、`docs/evidence/demos.txt` |
+| Studio | 未启动；核心发布闭环完成前不纳入交付 | — |
+
+## 当前测试分母
+
+以 `docs/evidence/check-summary.md` 和对应原始日志为准：
+
+- 集成测试：151 total，151 executed and passed，0 not executed；未执行项不进入通过分母。
+- CLI JSON Schema：17 个用例通过，0 未执行；2 个尾随换行负例被拒绝；`run-report` 覆盖 V8 同实例与 wasm5 进程级形态。
+- 消费者审计：本地 Action 契约与 `audit-v1` Schema 通过；发布 pin 审计失败，因为示例仍固定到缺少新契约的旧 Action 提交。完整 Gate 不能晋级。
+- 特性边界：5 个公开 CLI 用例通过，覆盖 Component 的 inspect/bound/instrument、GC 拒绝和 Core 未知版本负例。
+- 工具链：6 项通过，覆盖摘要格式、精确版本、内容清单缺失、已验证复用、篡改拒绝和非破坏性安装保护。
+- LIA：18/18 回归通过，0 skipped；公开报告为 4 个向量族、7 个案例、7 个 Manifest，7 个均通过 Schema。
+- MWCBS：报告器 9 项单测通过；37 条语料中 34 ok、3 declared-unsupported、0 regression。Binary Validation 分母 34；Control Flow、Resource Metering、Differential Testing 分母各 10，Trap Semantics 分母 1，Performance 分母 9。
+- 发布资产：37 个文件摘要一致，10 项反例通过；发布身份 12 项测试通过；证据清单 12 项测试通过。
+- 跨后端黄金摘要：wasm、wasm-gc、js、native 四个值相同。
+- 公开数字以对应原始日志和最近一次完整 Gate 为准；候选树改动后，旧数字不得当作当次结果。环境跳过、不支持、失败和未执行分别列示。
+
+## 发布阻断
+
+1. 公开 Mooncakes `0.1.1` 安装成功，但 CLI 回显为 `liwenfuel 0.1.0`，与包版本及 Action 的精确版本检查不一致。保持 fail-closed，不用放宽检查掩盖身份差异。
+2. 候选修复尚未形成新的源码提交、发布标签和包版本；发布清单还不能绑定唯一受测 SHA。
+3. 独立第三方仓库的真实工作流尚未执行；现有 Action 验收属于项目内消费者契约测试。
+4. 消费者示例仍固定到旧 Action 提交 `fd2b2c1`；该提交缺少本轮 run 身份、失败归档和固定工具链契约，发布 pin 审计明确失败。
 
 ## 下一步
 
-1. 在获得授权后发布新标签与 mooncakes 版本，使 Action 的 `@v0.1.x` 引用可用。
-2. 在获得授权后，把 `examples/ci_action_demo` 落到独立的第三方仓库并跑通。
-3. Studio 仍为条件性功能，本轮未启动。
+1. 获得授权后提交候选修复，发布新版本与标签，从公开入口重新安装并核对包版本、CLI 回显、规则身份和摘要。
+2. 候选源码提交后，在干净提交上重跑完整 Gate；证据差异单独提交，发布标签指向受测源码提交。
+3. 从公开入口安装候选包并保存消费者身份记录，用 `docs/RELEASE-INDEX.md` 的命令校验发布身份。
+4. 获得授权后，把 `examples/ci_action_demo` 落到独立第三方仓库并保留真实工作流及处理决定。
+5. Studio 仍为条件性功能，本轮未启动。

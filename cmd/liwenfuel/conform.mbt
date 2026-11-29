@@ -4,7 +4,9 @@
 /// 每个向量是一个 `.json` 文件，形如：
 /// `{ "module": "x.metered.wasm", "invoke": "run", "expect_fuel": 997, "expect_status": 0 }`
 /// 引擎由 `LIWENFUEL_WASM5` 指定。逐向量比较实际读数与期望值。
-async fn cmd_conform(argv : Array[String]) -> Int {
+/// 进程级适配器的 fuel/status 二次读取来自新实例，只校验模块初始状态；
+/// 报告必须显式标记 `fresh_instance`，不能冒充调用后账本。
+async fn cmd_conform(argv : Array[String]) -> Int32 {
   let opts = parse_opts(argv, 2) catch {
     e => {
       eprintln(describe_usage(e))
@@ -40,17 +42,18 @@ async fn cmd_conform(argv : Array[String]) -> Int {
     if entry.has_suffix(".json") {
       total = total + 1
       let path = dir + "/" + entry
-      let text = @fs.read_file_to_string(path) catch {
-        _ => ""
-      }
+      let text = @fs.read_file_to_string(path) catch { _ => "" }
       let mod_name = json_get_string(text, "module").unwrap_or("")
       let invoke = json_get_string(text, "invoke").unwrap_or("run")
       let want_fuel = json_get_int(text, "expect_fuel")
       let want_status = json_get_int(text, "expect_status")
       if mod_name == "" {
         if opts.json {
-          rows.push("{ \"vector\": " + json_q(entry) +
-            ", \"ok\": false, \"error\": \"malformed vector\" }")
+          rows.push(
+            "{ \"vector\": " +
+            json_q(entry) +
+            ", \"ok\": false, \"error\": \"malformed vector\" }",
+          )
         } else {
           println("  " + entry + ": malformed vector")
         }
@@ -64,11 +67,7 @@ async fn cmd_conform(argv : Array[String]) -> Int {
         let want_trap = json_get_bool(text, "expect_trap")
         let mut ok = true
         match want_class {
-          Some(w) => {
-            if obs.class.name() != w {
-              ok = false
-            }
-          }
+          Some(w) => if obs.class.name() != w { ok = false }
           None => ()
         }
         match want_trap {
@@ -89,7 +88,7 @@ async fn cmd_conform(argv : Array[String]) -> Int {
               Some(f) => f
               None => -1L
             }
-            if got != (w).to_int64() {
+            if got != w.to_int64() {
               ok = false
             }
           }
@@ -110,14 +109,25 @@ async fn cmd_conform(argv : Array[String]) -> Int {
         if ok {
           passed = passed + 1
           if opts.json {
-            rows.push(conform_row_json(entry, true, obs.class.name(), fuel, status, ""))
+            rows.push(
+              conform_row_json(entry, true, obs.class.name(), fuel, status, ""),
+            )
           } else {
             println("  " + entry + ": pass")
           }
         } else {
           failed = failed + 1
           if opts.json {
-            rows.push(conform_row_json(entry, false, obs.class.name(), fuel, status, "expectation mismatch"))
+            rows.push(
+              conform_row_json(
+                entry,
+                false,
+                obs.class.name(),
+                fuel,
+                status,
+                "expectation mismatch",
+              ),
+            )
           } else {
             println("  " + entry + ": FAIL")
           }
@@ -131,6 +141,8 @@ async fn cmd_conform(argv : Array[String]) -> Int {
     w.write_string("  \"schema_version\": \"report-v1\",\n")
     w.write_string("  \"spec\": \"LFS-1\",\n")
     w.write_string("  \"engine\": \"wasm5-process-per-call\",\n")
+    w.write_string("  \"adapter_capability\": \"process_per_call\",\n")
+    w.write_string("  \"instance_lifecycle\": \"new_instance_per_call\",\n")
     w.write_string("  \"total\": " + total.to_string() + ",\n")
     w.write_string("  \"passed\": " + passed.to_string() + ",\n")
     w.write_string("  \"failed\": " + failed.to_string() + ",\n")
@@ -148,7 +160,13 @@ async fn cmd_conform(argv : Array[String]) -> Int {
     w.write_string("}\n")
     println(w.to_string())
   } else {
-    println("conform: " + passed.to_string() + "/" + total.to_string() + " vectors pass")
+    println(
+      "conform: " +
+      passed.to_string() +
+      "/" +
+      total.to_string() +
+      " vectors pass",
+    )
   }
   if failed == 0 {
     0
@@ -158,13 +176,14 @@ async fn cmd_conform(argv : Array[String]) -> Int {
 }
 
 ///|
-/// 单个一致性向量的 JSON 行。燃料/状态为 `null` 表示该适配器读不到。
+/// 单个一致性向量的 JSON 行。燃料/状态为 `null` 表示该适配器读不到；
+/// 非空读数均来自 `fresh_instance`，不是刚执行完调用的实例。
 fn conform_row_json(
   vector : String,
   ok : Bool,
   class_name : String,
   fuel : Int64?,
-  status : Int?,
+  status : Int32?,
   error : String,
 ) -> String {
   let f = match fuel {
@@ -175,9 +194,22 @@ fn conform_row_json(
     Some(v) => v.to_string()
     None => "null"
   }
-  "{" + " \"vector\": " + json_q(vector) + ", \"ok\": " +
-  (if ok { "true" } else { "false" }) + ", \"class\": " + json_q(class_name) +
-  ", \"fuel\": " + f + ", \"status\": " + s + ", \"error\": " + json_q(error) + " }"
+  "{" +
+  " \"vector\": " +
+  json_q(vector) +
+  ", \"ok\": " +
+  (if ok { "true" } else { "false" }) +
+  ", \"class\": " +
+  json_q(class_name) +
+  ", \"fuel\": " +
+  f +
+  ", \"fuel_phase\": \"fresh_instance\"" +
+  ", \"status\": " +
+  s +
+  ", \"status_phase\": \"fresh_instance\"" +
+  ", \"error\": " +
+  json_q(error) +
+  " }"
 }
 
 ///|
@@ -206,7 +238,7 @@ fn json_get_string(s : String, key : String) -> String? {
 
 ///|
 /// 从 JSON 文本取整数字段。
-fn json_get_int(s : String, key : String) -> Int? {
+fn json_get_int(s : String, key : String) -> Int32? {
   let needle = "\"" + key + "\":"
   match find_substr(s, needle) {
     Some(start) => {
@@ -237,7 +269,7 @@ fn json_get_int(s : String, key : String) -> Int? {
 
 ///|
 /// 子串查找。
-fn find_substr(s : String, needle : String) -> Int? {
+fn find_substr(s : String, needle : String) -> Int32? {
   if needle.length() == 0 {
     return Some(0)
   }
@@ -263,7 +295,7 @@ fn find_substr(s : String, needle : String) -> Int? {
 
 ///|
 /// 从 `from` 起找双引号。
-fn find_quote(s : String, from : Int) -> Int? {
+fn find_quote(s : String, from : Int32) -> Int32? {
   let want = '"'.to_int().to_uint16()
   let mut i = from
   while i < s.length() {

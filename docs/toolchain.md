@@ -8,8 +8,8 @@ DOC-09 §9.2 要求记录 `moon version` 的完整输出；任何升级都要重
 | --- | --- |
 | 基线 | `moon 0.1.20261126 (ccd306a 2026-11-26)` |
 | 编译器 | `moonc v1.0.0-rc1+3c0520448 (2026-11-26)` |
-| 记录日期 | 2026-11-28 |
-| 引擎 | wasm5 CLI：`$HOME/.moon/bin/wasm5`（该 CLI 不提供 `--version`） |
+| 记录日期 | 2026-11-29 |
+| 测试引擎 | wasm5 0.1.1 源码；`script/build_wasm5.sh` 输出 `_build/wasm5/wasm5`，该 CLI 不提供 `--version` |
 
 `moon version --all` 原始输出：
 
@@ -22,6 +22,7 @@ moonrun 0.1.20261126 (ccd306a 2026-11-26)
 ## 依赖
 
 见 `moon.mod`：`moonbitlang/wasm5@0.1.1`、`moonbitlang/x@0.5.6`、`moonbitlang/async@0.22.10`。
+MoonBit 核心库为 `1.0.0-rc1+3c0520448`，随锁定工具链安装。
 
 ## 目标
 
@@ -39,18 +40,28 @@ CLI 与引擎适配器限 native。
   `async/process`、`async/fs`、`async/stdio` 子包。
 - 迁移后 `script/check.sh` 全绿；证据见 `docs/evidence/check-summary.md`。
 
-## CI 版本锁定
+## CI 版本与内容锁定
 
-上游安装器只对 `latest` 通道提供可下载产物：钉住 `0.1.20261126` 的
-`binaries/...` 与 `cores/...` 均返回 403。因此 CI 无法固定到某个夜间版本，
-采取两条缓解措施：
+`script/toolchain.lock` 固定 MoonBit、moonc、core 以及三个支持平台的工具链归档
+SHA-256。上游版本化归档仍返回 403，因此安装脚本下载 `latest` 后强制校验锁定摘要；
+内容发生变化就失败，不会静默升级。安装后再精确核对 `moon`、`moonc`、`moonrun`
+版本，详见 `script/check-toolchain.sh`。
 
-1. `script/check-toolchain.sh` 强制 `moonc` 主版本 ≥ 1（`1.0.0-rc1` 下限），
-   低于下限直接失败；
-2. 每次门禁把 `moon version --all` 的原文写入 `evidence-manifest.json`，
-   报告可以反查到实际使用的版本。
+首次安装生成 `$MOON_HOME/.liwenfuel-toolchain.sha256`，记录 `bin` 与 `lib` 下每个
+文件和符号链接的 SHA-256。复用安装时重新计算完整清单并逐字节比较；清单缺失、
+内容变化或版本不符都会拒绝。没有清单的旧安装应使用新的 `MOON_HOME`，不做无校验迁移。
 
-这不等同于可复现的固定版本；真正的锁定要等上游提供可长期下载的版本通道。
+CI、fuzz 工作流与消费者 Action 都调用 `script/install_moonbit.sh`，使用
+`RUNNER_TEMP` 下的独立目录。本地复现可用：
+
+```sh
+MOON_HOME="$PWD/_build/moonbit" sh script/install_moonbit.sh
+export PATH="$PWD/_build/moonbit/bin:$PATH"
+sh script/check-toolchain.sh
+```
+
+`script/toolchain_test.py` 覆盖摘要格式、精确版本拒绝、内容清单缺失、已验证复用、
+内容篡改拒绝和非空安装目录保护。
 
 ## 外部工具
 
@@ -67,9 +78,11 @@ CLI 与引擎适配器限 native。
 ## 内嵌 V8 执行器
 
 发布到 mooncakes 的 CLI 只是单个可执行文件，`script/v8_exec.mjs` 不会随包安装。
-因此该文件在构建时嵌入 `cmd/liwenfuel/v8_exec_embed.mbt`，运行时若当前目录没有
-`script/v8_exec.mjs`，就把内嵌源码写入本次调用独占的暂存目录再交给 node。
-`LIWENFUEL_V8_EXEC` 可显式覆盖路径。
+因此该文件在构建时嵌入 `cmd/liwenfuel/v8_exec_embed.mbt`，运行时始终把内嵌源码写入
+本次调用独占的暂存目录再交给 node，不读取当前工作目录下的同名脚本。
+`LIWENFUEL_V8_EXEC` 只提供候选源码路径；候选字节必须与内嵌源码的 SHA-256 完全一致，
+实际执行仍使用重新写入私有暂存目录的副本，不一致即 fail-closed。
+暂存目录权限为 `0700`，模块与执行器文件权限为 `0600`。
 
 修改 `script/v8_exec.mjs` 后必须运行：
 
@@ -81,10 +94,21 @@ python3 script/embed_v8_exec.py
 
 ## wasm5 双运行时
 
-本机 wasm5 位于 `$HOME/.moon/bin/wasm5`。设置 `LIWENFUEL_WASM5` 后，
-`check.sh` 会执行引擎测试、`conform` 向量、跨运行时 conformance lab 与 C0–C4
-分级测试；结果写入 `docs/evidence/check-summary.md`。CI 的 MoonBit 安装若自带
-wasm5，workflow 会自动导出该变量；没有时相关步骤仍记为 not executed。
+上游 wasm5 0.1.1 声明 `moonbitlang/async@0.20.2`，与当前锁定核心不兼容。
+`script/build_wasm5.sh` 把依赖源码复制到临时目录，仅在该隔离副本中将 async 改为
+项目已锁定的 0.22.10，x 保持 0.5.6，然后构建独立测试引擎。脚本记录上游源码摘要、
+隔离构建输入摘要和实际 CLI 二进制摘要，并用 `const.metered.wasm --invoke run`
+做返回值 42 的 smoke。二进制摘要用于标识当次产物，不宣称跨路径 bit-for-bit 可复现。
+
+```sh
+sh script/build_wasm5.sh | tee docs/evidence/wasm5-build.txt
+LIWENFUEL_WASM5="$PWD/_build/wasm5/wasm5" sh script/check.sh
+```
+
+CI 在原生 CLI 后执行同一构建，写入 `docs/evidence/wasm5-build.txt`，并导出
+`LIWENFUEL_WASM5`。Gate 要求该路径可执行且 smoke 返回 42，再把路径、SHA-256 和
+smoke 结果写入 `docs/evidence/wasm5-engine.txt`。未配置时相关测试明确记为未执行，
+不能进入全绿条件。
 
 ## 官方套件与 WABT
 
@@ -102,8 +126,10 @@ wat_rejected、no_module 分类，分类之和必须等于语料数；只有 ok 
 ## 升级流程
 
 1. 升级 MoonBit 工具链，记录新的 `moon version` 到本文件。
-2. 重跑 `script/check.sh`（四后端 check/test、确定性、语料回归、一致性向量）。
-3. 若跨后端黄金摘要变化，确认变化来自预期改动后，更新 `docs/evidence/check-summary.md`。
+2. 更新 `script/toolchain.lock` 的工具链归档与 core SHA-256，并重新安装验证。
+3. 若 wasm5 或 async 版本变化，重新生成隔离构建并核对源码、构建输入和引擎摘要。
+4. 重跑 `script/check.sh`（四后端 check/test、确定性、语料回归、一致性向量）。
+5. 若跨后端黄金摘要变化，确认变化来自预期改动后，更新 `docs/evidence/check-summary.md`。
 
 ## 关于 `moon fmt`
 

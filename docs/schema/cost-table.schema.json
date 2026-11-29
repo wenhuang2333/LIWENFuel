@@ -10,7 +10,7 @@
     "schema_version": { "const": "report-v1" },
     "spec": { "const": "LFS-1" },
     "name": { "type": "string" },
-    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}(?![\\s\\S])" },
     "note": { "type": "string" },
     "entries": {
       "type": "array",

@@ -28,11 +28,13 @@ fn precheck_under_bound(
   m : @wasm.Module,
   invoke : String,
   opts : Opts,
-) -> (Int, UnderCheck?) {
+) -> (Int32, UnderCheck?) {
   let budget = match opts.fuel {
     Some(v) => v
     None => {
-      eprintln("--under-bound requires --fuel N: a conditional bound is checked against an invocation budget")
+      eprintln(
+        "--under-bound requires --fuel N: a conditional bound is checked against an invocation budget",
+      )
       return (1, None)
     }
   }
@@ -54,7 +56,9 @@ fn precheck_under_bound(
   // `json_get_string` 返回引号内的原始文本；约束的规范编码以真实换行结尾，
   // 在 JSON 里写作 `\n` 两个字符。先反转义，才能与 `constraints_canonical`
   // 逐字节比较并重算摘要。
-  let cons_text = json_unescape(json_get_string(text, "constraints").unwrap_or(""))
+  let cons_text = json_unescape(
+    json_get_string(text, "constraints").unwrap_or(""),
+  )
   let expr_hash = json_get_string(text, "expression_hash").unwrap_or("")
   let cons_hash = json_get_string(text, "constraint_hash").unwrap_or("")
   let bound_type = json_get_string(text, "bound_type").unwrap_or("")
@@ -67,7 +71,9 @@ fn precheck_under_bound(
   // R-08：claim 的内容完整性必须进入执行链。只解析 expression / constraints
   // 而不核对摘要，等于允许调用方把表达式换成任意文本后继续执行。
   // 摘要按 `bound` 生成时的规范编码重算，且要求表达式文本本身就是规范形。
-  if bound_type != "" && bound_type != "conditional" && bound_type != "unconditional" {
+  if bound_type != "" &&
+    bound_type != "conditional" &&
+    bound_type != "unconditional" {
     eprintln("bad --under-bound claim: unknown bound_type '" + bound_type + "'")
     return (2, None)
   }
@@ -78,8 +84,12 @@ fn precheck_under_bound(
   match cert_orig_sha(m) {
     Some(h) =>
       if h != claim_sha {
-        eprintln("claim is bound to a different module: claim " + claim_sha +
-          ", module " + h)
+        eprintln(
+          "claim is bound to a different module: claim " +
+          claim_sha +
+          ", module " +
+          h,
+        )
         return (2, None)
       }
     None => {
@@ -87,7 +97,7 @@ fn precheck_under_bound(
       return (2, None)
     }
   }
-  let expr = @symbolic.parse_expr(expr_text) catch {
+  let expr = try @symbolic.parse_expr(expr_text) catch {
     _ => {
       eprintln("bad claim expression: " + expr_text)
       return (2, None)
@@ -101,7 +111,9 @@ fn precheck_under_bound(
     return (2, None)
   }
   if expr.sha256() != expr_hash {
-    eprintln("claim expression_hash does not match the expression (claim was modified?)")
+    eprintln(
+      "claim expression_hash does not match the expression (claim was modified?)",
+    )
     return (2, None)
   }
   let constraints = match parse_claim_constraints(cons_text) {
@@ -117,7 +129,9 @@ fn precheck_under_bound(
   }
   // 空约束也有确定的摘要（空串的 SHA-256）；缺摘要同样视为不可信。
   if cons_hash == "" || @symbolic.constraints_sha256(constraints) != cons_hash {
-    eprintln("claim constraint_hash does not match the constraints (claim was modified?)")
+    eprintln(
+      "claim constraint_hash does not match the constraints (claim was modified?)",
+    )
     return (2, None)
   }
   // claim 的参数语义必须与模块签名一致：下标存在、类型为 i32、区间在 u32 域内。
@@ -130,11 +144,16 @@ fn precheck_under_bound(
   }
   let ptypes = func_param_types(m, fi)
   for c in constraints {
-    if c.param_index < 0 || c.param_index >= ptypes.length() ||
-      ptypes[c.param_index].to_int() != 0x7F || c.lo < 0L || c.hi > 4294967295L {
+    if c.param_index < 0 ||
+      c.param_index >= ptypes.length() ||
+      ptypes[c.param_index].to_int() != 0x7F ||
+      c.lo < 0L ||
+      c.hi > 4294967295L {
       eprintln(
-        "claim constraint n" + c.param_index.to_string() +
-        " does not match an i32 parameter of " + invoke,
+        "claim constraint n" +
+        c.param_index.to_string() +
+        " does not match an i32 parameter of " +
+        invoke,
       )
       return (2, None)
     }
@@ -156,17 +175,23 @@ fn precheck_under_bound(
       }
     }
   }
-  let bound : @symbolic.ConditionalBound = { expr, constraints }
-  let value = bound.evaluate_for_call(args) catch {
+  let bound : @symbolic.ConditionalBound = { expr, constraints, }
+  let value = try bound.evaluate_for_call(args) catch {
     e => {
       match e {
         @symbolic.ConstraintError::ConstraintMissingArg(i) =>
           eprintln("claim needs argument n" + i.to_string())
         @symbolic.ConstraintError::ConstraintViolated(i, v, lo, hi) =>
           eprintln(
-            "argument n" + i.to_string() + "=" + v.to_string() +
-            " violates the claim precondition [" + lo.to_string() + ", " +
-            hi.to_string() + "]",
+            "argument n" +
+            i.to_string() +
+            "=" +
+            v.to_string() +
+            " violates the claim precondition [" +
+            lo.to_string() +
+            ", " +
+            hi.to_string() +
+            "]",
           )
         @symbolic.ConstraintError::ConstraintEval(msg) =>
           eprintln("cannot evaluate the claim: " + msg)
@@ -178,16 +203,14 @@ fn precheck_under_bound(
   }
   if value > budget {
     eprintln(
-      "refused: conditional bound " + value.to_string() +
-      " exceeds the invocation budget " + budget.to_string(),
+      "refused: conditional bound " +
+      value.to_string() +
+      " exceeds the invocation budget " +
+      budget.to_string(),
     )
     return (20, None)
   }
-  (0, Some({
-    expression: expr_text,
-    bound: value,
-    budget,
-  }))
+  (0, Some({ expression: expr_text, bound: value, budget, }))
 }
 
 ///|
@@ -248,7 +271,9 @@ fn parse_claim_constraints(text : String) -> Array[@symbolic.ParamConstraint]? {
   while i <= text.length() {
     let at_end = i == text.length()
     let is_nl = !at_end && text[i].to_int() == 0x0A
-    let is_escaped_nl = !at_end && text[i].to_int() == 0x5C && i + 1 < text.length() &&
+    let is_escaped_nl = !at_end &&
+      text[i].to_int() == 0x5C &&
+      i + 1 < text.length() &&
       text[i + 1].to_int() == 0x6E
     if at_end || is_nl || is_escaped_nl {
       let line = text[start:i].to_owned()
@@ -308,7 +333,9 @@ fn parse_claim_constraint_line(line : String) -> @symbolic.ParamConstraint? {
     j = j + 1
     lo_any = true
   }
-  if !lo_any || j + 1 >= rest.length() || rest[j].to_int() != 0x2C ||
+  if !lo_any ||
+    j + 1 >= rest.length() ||
+    rest[j].to_int() != 0x2C ||
     rest[j + 1].to_int() != 0x20 {
     return None
   }
@@ -327,5 +354,5 @@ fn parse_claim_constraint_line(line : String) -> @symbolic.ParamConstraint? {
   if !hi_any || j + 1 != rest.length() || rest[j].to_int() != 0x5D {
     return None
   }
-  Some({ param_index: idx, lo, hi })
+  Some({ param_index: idx, lo, hi, })
 }

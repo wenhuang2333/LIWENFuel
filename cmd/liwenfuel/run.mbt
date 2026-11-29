@@ -9,7 +9,7 @@
 ///   的入口，因此 `--fuel` 显式拒绝（退出 4），trap 一律 `unclassified_trap`。
 ///
 /// 静默忽略 `--fuel` 会让调用方以为限流生效——这正是要避免的（D03）。
-async fn cmd_run(argv : Array[String]) -> Int {
+async fn cmd_run(argv : Array[String]) -> Int32 {
   let opts = parse_opts(argv, 2) catch {
     e => {
       eprintln(describe_usage(e))
@@ -19,7 +19,9 @@ async fn cmd_run(argv : Array[String]) -> Int {
   let path = match opts.positional.get(0) {
     Some(p) => p
     None => {
-      eprintln("usage: liwenfuel run <m.wasm> --invoke NAME [--engine v8|wasm5] [--fuel N] [--arg V]... [--under-bound FILE]")
+      eprintln(
+        "usage: liwenfuel run <m.wasm> --invoke NAME [--engine v8|wasm5] [--fuel N] [--arg V]... [--under-bound FILE --original FILE]",
+      )
       return 1
     }
   }
@@ -79,15 +81,31 @@ async fn cmd_run(argv : Array[String]) -> Int {
   let under = match opts.under_bound {
     Some(_) => {
       if engine != "v8" {
-        eprintln("--under-bound needs --engine v8: the budget must be enforced on one instance")
+        eprintln(
+          "--under-bound needs --engine v8: the budget must be enforced on one instance",
+        )
         return 4
       }
       // R-03：claim 与证书只约束“声明”，不约束“将被执行的字节”。
-      // 在执行前对同一份输入跑完整验证（V1/V2/V4；无原模块时不做 V3），
-      // 任何违规都返回非零，未校验代码不会进入引擎。
-      let report = @facade.verify(input)
-      if !report.ok {
-        eprintln("refused: the module does not pass verification, so --under-bound cannot bind a claim to it")
+      // 准入必须做 V3 擦除等价；仅 structural 会放行保留计费点的业务指令篡改。
+      let original = match opts.original {
+        Some(p) =>
+          match read_input(p) {
+            Some(b) => b
+            None => return 2
+          }
+        None => {
+          eprintln(
+            "--under-bound requires --original FILE: admission needs original-bound verification",
+          )
+          return 2
+        }
+      }
+      let report = @facade.verify(input, original~)
+      if !report.ok || report.verification_level != "original-bound" {
+        eprintln(
+          "refused: the module is not original-bound, so --under-bound cannot bind a claim to it",
+        )
         for v in report.violations {
           eprintln("  " + v.code + " " + v.message)
         }
@@ -103,7 +121,7 @@ async fn cmd_run(argv : Array[String]) -> Int {
   }
   match engine {
     "v8" => run_v8(input, invoke, opts, under)
-    "wasm5" => run_wasm5(path, invoke, opts)
+    "wasm5" => run_wasm5(input, invoke, opts)
     _ => {
       eprintln("unknown --engine '" + engine + "'; supported: v8, wasm5")
       1
@@ -113,7 +131,12 @@ async fn cmd_run(argv : Array[String]) -> Int {
 
 ///|
 /// V8 路径：同实例 set → call → get。
-async fn run_v8(input : Bytes, invoke : String, opts : Opts, under : UnderCheck?) -> Int {
+async fn run_v8(
+  input : Bytes,
+  invoke : String,
+  opts : Opts,
+  under : UnderCheck?,
+) -> Int32 {
   // 预算通过环境变量传给子进程（v8_exec.mjs 的 LF_BUDGET）。
   let budget = match opts.fuel {
     Some(v) => v
@@ -148,17 +171,12 @@ async fn run_v8(input : Bytes, invoke : String, opts : Opts, under : UnderCheck?
   }
   // 用量：预算前值 - 后值（仅在两者都可得且预算确已设置时）。
   let used = used_fuel(fuel_before, fuel)
-  // 条件上界的运行时复核：正常完成的调用，实际用量不得超过 claim 的上界。
-  // trap 路径不做此比较（检查点可能已扣费），由分类与退出码负责。
+  // 条件上界对完成和 Trap 路径使用同一实测账本；缺失或负用量不能视为满足上界。
   let within_bound = match under {
     Some(u) =>
-      if class == "completed" {
-        match parse_i64_text(used) {
-          Some(n) => n <= u.bound
-          None => false
-        }
-      } else {
-        true
+      match parse_i64_text(used) {
+        Some(n) => n >= 0L && n <= u.bound
+        None => false
       }
     None => true
   }
@@ -167,11 +185,19 @@ async fn run_v8(input : Bytes, invoke : String, opts : Opts, under : UnderCheck?
     w.write_string("{\n")
     w.write_string("  \"schema_version\": \"report-v1\",\n")
     w.write_string("  \"engine\": \"v8\",\n")
-    w.write_string("  \"engine_version\": " + json_q(extract_scalar(text, "engineVersion")) + ",\n")
+    w.write_string(
+      "  \"engine_version\": " +
+      json_q(extract_scalar(text, "engineVersion")) +
+      ",\n",
+    )
     w.write_string("  \"adapter_capability\": \"same_instance\",\n")
-    w.write_string("  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n")
+    w.write_string(
+      "  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n",
+    )
     w.write_string("  \"budget_set\": " + budget_set.to_string() + ",\n")
-    w.write_string("  \"fuel_before\": " + json_num_or_null(fuel_before) + ",\n")
+    w.write_string(
+      "  \"fuel_before\": " + json_num_or_null(fuel_before) + ",\n",
+    )
     w.write_string("  \"fuel_after\": " + json_num_or_null(fuel) + ",\n")
     w.write_string("  \"fuel_used\": " + json_num_or_null(used) + ",\n")
     w.write_string("  \"status\": " + json_num_or_null(status) + ",\n")
@@ -206,9 +232,17 @@ async fn run_v8(input : Bytes, invoke : String, opts : Opts, under : UnderCheck?
     }
     match under {
       Some(u) => {
-        println("  conditional bound: " + u.expression + " = " + u.bound.to_string())
+        println(
+          "  conditional bound: " + u.expression + " = " + u.bound.to_string(),
+        )
         println("  precondition: satisfied by the actual arguments")
-        println("  within bound: " + within_bound.to_string() + " (measured " + used + ")")
+        println(
+          "  within bound: " +
+          within_bound.to_string() +
+          " (measured " +
+          used +
+          ")",
+        )
       }
       None => ()
     }
@@ -221,7 +255,9 @@ async fn run_v8(input : Bytes, invoke : String, opts : Opts, under : UnderCheck?
       Some(u) => u.bound.to_string()
       None => "?"
     }
-    eprintln("bound violated: measured " + used + " > claimed " + claim)
+    eprintln(
+      "bound violated or unverifiable: measured " + used + ", claimed " + claim,
+    )
     return 3
   }
   match class_value(class) {
@@ -234,7 +270,7 @@ async fn run_v8(input : Bytes, invoke : String, opts : Opts, under : UnderCheck?
 
 ///|
 /// wasm5 路径：进程级。
-async fn run_wasm5(path : String, invoke : String, opts : Opts) -> Int {
+async fn run_wasm5(input : Bytes, invoke : String, opts : Opts) -> Int32 {
   // 进程级适配器无法在调用前设预算：显式拒绝，而不是静默忽略（D03）。
   match opts.fuel {
     Some(_) => {
@@ -242,25 +278,54 @@ async fn run_wasm5(path : String, invoke : String, opts : Opts) -> Int {
         "--fuel is not supported by the wasm5 subprocess adapter (process-per-call: " +
         "no way to set a budget before the call on the same instance).",
       )
-      eprintln("Use `--engine v8` for a runtime budget, or `instrument --start-fuel N` " +
-        "for an instrument-time budget.")
+      eprintln(
+        "Use `--engine v8` for a runtime budget, or `instrument --start-fuel N` " +
+        "for an instrument-time budget.",
+      )
       return 4
     }
     None => ()
   }
   match @env.get_env_var("LIWENFUEL_WASM5") {
     Some(exe) => {
+      let stage_dir = make_stage_dir("liwenfuel-wasm5")
+      if stage_dir == "" {
+        eprintln(
+          "cannot stage the module for wasm5: no unique temporary directory",
+        )
+        return 4
+      }
+      let staged = stage_dir + "/module.wasm"
+      if !write_output_atomic(staged, input, permission=0o600) {
+        remove_staged(staged, stage_dir)
+        eprintln("cannot write the staged module for wasm5")
+        return 4
+      }
       let eng = @engine.ProcessEngine::new(exe)
-      let obs = eng.invoke_classified(path, invoke, opts.args)
+      let obs = eng.invoke_classified(staged, invoke, opts.args)
+      remove_staged(staged, stage_dir)
+      let trapped = match obs.class {
+        @engine.CallClass::Completed => false
+        _ => true
+      }
       if opts.json {
         let w = StringBuilder()
         w.write_string("{\n")
+        w.write_string("  \"schema_version\": \"report-v1\",\n")
         w.write_string("  \"engine\": \"wasm5\",\n")
+        w.write_string(
+          "  \"engine_version\": " + json_q(eng.info().version) + ",\n",
+        )
         w.write_string("  \"adapter_capability\": \"process_per_call\",\n")
         w.write_string("  \"instance_lifecycle\": \"new_instance_per_call\",\n")
         w.write_string("  \"budget_set\": false,\n")
+        w.write_string("  \"fuel_before\": null,\n")
         w.write_string("  \"fuel_after\": null,\n")
+        w.write_string("  \"fuel_used\": null,\n")
+        w.write_string("  \"status\": null,\n")
         w.write_string("  \"class\": " + json_q(obs.class.name()) + ",\n")
+        w.write_string("  \"trapped\": " + trapped.to_string() + ",\n")
+        w.write_string("  \"result\": null,\n")
         w.write_string("  \"stdout\": " + json_q(obs.stdout) + "\n")
         w.write_string("}\n")
         println(w.to_string())
@@ -269,8 +334,10 @@ async fn run_wasm5(path : String, invoke : String, opts : Opts) -> Int {
         println("  stdout: " + obs.stdout)
         println("  class: " + obs.class.name())
         if obs.class.name() == "unclassified_trap" {
-          println("  note: this adapter cannot read the trapped instance's status; " +
-            "use --engine v8 to classify.")
+          println(
+            "  note: this adapter cannot read the trapped instance's status; " +
+            "use --engine v8 to classify.",
+          )
         }
       }
       match obs.class {
@@ -281,7 +348,9 @@ async fn run_wasm5(path : String, invoke : String, opts : Opts) -> Int {
       }
     }
     None => {
-      eprintln("engine not configured: set LIWENFUEL_WASM5 to a wasm5 executable path, or use --engine v8")
+      eprintln(
+        "engine not configured: set LIWENFUEL_WASM5 to a wasm5 executable path, or use --engine v8",
+      )
       4
     }
   }
@@ -303,18 +372,28 @@ async fn run_v8_exec(
   invoke : String,
   args : Array[String],
   budget : Int64,
-) -> (Int, String) {
+) -> (Int32, String) {
   let digest = @cert.sha256_hex(input)
   let stage_dir = make_stage_dir("liwenfuel-run")
   if stage_dir == "" {
-    eprintln("cannot stage the module for the executor: no unique temporary directory")
+    eprintln(
+      "cannot stage the module for the executor: no unique temporary directory",
+    )
     return (4, "")
   }
   let staged = stage_dir + "/module.wasm"
-  if !write_output_atomic(staged, input) {
+  if !write_output_atomic(staged, input, permission=0o600) {
     remove_staged(staged, stage_dir)
     eprintln("cannot write the staged module for the executor")
     return (4, "")
+  }
+  let script = match v8_exec_script(stage_dir) {
+    Some(path) => path
+    None => {
+      remove_staged(staged, stage_dir)
+      eprintln("cannot stage a verified V8 executor")
+      return (4, "")
+    }
   }
   // 用 `env` 包一层，避免在 MoonBit 里直接操作子进程环境。
   let argv : Array[String] = []
@@ -324,7 +403,7 @@ async fn run_v8_exec(
   }
   argv.push("LF_EXPECT_SHA256=" + digest)
   argv.push("node")
-  argv.push(v8_exec_script(stage_dir))
+  argv.push(script)
   argv.push(staged)
   argv.push(invoke)
   for a in args {

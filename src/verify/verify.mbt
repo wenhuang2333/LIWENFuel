@@ -41,7 +41,7 @@ pub fn verify(
   let violations : Array[Violation] = []
   let m = @wasm.decode_module(instrumented) catch {
     err => {
-      violations.push({ code: err.code(), func: -1, offset: err.offset(), message: err.describe() })
+      violations.push({ code: "VF-101", func: -1, offset: err.offset(), message: err.describe() })
       return {
         ok: false,
         verification_level: "structural",
@@ -80,7 +80,11 @@ pub fn verify(
   let mut max_seg = 0
   let erased_bodies : Array[Array[@wasm.Instr]] = []
   let scans : Array[ScanResult] = []
-  let n_orig_funcs = m.funcs.length() - 7
+  let n_orig_funcs = if m.funcs.length() >= 7 {
+    m.funcs.length() - 7
+  } else {
+    0
+  }
   // 函数节与代码节必须一一对应；否则下面的按函数扫描会越界或漏扫。
   // 正常模块由解码器保证，这里再挡一次畸形输入（不是“丢一个函数还能过”）。
   if m.funcs.length() != m.codes.length() {

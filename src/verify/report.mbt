@@ -5,7 +5,7 @@ pub(all) struct Violation {
   code : String
   /// 函数索引（非函数内违规为 -1）
   func : Int
-  /// 字节偏移
+  /// V2 为擦除后指令下标；V3 为原指令字节偏移；未知为 -1
   offset : Int
   /// 说明
   message : String
@@ -43,6 +43,7 @@ pub fn violation_name(code : String) -> String {
     "VF-202" => "少扣费"
     "VF-203" => "游离片段"
     "VF-204" => "缺少环头或入口检查"
+    "VF-205" => "动态辅助调用缺失、重复或错误"
     "VF-301" => "擦除后不等"
     "VF-302" => "越界访问"
     "VF-303" => "非追加式改动"

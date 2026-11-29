@@ -16,6 +16,6 @@
     "exports": { "type": "integer", "minimum": 0 },
     "charge_points": { "type": "integer", "minimum": 0 },
     "max_segment_cost": { "type": "integer", "minimum": 0 },
-    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" }
+    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}(?![\\s\\S])" }
   }
 }

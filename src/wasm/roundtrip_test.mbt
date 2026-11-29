@@ -115,6 +115,15 @@ test "NFR-07 bad magic and version" {
 }
 
 ///|
+test "component binary is unsupported rather than malformed" {
+  let component = b"\x00\x61\x73\x6d\x0d\x00\x01\x00"
+  let err = try @wasm.decode_module(component) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(err.code(), "LF-E002")
+  assert_eq(err.reason(), "component model")
+  assert_eq(err.offset(), 4)
+}
+
+///|
 /// D01：内存导入带 min+max 必须被接受（此前因 limits 读错位被拒）。
 test "D01 memory import with min+max decodes" {
   // import "e"."m" mem flags=1 min=1 max=10

@@ -26,120 +26,150 @@ pub struct Abi {
   dyn_bulk8_body_ok : Bool
   dyn_bulk1_body_ok : Bool
   /// 动态辅助函数里的费率常量是否等于 cost-v1 声明的值。
-  ///
-  /// 只比形态是不够的：把 `i64.const 100` 改成 0 或 1，指令序列一模一样，
-  /// 但计费已经错了。因此把常量也纳入 V1。
   dyn_grow_rate_ok : Bool
   dyn_bulk8_rate_ok : Bool
   dyn_bulk1_rate_ok : Bool
+  /// ABI 导出是否指向规范 Helper 索引
+  layout_ok : Bool
+  /// 七个 Helper 的函数类型是否规范
+  helper_types_ok : Bool
+  /// 七个 Helper 的局部变量声明是否规范
+  helper_locals_ok : Bool
 }
 
 ///|
-/// 规范体的逐指令签名：操作码与立即数种类的组合。
+/// 规范体的逐指令签名：操作码与立即数的完整值。
 ///
 /// 验证器**不依赖** instrument 包（红线 4、ADR-008），因此这里独立写出
 /// 每条辅助函数的期望形态（LFS-1 §4.6）。
 fn instr_sig(opcode : Int, imm : @wasm.Imm) -> String {
   let imm_sig = match imm {
     @wasm.Imm::None => "n"
-    @wasm.Imm::Idx(_) => "idx"
-    @wasm.Imm::Idx2(_, _) => "idx2"
-    @wasm.Imm::I32(_) => "i32"
-    @wasm.Imm::I64(_) => "i64"
-    @wasm.Imm::BlockType(_) => "bt"
-    @wasm.Imm::MemArg(_, _) => "memarg"
+    @wasm.Imm::Idx(v) => "idx:" + v.to_string()
+    @wasm.Imm::I32(v) => "i32:" + v.to_string()
+    @wasm.Imm::I64(v) => "i64:" + v.to_string()
+    @wasm.Imm::BlockType(v) => "bt:" + v.to_int().to_string()
     _ => "other"
   }
   opcode.to_string() + ":" + imm_sig
 }
 
 ///|
-/// 抽取函数体的签名序列（不含末尾 `end`）。
-fn sigs(instrs : Array[@wasm.Instr]) -> Array[String] {
-  let out = []
-  let mut i = 0
-  let n = if instrs.length() > 0 && instrs[instrs.length() - 1].opcode == 0x0B {
-    instrs.length() - 1
-  } else {
-    instrs.length()
-  }
-  while i < n {
-    out.push(instr_sig(instrs[i].opcode, instrs[i].imm))
-    i = i + 1
-  }
-  out
+fn sig(opcode : Int, imm : @wasm.Imm) -> String {
+  instr_sig(opcode, imm)
 }
 
 ///|
-/// 期望：`F_EXHAUST` = i32.const / global.set / unreachable。
-fn expect_exhaust() -> Array[String] {
-  ["65:i32", "36:idx", "0:n"]
+/// 期望：`F_EXHAUST` = i32.const 1 / global.set G_STATUS / unreachable。
+fn expect_exhaust(status_global : Int) -> Array[String] {
+  [sig(0x41, @wasm.Imm::I32(1)), sig(0x24, @wasm.Imm::Idx(status_global)), sig(0x00, @wasm.Imm::None)]
 }
 
 ///|
-/// 期望：`__lf_fuel_get` = global.get。
-fn expect_fuel_get() -> Array[String] {
-  ["35:idx"]
+/// 期望：`__lf_fuel_get` = global.get G_FUEL。
+fn expect_fuel_get(fuel_global : Int) -> Array[String] {
+  [sig(0x23, @wasm.Imm::Idx(fuel_global))]
 }
 
 ///|
-/// 期望：`__lf_status` = global.get。
-fn expect_status() -> Array[String] {
-  ["35:idx"]
+/// 期望：`__lf_status` = global.get G_STATUS。
+fn expect_status(status_global : Int) -> Array[String] {
+  [sig(0x23, @wasm.Imm::Idx(status_global))]
 }
 
 ///|
-/// 期望：`__lf_fuel_set` 的指令形态（LFS-1 §4.3 的 clamp 实现）。
-fn expect_fuel_set() -> Array[String] {
+/// 期望：`__lf_fuel_set` 的规范 clamp 实现（LFS-1 §4.3）。
+fn expect_fuel_set(fuel_global : Int, status_global : Int) -> Array[String] {
+  let fuel_max = 4611686018427387903L
   [
-    "66:i64", "66:i64", "32:idx", "32:idx", "66:i64", "85:n", "27:n",
-    "32:idx", "66:i64", "83:n", "27:n",
-    "36:idx", "65:i32", "36:idx",
+    sig(0x42, @wasm.Imm::I64(0L)),
+    sig(0x42, @wasm.Imm::I64(fuel_max)),
+    sig(0x20, @wasm.Imm::Idx(0)),
+    sig(0x20, @wasm.Imm::Idx(0)),
+    sig(0x42, @wasm.Imm::I64(fuel_max)),
+    sig(0x55, @wasm.Imm::None),
+    sig(0x1B, @wasm.Imm::None),
+    sig(0x20, @wasm.Imm::Idx(0)),
+    sig(0x42, @wasm.Imm::I64(0L)),
+    sig(0x53, @wasm.Imm::None),
+    sig(0x1B, @wasm.Imm::None),
+    sig(0x24, @wasm.Imm::Idx(fuel_global)),
+    sig(0x41, @wasm.Imm::I32(0)),
+    sig(0x24, @wasm.Imm::Idx(status_global)),
   ]
 }
 
 ///|
-/// 期望：`F_DYN_GROW` 的指令形态（LFS-1 §4.6）。
-fn expect_dyn_grow() -> Array[String] {
+/// 期望：`F_DYN_GROW` 的规范体（LFS-1 §4.6）。
+fn expect_dyn_grow(fuel_global : Int, exhaust_func : Int) -> Array[String] {
   [
-    "35:idx", "66:i64", "32:idx", "173:n", "66:i64", "126:n", "124:n",
-    "125:n", "36:idx", "35:idx", "66:i64", "83:n", "4:bt", "16:idx", "11:n",
-    "32:idx",
+    sig(0x23, @wasm.Imm::Idx(fuel_global)),
+    sig(0x42, @wasm.Imm::I64((@cost.GROW_BASE).to_int64())),
+    sig(0x20, @wasm.Imm::Idx(0)),
+    sig(0xAD, @wasm.Imm::None),
+    sig(0x42, @wasm.Imm::I64((@cost.GROW_PER_PAGE).to_int64())),
+    sig(0x7E, @wasm.Imm::None),
+    sig(0x7C, @wasm.Imm::None),
+    sig(0x7D, @wasm.Imm::None),
+    sig(0x24, @wasm.Imm::Idx(fuel_global)),
+    sig(0x23, @wasm.Imm::Idx(fuel_global)),
+    sig(0x42, @wasm.Imm::I64(0L)),
+    sig(0x53, @wasm.Imm::None),
+    sig(0x04, @wasm.Imm::BlockType(b'\x40')),
+    sig(0x10, @wasm.Imm::Idx(exhaust_func)),
+    sig(0x0B, @wasm.Imm::None),
+    sig(0x20, @wasm.Imm::Idx(0)),
   ]
 }
 
 ///|
-/// 期望：`F_DYN_BULK8` 的指令形态。
-fn expect_dyn_bulk8() -> Array[String] {
+/// 期望：`F_DYN_BULK8` 的规范体。
+fn expect_dyn_bulk8(fuel_global : Int, exhaust_func : Int) -> Array[String] {
   [
-    "35:idx", "66:i64", "32:idx", "173:n", "66:i64", "124:n", "66:i64",
-    "136:n", "124:n", "125:n", "36:idx", "35:idx", "66:i64", "83:n",
-    "4:bt", "16:idx", "11:n", "32:idx", "32:idx", "32:idx",
+    sig(0x23, @wasm.Imm::Idx(fuel_global)),
+    sig(0x42, @wasm.Imm::I64((@cost.DYN_BASE).to_int64())),
+    sig(0x20, @wasm.Imm::Idx(2)),
+    sig(0xAD, @wasm.Imm::None),
+    sig(0x42, @wasm.Imm::I64(7L)),
+    sig(0x7C, @wasm.Imm::None),
+    sig(0x42, @wasm.Imm::I64(3L)),
+    sig(0x88, @wasm.Imm::None),
+    sig(0x7C, @wasm.Imm::None),
+    sig(0x7D, @wasm.Imm::None),
+    sig(0x24, @wasm.Imm::Idx(fuel_global)),
+    sig(0x23, @wasm.Imm::Idx(fuel_global)),
+    sig(0x42, @wasm.Imm::I64(0L)),
+    sig(0x53, @wasm.Imm::None),
+    sig(0x04, @wasm.Imm::BlockType(b'\x40')),
+    sig(0x10, @wasm.Imm::Idx(exhaust_func)),
+    sig(0x0B, @wasm.Imm::None),
+    sig(0x20, @wasm.Imm::Idx(0)),
+    sig(0x20, @wasm.Imm::Idx(1)),
+    sig(0x20, @wasm.Imm::Idx(2)),
   ]
 }
 
 ///|
-/// 期望：`F_DYN_BULK1` 的指令形态。
-fn expect_dyn_bulk1() -> Array[String] {
+/// 期望：`F_DYN_BULK1` 的规范体。
+fn expect_dyn_bulk1(fuel_global : Int, exhaust_func : Int) -> Array[String] {
   [
-    "35:idx", "66:i64", "32:idx", "173:n", "124:n", "125:n", "36:idx",
-    "35:idx", "66:i64", "83:n", "4:bt", "16:idx", "11:n",
-    "32:idx", "32:idx", "32:idx",
+    sig(0x23, @wasm.Imm::Idx(fuel_global)),
+    sig(0x42, @wasm.Imm::I64((@cost.DYN_BASE).to_int64())),
+    sig(0x20, @wasm.Imm::Idx(2)),
+    sig(0xAD, @wasm.Imm::None),
+    sig(0x7C, @wasm.Imm::None),
+    sig(0x7D, @wasm.Imm::None),
+    sig(0x24, @wasm.Imm::Idx(fuel_global)),
+    sig(0x23, @wasm.Imm::Idx(fuel_global)),
+    sig(0x42, @wasm.Imm::I64(0L)),
+    sig(0x53, @wasm.Imm::None),
+    sig(0x04, @wasm.Imm::BlockType(b'\x40')),
+    sig(0x10, @wasm.Imm::Idx(exhaust_func)),
+    sig(0x0B, @wasm.Imm::None),
+    sig(0x20, @wasm.Imm::Idx(0)),
+    sig(0x20, @wasm.Imm::Idx(1)),
+    sig(0x20, @wasm.Imm::Idx(2)),
   ]
-}
-
-///|
-/// 比较两个签名序列。
-fn sigs_equal(a : Array[String], b : Array[String]) -> Bool {
-  if a.length() != b.length() {
-    return false
-  }
-  for i in 0..<a.length() {
-    if a[i] != b[i] {
-      return false
-    }
-  }
-  true
 }
 
 ///|
@@ -151,12 +181,13 @@ pub fn identify_abi(m : @wasm.Module, prefix : String) -> Abi {
   let fuel_set = find_export_func(m, prefix + "fuel_set")
   let status = find_export_func(m, prefix + "status")
   let n_f = m.funcs.length()
-  let has_abi_funcs = n_f >= 7
+  let has_abi_funcs = n_f >= 7 && m.codes.length() == n_f
   // 辅助函数索引：模块末尾 7 个
-  let exhaust_func = if has_abi_funcs { n_f - 7 + m.imported_func_count() } else { -1 }
-  let dyn_grow = if has_abi_funcs { n_f - 3 + m.imported_func_count() } else { -1 }
-  let dyn_bulk8 = if has_abi_funcs { n_f - 2 + m.imported_func_count() } else { -1 }
-  let dyn_bulk1 = if has_abi_funcs { n_f - 1 + m.imported_func_count() } else { -1 }
+  let imported_funcs = m.imported_func_count()
+  let exhaust_func = if has_abi_funcs { n_f - 7 + imported_funcs } else { -1 }
+  let dyn_grow = if has_abi_funcs { n_f - 3 + imported_funcs } else { -1 }
+  let dyn_bulk8 = if has_abi_funcs { n_f - 2 + imported_funcs } else { -1 }
+  let dyn_bulk1 = if has_abi_funcs { n_f - 1 + imported_funcs } else { -1 }
   let n_g = m.globals.length()
   let fuel_global = if n_g >= 2 { n_g - 2 + m.imported_global_count() } else { -1 }
   let status_global = if n_g >= 2 { n_g - 1 + m.imported_global_count() } else { -1 }
@@ -181,6 +212,10 @@ pub fn identify_abi(m : @wasm.Module, prefix : String) -> Abi {
     dyn_grow_rate_ok: false,
     dyn_bulk8_rate_ok: false,
     dyn_bulk1_rate_ok: false,
+    layout_ok: has_abi_funcs &&
+      fuel_get == exhaust_func + 1 && fuel_set == exhaust_func + 2 && status == exhaust_func + 3,
+    helper_types_ok: false,
+    helper_locals_ok: false,
   }
   // 检查各辅助函数体
   let mut a = idx
@@ -188,16 +223,21 @@ pub fn identify_abi(m : @wasm.Module, prefix : String) -> Abi {
     let base = m.funcs.length() - 7
     a = {
       ..a,
-      exhaust_body_ok: body_matches(m.codes[base], expect_exhaust()),
-      fuel_get_body_ok: body_matches(m.codes[base + 1], expect_fuel_get()),
-      fuel_set_body_ok: body_matches(m.codes[base + 2], expect_fuel_set()),
-      status_body_ok: body_matches(m.codes[base + 3], expect_status()),
-      dyn_grow_body_ok: body_matches(m.codes[base + 4], expect_dyn_grow()),
-      dyn_bulk8_body_ok: body_matches(m.codes[base + 5], expect_dyn_bulk8()),
-      dyn_bulk1_body_ok: body_matches(m.codes[base + 6], expect_dyn_bulk1()),
+      exhaust_body_ok: body_matches(m.codes[base], expect_exhaust(status_global)),
+      fuel_get_body_ok: body_matches(m.codes[base + 1], expect_fuel_get(fuel_global)),
+      fuel_set_body_ok: body_matches(m.codes[base + 2], expect_fuel_set(fuel_global, status_global)),
+      status_body_ok: body_matches(m.codes[base + 3], expect_status(status_global)),
+      dyn_grow_body_ok: body_matches(m.codes[base + 4], expect_dyn_grow(fuel_global, exhaust_func)),
+      dyn_bulk8_body_ok: body_matches(m.codes[base + 5], expect_dyn_bulk8(fuel_global, exhaust_func)),
+      dyn_bulk1_body_ok: body_matches(m.codes[base + 6], expect_dyn_bulk1(fuel_global, exhaust_func)),
       dyn_grow_rate_ok: dyn_rates_ok(m.codes[base + 4].instrs, "grow"),
       dyn_bulk8_rate_ok: dyn_rates_ok(m.codes[base + 5].instrs, "bulk8"),
       dyn_bulk1_rate_ok: dyn_rates_ok(m.codes[base + 6].instrs, "bulk1"),
+      helper_types_ok: helper_types_ok(m, exhaust_func),
+      helper_locals_ok: locals_match(m.codes[base], 0) &&
+        locals_match(m.codes[base + 1], 0) && locals_match(m.codes[base + 2], 1) &&
+        locals_match(m.codes[base + 3], 0) && locals_match(m.codes[base + 4], 1) &&
+        locals_match(m.codes[base + 5], 3) && locals_match(m.codes[base + 6], 3),
     }
   }
   a
@@ -215,9 +255,45 @@ fn find_export_func(m : @wasm.Module, name : String) -> Int {
 }
 
 ///|
-/// 函数体是否匹配给定签名序列。
+/// 函数体是否精确匹配规范指令序列与末尾 `end`。
 fn body_matches(body : @wasm.FuncBody, expected : Array[String]) -> Bool {
-  sigs_equal(sigs(body.instrs), expected)
+  let n = body.instrs.length()
+  if n == 0 || body.instrs[n - 1].opcode != 0x0B || n - 1 != expected.length() {
+    return false
+  }
+  for i in 0..<expected.length() {
+    let instr = body.instrs[i]
+    if instr_sig(instr.opcode, instr.imm) != expected[i] {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Helper 局部变量是否为规范的逐条 `count=1, i32` 声明。
+fn locals_match(body : @wasm.FuncBody, want : Int) -> Bool {
+  if body.locals.length() != want {
+    return false
+  }
+  for decl in body.locals {
+    if decl.count != 1 || decl.valtype != b'\x7f' {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// 七个 Helper 的函数类型是否精确等于 LFS-1 ABI。
+fn helper_types_ok(m : @wasm.Module, exhaust_func : Int) -> Bool {
+  export_signature_ok(m, exhaust_func, b"\x60\x00\x00") &&
+  export_signature_ok(m, exhaust_func + 1, b"\x60\x00\x01\x7e") &&
+  export_signature_ok(m, exhaust_func + 2, b"\x60\x01\x7e\x00") &&
+  export_signature_ok(m, exhaust_func + 3, b"\x60\x00\x01\x7f") &&
+  export_signature_ok(m, exhaust_func + 4, b"\x60\x01\x7f\x01\x7f") &&
+  export_signature_ok(m, exhaust_func + 5, b"\x60\x03\x7f\x7f\x7f\x03\x7f\x7f\x7f") &&
+  export_signature_ok(m, exhaust_func + 6, b"\x60\x03\x7f\x7f\x7f\x03\x7f\x7f\x7f")
 }
 
 ///|
@@ -351,7 +427,17 @@ pub fn check_v1(
         message: "G_STATUS initializer is not a single i32.const",
       })
   }
-  // 辅助函数体必须与模板逐字节一致（VF-102）
+  // ABI 导出必须指向规范 Helper，不能重指到同签名的原函数。
+  if !abi.layout_ok {
+    violations.push({ code: "VF-102", func: -1, offset: -1, message: "ABI export does not target its canonical helper" })
+  }
+  if !abi.helper_types_ok {
+    violations.push({ code: "VF-102", func: abi.exhaust_func, offset: -1, message: "helper function type mismatch" })
+  }
+  if !abi.helper_locals_ok {
+    violations.push({ code: "VF-102", func: abi.exhaust_func, offset: -1, message: "helper locals declaration mismatch" })
+  }
+  // 辅助函数体必须与模板逐指令一致（VF-102）
   if !abi.exhaust_body_ok {
     violations.push({ code: "VF-102", func: abi.exhaust_func, offset: -1, message: "F_EXHAUST body mismatch" })
   }
@@ -369,20 +455,20 @@ pub fn check_v1(
   // 之前这里只算了 `*_body_ok` 却从没判断——于是篡改一个动态辅助函数
   // （例如把 `memory.grow` 的 200+8192×Δ 改成只扣 1，或删掉辅助调用）
   // 能通过 V1，而 V2 只核对分段金额、不核对运行时动态计费。
-  if !abi.dyn_grow_body_ok {
-    violations.push({ code: "VF-102", func: abi.dyn_grow, offset: -1, message: "F_DYN_GROW body mismatch" })
-  } else if !abi.dyn_grow_rate_ok {
+  if !abi.dyn_grow_rate_ok {
     violations.push({ code: "VF-102", func: abi.dyn_grow, offset: -1, message: "F_DYN_GROW rate constant mismatch" })
+  } else if !abi.dyn_grow_body_ok {
+    violations.push({ code: "VF-102", func: abi.dyn_grow, offset: -1, message: "F_DYN_GROW body mismatch" })
   }
-  if !abi.dyn_bulk8_body_ok {
-    violations.push({ code: "VF-102", func: abi.dyn_bulk8, offset: -1, message: "F_DYN_BULK8 body mismatch" })
-  } else if !abi.dyn_bulk8_rate_ok {
+  if !abi.dyn_bulk8_rate_ok {
     violations.push({ code: "VF-102", func: abi.dyn_bulk8, offset: -1, message: "F_DYN_BULK8 rate constant mismatch" })
+  } else if !abi.dyn_bulk8_body_ok {
+    violations.push({ code: "VF-102", func: abi.dyn_bulk8, offset: -1, message: "F_DYN_BULK8 body mismatch" })
   }
-  if !abi.dyn_bulk1_body_ok {
-    violations.push({ code: "VF-102", func: abi.dyn_bulk1, offset: -1, message: "F_DYN_BULK1 body mismatch" })
-  } else if !abi.dyn_bulk1_rate_ok {
+  if !abi.dyn_bulk1_rate_ok {
     violations.push({ code: "VF-102", func: abi.dyn_bulk1, offset: -1, message: "F_DYN_BULK1 rate constant mismatch" })
+  } else if !abi.dyn_bulk1_body_ok {
+    violations.push({ code: "VF-102", func: abi.dyn_bulk1, offset: -1, message: "F_DYN_BULK1 body mismatch" })
   }
 }
 

@@ -14,11 +14,125 @@
 set -e
 cd "$(dirname "$0")/.."
 
+gate_exit_handler() {
+  rc=$?
+  if [ -n "${GOLDEN_FILE:-}" ]; then
+    rm -f "$GOLDEN_FILE"
+  fi
+  if [ "$rc" -ne 0 ]; then
+    mkdir -p docs/evidence
+    {
+      echo "# check.sh 证据摘要"
+      echo
+      echo "生成时间：$(date '+%Y-%m-%d %H:%M:%S')"
+      echo
+      echo "gate: FAILED (exit $rc)"
+      echo "stage: ${GATE_STAGE:-not recorded}"
+      if [ -n "${TOTAL_N:-}" ]; then
+        echo "- total: $TOTAL_N"
+        echo "- not executed: $NOTEXEC_N"
+        echo "- executed and passed: $EXECUTED_N"
+      fi
+      echo "toolchain-test: ${TOOLCHAIN_TEST_STATUS:-not reached}"
+      echo "audit: ${AUDIT_STATUS:-not reached}"
+      echo "spec: ${SPEC_STATUS:-not reached}"
+      echo "schema: ${SCHEMA_STATUS:-not reached}"
+      echo "feature-profile: ${FEATURE_STATUS:-not reached}"
+      echo "wasm5-engine: ${WASM5_STATUS:-not reached}"
+      echo "cli-identity: ${CLI_IDENTITY_STATUS:-not reached}${CLI_VERSION_OUTPUT:+ ($CLI_VERSION_OUTPUT)}"
+      echo "lia: ${LIA_STATUS:-not reached}"
+      echo "moonbit-example: ${MOONBIT_EX_STATUS:-not reached}"
+      echo "corpus: ${CORPUS_STATUS:-not reached}"
+      echo "release-assets: ${RELEASE_ASSET_STATUS:-not reached}"
+      echo "external-validator: ${EXTVAL_STATUS:-not reached}"
+      echo
+      echo "本次门禁未完成；历史通过记录不作为当前版本证据。"
+    } > docs/evidence/check-summary.md
+    refresh_failure_evidence "$rc"
+  fi
+}
+trap gate_exit_handler EXIT
+
 CLI="$PWD/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"
+GATE_STAGE="toolchain lock"
 
-echo "== 0a. toolchain floor (moonc >= 1.0.0-rc1) =="
-sh script/check-toolchain.sh
+refresh_failure_evidence() {
+  gate_rc=$1
+  if ! command -v python3 >/dev/null 2>&1; then
+    return
+  fi
+  python3 script/release_assets.py >/dev/null 2>&1 || true
+  PYTHONDONTWRITEBYTECODE=1 python3 script/evidence_manifest.py \
+    --gate-exit "$gate_rc" --command "sh script/check.sh" >/dev/null 2>&1 || true
+  if ! python3 script/release_identity.py >/dev/null 2>&1; then
+    printf '%s\n' '{"schema_version":"release-identity-v1","release":{"status":"blocked","blockers":["release identity could not be refreshed after gate failure"]}}' \
+      > docs/evidence/release-identity.json
+  fi
+}
 
+echo "== 0a. exact toolchain lock =="
+mkdir -p docs/evidence
+MOON_HOME=${MOON_HOME:-"$PWD/_build/moonbit"}
+case "$MOON_HOME" in
+  /*) ;;
+  *) MOON_HOME="$PWD/$MOON_HOME" ;;
+esac
+export MOON_HOME
+{
+  sh script/install_moonbit.sh
+  PATH="$MOON_HOME/bin:$PATH" sh script/check-toolchain.sh
+} > docs/evidence/toolchain-lock.txt 2>&1
+PATH="$MOON_HOME/bin:$PATH"
+export PATH
+cat docs/evidence/toolchain-lock.txt
+
+GATE_STAGE="toolchain lock contract"
+echo "== 0b. toolchain lock contract =="
+TOOLCHAIN_TEST_STATUS="not executed (python3 missing)"
+if command -v python3 >/dev/null 2>&1; then
+  if python3 script/toolchain_test.py >> docs/evidence/toolchain-lock.txt 2>&1; then
+    tail -n 1 docs/evidence/toolchain-lock.txt
+    TOOLCHAIN_TEST_STATUS="ok"
+  else
+    cat docs/evidence/toolchain-lock.txt
+    echo "   FAIL: toolchain lock contract failed"
+    exit 1
+  fi
+else
+  printf '%s\n' "$TOOLCHAIN_TEST_STATUS" >> docs/evidence/toolchain-lock.txt
+  echo "   $TOOLCHAIN_TEST_STATUS"
+fi
+
+GATE_STAGE="wasm5 test engine"
+echo "== 0c. wasm5 test engine =="
+WASM5_STATUS="not executed (LIWENFUEL_WASM5 unset)"
+if [ -n "${LIWENFUEL_WASM5:-}" ]; then
+  if [ ! -x "$LIWENFUEL_WASM5" ]; then
+    echo "   FAIL: LIWENFUEL_WASM5 is not executable: $LIWENFUEL_WASM5"
+    exit 1
+  fi
+  if ! WASM5_SMOKE=$("$LIWENFUEL_WASM5" tests/lab_vectors/const.metered.wasm --invoke run); then
+    echo "   FAIL: wasm5 smoke module could not be executed"
+    exit 1
+  fi
+  if [ "$WASM5_SMOKE" != "42" ]; then
+    echo "   FAIL: wasm5 smoke module returned '$WASM5_SMOKE', expected 42"
+    exit 1
+  fi
+  WASM5_SHA=$(shasum -a 256 "$LIWENFUEL_WASM5" | sed 's/ .*//')
+  {
+    printf 'path=%s\n' "$LIWENFUEL_WASM5"
+    printf 'sha256=%s\n' "$WASM5_SHA"
+    printf 'smoke=%s\n' "$WASM5_SMOKE"
+  } > docs/evidence/wasm5-engine.txt
+  WASM5_STATUS="ok"
+  echo "   $WASM5_STATUS: sha256=$WASM5_SHA smoke=$WASM5_SMOKE"
+else
+  printf '%s\n' "$WASM5_STATUS" > docs/evidence/wasm5-engine.txt
+  echo "   $WASM5_STATUS"
+fi
+
+GATE_STAGE="native CLI build and identity"
 echo "== 0. build native CLI (required by CLI and integration tests) =="
 moon build --target native cmd/liwenfuel
 if [ ! -x "$CLI" ]; then
@@ -26,10 +140,25 @@ if [ ! -x "$CLI" ]; then
   exit 1
 fi
 echo "   ok: $CLI"
+CLI_VERSION_OUTPUT=$("$CLI" --version)
+PACKAGE_VERSION=$(sed -n 's/^version = "\([^"]*\)"/\1/p' moon.mod)
+[ "$CLI_VERSION_OUTPUT" = "liwenfuel $PACKAGE_VERSION (LFS-1)" ] || {
+  echo "   FAIL: CLI version '$CLI_VERSION_OUTPUT' does not match moon.mod $PACKAGE_VERSION"
+  exit 1
+}
+CLI_SHA256=$(shasum -a 256 "$CLI" | sed 's/ .*//')
+{
+  printf 'path=%s\n' "$CLI"
+  printf 'version=%s\n' "$CLI_VERSION_OUTPUT"
+  printf 'sha256=%s\n' "$CLI_SHA256"
+} > docs/evidence/cli-identity.txt
+CLI_IDENTITY_STATUS="ok"
+echo "   cli-identity: $CLI_VERSION_OUTPUT sha256=$CLI_SHA256"
 
 echo "== 1. dependency direction (red line 4) =="
 ./script/check-deps.sh
 
+GATE_STAGE="embedded V8 executor"
 echo "== 1b. embedded V8 executor is current =="
 if command -v python3 >/dev/null 2>&1; then
   python3 script/embed_v8_exec.py --check || {
@@ -40,6 +169,7 @@ else
   echo "   not executed: python3 missing"
 fi
 
+GATE_STAGE="four-backend check"
 echo "== 2. four-backend check --deny-warn =="
 for t in wasm wasm-gc js native; do
   echo "   [$t] check"
@@ -49,6 +179,7 @@ done
 echo "   [native] check cli + engine"
 moon check --target native --deny-warn cmd/liwenfuel
 
+GATE_STAGE="four-backend unit tests"
 echo "== 3. four-backend test =="
 LIBPKGS="src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab src/symbolic src/engine src/liwenfuel"
 for t in wasm wasm-gc js native; do
@@ -73,6 +204,7 @@ for t in wasm wasm-gc js native; do
   done
 done
 
+GATE_STAGE="native integration tests"
 echo "== 4. integration tests (native) =="
 if ! INTEG=$(moon test --target native tests/integration 2>&1); then
   echo "$INTEG" | tail -40
@@ -123,7 +255,7 @@ fi
 echo "   integration: $TOTAL_N total = $EXECUTED_N executed/passed + $NOTEXEC_N not executed"
 
 echo "== 4b. fuzz metric (T5) =="
-FUZZ=$(echo "$INTEG" | grep -E "^FUZZ_|^CERT_FUZZ_" | tr '\n' ' ')
+FUZZ=$(echo "$INTEG" | grep -E "^FUZZ_|^CERT_FUZZ_" | tr '\n' ' ' | sed 's/[[:space:]]*$//')
 echo "   $FUZZ"
 mkdir -p docs/evidence
 {
@@ -134,6 +266,7 @@ echo "   wrote docs/evidence/fuzz.txt"
 echo "== 4c. mutation catalog M01-M27 (T4) =="
 sh script/mutation.sh
 
+GATE_STAGE="CLI JSON schema contract"
 echo "== 4d. CLI JSON schema contract (P1-2) =="
 # 退出码 77 = 本机没有 python3 jsonschema，记为 not executed；
 # 其它非零 = 契约真的坏了，必须失败。
@@ -156,10 +289,27 @@ else
   echo "   not executed: python3 missing"
 fi
 
+GATE_STAGE="feature profile boundary"
+echo "== 4e. Wasm-GC and component feature boundary =="
+FEATURE_STATUS="not executed (python3 missing)"
+if command -v python3 >/dev/null 2>&1; then
+  if python3 script/feature_profile_test.py --cli "$CLI" > docs/evidence/feature-profile.txt 2>&1; then
+    cat docs/evidence/feature-profile.txt
+    FEATURE_STATUS="ok"
+  else
+    cat docs/evidence/feature-profile.txt
+    echo "   FAIL: feature profile boundary failed"
+    exit 1
+  fi
+else
+  printf '%s\n' "$FEATURE_STATUS" > docs/evidence/feature-profile.txt
+  echo "   $FEATURE_STATUS"
+fi
+
+GATE_STAGE="cross-backend determinism"
 echo "== 5. cross-backend determinism (NFR-02) =="
 GOLDEN_FILE="$PWD/.golden-digests.$$"
 : > "$GOLDEN_FILE"
-trap 'rm -f "$GOLDEN_FILE"' EXIT
 for t in wasm wasm-gc js native; do
   if ! GOUT=$(moon test --target "$t" tests/integration 2>&1); then
     echo "$GOUT" | tail -30
@@ -192,7 +342,8 @@ fi
 GOLDEN=$(awk 'NR==1{print $2}' "$GOLDEN_FILE")
 echo "   identical on all backends"
 
-echo "== 5b. real MoonBit example (build -> bound -> instrument -> verify -> run) =="
+GATE_STAGE="real MoonBit example"
+echo "== 5c. real MoonBit example (build -> bound -> instrument -> verify -> run) =="
 MOONBIT_EX_STATUS="ok"
 if sh examples/moonbit_add/run.sh > docs/evidence/moonbit-example.txt 2>&1; then
   tail -3 docs/evidence/moonbit-example.txt
@@ -205,6 +356,7 @@ if grep -q 'not executed: node unavailable' docs/evidence/moonbit-example.txt; t
   MOONBIT_EX_STATUS="executed without node (run step not executed)"
 fi
 
+GATE_STAGE="five review demos"
 echo "== 5c. five review demos =="
 if sh script/demo.sh > docs/evidence/demos.txt 2>&1; then
   tail -3 docs/evidence/demos.txt
@@ -214,24 +366,67 @@ else
   exit 1
 fi
 
+GATE_STAGE="LIA interoperability"
 echo "== 5d. LIA 0.1 reference mapping =="
 LIA_WT="${WASM_TOOLS:-}"
 if [ -z "$LIA_WT" ] && [ -x "$PWD/temp/tools/cargo-bin/bin/wasm-tools" ]; then
   LIA_WT="$PWD/temp/tools/cargo-bin/bin/wasm-tools"
 fi
-LIA_STATUS="not executed (wasm-tools unavailable)"
-if command -v python3 >/dev/null 2>&1 && [ -n "$LIA_WT" ]; then
-  if python3 examples/lia/lia_adapter.py --module examples/add.wasm --cli "$CLI" \
-       --wasm-tools "$LIA_WT" --out docs/evidence/lia-example.json; then
-    LIA_STATUS="ok"
+LIA_TEST_STATUS="not executed (python3 missing)"
+LIA_REPORT_STATUS="not executed (needs python3 jsonschema, wasm-tools and node)"
+LIA_STATUS="$LIA_REPORT_STATUS"
+if command -v python3 >/dev/null 2>&1; then
+  set +e
+  WASM_TOOLS="$LIA_WT" python3 script/lia_test.py > docs/evidence/lia-test.txt 2>&1
+  LIA_TEST_RC=$?
+  set -e
+  tail -1 docs/evidence/lia-test.txt
+  case "$LIA_TEST_RC" in
+    0)
+      LIA_TEST_STATUS="ok"
+      if grep -Eq '; [1-9][0-9]* skipped;' docs/evidence/lia-test.txt; then
+        LIA_TEST_STATUS="not executed (real CLI/wasm-tools/node smoke skipped)"
+      fi
+      ;;
+    77) LIA_TEST_STATUS="not executed (python3 jsonschema unavailable)" ;;
+    *)
+      cat docs/evidence/lia-test.txt
+      echo "   FAIL: LIA regression contract failed (exit $LIA_TEST_RC)"
+      exit 1
+      ;;
+  esac
+  if [ "$LIA_TEST_RC" = "77" ]; then
+    printf '%s\n' "$LIA_REPORT_STATUS" > docs/evidence/lia-report.txt
+    echo "   $LIA_REPORT_STATUS"
+  elif command -v node >/dev/null 2>&1 && [ -n "$LIA_WT" ] && [ -x "$LIA_WT" ]; then
+    if python3 examples/lia/build_report.py --cli "$CLI" --wasm-tools "$LIA_WT" \
+         > docs/evidence/lia-report.txt 2>&1; then
+      cat docs/evidence/lia-report.txt
+      LIA_REPORT_STATUS="ok"
+    else
+      cat docs/evidence/lia-report.txt
+      echo "   FAIL: LIA public vector report failed"
+      exit 1
+    fi
   else
-    echo "   FAIL: LIA adapter failed"
-    exit 1
+    printf '%s\n' "$LIA_REPORT_STATUS" > docs/evidence/lia-report.txt
+    echo "   $LIA_REPORT_STATUS"
   fi
 else
-  echo "   $LIA_STATUS"
+  printf '%s\n' "$LIA_TEST_STATUS" > docs/evidence/lia-test.txt
+  printf '%s\n' "$LIA_REPORT_STATUS" > docs/evidence/lia-report.txt
+  echo "   $LIA_TEST_STATUS"
+  echo "   $LIA_REPORT_STATUS"
+fi
+if [ "$LIA_TEST_STATUS" = "ok" ] && [ "$LIA_REPORT_STATUS" = "ok" ]; then
+  LIA_STATUS="ok"
+else
+  LIA_STATUS="$LIA_TEST_STATUS; public vectors: $LIA_REPORT_STATUS"
 fi
 
+GATE_STAGE="cross-runtime conformance"
+exec 3>&1
+{
 echo "== 6. conformance vectors (FR-20) =="
 if [ -n "${LIWENFUEL_WASM5:-}" ]; then
   LIWENFUEL_BIN="$CLI" sh tests/conform/gen.sh >/dev/null
@@ -285,14 +480,47 @@ if command -v node >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
   LV_DIR="${TMPDIR:-/tmp}/lf_levels_$$"
   rm -rf "$LV_DIR"
   python3 tests/levels/gen_levels.py "$LV_DIR" "$CLI" >/dev/null
-  "$CLI" conformance-levels --vectors "$LV_DIR" || exit 1
+  if "$CLI" conformance-levels --vectors "$LV_DIR" > docs/evidence/levels.txt 2>&1; then
+    cat docs/evidence/levels.txt
+  else
+    LEVELS_RC=$?
+    cat docs/evidence/levels.txt
+    exit "$LEVELS_RC"
+  fi
   rm -rf "$LV_DIR"
 else
+  printf '%s\n' "not executed: needs node and python3" > docs/evidence/levels.txt
   echo "   not executed: needs node and python3"
 fi
+} > docs/evidence/runtime.txt 2>&1
+exec 1>&3 3>&-
+cat docs/evidence/runtime.txt
 
-echo "== 7. corpus regression (O8) =="
-sh script/corpus.sh
+GATE_STAGE="MWCBS corpus"
+echo "== 7. corpus regression and MWCBS matrix =="
+CORPUS_STATUS="not executed (python3 missing)"
+if command -v python3 >/dev/null 2>&1; then
+  if python3 script/corpus_report.py --self-test > docs/evidence/corpus-unit.txt 2>&1; then
+    tail -1 docs/evidence/corpus-unit.txt
+  else
+    cat docs/evidence/corpus-unit.txt
+    echo "   FAIL: corpus report contract failed"
+    exit 1
+  fi
+  if LIWENFUEL_BIN="$CLI" WASM_TOOLS="$LIA_WT" sh script/corpus.sh \
+       > docs/evidence/corpus.txt 2>&1; then
+    cat docs/evidence/corpus.txt
+    CORPUS_STATUS="ok"
+  else
+    cat docs/evidence/corpus.txt
+    echo "   FAIL: MWCBS corpus regression failed"
+    exit 1
+  fi
+else
+  printf '%s\n' "$CORPUS_STATUS" > docs/evidence/corpus-unit.txt
+  printf '%s\n' "$CORPUS_STATUS" > docs/evidence/corpus.txt
+  echo "   $CORPUS_STATUS"
+fi
 
 echo "== 7c. atomic write under concurrency =="
 AW_DIR="$PWD/.atomic_probe"
@@ -316,6 +544,7 @@ if [ "$AW_FAIL" != "0" ] || [ "$LEFT" != "0" ]; then
 fi
 echo "   ok: 8 concurrent writers, valid output, no temp leftovers"
 
+GATE_STAGE="official WebAssembly suite"
 echo "== 7b. official WebAssembly test suite (§5.1) =="
 set +e
 sh script/spec_suite.sh > docs/evidence/spec-suite.txt 2>&1
@@ -352,6 +581,67 @@ else
   echo "   not executed: needs node and python3"
 fi
 
+GATE_STAGE="versioned release assets"
+echo "== 8c. versioned release assets =="
+RELEASE_ASSET_STATUS="not executed (python3 missing)"
+if command -v python3 >/dev/null 2>&1; then
+  if python3 script/release_assets_test.py > docs/evidence/release-assets-test.txt 2>&1; then
+    tail -1 docs/evidence/release-assets-test.txt
+  else
+    cat docs/evidence/release-assets-test.txt
+    echo "   FAIL: release asset contract failed"
+    exit 1
+  fi
+  if python3 script/release_assets.py > docs/evidence/release-assets.txt 2>&1 && \
+     python3 script/release_assets.py --verify >> docs/evidence/release-assets.txt 2>&1; then
+    cat docs/evidence/release-assets.txt
+    RELEASE_ASSET_STATUS="ok"
+  else
+    cat docs/evidence/release-assets.txt
+    echo "   FAIL: release asset inventory failed"
+    exit 1
+  fi
+else
+  printf '%s\n' "$RELEASE_ASSET_STATUS" > docs/evidence/release-assets-test.txt
+  printf '%s\n' "$RELEASE_ASSET_STATUS" > docs/evidence/release-assets.txt
+  echo "   $RELEASE_ASSET_STATUS"
+fi
+
+GATE_STAGE="release identity contract"
+echo "== 8d. release identity contract =="
+if command -v python3 >/dev/null 2>&1; then
+  if PYTHONDONTWRITEBYTECODE=1 python3 script/release_identity_test.py \
+       > docs/evidence/release-identity-test.txt 2>&1; then
+    tail -1 docs/evidence/release-identity-test.txt
+  else
+    cat docs/evidence/release-identity-test.txt
+    echo "   FAIL: release identity contract failed"
+    exit 1
+  fi
+else
+  printf '%s\n' "not executed (python3 missing)" > docs/evidence/release-identity-test.txt
+  echo "   not executed: python3 missing"
+fi
+
+echo "== 8e. consumer audit failure contract =="
+GATE_STAGE="consumer audit failure contract"
+AUDIT_STATUS="not reached"
+if command -v python3 >/dev/null 2>&1; then
+  if python3 script/audit_test.py "$CLI" > docs/evidence/audit-contract.txt 2>&1; then
+    cat docs/evidence/audit-contract.txt
+    AUDIT_STATUS="ok"
+  else
+    cat docs/evidence/audit-contract.txt
+    AUDIT_STATUS="failed"
+    echo "   FAIL: consumer audit contract failed"
+    exit 1
+  fi
+else
+  printf '%s\n' "$AUDIT_STATUS" > docs/evidence/audit-contract.txt
+  echo "   $AUDIT_STATUS"
+fi
+
+GATE_STAGE="evidence summary"
 echo "== 9. evidence =="
 {
   echo "# check.sh 证据摘要"
@@ -365,6 +655,11 @@ echo "== 9. evidence =="
     "$CLI" cost-table | head -1
     echo '```'
   fi
+  echo
+  echo "## CLI 身份"
+  echo
+  echo "cli-identity: ok"
+  cat docs/evidence/cli-identity.txt
   echo
   echo "## 跨后端黄金摘要（NFR-02）"
   echo
@@ -381,6 +676,14 @@ echo "== 9. evidence =="
   echo "- total: $TOTAL_N"
   echo "- not executed: $NOTEXEC_N"
   echo "- executed and passed: $EXECUTED_N"
+  echo
+  echo "## 工具链锁定"
+  echo
+  echo "toolchain-test: $TOOLCHAIN_TEST_STATUS"
+  echo
+  echo "## 消费者审计"
+  echo
+  echo "audit: $AUDIT_STATUS"
   echo
   echo "## 变异目录（G-06）"
   echo
@@ -402,6 +705,10 @@ echo "== 9. evidence =="
   echo
   echo "schema: $SCHEMA_STATUS"
   echo
+  echo "## Wasm-GC / Component 特性边界"
+  echo
+  echo "feature-profile: $FEATURE_STATUS"
+  echo
   echo "## 真实 MoonBit 示例"
   echo
   echo "moonbit-example: $MOONBIT_EX_STATUS"
@@ -413,6 +720,29 @@ echo "== 9. evidence =="
   echo "## LIA 0.1"
   echo
   echo "lia: $LIA_STATUS"
+  if [ -s docs/evidence/lia-test.txt ]; then
+    grep -E '^lia: ' docs/evidence/lia-test.txt || true
+  fi
+  if [ -s docs/evidence/lia-report.txt ]; then
+    grep -E '^wrote ' docs/evidence/lia-report.txt || true
+  fi
+  echo
+  echo "## MWCBS 语料"
+  echo
+  echo "corpus: $CORPUS_STATUS"
+  if [ -s docs/evidence/corpus-unit.txt ]; then
+    grep -E '^corpus-report: ' docs/evidence/corpus-unit.txt || true
+  fi
+  if [ -s docs/evidence/corpus.txt ]; then
+    grep -E '^corpus: ' docs/evidence/corpus.txt || true
+  fi
+  echo
+  echo "## 版本化发布资产"
+  echo
+  echo "release-assets: $RELEASE_ASSET_STATUS"
+  if [ -s docs/evidence/release-assets.txt ]; then
+    grep -E '^release-assets: ' docs/evidence/release-assets.txt || true
+  fi
   echo
   echo "## 外部验证器（P0-4）"
   echo
@@ -426,10 +756,9 @@ echo "== 9. evidence =="
   echo
   echo "## 第二执行环境"
   echo
-  if [ -n "${LIWENFUEL_WASM5:-}" ]; then
-    echo "- wasm5：已配置（${LIWENFUEL_WASM5}）"
-  else
-    echo "- wasm5：未配置，引擎级测试与 conformance lab 未执行"
+  echo "wasm5-engine: $WASM5_STATUS"
+  if [ "$WASM5_STATUS" = "ok" ]; then
+    grep -E '^(path|sha256|smoke)=' docs/evidence/wasm5-engine.txt
   fi
   echo
   echo "## 未执行项"
@@ -447,6 +776,34 @@ echo "== 9. evidence =="
     echo "- CLI JSON 契约：$SCHEMA_STATUS"
     UNEXEC=1
   fi
+  if [ "$FEATURE_STATUS" != "ok" ]; then
+    echo "- Wasm-GC / Component 特性边界：$FEATURE_STATUS"
+    UNEXEC=1
+  fi
+  if [ "$WASM5_STATUS" != "ok" ]; then
+    echo "- wasm5 测试引擎：$WASM5_STATUS"
+    UNEXEC=1
+  fi
+  if [ "$TOOLCHAIN_TEST_STATUS" != "ok" ]; then
+    echo "- 工具链锁定测试：$TOOLCHAIN_TEST_STATUS"
+    UNEXEC=1
+  fi
+  if [ "$AUDIT_STATUS" != "ok" ]; then
+    echo "- 消费者审计契约：$AUDIT_STATUS"
+    UNEXEC=1
+  fi
+  if [ "$LIA_STATUS" != "ok" ]; then
+    echo "- LIA 回归与公开向量：$LIA_STATUS"
+    UNEXEC=1
+  fi
+  if [ "$CORPUS_STATUS" != "ok" ]; then
+    echo "- MWCBS 语料：$CORPUS_STATUS"
+    UNEXEC=1
+  fi
+  if [ "$RELEASE_ASSET_STATUS" != "ok" ]; then
+    echo "- 版本化发布资产：$RELEASE_ASSET_STATUS"
+    UNEXEC=1
+  fi
   if [ "$EXTVAL_STATUS" != "ok" ]; then
     echo "- 外部验证器：$EXTVAL_STATUS"
     UNEXEC=1
@@ -461,8 +818,17 @@ echo "== 9. evidence =="
 } > docs/evidence/check-summary.md
 echo "   wrote docs/evidence/check-summary.md"
 
+GATE_STAGE="evidence manifest"
 echo "== 9b. evidence manifest (P0-3) =="
 if command -v python3 >/dev/null 2>&1; then
+  if PYTHONDONTWRITEBYTECODE=1 python3 script/evidence_manifest_test.py \
+       > docs/evidence/evidence-manifest-test.txt 2>&1; then
+    tail -1 docs/evidence/evidence-manifest-test.txt
+  else
+    cat docs/evidence/evidence-manifest-test.txt
+    echo "   FAIL: evidence manifest contract failed"
+    exit 1
+  fi
   python3 script/evidence_manifest.py --gate-exit 0 --command "sh script/check.sh" || {
     echo "   FAIL: evidence manifest generation failed"
     exit 1
@@ -472,11 +838,44 @@ if command -v python3 >/dev/null 2>&1; then
     exit 1
   }
 else
+  printf '%s\n' "not executed (python3 missing)" > docs/evidence/evidence-manifest-test.txt
   echo "   not executed: python3 missing (evidence-manifest.json not refreshed)"
 fi
 
-if [ "$SPEC_STATUS" != "ok" ] || [ -z "${LIWENFUEL_WASM5:-}" ]; then
-  echo "== gate passed; some checks were NOT EXECUTED (see docs/evidence/check-summary.md) =="
+GATE_STAGE="release identity verification"
+echo "== 9c. release identity =="
+RELEASE_IDENTITY_STATUS="not executed (python3 missing)"
+if command -v python3 >/dev/null 2>&1; then
+  if RELEASE_IDENTITY_RESULT=$(python3 script/release_identity.py \
+       --consumer-evidence docs/evidence/consumer-install.json); then
+    printf '%s\n' "$RELEASE_IDENTITY_RESULT"
+  else
+    echo "   FAIL: release identity generation failed"
+    exit 1
+  fi
+  if RELEASE_IDENTITY_STATUS=$(python3 script/release_identity.py --verify); then
+    printf '%s\n' "$RELEASE_IDENTITY_STATUS"
+  else
+    echo "   FAIL: release identity does not match current state"
+    exit 1
+  fi
 else
-  echo "== all green =="
+  echo "   $RELEASE_IDENTITY_STATUS"
+fi
+
+if [ "$NOTEXEC_N" != "0" ] || [ "$SPEC_STATUS" != "ok" ] || [ "$SCHEMA_STATUS" != "ok" ] || \
+   [ "$FEATURE_STATUS" != "ok" ] || [ "$TOOLCHAIN_TEST_STATUS" != "ok" ] || \
+   [ "$AUDIT_STATUS" != "ok" ] || \
+   [ "$MOONBIT_EX_STATUS" != "ok" ] || [ "$EXTVAL_STATUS" != "ok" ] || \
+   [ "$LIA_STATUS" != "ok" ] || [ "$CORPUS_STATUS" != "ok" ] || \
+   [ "$RELEASE_ASSET_STATUS" != "ok" ] || [ "$WASM5_STATUS" != "ok" ]; then
+  echo "== gate INCOMPLETE; required checks were NOT EXECUTED (see docs/evidence/check-summary.md) =="
+  exit 1
+else
+  case "$RELEASE_IDENTITY_STATUS" in
+    *"release-identity: released;"*) echo "== all green ==" ;;
+    *"release-identity: candidate;"*) echo "== core gate all green; release identity is CANDIDATE, not released ==" ;;
+    *"release-identity: blocked;"*) echo "== core gate all green; release identity is BLOCKED, not released ==" ;;
+    *) echo "== core gate all green; release identity not verified as released ==" ;;
+  esac
 fi

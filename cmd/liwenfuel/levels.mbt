@@ -36,7 +36,7 @@ struct VecObs {
 
 ///|
 /// `conformance-levels` 子命令入口。
-async fn cmd_conformance_levels(argv : Array[String]) -> Int {
+async fn cmd_conformance_levels(argv : Array[String]) -> Int32 {
   let opts = parse_opts(argv, 2) catch {
     e => {
       eprintln(describe_usage(e))
@@ -46,7 +46,9 @@ async fn cmd_conformance_levels(argv : Array[String]) -> Int {
   let dir = match opts.vectors {
     Some(d) => d
     None => {
-      eprintln("usage: liwenfuel conformance-levels --vectors DIR [--json] [--report FILE]")
+      eprintln(
+        "usage: liwenfuel conformance-levels --vectors DIR [--json] [--report FILE]",
+      )
       return 1
     }
   }
@@ -64,7 +66,14 @@ async fn cmd_conformance_levels(argv : Array[String]) -> Int {
     eprintln("cannot create a staging directory for the V8 executor")
     return 4
   }
-  let v8_script = v8_exec_script(stage)
+  let v8_script = match v8_exec_script(stage) {
+    Some(path) => path
+    None => {
+      drop_stage_dir(stage)
+      eprintln("cannot stage a verified V8 executor")
+      return 4
+    }
+  }
   // 按等级分桶
   let mut c0_p = 0
   let mut c0_m = 0
@@ -82,6 +91,7 @@ async fn cmd_conformance_levels(argv : Array[String]) -> Int {
   let mut has_c3 = false
   let mut has_c4 = false
   let mut fail_detail = ""
+  let mut vector_index = 0
   for f in files {
     if f == "manifest.json" {
       continue
@@ -97,7 +107,20 @@ async fn cmd_conformance_levels(argv : Array[String]) -> Int {
     if mod_name == "" {
       continue
     }
-    let module_path = dir + "/" + mod_name
+    let source_path = dir + "/" + mod_name
+    let module_path = match stage_module(
+      stage,
+      "vector-" + vector_index.to_string(),
+      source_path,
+    ) {
+      Some(path) => path
+      None => {
+        drop_stage_dir(stage)
+        eprintln("cannot stage module snapshot: " + source_path)
+        return 4
+      }
+    }
+    vector_index = vector_index + 1
     let obs = run_vector(v8_script, module_path, invoke, text)
     let pass = match_vector(text, obs)
     match level {
@@ -149,23 +172,57 @@ async fn cmd_conformance_levels(argv : Array[String]) -> Int {
   drop_stage_dir(stage)
   // 能力判据：C2 要后置账本，C3 要 trap 分类。
   let levels : Array[@lab.LevelResult] = [
-    level_result(@lab.Level::C0, has_c0, c0_p, c0_m, caps, @engine.v8_capabilities(), ""),
-    level_result(@lab.Level::C1, has_c1, c1_p, c1_m, caps, @engine.v8_capabilities(), ""),
     level_result(
-      @lab.Level::C2, has_c2, c2_p, c2_m, caps,
-      @engine.needs_same_instance_ledger(), "needs post-call same-instance ledger",
+      @lab.Level::C0,
+      has_c0,
+      c0_p,
+      c0_m,
+      caps,
+      @engine.v8_capabilities(),
+      "",
     ),
     level_result(
-      @lab.Level::C3, has_c3, c3_p, c3_m, caps,
-      @engine.needs_trap_classification(), "needs trap classification",
+      @lab.Level::C1,
+      has_c1,
+      c1_p,
+      c1_m,
+      caps,
+      @engine.v8_capabilities(),
+      "",
     ),
-    level_result(@lab.Level::C4, has_c4, c4_p, c4_m, caps, @engine.v8_capabilities(), ""),
+    level_result(
+      @lab.Level::C2,
+      has_c2,
+      c2_p,
+      c2_m,
+      caps,
+      @engine.needs_same_instance_ledger(),
+      "needs post-call same-instance ledger",
+    ),
+    level_result(
+      @lab.Level::C3,
+      has_c3,
+      c3_p,
+      c3_m,
+      caps,
+      @engine.needs_trap_classification(),
+      "needs trap classification",
+    ),
+    level_result(
+      @lab.Level::C4,
+      has_c4,
+      c4_p,
+      c4_m,
+      caps,
+      @engine.v8_capabilities(),
+      "",
+    ),
   ]
-  let report : @lab.LeveledReport = { engines, levels }
+  let report : @lab.LeveledReport = { engines, levels, }
   if opts.json {
-    println(report.render_json())
+    @asyncstdio.stdout.write(@utf8.encode(report.render_json()))
   } else {
-    println(report.render())
+    @asyncstdio.stdout.write(@utf8.encode(report.render()))
   }
   match opts.report {
     Some(rp) => {
@@ -190,8 +247,8 @@ async fn cmd_conformance_levels(argv : Array[String]) -> Int {
 fn level_result(
   level : @lab.Level,
   has_vectors : Bool,
-  passed : Int,
-  measured : Int,
+  passed : Int32,
+  measured : Int32,
   caps : @engine.AdapterCapabilities,
   need : @engine.AdapterCapabilities,
   need_desc : String,
@@ -248,21 +305,33 @@ async fn run_vector(
   argv.push(script)
   argv.push(module_path)
   argv.push(invoke)
-  let (code, out) = @process.collect_stdout("env", argv) catch {
-    _ => {
+  let (code, out) = try @process.collect_stdout("env", argv) catch {
+    _ =>
       return {
-        ok: false, result: "", trapped: false, class: "", fuel_before: "null",
-        fuel_after: "null", fuel_used: "null", status: "null", error: "spawn failed",
+        ok: false,
+        result: "",
+        trapped: false,
+        class: "",
+        fuel_before: "null",
+        fuel_after: "null",
+        fuel_used: "null",
+        status: "null",
+        error: "spawn failed",
       }
-    }
   } noraise {
     r => r
   }
   let text = out.text()
   if code != 0 {
     return {
-      ok: false, result: "", trapped: false, class: "", fuel_before: "null",
-      fuel_after: "null", fuel_used: "null", status: "null",
+      ok: false,
+      result: "",
+      trapped: false,
+      class: "",
+      fuel_before: "null",
+      fuel_after: "null",
+      fuel_used: "null",
+      status: "null",
       error: "node exited " + code.to_string(),
     }
   }
@@ -276,7 +345,11 @@ async fn run_vector(
     fuel_after: extract_scalar(text, "fuel"),
     fuel_used: used_fuel_text(text),
     status: extract_scalar(text, "status"),
-    error: if ok { "" } else { extract_scalar(text, "error") },
+    error: if ok {
+      ""
+    } else {
+      extract_scalar(text, "error")
+    },
   }
 }
 
@@ -302,58 +375,37 @@ fn match_vector(vec_text : String, obs : VecObs) -> Bool {
   }
   // expect.result
   match json_get_string(vec_text, "result") {
-    Some(want) =>
-      if obs.result != want {
-        return false
-      }
+    Some(want) => if obs.result != want { return false }
     None => ()
   }
   // expect.trapped
   match json_get_bool(vec_text, "trapped") {
-    Some(want) =>
-      if obs.trapped != want {
-        return false
-      }
+    Some(want) => if obs.trapped != want { return false }
     None => ()
   }
   // expect.class
   match json_get_string(vec_text, "class") {
-    Some(want) =>
-      if obs.class != want {
-        return false
-      }
+    Some(want) => if obs.class != want { return false }
     None => ()
   }
   // expect.status
   match expect_int(vec_text, "status") {
-    Some(want) =>
-      if obs.status != want.to_string() {
-        return false
-      }
+    Some(want) => if obs.status != want.to_string() { return false }
     None => ()
   }
   // expect.fuel_after
   match expect_int(vec_text, "fuel_after") {
-    Some(want) =>
-      if obs.fuel_after != want.to_string() {
-        return false
-      }
+    Some(want) => if obs.fuel_after != want.to_string() { return false }
     None => ()
   }
   // expect.fuel_before —— 只校验预算确实写入
   match expect_int(vec_text, "fuel_before") {
-    Some(want) =>
-      if obs.fuel_before != want.to_string() {
-        return false
-      }
+    Some(want) => if obs.fuel_before != want.to_string() { return false }
     None => ()
   }
   // expect.fuel_used（C4 动态成本）
   match expect_int(vec_text, "fuel_used") {
-    Some(want) =>
-      if obs.fuel_used != want.to_string() {
-        return false
-      }
+    Some(want) => if obs.fuel_used != want.to_string() { return false }
     None => ()
   }
   // expect.loads：只要加载成功即通过
@@ -368,7 +420,7 @@ fn match_vector(vec_text : String, obs : VecObs) -> Bool {
 /// 从 `expect` 对象里取一个整数字段。
 ///
 /// 向量形如 `"expect": { "fuel_after": 997 }`，这里在 `expect` 之后搜索。
-fn expect_int(vec_text : String, key : String) -> Int? {
+fn expect_int(vec_text : String, key : String) -> Int32? {
   match find_sub_str(vec_text, "\"expect\"") {
     Some(at) => {
       let sub = vec_text[at:].to_owned()

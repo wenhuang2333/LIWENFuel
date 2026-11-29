@@ -53,6 +53,9 @@ pub struct Abi {
   dyn_grow_rate_ok : Bool
   dyn_bulk8_rate_ok : Bool
   dyn_bulk1_rate_ok : Bool
+  layout_ok : Bool
+  helper_types_ok : Bool
+  helper_locals_ok : Bool
 }
 
 pub(all) struct Charge {
