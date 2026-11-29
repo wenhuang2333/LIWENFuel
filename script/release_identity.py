@@ -193,9 +193,15 @@ def build(root, output, tag=None, evidence_commit=None, consumer=None):
                 blockers.append(message)
                 core_blockers.append(message)
 
-    if head not in {tested_source, evidence_commit}:
-        blockers.append("HEAD is neither the tested source commit nor the evidence commit")
-        core_blockers.append("HEAD is neither the tested source commit nor the evidence commit")
+    head_allowed = head in {tested_source, evidence_commit}
+    if not head_allowed and evidence_status == "verified":
+        ancestor = git(root, "merge-base", "--is-ancestor", evidence_commit, head, check=False)[0] == 0
+        if ancestor:
+            _, later_changes = git(root, "diff", "--name-only", evidence_commit, head)
+            head_allowed = all(path.startswith("docs/evidence/") for path in later_changes.splitlines())
+    if not head_allowed:
+        blockers.append("HEAD is neither the tested source commit nor a later evidence-only commit")
+        core_blockers.append("HEAD is neither the tested source commit nor a later evidence-only commit")
 
     consumer_record, consumer_error = read_consumer(root, consumer)
     consumer_status = "not provided" if consumer is None else "recorded"

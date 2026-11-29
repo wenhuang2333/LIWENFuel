@@ -144,6 +144,28 @@ class ReleaseIdentityTest(unittest.TestCase):
         document = release_identity.build(self.root, self.output, "v0.1.1", evidence_commit, consumer)
         self.assertTrue(any("non-evidence paths" in item for item in document["release"]["blockers"]))
 
+    def test_later_evidence_only_commit_is_allowed(self):
+        document = self.released_fixture()
+        self.write("docs/evidence/release-identity.json", json.dumps(document))
+        later = self.commit("later evidence")
+        rebuilt = release_identity.build(self.root, self.output, "v0.1.1",
+                                         document["evidence"]["commit"],
+                                         "docs/evidence/consumer-install.json")
+        self.assertEqual(rebuilt["release"]["status"], "released")
+        self.assertEqual(rebuilt["source"]["current_commit"], later)
+        self.assertEqual(rebuilt["release"]["blockers"], [])
+
+    def test_later_source_change_blocks_release(self):
+        document = self.released_fixture()
+        self.write("moon.mod", 'name = "test/liwenfuel"\nversion = "0.1.2"\n')
+        self.commit("later source")
+        rebuilt = release_identity.build(self.root, self.output, "v0.1.1",
+                                         document["evidence"]["commit"],
+                                         "docs/evidence/consumer-install.json")
+        self.assertEqual(rebuilt["release"]["status"], "blocked")
+        self.assertIn("HEAD is neither the tested source commit nor a later evidence-only commit",
+                      rebuilt["release"]["blockers"])
+
     def test_consumer_version_and_digest_must_match(self):
         document = self.released_fixture()
         self.assertEqual(document["release"]["status"], "released")
