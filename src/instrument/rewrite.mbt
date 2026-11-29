@@ -277,7 +277,7 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
         charge_points: (total_charge).to_int64(),
         orig_sha256: orig_sha,
         erased_sha256: erased_sha,
-        tool: "liwenfuel@0.1.1",
+        tool: "liwenfuel@0.2.0",
       }
       let customs : Array[@wasm.Custom] = []
       for c in out.customs {

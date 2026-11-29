@@ -147,13 +147,17 @@ PACKAGE_VERSION=$(sed -n 's/^version = "\([^"]*\)"/\1/p' moon.mod)
   exit 1
 }
 CLI_SHA256=$(shasum -a 256 "$CLI" | sed 's/ .*//')
+# Native executables embed their build directory, so a registry install is never
+# byte-identical; the self-describing reports carry the version-bound identity instead.
+CLI_SELF_IDENTITY_SHA256=$({ "$CLI" cost-table; "$CLI" spec; "$CLI" capabilities; } | shasum -a 256 | sed 's/ .*//')
 {
   printf 'path=%s\n' "$CLI"
   printf 'version=%s\n' "$CLI_VERSION_OUTPUT"
   printf 'sha256=%s\n' "$CLI_SHA256"
+  printf 'self_identity_sha256=%s\n' "$CLI_SELF_IDENTITY_SHA256"
 } > docs/evidence/cli-identity.txt
 CLI_IDENTITY_STATUS="ok"
-echo "   cli-identity: $CLI_VERSION_OUTPUT sha256=$CLI_SHA256"
+echo "   cli-identity: $CLI_VERSION_OUTPUT sha256=$CLI_SHA256 self-identity=$CLI_SELF_IDENTITY_SHA256"
 
 echo "== 1. dependency direction (red line 4) =="
 ./script/check-deps.sh

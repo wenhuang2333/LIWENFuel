@@ -143,7 +143,7 @@ def test_consumer_workflow():
     assert "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683" in workflow
     assert "cli.moonbitlang.com/install/unix.sh" not in workflow
     assert "sh toolchain/script/install_moonbit.sh" in workflow
-    assert 'cli-version: "0.1.1"' in workflow
+    assert 'cli-version: "0.2.0"' in workflow
     for name in ("install_moonbit.sh", "check-toolchain.sh", "toolchain.lock"):
         assert (ROOT / "script" / name).read_bytes() == (
             ROOT / "examples/ci_action_demo/toolchain/script" / name

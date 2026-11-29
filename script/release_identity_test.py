@@ -22,8 +22,10 @@ class ReleaseIdentityTest(unittest.TestCase):
         self.write("moon.mod", 'name = "test/liwenfuel"\nversion = "0.1.1"\n')
         self.write("build/liwenfuel", b"test-cli")
         cli_sha = hashlib.sha256(b"test-cli").hexdigest()
+        func_sha = hashlib.sha256(b"test-self-identity").hexdigest()
         self.write("docs/evidence/cli-identity.txt",
-                   f"path=build/liwenfuel\nversion=liwenfuel 0.1.1 (LFS-1)\nsha256={cli_sha}\n")
+                   f"path=build/liwenfuel\nversion=liwenfuel 0.1.1 (LFS-1)\n"
+                   f"sha256={cli_sha}\nself_identity_sha256={func_sha}\n")
         for relative in release_assets.ROLES:
             self.write(relative, b"asset\n")
         for relative in ("docs/schema/audit-summary.schema.json", "docs/schema/lia-manifest.schema.json",
@@ -54,6 +56,7 @@ class ReleaseIdentityTest(unittest.TestCase):
         release_assets.atomic_write(self.root / "docs/evidence/release-assets.json", assets)
         self.output = self.root / "docs/evidence/release-identity.json"
         self.cli_sha = cli_sha
+        self.func_sha = func_sha
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -78,11 +81,12 @@ class ReleaseIdentityTest(unittest.TestCase):
 
     def consumer(self, **changes):
         record = {
-            "schema_version": "consumer-install-v1",
+            "schema_version": "consumer-install-v2",
             "package": "test/liwenfuel/cmd/liwenfuel",
             "version": "0.1.1",
             "cli_identity": "liwenfuel 0.1.1 (LFS-1)",
-            "cli_sha256": self.cli_sha,
+            "cli_output_sha256": self.func_sha,
+            "executable_sha256": self.cli_sha,
             "installation_command": "moon install test/liwenfuel/cmd/liwenfuel@0.1.1",
             "command_status": "ok",
             "executed_at": "2026-11-29T00:00:00Z",
@@ -171,12 +175,21 @@ class ReleaseIdentityTest(unittest.TestCase):
         self.assertEqual(document["release"]["status"], "released")
         record_path = self.root / "docs/evidence/consumer-install.json"
         record = json.loads(record_path.read_text())
-        record["cli_sha256"] = "0" * 64
+        record["cli_output_sha256"] = "0" * 64
         record_path.write_text(json.dumps(record))
         rebuilt = release_identity.build(self.root, self.output, "v0.1.1",
                                          document["evidence"]["commit"],
                                          "docs/evidence/consumer-install.json")
-        self.assertTrue(any("consumer CLI identity" in item for item in rebuilt["release"]["blockers"]))
+        self.assertTrue(any("consumer CLI functional identity" in item
+                            for item in rebuilt["release"]["blockers"]))
+        record["cli_output_sha256"] = self.func_sha
+        record["cli_identity"] = "liwenfuel 0.1.0 (LFS-1)"
+        record_path.write_text(json.dumps(record))
+        rebuilt = release_identity.build(self.root, self.output, "v0.1.1",
+                                         document["evidence"]["commit"],
+                                         "docs/evidence/consumer-install.json")
+        self.assertIn("consumer CLI identity does not match the tested CLI",
+                      rebuilt["release"]["blockers"])
 
     def test_consumer_must_come_from_public_registry(self):
         self.git("tag", "v0.1.1", self.source_commit)

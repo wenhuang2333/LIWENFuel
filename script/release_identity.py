@@ -12,7 +12,7 @@ from pathlib import Path
 import release_assets
 
 SCHEMA_VERSION = "release-identity-v1"
-CONSUMER_SCHEMA_VERSION = "consumer-install-v1"
+CONSUMER_SCHEMA_VERSION = "consumer-install-v2"
 REQUIRED_STATUSES = (
     "toolchain_lock", "consumer_audit", "feature_profile", "wasm5_engine",
     "cli_identity", "lia", "moonbit_example", "corpus", "release_assets",
@@ -51,6 +51,10 @@ def cli_identity(root):
         "version": fields["version"],
         "sha256": digest(binary),
         "binary_matches_evidence": digest(binary) == fields["sha256"],
+        # Native executables embed their build directory, so a registry install can
+        # never be byte-identical; the version-bound self-describing reports carry the
+        # identity that survives a different build path and optimization mode.
+        "self_identity_sha256": fields.get("self_identity_sha256", ""),
     }
 
 
@@ -85,10 +89,10 @@ def read_consumer(root, relative):
         record = read_json(path)
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         return None, str(error)
-    required = {"schema_version", "package", "version", "cli_identity", "cli_sha256",
-                "installation_command", "command_status", "executed_at", "source"}
+    required = {"schema_version", "package", "version", "cli_identity", "cli_output_sha256",
+                "executable_sha256", "installation_command", "command_status", "executed_at", "source"}
     if not isinstance(record, dict) or set(record) != required:
-        return None, "consumer record fields do not match consumer-install-v1"
+        return None, "consumer record fields do not match consumer-install-v2"
     if record["schema_version"] != CONSUMER_SCHEMA_VERSION:
         return None, "unsupported consumer record schema"
     if record["source"] != "public-registry" or record["command_status"] != "ok":
@@ -211,8 +215,12 @@ def build(root, output, tag=None, evidence_commit=None, consumer=None):
     elif consumer_record:
         if consumer_record["package"] != package["name"] or consumer_record["version"] != package["version"]:
             blockers.append("consumer package identity does not match moon.mod")
-        if consumer_record["cli_identity"] != cli["version"] or consumer_record["cli_sha256"] != cli["sha256"]:
+        if consumer_record["cli_identity"] != cli["version"]:
             blockers.append("consumer CLI identity does not match the tested CLI")
+        if not cli["self_identity_sha256"]:
+            blockers.append("tested CLI functional identity is not recorded")
+        elif consumer_record["cli_output_sha256"] != cli["self_identity_sha256"]:
+            blockers.append("consumer CLI functional identity does not match the tested CLI")
         if evidence_status == "verified" and committed_digest(
                 root, evidence_commit, consumer_record["evidence"]) != consumer_record["evidence_sha256"]:
             blockers.append("evidence commit does not contain the current consumer installation record")
@@ -267,7 +275,7 @@ def identity_shape(document):
         "evidence": {"commit", "status", "manifest", "manifest_sha256", "asset_inventory", "asset_inventory_sha256"},
         "tag": {"name", "commit"},
         "package": {"name", "version"},
-        "cli": {"evidence", "version", "sha256", "binary_matches_evidence"},
+        "cli": {"evidence", "version", "sha256", "binary_matches_evidence", "self_identity_sha256"},
         "consumer_installation": {"status", "record"},
         "commands": {"gate_command", "statuses", "summary"},
     }

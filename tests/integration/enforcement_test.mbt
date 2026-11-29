@@ -154,7 +154,7 @@ test "I-01 receipt carries coverage, abi version and overrun" {
   assert_true(cert.charge_points >= 1L)
   // ABI 版本与工具版本
   assert_eq(cert.abi_version, "LFS-1.abi.1")
-  assert_eq(cert.tool, "liwenfuel@0.1.1")
+  assert_eq(cert.tool, "liwenfuel@0.2.0")
 }
 
 ///|

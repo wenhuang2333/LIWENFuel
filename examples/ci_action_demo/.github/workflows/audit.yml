@@ -6,7 +6,7 @@ on:
 
 env:
   LIWENFUEL_ACTION_REF: 2ea2536c22091afed050aadff79fd7f9c7c562d1
-  LIWENFUEL_CLI_VERSION: "0.1.1"
+  LIWENFUEL_CLI_VERSION: "0.2.0"
 
 jobs:
   audit:
@@ -31,4 +31,4 @@ jobs:
           module: _build/wasm/debug/build/lib/lib.wasm
           export: add3
           budget: 7
-          cli-version: "0.1.1"
+          cli-version: "0.2.0"

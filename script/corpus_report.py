@@ -605,7 +605,7 @@ def make_specs() -> list[CaseSpec]:
         artifact_sha256="4604bc63ff2420dede98f34f10665956915f8234f39c9bc71dd4c6ae12db70b6",
         source_sha256=MOONBIT_SOURCE_SHA,
         upstream=PROJECT_UPSTREAM,
-        version="0.1.1",
+        version="0.2.0",
         license="Apache-2.0",
         new=True,
         vector=VECTORS["moonbit:example:add3"],
@@ -1606,7 +1606,7 @@ class CorpusReportTests(unittest.TestCase):
         self.assertEqual(len([item for item in specs if item.new]), 9)
         self.assertEqual(len(BASELINE_SHA256), 28)
         example = next(item for item in specs if item.case_id == "moonbit:example:add3")
-        self.assertEqual(example.version, "0.1.1")
+        self.assertEqual(example.version, "0.2.0")
 
 
 def build_parser() -> argparse.ArgumentParser:
