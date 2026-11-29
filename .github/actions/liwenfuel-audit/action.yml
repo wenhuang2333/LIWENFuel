@@ -16,7 +16,7 @@ inputs:
   cli-version:
     description: LIWENFuel version installed from mooncakes.io.
     required: false
-    default: "0.1.0"
+    default: "0.1.1"
   out:
     description: Directory for JSON reports and the instrumented module.
     required: false
@@ -28,37 +28,422 @@ outputs:
   decision:
     description: pass or fail.
     value: ${{ steps.audit.outputs.decision }}
+  stage:
+    description: Stage reached by the audit, including the failing stage.
+    value: ${{ steps.audit.outputs.stage }}
+  run-dir:
+    description: Run-owned report directory relative to the output directory.
+    value: ${{ steps.audit.outputs.run-dir }}
+  run-id:
+    description: Unique identifier for this audit run.
+    value: ${{ steps.audit.outputs.run-id }}
 runs:
   using: composite
   steps:
-    - name: Ensure MoonBit and the LIWENFuel CLI
+    - name: Ensure locked MoonBit and the LIWENFuel CLI
+      id: setup
       shell: bash
+      env:
+        CLI_VERSION: ${{ inputs.cli-version }}
+        MOON_HOME: ${{ runner.temp }}/liwenfuel-moonbit
       run: |
-        if ! command -v moon >/dev/null 2>&1; then
-          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
-          export PATH="$HOME/.moon/bin:$PATH"
-          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
-        fi
+        sh "$GITHUB_ACTION_PATH/../../../script/install_moonbit.sh"
+        export PATH="$MOON_HOME/bin:$PATH"
+        echo "$MOON_HOME/bin" >> "$GITHUB_PATH"
         BIN_DIR="$RUNNER_TEMP/liwenfuel-bin"
         mkdir -p "$BIN_DIR"
-        moon install "zhanshishan/liwenfuel/cmd/liwenfuel@${{ inputs.cli-version }}" --bin "$BIN_DIR"
+        moon install "zhanshishan/liwenfuel/cmd/liwenfuel@$CLI_VERSION" --bin "$BIN_DIR"
         echo "$BIN_DIR" >> "$GITHUB_PATH"
+        ACTUAL_VERSION=$("$BIN_DIR/liwenfuel" --version)
+        [ "$ACTUAL_VERSION" = "liwenfuel $CLI_VERSION (LFS-1)" ] || {
+          echo "unexpected CLI version: $ACTUAL_VERSION" >&2
+          exit 1
+        }
+        echo "ready=true" >> "$GITHUB_OUTPUT"
     - name: Run audit
       id: audit
-      shell: bash
-      run: |
-        bash "${{ github.action_path }}/audit.sh" \
-          --module "${{ inputs.module }}" \
-          --export "${{ inputs.export }}" \
-          --budget "${{ inputs.budget }}" \
-          --out "${{ inputs.out }}"
-        BOUND=$(python3 -c "import json;print(json.load(open('${{ inputs.out }}/audit-summary.json'))['bound'])")
-        echo "bound=$BOUND" >> "$GITHUB_OUTPUT"
-        echo "decision=pass" >> "$GITHUB_OUTPUT"
-    - name: Upload audit reports
       if: always()
-      uses: actions/upload-artifact@v4
+      shell: bash
+      env:
+        ACTION_READY: ${{ steps.setup.outputs.ready }}
+        AUDIT_MODULE: ${{ inputs.module }}
+        AUDIT_EXPORT: ${{ inputs.export }}
+        AUDIT_BUDGET: ${{ inputs.budget }}
+        AUDIT_OUT: ${{ inputs.out }}
+      run: |
+        AUDIT_CLI=""
+        if [ "$ACTION_READY" = "true" ]; then
+          AUDIT_CLI="$RUNNER_TEMP/liwenfuel-bin/liwenfuel"
+        fi
+        RUN_ID_FILE=$(mktemp "$RUNNER_TEMP/liwenfuel-audit-run.XXXXXX")
+        export LIWENFUEL_AUDIT_RUN_ID_FILE="$RUN_ID_FILE"
+        set +e
+        bash "$GITHUB_ACTION_PATH/audit.sh" \
+          --module "$AUDIT_MODULE" \
+          --export "$AUDIT_EXPORT" \
+          --budget "$AUDIT_BUDGET" \
+          --cli "$AUDIT_CLI" \
+          --out "$AUDIT_OUT"
+        AUDIT_RC=$?
+        set -e
+        export AUDIT_RC
+        if python3 - "$AUDIT_OUT" "$RUN_ID_FILE" <<'PY'
+        import hashlib
+        import json
+        import math
+        import os
+        import re
+        import shutil
+        import stat
+        import sys
+        import tempfile
+        from pathlib import Path
+
+        sha256 = re.compile(r"[0-9a-f]{64}")
+        run_id_pattern = re.compile(r"(?:run-[a-z0-9_]+|unavailable-[0-9]+-[0-9]+)")
+        stages = {"arguments", "preflight", "bound", "instrument", "verify", "decision", "complete"}
+        command_names = {"bound", "instrument", "verify"}
+        artifact_names = {"bound", "instrument", "metered_module", "verify"}
+        artifact_files = {
+            "bound": "bound.json",
+            "instrument": "instrument.json",
+            "metered_module": "module.metered.wasm",
+            "verify": "verify.json",
+        }
+        output_root = Path(sys.argv[1]).expanduser().resolve()
+        summary_path = output_root / "audit-summary.json"
+        expected = None
+        trusted_identity = None
+        metadata_errors = []
+
+        def reject_constant(value):
+            raise ValueError(f"non-JSON numeric constant: {value}")
+
+        def read_regular_bytes(path):
+            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            try:
+                if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+                    raise ValueError("not a regular file")
+                with os.fdopen(descriptor, "rb", closefd=False) as handle:
+                    return handle.read()
+            finally:
+                os.close(descriptor)
+
+        def load_json(path):
+            return json.loads(
+                read_regular_bytes(path).decode("utf-8"),
+                parse_constant=reject_constant,
+            )
+
+        def json_equal(left, right):
+            if type(left) is not type(right):
+                return False
+            if isinstance(left, dict):
+                return set(left) == set(right) and all(json_equal(left[key], right[key]) for key in left)
+            if isinstance(left, list):
+                return len(left) == len(right) and all(json_equal(a, b) for a, b in zip(left, right))
+            return left == right
+
+        def json_integer(value):
+            return type(value) is int or (
+                type(value) is float and math.isfinite(value) and value.is_integer()
+            )
+
+        def parse_budget(text):
+            if not text.isascii() or not text.isdigit() or len(text) > 19:
+                return None
+            if len(text) == 19 and text > "9223372036854775807":
+                return None
+            return int(text)
+
+        try:
+            metadata = load_json(sys.argv[2])
+            if not isinstance(metadata, dict) or set(metadata) != {"run_id", "run_dir"}:
+                raise ValueError("invalid run identity metadata")
+            run_id = metadata["run_id"]
+            run_dir = metadata["run_dir"]
+            if not isinstance(run_id, str) or run_id_pattern.fullmatch(run_id) is None or not run_id.startswith("run-"):
+                raise ValueError("invalid run id")
+            if not isinstance(run_dir, str) or run_dir != f"runs/{run_id}":
+                raise ValueError("run directory does not match run id")
+            expected = metadata
+        except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as error:
+            metadata_errors.append(f"audit run identity unavailable: {error}")
+
+        def fallback(errors):
+            budget_text = os.environ.get("AUDIT_BUDGET", "")
+            budget = parse_budget(budget_text)
+            identity = trusted_identity or {}
+            return {
+                "schema_version": "audit-v1",
+                "run_id": identity.get("run_id", f"unavailable-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}"),
+                "run_dir": identity.get("run_dir", ""),
+                "stage": "preflight",
+                "module": os.environ.get("AUDIT_MODULE", ""),
+                "module_sha256": None,
+                "metered_sha256": None,
+                "metered_bytes": None,
+                "export": os.environ.get("AUDIT_EXPORT", ""),
+                "budget": budget,
+                "bound": None,
+                "verification_ok": False,
+                "decision": "fail",
+                "problems": errors,
+                "commands": {
+                    name: {"status": "not_run", "exit_code": None}
+                    for name in ("bound", "instrument", "verify")
+                },
+                "artifacts": {},
+            }
+
+        def rejected_summary(base, errors):
+            if not isinstance(base, dict) or base.get("schema_version") != "audit-v1":
+                return fallback(errors)
+            rejected = dict(base)
+            rejected["decision"] = "fail"
+            if rejected.get("stage") == "complete":
+                rejected["stage"] = "decision"
+            rejected["problems"] = list(rejected.get("problems", [])) + errors
+            rejected["artifacts"] = {}
+            return rejected
+
+        def validate(summary):
+            errors = []
+            required = {
+                "schema_version", "run_id", "run_dir", "stage", "module", "module_sha256",
+                "metered_sha256", "metered_bytes", "export", "budget", "bound",
+                "verification_ok", "decision", "problems", "commands", "artifacts",
+            }
+            if not isinstance(summary, dict) or set(summary) != required:
+                return ["audit summary fields do not match audit-v1"]
+            if summary["schema_version"] != "audit-v1":
+                errors.append("unsupported audit schema")
+            if not isinstance(summary["run_id"], str) or run_id_pattern.fullmatch(summary["run_id"]) is None:
+                errors.append("invalid audit run id")
+            if not isinstance(summary["run_dir"], str) or re.fullmatch(r"(?:|runs/run-[a-z0-9_]+)", summary["run_dir"]) is None:
+                errors.append("invalid audit run directory")
+            elif isinstance(summary["run_id"], str) and summary["run_id"].startswith("run-") and summary["run_dir"] != f"runs/{summary['run_id']}":
+                errors.append("audit run identity mismatch")
+            elif isinstance(summary["run_id"], str) and summary["run_id"].startswith("unavailable-") and summary["run_dir"] != "":
+                errors.append("unavailable audit run identity must not name a run directory")
+            if expected is not None and not json_equal(
+                [summary["run_id"], summary["run_dir"]], [expected["run_id"], expected["run_dir"]]
+            ):
+                errors.append("audit summary belongs to a different invocation")
+            if not isinstance(summary["stage"], str) or summary["stage"] not in stages:
+                errors.append("invalid audit stage")
+            if not isinstance(summary["module"], str) or summary["module"] != os.environ.get("AUDIT_MODULE", ""):
+                errors.append("audit module does not match the requested input")
+            if summary["module_sha256"] is not None and (
+                not isinstance(summary["module_sha256"], str) or sha256.fullmatch(summary["module_sha256"]) is None
+            ):
+                errors.append("invalid module digest")
+            if summary["metered_sha256"] is not None and (
+                not isinstance(summary["metered_sha256"], str) or sha256.fullmatch(summary["metered_sha256"]) is None
+            ):
+                errors.append("invalid metered module digest")
+            if summary["metered_bytes"] is not None and (
+                not json_integer(summary["metered_bytes"]) or summary["metered_bytes"] < 0
+            ):
+                errors.append("invalid metered module size")
+            if not isinstance(summary["export"], str) or summary["export"] != os.environ.get("AUDIT_EXPORT", ""):
+                errors.append("audit export does not match the requested input")
+            budget_text = os.environ.get("AUDIT_BUDGET", "")
+            expected_budget = parse_budget(budget_text)
+            if summary["budget"] != expected_budget or (
+                summary["budget"] is not None and not json_integer(summary["budget"])
+            ):
+                errors.append("audit budget does not match the requested input")
+            for name in ("budget", "bound"):
+                value = summary[name]
+                if value is not None and (not json_integer(value) or value < 0):
+                    errors.append(f"invalid audit {name}")
+            if type(summary["verification_ok"]) is not bool:
+                errors.append("invalid verification status")
+            if not isinstance(summary["decision"], str) or summary["decision"] not in {"pass", "fail"}:
+                errors.append("invalid audit decision")
+            if not isinstance(summary["problems"], list) or not all(isinstance(item, str) for item in summary["problems"]):
+                errors.append("invalid audit problems")
+            commands = summary["commands"]
+            if not isinstance(commands, dict) or set(commands) != command_names:
+                errors.append("invalid audit commands")
+            else:
+                for command in commands.values():
+                    if not isinstance(command, dict) or set(command) != {"status", "exit_code"}:
+                        errors.append("invalid audit command record")
+                        continue
+                    if not isinstance(command["status"], str) or command["status"] not in {"not_run", "ok", "failed"}:
+                        errors.append("invalid audit command status")
+                    if command["exit_code"] is not None and not json_integer(command["exit_code"]):
+                        errors.append("invalid audit command exit code")
+            artifacts = summary["artifacts"]
+            if not isinstance(artifacts, dict) or not set(artifacts).issubset(artifact_names):
+                errors.append("invalid audit artifacts")
+            else:
+                for name, value in artifacts.items():
+                    if not isinstance(value, str) or (expected is not None and value != f"{expected['run_dir']}/{artifact_files[name]}"):
+                        errors.append("audit artifact belongs to a different run")
+            if summary["decision"] == "pass":
+                if summary["stage"] != "complete" or summary["verification_ok"] is not True or summary["problems"]:
+                    errors.append("passing audit summary is inconsistent")
+                if not isinstance(summary["artifacts"], dict) or set(summary["artifacts"]) != artifact_names:
+                    errors.append("passing audit summary is missing required reports")
+                if summary["module_sha256"] is None or summary["metered_sha256"] is None or summary["metered_bytes"] is None or summary["budget"] is None or summary["bound"] is None:
+                    errors.append("passing audit summary is missing required values")
+            elif summary["decision"] == "fail":
+                if summary["stage"] == "complete" or not summary["problems"]:
+                    errors.append("failing audit summary is inconsistent")
+                if isinstance(summary["artifacts"], dict) and "metered_module" in summary["artifacts"]:
+                    errors.append("failing audit summary must not archive the metered module")
+            audit_rc = int(os.environ["AUDIT_RC"])
+            if audit_rc not in (0, 1) or (audit_rc == 0) != (summary["decision"] == "pass"):
+                errors.append("audit exit status does not match its decision")
+            return errors
+
+        def checked_run_path():
+            run_path = output_root / expected["run_dir"]
+            try:
+                run_path.relative_to(output_root)
+            except ValueError as error:
+                raise ValueError("audit run directory escapes the output root") from error
+            if run_path.resolve() != run_path or run_path.is_symlink() or not run_path.is_dir():
+                raise ValueError("audit run directory is not a real directory")
+            runs_path = output_root / "runs"
+            if runs_path.is_symlink() or not runs_path.is_dir():
+                raise ValueError("audit runs directory is not a real directory")
+            return run_path
+
+        def validate_report_tree(root):
+            allowed = set(artifact_files.values()) | {
+                "audit-summary.json", "module.original.wasm",
+                "bound.stderr.txt", "instrument.stderr.txt", "verify.stderr.txt",
+            }
+            for path in root.rglob("*"):
+                mode = path.lstat().st_mode
+                if stat.S_ISDIR(mode):
+                    continue
+                if stat.S_ISREG(mode) and path.name in allowed:
+                    continue
+                raise ValueError(f"audit reports contain an unexpected file: {path.name}")
+
+        def archive_run_tree(run_path, destination):
+            validate_report_tree(run_path)
+            destination.mkdir()
+            for source in run_path.iterdir():
+                if not stat.S_ISREG(source.lstat().st_mode):
+                    raise ValueError(f"audit reports contain an unexpected file: {source.name}")
+                data = read_regular_bytes(source)
+                descriptor = os.open(
+                    destination / source.name,
+                    os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                    0o600,
+                )
+                with os.fdopen(descriptor, "wb") as handle:
+                    handle.write(data)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                if read_regular_bytes(source) != data or read_regular_bytes(destination / source.name) != data:
+                    raise ValueError(f"audit report changed during archival: {source.name}")
+
+        errors = list(metadata_errors)
+        summary = None
+        summary_is_valid = False
+        if expected is not None:
+            try:
+                run_path = checked_run_path()
+                summary = load_json(run_path / "audit-summary.json")
+                if isinstance(summary, dict) and json_equal(
+                    [summary.get("run_id"), summary.get("run_dir")], [expected["run_id"], expected["run_dir"]]
+                ):
+                    trusted_identity = expected
+                errors.extend(validate(summary))
+                summary_is_valid = not errors
+            except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as error:
+                errors.append(f"audit run summary unavailable: {error}")
+                summary = None
+        if errors:
+            summary = fallback(errors)
+            print("audit summary rejected: " + "; ".join(errors), file=sys.stderr)
+
+        artifact_dir = Path(tempfile.mkdtemp(prefix="liwenfuel-audit-", dir=os.environ["RUNNER_TEMP"]))
+        if summary_is_valid and summary is not None and expected is not None:
+            try:
+                run_path = checked_run_path()
+                archive_run_tree(run_path, artifact_dir / "reports")
+                copied_summary = load_json(artifact_dir / "reports" / "audit-summary.json")
+                if not json_equal(copied_summary, summary):
+                    raise ValueError("copied run summary does not match the published summary")
+                copied_errors = validate(copied_summary)
+                if copied_errors:
+                    raise ValueError("; ".join(copied_errors))
+                for name in ("bound", "instrument", "verify"):
+                    report_path = artifact_dir / "reports" / f"{name}.json"
+                    if report_path.exists() or report_path.is_symlink():
+                        try:
+                            load_json(report_path)
+                        except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as error:
+                            errors.append(f"archived {name} report is invalid: {error}")
+                if errors:
+                    summary = rejected_summary(summary, errors)
+                else:
+                    for name, relative_path in summary["artifacts"].items():
+                        artifact = artifact_dir / "reports" / artifact_files[name]
+                        if artifact.is_symlink() or not artifact.is_file():
+                            raise ValueError(f"audit artifact is missing: {relative_path}")
+                    original = artifact_dir / "reports" / "module.original.wasm"
+                    if summary["module_sha256"] is not None:
+                        original_data = read_regular_bytes(original)
+                        if hashlib.sha256(original_data).hexdigest() != summary["module_sha256"]:
+                            raise ValueError("audit original module snapshot digest does not match the summary")
+                    elif summary["stage"] not in {"arguments", "preflight"} and (original.exists() or original.is_symlink()):
+                        raise ValueError("audit original module snapshot has no verified digest")
+                    if summary["decision"] == "pass":
+                        metered = artifact_dir / "reports" / "module.metered.wasm"
+                        if metered.is_symlink() or not metered.is_file():
+                            raise ValueError("passing audit has a missing metered module")
+                        metered_data = read_regular_bytes(metered)
+                        if (
+                            hashlib.sha256(metered_data).hexdigest() != summary["metered_sha256"]
+                            or len(metered_data) != summary["metered_bytes"]
+                        ):
+                            raise ValueError("passing audit metered module identity does not match the summary")
+            except (OSError, UnicodeError, json.JSONDecodeError, ValueError, shutil.Error) as error:
+                errors.append(f"audit reports could not be archived and verified: {error}")
+                summary = rejected_summary(summary if summary_is_valid else None, errors)
+                print("audit summary rejected: " + "; ".join(errors), file=sys.stderr)
+        if errors or summary.get("decision") != "pass":
+            metered_artifact = artifact_dir / "reports" / "module.metered.wasm"
+            if metered_artifact.exists() or metered_artifact.is_symlink():
+                metered_artifact.unlink()
+        (artifact_dir / "audit-summary.json").write_text(
+            json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        values = {
+            "bound": "" if summary.get("bound") is None else summary["bound"],
+            "decision": summary.get("decision", "fail"),
+            "stage": summary.get("stage", "preflight"),
+            "run_dir": summary.get("run_dir", ""),
+            "run_id": summary.get("run_id", "unavailable"),
+            "artifact_dir": str(artifact_dir),
+        }
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            for name, value in values.items():
+                print(f"{name}={value}", file=output)
+        sys.exit(1 if errors else 0)
+        PY
+        then
+          SUMMARY_RC=0
+        else
+          SUMMARY_RC=$?
+        fi
+        if [ "$SUMMARY_RC" -ne 0 ]; then
+          exit "$SUMMARY_RC"
+        fi
+        exit "$AUDIT_RC"
+    - name: Upload audit reports
+      if: always() && steps.audit.outputs.artifact-dir != ''
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
-        name: liwenfuel-audit
-        path: ${{ inputs.out }}/
-        if-no-files-found: warn
+        name: liwenfuel-audit-${{ steps.audit.outputs.run-id || 'unavailable' }}
+        path: ${{ steps.audit.outputs.artifact-dir }}/
+        if-no-files-found: error
