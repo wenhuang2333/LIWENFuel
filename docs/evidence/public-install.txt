@@ -1,0 +1,9 @@
+Registry index updated successfully
+Using cached zhanshishan/liwenfuel@0.1.1
+Using cached moonbitlang/x@0.5.6
+Using cached moonbitlang/wasm5@0.1.1
+Using cached moonbitlang/async@0.22.10
+Finished. moon: ran 99 tasks, now up to date
+Success: Installed `liwenfuel` to `/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//lf-public-install.20261129-051914.89677/bin/liwenfuel`
+liwenfuel 0.1.0 (LFS-1)
+bdabd98fcaec72f3781659e38729c6883b2e23540e9c01f4cbd27b8534fcfb03  /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//lf-public-install.20261129-051914.89677/bin/liwenfuel

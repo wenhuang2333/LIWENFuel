@@ -1,0 +1,232 @@
+{
+  "schema_version": "release-assets-v1",
+  "generated_at": "2026-11-29T05:36:27.790774+00:00",
+  "source": {
+    "git_sha": "a0eedf7487b7f416140d171dd7d744df70c80205",
+    "dirty": false
+  },
+  "assets": [
+    {
+      "path": "docs/FEATURE-PROFILES.md",
+      "role": "feature-profile",
+      "bytes": 5438,
+      "sha256": "8095569a9dfcab9749cc7ee208c517129f10f7b7f26e6ca9f8f9036522261913"
+    },
+    {
+      "path": "docs/LFS-1.md",
+      "role": "metering-specification",
+      "bytes": 13297,
+      "sha256": "98b2ca56e9d8664c4fedc4bfa7340539a45f9cfa4ead019f30b8779c46cb26dd"
+    },
+    {
+      "path": "docs/LIA-0.1.md",
+      "role": "interoperability-design",
+      "bytes": 9213,
+      "sha256": "1238998b1191c19f24371840962091aa0eff8e9d130f59b4aea897e3221fdcb9"
+    },
+    {
+      "path": "docs/MWCBS.md",
+      "role": "corpus-guide",
+      "bytes": 10626,
+      "sha256": "cfb49fe0ea5c54ec1f65ca22b7c3c4e83b72d2e5473582b5cfb4c696194ddd61"
+    },
+    {
+      "path": "docs/evidence/corpus.json",
+      "role": "corpus-results",
+      "bytes": 306698,
+      "sha256": "812984b0ebc7ba6af44a98ba384ca7bdb418e167666088a9165789ad422bb767"
+    },
+    {
+      "path": "docs/evidence/corpus.md",
+      "role": "corpus-summary",
+      "bytes": 22657,
+      "sha256": "5b629f9914ff154dcfc3ac323e9e4ad0fa618b0151bbac33b0e81b4e1df8717f"
+    },
+    {
+      "path": "docs/schema/audit-summary.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 4570,
+      "sha256": "ccb7c6df78f99142b23568706a828a998c3bf776b441fd595e3aa6f213632ed7"
+    },
+    {
+      "path": "docs/schema/bound-report.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 3677,
+      "sha256": "be46b7323dcc93e52e91693603b4916728bf4b15ddcb499b9a85860d2d3eb45a"
+    },
+    {
+      "path": "docs/schema/capabilities.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 3226,
+      "sha256": "e96af5fab230046cf3abbf952bf089148b7dba5f06ec4f50991957ba6dbf302e"
+    },
+    {
+      "path": "docs/schema/conform-report.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 2213,
+      "sha256": "84c9fa8094f18382f2111e19d3c7eebbb2f71cde85a1b0d31f50af40662562d0"
+    },
+    {
+      "path": "docs/schema/conformance-levels.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 1362,
+      "sha256": "b17e738ef36265d71ee837c0f060c7913d8d1670712c0ad98d3799b59f13ede1"
+    },
+    {
+      "path": "docs/schema/conformance-report.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 2786,
+      "sha256": "c615d32de5d2660c220b0d62e9920426004e1b6c9f333eb77ff4f9e43a0142cf"
+    },
+    {
+      "path": "docs/schema/cost-table.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 1243,
+      "sha256": "10f00ce7fc636ec18a15ffd5e04f9810eb893d8ac01497af95e7125ace0b15ef"
+    },
+    {
+      "path": "docs/schema/inspect-report.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 1150,
+      "sha256": "bbda1c0443d30901333c9f889056ca4a55402eb8fdf958b4890806ad2429bee0"
+    },
+    {
+      "path": "docs/schema/instrument-report.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 2623,
+      "sha256": "7c3b2aa4b0cd9d9ed6513f5683be4b2fb9098b5252e9e32a6aea8b6d9989a738"
+    },
+    {
+      "path": "docs/schema/lia-manifest.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 16488,
+      "sha256": "2685a7ba729d35373f880592646dc1753244ac0423b65c843bc7b2c543d8d8c7"
+    },
+    {
+      "path": "docs/schema/run-report.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 2855,
+      "sha256": "0e2ffd4c7b78617c0d52f9eb23839ca45275b263d31d7ceb26ead4557fde1dbf"
+    },
+    {
+      "path": "docs/schema/spec.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 2790,
+      "sha256": "ed05ddd35c1526722ef1e48f6c1c310e752a464bc219b92187d6a22cb15b053d"
+    },
+    {
+      "path": "docs/schema/verify-report.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 2555,
+      "sha256": "84d516da2a9bd4f46e284a397db2a0f491f50800982381fc457aa486171bc379"
+    },
+    {
+      "path": "examples/add.wasm",
+      "role": "public-vector",
+      "bytes": 39,
+      "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18"
+    },
+    {
+      "path": "examples/ci_action_demo/.github/workflows/audit.yml",
+      "role": "consumer-workflow",
+      "bytes": 1049,
+      "sha256": "adaa5866f6b760a02ff61405c18380b75de897ee5d95380ebe88480b07dd957c"
+    },
+    {
+      "path": "examples/ci_action_demo/lib/lib.mbt",
+      "role": "consumer-example",
+      "bytes": 140,
+      "sha256": "3b583964f8334376b683cbadbfa34aea3dec2f52c0e34a6852e9377bccadf168"
+    },
+    {
+      "path": "examples/ci_action_demo/lib/moon.pkg",
+      "role": "consumer-example",
+      "bytes": 33,
+      "sha256": "c70e19c0c98ab3154b1fc3b47bd50da7be7382ec6d3ef34f40a1e537b425ea3a"
+    },
+    {
+      "path": "examples/ci_action_demo/moon.mod",
+      "role": "consumer-example",
+      "bytes": 202,
+      "sha256": "3eb6aa9faff9e6c2d53d662aa4666fdb7b3843ec761629596f7ea7c7a694967a"
+    },
+    {
+      "path": "examples/ci_action_demo/toolchain/script/check-toolchain.sh",
+      "role": "consumer-toolchain",
+      "bytes": 1091,
+      "sha256": "98893e731d49bb15bde8b3a4d3db2115d9b07655d096b7eda112ed25c8e95e05"
+    },
+    {
+      "path": "examples/ci_action_demo/toolchain/script/install_moonbit.sh",
+      "role": "consumer-toolchain",
+      "bytes": 5264,
+      "sha256": "d4ee8d7846e9a589857947aedce73c94bcfd75c9917bdb2b57fd9b9faaad0f29"
+    },
+    {
+      "path": "examples/ci_action_demo/toolchain/script/toolchain.lock",
+      "role": "consumer-toolchain",
+      "bytes": 399,
+      "sha256": "14245f44dddafb16bbcc94d84cd4c4ea4b6e684ef11a809af7a957d2a6079c20"
+    },
+    {
+      "path": "examples/lia/build_report.py",
+      "role": "vector-generator",
+      "bytes": 15072,
+      "sha256": "f116aa397a25397a0921a87d25c6c60bc373f4546af2c357f9d99d85720dd3ab"
+    },
+    {
+      "path": "examples/lia/lia_adapter.py",
+      "role": "interoperability-adapter",
+      "bytes": 38435,
+      "sha256": "d0f9e51aacfda445ba61105092ffdc67d57e9a2422ab4c70e51920669155d20e"
+    },
+    {
+      "path": "examples/lia/public-vectors.json",
+      "role": "interoperability-results",
+      "bytes": 230024,
+      "sha256": "9e2b8507ec19e555d098f4a6316535f6f413bbb52e9e51289e3621c503d7c887"
+    },
+    {
+      "path": "examples/lia/public-vectors.md",
+      "role": "interoperability-summary",
+      "bytes": 5396,
+      "sha256": "be036e41417039ef61f0840daa0fbcc100dc92ab11dd300a63ccd5e0ba951498"
+    },
+    {
+      "path": "examples/lia/vectors/fill.wasm",
+      "role": "public-vector",
+      "bytes": 51,
+      "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984"
+    },
+    {
+      "path": "examples/lia/vectors/loop.wasm",
+      "role": "public-vector",
+      "bytes": 41,
+      "sha256": "2e45e8f775cfe3fd8bffb43879f8b61843df68edac8b9e38db191fcf0d448262"
+    },
+    {
+      "path": "examples/lia/vectors/trap.wasm",
+      "role": "public-vector",
+      "bytes": 37,
+      "sha256": "3d02ed928cb526a2d05bc5675f29c349a3344be8e59c58d64203e009d0818900"
+    },
+    {
+      "path": "examples/moonbit_add/lib/lib.mbt",
+      "role": "moonbit-example",
+      "bytes": 139,
+      "sha256": "62571e1e6a161bef3b1a29ea526a01bf3ccb0fe8f93c6582d827515d7c865645"
+    },
+    {
+      "path": "examples/moonbit_add/lib/moon.pkg",
+      "role": "moonbit-example",
+      "bytes": 33,
+      "sha256": "c70e19c0c98ab3154b1fc3b47bd50da7be7382ec6d3ef34f40a1e537b425ea3a"
+    },
+    {
+      "path": "examples/moonbit_add/moon.mod",
+      "role": "moonbit-example",
+      "bytes": 193,
+      "sha256": "d10edfc4e5eaf000c42ce9168c66fd3aa1e2b3392fa4fe2f50340f8e0502cc79"
+    }
+  ]
+}

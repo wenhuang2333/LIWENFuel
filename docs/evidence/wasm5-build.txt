@@ -1,0 +1,1 @@
+wasm5: version=0.1.1 async=0.22.10 source_sha256=3daf7d6e54f7521a0377910e8cd1eb725f098f15596d8378ea6fd91a1900781f build_sha256=c4b220f5f3a3d2f9a5cb2b33f6c4c6eddd7bbaab81d16ac8441bc5e19b0cfb24 cli_sha256=c7ae7cffa9bca0952ad615734bc7ff054f7af72c4bada55ab54966debe274869 smoke=42

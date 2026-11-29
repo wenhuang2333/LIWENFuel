@@ -1,0 +1,24 @@
+test_command_failure_is_fail_closed (__main__.LiaTests.test_command_failure_is_fail_closed) ... ok
+test_different_cost_models_are_never_comparable (__main__.LiaTests.test_different_cost_models_are_never_comparable) ... ok
+test_equivalent_original_and_metered_traps_are_identical (__main__.LiaTests.test_equivalent_original_and_metered_traps_are_identical) ... ok
+test_fuel_exhaustion_is_reported_without_inventing_original_execution (__main__.LiaTests.test_fuel_exhaustion_is_reported_without_inventing_original_execution) ... ok
+test_instrument_snapshot_identity_mismatch_is_fail_closed (__main__.LiaTests.test_instrument_snapshot_identity_mismatch_is_fail_closed) ... ok
+test_malformed_json_is_not_treated_as_success (__main__.LiaTests.test_malformed_json_is_not_treated_as_success) ... ok
+test_missing_required_report_field_is_fail_closed (__main__.LiaTests.test_missing_required_report_field_is_fail_closed) ... ok
+test_real_add_smoke (__main__.LiaTests.test_real_add_smoke) ... ok
+test_reference_validation_failure_is_fail_closed (__main__.LiaTests.test_reference_validation_failure_is_fail_closed) ... ok
+test_schema_rejects_extra_fields_and_incomplete_cost_metadata (__main__.LiaTests.test_schema_rejects_extra_fields_and_incomplete_cost_metadata) ... ok
+test_semantics_are_computed_from_both_executions (__main__.LiaTests.test_semantics_are_computed_from_both_executions) ... ok
+test_snapshot_mutation_breaks_module_identity (__main__.LiaTests.test_snapshot_mutation_breaks_module_identity) ... ok
+test_spec_identity_mismatch_is_fail_closed (__main__.LiaTests.test_spec_identity_mismatch_is_fail_closed) ... ok
+test_stable_argv_removes_host_paths_from_public_manifests (__main__.LiaTests.test_stable_argv_removes_host_paths_from_public_manifests) ... ok
+test_success_records_real_command_contract_and_raw_export (__main__.LiaTests.test_success_records_real_command_contract_and_raw_export) ... ok
+test_unbounded_is_an_honest_nonzero_report (__main__.LiaTests.test_unbounded_is_an_honest_nonzero_report) ... ok
+test_unsupported_input_does_not_claim_verification (__main__.LiaTests.test_unsupported_input_does_not_claim_verification) ... ok
+test_verify_rejection_preserves_the_cli_report (__main__.LiaTests.test_verify_rejection_preserves_the_cli_report) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 8.212s
+
+OK
+lia: 18/18 cases passed; 0 skipped; 18 discovered

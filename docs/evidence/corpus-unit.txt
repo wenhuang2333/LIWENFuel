@@ -1,0 +1,15 @@
+test_aggregate_prefers_failure_then_pass (__main__.CorpusReportTests.test_aggregate_prefers_failure_then_pass) ... ok
+test_corpus_has_nine_new_real_assets (__main__.CorpusReportTests.test_corpus_has_nine_new_real_assets) ... ok
+test_declared_rejections_are_exact (__main__.CorpusReportTests.test_declared_rejections_are_exact) ... ok
+test_extract_first_module_handles_nested_comments_and_strings (__main__.CorpusReportTests.test_extract_first_module_handles_nested_comments_and_strings) ... ok
+test_feature_profile_counts_memory_definitions_not_exports_or_strings (__main__.CorpusReportTests.test_feature_profile_counts_memory_definitions_not_exports_or_strings) ... ok
+test_feature_profile_separates_bulk_memory_and_gc (__main__.CorpusReportTests.test_feature_profile_separates_bulk_memory_and_gc) ... ok
+test_only_pass_and_fail_enter_denominator (__main__.CorpusReportTests.test_only_pass_and_fail_enter_denominator) ... ok
+test_trap_classification_uses_the_metered_same_instance (__main__.CorpusReportTests.test_trap_classification_uses_the_metered_same_instance) ... ok
+test_wasm5_requires_a_known_trap_marker (__main__.CorpusReportTests.test_wasm5_requires_a_known_trap_marker) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.002s
+
+OK
+corpus-report: 9 unit tests, 0 failures, 0 errors

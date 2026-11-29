@@ -1,0 +1,9 @@
+conformance levels: 1 runtime(s): v8
+
+C0: PASS (2/2)  binary acceptance
+C1: PASS (2/2)  guest semantics
+C2: PASS (1/1)  fuel ledger
+C3: PASS (3/3)  exhaustion semantics
+C4: PASS (30/30)  dynamic-cost vectors
+
+overall: PASS (all five levels passed)

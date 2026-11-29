@@ -1,0 +1,1 @@
+feature-profile: 5 cases passed (component inspect/bound/instrument, GC rejection, malformed-version control)
