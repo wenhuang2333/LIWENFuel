@@ -159,6 +159,20 @@ class ReleaseIdentityTest(unittest.TestCase):
         self.assertEqual(rebuilt["source"]["current_commit"], later)
         self.assertEqual(rebuilt["release"]["blockers"], [])
 
+    def test_committed_identity_document_still_verifies(self):
+        document = self.released_fixture()
+        self.write("docs/evidence/release-identity.json", json.dumps(document))
+        self.commit("later evidence")
+        self.assertEqual(release_identity.verify(self.root, document, self.output), [])
+        result = subprocess.run(["python3", str(Path(__file__).with_name("release_identity.py")),
+                                 "--verify", "--require-released"], cwd=self.root,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+        self.write("moon.mod", 'name = "test/liwenfuel"\nversion = "0.1.2"\n')
+        self.commit("later source")
+        self.assertIn("release identity source does not match current state",
+                      release_identity.verify(self.root, document, self.output))
+
     def test_later_source_change_blocks_release(self):
         document = self.released_fixture()
         self.write("moon.mod", 'name = "test/liwenfuel"\nversion = "0.1.2"\n')

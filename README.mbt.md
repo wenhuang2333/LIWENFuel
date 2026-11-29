@@ -161,7 +161,7 @@ LIWENFUEL_WASM5="$PWD/_build/wasm5/wasm5" sh script/check.sh
 | `lia-test.txt` / `lia-report.txt` | LIA 18 项回归与 4 族 7 案例公开向量报告 |
 | `corpus.json` / `corpus.md` | MWCBS 37 条语料、六维状态和运行时矩阵 |
 | `calibration.md` | 成本表校准样本 |
-| `bugs.md` | 开发中真实发现并修复的 10 个缺陷 |
+| `bugs.md` | 开发中真实发现并修复的 11 个缺陷 |
 | `dynamic-boundary.md` | FR-07 动态成本边界实测 |
 
 ## 发布

@@ -33,7 +33,7 @@
 - 工具链：6 项通过，覆盖摘要格式、精确版本、内容清单缺失、已验证复用、篡改拒绝和非破坏性安装保护。
 - LIA：18/18 回归通过，0 skipped；公开报告为 4 个向量族、7 个案例、7 个 Manifest，7 个均通过 Schema。
 - MWCBS：报告器 9 项单测通过；37 条语料中 34 ok、3 declared-unsupported、0 regression。Binary Validation 分母 34；Control Flow、Resource Metering、Differential Testing 分母各 10，Trap Semantics 分母 1，Performance 分母 9。
-- 发布资产：37 个文件摘要一致，10 项反例通过；发布身份 15 项测试通过；证据清单 12 项测试通过。
+- 发布资产：37 个文件摘要一致，10 项反例通过；发布身份 16 项测试通过；证据清单 12 项测试通过。
 - 跨后端黄金摘要：wasm、wasm-gc、js、native 四个值相同。
 - 公开数字以对应原始日志和最近一次完整 Gate 为准；候选树改动后，旧数字不得当作当次结果。环境跳过、不支持、失败和未执行分别列示。
 

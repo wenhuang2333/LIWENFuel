@@ -122,6 +122,16 @@ def evidence_commit_allowed(root, source_commit, evidence_commit):
     return not outside, "evidence commit changes non-evidence paths: " + ", ".join(outside)
 
 
+def evidence_only_advance(root, recorded, current):
+    """True when `current` is `recorded` or reaches it by evidence-only commits."""
+    if not recorded or recorded == current:
+        return recorded == current
+    if git(root, "merge-base", "--is-ancestor", recorded, current, check=False)[0]:
+        return False
+    _, changed = git(root, "diff", "--name-only", recorded, current)
+    return all(path.startswith("docs/evidence/") for path in changed.splitlines() if path)
+
+
 def build(root, output, tag=None, evidence_commit=None, consumer=None):
     evidence_path = root / "docs/evidence/evidence-manifest.json"
     assets_path = root / "docs/evidence/release-assets.json"
@@ -304,7 +314,17 @@ def verify(root, document, output):
     expected = build(root, output, document["tag"].get("name"), document["evidence"].get("commit"),
                      document["consumer_installation"].get("evidence"))
     for key in required - {"generated_at"}:
-        if document.get(key) != expected.get(key):
+        actual, wanted = document.get(key), expected.get(key)
+        if key == "source" and actual != wanted and isinstance(actual, dict):
+            # Committing the released document moves HEAD past the commit it was built in.
+            # The tested identity must still match byte for byte, and only evidence may
+            # differ between the recorded commit and HEAD.
+            if (actual.get("tested_commit") == wanted.get("tested_commit")
+                    and actual.get("dirty") == wanted.get("dirty")
+                    and evidence_only_advance(root, actual.get("current_commit"),
+                                             wanted.get("current_commit"))):
+                continue
+        if actual != wanted:
             errors.append(f"release identity {key} does not match current state")
     if document["release"]["status"] == "released" and document["release"]["blockers"]:
         errors.append("released identity still has blockers")
