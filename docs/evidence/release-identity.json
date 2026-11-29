@@ -1,30 +1,27 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-11-29T07:49:47.761396+00:00",
+  "generated_at": "2026-11-29T07:50:05.853283+00:00",
   "release": {
-    "status": "candidate",
-    "blockers": [
-      "release tag not provided",
-      "evidence commit not provided"
-    ],
+    "status": "released",
+    "blockers": [],
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
     "tested_commit": "4fbac893ffbe9de9ff70efe7510dbf7877c630db",
-    "current_commit": "4fbac893ffbe9de9ff70efe7510dbf7877c630db",
+    "current_commit": "a6497916ae3dd93d5e4c633471f8b29f1b8ee99d",
     "dirty": false
   },
   "evidence": {
-    "commit": null,
-    "status": "not provided",
+    "commit": "a6497916ae3dd93d5e4c633471f8b29f1b8ee99d",
+    "status": "verified",
     "manifest": "docs/evidence/evidence-manifest.json",
     "manifest_sha256": "e944008842c59e2b36db162e9163b1dc6f46ad8288536f1bd8da9fd37bee9c23",
     "asset_inventory": "docs/evidence/release-assets.json",
     "asset_inventory_sha256": "b7b3208849d6d214cca2b432f9b728275c61d63f0703bf712212d92e6ce0c867"
   },
   "tag": {
-    "name": null,
-    "commit": null
+    "name": "v0.2.0",
+    "commit": "4fbac893ffbe9de9ff70efe7510dbf7877c630db"
   },
   "package": {
     "name": "zhanshishan/liwenfuel/cmd/liwenfuel",
