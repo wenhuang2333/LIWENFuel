@@ -148,8 +148,10 @@ PACKAGE_VERSION=$(sed -n 's/^version = "\([^"]*\)"/\1/p' moon.mod)
 }
 CLI_SHA256=$(shasum -a 256 "$CLI" | sed 's/ .*//')
 # Native executables embed their build directory, so a registry install is never
-# byte-identical; the self-describing reports carry the version-bound identity instead.
-CLI_SELF_IDENTITY_SHA256=$({ "$CLI" cost-table; "$CLI" spec; "$CLI" capabilities; } | shasum -a 256 | sed 's/ .*//')
+# byte-identical. cost-table and spec carry the tool version and the frozen rule
+# identity, and their digests are independent of the build path, the optimization
+# mode and the host engine discovery that capabilities performs.
+CLI_SELF_IDENTITY_SHA256=$({ "$CLI" cost-table; "$CLI" spec; } | shasum -a 256 | sed 's/ .*//')
 {
   printf 'path=%s\n' "$CLI"
   printf 'version=%s\n' "$CLI_VERSION_OUTPUT"
