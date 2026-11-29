@@ -1,8 +1,8 @@
 {
   "manifest_version": "evidence-v1",
-  "generated_at": "2026-11-29T13:36:36.245751+08:00",
+  "generated_at": "2026-11-29T13:49:17.464268+08:00",
   "source": {
-    "git_sha": "a0eedf7487b7f416140d171dd7d744df70c80205",
+    "git_sha": "799ce5d8c6a2ef5f700f6c6817629d2602e29716",
     "branch": "worktree-fix-d01-d13",
     "tag": "",
     "dirty": false,
@@ -191,7 +191,7 @@
         "asset_count": 37,
         "external_asset_count": 35,
         "source": {
-          "git_sha": "a0eedf7487b7f416140d171dd7d744df70c80205",
+          "git_sha": "799ce5d8c6a2ef5f700f6c6817629d2602e29716",
           "dirty": false
         }
       }
@@ -209,13 +209,13 @@
       "path": "docs/evidence/audit-contract.txt",
       "bytes": 371,
       "sha256": "e91a69feaa446e103fb6e5e174ac428ed08cc44a45141bead51e24bd22a7f136",
-      "mtime": "2026-11-29T05:36:34.896151+00:00"
+      "mtime": "2026-11-29T05:49:16.155388+00:00"
     },
     {
       "path": "docs/evidence/benchmark.md",
       "bytes": 3600,
-      "sha256": "01b97a3726af22d09adb62eb1e5a14e613b6ba5167151a94494f2ba073410bb3",
-      "mtime": "2026-11-29T05:36:26.681820+00:00"
+      "sha256": "d648ae666b432a4beaf20d808dcaa3458858e75498fa3f9807a014757ede4afd",
+      "mtime": "2026-11-29T05:49:08.117497+00:00"
     },
     {
       "path": "docs/evidence/bugs.md",
@@ -226,20 +226,20 @@
     {
       "path": "docs/evidence/calibration.md",
       "bytes": 2154,
-      "sha256": "c25588e08155d566c0d40aa5ae7d3b05871166b61313d6ae6580a0d93e718ec8",
-      "mtime": "2026-11-29T05:36:27.190197+00:00"
+      "sha256": "99427ca5fc1a0af4b697c577715ed6996ae454eb0f94fbe9cafca59d4ede9887",
+      "mtime": "2026-11-29T05:49:08.624417+00:00"
     },
     {
       "path": "docs/evidence/check-summary.md",
       "bytes": 2711,
-      "sha256": "7ef64eb4ecc5b7a6e327ca072a622855845600fb743c9780ca8690a9cdf34cc9",
-      "mtime": "2026-11-29T05:36:34.922123+00:00"
+      "sha256": "d9ef864c75e1b50c003042c2464af1786b86b760e501e4500d878e14c372c840",
+      "mtime": "2026-11-29T05:49:16.180278+00:00"
     },
     {
       "path": "docs/evidence/cli-identity.txt",
       "bytes": 241,
       "sha256": "3874d7af47f4b97e811439d0a9fe4b2cfbae222dc2cd3ffc9a871fb470340896",
-      "mtime": "2026-11-29T05:35:15.592465+00:00"
+      "mtime": "2026-11-29T05:47:58.125873+00:00"
     },
     {
       "path": "docs/evidence/consumer-install.json",
@@ -251,31 +251,31 @@
       "path": "docs/evidence/corpus-unit.txt",
       "bytes": 1338,
       "sha256": "fc1082418ec11477fba853c5adc6dbe5437b6a749312e192bef8b2ff3ab8b749",
-      "mtime": "2026-11-29T05:35:54.413807+00:00"
+      "mtime": "2026-11-29T05:48:36.469838+00:00"
     },
     {
       "path": "docs/evidence/corpus.json",
-      "bytes": 306698,
-      "sha256": "812984b0ebc7ba6af44a98ba384ca7bdb418e167666088a9165789ad422bb767",
-      "mtime": "2026-11-29T05:35:57.834816+00:00"
+      "bytes": 306686,
+      "sha256": "6f8550b94c8db99f0da28e4c8c3eda7bcc5b0b8d97c01509dbf1b371b4befce2",
+      "mtime": "2026-11-29T05:48:39.688339+00:00"
     },
     {
       "path": "docs/evidence/corpus.md",
       "bytes": 22657,
-      "sha256": "5b629f9914ff154dcfc3ac323e9e4ad0fa618b0151bbac33b0e81b4e1df8717f",
-      "mtime": "2026-11-29T05:35:57.835530+00:00"
+      "sha256": "ee7401da7de7b09d7ec2ebde77b4ec980ba2c0cdbf8f3c6a580e5647ddcead71",
+      "mtime": "2026-11-29T05:48:39.688881+00:00"
     },
     {
       "path": "docs/evidence/corpus.txt",
       "bytes": 73,
       "sha256": "b1be6dcac8507a9f6b2d6f88d83136b03f56fd65707bdf07f042dfc976dd729d",
-      "mtime": "2026-11-29T05:35:57.835989+00:00"
+      "mtime": "2026-11-29T05:48:39.689342+00:00"
     },
     {
       "path": "docs/evidence/demos.txt",
       "bytes": 6275,
-      "sha256": "25cd45219257f7afdfeac67240d98596c014f30a542081d9598859884fc3faa3",
-      "mtime": "2026-11-29T05:35:41.653691+00:00"
+      "sha256": "a6c40616b05384498b0faa4ff7e76d5593acf7930853c6d4d3b53a8f96dc03ee",
+      "mtime": "2026-11-29T05:48:24.149292+00:00"
     },
     {
       "path": "docs/evidence/dynamic-boundary.md",
@@ -286,20 +286,20 @@
     {
       "path": "docs/evidence/evidence-manifest-test.txt",
       "bytes": 740,
-      "sha256": "c61f25b0eabad5414460d21d016a0ea1584058c9b4bb69660589cbd9db0a082c",
-      "mtime": "2026-11-29T05:36:36.137135+00:00"
+      "sha256": "d5db037b819423d9ec7af42396179cae26ec261d589ac718b574341da86604be",
+      "mtime": "2026-11-29T05:49:17.355924+00:00"
     },
     {
       "path": "docs/evidence/external-validator.txt",
       "bytes": 793,
       "sha256": "1ccce65571e34c5f8c2b2abd95ca9719adb7452d316a7cf26c39ce7f298fdeb3",
-      "mtime": "2026-11-29T05:35:53.088219+00:00"
+      "mtime": "2026-11-29T05:48:35.257288+00:00"
     },
     {
       "path": "docs/evidence/feature-profile.txt",
       "bytes": 110,
       "sha256": "fa8e3412946c350d275764fff81d99ffb5c06af9507379ee6565295dfc476ffc",
-      "mtime": "2026-11-29T05:35:31.980734+00:00"
+      "mtime": "2026-11-29T05:48:14.429249+00:00"
     },
     {
       "path": "docs/evidence/fuzz-nightly.txt",
@@ -323,7 +323,7 @@
       "path": "docs/evidence/fuzz.txt",
       "bytes": 232,
       "sha256": "bff524b4cd3f69d47eca5e5e53fc44550c4f1bd33cc612340c2e5f25deb37ed2",
-      "mtime": "2026-11-29T05:35:24.972827+00:00"
+      "mtime": "2026-11-29T05:48:07.324755+00:00"
     },
     {
       "path": "docs/evidence/landscape-2026-11-23.md",
@@ -335,7 +335,7 @@
       "path": "docs/evidence/levels.txt",
       "bytes": 248,
       "sha256": "96ebd312dedc2ed0c4018c0397674e60875ec35e3c370e1d5fc5d85adeb65dfd",
-      "mtime": "2026-11-29T05:35:54.337184+00:00"
+      "mtime": "2026-11-29T05:48:36.395819+00:00"
     },
     {
       "path": "docs/evidence/lia-example.json",
@@ -347,31 +347,31 @@
       "path": "docs/evidence/lia-report.txt",
       "bytes": 120,
       "sha256": "102af0025a50d702231835cf5eb454eb9341ca7189a749e952714caa330af78c",
-      "mtime": "2026-11-29T05:35:50.766546+00:00"
+      "mtime": "2026-11-29T05:48:33.031211+00:00"
     },
     {
       "path": "docs/evidence/lia-test.txt",
       "bytes": 2417,
-      "sha256": "fb8bfce6815f9c4978065fbf6a9697085c923176ecbf12f4e2acae4baaa2a80e",
-      "mtime": "2026-11-29T05:35:49.926080+00:00"
+      "sha256": "d173279879debe729d320962cd2c88339293d4e97f9a6257cbe21f33d7733ac5",
+      "mtime": "2026-11-29T05:48:32.221472+00:00"
     },
     {
       "path": "docs/evidence/moonbit-example.txt",
       "bytes": 1239,
       "sha256": "95419c55b1f6b7ec3fa826b41f1e1f41d46f1ffeb0d632992ab6754d7bcd66c3",
-      "mtime": "2026-11-29T05:35:41.216118+00:00"
+      "mtime": "2026-11-29T05:48:23.724591+00:00"
     },
     {
       "path": "docs/evidence/mutation-report.md",
       "bytes": 501,
       "sha256": "b3763095f0b2d852dfcaebd00bdd929f88dd4a39a58a760cd246d234c747d32d",
-      "mtime": "2026-11-29T05:35:30.537641+00:00"
+      "mtime": "2026-11-29T05:48:12.987073+00:00"
     },
     {
       "path": "docs/evidence/mutation.txt",
       "bytes": 224,
       "sha256": "3c83e7933336fb95019601b3b78ba65858bf41ec8a4134389dfe5e78bb354c39",
-      "mtime": "2026-11-29T05:35:30.537471+00:00"
+      "mtime": "2026-11-29T05:48:12.986942+00:00"
     },
     {
       "path": "docs/evidence/public-install.txt",
@@ -383,49 +383,49 @@
       "path": "docs/evidence/release-assets-test.txt",
       "bytes": 326,
       "sha256": "a65ae1d1da4c7201d002e7f58f3590f2bf37e2ca2613a574027c3bc11549af52",
-      "mtime": "2026-11-29T05:36:27.758557+00:00"
+      "mtime": "2026-11-29T05:49:09.132597+00:00"
     },
     {
       "path": "docs/evidence/release-assets.json",
       "bytes": 7703,
-      "sha256": "02c6037ae57dfe5011af252f99c14b45f6620f84ab1c449b4955bd62839e1391",
-      "mtime": "2026-11-29T05:36:27.810319+00:00"
+      "sha256": "368ec2cc7757cc88386e0f0fd55ef103477a2641cbc8762cd5b192779a30c205",
+      "mtime": "2026-11-29T05:49:09.184312+00:00"
     },
     {
       "path": "docs/evidence/release-assets.txt",
       "bytes": 159,
-      "sha256": "bb6443dcb2764803a22e67960d9727a1fb78e3ce128bdff8d837f2f6810a24ca",
-      "mtime": "2026-11-29T05:36:27.853920+00:00"
+      "sha256": "75713bde32daf289886d1fdb004b159e8f74d16ee8bddb5e47c65e753f0ccf6e",
+      "mtime": "2026-11-29T05:49:09.227960+00:00"
     },
     {
       "path": "docs/evidence/release-identity-test.txt",
       "bytes": 111,
-      "sha256": "7b20f50b62ed7c05fb58a4ca77a63ffe59786f14882eace61a91775ca191d918",
-      "mtime": "2026-11-29T05:36:30.498942+00:00"
+      "sha256": "5907da71a31170df3c6d41b0ee7fa9f857da7c4439d06e47d67db8b4d34c090f",
+      "mtime": "2026-11-29T05:49:11.859956+00:00"
     },
     {
       "path": "docs/evidence/runtime.txt",
       "bytes": 3407,
       "sha256": "af52049345969081b78a9e82640b502c181d760f674d5ac5d8f57a21ebc58f1c",
-      "mtime": "2026-11-29T05:35:54.339161+00:00"
+      "mtime": "2026-11-29T05:48:36.397591+00:00"
     },
     {
       "path": "docs/evidence/schema-check.txt",
       "bytes": 978,
       "sha256": "b28defe494fff317f5a7d17d149a50496828a30781b410dd3e75d2018558c1a5",
-      "mtime": "2026-11-29T05:35:31.939630+00:00"
+      "mtime": "2026-11-29T05:48:14.387470+00:00"
     },
     {
       "path": "docs/evidence/spec-suite.txt",
       "bytes": 128,
       "sha256": "5922ade669b474f1667edfa47e574b196d0c1b557088b2d5f08ef66afcaa08ab",
-      "mtime": "2026-11-29T05:36:00.246215+00:00"
+      "mtime": "2026-11-29T05:48:41.974252+00:00"
     },
     {
       "path": "docs/evidence/toolchain-lock.txt",
       "bytes": 580,
       "sha256": "5a71a0b542b487fc447b3f0078aa84cebc97a914fcaedfec2e87a77bdaed247a",
-      "mtime": "2026-11-29T05:35:15.422610+00:00"
+      "mtime": "2026-11-29T05:47:58.019202+00:00"
     },
     {
       "path": "docs/evidence/wasm5-build.txt",
@@ -437,7 +437,7 @@
       "path": "docs/evidence/wasm5-engine.txt",
       "bytes": 183,
       "sha256": "57fd0ad3aa22014d6b1a063f756e3063c6754c5ac9d5ce181cfa90bb08355932",
-      "mtime": "2026-11-29T05:35:15.454963+00:00"
+      "mtime": "2026-11-29T05:47:58.048560+00:00"
     }
   ],
   "release_artifacts": [
