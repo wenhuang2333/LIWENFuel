@@ -168,6 +168,26 @@ def test_consumer_workflow():
     )
 
 
+def test_ci_cache_contract():
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    cache_ref = "5a3ec84eff668545956fd18022155c47e93e2684"
+    assert workflow.count(f"actions/cache@{cache_ref}") == 2
+    steps = (
+        ("Cache locked MoonBit toolchain", "${{ runner.temp }}/liwenfuel-moonbit"),
+        ("Cache MoonCakes dependencies", ".mooncakes"),
+    )
+    for name, cache_path in steps:
+        section = workflow.split(f"      - name: {name}\n", 1)[1].split("\n      - name:", 1)[0]
+        assert f"path: {cache_path}" in section
+        for token in (
+            "runner.os", "runner.arch", "hashFiles('script/toolchain.lock')",
+            "hashFiles('moon.mod')", "github.sha",
+        ):
+            assert token in section, f"{name} cache key lacks {token}"
+    assert workflow.index("Cache locked MoonBit toolchain") < workflow.index("Install locked MoonBit toolchain")
+    assert workflow.index("Cache MoonCakes dependencies") < workflow.index("Update registry index")
+
+
 def output_values(path):
     return dict(line.split("=", 1) for line in path.read_text(encoding="utf-8").splitlines())
 
@@ -636,7 +656,8 @@ def main():
     schema_status = "validated" if AUDIT_VALIDATOR is not None else "not executed (jsonschema unavailable)"
     print(f"audit: local Action contract passed; audit-v1 schema: {schema_status}")
     test_consumer_workflow()
-    print(f"audit: contract cases passed (consumer workflow, run identity, snapshots, archive integrity, report contracts, setup failure, fallback, tilde paths, oversized budgets, concurrent summaries, CLI security); audit-v1 schema: {schema_status}")
+    test_ci_cache_contract()
+    print(f"audit: contract cases passed (consumer workflow, CI cache contract, run identity, snapshots, archive integrity, report contracts, setup failure, fallback, tilde paths, oversized budgets, concurrent summaries, CLI security); audit-v1 schema: {schema_status}")
 
 
 if __name__ == "__main__":

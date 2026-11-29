@@ -8,6 +8,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Cache locked MoonBit toolchain
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ runner.temp }}/liwenfuel-moonbit
+          key: moonbit-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('script/toolchain.lock') }}-${{ hashFiles('moon.mod') }}-${{ github.sha }}
       - name: Install locked MoonBit toolchain
         env:
           MOON_HOME: ${{ runner.temp }}/liwenfuel-moonbit
@@ -18,6 +23,11 @@ jobs:
         run: moon version --all
       - name: Check exact toolchain lock
         run: sh script/check-toolchain.sh
+      - name: Cache MoonCakes dependencies
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .mooncakes
+          key: mooncakes-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('script/toolchain.lock') }}-${{ hashFiles('moon.mod') }}-${{ github.sha }}
       - name: Update registry index
         run: moon update
       - name: Install JSON Schema validator
