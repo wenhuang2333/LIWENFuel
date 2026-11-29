@@ -191,6 +191,33 @@ class ReleaseIdentityTest(unittest.TestCase):
         self.assertIn("consumer CLI identity does not match the tested CLI",
                       rebuilt["release"]["blockers"])
 
+    def test_invalid_consumer_record_still_verifies(self):
+        self.git("tag", "v0.1.1", self.source_commit)
+        legacy = {
+            "schema_version": "consumer-install-v1",
+            "package": "test/liwenfuel/cmd/liwenfuel",
+            "version": "0.1.1",
+            "cli_identity": "liwenfuel 0.1.1 (LFS-1)",
+            "cli_sha256": self.cli_sha,
+            "installation_command": "moon install test/liwenfuel/cmd/liwenfuel@0.1.1",
+            "command_status": "ok",
+            "executed_at": "2026-11-29T00:00:00Z",
+            "source": "public-registry",
+        }
+        self.write("docs/evidence/consumer-install.json", json.dumps(legacy))
+        consumer = "docs/evidence/consumer-install.json"
+        evidence_commit = self.commit("evidence")
+        document = release_identity.build(self.root, self.output, "v0.1.1", evidence_commit, consumer)
+        self.assertEqual(document["release"]["status"], "candidate")
+        self.assertEqual(document["consumer_installation"]["status"], "invalid")
+        self.assertEqual(document["consumer_installation"]["evidence"], consumer)
+        self.assertTrue(any("consumer-install-v2" in item for item in document["release"]["blockers"]))
+        self.output.write_text(json.dumps(document), encoding="utf-8")
+        self.assertEqual(release_identity.verify(self.root, document, self.output), [])
+        result = subprocess.run(["python3", str(Path(__file__).with_name("release_identity.py")), "--verify"],
+                                cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+
     def test_consumer_must_come_from_public_registry(self):
         self.git("tag", "v0.1.1", self.source_commit)
         consumer = self.consumer(source="local-build")

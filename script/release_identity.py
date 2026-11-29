@@ -252,6 +252,8 @@ def build(root, output, tag=None, evidence_commit=None, consumer=None):
         "consumer_installation": {
             "status": consumer_status,
             "record": consumer_record,
+            # Kept even when the record is invalid so --verify rebuilds the same judgement.
+            "evidence": consumer,
         },
         "toolchain": evidence.get("toolchain"),
         "dependencies": evidence.get("dependencies"),
@@ -276,7 +278,7 @@ def identity_shape(document):
         "tag": {"name", "commit"},
         "package": {"name", "version"},
         "cli": {"evidence", "version", "sha256", "binary_matches_evidence", "self_identity_sha256"},
-        "consumer_installation": {"status", "record"},
+        "consumer_installation": {"status", "record", "evidence"},
         "commands": {"gate_command", "statuses", "summary"},
     }
     if any(not isinstance(document[name], dict) or set(document[name]) != keys
@@ -300,8 +302,7 @@ def verify(root, document, output):
     if document["schema_version"] != SCHEMA_VERSION:
         errors.append("unsupported release identity schema")
     expected = build(root, output, document["tag"].get("name"), document["evidence"].get("commit"),
-                     document["consumer_installation"].get("record", {}).get("evidence")
-                     if document["consumer_installation"].get("record") else None)
+                     document["consumer_installation"].get("evidence"))
     for key in required - {"generated_at"}:
         if document.get(key) != expected.get(key):
             errors.append(f"release identity {key} does not match current state")
