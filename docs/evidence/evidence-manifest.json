@@ -1,8 +1,8 @@
 {
   "manifest_version": "evidence-v1",
-  "generated_at": "2026-12-05T16:46:51.103252+08:00",
+  "generated_at": "2026-12-05T16:51:59.717041+08:00",
   "source": {
-    "git_sha": "1e2656d22eacd2bcc591dcd771f868b90eefcf80",
+    "git_sha": "15fae960edad06c01d265db9c556341db9c7b1ce",
     "branch": "closure/gc-long-term-plan",
     "tag": "",
     "dirty": false,
@@ -189,7 +189,7 @@
         "asset_count": 92,
         "external_asset_count": 90,
         "source": {
-          "git_sha": "1e2656d22eacd2bcc591dcd771f868b90eefcf80",
+          "git_sha": "15fae960edad06c01d265db9c556341db9c7b1ce",
           "dirty": false
         }
       }
@@ -433,9 +433,9 @@
     },
     {
       "path": "docs/evidence/gc_phase_b_baseline.txt",
-      "bytes": 4379,
-      "sha256": "d00c8d316e4fed42bcd723655c341ac61fe61c170cef4b15a49cd6e73ab7cc96",
-      "mtime": "2026-12-05T08:44:42.663713+00:00"
+      "bytes": 4385,
+      "sha256": "248f029f1f987c16cde410875929a15a3ef94dc98a8bb373443d1157f56f62c9",
+      "mtime": "2026-12-05T08:50:59.334172+00:00"
     },
     {
       "path": "docs/evidence/gc_profile_test.txt",
@@ -614,8 +614,8 @@
     {
       "path": "docs/evidence/release-assets.json",
       "bytes": 19223,
-      "sha256": "e08ead7b594749892e59db70ec2886a70b07d62aa3e80f15bf30dc7ae2516559",
-      "mtime": "2026-12-05T08:46:50.933902+00:00"
+      "sha256": "f37edf024dcb6f181b32cc2b29b744a9d22b43fb1fc9343a1f193481349f94ea",
+      "mtime": "2026-12-05T08:51:59.548701+00:00"
     },
     {
       "path": "docs/evidence/release-assets.txt",
