@@ -162,8 +162,8 @@ LIWENFUEL_WASM5="$PWD/_build/wasm5/wasm5" sh script/check.sh
 
 2026-11-29 的候选树验证使用仓库构建的 wasm5 实际执行了引擎级测试。
 候选树验证已通过四后端检查、151 项集成、16 项 Schema、变异、示例、演示、LIA、
-语料和外部验证；本地 Action 契约已通过。消费者工作流的 Action pin 固定在已推送的候选提交
-`976029d692debcc7830ba880cded3e638abe4983`，CLI 版本取 `0.2.0`。完整 Gate 的当次判定以
+语料和外部验证；本地 Action 契约已通过。消费者工作流的 Action pin 固定在候选提交
+`e53077fc59d1c4c2dbe5922d4d3e9ca4197211c9`，CLI 版本取 `0.2.0`；该提交尚未推送到远端。完整 Gate 的当次判定以
 `docs/evidence/check-summary.md` 与 `docs/evidence/release-identity.json` 为准。
 
 - **引擎测试**：集成测试 151/151 执行通过，0 条因缺 wasm5 跳过。

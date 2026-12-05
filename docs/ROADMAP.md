@@ -22,7 +22,7 @@
 | 校准观测与趋势 | 完成：`calibrate.py --json` 写出 `calibration-observatory-v1`（11 个 workload 的 Fuel、原始时间样本、百分位、字节数、overhead 与每毫秒 Fuel 比值）；`calibration_trend.py` 按 10% 报告带比较两次观测，环境/运行时/规则/采样不一致时整体不可比；两次观测 33 项比较中 22 在带内、11 项变化（7 个 workload），Fuel 11/11 稳定，0 增删 | `docs/CALIBRATION-OBSERVATORY.md`、`docs/evidence/calibration-observatory.json`、`docs/evidence/calibration-trend.json` |
 | 版本化发布资产 | 92 个文件形成带角色、字节数和 SHA-256 的清单；生成、校验与 10 项反例进入 Gate | `docs/evidence/release-assets.json`、`script/release_assets_test.py` |
 | 真实 MoonBit 示例 | `add3` 完成构建、分析、插桩、验证与执行；返回值 6，燃料 7 等于静态上界 | `docs/evidence/moonbit-example.txt` |
-| CI Action MVP | 本地复合 Action 契约通过：独立 run 目录、原始快照、完整报告、预算和 `original-bound`；审计后可选出证明、身份、版本回放与成本基线门禁，四类报告分文件归档；示例 pin 固定已推送的候选提交 `976029d`，公开包版本 `0.2.0`；外部采用仍待完成 | `.github/actions/liwenfuel-audit/`、`examples/ci_action_demo/.github/workflows/audit.yml`、`docs/evidence/audit-contract.txt`、`docs/evidence/version_gate_action_test.txt`、`docs/evidence/cost_gate_action_test.txt` |
+| CI Action MVP | 本地复合 Action 契约通过：独立 run 目录、原始快照、完整报告、预算和 `original-bound`；审计后可选出证明、身份、版本回放与成本基线门禁，四类报告分文件归档；示例 pin 固定候选提交 `e53077f`（尚未推送），公开包版本 `0.2.0`；外部采用仍待完成 | `.github/actions/liwenfuel-audit/`、`examples/ci_action_demo/.github/workflows/audit.yml`、`docs/evidence/audit-contract.txt`、`docs/evidence/version_gate_action_test.txt`、`docs/evidence/cost_gate_action_test.txt` |
 | 五个演示 | 01–05 可运行；输入、步骤、预期与限制见演示说明 | `demo/`、`docs/evidence/demos.txt` |
 | Studio | 未启动；核心发布闭环完成前不纳入交付 | — |
 
@@ -46,7 +46,7 @@
 
 1. 历史公开 `0.1.1` 包 CLI 回显为 `liwenfuel 0.1.0`，Action 的精确版本检查拒绝它；`0.2.0` 包回显与包版本一致，公开注册表安装记录见 `docs/evidence/consumer-install.json`。
 2. 候选源码已提交并推送到远端 `main`；发布标签 `v0.2.0` 指向本轮受测源码提交，Gate 证据差异单独提交，发布身份由 `script/release_identity.py --require-released` 校验。
-3. 消费者示例 pin 固定在远端可解析的候选提交 `976029d692debcc7830ba880cded3e638abe4983`。
+3. 消费者示例 pin 固定在本地候选提交 `e53077fc59d1c4c2dbe5922d4d3e9ca4197211c9`；该提交尚未推送到远端，推送前示例工作流不能从远端解析 Action。
 
 ## 剩余阻断
 

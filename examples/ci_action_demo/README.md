@@ -36,9 +36,9 @@ MOON_HOME="$PWD/_build/toolchain-content-test" sh examples/ci_action_demo/toolch
 
 `.github/workflows/audit.yml` 将 checkout 和 Action 固定在完整提交，不使用浮动标签。
 工具链由夹具内的锁定脚本安装，归档 SHA-256、core SHA-256、精确版本和逐文件内容清单
-任一不符都会失败。当前 Action 引用已推送的候选提交
-`976029d692debcc7830ba880cded3e638abe4983`，CLI 版本取 `0.2.0`。公开工作流从远端解析该
-提交，并从公开入口安装 `zhanshishan/liwenfuel/cmd/liwenfuel@0.2.0`。
+任一不符都会失败。当前 Action 引用候选提交
+`e53077fc59d1c4c2dbe5922d4d3e9ca4197211c9`，CLI 版本取 `0.2.0`。该提交尚未推送到远端；
+推送前公开工作流无法从远端解析它。公开入口安装 `zhanshishan/liwenfuel/cmd/liwenfuel@0.2.0`。
 
 ## 状态与限制
 
