@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/gc-profile.schema.json",
+  "title": "gc-profile-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_version",
+    "status",
+    "cost_model",
+    "cost_status",
+    "supported_instructions",
+    "supported_types",
+    "instructions",
+    "type_forms",
+    "module_shape",
+    "profile_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "gc-profile-v1" },
+    "profile_version": { "const": "gc-restricted-0" },
+    "status": { "const": "defined-unsupported" },
+    "cost_model": { "const": "cost-v1" },
+    "cost_status": { "const": "undefined-for-gc" },
+    "supported_instructions": { "type": "array", "maxItems": 0 },
+    "supported_types": { "type": "array", "maxItems": 0 },
+    "instructions": {
+      "type": "array",
+      "minItems": 31,
+      "maxItems": 31,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/instruction" }
+    },
+    "type_forms": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/typeForm" }
+    },
+    "module_shape": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "profile_sha256": { "$ref": "#/$defs/hex" }
+  },
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "instruction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subopcode", "name", "immediate"],
+      "properties": {
+        "subopcode": { "type": "integer", "minimum": 0, "maximum": 30 },
+        "name": { "type": "string", "minLength": 1 },
+        "immediate": { "type": "string", "minLength": 1 }
+      }
+    },
+    "typeForm": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tag", "name"],
+      "properties": {
+        "tag": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "name": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

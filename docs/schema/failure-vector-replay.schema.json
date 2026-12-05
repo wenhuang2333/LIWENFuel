@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/failure-vector-replay.schema.json",
+  "title": "failure-vector-replay-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "spec", "pack", "tool", "summary", "vectors"],
+  "properties": {
+    "schema_version": {"const": "failure-vector-replay-v1"},
+    "spec": {"const": "LFS-1"},
+    "pack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])"}
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "sha256"],
+      "properties": {
+        "version": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])"}
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["total", "matched", "mismatched", "missing", "artifact_changed", "build_failed", "by_status"],
+      "properties": {
+        "total": {"type": "integer", "minimum": 1},
+        "matched": {"type": "integer", "minimum": 0},
+        "mismatched": {"type": "integer", "minimum": 0},
+        "missing": {"type": "integer", "minimum": 0},
+        "artifact_changed": {"type": "integer", "minimum": 0},
+        "build_failed": {"type": "integer", "minimum": 0},
+        "by_status": {
+          "type": "object",
+          "propertyNames": {"enum": ["match", "mismatch", "missing", "artifact-changed", "build-failed"]},
+          "additionalProperties": {"type": "integer", "minimum": 1}
+        }
+      }
+    },
+    "vectors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "source_path", "expected", "observed", "status"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "source_path": {"type": "string", "minLength": 1},
+          "expected": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["exit", "error_code"],
+            "properties": {
+              "exit": {"type": "integer", "minimum": 1, "maximum": 125},
+              "error_code": {"type": "string", "pattern": "^LF-E[0-9]{3}(?![\\s\\S])"}
+            }
+          },
+          "observed": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["exit", "error_code", "first_line"],
+            "properties": {
+              "exit": {"type": ["integer", "null"]},
+              "error_code": {"type": ["string", "null"]},
+              "first_line": {"type": ["string", "null"]}
+            }
+          },
+          "status": {"enum": ["match", "mismatch", "missing", "artifact-changed", "build-failed"]}
+        }
+      }
+    }
+  }
+}

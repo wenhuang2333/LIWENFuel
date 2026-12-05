@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/receipt-status.schema.json",
+  "title": "receipt-status-v1",
+  "description": "Output of `liwenfuel receipt-status <metered.wasm> [--original <in.wasm>] --json`. The `declared` object is the certificate record, the `historical` object states that it was not re-executed, and `current_admission` is the decision of the current verifier and current cost rule.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "spec",
+    "artifact_sha256",
+    "declared",
+    "current",
+    "declared_cost_model_supported",
+    "declared_rule_is_current",
+    "mismatches",
+    "historical",
+    "current_admission"
+  ],
+  "properties": {
+    "schema_version": { "const": "receipt-status-v1" },
+    "spec": { "const": "LFS-1" },
+    "artifact_sha256": { "$ref": "#/$defs/hex" },
+    "declared": { "$ref": "#/$defs/declared" },
+    "current": { "$ref": "#/$defs/current" },
+    "declared_cost_model_supported": { "type": "boolean" },
+    "declared_rule_is_current": { "type": "boolean" },
+    "mismatches": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "$ref": "#/$defs/mismatch" }
+    },
+    "historical": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["checker", "result"],
+      "properties": {
+        "checker": { "const": "cert-v1" },
+        "result": { "const": "recorded-not-reverified" }
+      }
+    },
+    "current_admission": { "$ref": "#/$defs/admission" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "declared_rule_is_current": { "const": true } }, "required": ["declared_rule_is_current"] },
+      "then": {
+        "properties": {
+          "declared_cost_model_supported": { "const": true },
+          "mismatches": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "declared_rule_is_current": { "const": false } }, "required": ["declared_rule_is_current"] },
+      "then": {
+        "anyOf": [
+          { "properties": { "mismatches": { "minItems": 1 } } },
+          { "properties": { "declared_cost_model_supported": { "const": false } } }
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": { "current_admission": { "properties": { "decision": { "const": "admitted" } }, "required": ["decision"] } },
+        "required": ["current_admission"]
+      },
+      "then": {
+        "properties": {
+          "declared_rule_is_current": { "const": true },
+          "current_admission": {
+            "properties": {
+              "original_checked": { "const": true },
+              "check_ok": { "const": true }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "current_admission": { "properties": { "decision": { "const": "historical-only" } }, "required": ["decision"] } },
+        "required": ["current_admission"]
+      },
+      "then": {
+        "properties": { "declared_rule_is_current": { "const": false } }
+      }
+    },
+    {
+      "if": {
+        "properties": { "current_admission": { "properties": { "decision": { "const": "structural-only" } }, "required": ["decision"] } },
+        "required": ["current_admission"]
+      },
+      "then": {
+        "properties": {
+          "declared_rule_is_current": { "const": true },
+          "current_admission": {
+            "properties": {
+              "original_checked": { "const": false },
+              "check_ok": { "const": true }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "current_admission": { "properties": { "decision": { "const": "rejected" } }, "required": ["decision"] } },
+        "required": ["current_admission"]
+      },
+      "then": {
+        "properties": {
+          "declared_rule_is_current": { "const": true },
+          "current_admission": {
+            "properties": {
+              "check_ok": { "const": false },
+              "violations": { "minItems": 1 }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}(?![\\s\\S])" },
+    "declared": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "spec_version",
+        "tool",
+        "cost_model_id",
+        "support_profile",
+        "support_profile_sha256",
+        "abi_version",
+        "abi_sha256",
+        "rule_id",
+        "rule_sha256",
+        "dynamic_cost_sha256",
+        "policy_sha256",
+        "ruleset_sha256",
+        "enforcement",
+        "policy",
+        "emit",
+        "start_fuel",
+        "max_segment_cost",
+        "max_overrun_fuel",
+        "opcode_coverage",
+        "charge_points",
+        "orig_sha256",
+        "erased_sha256"
+      ],
+      "properties": {
+        "schema_version": { "const": "cert-v1" },
+        "spec_version": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "tool": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "cost_model_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "support_profile": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "support_profile_sha256": { "$ref": "#/$defs/hex" },
+        "abi_version": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "abi_sha256": { "$ref": "#/$defs/hex" },
+        "rule_id": { "$ref": "#/$defs/rule_id" },
+        "rule_sha256": { "$ref": "#/$defs/hex" },
+        "dynamic_cost_sha256": { "$ref": "#/$defs/hex" },
+        "policy_sha256": { "$ref": "#/$defs/hex" },
+        "ruleset_sha256": { "$ref": "#/$defs/hex" },
+        "enforcement": { "enum": ["strict", "bounded_lazy"] },
+        "policy": { "enum": ["eager", "lazy"] },
+        "emit": { "enum": ["inline", "call"] },
+        "start_fuel": { "type": "integer", "minimum": 0 },
+        "max_segment_cost": { "type": "integer", "minimum": 0 },
+        "max_overrun_fuel": { "type": "integer", "minimum": 0 },
+        "opcode_coverage": { "type": "integer", "minimum": 0 },
+        "charge_points": { "type": "integer", "minimum": 0 },
+        "orig_sha256": { "$ref": "#/$defs/hex" },
+        "erased_sha256": { "$ref": "#/$defs/hex" }
+      }
+    },
+    "current": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cost_model_id",
+        "support_profile",
+        "support_profile_sha256",
+        "abi_version",
+        "abi_sha256",
+        "rule_id",
+        "rule_sha256",
+        "ruleset_sha256"
+      ],
+      "properties": {
+        "cost_model_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "support_profile": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "support_profile_sha256": { "$ref": "#/$defs/hex" },
+        "abi_version": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "abi_sha256": { "$ref": "#/$defs/hex" },
+        "rule_id": { "$ref": "#/$defs/rule_id" },
+        "rule_sha256": { "$ref": "#/$defs/hex" },
+        "ruleset_sha256": { "$ref": "#/$defs/hex" }
+      }
+    },
+    "mismatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "declared", "current"],
+      "properties": {
+        "field": {
+          "enum": [
+            "cost_model_id",
+            "rule_id",
+            "rule_sha256",
+            "dynamic_cost_sha256",
+            "policy_sha256",
+            "support_profile_sha256",
+            "abi_sha256",
+            "ruleset_sha256",
+            "support_profile",
+            "abi_version"
+          ]
+        },
+        "declared": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "current": { "type": "string", "minLength": 1, "maxLength": 64 }
+      }
+    },
+    "admission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "decision",
+        "original_checked",
+        "verification_level",
+        "check_ok",
+        "reasons",
+        "violations"
+      ],
+      "properties": {
+        "decision": { "enum": ["admitted", "historical-only", "structural-only", "rejected"] },
+        "original_checked": { "type": "boolean" },
+        "verification_level": { "enum": ["structural", "original-bound"] },
+        "check_ok": { "type": "boolean" },
+        "reasons": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "string", "minLength": 1, "maxLength": 512 }
+        },
+        "violations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "func", "offset", "message"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^VF-[0-9]{3}(?![\\s\\S])" },
+              "func": { "type": ["integer", "null"], "minimum": 0 },
+              "offset": { "type": ["integer", "null"], "minimum": 0 },
+              "message": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

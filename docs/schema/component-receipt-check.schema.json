@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/component-receipt-check.schema.json",
+  "title": "LIWENFuel component receipt check report",
+  "description": "Recomputes a declared component receipt from the job and artifacts and compares every bound field. Verified requires digest pass, binding pass, a complete recomputed receipt and a complete declared receipt.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "result", "digest_status", "binding_status", "receipt_sha256", "recomputed_sha256", "mismatches", "checks"],
+  "properties": {
+    "schema_version": { "const": "component-receipt-check-v1" },
+    "result": { "enum": ["verified", "rejected"] },
+    "digest_status": { "enum": ["pass", "fail"] },
+    "binding_status": { "enum": ["pass", "fail"] },
+    "receipt_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "recomputed_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "mismatches": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "declared", "recomputed"],
+        "properties": {
+          "field": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "declared": { "type": "string", "maxLength": 4096 },
+          "recomputed": { "type": "string", "maxLength": 4096 }
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "prefixItems": [
+        { "$ref": "#/$defs/check" },
+        { "$ref": "#/$defs/check" },
+        { "$ref": "#/$defs/check" },
+        { "$ref": "#/$defs/check" },
+        { "$ref": "#/$defs/check" },
+        { "$ref": "#/$defs/check" }
+      ],
+      "items": false
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "result": { "const": "verified" } },
+        "required": ["result"]
+      },
+      "then": {
+        "properties": {
+          "digest_status": { "const": "pass" },
+          "binding_status": { "const": "pass" },
+          "mismatches": { "maxItems": 0 },
+          "checks": {
+            "type": "array",
+            "minItems": 6,
+            "maxItems": 6,
+            "items": {
+              "properties": { "status": { "const": "pass" } }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "detail"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^CR-40[1-6](?![\\s\\S])" },
+        "status": { "enum": ["pass", "fail"] },
+        "detail": { "type": "string", "maxLength": 4096 }
+      }
+    }
+  }
+}

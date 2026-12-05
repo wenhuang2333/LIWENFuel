@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/invocation-context-error.schema.json",
+  "title": "LIWENFuel invocation budget context error",
+  "description": "Parsing, verification or executor failure for run-context. A rejected or incomplete execution still returns the full invocation-context-report-v1 document with the diagnostic checks.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "result", "code", "message"],
+  "properties": {
+    "schema_version": { "const": "invocation-context-error-v1" },
+    "result": { "enum": ["malformed", "unknown-format", "resource-limit", "rejected", "engine-error"] },
+    "code": { "type": "string", "pattern": "^IC-E[0-9]{3}(?![\\s\\S])" },
+    "message": { "type": "string", "minLength": 1 }
+  }
+}

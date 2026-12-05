@@ -2,6 +2,9 @@ name: ci
 on:
   push:
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '40 4 * * 1'
 
 jobs:
   gate:
@@ -32,8 +35,8 @@ jobs:
         run: moon update
       - name: Install JSON Schema validator
         run: sudo apt-get update && sudo apt-get install -y python3-jsonschema
-      - name: Install WABT (optional, official suite input)
-        run: sudo apt-get install -y wabt || echo "wabt unavailable; official suite will be recorded as not executed"
+      - name: Install MWCBS build and measurement tools
+        run: sudo apt-get install -y wabt time unzip
       - name: Install wasm-tools (external validator)
         run: |
           curl -fsSL --retry 3 --retry-all-errors https://github.com/bytecodealliance/wasm-tools/releases/download/v1.263.0/wasm-tools-1.263.0-x86_64-linux.tar.gz -o /tmp/wasm-tools.tar.gz
@@ -54,12 +57,32 @@ jobs:
         run: |
           for t in wasm wasm-gc js native; do
             moon check --target "$t" --deny-warn \
-              src/wasm src/cost src/plan src/instrument src/verify src/cert src/liwenfuel
+              src/wasm src/cost src/plan src/instrument src/verify src/cert src/liwenfuel \
+              src/proof src/contract src/abi src/gate src/invocation src/component src/future src/stream src/gcprofile
           done
       - name: Check native-only packages
         run: moon check --target native --deny-warn src/engine src/lab src/symbolic cmd/liwenfuel
       - name: Test (four backends)
         run: sh script/check.sh
+      - name: Verify and replay portable MWCBS corpus
+        run: |
+          pack_dir="$RUNNER_TEMP/mwcbs"
+          mkdir -p "$pack_dir"
+          python3 -B script/corpus_pack.py build "$pack_dir/mwcbs.zip"
+          python3 -B script/corpus_pack.py verify "$pack_dir/mwcbs.zip" --rebuild
+          python3 -B script/corpus_pack_test.py "$pack_dir/mwcbs.zip"
+          cli="$GITHUB_WORKSPACE/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"
+          cd "$pack_dir"
+          sha256sum mwcbs.zip > mwcbs.zip.sha256
+          unzip -q mwcbs.zip 'runner/*'
+          python3 -B runner/corpus_pack.py replay mwcbs.zip --cli "$cli" \
+            --wasm5 "$LIWENFUEL_WASM5" --out replay.json --markdown replay.md
+      - name: Upload portable MWCBS corpus
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mwcbs-${{ github.sha }}
+          path: ${{ runner.temp }}/mwcbs/
+          if-no-files-found: error
       - name: Upload gate evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

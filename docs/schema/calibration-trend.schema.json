@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/calibration-trend.schema.json",
+  "title": "calibration-trend-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "spec", "tolerance", "previous", "current", "comparability", "summary", "unchanged", "added", "removed", "workloads"],
+  "properties": {
+    "schema_version": {"const": "calibration-trend-v1"},
+    "spec": {"type": "string", "minLength": 1},
+    "tolerance": {"type": "number", "minimum": 0},
+    "previous": {"$ref": "#/$defs/snapshot"},
+    "current": {"$ref": "#/$defs/snapshot"},
+    "comparability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["comparable", "differences"],
+      "properties": {
+        "comparable": {"type": "boolean"},
+        "differences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field", "previous", "current"],
+            "properties": {
+              "field": {"type": "string", "minLength": 1},
+              "previous": {},
+              "current": {}
+            }
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workload_count", "comparisons", "unchanged", "changed", "changed_workloads", "added", "removed", "by_category"],
+      "properties": {
+        "workload_count": {"type": "integer", "minimum": 0},
+        "comparisons": {"type": "integer", "minimum": 0},
+        "unchanged": {"type": "integer", "minimum": 0},
+        "changed": {"type": "integer", "minimum": 0},
+        "changed_workloads": {"type": "integer", "minimum": 0},
+        "added": {"type": "integer", "minimum": 0},
+        "removed": {"type": "integer", "minimum": 0},
+        "by_category": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/change_category"},
+          "additionalProperties": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "unchanged": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "added": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "removed": {"type": "array", "items": {"type": "string", "minLength": 1}},
+    "workloads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "categories", "fuel", "wall_clock", "overhead", "artifact"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "categories": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"$ref": "#/$defs/change_category"}
+          },
+          "fuel": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["previous", "current", "delta", "category"],
+            "properties": {
+              "previous": {"type": "integer", "minimum": 0},
+              "current": {"type": "integer", "minimum": 0},
+              "delta": {"type": "integer"},
+              "category": {"enum": ["fuel-stable", "fuel-changed", "artifact-changed", "incomparable"]}
+            }
+          },
+          "wall_clock": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["previous_p50_ns", "current_p50_ns", "delta_percent", "category"],
+            "properties": {
+              "previous_p50_ns": {"type": "integer", "minimum": 0},
+              "current_p50_ns": {"type": "integer", "minimum": 0},
+              "delta_percent": {"type": ["number", "null"]},
+              "category": {"enum": ["wall-faster", "wall-slower", "wall-within-noise", "artifact-changed", "incomparable", "unmeasured"]}
+            }
+          },
+          "overhead": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["previous", "current", "delta_percent", "category"],
+            "properties": {
+              "previous": {"type": "number", "exclusiveMinimum": 0},
+              "current": {"type": "number", "exclusiveMinimum": 0},
+              "delta_percent": {"type": "number"},
+              "category": {"enum": ["overhead-decrease", "overhead-increase", "overhead-within-noise", "artifact-changed", "incomparable", "unmeasured"]}
+            }
+          },
+          "artifact": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["previous_bytes", "current_bytes", "changed"],
+            "properties": {
+              "previous_bytes": {"$ref": "#/$defs/bytes"},
+              "current_bytes": {"$ref": "#/$defs/bytes"},
+              "changed": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "change_category": {
+      "enum": ["fuel-changed", "wall-faster", "wall-slower", "overhead-decrease", "overhead-increase", "artifact-changed", "unmeasured", "incomparable"]
+    },
+    "bytes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["original", "instrumented"],
+      "properties": {
+        "original": {"type": "integer", "minimum": 1},
+        "instrumented": {"type": "integer", "minimum": 1}
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "generated_at", "spec", "tool", "environment", "settings", "rule", "workload_count"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])"},
+        "generated_at": {"type": ["string", "null"]},
+        "spec": {"type": ["string", "null"]},
+        "tool": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["version", "sha256", "build_target"],
+          "properties": {
+            "version": {"type": "string", "minLength": 1},
+            "sha256": {"type": "string"},
+            "build_target": {"type": "string"}
+          }
+        },
+        "environment": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["os", "arch", "cpu", "node", "python"],
+          "properties": {
+            "os": {"type": ["string", "null"]},
+            "arch": {"type": ["string", "null"]},
+            "cpu": {"type": ["string", "null"]},
+            "node": {"type": "string", "minLength": 1},
+            "python": {"type": "string", "minLength": 1}
+          }
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["samples", "runtime", "observation", "invoke", "warmup"],
+          "properties": {
+            "samples": {"type": "integer", "minimum": 1},
+            "runtime": {"const": "node-v8"},
+            "observation": {"const": "same-instance"},
+            "invoke": {"const": "run"},
+            "warmup": {"type": "integer", "minimum": 0}
+          }
+        },
+        "rule": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["cost_model", "rule_id", "rule_sha256"],
+          "properties": {
+            "cost_model": {"type": "string", "minLength": 1},
+            "rule_id": {"type": "string", "pattern": "^[0-9a-f]{16}(?![\\s\\S])"},
+            "rule_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])"}
+          }
+        },
+        "workload_count": {"type": "integer", "minimum": 1}
+      }
+    }
+  }
+}

@@ -1,0 +1,59 @@
+name: gc-nightly
+
+on:
+  schedule:
+    # 19:23 UTC = 03:23 Asia/Shanghai, after the fuzz-nightly job starts.
+    - cron: '23 19 * * *'
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install locked MoonBit toolchain
+        env:
+          MOON_HOME: ${{ runner.temp }}/liwenfuel-moonbit
+        run: |
+          sh script/install_moonbit.sh
+          echo "$MOON_HOME/bin" >> "$GITHUB_PATH"
+      - name: Show toolchain
+        run: moon version --all
+      - name: Update registry index
+        run: moon update
+      - name: Install wasm-tools 1.263.0
+        run: |
+          curl -fsSL --retry 3 --retry-all-errors https://github.com/bytecodealliance/wasm-tools/releases/download/v1.263.0/wasm-tools-1.263.0-x86_64-linux.tar.gz -o /tmp/wasm-tools.tar.gz
+          printf '%s  %s\n' 21c036c1740a0552124c79c6e2170cb61c5b016005671a6d5bc06cf642165431 /tmp/wasm-tools.tar.gz | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf /tmp/wasm-tools.tar.gz -C /tmp
+          cp /tmp/wasm-tools-1.263.0-x86_64-linux/wasm-tools "$HOME/.local/bin/"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Build CLI (native)
+        run: moon build --target native cmd/liwenfuel
+      - name: Report GC corpus composition
+        run: |
+          mkdir -p docs/evidence
+          python3 script/gc_phase_b_corpus.py \
+            --smith-seeds 100 \
+            > docs/evidence/gc_phase_b_nightly.txt 2>&1
+      - name: GC byte-mutation probe
+        run: |
+          python3 script/gc_phase_b_probe.py \
+            --rounds 1 --mutants 800 --seed 202612040 \
+            --smith-seeds 100 \
+            --smith-config docs/vectors/gc/smith-gc-config-v1.json \
+            >> docs/evidence/gc_phase_b_nightly.txt 2>&1
+      - name: GC structural-mutation probe
+        run: |
+          python3 script/gc_phase_b_mutate.py \
+            --per-seed 1 --smith-seeds 100 \
+            --smith-config docs/vectors/gc/smith-gc-config-v1.json \
+            >> docs/evidence/gc_phase_b_nightly.txt 2>&1
+      - name: Upload probe evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gc-nightly-evidence-${{ github.sha }}
+          path: docs/evidence/gc_phase_b_nightly.txt
+          if-no-files-found: warn

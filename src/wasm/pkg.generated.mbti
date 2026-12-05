@@ -4,6 +4,14 @@ package "zhanshishan/liwenfuel/src/wasm"
 // Values
 pub const MAX_FUNC_BODY_BYTES : Int32 = 8388608
 
+pub const MAX_GC_FIELDS : Int32 = 65536
+
+pub const MAX_GC_INSTRUCTIONS : Int32 = 1048576
+
+pub const MAX_GC_SUPERTYPES : Int32 = 1024
+
+pub const MAX_GC_TYPES : Int32 = 65536
+
 pub const MAX_MODULE_BYTES : Int32 = 67108864
 
 pub const SEC_CODE : Int32 = 10
@@ -54,11 +62,27 @@ pub fn encode_uleb32(UInt32) -> Bytes
 
 pub fn encode_uleb64(UInt64) -> Bytes
 
+pub fn gc_heap_type_name(Int32) -> String?
+
+pub fn gc_heap_type_table() -> Array[GcTypeForm]
+
+pub fn gc_opcode_name(Int32) -> String?
+
+pub fn gc_opcode_table() -> Array[GcOpcodeInfo]
+
+pub fn gc_type_diagnostic(Int32) -> String?
+
+pub fn gc_type_form_name(Int32) -> String?
+
+pub fn gc_type_form_table() -> Array[GcTypeForm]
+
 pub fn hex_of(Int32) -> String
 
 pub fn op_table() -> Array[OpInfo]
 
 pub fn opcode_name(Int32) -> String
+
+pub fn parse_gc_type_graph(Bytes) -> GcTypeGraph raise LfError
 
 pub fn read_limits(Reader) -> Unit raise LfError
 
@@ -76,11 +100,29 @@ pub fn read_valtype(Reader) -> Byte raise LfError
 
 pub fn rejected_feature(Int32) -> String?
 
+pub fn scan_data_section_layout(Bytes, Int32) -> Int32 raise LfError
+
+pub fn scan_element_decls(Bytes) -> Array[GcElementDecl] raise LfError
+
+pub fn scan_gc_instructions(Bytes) -> GcInventory raise LfError
+
+pub fn scan_memory_section(Bytes, Int32) -> Int32 raise LfError
+
+pub fn scan_module_type_uses(Bytes) -> Array[GcModuleTypeUse] raise LfError
+
+pub fn scan_ref_func_scope(Bytes) -> GcRefFuncScope raise LfError
+
+pub fn scan_segment_counts(Bytes) -> GcSegmentCounts raise LfError
+
+pub fn scan_table_decls(Bytes) -> Array[GcTableDecl] raise LfError
+
 pub fn section_name(Int32) -> String
 
 pub fn section_rank(Int32) -> Int32
 
 pub fn skip_const_expr(Reader) -> Unit raise LfError
+
+pub fn skip_const_expr_at(Reader, Int32) -> Unit raise LfError
 
 pub fn u32_bits(UInt32) -> Int32
 
@@ -145,6 +187,222 @@ pub(all) struct FuncBody {
   instrs : Array[Instr]
 }
 
+pub(all) struct GcCallUse {
+  kind : String
+  value : Int32
+  offset : Int32
+}
+
+pub(all) struct GcConstGlobalUse {
+  value : Int32
+  offset : Int32
+  available : Int32
+}
+
+pub(all) struct GcConstTypeUse {
+  position : String
+  expected : String
+  actual : String
+  pushed : Int32
+  known : Bool
+  offset : Int32
+}
+
+pub(all) struct GcCoreTypeUse {
+  kind : String
+  value : Int32
+  offset : Int32
+}
+
+pub(all) struct GcDataMemoryUse {
+  value : Int32
+  offset : Int32
+}
+
+pub(all) struct GcDataUse {
+  kind : String
+  value : Int32
+  offset : Int32
+}
+
+pub(all) struct GcElemUse {
+  value : Int32
+  offset : Int32
+}
+
+pub(all) struct GcElementDecl {
+  table_index : Int32
+  element_type : String
+  offset : Int32
+}
+
+pub(all) struct GcExportUse {
+  kind : String
+  value : Int32
+  offset : Int32
+  name : String
+  name_offset : Int32
+}
+
+pub(all) struct GcFieldDef {
+  storage : String
+  mutable : Bool
+  offset : Int32
+}
+
+pub(all) struct GcGlobalUse {
+  kind : String
+  value : Int32
+  offset : Int32
+}
+
+pub(all) struct GcImmUse {
+  kind : String
+  value : String
+  offset : Int32
+}
+
+pub(all) struct GcInstrUse {
+  body_index : Int32
+  offset : Int32
+  subopcode : Int32
+  name : String
+  immediates : Array[GcImmUse]
+}
+
+pub(all) struct GcInventory {
+  body_count : Int32
+  instructions : Array[GcInstrUse]
+  core_type_uses : Array[GcCoreTypeUse]
+  table_uses : Array[GcTableUse]
+  ref_func_uses : Array[GcRefFuncUse]
+  table_index_uses : Array[GcTableIndexUse]
+  table_init_uses : Array[GcTableInitUse]
+  table_copy_uses : Array[GcTableCopyUse]
+  elem_index_uses : Array[GcElemUse]
+  call_uses : Array[GcCallUse]
+  global_uses : Array[GcGlobalUse]
+  data_uses : Array[GcDataUse]
+  memory_uses : Array[GcMemoryUse]
+  local_uses : Array[GcLocalUse]
+  local_counts : Array[Int32]
+}
+
+pub(all) struct GcLimitUse {
+  kind : String
+  min : Int32
+  max : Int32?
+  offset : Int32
+}
+
+pub(all) struct GcLocalUse {
+  kind : String
+  body_index : Int32
+  value : Int32
+  offset : Int32
+}
+
+pub(all) struct GcMemoryUse {
+  kind : String
+  offset : Int32
+}
+
+pub(all) struct GcModuleTypeUse {
+  position : String
+  kind : String
+  value : Int32
+  offset : Int32
+}
+
+pub(all) struct GcOpcodeInfo {
+  subopcode : Int32
+  name : String
+  immediate : String
+}
+
+pub(all) struct GcRefFuncScope {
+  func_count : Int32
+  func_types : Array[Int32]
+  global_count : Int32
+  global_mutable : Array[Bool]
+  global_types : Array[String]
+  memory_count : Int32
+  table_count : Int32
+  limits : Array[GcLimitUse]
+  export_uses : Array[GcExportUse]
+  data_memories : Array[GcDataMemoryUse]
+  start_index : Int32?
+  start_offset : Int32
+  declared : Array[Int32]
+  const_uses : Array[GcRefFuncUse]
+  elem_func_uses : Array[GcRefFuncUse]
+  const_global_uses : Array[GcConstGlobalUse]
+  const_type_uses : Array[GcConstTypeUse]
+}
+
+pub(all) struct GcRefFuncUse {
+  value : Int32
+  offset : Int32
+}
+
+pub(all) struct GcSegmentCounts {
+  data_count : Int32
+  element_count : Int32
+  element_types : Array[String]
+}
+
+pub(all) struct GcTableCopyUse {
+  dest : Int32
+  source : Int32
+  offset : Int32
+}
+
+pub(all) struct GcTableDecl {
+  element_type : String
+  imported : Bool
+  has_init : Bool
+  offset : Int32
+}
+
+pub(all) struct GcTableIndexUse {
+  kind : String
+  value : Int32
+  offset : Int32
+}
+
+pub(all) struct GcTableInitUse {
+  table_index : Int32
+  elem_index : Int32
+  offset : Int32
+}
+
+pub(all) struct GcTableUse {
+  value : Int32
+  offset : Int32
+}
+
+pub(all) struct GcTypeDef {
+  index : Int32
+  rec_group : Int32?
+  kind : String
+  is_final : Bool
+  supertypes : Array[Int32]
+  params : Array[String]
+  results : Array[String]
+  fields : Array[GcFieldDef]
+  offset : Int32
+}
+
+pub(all) struct GcTypeForm {
+  tag : Int32
+  name : String
+}
+
+pub(all) struct GcTypeGraph {
+  types : Array[GcTypeDef]
+  first_gc_offset : Int32?
+}
+
 pub(all) enum Imm {
   None
   U32(Int32)
@@ -157,6 +415,7 @@ pub(all) enum Imm {
   F64Bits(Int64)
   MemArg(Int32, Int32)
   BlockType(Byte)
+  BlockTypeIdx(Int32)
   CallIndirect(Int32, Int32)
   RefType(Byte)
   ValTypes(Array[Byte])

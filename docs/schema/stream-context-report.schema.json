@@ -1,0 +1,326 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/stream-context-report.schema.json",
+  "title": "stream-context-report-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "proposition",
+    "result",
+    "class",
+    "context_id",
+    "continuation_id",
+    "job_sha256",
+    "budget",
+    "consumed",
+    "remaining",
+    "overrun",
+    "wait_fuel",
+    "items",
+    "closed",
+    "cancelled",
+    "released",
+    "ledger",
+    "claim",
+    "artifact",
+    "frames",
+    "waits",
+    "events",
+    "checks"
+  ],
+  "properties": {
+    "schema_version": { "const": "stream-context-report-v1" },
+    "proposition": { "const": "stream-continuation-budget" },
+    "result": { "enum": ["completed", "cancelled", "exhausted", "trapped", "incomplete"] },
+    "class": {
+      "enum": [
+        "completed",
+        "cancelled",
+        "start_fuel_exhausted",
+        "start_guest_trap",
+        "start_unclassified_trap",
+        "poll_fuel_exhausted",
+        "poll_guest_trap",
+        "poll_unclassified_trap",
+        "incomplete"
+      ]
+    },
+    "context_id": { "$ref": "#/$defs/hex" },
+    "continuation_id": { "$ref": "#/$defs/hex" },
+    "job_sha256": { "$ref": "#/$defs/hex" },
+    "budget": { "type": "integer", "minimum": 0 },
+    "consumed": { "$ref": "#/$defs/nonnegativeOrNull" },
+    "remaining": { "$ref": "#/$defs/nonnegativeOrNull" },
+    "overrun": { "$ref": "#/$defs/nonnegativeOrNull" },
+    "wait_fuel": { "$ref": "#/$defs/nonnegativeOrNull" },
+    "items": { "$ref": "#/$defs/nonnegativeOrNull" },
+    "closed": { "type": ["boolean", "null"] },
+    "cancelled": { "type": ["boolean", "null"] },
+    "released": { "type": ["boolean", "null"] },
+    "ledger": { "enum": ["complete", "incomplete"] },
+    "claim": { "enum": ["total-consumption", "none"] },
+    "artifact": { "$ref": "#/$defs/artifact" },
+    "frames": {
+      "type": "array",
+      "maxItems": 256,
+      "items": { "$ref": "#/$defs/frame" }
+    },
+    "waits": {
+      "type": "array",
+      "maxItems": 256,
+      "items": { "$ref": "#/$defs/wait" }
+    },
+    "events": {
+      "type": "array",
+      "maxItems": 2,
+      "items": { "$ref": "#/$defs/event" },
+      "uniqueItems": true
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "prefixItems": [
+        { "$ref": "#/$defs/check601" },
+        { "$ref": "#/$defs/check602" },
+        { "$ref": "#/$defs/check603" },
+        { "$ref": "#/$defs/check604" },
+        { "$ref": "#/$defs/check605" },
+        { "$ref": "#/$defs/check606" },
+        { "$ref": "#/$defs/check607" }
+      ],
+      "items": false
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "result": { "const": "incomplete" } }, "required": ["result"] },
+      "then": {
+        "properties": {
+          "class": { "const": "incomplete" },
+          "consumed": { "type": "null" },
+          "remaining": { "type": "null" },
+          "overrun": { "type": "null" },
+          "wait_fuel": { "type": "null" },
+          "items": { "type": "null" },
+          "closed": { "type": "null" },
+          "cancelled": { "type": "null" },
+          "released": { "type": "null" },
+          "ledger": { "const": "incomplete" },
+          "claim": { "const": "none" },
+          "frames": { "maxItems": 0 },
+          "waits": { "maxItems": 0 },
+          "events": { "maxItems": 0 }
+        }
+      },
+      "else": {
+        "properties": {
+          "ledger": { "const": "complete" },
+          "consumed": { "type": "integer", "minimum": 0 },
+          "remaining": { "type": "integer", "minimum": 0 },
+          "overrun": { "type": "integer", "minimum": 0 },
+          "wait_fuel": { "type": "integer", "minimum": 0 },
+          "items": { "type": "integer", "minimum": 0 },
+          "closed": { "type": "boolean" },
+          "cancelled": { "type": "boolean" },
+          "released": { "type": "boolean" },
+          "frames": { "minItems": 1 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "claim": { "const": "total-consumption" } }, "required": ["claim"] },
+      "then": {
+        "properties": {
+          "ledger": { "const": "complete" },
+          "result": { "enum": ["completed", "cancelled", "exhausted", "trapped"] },
+          "checks": { "items": { "properties": { "status": { "const": "pass" } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "result": { "const": "completed" } }, "required": ["result"] },
+      "then": {
+        "properties": {
+          "class": { "const": "completed" },
+          "closed": { "const": true },
+          "cancelled": { "const": false }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "result": { "const": "cancelled" } }, "required": ["result"] },
+      "then": {
+        "properties": {
+          "class": { "const": "cancelled" },
+          "closed": { "const": false },
+          "cancelled": { "const": true }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "result": { "enum": ["exhausted", "trapped"] } }, "required": ["result"] },
+      "then": { "properties": { "closed": { "const": false }, "cancelled": { "const": false } } }
+    },
+    {
+      "if": { "properties": { "result": { "const": "exhausted" } }, "required": ["result"] },
+      "then": {
+        "properties": {
+          "class": {
+            "enum": [
+              "start_fuel_exhausted",
+              "poll_fuel_exhausted"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "result": { "const": "trapped" } }, "required": ["result"] },
+      "then": {
+        "properties": {
+          "class": {
+            "enum": [
+              "start_guest_trap",
+              "start_unclassified_trap",
+              "poll_guest_trap",
+              "poll_unclassified_trap"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "hexOrNull": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "nonnegativeOrNull": { "type": ["integer", "null"], "minimum": 0 },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outer_module_sha256",
+        "outer_original_sha256",
+        "outer_verification",
+        "start_export",
+        "inner_module_sha256",
+        "inner_original_sha256",
+        "inner_verification",
+        "poll_export",
+        "job_sha256"
+      ],
+      "properties": {
+        "outer_module_sha256": { "$ref": "#/$defs/hex" },
+        "outer_original_sha256": { "$ref": "#/$defs/hexOrNull" },
+        "outer_verification": { "enum": ["structural", "original-bound"] },
+        "start_export": { "type": "string", "minLength": 1 },
+        "inner_module_sha256": { "$ref": "#/$defs/hex" },
+        "inner_original_sha256": { "$ref": "#/$defs/hexOrNull" },
+        "inner_verification": { "enum": ["structural", "original-bound"] },
+        "poll_export": { "type": "string", "minLength": 1 },
+        "job_sha256": { "$ref": "#/$defs/hex" }
+      }
+    },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame",
+        "role",
+        "poll",
+        "module_sha256",
+        "export",
+        "owner",
+        "entry_balance",
+        "exit_balance",
+        "settled_balance",
+        "fuel_used",
+        "overrun",
+        "status",
+        "trapped",
+        "class",
+        "poll_result",
+        "error",
+        "self_fuel"
+      ],
+      "properties": {
+        "frame": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "role": { "enum": ["start", "poll"] },
+        "poll": { "type": "integer", "minimum": -1 },
+        "module_sha256": { "$ref": "#/$defs/hex" },
+        "export": { "type": "string", "minLength": 1 },
+        "owner": { "enum": ["outer", "stream"] },
+        "entry_balance": { "type": "integer", "minimum": 0 },
+        "exit_balance": { "type": "integer" },
+        "settled_balance": { "type": "integer", "minimum": 0 },
+        "fuel_used": { "type": "integer", "minimum": 0 },
+        "overrun": { "type": "integer", "minimum": 0 },
+        "status": { "type": ["integer", "null"], "minimum": 0 },
+        "trapped": { "type": "boolean" },
+        "class": { "enum": ["completed", "fuel_exhausted", "guest_trap", "unclassified_trap"] },
+        "poll_result": { "type": ["integer", "null"], "enum": [0, 1, 2, null] },
+        "error": { "type": ["string", "null"] },
+        "self_fuel": { "type": "integer", "minimum": 0 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "role": { "const": "poll" } }, "required": ["role"] },
+          "then": { "properties": { "poll": { "minimum": 0 }, "owner": { "const": "stream" } } },
+          "else": {
+            "properties": {
+              "poll": { "const": -1 },
+              "poll_result": { "type": "null" },
+              "owner": { "const": "outer" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "role": { "const": "poll" }, "class": { "const": "completed" } }, "required": ["role", "class"] },
+          "then": { "properties": { "poll_result": { "enum": [0, 1, 2] } } }
+        },
+        {
+          "if": { "properties": { "class": { "enum": ["fuel_exhausted", "guest_trap", "unclassified_trap"] } }, "required": ["class"] },
+          "then": { "properties": { "poll_result": { "type": "null" } } }
+        }
+      ]
+    },
+    "wait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["after_frame", "kind", "charged_fuel"],
+      "properties": {
+        "after_frame": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "kind": { "const": "host-wait" },
+        "charged_fuel": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["after_frame", "kind", "charged_fuel"],
+      "properties": {
+        "after_frame": { "type": "integer", "minimum": 0, "maximum": 255 },
+        "kind": { "enum": ["cancel", "release"] },
+        "charged_fuel": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "check601": { "$ref": "#/$defs/check", "properties": { "id": { "const": "SV-601" } } },
+    "check602": { "$ref": "#/$defs/check", "properties": { "id": { "const": "SV-602" } } },
+    "check603": { "$ref": "#/$defs/check", "properties": { "id": { "const": "SV-603" } } },
+    "check604": { "$ref": "#/$defs/check", "properties": { "id": { "const": "SV-604" } } },
+    "check605": { "$ref": "#/$defs/check", "properties": { "id": { "const": "SV-605" } } },
+    "check606": { "$ref": "#/$defs/check", "properties": { "id": { "const": "SV-606" } } },
+    "check607": { "$ref": "#/$defs/check", "properties": { "id": { "const": "SV-607" } } },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "detail"],
+      "properties": {
+        "id": { "type": "string" },
+        "status": { "enum": ["pass", "fail"] },
+        "detail": { "type": "string" }
+      }
+    }
+  }
+}

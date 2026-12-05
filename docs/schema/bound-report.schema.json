@@ -57,6 +57,8 @@
         "schema_version": { "const": "report-v1" },
         "export": { "type": "string", "minLength": 1 },
         "module_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "rule_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "analysis_rule": { "const": "symbolic-v2" },
         "bound_type": { "const": "conditional" },
         "expression": { "type": "string", "minLength": 1 },
         "expression_hash": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
@@ -80,6 +82,25 @@
           }
         },
         "precondition_enforced": { "const": false },
+        "loop_proofs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rule", "func", "offset", "counter_param", "step", "max_iterations", "max_over_domain", "zero_check_cost", "iteration_cost"],
+            "properties": {
+              "rule": { "const": "i32-u32-countdown-v1" },
+              "func": { "type": "integer", "minimum": 0 },
+              "offset": { "type": "integer", "minimum": 0 },
+              "counter_param": { "type": "integer", "minimum": 0 },
+              "step": { "const": -1 },
+              "max_iterations": { "type": "string", "minLength": 1 },
+              "max_over_domain": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+              "zero_check_cost": { "type": "integer", "minimum": 0 },
+              "iteration_cost": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
         "host_work": { "const": "excluded" }
       }
     }

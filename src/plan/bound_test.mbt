@@ -63,6 +63,30 @@ test "FR-17 loop gives Unbounded(Loop)" {
 }
 
 ///|
+test "FR-17 loop without a back edge executes at most once" {
+  // (loop (block (br 0)) i32.const 1 drop)
+  let m = @wasm.decode_module(module_of(b"\x03\x40\x02\x40\x0c\x00\x0b\x41\x01\x1a\x0b\x0b"))
+  let cm = @cost.default_cost_model()
+  match (@plan.bound_module(m, cm, None).funcs[0].bound, @plan.analyse_module(m, cm)[0]) {
+    (@plan.Bound::Bounded(cost), @plan.BoundResult::Bounded(independent)) => {
+      assert_eq(cost, 4L)
+      assert_eq(cost, independent)
+    }
+    _ => abort("expected a bound for a single-pass loop")
+  }
+}
+
+///|
+test "FR-17 a nested table branch to the loop stays unbounded" {
+  // The default br_table target (depth 1) re-enters the loop from the block.
+  let result = bound_of(b"\x03\x40\x02\x40\x41\x00\x0e\x01\x00\x01\x0b\x0b\x0b")
+  match result {
+    @plan.Bound::Unbounded(@plan.UnboundReason::Loop) => ()
+    _ => abort("expected a possible back edge")
+  }
+}
+
+///|
 test "FR-17 call_indirect gives Unbounded(IndirectCall)" {
   // i32.const 0 ; call_indirect (type 0) (table 0) ; end
   let b = bound_of(b"\x41\x00\x11\x00\x00\x0b")
@@ -215,7 +239,8 @@ test "R-07 return_call charges the callee's cost" {
     many.push(b'\x1a')
     i = i + 1
   }
-  let m = @wasm.decode_module(two_func_module(b"\x12\x01", Bytes::from_array(many)))
+  many.push(b'\x0b')
+  let m = @wasm.decode_module(two_func_module(b"\x12\x01\x0b", Bytes::from_array(many)))
   let analysed = @plan.analyse_module(m, @cost.default_cost_model())
   // return_call 5 + 100 条 (const 1 + drop 1) = 205
   match analysed[0] {
@@ -230,7 +255,7 @@ test "R-07 return_call charges the callee's cost" {
 ///|
 /// 回归：经 `return_call` 的自递归同样必须判无界，不能被当成普通指令跳过。
 test "R-07 return_call self-recursion is Unbounded(Recursion)" {
-  let m = @wasm.decode_module(two_func_module(b"\x12\x00", b"\x0b"))
+  let m = @wasm.decode_module(two_func_module(b"\x12\x00\x0b", b"\x0b"))
   let analysed = @plan.analyse_module(m, @cost.default_cost_model())
   match analysed[0] {
     @plan.BoundResult::Failed(@plan.BoundFail::Recursion) => ()
@@ -246,5 +271,95 @@ test "bound: call_ref is Unbounded(IndirectCall)" {
   match b {
     @plan.Bound::Unbounded(@plan.UnboundReason::IndirectCall) => ()
     _ => abort("expected Unbounded(IndirectCall) for call_ref")
+  }
+}
+
+///|
+/// 单函数模块，函数类型为 `(param funcref) (result i32)`。
+fn module_with_funcref_param(body : Bytes) -> Bytes {
+  let res : Array[Byte] = []
+  for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() {
+    res.push(b)
+  }
+  // type: (funcref) -> i32
+  for b in b"\x01\x06\x01\x60\x01\x70\x01\x7f".to_array() {
+    res.push(b)
+  }
+  for b in b"\x03\x02\x01\x00".to_array() {
+    res.push(b)
+  }
+  let fb : Array[Byte] = [b'\x00']
+  for b in body.to_array() {
+    fb.push(b)
+  }
+  let payload : Array[Byte] = [b'\x01']
+  for b in @wasm.encode_uleb32(fb.length().reinterpret_as_uint()).to_array() {
+    payload.push(b)
+  }
+  for b in fb {
+    payload.push(b)
+  }
+  res.push(b'\x0a')
+  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+    res.push(b)
+  }
+  for b in payload {
+    res.push(b)
+  }
+  Bytes::from_array(res)
+}
+
+///|
+/// 回归：`br_on_null` 与 `br_if` 同为条件分支，落空路径覆盖分支路径，
+/// 必须给出有界结果而不是误报 `Unbounded(IndirectCall)`。
+test "bound: br_on_null inside a block is bounded" {
+  // (block (result i32) i32.const 0; local.get 0; br_on_null 0; drop; i32.const 1)
+  let m = @wasm.decode_module(
+    module_with_funcref_param(b"\x02\x7f\x41\x00\x20\x00\xd5\x00\x1a\x41\x01\x0b\x0b"),
+  )
+  let cm = @cost.default_cost_model()
+  match (@plan.bound_module(m, cm, None).funcs[0].bound, @plan.analyse_module(m, cm)[0]) {
+    (@plan.Bound::Bounded(v), @plan.BoundResult::Bounded(o)) => {
+      assert_eq(v, 6L)
+      assert_eq(o, 6L)
+    }
+    _ => abort("expected a bound for br_on_null")
+  }
+  match @plan.enumerate_bound(m, cm, 0) {
+    Some(v) => assert_eq(v, 6L)
+    None => abort("expected the path enumerator to cover br_on_null")
+  }
+}
+
+///|
+/// `br_on_non_null` 同为条件分支：落空路径继续，分支路径提前离开。
+test "bound: br_on_non_null inside a block is bounded" {
+  // (block (result funcref) local.get 0; br_on_non_null 0) ; drop ; i32.const 0
+  let m = @wasm.decode_module(
+    module_with_funcref_param(b"\x02\x70\x20\x00\xd6\x00\x0b\x1a\x41\x00\x0b"),
+  )
+  let cm = @cost.default_cost_model()
+  match (@plan.bound_module(m, cm, None).funcs[0].bound, @plan.analyse_module(m, cm)[0]) {
+    (@plan.Bound::Bounded(v), @plan.BoundResult::Bounded(o)) => {
+      assert_eq(v, 5L)
+      assert_eq(o, 5L)
+    }
+    _ => abort("expected a bound for br_on_non_null")
+  }
+  match @plan.enumerate_bound(m, cm, 0) {
+    Some(v) => assert_eq(v, 5L)
+    None => abort("expected the path enumerator to cover br_on_non_null")
+  }
+}
+
+///|
+/// 回边仍然是回边：`br_on_null` 指向 loop 标签时执行次数无法静态限定，
+/// 必须报 `Loop` 而不是 `IndirectCall`。
+test "bound: br_on_null targeting a loop label is Unbounded(Loop)" {
+  // (loop (ref.null func; br_on_null 0; drop))
+  let b = bound_of(b"\x03\x40\xd0\x70\xd5\x00\x1a\x0b\x0b")
+  match b {
+    @plan.Bound::Unbounded(@plan.UnboundReason::Loop) => ()
+    _ => abort("expected Loop for a br_on_null back edge")
   }
 }

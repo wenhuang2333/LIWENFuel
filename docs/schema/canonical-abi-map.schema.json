@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/canonical-abi-map.schema.json",
+  "title": "LIWENFuel canonical ABI function map",
+  "description": "The external toolchain's function-level label map consumed by abi-meter. It binds the guest core module digest, the C0 contract identity and the external Canonical ABI version to one role per defined function.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "canonicalization", "contract_sha256", "abi_version", "module_sha256", "functions"],
+  "properties": {
+    "schema_version": { "const": "canonical-abi-map-v1" },
+    "canonicalization": { "const": "canonical-abi-map-v1" },
+    "contract_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "abi_version": { "const": "canonical-abi-v1" },
+    "module_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "functions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["index", "role", "label"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+          "role": {
+            "enum": ["guest-business", "guest-lift", "guest-lower", "guest-alloc", "guest-post-return", "host-work"]
+          },
+          "label": { "type": "string", "minLength": 1, "maxLength": 8192 }
+        }
+      }
+    }
+  }
+}

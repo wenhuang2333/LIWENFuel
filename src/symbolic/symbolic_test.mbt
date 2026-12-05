@@ -156,3 +156,57 @@ test "I-03 unconditional claim has no constraints" {
   // `run --under-bound` 要求摘要非空且重算一致。
   assert_eq(claim.constraint_hash.length(), 64)
 }
+
+///|
+/// 单函数模块，函数类型为 `(param funcref) (result i32)`。
+fn sym_module_with_funcref_param(body : Bytes) -> Bytes {
+  let res : Array[Byte] = []
+  for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() {
+    res.push(b)
+  }
+  for b in b"\x01\x06\x01\x60\x01\x70\x01\x7f".to_array() {
+    res.push(b)
+  }
+  for b in b"\x03\x02\x01\x00".to_array() {
+    res.push(b)
+  }
+  let fb : Array[Byte] = [b'\x00']
+  for b in body.to_array() {
+    fb.push(b)
+  }
+  let payload : Array[Byte] = [b'\x01']
+  for b in @wasm.encode_uleb32(fb.length().reinterpret_as_uint()).to_array() {
+    payload.push(b)
+  }
+  for b in fb {
+    payload.push(b)
+  }
+  res.push(b'\x0a')
+  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+    res.push(b)
+  }
+  for b in payload {
+    res.push(b)
+  }
+  Bytes::from_array(res)
+}
+
+///|
+/// `br_on_null` 不是间接调用：条件上界形态拒绝它时，原因必须准确，
+/// 不能让诊断把引用值的空值分支说成“目标不在代码内”。
+test "bound: br_on_null reports a conditional branch reason" {
+  let m = @wasm.decode_module(
+    sym_module_with_funcref_param(b"\x02\x7f\x41\x00\x20\x00\xd5\x00\x1a\x41\x01\x0b\x0b"),
+  )
+  let memo : Array[@symbolic.SymShape?] = Array::make(m.codes.length(), None)
+  let visiting : Array[Bool] = Array::make(m.codes.length(), false)
+  let err = try @symbolic.analyse_sym_shape(m, @cost.default_cost_model(), 0, memo, visiting) catch {
+    e => e
+  } noraise {
+    _ => abort("expected a conditional-branch rejection")
+  }
+  match err {
+    @symbolic.SymShapeError::SymConditionalBranch(off) => assert_true(off > 0)
+    _ => abort("expected SymConditionalBranch, got " + @symbolic.describe_sym(err))
+  }
+}

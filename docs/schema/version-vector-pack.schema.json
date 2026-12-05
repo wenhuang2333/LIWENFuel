@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/version-vector-pack.schema.json",
+  "title": "LIWENFuel version replay vector pack",
+  "description": "A portable MWCBS vector subset that one CLI version records and a candidate version replays. Each vector binds a Core module digest, export, arguments and fuel budget.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "vectors"],
+  "properties": {
+    "schema_version": { "const": "version-vector-pack-v1" },
+    "vectors": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": { "$ref": "#/$defs/vector" }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "vector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "module", "sha256", "bytes", "export", "arguments", "fuel"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}(?![\\s\\S])" },
+        "module": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^(?![\\\\/])(?![A-Za-z]:)(?!.*\\.\\.)"
+        },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "bytes": { "type": "integer", "minimum": 0, "maximum": 1073741824 },
+        "export": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "arguments": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,9})(?![\\s\\S])"
+          }
+        },
+        "fuel": { "type": "integer", "minimum": 1, "maximum": 4611686018427387903 }
+      }
+    }
+  }
+}

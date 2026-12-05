@@ -50,6 +50,8 @@ pub(all) suberror UsageError {
 }
 
 // Types and methods
+type ComponentArtifacts
+
 pub struct Opts {
   positional : Array[String]
   mut output : String?
@@ -62,10 +64,15 @@ pub struct Opts {
   mut keep_debug : Bool
   mut cert : String?
   mut report : String?
+  mut plan : String?
+  mut inventory : String?
+  mut graph : String?
+  mut type_check_file : String?
   mut original : String?
   mut exact : Bool
   mut json : Bool
   mut segments : Int32?
+  mut analysis : Bool
   mut export_name : String?
   mut fuel : Int64?
   mut invoke : String?
@@ -75,6 +82,7 @@ pub struct Opts {
   mut symbolic : Bool
   params : Array[String]
   mut under_bound : String?
+  mut admission_only : Bool
 }
 
 type VecObs

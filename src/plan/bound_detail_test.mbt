@@ -31,3 +31,17 @@ test "bound detail: loop reports offset and self chain" {
     _ => abort("expected Unbounded(Loop)")
   }
 }
+
+///|
+test "bound detail: import costs propagate through two calls" {
+  let input = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x02\x07\x01\x01\x6d\x01\x66\x00\x00" +
+    b"\x03\x03\x02\x00\x00" +
+    b"\x0a\x0b\x02\x04\x00\x10\x00\x0b\x04\x00\x10\x01\x0b"
+  let m = @wasm.decode_module(input)
+  let cm = @cost.default_cost_model()
+  let report = @plan.bound_module(m, cm, None)
+  assert_eq(report.funcs[0].import_call_cost, cm.import_call_cost.to_int64())
+  assert_eq(report.funcs[1].import_call_cost, report.funcs[0].import_call_cost)
+}

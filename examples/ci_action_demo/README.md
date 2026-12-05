@@ -16,6 +16,16 @@ bash demo/05-ci-action.sh
 脚本在本目录构建 `lib.wasm`，调用候选 Action 的同一审计入口。预算 7 应通过，
 预算 6 应以退出码 1 阻断，并保留本次 `audit-v1` 诊断。
 
+工作流可以通过 `max-growth-permille` 限制插桩体积与原件的比值，通过 `baseline` 读取已验收提交的审计摘要。`require-baseline: "true"` 将规则身份、导出或策略不一致的基线阻断在准入阶段。基线由已通过的工作流提供，PR 候选只提供当次制品。
+
+`symbolic-params` 接收逗号分隔的参数区间，例如 `0:0:1024`。同时提供 `invoke-args-json: "[1024]"` 时，Action 在独立验证后调用 `run --under-bound --admission-only`，归档表达式、参数域、实参和值，判定仅覆盖这次调用。执行入口使用 `run --under-bound --original` 复查同一约束。仅有条件上界报告时，Action 保留诊断并阻断准入。
+
+本地候选构建可通过受信工作流的 `cli-path` 指向已构建的 CLI。Action 会检查 CLI 版本，再使用该路径执行审计。配置条件准入时，CLI 须支持 `--admission-only`。
+
+审计后还可选启用版本回放门禁：`version-baseline` 指向已验收 CLI 的 `version-replay-record-v1`，`version-vector-pack` 指向同一 `version-vector-pack-v1`；工作区须能按包内相对路径读取模块，并安装 `node` 供 V8 观测。Action 用候选 CLI 重放 `instrument`、`verify` 与 `run`，全部一致时输出 `agree`，任一观察分歧、缺失输入或畸形报告都会失败，比较记录归档为 run 目录下的 `version-replay.json`。
+
+成本基线门禁独立于版本回放：`cost-baseline` 指向已验收 CLI 的 `cost-baseline-v1`，Action 用候选 CLI 的 `spec --json` 与 `cost-table --json` 复放规则身份、燃料声明、动态公式和逐操作码成本。全部一致时输出 `match`，任一漂移则失败，文本报告归档为 run 目录下的 `cost-baseline.txt`。该门禁不需要 `node` 或工作区模块。
+
 只复核随夹具分发的锁定工具链时，可使用已有安装目录：
 
 ```sh

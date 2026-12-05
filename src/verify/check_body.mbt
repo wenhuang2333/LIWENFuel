@@ -452,6 +452,7 @@ fn imm_equal(a : @wasm.Imm, b : @wasm.Imm) -> Bool {
     (@wasm.Imm::F64Bits(x), @wasm.Imm::F64Bits(y)) => x == y
     (@wasm.Imm::MemArg(a1, a2), @wasm.Imm::MemArg(b1, b2)) => a1 == b1 && a2 == b2
     (@wasm.Imm::BlockType(x), @wasm.Imm::BlockType(y)) => x == y
+    (@wasm.Imm::BlockTypeIdx(x), @wasm.Imm::BlockTypeIdx(y)) => x == y
     (@wasm.Imm::CallIndirect(x1, x2), @wasm.Imm::CallIndirect(y1, y2)) => x1 == y1 && x2 == y2
     (@wasm.Imm::RefType(x), @wasm.Imm::RefType(y)) => x == y
     (@wasm.Imm::ValTypes(x), @wasm.Imm::ValTypes(y)) => byte_arrays_equal(x, y)

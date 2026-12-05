@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/proof-gate-report.schema.json",
+  "title": "LIWENFuel proof gate decision",
+  "description": "The result of applying a proof-gate-policy-v1 to a Coverage or Bound Proof. admitted is the only decision that satisfies a proof-required policy; rejected includes counterexamples, policy identity mismatches and unparseable inputs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "proposition",
+    "decision",
+    "proof_sha256",
+    "format",
+    "check_result",
+    "policy_sha256",
+    "artifact",
+    "checks",
+    "proof_checks",
+    "assumptions",
+    "mismatches"
+  ],
+  "properties": {
+    "schema_version": { "const": "proof-gate-report-v1" },
+    "proposition": { "enum": ["coverage", "bound"] },
+    "decision": { "enum": ["admitted", "rejected"] },
+    "proof_sha256": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "format": {
+      "type": ["string", "null"],
+      "minLength": 1
+    },
+    "check_result": {
+      "enum": ["verified", "counterexample", "unknown-format", "resource-limit", "malformed"]
+    },
+    "policy_sha256": { "$ref": "#/$defs/sha256" },
+    "artifact": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["cost_model_id", "rule_id", "rule_sha256", "ruleset_sha256", "support_profile", "support_profile_sha256", "abi_version", "abi_sha256", "enforcement", "policy", "emit"],
+      "properties": {
+        "cost_model_id": { "type": "string", "minLength": 1 },
+        "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}(?![\\s\\S])" },
+        "rule_sha256": { "$ref": "#/$defs/sha256" },
+        "ruleset_sha256": { "$ref": "#/$defs/sha256" },
+        "support_profile": { "type": "string", "minLength": 1 },
+        "support_profile_sha256": { "$ref": "#/$defs/sha256" },
+        "abi_version": { "type": "string", "minLength": 1 },
+        "abi_sha256": { "$ref": "#/$defs/sha256" },
+        "enforcement": {
+          "type": ["string", "null"],
+          "enum": ["strict", "bounded_lazy", null]
+        },
+        "policy": {
+          "type": ["string", "null"],
+          "enum": ["eager", "lazy", null]
+        },
+        "emit": {
+          "type": ["string", "null"],
+          "enum": ["inline", "call", null]
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "detail"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^PG-40[1-3](?![\\s\\S])" },
+          "status": { "enum": ["pass", "fail"] },
+          "detail": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "proof_checks": {
+      "type": "array",
+      "maxItems": 6,
+      "items": { "type": "string", "pattern": "^PB-[12]0[1-6](?![\\s\\S])" }
+    },
+    "assumptions": { "$ref": "#/$defs/assumptions" },
+    "mismatches": {
+      "type": "array",
+      "maxItems": 11,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["field", "expected", "actual"],
+        "properties": {
+          "field": { "type": "string", "minLength": 1 },
+          "expected": { "type": "string" },
+          "actual": { "type": "string" }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "decision": { "const": "admitted" } }, "required": ["decision"] },
+      "then": {
+        "properties": {
+          "check_result": { "const": "verified" },
+          "proof_sha256": { "type": "string" },
+          "format": { "type": "string" },
+          "artifact": { "type": "object" },
+          "mismatches": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "proposition": { "const": "bound" } }, "required": ["proposition"] },
+      "then": {
+        "properties": {
+          "artifact": {
+            "type": ["object", "null"],
+            "properties": {
+              "enforcement": { "const": null },
+              "policy": { "const": null },
+              "emit": { "const": null }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "assumption_list": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      }
+    },
+    "assumptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parser",
+        "integer_arithmetic",
+        "host"
+      ],
+      "properties": {
+        "parser": {
+          "$ref": "#/$defs/assumption_list"
+        },
+        "integer_arithmetic": {
+          "$ref": "#/$defs/assumption_list"
+        },
+        "host": {
+          "$ref": "#/$defs/assumption_list"
+        }
+      }
+    }
+  }
+}

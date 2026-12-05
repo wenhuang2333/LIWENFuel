@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/contract-report.schema.json",
+  "title": "LIWENFuel contract identity report",
+  "description": "Output of `liwenfuel contract-id --json`. The report binds only the normalized WIT contract. It carries no Core cost rule, execution budget or publisher identity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "contract_sha256",
+    "canonicalization",
+    "package",
+    "counts"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "contract-report-v1"
+    },
+    "contract_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "canonicalization": {
+      "const": "wit-canonical-v1"
+    },
+    "package": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "namespace",
+        "name",
+        "version"
+      ],
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "worlds",
+        "exports",
+        "imports",
+        "types",
+        "dependencies"
+      ],
+      "properties": {
+        "worlds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "exports": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "imports": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "types": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "dependencies": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    }
+  }
+}

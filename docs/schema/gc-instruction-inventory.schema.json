@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/gc-instruction-inventory.schema.json",
+  "title": "gc-instruction-inventory-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_version",
+    "status",
+    "module_sha256",
+    "body_count",
+    "instruction_count",
+    "instructions",
+    "inventory_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "gc-instruction-inventory-v1" },
+    "profile_version": { "const": "gc-restricted-0" },
+    "status": { "enum": ["no-gc-instructions", "observed-unsupported"] },
+    "module_sha256": { "$ref": "#/$defs/hex" },
+    "body_count": { "type": "integer", "minimum": 0 },
+    "instruction_count": { "type": "integer", "minimum": 0, "maximum": 1048576 },
+    "instructions": {
+      "type": "array",
+      "maxItems": 1048576,
+      "items": { "$ref": "#/$defs/instruction" }
+    },
+    "inventory_sha256": { "$ref": "#/$defs/hex" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "no-gc-instructions" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "instruction_count": { "const": 0 },
+          "instructions": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "observed-unsupported" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "instruction_count": { "minimum": 1 },
+          "instructions": { "minItems": 1 }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "instruction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["body_index", "offset", "subopcode", "name", "immediates"],
+      "properties": {
+        "body_index": { "type": "integer", "minimum": 0 },
+        "offset": { "type": "integer", "minimum": 0 },
+        "subopcode": { "type": "integer", "minimum": 0, "maximum": 30 },
+        "name": { "type": "string", "minLength": 1 },
+        "immediates": {
+          "type": "array",
+          "maxItems": 4,
+          "items": { "$ref": "#/$defs/immediate" }
+        }
+      }
+    },
+    "immediate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "value", "offset"],
+      "properties": {
+        "kind": {
+          "enum": ["typeidx", "fieldidx", "dataidx", "elemidx", "labelidx", "castflags", "u32", "heaptype"]
+        },
+        "value": { "type": "string", "minLength": 1 },
+        "offset": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

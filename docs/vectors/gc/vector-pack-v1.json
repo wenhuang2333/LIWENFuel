@@ -1,0 +1,3001 @@
+{
+  "schema_version": "gc-vector-pack-v1",
+  "profile_version": "gc-restricted-0",
+  "description": "Replayable GC Phase A vectors: admission, type graph, instruction inventory, metering plan and their independent checks. Digests are recomputed by the runner; a mismatch is drift, not support.",
+  "cases": [
+    {
+      "name": "core-function-type",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010401600000"
+      },
+      "module_sha256": "968e98acd3e2898569441c1769845bc3ad79616458ffcd1cce35fadb48ff7381",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "5676b637e714319b2d119e99252c485dc0340dcbfb660ab67048ba9dfe3a9beb"
+      },
+      "type_check": {
+        "status": "valid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 0,
+        "issues": 0,
+        "check_sha256": "00c91ee80c793290ee22685185d26421a4fb5c0890295a1c07ce6fc0be6c53ba"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 0,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "3ee5294da23719f633356072daa04514a43e70a079d642ae88fb5006e517291d"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "497fd22bced1c2f8bf83ac708e6252395a274afccfa07b502d8ad56d8b10daf5"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "f878611c13ec75d36d29865db25694f8a2560310ae3b7538efdb07025824cb92"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "f8ebf7a1d91c80efdfe15744955ada6105656ee479de3d0ba84b8a6f2b6878a2"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "315b7000f0a30196eb8b8e9307109cd041bc48bf1982c0e63ea9ec1610612fb9"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "4132ccd6cf237c71053d8579dcc8fb023290d2867a3f4779cedbcfc4b5368cba"
+        }
+      }
+    },
+    {
+      "name": "struct-get",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010401600000030201000a08010600fb0200000b"
+      },
+      "module_sha256": "86fb9729010cf091614ae407c100dcb1e6ae6513d2213b2327afef5b185e8087",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC struct.get",
+        "offset": 23
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "bc782bc99f215d77c49b2b456a0ce88661ca7641f5700579ad067121656719a4"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 1,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "9ff5c429ad502d0a3d0e94cd0806b1aff7f676536072e2c6b7f2ccb57954433e"
+      },
+      "inventory": {
+        "status": "observed-unsupported",
+        "body_count": 1,
+        "instructions": 1,
+        "immediates": 2,
+        "inventory_sha256": "d24ebda290a70274c82f4d900efcdac5927b304a6e5ac7afcaffe139d97ddfde"
+      },
+      "plan": {
+        "status": "planned-static-complete",
+        "static_sites": 1,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 1,
+        "plan_sha256": "195ac18497d4e31367efc2ded50006d11950aa9ae18e3be849336645f7530e21"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "bb9654d797eec9154557f90293ef2697caf12d7517d13d4073d9ed11f6a36575"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "a6d5ead57c6bd7ca92d098df267f70334874813b7f9c96a06865180b5d20c249"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "b538f04cd9ab7c041a2b8457a026f65268a5201c8eafe15f1413a4a5d4b8b255"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "01da9aa9fe14f15e69627d8a8516d443c12682109c2c065538bd8a338075878c"
+        }
+      }
+    },
+    {
+      "name": "array-new-fixed",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010401600000030201000a08010600fb0800030b"
+      },
+      "module_sha256": "401935c11d6143587938e4b629304e3a40b0a025d3cb5da4fb38c16e678324c6",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC array.new_fixed",
+        "offset": 23
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "23e7307711ad90fb573285aa4a0ac79ddfddcaf49c6e3806b10b1ff9c9e49e6a"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 1,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "5db5423d558b680dd3e346f4407ae1585c5a6ae5e652b82d2db93febda20c8c6"
+      },
+      "inventory": {
+        "status": "observed-unsupported",
+        "body_count": 1,
+        "instructions": 1,
+        "immediates": 2,
+        "inventory_sha256": "27cee2c3a51be4e1cffad7863160f213e34a22ef88d454f35cbc07f6822b2c0f"
+      },
+      "plan": {
+        "status": "planned-static-complete",
+        "static_sites": 0,
+        "immediate_sites": 1,
+        "dynamic_sites": 0,
+        "static_precharge_total": 6,
+        "plan_sha256": "e64d514042badfc5a7eaf82237020675d60562c099c67d44aaa760c71e100341"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "102b8a4d3152b05a641784027730b98ee19e7645e416b5a67153127e23b8454a"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "3d5f81078316298934ad4eaa3b86e1d07c45c038b8c24916b859f0485f987f6a"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "ff43ef2e36a5e781d5cc8602defbdf423c6034e7a3edc60c0d606933963150fa"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "4f79d620108c39892ed39cb412cf5e650f4c422cb77d85c162589999f0bac7cd"
+        }
+      }
+    },
+    {
+      "name": "unknown-subopcode",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010401600000030201000a06010400fb7f0b"
+      },
+      "module_sha256": "8cdf20c630fcbd7377e24256b2916a2e26154dbb4a4b04e4a9c219aaf178fa1b",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC unknown opcode 0xfb 127",
+        "offset": 23
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "df58dea1248d196d9b8fba7c57f9c0eb24806c536b1484568b19f70e75f2f2a2"
+      },
+      "type_check": {
+        "fails": true,
+        "exit": 2,
+        "code": "LF-E002"
+      },
+      "inventory": {
+        "fails": true,
+        "exit": 2,
+        "code": "LF-E002"
+      },
+      "plan": {
+        "fails": true,
+        "exit": 2,
+        "code": "LF-E002"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "6222454e664b686b88a7abc8d0005a2ada7602bebbd32a6d571d0d8882f70838"
+        },
+        "inventory": {
+          "fails": true,
+          "exit": 2,
+          "code": "LF-E002"
+        },
+        "plan": {
+          "fails": true,
+          "exit": 2,
+          "code": "LF-E002"
+        },
+        "type_check": {
+          "fails": true,
+          "exit": 2,
+          "code": "LF-E002"
+        }
+      }
+    },
+    {
+      "name": "rec-group",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010d014e025f017f015001005e7f01"
+      },
+      "module_sha256": "8f771446bc105bebd4bed663fb8af0a7e5ab7187a734fc8bd003343aec67b9bd",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (rec group)",
+        "offset": 11
+      },
+      "graph": {
+        "status": "parsed-unsupported",
+        "first_gc_offset": 11,
+        "types": 2,
+        "fields": 2,
+        "graph_sha256": "eced35bf9c96d1a605879e214b04b32ff88f5456266d084cba206430beb0bd24"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 2,
+        "supertype_edges": 1,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 0,
+        "issues": 2,
+        "check_sha256": "a1b462b9cfd76b07a5eb80e5d65a325ceecd319dbb54ae8181c9adbdeb48a863"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 0,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "ec1fa776994d6a1189d4a5aa6ee36315d278df7778846662adb593a1b62f10b7"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "fda8ee172bd2ba4fd7099352294d4da025fe24794dd8707aaac01a3f1f23bf51"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "07095c166a1fb466b2dc951010296b49720c2d73c42d7942f243efb78664d804"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "f62c506875003c6fcb29e3b21c686c41150b583f9e3a0ecd8fbe6ac148da9ecb"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "325c0d819c1ca8faf28873253d3b44f855b3742ffba0c6197d61ce430b7fa7f7"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "e830d1ea1850c133fae9bb9c02cd430d6d19db07a66be61e0a45af7e9da49e3d"
+        }
+      }
+    },
+    {
+      "name": "real-moonbit-gc",
+      "source": {
+        "kind": "path",
+        "path": "examples/moonbit_gc/probe.wasm"
+      },
+      "module_sha256": "04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (array type)",
+        "offset": 11
+      },
+      "graph": {
+        "status": "parsed-unsupported",
+        "first_gc_offset": 11,
+        "types": 22,
+        "fields": 8,
+        "graph_sha256": "b529b9cf718d1471f770825edb935257a6878602205aa225db0d0dfbe8c3ee6a"
+      },
+      "type_check": {
+        "status": "valid",
+        "type_count": 22,
+        "supertype_edges": 0,
+        "concrete_refs": 13,
+        "runtime_type_uses": 43,
+        "module_type_uses": 28,
+        "issues": 0,
+        "check_sha256": "4b7c1aa517293d57b1036193b63fde159889f070f2a030d422ebfaa4a818e13c"
+      },
+      "inventory": {
+        "status": "observed-unsupported",
+        "body_count": 17,
+        "instructions": 36,
+        "immediates": 41,
+        "inventory_sha256": "11d6526b47e6f226c639629a6683f202fb357e43dd9fbbb5e64fde9c6e69d0f1"
+      },
+      "plan": {
+        "status": "planned-incomplete",
+        "static_sites": 31,
+        "immediate_sites": 1,
+        "dynamic_sites": 4,
+        "static_precharge_total": 41,
+        "plan_sha256": "c82c960eca7fc56224f440c3d1e089211bb59a480692749c8e0c889d96a3feb9"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "6e0c022bf3311756f130efd112b43d015ab307089919712d3eddd556a9eb8de9"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "6ee6c010e54fe6f0b28c2189bdc4c1b00b067b9136ce0d2e2980c49c8536fe11"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "59c7983d912b17e2bec6dda2f1d6b97d238157c07875178701cb729425f28ee4"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "a3f26727e01309d7c1c2715eb3b01ff8578193762c203d217418f14d7cda7d75"
+        }
+      }
+    },
+    {
+      "name": "module-shape-local-oob",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010401600000030201000a070105010163050b"
+      },
+      "module_sha256": "0a45f9c35bc136ce661fbed202d9637a2a887726d1f513989d6631f739c3acc4",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (ref null type)",
+        "offset": 24
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "5e9efd2098a53b5b08baf84783bb50a57b8a722c23adf38a2c9b12b79c4dc888"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 2,
+        "issues": 1,
+        "check_sha256": "5d42e7e0a82344d4991a767d2841c74281cb5180ec721168b7b3a158e9adc863"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "ad1fbd9e788e92b6fad0bf4a5688157ef26cd3eb6c26f780f971c5b5c56e5763"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "07a335f7c951e44c3509720eb9b6d9c74da4128d27cf32fccb063eee59879470"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "0cd26e8e8c92e104b867c38074e68e4ad27dfb6b2ec7a4a0f84fc9b08bbeae64"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "3b83e84c00e76d528abb08215e6337c30d87b213e5681b598a5a6c0889e0a8b9"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "76b82ef3dd18ce216b871ce5ad4067417ca6f640fbe3f3eeea0e60fda61fb7e8"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "39916838ed13ec1c048ad9daef432613a81d2ead69c04400693e36e4beda026d"
+        }
+      }
+    },
+    {
+      "name": "call-ref-valid",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d0100000001060160017f017f0303020000070501016600000a0f02040020000b08002000d20014000b"
+      },
+      "module_sha256": "ae9f6fabf09f0ff8016be4ca9b89ca77a3c65bd145dad7896cdddad21faf764b",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "5ad8241b86a42bfbc5e83db915c049de2524e3cd3108a8805862c0f9809bc083"
+      },
+      "type_check": {
+        "status": "valid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 1,
+        "module_type_uses": 2,
+        "issues": 0,
+        "check_sha256": "406b3c46284b88757605fc24dfdb505f61783d5d0d8a43714d3e9e743aa21745"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 2,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "8ddc9ea5adeb0b9e128f48d21d36a160eddbe6e64a383de477742b513a3952dc"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "6077a9780d1269f8e122a3e36520e5218d84a7151b1f9914851d73235260ff25"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "ccee390ad5f48e47c3b6fb0c4756f51da38d9da42f1942fe9c70fe4479cef360"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "b3719534baf87578dc38d4f12ed87a7faac8bc0716dcf2d2927c7e0e88f86344"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "885f8e5e02b75c2e427d6a514a5af9cd9461766f25427bfeafbbaf0b7753183a"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "80842d784ebc2b92926e00bdcd72597bf3d4aa7b1c6d9e430f877fd3bfcd4bd4"
+        }
+      }
+    },
+    {
+      "name": "call-ref-kind-mismatch",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010a025f017f0060017f017f0303020101070501016600000a0f02040020000b08002000d20014000b"
+      },
+      "module_sha256": "1872a0c22836219ae9c573f32e6149fe6ab6a6c5beb868c0c3c398c21a357e6f",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (struct type)",
+        "offset": 11
+      },
+      "graph": {
+        "status": "parsed-unsupported",
+        "first_gc_offset": 11,
+        "types": 2,
+        "fields": 1,
+        "graph_sha256": "21375d922adc3eeca6aaf15262f528e94800c8e34b834908cf6af472775f7701"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 2,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 1,
+        "module_type_uses": 2,
+        "issues": 1,
+        "check_sha256": "8b7697af121b461dc7ed8ff4d7412fb21448bbd2e506ddcb751d20ab3656eadd"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 2,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "484e72185d54f07e905d6a93cdd9e6cdbb637868e7b28b4fe1c96fb119097c74"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "588c87deb3268599951f2d64f6ffd7a2c148d4758b835bfc715044f1d5453d47"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "dad82f9f2a0abdebffe3d0c6dfa0c414acea9690ec3280dc52c96a8ffd86317e"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "0214edd19178cb190b559fc840349d357b4fbab541bddf7aeb4e4271bfa650ab"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "88eb83fe87ec2d0bb810ac859fdea561a553c35427f228d0ba4ed25608498abb"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "2ba96ce9fda9491197c7f73482a76555d652022923434ee99a6d05acb630dac4"
+        }
+      }
+    },
+    {
+      "name": "struct-new-default-non-defaultable",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d010000000109026000005f01647000030201000a08010600fb01011a0b"
+      },
+      "module_sha256": "e8083e2a7a1c29a6dfea57a03a027b7cd779e7a80c175d10d41cbbb9cb4f078b",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (struct type)",
+        "offset": 14
+      },
+      "graph": {
+        "status": "parsed-unsupported",
+        "first_gc_offset": 14,
+        "types": 2,
+        "fields": 1,
+        "graph_sha256": "0cca552e4b3242c585722beb6339037de3341af4c38d6a716112a203394be17f"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 2,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 1,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "fd5153a07e87f64248db298b5255de865e70d6c111fe669647c4344c8f976ecd"
+      },
+      "inventory": {
+        "status": "observed-unsupported",
+        "body_count": 1,
+        "instructions": 1,
+        "immediates": 1,
+        "inventory_sha256": "981350b14a13bee47da46f50178efbaf15f47f0c91539fd4af22daba07f7bce6"
+      },
+      "plan": {
+        "status": "planned-static-complete",
+        "static_sites": 1,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 3,
+        "plan_sha256": "9aeb7e226dafd9a08f7230844487ae708979b97760823662f2c85b0e7e9d1a3f"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "4b6d5dc303dac66c26d4c3763bb977a591b79e1f73e1bdaa5b586247e885a363"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "c954093349abab0d1dc16a849e86ece3c637a1f591fd12a079c2e32961d675c9"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "82ddd76c120fa1269f5e2f3daabe6004bd37103e50b87ad6a8aa8018846b04ae"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "8a9e2d2d9f73153b346ae44b54df708679b66a22a3a6b789c13b6713b1dcc98b"
+        }
+      }
+    },
+    {
+      "name": "struct-set-immutable-field",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d010000000108026000005f017f00030201000a0a01080000fb0501001a0b"
+      },
+      "module_sha256": "278f2806f9ced23292a361e1a2a3dfd15bfd660f4ed99902f3dfbfdde45d9ea8",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (struct type)",
+        "offset": 14
+      },
+      "graph": {
+        "status": "parsed-unsupported",
+        "first_gc_offset": 14,
+        "types": 2,
+        "fields": 1,
+        "graph_sha256": "7ee51ecc3f92508605b1734d2fc56d4fa75e1603bb3ffba75dec5b215c250d7b"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 2,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 1,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "573288ac34fcb4fa4c0bb9378023975dbf7ec9bfe37c9ee59ce8ab735c77aee2"
+      },
+      "inventory": {
+        "status": "observed-unsupported",
+        "body_count": 1,
+        "instructions": 1,
+        "immediates": 2,
+        "inventory_sha256": "a82095f2297bb9f00af89e7b090624c0702fd77a2a07115dd68983f66ab7cfeb"
+      },
+      "plan": {
+        "status": "planned-static-complete",
+        "static_sites": 1,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 1,
+        "plan_sha256": "3dce28551d75667767e70e5a85e3566bcd54d96611b2f9a9b463ca134c7ee664"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "b2bee6cf9cabfbbce563d99a285dfcc790e0a49cacaaa35b37d66944e4366bf5"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "99db1edd3f7719ae34531ce75a89805d87a732c0ab6a9fdd1fe6d90c087aa32d"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "646ed6dfd21bb2f694b8641551163aa1b10452b2f5c453fa7b798fa722381922"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "e5d48f248da69cf3d431798c2b3b5c902e4e2818ee8d3689b69e5175508a9275"
+        }
+      }
+    },
+    {
+      "name": "array-copy-immutable-destination",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010a036000005e7f005e7f01030201000a0a01080000fb1101021a0b"
+      },
+      "module_sha256": "3b20ae6ff395f7cc929bea2fcc4a07a5401627077269119ae245631e07f52dab",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (array type)",
+        "offset": 14
+      },
+      "graph": {
+        "status": "parsed-unsupported",
+        "first_gc_offset": 14,
+        "types": 3,
+        "fields": 2,
+        "graph_sha256": "deceb727d220ec58ee9b3b479ecb126256006caf1ae7214444bf32fc44216dfc"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 3,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 2,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "88f271a3fef45b1475e8e4ca61d7ffd264cd3871cbbb4c635b7fd6505e6e38fd"
+      },
+      "inventory": {
+        "status": "observed-unsupported",
+        "body_count": 1,
+        "instructions": 1,
+        "immediates": 2,
+        "inventory_sha256": "8e504d452bff94c52eb0895157bae330a7ba9a5dae497edfd0b36f9309f9b674"
+      },
+      "plan": {
+        "status": "planned-incomplete",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 1,
+        "static_precharge_total": 0,
+        "plan_sha256": "ca287e214a1a3e0ff36d2918622ad8507c8de581a1cf1c8525e716ecde65d745"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "53f22bfc1e2d9cac0e92612446d5b068de2d0f38d35175fb695363c9f8641451"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "e66af6495df033e25d4ee22d25b4a1e09c0dd10aa283d9b895899bf8361ca375"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "1bb033b37be4bd399c393e87b269bcdddc54c9915ea9ba5637a8dd5dd49f0292"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "355dbb1cd40d24db9aabd55a2770e5490caf1fd6f2afaa5fb60839fff398edc2"
+        }
+      }
+    },
+    {
+      "name": "br-on-cast-valid",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010401600000030201000a0f010d00027000fb18000070700b1a0b"
+      },
+      "module_sha256": "230f4cf67b0a651bab051bfa5e4227987fa1b88c01a921bf2a1264b41497dda7",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC br_on_cast",
+        "offset": 26
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "fd2b8814deb32478ee13464c755bac7117443c90efc1413865eae8a9ce6e825a"
+      },
+      "type_check": {
+        "status": "valid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 0,
+        "check_sha256": "bd98e88083ec29096f70f1c97a301bdeff11c90254933ddaaf75e86999ac75c2"
+      },
+      "inventory": {
+        "status": "observed-unsupported",
+        "body_count": 1,
+        "instructions": 1,
+        "immediates": 4,
+        "inventory_sha256": "2e1fdb8eb2947d082f6d2d3b7635dc929b892f3364e84302b98b5024e23a3d61"
+      },
+      "plan": {
+        "status": "planned-static-complete",
+        "static_sites": 1,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 2,
+        "plan_sha256": "fac2a5fb6fcc23d7033e04b777ffca4e5df5a836cf93ee02639fd1072969b920"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "079646704755c9a2a1f8e224407fb2669db4994c1f5736f4d0e11c244dd5c694"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "4961ce52e549c89f0fe95a1c2c5c2775c366eae759ef290f136dd9a8627df2d8"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "654478288c48f95b22be34fb4b2969100e88dd36a4924504f1654adb4e107de8"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "b0d7330eccbe0197d59d675e1c1d49dedbfce3fb3d03e21a267cf8c0cb2ce1f1"
+        }
+      }
+    },
+    {
+      "name": "array-new-data-valid",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d010000000107026000005e7f01030201000c01010a0d010b0041004100fb0901001a0b0b03010100"
+      },
+      "module_sha256": "5252ec18436b8c76ece45ac57aa1afea9b2d7590379c9dea019c4dc6d91cc457",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (array type)",
+        "offset": 14
+      },
+      "graph": {
+        "status": "parsed-unsupported",
+        "first_gc_offset": 14,
+        "types": 2,
+        "fields": 1,
+        "graph_sha256": "bbf1b6bc688355de99851f30649665e7cb0f2931d46e7978f9634e466953cd96"
+      },
+      "type_check": {
+        "status": "valid",
+        "type_count": 2,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 1,
+        "module_type_uses": 1,
+        "issues": 0,
+        "check_sha256": "e9fc1b05e10537e3372b6f45fadd6f18572749680bc384cc3f6cce43f8f6df39"
+      },
+      "inventory": {
+        "status": "observed-unsupported",
+        "body_count": 1,
+        "instructions": 1,
+        "immediates": 2,
+        "inventory_sha256": "bb293e9db56ab65491c8d165eb538c4d983d06f414b5f855298237d04c1946d0"
+      },
+      "plan": {
+        "status": "planned-incomplete",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 1,
+        "static_precharge_total": 0,
+        "plan_sha256": "4aa6d7b738e4bf793d779d27483c0966e1cba547e52086f6ae7e03169dd89365"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "ff87f30a8d0edb9c53747f285ad7766d4246fdd89fb15cf69d320f2afd060f55"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "b58cd40b809a27d63c3318b720e35cd4f723eac469e3da17a3d069eeb15c564e"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "a422904c713f14bc388fe329df5f7f0cbc7f343fab77ac081141965528df6b91"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "790b9455b55b8b724e0f427285df9f5b7cb47e5bc896b51f936bc4a19007eead"
+        }
+      }
+    },
+    {
+      "name": "array-copy-structurally-identical",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d010000000114056000005f017f005f017f005e6301015e630201030201000a0901070000fb1103040b"
+      },
+      "module_sha256": "60fda8b1e135925ed00b85ade749e756bb1e16499057d09d3b368af6e1aad0e1",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (struct type)",
+        "offset": 14
+      },
+      "graph": {
+        "status": "parsed-unsupported",
+        "first_gc_offset": 14,
+        "types": 5,
+        "fields": 4,
+        "graph_sha256": "e261a82a4cab719f9589e766c502b97388576fbdbc279d32926ff32d5ab6eefd"
+      },
+      "type_check": {
+        "status": "valid",
+        "type_count": 5,
+        "supertype_edges": 0,
+        "concrete_refs": 2,
+        "runtime_type_uses": 2,
+        "module_type_uses": 1,
+        "issues": 0,
+        "check_sha256": "b6ac56653c85738b04f4dc1009856fb83de47f7cf19e4422e637913a8fe0b9f5"
+      },
+      "inventory": {
+        "status": "observed-unsupported",
+        "body_count": 1,
+        "instructions": 1,
+        "immediates": 2,
+        "inventory_sha256": "8cf75670536da834a256e191060c0a02a6625bc262539f9084f9ebf7a052578a"
+      },
+      "plan": {
+        "status": "planned-incomplete",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 1,
+        "static_precharge_total": 0,
+        "plan_sha256": "91667c9a44b8d308cdce7ff5339881075724b374396aa52cc5794916af8ea2a8"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "5321d0dbf118dd77b03ec6add776e055f8731be6114a1e133818538c9f2dc910"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "b6c5e082180796e45d7308c57006aac0a3ffb8c1af22c6b8ffb6ea4b708e48bc"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "157549b6644ad48fd5b27a3488617ca0700e1744b2be45389da2f91a64897d21"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "17e3da8a6aff963cf78c9007b7de2888a5f68cfbf1823aa1cca0cbab06efc7c8"
+        }
+      }
+    },
+    {
+      "name": "array-new-elem-type-mismatch",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d010000000108026000005e636e0103020100090501010001000a0d010b0041004100fb0a01001a0b"
+      },
+      "module_sha256": "e492bf4a14a7c033e90499ec9369820dad294c6efd861dc1fb57620f6ac5a779",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (array type)",
+        "offset": 14
+      },
+      "graph": {
+        "status": "parsed-unsupported",
+        "first_gc_offset": 14,
+        "types": 2,
+        "fields": 1,
+        "graph_sha256": "3c2d472a5f20af64ee4bb49f52b4ca26558035ff0330dd3d6986269c260a76b5"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 2,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 1,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "234fa672f0e7c36079b65a2a481403bd797f88bba468a399eaa37c33e3c69e5c"
+      },
+      "inventory": {
+        "status": "observed-unsupported",
+        "body_count": 1,
+        "instructions": 1,
+        "immediates": 2,
+        "inventory_sha256": "14ee18295166a96e215abde7c0df0d4bd5b7f1c2e1d1edefc32f41cc032df1e5"
+      },
+      "plan": {
+        "status": "planned-incomplete",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 1,
+        "static_precharge_total": 0,
+        "plan_sha256": "777f99a6bb9c1c0901a2c87920aed4b803d184f502e443e09b441bcfea08a873"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "fb238efed9ec4990fd24528944bf553a4ecb8f957f2c1955634817854bc32aeb"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "3a684f7528dff8ae59a01a665991d89a9f507462e80772ba0dde95c35547f655"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "72072db869c5949d026c5102a508df31b988bf9ed9600ccd3c359e210369b772"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "f5ca116d235d3e0692dde049bf7fad3a547141b1242880dc50ac69e8e7731128"
+        }
+      }
+    },
+    {
+      "name": "br-on-cast-declared-supertype",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d0100000001110360000050005f017f005001015f017f00030201000a10010e00026b0000fb18030002010b1a0b"
+      },
+      "module_sha256": "a67d5483d0035ba80031abc3ceab070fa523ed25e723df445b568fbc462f5b4f",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (sub type)",
+        "offset": 14
+      },
+      "graph": {
+        "status": "parsed-unsupported",
+        "first_gc_offset": 14,
+        "types": 3,
+        "fields": 2,
+        "graph_sha256": "95b38ed06be0f15f44d3319c4ee0a105eafe9a15beccd62ed6b6dc5f7fce2c55"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 3,
+        "supertype_edges": 1,
+        "concrete_refs": 0,
+        "runtime_type_uses": 2,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "45456bc5e1a553ce371d01695e2baf3c9a83521fabb2a833277c35a668ca99f9"
+      },
+      "inventory": {
+        "status": "observed-unsupported",
+        "body_count": 1,
+        "instructions": 1,
+        "immediates": 4,
+        "inventory_sha256": "dca6985fb118d893536b02754ae023b37406ed23074a35e308393e5ba4bf2aee"
+      },
+      "plan": {
+        "status": "planned-static-complete",
+        "static_sites": 1,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 2,
+        "plan_sha256": "d5bd03ef84f85e7bfa39da810f88d82f5d392bb17fd8b64db3f0914417b322e4"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "3526c739d97682502afcdbb1da6ceb58284bbed0e5e004d2a1b8d5cc0b44501a"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "89ecf100624a3996c15efac72052890bbe41ff5a41f866c530d3b57b00974def"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "7e103c09d07639a0b80c8929b1d05cd6f37187b1cf3bf7d112b397b1a7d48846"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "f344286a6cf47de39e8f72700c627aeff615e56138cfcda370573ab7bb5ac6e6"
+        }
+      }
+    },
+    {
+      "name": "structured-control-label-oob",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010401600000030201000a060104000c010b"
+      },
+      "module_sha256": "482bc4d50d1063e2a93cea5cf53c9c71066e79cae3ec00ec32474ac33e33de51",
+      "admission": {
+        "status": "malformed",
+        "code": "LF-E001",
+        "feature": null,
+        "offset": 23
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "888867d92870660e65f40005c5b028492b9721d071bab41a4edb8bf97b0a0b64"
+      },
+      "type_check": {
+        "fails": true,
+        "exit": 2,
+        "code": "LF-E001"
+      },
+      "inventory": {
+        "fails": true,
+        "exit": 2,
+        "code": "LF-E001"
+      },
+      "plan": {
+        "fails": true,
+        "exit": 2,
+        "code": "LF-E001"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "a0e9c4b99150513710c60b264b597d5a020d9c9ea3496b2363c7b46e9ae4e8e1"
+        },
+        "inventory": {
+          "fails": true,
+          "exit": 2,
+          "code": "LF-E001"
+        },
+        "plan": {
+          "fails": true,
+          "exit": 2,
+          "code": "LF-E001"
+        },
+        "type_check": {
+          "fails": true,
+          "exit": 2,
+          "code": "LF-E001"
+        }
+      }
+    },
+    {
+      "name": "br-on-cast-rec-group-mismatch",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d010000000110036000004e025f017f005f005f017f00030201000a10010e00026b0000fb18030001030b1a0b"
+      },
+      "module_sha256": "276ca2062f7f260744975a91adfbfa33462087bb7039fdcf68f61e56bedca220",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (rec group)",
+        "offset": 14
+      },
+      "graph": {
+        "status": "parsed-unsupported",
+        "first_gc_offset": 14,
+        "types": 4,
+        "fields": 2,
+        "graph_sha256": "3991134f01b176024a95c97caaf2190f07bcaaeb58ece7d307ebe5c1e0d36ba1"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 4,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 2,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "19be57750f6bdf7e80abcef33644e6ca64d8b1f03da4c4526fcf71449d7ca26c"
+      },
+      "inventory": {
+        "status": "observed-unsupported",
+        "body_count": 1,
+        "instructions": 1,
+        "immediates": 4,
+        "inventory_sha256": "288f2f08ef69ef41b5be6ebec538ffdc36894c6a9812bfa0061096760afcd632"
+      },
+      "plan": {
+        "status": "planned-static-complete",
+        "static_sites": 1,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 2,
+        "plan_sha256": "35041a42701200d062f90f270b85c5945e49c7d4a0671f2e936c81d3590dc5a1"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "66c69fe39dc18be62ed232d6a7bb9990f0771fc5bbcfc57a3622af0bd38d9621"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "f1379ba0d42d3189817beae606a7b5d179d5838fc4750679bba1369b252fa760"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "63b04f5daedfa0db4e752f73b58653a58619f7e60eb26a55af90971432f5458a"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "db312b4cdfa05990e522ef68d507884e3962bf8bf7764279d20fd68dcd9e0898"
+        }
+      }
+    },
+    {
+      "name": "forward-type-reference",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d010000000108025f016301005f00"
+      },
+      "module_sha256": "a903a90f51d7c54049ad430b3161066d8728e87bde31ca50fcf51399d27a9ee5",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (struct type)",
+        "offset": 11
+      },
+      "graph": {
+        "status": "parsed-unsupported",
+        "first_gc_offset": 11,
+        "types": 2,
+        "fields": 1,
+        "graph_sha256": "57ef8b308fa1823a36d9af02f827fbc7b992f0759c3c4c493ab4d1e993fbd0d1"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 2,
+        "supertype_edges": 0,
+        "concrete_refs": 1,
+        "runtime_type_uses": 0,
+        "module_type_uses": 0,
+        "issues": 1,
+        "check_sha256": "245a5453d14288ec60b891e117154e69f00081c8cd0e6e7e5c122c1e3a21c44f"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 0,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "36e363ff4bc5fcf6adc9d85777bc27c06b5b4c163c0308ccf23fa813dad35c7c"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "60a4e955f10c4f1544634f5390208a44e40d1f7787437887498ec4c23685cd94"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "0e7c74ea55d27ad725f2164b9dcba9205df7d28f5e0cd4d14ac50e912a077a6d"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "34ffcd4fb7c47aaa4b2f189a8a88e074bb2d604fb236ff26b684511e3addc614"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "fd20a94cac3b27732f388fc1f3f10fc1a400d96cb2bcb12ef1222cd6e3e6700d"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "fe8ec19190f9035537f286179849c0313a1ca1b899f9fd970b91d55e6c838f68"
+        }
+      }
+    },
+    {
+      "name": "call-indirect-extern-table",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010401600000030201000404016f00000a0901070041001100000b"
+      },
+      "module_sha256": "c8a46ea080f4c6fa740eddd73738ab00a504a45bf6b86d88c3bf5d66d7d35a5c",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "4504be0f46d5d5be426603159cfd426bbeef71d20b65ecc7e44bd4921ab1e2ec"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 1,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "078f3e13feb26cd01105326e422d9f12b830b53fa24a1a11df368a3cb1cad89b"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "8e2a95c44be247ed2cdb635f85bf0493e81a513eaeb274512c3f32902920238e"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "59f866648b3dd38269f75c22071ec42aef6a29508f737853bc0d64fadd185125"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "7cb83f6500f4409237ba73cca1dfcbf71f466f59afd8d37f9d52dda75a847066"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "9bfbd2e1cf1780e229367d398b35af14667f47a436235d85afef4d5705c17db8"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "68ff9bd5a8a9e2e1c30b83e1a11e7bcdce4256b98c37452ca881acb9ec9c0972"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "a5c328e1e20e0ea738cf9ef7451bc563146f5579561785af302c173ad68496ca"
+        }
+      }
+    },
+    {
+      "name": "non-defaultable-table",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d0100000001040160000003020100040501647000000a040102000b"
+      },
+      "module_sha256": "9a8c0d001e6c9d7ad87518fd4b3073319cdc2f2d219d70ec54ad18590b1401a7",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (ref type)",
+        "offset": 21
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "026cb03b9adb177305850fa651d79fcde05479693c9ac29bc2d2625c8a20805c"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "23ad3fdb9afe4cbb095158c571d23b5104527712dffce622681cb734a0519e92"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "709e65b1e87bbf3bf3b2214ca9d3b7d2109f46412038a88e298693a78d3ef33d"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "749e52278a3ee37d7d66af4b662beb5bd1de8c436c1c3a470279df37b9a9da60"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "5e8bf88dfa3288c6e95b883c457bd678cbcc779dd6d0b7fda244d61e210193a5"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "6f2a99be3ac02971eb06adc9c1273c71824f0d96d7326a8ea598e1e45a7efd76"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "332d1caf666487b3ccf339024b0e0156b94c6582811126a3bd99114606629c65"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "5246bdd72bb822ad08b031c651feb46e70b085cdbd7dea4b8d004997710c9da8"
+        }
+      }
+    },
+    {
+      "name": "struct-field-prefix-extension",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d0100000001100250005f017f005001005f027f007e00"
+      },
+      "module_sha256": "38c6114f2ee9fd5dc664a4dfa2a7068bf8327ef4ac9c0c307442f7401403bcf1",
+      "admission": {
+        "status": "rejected",
+        "code": "LF-E002",
+        "feature": "GC (sub type)",
+        "offset": 11
+      },
+      "graph": {
+        "status": "parsed-unsupported",
+        "first_gc_offset": 11,
+        "types": 2,
+        "fields": 3,
+        "graph_sha256": "8f2cb44879f153ba2ffd05f673c5b2c1bf6cfd09f5ad810f2dd919e090574e3e"
+      },
+      "type_check": {
+        "status": "valid",
+        "type_count": 2,
+        "supertype_edges": 1,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 0,
+        "issues": 0,
+        "check_sha256": "504076dba1f0067915b983b7776b351e5adb107062a29daba4a532eafd6faa12"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 0,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "72997bd5d5e3efd8f8089173239a68ba729d40b868d11204f21da6fd2b5d91ba"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "eebd995c633fbaacd60543a531a8bf8bb9ede1f564effa211a88198e128a4e2c"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "c5d26855429b941b03888a9032e3cc8223c89a27970bf066c1e61a5ed535ea00"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "f5a92a151feb19451e705cc238f7d8748baca4e4b29d9af0950d3269662409c3"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "62b2ebea72a334b169c880bf82b29a864310c76f7a2d1e2b416ef2ffaee4db89"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "bb2a6aa6fb42269579a03acbf7ea9c574e1740ee61c14171b57496bfa4701d94"
+        }
+      }
+    },
+    {
+      "name": "element-segment-table-mismatch",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010401600000030201000404016f00010907010041000b01000a040102000b"
+      },
+      "module_sha256": "f7bf3f6e5674649add9a76f9cd5ee2a8bda44271e340356511e40d932b1bb3d7",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "61847f077a41d86b5c1588da408f2de29df1f8752703ee1086c7328696965975"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "640011cf4ac871d68e74fe6a6bda0787cd65f1683c9130c29913e86fab6390b9"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "37eae1df8f0cd3e9431b5f503d8de5d29d63ac19463bf7bc5b79030630db8b5d"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "dda7a21d13cce16247d27e5deb268041cb7297cde773e6902a552b3819a197ab"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "9055d71fc88fa5a19578785f10cbd8585fb81de96f4f5906e277d1b06ae9cbff"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "3ccea78fb2626b5c42f8e4f3a04e260ae922ea26c0d788bde1f9712f231bc48b"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "8a0e412dc51a8c8b7fe5cbcaeec5d4c31eec9ff4e195d5a6e5affd4129cd5284"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "9adbb57c3fc705aeec8566a586dfd5bc08cbce1fd86a87ac30dc71ae5c6d95d3"
+        }
+      }
+    },
+    {
+      "name": "ref-func-undeclared",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010401600000030201000a07010500d2001a0b"
+      },
+      "module_sha256": "b267caaf95065297cdaa65c0e39c77ebe2ba8822eb797c9317a811fa205e6b92",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "087799b366ec7973e3930005941022a3b7bd0f030bdb8ee108a1df171725181b"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "8954b79d32040a64616fa38710a49a953c3c7f908d1010d7b48986a02c594221"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "0548b3e7f77463fba7bc3b2ec6589fe2b831342e07b36a043a46b4b4424ac536"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "93e3ba4dea447d3ee33ef889a0e7a0556e6c330a5ee03e5105d64e417c34ff8a"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "addb99e24f812139962b159af25f113857129761f8031a25d805913abc34923d"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "223f6694ee90bd7e67d6186df353d436c995862cee3ad5c35b14e24066448250"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "9606054a9f79439dccab1bdc4c829a5cddc5cb38cb7e3392010a2329d5dfd3d7"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "1713181727776a7ae65988206542eed61ac000f6ce5a8c2547ab2e3c54209438"
+        }
+      }
+    },
+    {
+      "name": "table-init-type-mismatch",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d0100000001040160000003020100040401700001090701056f01d06f0b0a0e010c00410041004100fc0c00000b"
+      },
+      "module_sha256": "5de1dd60218469a6e36abdf070c657e523b5d50f3770af053e9ef6475a332f0a",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "1ad7424e25b704d4458cfc991a12c404d359f461962a93a654bc012e196b8ac1"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "2892fdfc3c73f8ddd1367321dcf5f6899deda81a6147dd90de72916fc7dce22b"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "2d88cd7cfc360cae556b48f4c06b60ab890d0e5d048731d834779342a9aaab05"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "baafd14795c3dcbe95fdd4e0361770c5263478af4c0c1c069bfb53d8260c2cde"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "5fde044b01da9d45d801cd866970160fd14b8a9c2e8bb7de60633c7db8af1335"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "212b8de47c83f72e748accbccb539e8e21e878600df069d41f22e5bbe34ae653"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "e0b1cd55e4d038e7e1d8f85511105d5565d5095560e51faa00322f77943c0afd"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "7a4ff16a1d7f62b4015971af46e3b1ad290e9ea61f12fd87ebe309c1eaf35f37"
+        }
+      }
+    },
+    {
+      "name": "start-signature-mismatch",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d0100000001050160017f00030201000801000a040102000b"
+      },
+      "module_sha256": "db536649e23270f7415f87376deabda5d9640a0639d8f2bfa5949f5abd8136f9",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "50bc27164c1353825d6520087349118bc3ccaa551a8f1b6f32b23d29e8e6defa"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "3805e880054310e3e5650ece86dda4cb3f83a53e8489627d0f072a8390e724e4"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "daa26b23b86b42a95966db9ce2e783359a5c0d052203c4f2ed976bd230203352"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "1c5685a131ae20de864501d2729215c8d1bc993d133824a38708a1b4abbf59bf"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "6fdf625ef033b1db123a80cf0ac00cb7d8a51b7e61f9012a4f793e4cbdd3b056"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "520b7dbbe4c73a2879bec9476dd44331f9d37e03aae4036484e14fc08f4b01f6"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "c6c62bfc4335fb9683cce391a47558dcaab4b3772859ed732da71fae7436e92f"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "05136fb0d8ad185464a405d9fd0103bc8b038b822d37ff7c60393d405c483f5f"
+        }
+      }
+    },
+    {
+      "name": "element-funcidx-out-of-bounds",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d0100000001040160000003020100090501010001050a040102000b"
+      },
+      "module_sha256": "c6b2df6a5c06c5a8f5a96db708f2b894b0310c746bc7e940f2728ca323aed161",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "f5e63435b4cc3b9bd25dd3d7631d1a898f1490a3666388a571d6c2c76cb5824d"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "9cb7f3b9d58de5262ce54dd3de2b008dd601c73090b015e6291b0f1984863d8b"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "3fbb7d288ce6dfdc90fedb376a1ffc7b20198e21985258f9a21950d552367be3"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "69d1a6a09d2672d8df0ba811e3634f37fdc900da4152c60050ba603cd81df8bc"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "4c7a6f6849c0af8fc44737a31300a0fcbe77b100f148bffc89eb270eab43d9d2"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "83fee030697f960761c91ec6be33654a6fe8b39597dec087207e41e4e97c1601"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "a04e9bf88652a2313e0546e3905b78f377458199154d5e163900ce2006de56dd"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "dce684f092d16545df3dbcbfeef297fb79121a4d37ee6927ee84117996f84f88"
+        }
+      }
+    },
+    {
+      "name": "mutable-global-reference",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d0100000001040160000003020100060b027f0141000b7f0023000b0a040102000b"
+      },
+      "module_sha256": "134759010911ba69fbb25fb5b4242c76a9343338df7bebedf6687f55f00978af",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "3f5b954246b7499fb46331460e4289aacc0044ac73e57c9fa60ef5b1641f126b"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "93f5013360db2d8325444097983caced4229cd32e5fdb1f597913f93c12f420b"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "ac640324d795d43c1cc91c733e795e90bce724aeda70255d7447d485c6bfa226"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "daa492c8e3ced894eb82eb87eac6bcea422b1b854d024edb7a8e767b4e86bbc0"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "9a19113eb8f765d3ace79d73d577808b116116d42c2881632bb1e782b8d03a0f"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "d0d103fc724d22007055b6b8034bcd8ecd801d973bdb476308f0fbf16e2a857b"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "0ad62a9afbccecff7e20643880ec20cf0b826d01c699102213c293787e2d0db6"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "deb51057f5b9aa1019a3398ec3e0f47940dd459691746bffb2361db1ae7bbf90"
+        }
+      }
+    },
+    {
+      "name": "const-expression-type-mismatch",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d0100000001040160000003020100060601700041000b0a040102000b"
+      },
+      "module_sha256": "73ce836cf05c3848b9bd4fb4a2ed4920c4bba94cec817177c5083e334a7b73ed",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "ec0dbdba58245685a153db13afede1df4bc656dcdc08e995d0c246b79c9235a8"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "3c9275ce2f65ad02708a6cea6423e0807568f31051a7e31a3255f6c8a373e9f4"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "30da88e5b7827b5f9e3f3c546c80688acb8d7e963550c541e91f02ae439089ba"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "52dafee0874bbf75dd24c2803f364a676cfd2e339d8d41387d48f0eda435ef7f"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "147ff40d57a77c86c05f0205ae184eddd0975d2e9ef635cd12f19874c3c43379"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "e80f5e58cdd5699dbd31c3285dfa52c68673a9ac09d9a6b27a2e4eb4b347e56a"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "c6d395f40dc4d7ffa76a373cea9c9f5c22e809cdaebaef3e4d498c3e7364986f"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "dae8af99db645fa6ca2953b3a4ddc937464fcde7ea1dabb7875e12a90a334600"
+        }
+      }
+    },
+    {
+      "name": "memory-load-without-memory",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010401600000030201000a0a01080041002802001a0b"
+      },
+      "module_sha256": "2e1b19f72ab59b5891d46d9081599f919b49343c78945e1d2e3eae7bb9891af9",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "4a7243e79048b6a08131597a970f3433eb1d4610b31afcce1ef8d712d4c53802"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "f14de7b0928bdfdd4b875003e854106196f73d2c3ae70e5f93542bab9d5cd124"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "7336693a490d1053f52fc12cb2e3216276a5fed2a3d5fcf2b7287dcce66a7ca1"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "2bac8776d2508396b7449329339b7a3a98b9b4a00d7d9e52675c8cc770d99df6"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "b8ddd90d2e9b09994f85042528ed080a6b625298109cfdff8c755ece3dad6c43"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "ab0e41e6f3fac58ddc9105c4911ee88026f53400ece90e2b364b13c586f104ed"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "e79cbc61ee66ce986f1847f813e302b12eaeb40297184d575c34d412c44a9c6a"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "75a62704aa60e99df77c5a0f3c902b16cc58c1db12333cc543fa1617e208c1ed"
+        }
+      }
+    },
+    {
+      "name": "local-get-without-locals",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010401600000030201000a0701050020001a0b"
+      },
+      "module_sha256": "dc8ea609a5969c74affc233e39bc3c8cff7e06f8ebcc6d8e8b6cf0486cb8bf06",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "483ce2bd8eefaf9c7f92a7a755902b23b8ebc167887e579cf6bc72f0ff8ae6fa"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "74eabaad8206eb41316d699f922e8f29132b4b8798c23a6fab2e02ad88a8e045"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "01e5765aa2d836ded80ab255091b2ef5e61271bd0aabd551c6365b6466a85073"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "f409f378659becc6a7be953a60f1512b130f73930d127862a73c87073c308075"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "2db70c1e79a628ee6c430dee2f7975917e92b5420cf8c1160ceccfe22158148a"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "65081f06735c5ba4ed2304016138247cb5b647f732f107d410b03509705e4087"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "d59f41a27eb5b3635226c8433c61b3d06ce5d1e6dda0a0e00964615566da97d1"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "f9749c7d1a8e12f8c7f41687e1e5f5337b59021b83b85e695f690307d5fd193a"
+        }
+      }
+    },
+    {
+      "name": "export-function-out-of-bounds",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d0100000001040160000003020100070501016600050a040102000b"
+      },
+      "module_sha256": "b5e84bfeeb0d15b0dd0789d13bd56655fed722ddc5ea19f87fdb8510997f4214",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "d763d860662759c7b4f2088180e88bf927106fa18285c04ce500ad1c811cfe9a"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "bd51a9d24764039ce5a3ab9fb6a34e96f6753ee5edce6985ba27d67759a34816"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "6137a3b4e6b5cae18c6973180674bae6e54b71a08617df2a9597b1cb09cd8045"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "6ea8d40309768affb4e8663392a2bdbdd40bb9efa21a984af2a594cc02748986"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "8fd03cbf6fc967d82162f68dbe06a05a4093791c1f6ad723d220c7ffea442466"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "6590967eeb71c9577d3900276a4fe155857e8e0b507d1c6bc38e1cf97abb02c4"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "91d3e4e8cec20d4c33a0fd69f680462e4b5df6de0d8cbfc9c73435153f3984f0"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "8fe9361c698d09d352b755e78c1e3a137417bc2d82727e842acefa76f3794b57"
+        }
+      }
+    },
+    {
+      "name": "duplicate-export-name",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d010000000104016000000302010007090201660000016600000a040102000b"
+      },
+      "module_sha256": "5ba47a49a7d8b947ccfcd58ed166d5ff19192b25766070e5bba3bda4780ff772",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "956c30cd32203b4966c0654b3a22e798ace69ddc5d9f6eabdcb70af94fdadd96"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 1,
+        "check_sha256": "0c69311c080eb187eccb37723309018ad29616befe70b3b237c3075a81e198d0"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "7f97d26e0c9446697a6bdfa22846b986161f083138fa41776696cb3512706390"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "c1c50e9101675086a9af0459e251211151581a3739ec7aec9256537d50239c90"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "a43b64ba22c4885943aed3cae320f9941ad604777e2e21da7adb72bafd712033"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "23e11e858e28a50498d2736a47a0dfd78d9d80d495daaf042d1a55505d0480e0"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "b1539f6b235579a692f8d77b0d5b7983f077f8b06feac34a08ae90f8f88c44a4"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "67555d74b61b1a576a29ed847aea777afb274c1610c75b45f1d05b20b8d5a1c3"
+        }
+      }
+    },
+    {
+      "name": "table-limit-min-greater-than-max",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d0100000004050170010201"
+      },
+      "module_sha256": "86f9664973cfd2caad750b16e2428003509f12dac06042f45b17fc060f508090",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 0,
+        "fields": 0,
+        "graph_sha256": "da7f79c13433e5a1d2696f04ba54758526091b02a4522ba39191bab1abb97cd4"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 0,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 0,
+        "issues": 1,
+        "check_sha256": "8e8b69b122cbed08856a125c6c3e12d5090f0b995cf122fd66b3f0d06c50cf13"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 0,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "0fc196756ced25d0ae983c59e6a44bac63d7b789b5304ba16cdbca2d2b471564"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "5b90fe2b8e2c2f9426fbf4fb4751e23ade53d96a8e47b65e3dd3ded13d143476"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "538bf32c7f3165053b457b741fabbf8b0acd23a02908ad22ec909d823c8f5483"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "b4604edd8e6d03b5df2c7aa213a98c1e9378e2ad670568d76d24d2087434831e"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "6787de47f31a68bd71a0a2fc4620de5fab1b5dc171c4af9513bcda0cd8e1ac17"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "1c03d08bf0c1e0d8f57136ba68a14f550ecc1fb7e96f16d2484205708f558893"
+        }
+      }
+    },
+    {
+      "name": "memory-limit-min-greater-than-max",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000050401010201"
+      },
+      "module_sha256": "6accec0a183a004c62a17acbfa31a7bfeae548c82f3fdd228db56fa93042cd56",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 0,
+        "fields": 0,
+        "graph_sha256": "85af2b802ad316504e2ad93365085119edf0ed4b268f7e5f85fd0ab68f297e3a"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 0,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 0,
+        "issues": 1,
+        "check_sha256": "59622a329a2d34c41faf53edf40c73e17d37409cafc8b3d4277365a809e96f68"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 0,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "50ec60e6831aeef17724d52e71b8392211330f969fc1a824a7d6813668dd2d4c"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "8e5dab5f0b1066a9b0c8ceca69eccd8efd82fccf24667663205e7a95227f9984"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "ae54686e5d3f6010a33ec47e6daf065601de2c301fd587062c062f85ee8d37ec"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "bdc37056984c02faf281c9550add85dbe03c78c0dd305bdcbdc71bc5b0afa1f2"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "a3b554dc4471fe17d383eb46bca92227d30d8327e697f7aa4a805649b46b0748"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "d138d25b7f64b4d2e3305fc4c85ea646f715cf3e7c0881213b1450e4bd1670da"
+        }
+      }
+    },
+    {
+      "name": "memory-min-65537",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d0100000005050100818004"
+      },
+      "module_sha256": "50cc0eee33cb33f3ca0490f53638a37cf2df120023a14dde6be56ac9621fca0d",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 0,
+        "fields": 0,
+        "graph_sha256": "740fb174da5232c5b90465c30608e010dd5bad4e599fbd97b5b28eebe749de36"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 0,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 0,
+        "issues": 1,
+        "check_sha256": "2d43763d4887b8fd387a68afa0c6a28ce42afaa606ca320f8ff1b360fa644348"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 0,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "5d19d0ebcafc95a6d1067d73698dac4ebd816d39ce98f16e960ac4bf9466caf6"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "642823eae31a019e75800f8031686258ce866250c4ec2a3be0976cac6b54718f"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "398d8775f46049e929c3f98a4111f632f35cf7439fd4db245f94682f369da5bb"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "6c9be0076fd7150bf18cb2a0d22cd2a97891b0af7fd3d79e30e6406351b71174"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "1168179210143937e3709dcfe3c9f8fd0bdc79bf1e3b625d3c211672d01d8167"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "8c361e0abf8251c10085188e1df73468e64ca0dcb8840422108c7fb5a4ff3e46"
+        }
+      }
+    },
+    {
+      "name": "memory-max-65537",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d010000000506010101818004"
+      },
+      "module_sha256": "b62096b3c465d55d40ad36f3e2636a64f8cd5441b796b37bad3745e66f863a7b",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 0,
+        "fields": 0,
+        "graph_sha256": "3586ddef88870cc407aaf91f434d3a052ced7a2cd4f7c03dc868bcd582c63ada"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 0,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 0,
+        "issues": 1,
+        "check_sha256": "f82f4c26235fc26e7de7ed9aad7474f898ded8d999820b52eb9bd9da65e3a7d7"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 0,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "7cb7c7579669c0c52a7b671543a6bac288753b2b3343d084b7d7b018c70d3dc4"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "7ae2d74d1ba76a519d348763bf90c49714135e2d3a949cccf11cde826fccfe10"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "30222563851ee67275f786d4459e279678b158b0034912073ca0baef866d8c61"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "dc3fc53c71e874c2dad44ef19b46ae3c3cd1813bc3cfd8a6de6c301b2979ca38"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "804076acb30329702c9e627db48d826af2daf7574c83670626c3d3e145f43a9f"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "88206d4372de0ff3e29ca84920b19250c10f6ce8be4e9c326dd2e847e2f9a36a"
+        }
+      }
+    },
+    {
+      "name": "import-memory-min-65537",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d0100000002080100000200818004"
+      },
+      "module_sha256": "a0101fe9aecf1742b1259ceab038fdc11e934232b8958b634e3bbd43b0280c29",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 0,
+        "fields": 0,
+        "graph_sha256": "0d0307a2600cdb5522cc9f02431eb96c0ea289b22ad3e50c553a2905618e65d4"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 0,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 0,
+        "issues": 1,
+        "check_sha256": "b90f3ace64ae1c2bb55dd1f8c61a9d39da0e46280e84a8826613cc98a8082443"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 0,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "a2abda4b7e01597b9aca0fc88e86357f17f453b733760560767252485eae22cf"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "f243118db0e9ffd0bcd85640bf22924953ae4e7c3d403e49fe08c3c74bfe0f54"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "1f4c23e28399a2633da2af2fbe89cfcd292f024ae1c29ac35c263edd76ea01c6"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "e079fa0d4696981f48593e6c8f9716af71d0f598ef34b0cc8004ed286a99d5e7"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "43768310b9da5a8b0d20c2c92a863dc35d40d0250a4b61d4bd57224f8f5df015"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "33a60c714aa3d997c9dcb252a9b5bd5d9108f2e8b385a12bbda40eb9aa496374"
+        }
+      }
+    },
+    {
+      "name": "ref-func-global-init-declares",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010401600000030201000606017000d2000b0a07010500d2001a0b"
+      },
+      "module_sha256": "1ba7aaa454107e289f39ac30acc3fee9df821fe80fb7728ec0a427bc1e2dc909",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "a468fb8d86d2b334cf48a2881e9c1460260ac288299d5273a62304b42b0d9931"
+      },
+      "type_check": {
+        "status": "valid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 0,
+        "check_sha256": "f8a1f17598674e214a705182f207786da34e03ca3f7b2f3c1c9dd8c36c51f2f7"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "a49602eb41304585ae2d1fe205a386bbe252654ae225358efb4b292963260f83"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "96ebbbdf7d0cf9908b64cee4df4141740b1c45e2a3f99118a04b2611439e99b0"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "7d789c226274933333fc143ed54fe49663489fa1dbeba1ed1c02222aa298d28a"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "d06702dc436e0c8942defaeae4b91ec50839ac8aa2bebb58e13743adfda6c65d"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "cb641555ec1d877e493875fd24e092472643cc9312ed10b64cd283cec21588e4"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "e5d88d896b42444ffbcd615302267edfb8fa0950d64f17d1200b4dd922d64374"
+        }
+      }
+    },
+    {
+      "name": "ref-func-table-init-declares",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000010401600000030201000409014000700001d2000b0a07010500d2001a0b"
+      },
+      "module_sha256": "9908b3d12d3a886f092206247c109f3b0f7230f402082bb8ee65df113d573b84",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "af59aab8d223411eda03288a2088afc86f43767281f13ab000bc89084453da69"
+      },
+      "type_check": {
+        "status": "valid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 1,
+        "issues": 0,
+        "check_sha256": "947954e90f9726c333e5fe4411831b4656f7393285e4db788e0676b4f37d282d"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 1,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "f88525c60835fe6d594fa2e879106c925b11378e2d6c9dada45e6494befad032"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "aba00a1630ec02555dc9c096d5363e0b1e8e50cfc1b09409aceb61835b2dfde1"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "c9e9f25c9759c16db9dcaf52b1aef855ac09b7521b72141c5a0dfabd241ce326"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "1587fa7acc9d5fdee90bb1ff5853a58616684d1856b834a3c8e9e64543340235"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "f4898e9d2b170cd7a40c7395c3bb85bb98ed52b0fa632827234648ad2414a31d"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "8d3c87336a4bf23760b7f6825ce76cd5d65b205fae1d419a26a2a389d9c822a4"
+        }
+      }
+    },
+    {
+      "name": "ref-func-start-undeclared",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d0100000001040160000003030200000801000a0a0202000b0500d2001a0b"
+      },
+      "module_sha256": "2fb4140510a5fd5fffb76b743929140f6ea01d6298d9240b78d748890b256bec",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 1,
+        "fields": 0,
+        "graph_sha256": "ff7efbfd75f3d825879b10e6a489a5eab49d0b8a3e2a86be00646f80fe8b2b66"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 1,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 2,
+        "issues": 1,
+        "check_sha256": "cb95e5b04a9ad34256ac6b5bb127d356bbaa63e4dd51723badec2e291e9bdfe9"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 2,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "194680897a4687d168be4cab8f38bfc60264074f37a9b557583b1b091d61600c"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "e1f1016d0fd6f988df5223f478ca67d78c8c50e824268adc623a0554265d1240"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "b183750abeb025bbfb27c5b6fac397b27c97e7f96a79e31ae09193cea7c1c0a0"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "8a0282b207bcf3dc87afe4a5d31e1b587f191ed56826ea3ce6a29ae832e9433c"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "9024d599409987bcd95370bd66838cfe7efab89ddba03b7b848d9c18ef091359"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "a9c867f5c06f760f485a01b8fefea169502fee4d9e00faeab5abc00379de711c"
+        }
+      }
+    },
+    {
+      "name": "table-min-above-2p31-valid",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d010000000408017000ffffffff0f"
+      },
+      "module_sha256": "3835941cd7fd72985192992c6a7de7711be08c83723b29c2d5e7c3c5d94dc2ca",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 0,
+        "fields": 0,
+        "graph_sha256": "acd9446920bb4d270a07eb97c7f2bc87578ba2e93639ea3e04664d80dd1e2701"
+      },
+      "type_check": {
+        "status": "valid",
+        "type_count": 0,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 0,
+        "issues": 0,
+        "check_sha256": "fd6fd1ada2b5a5f0d9d07d07dba6cd965886eb91fbe56a0088742ae749f8873a"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 0,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "57e8b26b90ea68e29e805fab0129198a991128b4ac43e472464becfb50762e53"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "27bb85325dc3b2c921b78b33e7d56422c0abaf2f6d43de60050362c7214517bc"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "193fa7fe2f232b3f1710a4cef524fb61428841c3342177b1326056562f55f265"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "ff58b44019ce559c1c146459888c494fcb03c3b4ea3dcc8ff029b71cc4c6fa30"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "001665d075fdb121d134dca903565a36a7baf4cc30e4dd4f8e941ca1adc1d150"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "abbfe017b094c1385e63b68a1d2e4e9f1cbcb048e9c161cc64bbbed0e50d25ae"
+        }
+      }
+    },
+    {
+      "name": "table-max-above-2p31-valid",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000040901700101ffffffff0f"
+      },
+      "module_sha256": "2a581b8cea1f79f32db4b6dce07207052d36408683b20a316a4089b87f8efc51",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 0,
+        "fields": 0,
+        "graph_sha256": "8bd075db7df3fea9055e45e913d574b7f37a1858aa57a8ee75ddd08de7634000"
+      },
+      "type_check": {
+        "status": "valid",
+        "type_count": 0,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 0,
+        "issues": 0,
+        "check_sha256": "828302bea7fb3b8f58d9329aad009b97400b03752a3c083083dd5ef9dd39dc09"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 0,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "fd2be18d4b7ba445deab23a82a4705df39032c55c86546fdcbacf958f1d5a75c"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "d090f00ad1b9ad8a68a94525311ca89bdb1e304111152b27b317456d2b17c1a8"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "7ff49474249e9e910bdba209b2256a6dcff6f8ed550ce65f1fad64e81d027fc1"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "ca622eb44d793833edab239967851968f2fa598e5c38dd7d5e07f5300f22a03b"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "89c45bafb6ebc2b0d02a45433d127ea8f0344bbcb043caf1a349f3ba8526c2e8"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "b4bc2b6ccdbfb0ee4143a6d9c3d8277e3269d98b71629484954af91c52096f9c"
+        }
+      }
+    },
+    {
+      "name": "table-unsigned-min-greater-than-max",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d010000000409017001ffffffff0f01"
+      },
+      "module_sha256": "78edd22a2f1c0723328a86ee711418f1bf4918ed89a44a0d5981aff3cca3ae6a",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 0,
+        "fields": 0,
+        "graph_sha256": "f010e5473df82247ddab13d0205283f21b4895f6f43bde6718bb72fb775f934d"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 0,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 0,
+        "issues": 1,
+        "check_sha256": "6566e2a95ad4df5e706510ca88fb10a0882e3fc3322dc3318246c83508a904e1"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 0,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "35c9fc8e934fc20ec9ef4acc7c3d65590206b9d5aaa11c8dab2430218d41356c"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "22b38936871d3d04ace2b726aab502cc84fe66f25a2d21e3aed75e8e400244e0"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "be78cc6ea1db80428914ca2043a52c3543a0ee6025d49caec0f8096fb1dc17aa"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "692036c9af2de79e09a5e7a947ffc66f37b01305a02c66d648fec094bcad7f11"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "0d368d2d5b2040c8dad7af5c9ce5a00bc2a7712520a2645ceac26f283f8c4acd"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "5e1c1b4c618df2a03409ef818cd802bb393b834534294281ae8553c1c4858c80"
+        }
+      }
+    },
+    {
+      "name": "memory-max-above-ceiling",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d010000000508010101ffffffff0f"
+      },
+      "module_sha256": "b8b07b7e004edf8d183b74b3ba28169444fa63897063f833fde38ac36f2090a4",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 0,
+        "fields": 0,
+        "graph_sha256": "78d40336ad4ec7f6469702d0e5d3c55e533e0845e1bda285960ce592ce008330"
+      },
+      "type_check": {
+        "status": "invalid",
+        "type_count": 0,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 0,
+        "issues": 1,
+        "check_sha256": "2d5761957b4b91477354804a5eb430856bddee695918a5f5827a752800b5f599"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 0,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "891cdbe3ca9c4c9f9df66ef0c9ba1766eae82e0e1342a50fb3059fd62ebaa969"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "519668ab438074d847d7b915026381f8693c4adddddd157ad0bd0aebd3aaaae6"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "7b450ebdf10fd7978e401d0da7e8777ede4641b4e31eed6565b20c5b60ec5954"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "c4c9a6a5781a18c7e655ac83ff9ca5c47e83bd5f4cfde880e64412c019a74c36"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "b192a2584cd23eea172a0f734a5dec92b05974da422f4c5fc89ab77fc6d68e21"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "428574b55914529c11c62375e9e7e7d30864bcaddefd7ba11ae2ba069c64f2fd"
+        }
+      }
+    },
+    {
+      "name": "import-table-min-above-2p31-valid",
+      "source": {
+        "kind": "hex",
+        "bytes": "0061736d01000000020d01016d0174017000ffffffff0f"
+      },
+      "module_sha256": "0191eea2804d8374d06681ffbeaab1d7617299df7a045891ecb9ef93b122dcec",
+      "admission": {
+        "status": "not-gc",
+        "code": null,
+        "feature": null,
+        "offset": null
+      },
+      "graph": {
+        "status": "no-gc-types",
+        "first_gc_offset": null,
+        "types": 0,
+        "fields": 0,
+        "graph_sha256": "cc3a4b840cc026926b4f159eda358747355be143ace125270d8b5c78e0b959ce"
+      },
+      "type_check": {
+        "status": "valid",
+        "type_count": 0,
+        "supertype_edges": 0,
+        "concrete_refs": 0,
+        "runtime_type_uses": 0,
+        "module_type_uses": 0,
+        "issues": 0,
+        "check_sha256": "c05b0b02363ccb4d9cad6c746e4fb35a8b542b7e2e6c640dd478c491db768f3f"
+      },
+      "inventory": {
+        "status": "no-gc-instructions",
+        "body_count": 0,
+        "instructions": 0,
+        "immediates": 0,
+        "inventory_sha256": "eff9377f57bfb65aca32a181e4a287473e476ff8c096f7436ba776a18072627e"
+      },
+      "plan": {
+        "status": "no-gc-instructions",
+        "static_sites": 0,
+        "immediate_sites": 0,
+        "dynamic_sites": 0,
+        "static_precharge_total": 0,
+        "plan_sha256": "a6f95d5f821dcdeb91ee7a9fe49050b87afa2ccba1ce4f064683628f1b93e398"
+      },
+      "checks": {
+        "graph": {
+          "status": "verified",
+          "second_sha256": "7677b3eb47b292b88723108280d8ccc5d9037110cd13f05bdd7235129a31aa9d"
+        },
+        "inventory": {
+          "status": "verified",
+          "second_sha256": "8f37104f70f4af89ce68e772042a5b72e1cd4f8919b37c7f0c9325a28904023e"
+        },
+        "plan": {
+          "status": "verified",
+          "second_sha256": "64a1987cb06ff2a8014c5b1cf8c01b7604f04b91b6c0a72ef30fb5b04d691c45"
+        },
+        "type_check": {
+          "status": "verified",
+          "second_sha256": "8013c8dc9cf348858fc817b48d191c412fb26d5b98b587cc780b52f16a1761ff"
+        }
+      }
+    }
+  ]
+}

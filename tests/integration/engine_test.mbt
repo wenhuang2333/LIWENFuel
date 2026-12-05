@@ -7,7 +7,7 @@ fn engine_path() -> String? {
 ///|
 /// 把字节写入一个临时 .wasm 文件，返回路径。
 fn write_temp(name : String, data : Bytes) -> String raise {
-  let path = "/tmp/liwenfuel_test_" + name
+  let path = fixture_tmp("liwenfuel_test_" + name)
   @fs.write_bytes_to_file(path, data)
   path
 }

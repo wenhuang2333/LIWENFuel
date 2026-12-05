@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/gc-type-check.schema.json",
+  "title": "gc-type-check-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_version",
+    "status",
+    "module_sha256",
+    "type_count",
+    "supertype_edges",
+    "concrete_refs",
+    "runtime_type_uses",
+    "module_type_uses",
+    "checks",
+    "not_checked",
+    "admission_unchanged",
+    "receipt_ready",
+    "issues",
+    "check_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "gc-type-check-v1"
+    },
+    "profile_version": {
+      "const": "gc-restricted-0"
+    },
+    "status": {
+      "enum": [
+        "valid",
+        "invalid"
+      ]
+    },
+    "module_sha256": {
+      "$ref": "#/$defs/hex"
+    },
+    "type_count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 65536
+    },
+    "supertype_edges": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "concrete_refs": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "runtime_type_uses": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "module_type_uses": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 20,
+      "maxItems": 20,
+      "items": {
+        "enum": [
+          "type-index-bounds",
+          "type-reference-order",
+          "supertype-count",
+          "supertype-kind",
+          "supertype-final",
+          "field-subtyping",
+          "function-signature-subtyping",
+          "gc-instruction-type-use",
+          "gc-defaultable-storage-use",
+          "field-access-compatibility",
+          "array-copy-element-compatibility",
+          "gc-segment-use",
+          "core-instruction-type-use",
+          "call-indirect-table-use",
+          "ref-func-use",
+          "table-defaultability",
+          "element-segment-table-use",
+          "module-shape-type-use",
+          "limits-min-max-order",
+          "memory-page-limit"
+        ]
+      }
+    },
+    "not_checked": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "items": {
+        "enum": [
+          "stack-type-validity"
+        ]
+      }
+    },
+    "admission_unchanged": {
+      "const": true
+    },
+    "receipt_ready": {
+      "const": false
+    },
+    "issues": {
+      "type": "array",
+      "maxItems": 65536,
+      "items": {
+        "$ref": "#/$defs/issue"
+      }
+    },
+    "check_sha256": {
+      "$ref": "#/$defs/hex"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "valid"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "issues": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "invalid"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "issues": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "issue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "type_index",
+        "offset",
+        "detail"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "type-index-out-of-bounds",
+            "forward-type-reference",
+            "multiple-supertypes",
+            "supertype-index-out-of-bounds",
+            "supertype-kind-mismatch",
+            "final-supertype",
+            "field-subtyping-mismatch",
+            "function-signature-mismatch",
+            "runtime-type-index-out-of-bounds",
+            "runtime-type-kind-mismatch",
+            "field-index-out-of-bounds",
+            "non-defaultable-field",
+            "field-kind-mismatch",
+            "immutable-field",
+            "data-index-out-of-bounds",
+            "global-index-out-of-bounds",
+            "mutable-global-reference",
+            "element-index-out-of-bounds",
+            "segment-storage-mismatch",
+            "element-type-mismatch",
+            "cast-type-mismatch",
+            "table-index-out-of-bounds",
+            "table-type-mismatch",
+            "non-defaultable-table",
+            "function-index-out-of-bounds",
+            "function-reference-undeclared",
+            "constant-expression-type-mismatch",
+            "immutable-global",
+            "memory-index-out-of-bounds",
+            "local-index-out-of-bounds",
+            "duplicate-export-name",
+            "memory-limit-min-greater-than-max",
+            "table-limit-min-greater-than-max",
+            "memory-limit-too-large"
+          ]
+        },
+        "type_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

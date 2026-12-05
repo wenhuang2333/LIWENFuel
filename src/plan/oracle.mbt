@@ -252,8 +252,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
         if is_dynamic(code) {
           return FlowResult::Fail(BoundFail::DataDependent)
         }
-        if code == 0x11 || code == 0x13 || code == 0x14 || code == 0x15 ||
-          code == 0xD5 || code == 0xD6 {
+        if code == 0x11 || code == 0x13 || code == 0x14 || code == 0x15 {
           return FlowResult::Fail(BoundFail::IndirectCall)
         }
         let c = oracle_instr_cost(ctx, instr)
@@ -308,8 +307,8 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
             brs.push({ depth: br_depth(instr), cost: t })
             live = false
           }
-          0x0D => {
-            // br_if：分支离开 + 落空继续
+          0x0D | 0xD5 | 0xD6 => {
+            // br_if / br_on_null / br_on_non_null：分支离开 + 落空继续
             let t = match add_cost(acc, c) {
               Some(x) => x
               None => return FlowResult::Fail(BoundFail::Overflow)
@@ -646,14 +645,16 @@ fn walk_paths(
       Tree::End(_) => ()
       Tree::Plain(instr) => {
         let code = instr.opcode
-        if is_dynamic(code) || (code >= 0x10 && code <= 0x15) || code == 0xD5 || code == 0xD6 {
+        if is_dynamic(code) || (code >= 0x10 && code <= 0x15) {
           raise EnumerateUnsupported
         }
         let c = (@cost.CostModel::segment_cost(cm, code)).to_int64()
         if code == 0x0C || code == 0x0E {
           // br / br_table 与深层转移不在子集内
           raise EnumerateUnsupported
-        } else if code == 0x0D {
+        } else if code == 0x0D || code == 0xD5 || code == 0xD6 {
+          // br_if / br_on_null / br_on_non_null：落空路径继续；提前离开的
+          // 分支路径是它的前缀，不影响最大值。
           let next : Array[Int64] = []
           for p in cur {
             let np = match add_cost(p, c) {

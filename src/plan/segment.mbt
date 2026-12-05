@@ -30,7 +30,7 @@ pub struct Segment {
   length : Int
   /// 分段成本（静态成本之和）
   cost : Int
-  /// 分段起点在原函数体中的字节偏移
+  /// 分段起点在原模块中的零起点字节偏移
   offset : Int
   /// 该分段是否含循环头（用于 lazy 策略的检查点判定）
   is_loop_head : Bool
@@ -338,7 +338,8 @@ fn instr_cost(ctx : PlanCtx, instr : @wasm.Instr) -> Int {
 /// 指令是否终结当前分段。
 fn is_terminator(instr : @wasm.Instr) -> Bool {
   match instr.opcode {
-    0x0C | 0x0D | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 | 0x04 | 0x05 | 0x0B => true
+    0x0C | 0x0D | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 | 0x04 | 0x05 | 0x0B |
+    0xD5 | 0xD6 => true
     _ => false
   }
 }

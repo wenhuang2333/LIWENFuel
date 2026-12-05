@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/identity-manifest.schema.json",
+  "title": "identity-manifest-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "tool",
+    "spec",
+    "identities",
+    "formats",
+    "verification_levels",
+    "evidence_capabilities",
+    "adapters",
+    "observation_phases",
+    "incomparability",
+    "manifest_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "identity-manifest-v1" },
+    "tool": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "spec": { "const": "LFS-1" },
+    "identities": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": { "$ref": "#/$defs/identity" }
+    },
+    "formats": {
+      "type": "array",
+      "minItems": 17,
+      "maxItems": 17,
+      "items": { "$ref": "#/$defs/format" }
+    },
+    "verification_levels": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": { "$ref": "#/$defs/level" }
+    },
+    "evidence_capabilities": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "$ref": "#/$defs/evidence" }
+    },
+    "adapters": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "$ref": "#/$defs/adapter" }
+    },
+    "observation_phases": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "enum": ["pre-execution", "post-execution", "trap-classification"] }
+    },
+    "incomparability": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "enum": [
+          "passed",
+          "failed",
+          "declared-unsupported",
+          "not-executed",
+          "not-applicable",
+          "not-comparable"
+        ]
+      }
+    },
+    "manifest_sha256": { "$ref": "#/$defs/hex" }
+  },
+  "allOf": [
+    {
+      "properties": {
+        "identities": {
+          "prefixItems": [
+            { "$ref": "#/$defs/identity_cost_model" },
+            { "$ref": "#/$defs/identity_dynamic_cost" },
+            { "$ref": "#/$defs/identity_policy" },
+            { "$ref": "#/$defs/identity_core_abi" },
+            { "$ref": "#/$defs/identity_feature_profile" },
+            { "$ref": "#/$defs/identity_ruleset" },
+            { "$ref": "#/$defs/identity_metering_layout" },
+            { "$ref": "#/$defs/identity_gc_profile" },
+            { "$ref": "#/$defs/identity_gc_cost_model" }
+          ]
+        }
+      }
+    },
+    {
+      "properties": {
+        "adapters": {
+          "prefixItems": [
+            { "$ref": "#/$defs/adapter_v8" },
+            { "$ref": "#/$defs/adapter_wasm5" }
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "status", "sha256"],
+      "properties": {
+        "kind": {
+          "enum": [
+            "cost_model",
+            "dynamic_cost",
+            "enforcement_policy",
+            "core_abi",
+            "feature_profile",
+            "ruleset",
+            "metering_layout",
+            "gc_profile",
+            "gc_cost_model"
+          ]
+        },
+        "id": { "type": "string", "minLength": 1 },
+        "status": {
+          "enum": ["frozen", "defined", "defined-unsupported", "evaluating"]
+        },
+        "sha256": { "$ref": "#/$defs/hex" }
+      }
+    },
+    "identity_cost_model": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "cost_model" },
+            "id": { "const": "cost-v1" },
+            "status": { "const": "frozen" }
+          }
+        }
+      ]
+    },
+    "identity_dynamic_cost": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "dynamic_cost" },
+            "id": { "const": "cost-v1" },
+            "status": { "const": "frozen" }
+          }
+        }
+      ]
+    },
+    "identity_policy": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "enforcement_policy" },
+            "id": { "const": "LFS-1" },
+            "status": { "const": "defined" }
+          }
+        }
+      ]
+    },
+    "identity_core_abi": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "core_abi" },
+            "status": { "const": "defined" }
+          }
+        }
+      ]
+    },
+    "identity_feature_profile": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "feature_profile" },
+            "id": { "const": "core-mvp.1" },
+            "status": { "const": "defined" }
+          }
+        }
+      ]
+    },
+    "identity_ruleset": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "ruleset" },
+            "id": { "const": "ruleset-v1" },
+            "status": { "const": "defined" }
+          }
+        }
+      ]
+    },
+    "identity_metering_layout": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "metering_layout" },
+            "id": { "const": "metering-layout-v1" },
+            "status": { "const": "defined" }
+          }
+        }
+      ]
+    },
+    "identity_gc_profile": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "gc_profile" },
+            "id": { "const": "gc-restricted-0" },
+            "status": { "const": "defined-unsupported" }
+          }
+        }
+      ]
+    },
+    "identity_gc_cost_model": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "gc_cost_model" },
+            "id": { "const": "gc-cost-v0" },
+            "status": { "const": "evaluating" }
+          }
+        }
+      ]
+    },
+    "format": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "purpose"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*(?![\\s\\S])" },
+        "purpose": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "level": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "scope"],
+      "properties": {
+        "id": { "enum": ["V1", "V2", "V3", "V4"] },
+        "scope": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "format"],
+      "properties": {
+        "id": { "enum": ["coverage", "bound"] },
+        "format": {
+          "enum": [
+            "liwenfuel-proof-v1/coverage-v1",
+            "liwenfuel-proof-v1/bound-v1"
+          ]
+        }
+      }
+    },
+    "adapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "same_instance_execution",
+        "pre_execution_budget",
+        "post_execution_ledger",
+        "trap_classification",
+        "memory_limit",
+        "wall_clock_limit"
+      ],
+      "properties": {
+        "id": { "enum": ["v8-same-instance", "wasm5-process-per-call"] },
+        "same_instance_execution": { "type": "boolean" },
+        "pre_execution_budget": { "type": "boolean" },
+        "post_execution_ledger": { "type": "boolean" },
+        "trap_classification": { "type": "boolean" },
+        "memory_limit": { "type": "boolean" },
+        "wall_clock_limit": { "type": "boolean" }
+      }
+    },
+    "adapter_v8": {
+      "allOf": [
+        { "$ref": "#/$defs/adapter" },
+        {
+          "properties": {
+            "id": { "const": "v8-same-instance" },
+            "same_instance_execution": { "const": true },
+            "pre_execution_budget": { "const": true },
+            "post_execution_ledger": { "const": true },
+            "trap_classification": { "const": true },
+            "memory_limit": { "const": false },
+            "wall_clock_limit": { "const": false }
+          }
+        }
+      ]
+    },
+    "adapter_wasm5": {
+      "allOf": [
+        { "$ref": "#/$defs/adapter" },
+        {
+          "properties": {
+            "id": { "const": "wasm5-process-per-call" },
+            "same_instance_execution": { "const": false },
+            "pre_execution_budget": { "const": false },
+            "post_execution_ledger": { "const": false },
+            "trap_classification": { "const": false },
+            "memory_limit": { "const": false },
+            "wall_clock_limit": { "const": false }
+          }
+        }
+      ]
+    }
+  }
+}

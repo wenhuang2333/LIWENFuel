@@ -20,7 +20,7 @@ async fn cmd_run(argv : Array[String]) -> Int32 {
     Some(p) => p
     None => {
       eprintln(
-        "usage: liwenfuel run <m.wasm> --invoke NAME [--engine v8|wasm5] [--fuel N] [--arg V]... [--under-bound FILE --original FILE]",
+        "usage: liwenfuel run <m.wasm> --invoke NAME [--engine v8|wasm5] [--fuel N] [--arg V]... [--under-bound FILE --original FILE [--admission-only --json]]",
       )
       return 1
     }
@@ -33,6 +33,10 @@ async fn cmd_run(argv : Array[String]) -> Int32 {
     }
   }
   let engine = opts.engine.unwrap_or("wasm5")
+  if opts.admission_only && (opts.under_bound is None || !opts.json) {
+    eprintln("--admission-only requires --under-bound and --json")
+    return 1
+  }
   // 先确认输入可读可解码，避免把“文件不存在”伪装成引擎错误。
   //
   // 读到的这一份字节就是后面**验证与执行共用的同一份**：V8 路径把它写进
@@ -111,7 +115,19 @@ async fn cmd_run(argv : Array[String]) -> Int32 {
         }
         return 2
       }
-      let (code, chk) = precheck_under_bound(m, invoke, opts)
+      let original_module = @wasm.decode_module(original) catch {
+        e => {
+          eprintln(e.describe())
+          return 2
+        }
+      }
+      let (code, chk) = precheck_under_bound(m, original_module, invoke, opts)
+      if opts.admission_only {
+        if chk is Some(check) {
+          print_bound_admission(check, invoke, original, input, code == 0)
+        }
+        return code
+      }
       if code != 0 {
         return code
       }
@@ -127,6 +143,29 @@ async fn cmd_run(argv : Array[String]) -> Int32 {
       1
     }
   }
+}
+
+///|
+fn print_bound_admission(
+  check : UnderCheck,
+  invoke : String,
+  original : Bytes,
+  metered : Bytes,
+  admitted : Bool,
+) -> Unit {
+  let decision = if admitted { "pass" } else { "fail" }
+  let original_sha = @cert.sha256_hex(original)
+  let metered_sha = @cert.sha256_hex(metered)
+  let args = check.args.map(value => value.to_string()).join(", ")
+  println(
+    "{ \"schema_version\": \"bound-admission-v1\", \"decision\": \"\{decision}\", " +
+    "\"export\": \{json_q(invoke)}, \"arguments\": [\{args}], " +
+    "\"module_sha256\": \"\{original_sha}\", \"metered_sha256\": \"\{metered_sha}\", " +
+    "\"rule_sha256\": \"\{@cost.COST_V1_RULE_SHA256}\", \"analysis_rule\": \"\{SYMBOLIC_ANALYSIS_RULE}\", " +
+    "\"expression_hash\": \"\{check.expression_hash}\", \"constraint_hash\": \"\{check.constraint_hash}\", " +
+    "\"bound\": \{check.bound}, \"recomputed_bound\": \{check.derived}, \"budget\": \{check.budget}, " +
+    "\"verification_level\": \"original-bound\", \"guest_executed\": false }",
+  )
 }
 
 ///|
@@ -395,21 +434,20 @@ async fn run_v8_exec(
       return (4, "")
     }
   }
-  // 用 `env` 包一层，避免在 MoonBit 里直接操作子进程环境。
-  let argv : Array[String] = []
-  if budget >= 0L {
-    argv.push("LF_SET_BUDGET=1")
-    argv.push("LF_BUDGET=" + budget.to_string())
+  let env : Map[String, String] = {
+    "LF_SET_BUDGET": "0",
+    "LF_BUDGET": "",
+    "LF_EXPECT_SHA256": digest,
   }
-  argv.push("LF_EXPECT_SHA256=" + digest)
-  argv.push("node")
-  argv.push(script)
-  argv.push(staged)
-  argv.push(invoke)
+  if budget >= 0L {
+    env["LF_SET_BUDGET"] = "1"
+    env["LF_BUDGET"] = budget.to_string()
+  }
+  let argv : Array[String] = [script, staged, invoke]
   for a in args {
     argv.push(a)
   }
-  let res = @process.collect_stdout("env", argv) catch {
+  let res = @process.collect_stdout("node", argv, extra_env=env) catch {
     _ => {
       remove_staged(staged, stage_dir)
       return (127, "")

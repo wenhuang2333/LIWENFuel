@@ -18,8 +18,10 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 ACTION = ROOT / ".github/actions/liwenfuel-audit/audit.sh"
 ACTION_YML = ROOT / ".github/actions/liwenfuel-audit/action.yml"
-CLI = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"
+CLI = next((Path(path).resolve() for path in sys.argv[1:] if not path.startswith("--")),
+           ROOT / "_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe")
 MODULE = ROOT / "examples/add.wasm"
+FILL_MODULE = ROOT / "examples/lia/vectors/fill.wasm"
 OTHER_MODULE = ROOT / "examples/moonbit_add/_build/wasm/debug/build/lib/lib.wasm"
 AUDIT_VALIDATOR = (
     Draft202012Validator(json.loads((ROOT / "docs/schema/audit-summary.schema.json").read_text(encoding="utf-8")))
@@ -55,6 +57,91 @@ def action_codes():
         action.split('if python3 - "$AUDIT_OUT" "$RUN_ID_FILE" <<\'PY\'\n', 1)[1].split("\n        PY", 1)[0]
     )
     return run_code, python_code
+
+
+def test_budget_decision():
+    body = ACTION.read_text(encoding="utf-8").split("<<'PY'\n", 1)[1].rsplit("\nPY", 1)[0]
+    prefix = body.split("\npublish()\nif values[\"run_id_file\"]:", 1)[0]
+    compile(body, str(ACTION), "exec")
+    compile(action_codes()[1], str(ACTION_YML), "exec")
+    with tempfile.TemporaryDirectory(prefix="lf audit decision ") as temporary:
+        root = Path(temporary)
+        previous = sys.argv
+        try:
+            sys.argv = ["audit.sh", "--out", str(root / "runs")]
+            namespace = {}
+            exec(compile(prefix, str(ACTION), "exec"), namespace)
+        finally:
+            sys.argv = previous
+        namespace["read_regular"] = Path.read_bytes
+        state = namespace["state"]
+        values = namespace["values"]
+        values["export"] = state["export"] = "run"
+        identity = {
+            "rule_id": "a" * 16, "rule_sha256": "a" * 64, "module_sha256": "b" * 64,
+            "comparison_basis": "lfs-1/strict/inline/constant-bound",
+        }
+        state.update(identity, bound=3, budget=3, growth_permille=2000)
+        decide = namespace["apply_budget_decision"]
+        baseline = root / "baseline.json"
+        baseline_document = dict(state, run_id="run-baseline", stage="complete", decision="pass",
+                                 verification_ok=True, bound=2, growth_permille=1800, problems=[])
+        baseline.write_text(json.dumps(baseline_document), encoding="utf-8")
+        values.update({"baseline": str(baseline), "require-baseline": "true"})
+
+        decide(2000)
+        assert state["problems"] == []
+        assert state["baseline"]["status"] == "comparable"
+        assert (state["baseline"]["bound_delta"], state["baseline"]["growth_delta"]) == (1, 200)
+        state["budget"] = 2
+        decide(1999)
+        assert len(state["problems"]) == 2
+
+        state.update(budget=3, problems=[])
+        baseline_document.update(rule_id="c" * 16, rule_sha256="c" * 64)
+        baseline.write_text(json.dumps(baseline_document), encoding="utf-8")
+        decide(None)
+        assert state["baseline"]["status"] == "incomparable"
+        assert state["baseline"]["bound_delta"] is None and len(state["problems"]) == 1
+
+        state["problems"] = []
+        assert not namespace["validate_bound"]({"bound_type": "conditional", "export": "run",
+                                                "expression": "n0", "constraints": "n0 in [0, 3]"})
+        assert "requires verified invocation arguments" in state["problems"][0]
+        state["problems"] = []
+        parse_invocation = namespace["parse_invocation"]
+        assert parse_invocation("[]") == [] and parse_invocation("[0,4294967295]") == [0, 4294967295]
+        assert all(parse_invocation(text) is None for text in ("[true]", "[1.0]", "[-1]", "[4294967296]", "{}"))
+        test_cli_admission(root, namespace)
+    print("audit: absolute budget, growth, baseline and verified invocation evidence passed")
+
+
+def test_cli_admission(work, namespace):
+    claim_file = work / "claim.json"
+    metered = work / "metered.wasm"
+
+    def run_cli(*args, expected=0):
+        result = subprocess.run([str(CLI), *map(str, args)], capture_output=True, encoding="utf-8", timeout=30)
+        assert result.returncode == expected, (result.returncode, result.stdout, result.stderr)
+        return json.loads(result.stdout)
+
+    claim = run_cli("bound", FILL_MODULE, "--export", "run", "--symbolic",
+                    "--param", "0:0:1024", "--report", claim_file, "--json")
+    instrument = run_cli("instrument", FILL_MODULE, "-o", metered, "--json")
+    state = namespace["state"]
+    state.update(module_sha256=hashlib.sha256(FILL_MODULE.read_bytes()).hexdigest(),
+                 metered_sha256=hashlib.sha256(metered.read_bytes()).hexdigest(),
+                 rule_sha256=instrument["rule_sha256"])
+    assert namespace["validate_bound"](claim, [1024]), state["problems"]
+    common = ("run", metered, "--original", FILL_MODULE, "--under-bound", claim_file,
+              "--engine", "v8", "--invoke", "run", "--arg", "1024", "--admission-only", "--json")
+    for budget, status in ((142, 0), (141, 20)):
+        state["budget"] = budget
+        admission = run_cli(*common, "--fuel", budget, expected=status)
+        assert namespace["validate_admission"](admission, claim, [1024], status), state["problems"]
+        assert admission["bound"] == admission["recomputed_bound"] == 142
+        assert not namespace["validate_admission"](admission, claim, [1023], status)
+        state["problems"].clear()
 
 
 def test_snapshot_replacement():
@@ -192,7 +279,8 @@ def output_values(path):
     return dict(line.split("=", 1) for line in path.read_text(encoding="utf-8").splitlines())
 
 
-def run_action(out, runner_temp, budget="3", ready="true", expected=0, home=None):
+def run_action(out, runner_temp, budget="3", ready="true", expected=0, home=None,
+               module=MODULE, symbolic_params="", invocation=""):
     run_code, _ = action_codes()
     runner_temp.mkdir(parents=True, exist_ok=True)
     if ready == "true":
@@ -213,10 +301,12 @@ def run_action(out, runner_temp, budget="3", ready="true", expected=0, home=None
         GITHUB_RUN_ID="123",
         GITHUB_RUN_ATTEMPT="1",
         ACTION_READY=ready,
-        AUDIT_MODULE=str(MODULE),
+        AUDIT_MODULE=str(module),
         AUDIT_EXPORT="run",
         AUDIT_BUDGET=budget,
         AUDIT_OUT=str(out),
+        AUDIT_SYMBOLIC_PARAMS=symbolic_params,
+        AUDIT_INVOKE_ARGS=invocation,
     )
     if home is not None:
         environment["HOME"] = str(home)
@@ -504,6 +594,9 @@ def test_cli_security(work):
 def main():
     if not CLI.is_file():
         raise SystemExit(f"missing CLI: {CLI}")
+    test_budget_decision()
+    if "--decision-only" in sys.argv:
+        return
     version = subprocess.run([str(CLI), "--version"], capture_output=True, text=True, check=True).stdout.strip()
     package_version = next(
         line.split("=", 1)[1].strip().strip('"')
@@ -522,6 +615,22 @@ def main():
         summary, run_dir = invoke([*common, "--budget", "3"], 0, "complete", out)
         assert summary["bound"] == 3
         assert summary["verification_ok"] is True
+        conditional = ["--module", str(FILL_MODULE), "--export", "run", "--cli", str(CLI),
+                       "--symbolic-params", "0:0:1024", "--invoke-args-json", "[1024]"]
+        admitted, admitted_dir = invoke([*conditional, "--budget", "142"], 0, "complete", work / "admit")
+        assert admitted["bound"] == 142 and admitted["conditional_admission"]["guest_executed"] is False
+        assert admitted["report_sha256"]["admit"] == hashlib.sha256((admitted_dir / "admit.json").read_bytes()).hexdigest()
+        refused, _ = invoke([*conditional, "--budget", "141"], 1, "decision", work / "admit over budget")
+        assert refused["conditional_admission"]["decision"] == "fail"
+        action_dir, action_output, action_admission = run_action(
+            work / "action admit", work / "runner admit", budget="142", module=FILL_MODULE,
+            symbolic_params="0:0:1024", invocation="[1024]",
+        )
+        assert action_output["decision"] == "pass"
+        assert action_admission["invocation_arguments"] == [1024]
+        assert action_admission["report_sha256"]["admit"] == hashlib.sha256(
+            (action_dir / "reports" / "admit.json").read_bytes()
+        ).hexdigest()
         assert (run_dir / "module.original.wasm").is_file()
         assert (run_dir / "module.metered.wasm").is_file()
         first_run = summary["run_id"]

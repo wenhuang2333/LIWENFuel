@@ -1,0 +1,91 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/gate"
+
+import {
+  "zhanshishan/liwenfuel/src/proof",
+}
+
+// Values
+pub const GATE_MAX_FIELD_BYTES : Int32 = 8192
+
+pub const GATE_MAX_FORMATS : Int32 = 16
+
+pub const GATE_MAX_POLICY_BYTES : Int32 = 65536
+
+pub const GATE_POLICY_SCHEMA_VERSION : String = "proof-gate-policy-v1"
+
+pub const GATE_REPORT_SCHEMA_VERSION : String = "proof-gate-report-v1"
+
+pub fn evaluate(String, String, Bytes, Bytes?) -> GateReport raise GateError
+
+pub fn parse_gate_policy(String) -> GatePolicy raise GateError
+
+// Errors
+pub(all) suberror GateError {
+  GateMalformed(String)
+  GateUnsupported(String)
+  GateResourceLimit(String)
+}
+
+// Types and methods
+pub(all) struct GateArtifact {
+  cost_model_id : String
+  rule_id : String
+  rule_sha256 : String
+  ruleset_sha256 : String
+  support_profile : String
+  support_profile_sha256 : String
+  abi_version : String
+  abi_sha256 : String
+  enforcement : String?
+  metering_policy : String?
+  emit : String?
+}
+
+pub(all) struct GateCheck {
+  id : String
+  status : String
+  detail : String
+}
+
+pub(all) struct GateMismatch {
+  field : String
+  expected : String
+  actual : String
+}
+
+pub(all) struct GatePolicy {
+  proposition : String
+  accepted_formats : Array[String]
+  cost_model_id : String
+  rule_id : String
+  rule_sha256 : String
+  ruleset_sha256 : String
+  support_profile : String
+  support_profile_sha256 : String
+  abi_version : String
+  abi_sha256 : String
+  enforcement : String?
+  metering_policy : String?
+  emit : String?
+  policy_sha256 : String
+}
+
+pub(all) struct GateReport {
+  proposition : String
+  decision : String
+  proof_sha256 : String?
+  format : String?
+  check_result : String
+  policy_sha256 : String
+  artifact : GateArtifact?
+  checks : Array[GateCheck]
+  proof_checks : Array[String]
+  assumptions : @proof.ProofAssumptions
+  mismatches : Array[GateMismatch]
+}
+pub fn GateReport::to_json(Self) -> String
+
+// Type aliases
+
+// Traits

@@ -1,5 +1,5 @@
 name: LIWENFuel audit
-description: Bound, instrument and independently verify a Wasm module, failing when the bound exceeds an explicit fuel budget.
+description: Bound, instrument and independently verify a Wasm module, failing when the bound exceeds an explicit fuel budget; optionally enforce a proof-gate policy.
 branding:
   icon: shield
   color: blue
@@ -13,6 +13,25 @@ inputs:
   budget:
     description: Maximum allowed fuel bound for that export.
     required: true
+  max-growth-permille:
+    description: Maximum metered-to-original size ratio in permille.
+    required: false
+  baseline:
+    description: Trusted audit summary from an accepted commit.
+    required: false
+  require-baseline:
+    description: Require a comparable baseline for admission.
+    required: false
+    default: "false"
+  symbolic-params:
+    description: Comma-separated parameter ranges for a diagnostic symbolic bound.
+    required: false
+  invoke-args-json:
+    description: JSON array of unsigned i32 arguments for a single conditional admission check.
+    required: false
+  cli-path:
+    description: Trusted prebuilt CLI path for a local candidate build.
+    required: false
   cli-version:
     description: LIWENFuel version installed from mooncakes.io.
     required: false
@@ -21,6 +40,36 @@ inputs:
     description: Directory for JSON reports and the instrumented module.
     required: false
     default: liwenfuel-audit
+  proof:
+    description: Path to a Coverage or Bound proof JSON to admit after the audit. Requires proof-policy.
+    required: false
+  proof-policy:
+    description: Path to a proof-gate-policy-v1 JSON. Must be supplied with proof.
+    required: false
+  identity-vector:
+    description: Path to a published identity-manifest-v1 JSON whose identities, formats and adapters must remain compatible.
+    required: false
+  version-baseline:
+    description: Path to a version-replay-record-v1 baseline recorded from an accepted CLI. Requires version-vector-pack.
+    required: false
+  version-vector-pack:
+    description: Path to a version-vector-pack-v1 whose module paths are relative to the workspace root. Must be supplied with version-baseline.
+    required: false
+  cost-baseline:
+    description: Path to a cost-baseline-v1 recording an accepted cost table. The gate replays spec and cost-table on the candidate CLI.
+    required: false
+  required-rule:
+    description: Rule identity the admitted proof must declare, as 16-hex rule_id or rule_id:rule_sha256. Requires proof-policy.
+    required: false
+  required-profile:
+    description: Feature Profile the admitted proof must declare, such as core-mvp.1. Requires proof-policy.
+    required: false
+  required-proof-format:
+    description: Proof format the admitted proof must use, such as coverage-v1 or bound-v1. Requires proof-policy.
+    required: false
+  required-verification-level:
+    description: Verification level the admitted proof must reach, as original-bound, conditional-bound or unconditional-bound. Requires proof-policy.
+    required: false
 outputs:
   bound:
     description: Static bound reported for the export.
@@ -37,6 +86,18 @@ outputs:
   run-id:
     description: Unique identifier for this audit run.
     value: ${{ steps.audit.outputs.run-id }}
+  proof-decision:
+    description: admitted, rejected, or empty when no proof was requested.
+    value: ${{ steps.proof.outputs.decision }}
+  identity-decision:
+    description: compatible, rejected, or empty when no identity vector was requested.
+    value: ${{ steps.identity.outputs.decision }}
+  version-decision:
+    description: agree, rejected, or empty when no version replay was requested.
+    value: ${{ steps.version.outputs.decision }}
+  cost-decision:
+    description: match, rejected, or empty when no cost baseline was requested.
+    value: ${{ steps.cost.outputs.decision }}
 runs:
   using: composite
   steps:
@@ -45,8 +106,19 @@ runs:
       shell: bash
       env:
         CLI_VERSION: ${{ inputs.cli-version }}
+        CLI_PATH: ${{ inputs.cli-path }}
         MOON_HOME: ${{ runner.temp }}/liwenfuel-moonbit
       run: |
+        if [ -n "$CLI_PATH" ]; then
+          [ -x "$CLI_PATH" ] || { echo "prebuilt CLI is unavailable" >&2; exit 1; }
+          CLI_PATH=$(realpath -- "$CLI_PATH")
+          [ "$("$CLI_PATH" --version)" = "liwenfuel $CLI_VERSION (LFS-1)" ] || {
+            echo "unexpected prebuilt CLI version" >&2
+            exit 1
+          }
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
         sh "$GITHUB_ACTION_PATH/../../../script/install_moonbit.sh"
         export PATH="$MOON_HOME/bin:$PATH"
         echo "$MOON_HOME/bin" >> "$GITHUB_PATH"
@@ -70,10 +142,17 @@ runs:
         AUDIT_EXPORT: ${{ inputs.export }}
         AUDIT_BUDGET: ${{ inputs.budget }}
         AUDIT_OUT: ${{ inputs.out }}
+        AUDIT_MAX_GROWTH: ${{ inputs.max-growth-permille }}
+        AUDIT_BASELINE: ${{ inputs.baseline }}
+        AUDIT_REQUIRE_BASELINE: ${{ inputs.require-baseline }}
+        AUDIT_SYMBOLIC_PARAMS: ${{ inputs.symbolic-params }}
+        AUDIT_INVOKE_ARGS: ${{ inputs.invoke-args-json }}
+        AUDIT_CLI_PATH: ${{ inputs.cli-path }}
       run: |
         AUDIT_CLI=""
         if [ "$ACTION_READY" = "true" ]; then
-          AUDIT_CLI="$RUNNER_TEMP/liwenfuel-bin/liwenfuel"
+          AUDIT_CLI="${AUDIT_CLI_PATH:-$RUNNER_TEMP/liwenfuel-bin/liwenfuel}"
+          AUDIT_CLI=$(realpath -- "$AUDIT_CLI")
         fi
         RUN_ID_FILE=$(mktemp "$RUNNER_TEMP/liwenfuel-audit-run.XXXXXX")
         export LIWENFUEL_AUDIT_RUN_ID_FILE="$RUN_ID_FILE"
@@ -82,6 +161,11 @@ runs:
           --module "$AUDIT_MODULE" \
           --export "$AUDIT_EXPORT" \
           --budget "$AUDIT_BUDGET" \
+          --max-growth-permille "$AUDIT_MAX_GROWTH" \
+          --baseline "$AUDIT_BASELINE" \
+          --require-baseline "${AUDIT_REQUIRE_BASELINE:-false}" \
+          --symbolic-params "$AUDIT_SYMBOLIC_PARAMS" \
+          --invoke-args-json "$AUDIT_INVOKE_ARGS" \
           --cli "$AUDIT_CLI" \
           --out "$AUDIT_OUT"
         AUDIT_RC=$?
@@ -101,7 +185,7 @@ runs:
 
         sha256 = re.compile(r"[0-9a-f]{64}")
         run_id_pattern = re.compile(r"(?:run-[a-z0-9_]+|unavailable-[0-9]+-[0-9]+)")
-        stages = {"arguments", "preflight", "bound", "instrument", "verify", "decision", "complete"}
+        stages = {"arguments", "preflight", "bound", "instrument", "verify", "admit", "decision", "complete"}
         command_names = {"bound", "instrument", "verify"}
         artifact_names = {"bound", "instrument", "metered_module", "verify"}
         artifact_files = {
@@ -109,6 +193,7 @@ runs:
             "instrument": "instrument.json",
             "metered_module": "module.metered.wasm",
             "verify": "verify.json",
+            "admit": "admit.json",
         }
         output_root = Path(sys.argv[1]).expanduser().resolve()
         summary_path = output_root / "audit-summary.json"
@@ -155,6 +240,18 @@ runs:
             if len(text) == 19 and text > "9223372036854775807":
                 return None
             return int(text)
+
+        def parse_invocation(text):
+            try:
+                arguments = json.loads(text)
+            except (ValueError, RecursionError):
+                return None
+            if not isinstance(arguments, list) or any(type(arg) is not int or not 0 <= arg <= 4294967295 for arg in arguments):
+                return None
+            return arguments
+
+        invocation_text = os.environ.get("AUDIT_INVOKE_ARGS", "")
+        invocation = parse_invocation(invocation_text) if invocation_text else None
 
         try:
             metadata = load_json(sys.argv[2])
@@ -214,8 +311,52 @@ runs:
                 "metered_sha256", "metered_bytes", "export", "budget", "bound",
                 "verification_ok", "decision", "problems", "commands", "artifacts",
             }
-            if not isinstance(summary, dict) or set(summary) != required:
+            identity_fields = {"rule_id", "rule_sha256", "growth_permille", "comparison_basis"}
+            optional = identity_fields | {"baseline", "report_sha256", "invocation_arguments", "conditional_admission"}
+            if not isinstance(summary, dict) or not required <= set(summary) <= required | optional:
                 return ["audit summary fields do not match audit-v1"]
+            expected_basis = "lfs-1/strict/inline/" + ("constant-bound" if invocation is None else "conditional-invocation")
+            if identity_fields & set(summary):
+                if not identity_fields <= set(summary):
+                    errors.append("audit rule and growth identity is incomplete")
+                elif (
+                    not isinstance(summary["rule_sha256"], str) or not sha256.fullmatch(summary["rule_sha256"])
+                    or summary["rule_id"] != summary["rule_sha256"][:16]
+                    or summary["comparison_basis"] != expected_basis
+                    or not json_integer(summary["growth_permille"]) or summary["growth_permille"] < 0
+                ):
+                    errors.append("audit rule and growth identity is invalid")
+            if "baseline" in summary:
+                baseline = summary["baseline"]
+                keys = {"status", "reason", "run_id", "module_sha256", "rule_id", "bound", "growth_permille", "bound_delta", "growth_delta"}
+                if (not isinstance(baseline, dict) or set(baseline) != keys
+                    or baseline["status"] not in ("missing", "invalid", "incomparable", "comparable")
+                    or not isinstance(baseline["reason"], str)):
+                    errors.append("invalid audit baseline comparison")
+                elif baseline["status"] == "comparable" and (
+                    not json_integer(baseline["bound_delta"]) or not json_integer(baseline["growth_delta"])
+                ):
+                    errors.append("comparable audit baseline must include numeric differences")
+            digests = summary.get("report_sha256", {})
+            conditional = "invocation_arguments" in summary
+            expected_commands = command_names | ({"admit"} if conditional else set())
+            expected_artifacts = artifact_names | ({"admit"} if conditional else set())
+            if conditional and (invocation is None or not json_equal(summary["invocation_arguments"], invocation)):
+                errors.append("audit invocation arguments differ from the requested arguments")
+            admission = summary.get("conditional_admission")
+            if "conditional_admission" in summary and (
+                not conditional or not isinstance(admission, dict)
+                or set(admission) != {"decision", "analysis_rule", "expression_hash", "constraint_hash", "recomputed_bound", "guest_executed"}
+                or admission["decision"] not in ("pass", "fail") or admission["analysis_rule"] != "symbolic-v2"
+                or any(not isinstance(admission[key], str) or not sha256.fullmatch(admission[key])
+                       for key in ("expression_hash", "constraint_hash"))
+                or type(admission["recomputed_bound"]) is not int or type(summary["bound"]) is not int
+                or not 0 <= admission["recomputed_bound"] <= summary["bound"] or admission["guest_executed"] is not False
+            ):
+                errors.append("invalid bound admission result")
+            if (not isinstance(digests, dict) or not set(digests) <= expected_commands
+                or any(not isinstance(value, str) or not sha256.fullmatch(value) for value in digests.values())):
+                errors.append("invalid archived report digests")
             if summary["schema_version"] != "audit-v1":
                 errors.append("unsupported audit schema")
             if not isinstance(summary["run_id"], str) or run_id_pattern.fullmatch(summary["run_id"]) is None:
@@ -265,7 +406,7 @@ runs:
             if not isinstance(summary["problems"], list) or not all(isinstance(item, str) for item in summary["problems"]):
                 errors.append("invalid audit problems")
             commands = summary["commands"]
-            if not isinstance(commands, dict) or set(commands) != command_names:
+            if not isinstance(commands, dict) or set(commands) != expected_commands:
                 errors.append("invalid audit commands")
             else:
                 for command in commands.values():
@@ -277,7 +418,7 @@ runs:
                     if command["exit_code"] is not None and not json_integer(command["exit_code"]):
                         errors.append("invalid audit command exit code")
             artifacts = summary["artifacts"]
-            if not isinstance(artifacts, dict) or not set(artifacts).issubset(artifact_names):
+            if not isinstance(artifacts, dict) or not set(artifacts).issubset(expected_artifacts):
                 errors.append("invalid audit artifacts")
             else:
                 for name, value in artifacts.items():
@@ -286,10 +427,26 @@ runs:
             if summary["decision"] == "pass":
                 if summary["stage"] != "complete" or summary["verification_ok"] is not True or summary["problems"]:
                     errors.append("passing audit summary is inconsistent")
-                if not isinstance(summary["artifacts"], dict) or set(summary["artifacts"]) != artifact_names:
+                if not isinstance(summary["artifacts"], dict) or set(summary["artifacts"]) != expected_artifacts:
                     errors.append("passing audit summary is missing required reports")
+                if invocation_text and (invocation is None or not conditional or not isinstance(admission, dict)
+                    or admission.get("decision") != "pass" or not isinstance(digests, dict) or "admit" not in digests
+                    or not isinstance(commands, dict) or commands.get("admit") != {"status": "ok", "exit_code": 0}):
+                    errors.append("passing audit has no verified admission for the requested invocation")
                 if summary["module_sha256"] is None or summary["metered_sha256"] is None or summary["metered_bytes"] is None or summary["budget"] is None or summary["bound"] is None:
                     errors.append("passing audit summary is missing required values")
+                elif json_integer(summary["bound"]) and json_integer(summary["budget"]) and summary["bound"] > summary["budget"]:
+                    errors.append("passing audit exceeds the requested fuel budget")
+                growth_limit = parse_budget(os.environ.get("AUDIT_MAX_GROWTH", ""))
+                if growth_limit is not None and (
+                    not json_integer(summary.get("growth_permille")) or summary["growth_permille"] > growth_limit
+                ):
+                    errors.append("passing audit exceeds or omits the requested size threshold")
+                baseline = summary.get("baseline")
+                if os.environ.get("AUDIT_REQUIRE_BASELINE") == "true" and (
+                    not isinstance(baseline, dict) or baseline.get("status") != "comparable"
+                ):
+                    errors.append("passing audit lacks the required comparable baseline")
             elif summary["decision"] == "fail":
                 if summary["stage"] == "complete" or not summary["problems"]:
                     errors.append("failing audit summary is inconsistent")
@@ -316,7 +473,7 @@ runs:
         def validate_report_tree(root):
             allowed = set(artifact_files.values()) | {
                 "audit-summary.json", "module.original.wasm",
-                "bound.stderr.txt", "instrument.stderr.txt", "verify.stderr.txt",
+                "bound.stderr.txt", "instrument.stderr.txt", "verify.stderr.txt", "admit.stderr.txt",
             }
             for path in root.rglob("*"):
                 mode = path.lstat().st_mode
@@ -376,11 +533,28 @@ runs:
                 copied_errors = validate(copied_summary)
                 if copied_errors:
                     raise ValueError("; ".join(copied_errors))
-                for name in ("bound", "instrument", "verify"):
+                for name in ("bound", "instrument", "verify", "admit"):
                     report_path = artifact_dir / "reports" / f"{name}.json"
                     if report_path.exists() or report_path.is_symlink():
                         try:
-                            load_json(report_path)
+                            digest = summary.get("report_sha256", {}).get(name)
+                            if digest and hashlib.sha256(read_regular_bytes(report_path)).hexdigest() != digest:
+                                raise ValueError("digest does not match audit summary")
+                            report = load_json(report_path)
+                            if name == "admit" and "conditional_admission" in summary:
+                                expected_admission = {
+                                    "schema_version": "bound-admission-v1",
+                                    "export": summary["export"], "arguments": summary["invocation_arguments"],
+                                    "module_sha256": summary["module_sha256"], "metered_sha256": summary["metered_sha256"],
+                                    "rule_sha256": summary["rule_sha256"], "bound": summary["bound"], "budget": summary["budget"],
+                                    "verification_level": "original-bound", **summary["conditional_admission"],
+                                }
+                                bound_claim = load_json(artifact_dir / "reports" / "bound.json")
+                                if not isinstance(bound_claim, dict) or not json_equal(report, expected_admission) or any(
+                                    bound_claim.get(key) != report[key] for key in
+                                    ("export", "module_sha256", "rule_sha256", "analysis_rule", "constraint_hash", "expression_hash")
+                                ):
+                                    raise ValueError("admission report does not match the bound claim or audit summary")
                         except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as error:
                             errors.append(f"archived {name} report is invalid: {error}")
                 if errors:
@@ -429,6 +603,21 @@ runs:
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             for name, value in values.items():
                 print(f"{name}={value}", file=output)
+        def annotate(kind, message):
+            escaped = str(message).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            print(f"::{kind} title=LIWENFuel audit::{escaped}")
+
+        if summary.get("decision") == "pass":
+            annotate("notice", f"Bound {summary['bound']} / budget {summary['budget']}")
+            if "conditional_admission" in summary:
+                annotate("notice", "Admission covers the archived arguments. The caller must use run --under-bound.")
+            if summary.get("baseline", {}).get("status") == "comparable":
+                annotate("notice", f"Bound change {summary['baseline']['bound_delta']}")
+                if summary["baseline"]["growth_delta"] > 0:
+                    annotate("warning", f"Metered-to-original size ratio increased by {summary['baseline']['growth_delta']} permille")
+        else:
+            for problem in summary.get("problems", []):
+                annotate("error", problem)
         sys.exit(1 if errors else 0)
         PY
         then
@@ -446,4 +635,208 @@ runs:
       with:
         name: liwenfuel-audit-${{ steps.audit.outputs.run-id || 'unavailable' }}
         path: ${{ steps.audit.outputs.artifact-dir }}/
+        if-no-files-found: error
+    - name: Enforce proof gate
+      id: proof
+      if: (inputs.proof != '' || inputs.proof-policy != '' || inputs.required-rule != '' || inputs.required-profile != '' || inputs.required-proof-format != '' || inputs.required-verification-level != '') && steps.audit.outputs.run-dir != ''
+      shell: bash
+      env:
+        AUDIT_PROOF: ${{ inputs.proof }}
+        AUDIT_PROOF_POLICY: ${{ inputs.proof-policy }}
+        AUDIT_REQUIRED_RULE: ${{ inputs.required-rule }}
+        AUDIT_REQUIRED_PROFILE: ${{ inputs.required-profile }}
+        AUDIT_REQUIRED_PROOF_FORMAT: ${{ inputs.required-proof-format }}
+        AUDIT_REQUIRED_VERIFICATION_LEVEL: ${{ inputs.required-verification-level }}
+        AUDIT_OUT: ${{ inputs.out }}
+        AUDIT_MODULE: ${{ inputs.module }}
+        AUDIT_RUN_DIR: ${{ steps.audit.outputs.run-dir }}
+        AUDIT_CLI_PATH: ${{ inputs.cli-path }}
+      run: |
+        set -eu
+        if [ -z "$AUDIT_PROOF" ] || [ -z "$AUDIT_PROOF_POLICY" ]; then
+          if [ -n "$AUDIT_REQUIRED_RULE" ] || [ -n "$AUDIT_REQUIRED_PROFILE" ] || [ -n "$AUDIT_REQUIRED_PROOF_FORMAT" ] || [ -n "$AUDIT_REQUIRED_VERIFICATION_LEVEL" ]; then
+            echo "explicit proof requirements need proof and proof-policy" >&2
+          else
+            echo "proof and proof-policy must be provided together" >&2
+          fi
+          exit 2
+        fi
+        OUT_ROOT=$(python3 - "$AUDIT_OUT" <<'PY'
+        import os
+        import sys
+        print(os.path.realpath(os.path.expanduser(sys.argv[1])))
+        PY
+        )
+        OUT_DIR="$OUT_ROOT/$AUDIT_RUN_DIR"
+        CLI="${AUDIT_CLI_PATH:-$RUNNER_TEMP/liwenfuel-bin/liwenfuel}"
+        CLI=$(realpath -- "$CLI")
+        echo "report=$OUT_DIR/proof-gate.json" >> "$GITHUB_OUTPUT"
+        set -- \
+          --policy "$AUDIT_PROOF_POLICY" \
+          --proof "$AUDIT_PROOF" \
+          --module "$AUDIT_MODULE" \
+          --audit-summary "$OUT_ROOT/audit-summary.json" \
+          --out-dir "$OUT_DIR" \
+          --cli "$CLI"
+        if [ -n "$AUDIT_REQUIRED_RULE" ]; then
+          set -- "$@" --require-rule "$AUDIT_REQUIRED_RULE"
+        fi
+        if [ -n "$AUDIT_REQUIRED_PROFILE" ]; then
+          set -- "$@" --require-profile "$AUDIT_REQUIRED_PROFILE"
+        fi
+        if [ -n "$AUDIT_REQUIRED_PROOF_FORMAT" ]; then
+          set -- "$@" --require-proof-format "$AUDIT_REQUIRED_PROOF_FORMAT"
+        fi
+        if [ -n "$AUDIT_REQUIRED_VERIFICATION_LEVEL" ]; then
+          set -- "$@" --require-verification-level "$AUDIT_REQUIRED_VERIFICATION_LEVEL"
+        fi
+        set +e
+        sh "$GITHUB_ACTION_PATH/proof_gate.sh" "$@"
+        RC=$?
+        set -e
+        if [ "$RC" -eq 0 ]; then
+          echo "decision=admitted" >> "$GITHUB_OUTPUT"
+        else
+          echo "decision=rejected" >> "$GITHUB_OUTPUT"
+        fi
+        exit "$RC"
+    - name: Upload proof gate report
+      if: always() && steps.proof.outputs.report != ''
+      uses: actions/upload-artifact@ea165f8d65e6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: liwenfuel-proof-gate-${{ steps.audit.outputs.run-id || 'unavailable' }}
+        path: ${{ steps.proof.outputs.report }}
+        if-no-files-found: error
+    - name: Check identity compatibility
+      id: identity
+      if: inputs.identity-vector != '' && steps.audit.outputs.run-dir != ''
+      shell: bash
+      env:
+        AUDIT_IDENTITY_VECTOR: ${{ inputs.identity-vector }}
+        AUDIT_OUT: ${{ inputs.out }}
+        AUDIT_RUN_DIR: ${{ steps.audit.outputs.run-dir }}
+        AUDIT_CLI_PATH: ${{ inputs.cli-path }}
+      run: |
+        set -eu
+        OUT_ROOT=$(python3 - "$AUDIT_OUT" <<'PY'
+        import os
+        import sys
+        print(os.path.realpath(os.path.expanduser(sys.argv[1])))
+        PY
+        )
+        OUT_DIR="$OUT_ROOT/$AUDIT_RUN_DIR"
+        CLI="${AUDIT_CLI_PATH:-$RUNNER_TEMP/liwenfuel-bin/liwenfuel}"
+        CLI=$(realpath -- "$CLI")
+        echo "report=$OUT_DIR/identity-compat.json" >> "$GITHUB_OUTPUT"
+        set +e
+        sh "$GITHUB_ACTION_PATH/identity_gate.sh" \
+          --vector "$AUDIT_IDENTITY_VECTOR" \
+          --out-dir "$OUT_DIR" \
+          --cli "$CLI"
+        RC=$?
+        set -e
+        if [ "$RC" -eq 0 ]; then
+          echo "decision=compatible" >> "$GITHUB_OUTPUT"
+        else
+          echo "decision=rejected" >> "$GITHUB_OUTPUT"
+        fi
+        exit "$RC"
+    - name: Upload identity compatibility report
+      if: always() && steps.identity.outputs.report != ''
+      uses: actions/upload-artifact@ea165f8d65e6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: liwenfuel-identity-${{ steps.audit.outputs.run-id || 'unavailable' }}
+        path: ${{ steps.identity.outputs.report }}
+        if-no-files-found: error
+    - name: Replay version vectors
+      id: version
+      if: (inputs.version-baseline != '' || inputs.version-vector-pack != '') && steps.audit.outputs.run-dir != ''
+      shell: bash
+      env:
+        AUDIT_VERSION_BASELINE: ${{ inputs.version-baseline }}
+        AUDIT_VERSION_VECTOR_PACK: ${{ inputs.version-vector-pack }}
+        AUDIT_OUT: ${{ inputs.out }}
+        AUDIT_RUN_DIR: ${{ steps.audit.outputs.run-dir }}
+        AUDIT_CLI_PATH: ${{ inputs.cli-path }}
+      run: |
+        set -eu
+        if [ -z "$AUDIT_VERSION_BASELINE" ] || [ -z "$AUDIT_VERSION_VECTOR_PACK" ]; then
+          echo "version-baseline and version-vector-pack must be provided together" >&2
+          exit 2
+        fi
+        OUT_ROOT=$(python3 - "$AUDIT_OUT" <<'PY'
+        import os
+        import sys
+        print(os.path.realpath(os.path.expanduser(sys.argv[1])))
+        PY
+        )
+        OUT_DIR="$OUT_ROOT/$AUDIT_RUN_DIR"
+        CLI="${AUDIT_CLI_PATH:-$RUNNER_TEMP/liwenfuel-bin/liwenfuel}"
+        CLI=$(realpath -- "$CLI")
+        echo "report=$OUT_DIR/version-replay.json" >> "$GITHUB_OUTPUT"
+        set +e
+        sh "$GITHUB_ACTION_PATH/version_gate.sh" \
+          --baseline "$AUDIT_VERSION_BASELINE" \
+          --pack "$AUDIT_VERSION_VECTOR_PACK" \
+          --out-dir "$OUT_DIR" \
+          --cli "$CLI"
+        RC=$?
+        set -e
+        if [ "$RC" -eq 0 ]; then
+          echo "decision=agree" >> "$GITHUB_OUTPUT"
+        else
+          echo "decision=rejected" >> "$GITHUB_OUTPUT"
+        fi
+        exit "$RC"
+    - name: Upload version replay report
+      if: always() && steps.version.outputs.report != ''
+      uses: actions/upload-artifact@ea165f8d65e6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: liwenfuel-version-${{ steps.audit.outputs.run-id || 'unavailable' }}
+        path: ${{ steps.version.outputs.report }}
+        if-no-files-found: error
+    - name: Replay cost baseline
+      id: cost
+      if: inputs.cost-baseline != '' && steps.audit.outputs.run-dir != ''
+      shell: bash
+      env:
+        AUDIT_COST_BASELINE: ${{ inputs.cost-baseline }}
+        AUDIT_OUT: ${{ inputs.out }}
+        AUDIT_RUN_DIR: ${{ steps.audit.outputs.run-dir }}
+        AUDIT_CLI_PATH: ${{ inputs.cli-path }}
+      run: |
+        set -eu
+        if [ -z "$AUDIT_COST_BASELINE" ]; then
+          echo "cost-baseline is required" >&2
+          exit 2
+        fi
+        OUT_ROOT=$(python3 - "$AUDIT_OUT" <<'PY'
+        import os
+        import sys
+        print(os.path.realpath(os.path.expanduser(sys.argv[1])))
+        PY
+        )
+        OUT_DIR="$OUT_ROOT/$AUDIT_RUN_DIR"
+        CLI="${AUDIT_CLI_PATH:-$RUNNER_TEMP/liwenfuel-bin/liwenfuel}"
+        CLI=$(realpath -- "$CLI")
+        echo "report=$OUT_DIR/cost-baseline.txt" >> "$GITHUB_OUTPUT"
+        set +e
+        sh "$GITHUB_ACTION_PATH/cost_gate.sh" \
+          --baseline "$AUDIT_COST_BASELINE" \
+          --out-dir "$OUT_DIR" \
+          --cli "$CLI"
+        RC=$?
+        set -e
+        if [ "$RC" -eq 0 ]; then
+          echo "decision=match" >> "$GITHUB_OUTPUT"
+        else
+          echo "decision=rejected" >> "$GITHUB_OUTPUT"
+        fi
+        exit "$RC"
+    - name: Upload cost baseline report
+      if: always() && steps.cost.outputs.report != ''
+      uses: actions/upload-artifact@ea165f8d65e6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: liwenfuel-cost-${{ steps.audit.outputs.run-id || 'unavailable' }}
+        path: ${{ steps.cost.outputs.report }}
         if-no-files-found: error

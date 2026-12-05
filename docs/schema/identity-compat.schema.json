@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/identity-compat.schema.json",
+  "title": "identity-compat-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "reference_manifest_sha256",
+    "current_manifest_sha256",
+    "status",
+    "entries",
+    "formats",
+    "adapters",
+    "unchanged_entries",
+    "added_entries",
+    "incompatible_entries",
+    "incompatible_formats",
+    "incompatible_adapters"
+  ],
+  "properties": {
+    "schema_version": { "const": "identity-compat-v1" },
+    "reference_manifest_sha256": { "$ref": "#/$defs/hex" },
+    "current_manifest_sha256": { "$ref": "#/$defs/hex" },
+    "status": { "enum": ["compatible", "incompatible"] },
+    "entries": {
+      "type": "array",
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/entry" }
+    },
+    "formats": {
+      "type": "array",
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/format_entry" }
+    },
+    "adapters": {
+      "type": "array",
+      "maxItems": 16,
+      "items": { "$ref": "#/$defs/adapter_entry" }
+    },
+    "unchanged_entries": { "type": "integer", "minimum": 0, "maximum": 64 },
+    "added_entries": { "type": "integer", "minimum": 0, "maximum": 64 },
+    "incompatible_entries": { "type": "integer", "minimum": 0, "maximum": 64 },
+    "incompatible_formats": { "type": "integer", "minimum": 0, "maximum": 64 },
+    "incompatible_adapters": { "type": "integer", "minimum": 0, "maximum": 16 }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "compatible" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "incompatible_entries": { "const": 0 },
+          "incompatible_formats": { "const": 0 },
+          "incompatible_adapters": { "const": 0 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "incompatible" } }, "required": ["status"] },
+      "then": {
+        "anyOf": [
+          { "properties": { "incompatible_entries": { "minimum": 1 } } },
+          { "properties": { "incompatible_formats": { "minimum": 1 } } },
+          { "properties": { "incompatible_adapters": { "minimum": 1 } } }
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "id": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "nullable_hex": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "reference_id",
+        "current_id",
+        "reference_status",
+        "current_status",
+        "reference_sha256",
+        "current_sha256",
+        "changes"
+      ],
+      "properties": {
+        "kind": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "reference_id": { "type": ["string", "null"], "maxLength": 256 },
+        "current_id": { "type": ["string", "null"], "maxLength": 256 },
+        "reference_status": { "type": ["string", "null"], "maxLength": 64 },
+        "current_status": { "type": ["string", "null"], "maxLength": 64 },
+        "reference_sha256": { "$ref": "#/$defs/nullable_hex" },
+        "current_sha256": { "$ref": "#/$defs/nullable_hex" },
+        "changes": {
+          "type": "array",
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["added", "removed", "id-changed", "status-changed", "digest-changed"]
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "changes": { "contains": { "const": "added" } } },
+            "required": ["changes"]
+          },
+          "then": {
+            "properties": {
+              "reference_id": { "type": "null" },
+              "reference_status": { "type": "null" },
+              "reference_sha256": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": { "changes": { "contains": { "const": "removed" } } },
+            "required": ["changes"]
+          },
+          "then": {
+            "properties": {
+              "current_id": { "type": "null" },
+              "current_status": { "type": "null" },
+              "current_sha256": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "changes": { "maxItems": 0 } }, "required": ["changes"] },
+          "then": {
+            "properties": {
+              "reference_id": { "$ref": "#/$defs/id" },
+              "current_id": { "$ref": "#/$defs/id" }
+            }
+          }
+        }
+      ]
+    },
+    "format_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "changes"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "changes": {
+          "type": "array",
+          "maxItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["added", "removed"] }
+        }
+      }
+    },
+    "adapter_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "changes", "changed_capabilities"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "changes": {
+          "type": "array",
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": { "enum": ["added", "removed", "capability-changed"] }
+        },
+        "changed_capabilities": {
+          "type": "array",
+          "maxItems": 6,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(?:same_instance_execution|pre_execution_budget|post_execution_ledger|trap_classification|memory_limit|wall_clock_limit)=(?:true|false)->(?:true|false)(?![\\s\\S])"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "changes": { "contains": { "const": "added" } } },
+            "required": ["changes"]
+          },
+          "then": { "properties": { "changed_capabilities": { "maxItems": 0 } } }
+        },
+        {
+          "if": {
+            "properties": { "changes": { "contains": { "const": "removed" } } },
+            "required": ["changes"]
+          },
+          "then": { "properties": { "changed_capabilities": { "maxItems": 0 } } }
+        },
+        {
+          "if": {
+            "properties": { "changes": { "contains": { "const": "capability-changed" } } },
+            "required": ["changes"]
+          },
+          "then": { "properties": { "changed_capabilities": { "minItems": 1 } } }
+        },
+        {
+          "if": { "properties": { "changes": { "maxItems": 0 } }, "required": ["changes"] },
+          "then": { "properties": { "changed_capabilities": { "maxItems": 0 } } }
+        }
+      ]
+    }
+  }
+}

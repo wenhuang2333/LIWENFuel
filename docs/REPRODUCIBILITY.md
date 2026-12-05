@@ -78,7 +78,7 @@ cat docs/evidence/check-summary.md
    不支持、拒绝和失败。
 4. 四后端黄金摘要相同；集成测试的 `not executed` 为零才可写成全量执行。
 5. `demos.txt` 含 01–05 的真实输出；`moonbit-example.txt` 含构建、分析、插桩、验证和执行。
-6. `release-assets.json` 的 37 个文件摘要一致；证据清单同时覆盖目录外发布资产。
+6. `release-assets.json` 的 92 个文件摘要一致；证据清单同时覆盖目录外发布资产。
 7. 发布验收还必须让 `release-identity.json` 成为 `released`；候选树的 `blocked` 或
    `candidate` 不能作为发布完成证据。
 

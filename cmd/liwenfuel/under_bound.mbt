@@ -16,6 +16,10 @@
 /// 通过检查后交给执行阶段的信息。
 priv struct UnderCheck {
   expression : String
+  expression_hash : String
+  constraint_hash : String
+  args : Array[Int64]
+  derived : Int64
   /// 本次实参下的条件上界
   bound : Int64
   /// 本次调用预算
@@ -26,6 +30,7 @@ priv struct UnderCheck {
 /// 读取并校验 claim；返回 `(0, Some(check))` 表示可以执行。
 fn precheck_under_bound(
   m : @wasm.Module,
+  original : @wasm.Module,
   invoke : String,
   opts : Opts,
 ) -> (Int32, UnderCheck?) {
@@ -50,18 +55,35 @@ fn precheck_under_bound(
     Some(b) => @utf8.decode_lossy(b)
     None => return (2, None)
   }
-  let claim_export = json_get_string(text, "export").unwrap_or("")
-  let claim_sha = json_get_string(text, "module_sha256").unwrap_or("")
-  let expr_text = json_get_string(text, "expression").unwrap_or("")
-  // `json_get_string` 返回引号内的原始文本；约束的规范编码以真实换行结尾，
-  // 在 JSON 里写作 `\n` 两个字符。先反转义，才能与 `constraints_canonical`
-  // 逐字节比较并重算摘要。
-  let cons_text = json_unescape(
-    json_get_string(text, "constraints").unwrap_or(""),
-  )
-  let expr_hash = json_get_string(text, "expression_hash").unwrap_or("")
-  let cons_hash = json_get_string(text, "constraint_hash").unwrap_or("")
-  let bound_type = json_get_string(text, "bound_type").unwrap_or("")
+  let fields = try @json.parse(text, reject_duplicate_keys=true) catch {
+    _ => {
+      eprintln("bad --under-bound claim: expected an unambiguous JSON object")
+      return (2, None)
+    }
+  } noraise {
+    Object(fields) => fields
+    _ => {
+      eprintln("bad --under-bound claim: expected a JSON object")
+      return (2, None)
+    }
+  }
+  let claim_export = claim_string(fields, "export")
+  let claim_sha = claim_string(fields, "module_sha256")
+  let expr_text = claim_string(fields, "expression")
+  let cons_text = claim_string(fields, "constraints")
+  let expr_hash = claim_string(fields, "expression_hash")
+  let cons_hash = claim_string(fields, "constraint_hash")
+  let bound_type = claim_string(fields, "bound_type")
+  if fields.contains("rule_sha256") &&
+    claim_string(fields, "rule_sha256") != @cost.COST_V1_RULE_SHA256 {
+    eprintln("bad --under-bound claim: cost rule identity differs")
+    return (2, None)
+  }
+  if fields.contains("analysis_rule") &&
+    claim_string(fields, "analysis_rule") != SYMBOLIC_ANALYSIS_RULE {
+    eprintln("bad --under-bound claim: unsupported symbolic analysis rule")
+    return (2, None)
+  }
   if claim_export == "" || claim_sha == "" || expr_text == "" || expr_hash == "" {
     eprintln(
       "bad --under-bound claim: need export, module_sha256, expression and expression_hash",
@@ -135,14 +157,22 @@ fn precheck_under_bound(
     return (2, None)
   }
   // claim 的参数语义必须与模块签名一致：下标存在、类型为 i32、区间在 u32 域内。
-  let fi = match exported_func_local_index(m, invoke) {
+  let fi = match exported_func_local_index(original, invoke) {
     Some(x) => x
     None => {
       eprintln("export not found: " + invoke)
       return (2, None)
     }
   }
-  let ptypes = func_param_types(m, fi)
+  let ptypes = func_param_types(original, fi)
+  if opts.args.length() != ptypes.length() {
+    eprintln("argument count does not match the verified export")
+    return (2, None)
+  }
+  if ptypes.any(ty => ty != b'\x7F') {
+    eprintln("--under-bound currently accepts only i32 parameters")
+    return (2, None)
+  }
   for c in constraints {
     if c.param_index < 0 ||
       c.param_index >= ptypes.length() ||
@@ -201,6 +231,26 @@ fn precheck_under_bound(
   } noraise {
     x => x
   }
+  let derived = match
+    derive_invocation_bound(original, fi, invoke, bound_type, constraints, args) {
+    Some(v) => v
+    None => return (2, None)
+  }
+  if derived > value {
+    eprintln(
+      "refused: independent Bound recomputation exceeds the claim before execution",
+    )
+    return (3, None)
+  }
+  let check = {
+    expression: expr_text,
+    expression_hash: expr_hash,
+    constraint_hash: cons_hash,
+    args,
+    derived,
+    bound: value,
+    budget,
+  }
   if value > budget {
     eprintln(
       "refused: conditional bound " +
@@ -208,9 +258,61 @@ fn precheck_under_bound(
       " exceeds the invocation budget " +
       budget.to_string(),
     )
-    return (20, None)
+    return (20, Some(check))
   }
-  (0, Some({ expression: expr_text, bound: value, budget, }))
+  (0, Some(check))
+}
+
+///|
+fn claim_string(fields : Map[String, Json], key : String) -> String {
+  match fields.get(key) {
+    Some(String(value)) => value
+    _ => ""
+  }
+}
+
+///|
+fn derive_invocation_bound(
+  m : @wasm.Module,
+  fi : Int32,
+  invoke : String,
+  bound_type : String,
+  constraints : Array[@symbolic.ParamConstraint],
+  args : Array[Int64],
+) -> Int64? {
+  let cm = @cost.default_cost_model()
+  if bound_type == "unconditional" {
+    let report = @plan.bound_module(m, cm, Some(invoke))
+    match report.exports.get(0) {
+      Some((_, Bounded(cost))) => return Some(cost)
+      _ => {
+        eprintln("refused: the verified export has no constant bound")
+        return None
+      }
+    }
+  }
+  try {
+    let memo : Array[@symbolic.SymShape?] = Array::make(m.codes.length(), None)
+    let visiting = Array::make(m.codes.length(), false)
+    let derived = analyse_sym_shape(m, cm, fi, memo, visiting).expression()
+    for param in expr_params(derived) {
+      if !constraints.any(c => c.param_index == param) {
+        eprintln(
+          "refused: missing domain for independently derived parameter n" +
+          param.to_string(),
+        )
+        return None
+      }
+    }
+    Some(derived.eval(args))
+  } catch {
+    _ => {
+      eprintln(
+        "refused: cannot independently rederive the claim for the verified invocation",
+      )
+      None
+    }
+  }
 }
 
 ///|
@@ -225,40 +327,6 @@ fn cert_orig_sha(m : @wasm.Module) -> String? {
     }
   }
   None
-}
-
-///|
-/// 反转义 JSON 字符串里的 `\n` / `\t` / `\r` / `\"` / `\\` / `\/`。
-/// claim 的约束文本以真实换行结尾，JSON 里写作 `\n`；不反转义就无法与
-/// `constraints_canonical` 比较，也会把摘要算错。
-fn json_unescape(s : String) -> String {
-  let b = StringBuilder()
-  let mut i = 0
-  while i < s.length() {
-    if s[i].to_int() == 0x5C && i + 1 < s.length() {
-      let c = s[i + 1].to_int()
-      if c == 0x6E {
-        b.write_string("\n")
-      } else if c == 0x74 {
-        b.write_string("\t")
-      } else if c == 0x72 {
-        b.write_string("\r")
-      } else if c == 0x22 {
-        b.write_string("\"")
-      } else if c == 0x5C {
-        b.write_string("\\")
-      } else if c == 0x2F {
-        b.write_string("/")
-      } else {
-        b.write_string(s[i:i + 1].to_owned())
-      }
-      i = i + 2
-    } else {
-      b.write_string(s[i:i + 1].to_owned())
-      i = i + 1
-    }
-  }
-  b.to_string()
 }
 
 ///|

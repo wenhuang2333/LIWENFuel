@@ -16,6 +16,29 @@
     "exports": { "type": "integer", "minimum": 0 },
     "charge_points": { "type": "integer", "minimum": 0 },
     "max_segment_cost": { "type": "integer", "minimum": 0 },
-    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}(?![\\s\\S])" }
+    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}(?![\\s\\S])" },
+    "analysis": {
+      "type": "object",
+      "required": ["source_sha256", "policy", "functions"],
+      "additionalProperties": false,
+      "properties": {
+        "source_sha256": {"type":"string","pattern":"^[0-9a-f]{64}(?![\\s\\S])"},
+        "policy": { "const": "strict" },
+        "functions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["code_index", "segments", "dynamic_sites", "worst_path"],
+            "additionalProperties": false,
+            "properties": {
+              "code_index": {"type":"integer","minimum":0},
+              "segments": { "type": "array", "items": {"type":"object","required":["start_index","length","cost","offset","is_entry","is_loop_head","check_after_charge"],"additionalProperties":false,"properties":{"start_index":{"type":"integer","minimum":0},"length":{"type":"integer","minimum":1},"cost":{"type":"integer","minimum":0},"offset":{"type":"integer","minimum":0},"is_entry":{"type":"boolean"},"is_loop_head":{"type":"boolean"},"check_after_charge":{"const":true}}} },
+              "dynamic_sites": {"type":"array","items":{"type":"object","required":["index","offset","helper"],"additionalProperties":false,"properties":{"index":{"type":"integer","minimum":0},"offset":{"type":"integer","minimum":0},"helper":{"enum":["grow","bulk8","bulk1"]}}}},
+              "worst_path": {"oneOf":[{"type":"object","required":["result","bound","import_call_cost"],"additionalProperties":false,"properties":{"result":{"const":"Bounded"},"bound":{"type":"integer","minimum":0},"import_call_cost":{"type":"integer","minimum":0}}},{"type":"object","required":["result","reason","offset"],"additionalProperties":false,"properties":{"result":{"const":"Unbounded"},"reason":{"type":"string"},"offset":{"type":"integer","minimum":-1}}}]}
+            }
+          }
+        }
+      }
+    }
   }
 }

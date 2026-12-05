@@ -88,11 +88,8 @@ async fn cmd_conformance(argv : Array[String]) -> Int32 {
       continue
     }
     let source_path = dir + "/" + mod_name
-    let module_path = match stage_module(
-      stage,
-      "vector-" + vector_index.to_string(),
-      source_path,
-    ) {
+    let module_path = match
+      stage_module(stage, "vector-" + vector_index.to_string(), source_path) {
       Some(path) => path
       None => {
         drop_stage_dir(stage)

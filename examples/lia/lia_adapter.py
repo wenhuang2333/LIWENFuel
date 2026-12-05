@@ -14,6 +14,7 @@ Usage:
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -273,8 +274,11 @@ class Runner:
             "artifacts": None,
         }
         try:
+            command = [str(item) for item in argv]
+            if os.name == "nt" and Path(command[0]).suffix.lower() == ".py":
+                command.insert(0, sys.executable)
             process = subprocess.run(
-                [str(item) for item in argv],
+                command,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 timeout=self.timeout,

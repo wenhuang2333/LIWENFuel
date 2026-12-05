@@ -8,6 +8,7 @@ import {
   "zhanshishan/liwenfuel/src/engine",
   "zhanshishan/liwenfuel/src/lab",
   "zhanshishan/liwenfuel/src/symbolic",
+  "zhanshishan/liwenfuel/src/identity",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/x/fs",

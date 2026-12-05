@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/calibration-observatory.schema.json",
+  "title": "calibration-observatory-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "spec", "generated_at", "environment", "tool", "settings", "rule", "workloads"],
+  "properties": {
+    "schema_version": {"const": "calibration-observatory-v1"},
+    "spec": {"type": "string", "minLength": 1},
+    "generated_at": {"type": "string", "minLength": 1},
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["os", "arch", "cpu", "node", "python"],
+      "properties": {
+        "os": {"type": ["string", "null"]},
+        "arch": {"type": ["string", "null"]},
+        "cpu": {"type": ["string", "null"]},
+        "node": {"type": "string", "minLength": 1},
+        "python": {"type": "string", "minLength": 1}
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "sha256", "build_target"],
+      "properties": {
+        "version": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])"},
+        "build_target": {"enum": ["debug", "release", "unknown"]}
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["samples", "runtime", "observation", "invoke", "warmup"],
+      "properties": {
+        "samples": {"type": "integer", "minimum": 1},
+        "runtime": {"const": "node-v8"},
+        "observation": {"const": "same-instance"},
+        "invoke": {"const": "run"},
+        "warmup": {"type": "integer", "minimum": 0}
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cost_model", "rule_id", "rule_sha256"],
+      "properties": {
+        "cost_model": {"type": "string", "minLength": 1},
+        "rule_id": {"type": "string", "pattern": "^[0-9a-f]{16}(?![\\s\\S])"},
+        "rule_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])"}
+      }
+    },
+    "workloads": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/workload"}
+    }
+  },
+  "$defs": {
+    "timing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["count", "samples_ns", "min", "p50", "p95", "p99", "max"],
+      "properties": {
+        "count": {"type": "integer", "minimum": 1},
+        "samples_ns": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "integer", "minimum": 0}
+        },
+        "min": {"type": "integer", "minimum": 0},
+        "p50": {"type": "integer", "minimum": 0},
+        "p95": {"type": "integer", "minimum": 0},
+        "p99": {"type": "integer", "minimum": 0},
+        "max": {"type": "integer", "minimum": 0}
+      }
+    },
+    "workload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "category", "bytes", "fuel", "original_ns", "instrumented_ns", "ratios"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "category": {"type": "string", "minLength": 1},
+        "bytes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["original", "instrumented"],
+          "properties": {
+            "original": {"type": "integer", "minimum": 1},
+            "instrumented": {"type": "integer", "minimum": 1}
+          }
+        },
+        "fuel": {"type": "integer", "minimum": 0},
+        "original_ns": {"$ref": "#/$defs/timing"},
+        "instrumented_ns": {"$ref": "#/$defs/timing"},
+        "ratios": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["overhead_p50", "fuel_per_ms"],
+          "properties": {
+            "overhead_p50": {"type": "number", "exclusiveMinimum": 0},
+            "fuel_per_ms": {"type": "number", "exclusiveMinimum": 0}
+          }
+        }
+      }
+    }
+  }
+}

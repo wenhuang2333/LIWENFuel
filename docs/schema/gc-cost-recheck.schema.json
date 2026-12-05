@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/gc-cost-recheck.schema.json",
+  "title": "gc-cost-recheck-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_version",
+    "cost_model",
+    "status",
+    "expected_model_sha256",
+    "actual_model_sha256",
+    "expected_rules",
+    "actual_rules",
+    "expected_receipt_ready_rules",
+    "actual_receipt_ready_rules",
+    "mismatches",
+    "recheck_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "gc-cost-recheck-v1" },
+    "profile_version": { "const": "gc-restricted-0" },
+    "cost_model": { "const": "gc-cost-v0" },
+    "status": { "enum": ["verified", "mismatch"] },
+    "expected_model_sha256": { "$ref": "#/$defs/hex" },
+    "actual_model_sha256": { "$ref": "#/$defs/hex" },
+    "expected_rules": { "type": "integer", "minimum": 0, "maximum": 64 },
+    "actual_rules": { "type": "integer", "minimum": 0, "maximum": 64 },
+    "expected_receipt_ready_rules": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 64
+    },
+    "actual_receipt_ready_rules": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 64
+    },
+    "mismatches": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/mismatch" }
+    },
+    "recheck_sha256": { "$ref": "#/$defs/hex" }
+  },
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "mismatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "field", "expected", "actual"],
+      "properties": {
+        "index": { "type": "integer", "minimum": -1, "maximum": 63 },
+        "field": { "type": "string", "minLength": 1 },
+        "expected": { "type": "string" },
+        "actual": { "type": "string" }
+      }
+    }
+  }
+}

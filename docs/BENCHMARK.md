@@ -21,3 +21,10 @@ sh script/bench.sh
 ```
 
 1 MiB 合成模块只测量工具随规模的增长，不代表真实工作负载。
+
+## 持久化基线与趋势
+
+`benchmark.md` 是每次 Gate 重新生成的可读报告，不保留历史。需要在版本之间
+比较时，用 `script/perf_baseline.py` 写出 `perf-baseline-v1`，再用
+`script/perf_trend.py` 比较两份同环境基线；口径、类别与边界见
+[PERF-TREND.md](PERF-TREND.md)。两份工具的记录不进入成本表。

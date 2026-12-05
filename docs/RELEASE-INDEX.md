@@ -8,7 +8,9 @@
 | 清单 | 作用 |
 | --- | --- |
 | [发布身份清单](evidence/release-identity.json) | 分别记录受测源码提交、证据提交、标签解引用提交、包名版本、CLI 摘要、工具链、依赖和命令状态 |
-| [发布资产清单](evidence/release-assets.json) | 记录 LFS-1、JSON Schema、特性矩阵、LIA 向量、MWCBS 报告和示例文件的字节数与 SHA-256 |
+| [发布资产清单](evidence/release-assets.json) | 记录 LFS-1、JSON Schema、特性矩阵、LIA 向量、MWCBS 报告、旧版/候选版回放向量和示例文件的字节数与 SHA-256 |
+| [发布包配对](vectors/release/bundle-v1.json) | 把 `core-mvp.1` 的规范文本、示例字节、7 项预期身份、正反向量和成本基线绑成一条记录 |
+| [旧版回放基线](vectors/version/baseline-0.2.0.json) | 记录 7 个可移植 MWCBS 向量在公开 `0.2.0` 上的插桩、验证与运行观测，供候选版回放比较 |
 | [证据清单](evidence/evidence-manifest.json) | 记录当次 Gate、源码状态、工具链、依赖、执行分母及全部证据与发布资产的 SHA-256 |
 | [当次 Gate 摘要](evidence/check-summary.md) | 列示通过、失败、未执行和不支持状态 |
 | [公开包安装记录](evidence/consumer-install.json) | 固定包版本、实际 CLI 回显、自描述输出摘要、可执行文件摘要与公开注册表来源 |

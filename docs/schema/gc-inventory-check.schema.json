@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/gc-inventory-check.schema.json",
+  "title": "gc-inventory-check-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_version",
+    "module_sha256",
+    "inventory_sha256",
+    "second_sha256",
+    "status",
+    "expected_bodies",
+    "actual_bodies",
+    "expected_instructions",
+    "actual_instructions",
+    "expected_immediates",
+    "actual_immediates",
+    "mismatches"
+  ],
+  "properties": {
+    "schema_version": { "const": "gc-inventory-check-v1" },
+    "profile_version": { "const": "gc-restricted-0" },
+    "module_sha256": { "$ref": "#/$defs/hex" },
+    "inventory_sha256": { "$ref": "#/$defs/hex" },
+    "second_sha256": { "$ref": "#/$defs/hex" },
+    "status": { "enum": ["verified", "mismatch"] },
+    "expected_bodies": { "type": "integer", "minimum": 0, "maximum": 1048576 },
+    "actual_bodies": { "type": "integer", "minimum": 0, "maximum": 1048576 },
+    "expected_instructions": { "type": "integer", "minimum": 0, "maximum": 1048576 },
+    "actual_instructions": { "type": "integer", "minimum": 0, "maximum": 1048576 },
+    "expected_immediates": { "type": "integer", "minimum": 0, "maximum": 8388608 },
+    "actual_immediates": { "type": "integer", "minimum": 0, "maximum": 8388608 },
+    "mismatches": {
+      "type": "array",
+      "maxItems": 1048576,
+      "items": { "$ref": "#/$defs/mismatch" }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "verified" } }, "required": ["status"] },
+      "then": { "properties": { "mismatches": { "maxItems": 0 } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "mismatch" } }, "required": ["status"] },
+      "then": { "properties": { "mismatches": { "minItems": 1 } } }
+    }
+  ],
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "mismatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "field", "expected", "actual"],
+      "properties": {
+        "index": { "type": "integer", "minimum": -1 },
+        "field": { "type": "string", "minLength": 1 },
+        "expected": { "type": "string" },
+        "actual": { "type": "string" }
+      }
+    }
+  }
+}

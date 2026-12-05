@@ -38,7 +38,7 @@
 #### 4.4.1 分段规则
 
 - **R1** 函数体起点开启一个分段。
-- **R2** `br`、`br_if`、`br_table`、`return`、`return_call`、`return_call_indirect`、`unreachable`、`if`、`else`、`end` 为**终结指令**，属于当前分段且是其最后一条；其后开启新分段。
+- **R2** `br`、`br_if`、`br_table`、`br_on_null`、`br_on_non_null`、`return`、`return_call`、`return_call_indirect`、`unreachable`、`if`、`else`、`end` 为**终结指令**，属于当前分段且是其最后一条；其后开启新分段。
 - **R3** `block`、`loop` 属于当前分段，其后开启新分段（所以 `loop` 的第一个分段在循环体内，每次迭代都会执行）。
 - **R4** 无条件转移（`br`、`br_table`、`return`、`return_call*`、`unreachable`）之后到匹配的 `else`/`end` 之间是**死区**，不放置计量，成本视为 0。
 - **R5** 分段成本 = 段内全部指令静态成本之和；动态成本由 §4.6 的辅助函数在指令执行时单独计费。

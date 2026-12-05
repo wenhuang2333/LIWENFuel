@@ -1,0 +1,14 @@
+import {
+  "zhanshishan/liwenfuel/src/wasm",
+  "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/plan",
+  "zhanshishan/liwenfuel/src/verify",
+  "zhanshishan/liwenfuel/src/cert",
+  "zhanshishan/liwenfuel/src/contract",
+  "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
+}
+
+import {
+  "zhanshishan/liwenfuel/src/instrument",
+} for "test"

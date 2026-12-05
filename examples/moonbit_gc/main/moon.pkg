@@ -1,0 +1,5 @@
+import {
+  "example/gcprobe/lib",
+}
+
+pkgtype(kind: "executable")

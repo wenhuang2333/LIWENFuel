@@ -84,7 +84,7 @@ def instrument(src_bytes, name, start_fuel, policy="strict"):
     cmd = [BIN, "instrument", src, "-o", dst, "--start-fuel", str(start_fuel)]
     if policy == "bounded_lazy":
         cmd += ["--policy", "bounded-lazy"]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, encoding="utf-8")
     if r.returncode != 0:
         raise SystemExit("instrument failed for %s: %s" % (name, r.stderr))
     return name + ".metered.wasm"

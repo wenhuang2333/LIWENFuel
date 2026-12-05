@@ -24,8 +24,10 @@ pub(all) enum Imm {
   F64Bits(Int64)
   /// 内存参数：对齐 + 偏移
   MemArg(Int, Int)
-  /// blocktype 的原始字节（0x40 表示空）
+  /// 单字节 blocktype：0x40 表示空，其余为 Core 值类型
   BlockType(Byte)
+  /// blocktype 的正数 s33 类型索引
+  BlockTypeIdx(Int)
   /// call_indirect / return_call_indirect：类型索引 + 表索引
   CallIndirect(Int, Int)
   /// ref.null 的堆类型

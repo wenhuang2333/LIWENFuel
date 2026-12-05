@@ -5,7 +5,7 @@
 /// 1. claim 绑定模块与导出；生成 claim 的模块、`--invoke` 必须匹配；
 /// 2. 实参违反前提时拒绝（退出 2），不带着更贵的实参执行；
 /// 3. 上界超过预算时在执行前拒绝（退出 20）；
-/// 4. 正常执行后实际用量不得超过上界；伪造偏小的 claim 会被运行时复核抓住（退出 3）；
+/// 4. 调用前重推上界，调用后核对耗油。较小的伪造 claim 在调用前退出 3。
 /// 5. 缺证书或缺预算时明确拒绝，不静默跳过检查。
 ///
 /// 需要 node 与已构建的 CLI；缺失时跳过并写出原因。
@@ -32,7 +32,7 @@ async fn ub_ready() -> Bool {
 ///|
 /// 准备一个目录：原模块、计量模块、claim。
 async fn ub_setup(tag : String) -> String? {
-  let dir = "/tmp/liwenfuel_ub_" + tag
+  let dir = fixture_tmp("liwenfuel_ub_" + tag)
   let _ = try @fs.create_dir(dir) catch {
     _ => ()
   } noraise {
@@ -170,7 +170,7 @@ async test "P1 run --under-bound refuses an argument outside the precondition" {
 }
 
 ///|
-async test "P1 run --under-bound rejects a forged smaller bound after execution" {
+async test "P1 run --under-bound rejects a smaller claim before execution" {
   if !ub_ready() {
     return
   }
@@ -204,8 +204,7 @@ async test "P1 run --under-bound rejects a forged smaller bound after execution"
   }
   assert_eq(code, 2)
 
-  // 2）伪造者自己重算摘要，让 claim 在语法上自洽：声明上界 5、实际 15，
-  //    调用前检查放行，运行时差分复核必须拒绝（退出 3）。
+  // 2）表达式和摘要一致时，原件重算仍需在调用前拒绝偏小的上界。
   let expr = @symbolic.parse_expr("n0") catch {
     _ => abort("cannot parse n0")
   } noraise {
@@ -238,7 +237,7 @@ async test "P1 run --under-bound rejects a forged smaller bound after execution"
   }
   let text_out = out.text()
   assert_eq(code2, 3)
-  assert_true(text_out.contains("\"within_bound\": false"))
+  assert_eq(text_out, "")
 }
 
 ///|
@@ -378,30 +377,11 @@ async test "P1 run --under-bound checks measured fuel on a guest-trap path" {
     r => r
   }
   assert_eq(ic, 0)
-  let expr = @symbolic.parse_expr("0") catch {
-    _ => abort("cannot parse constant bound")
-  } noraise {
-    x => x
-  }
-  let cons : Array[@symbolic.ParamConstraint] = [
-    { param_index: 0, lo: 0L, hi: 1024L },
-  ]
   let claim = dir + "/trap_claim.json"
-  let claim_text = "{\n" +
-    "  \"export\": \"run\",\n" +
-    "  \"module_sha256\": \"" + @cert.digest_hex(trap_module) + "\",\n" +
-    "  \"bound_type\": \"conditional\",\n" +
-    "  \"expression\": \"0\",\n" +
-    "  \"expression_hash\": \"" + expr.sha256() + "\",\n" +
-    "  \"verification_level\": \"conditional-bound\",\n" +
-    "  \"constraints\": \"n0 in [0, 1024]\\n\",\n" +
-    "  \"constraint_hash\": \"" + @symbolic.constraints_sha256(cons) + "\"\n" +
-    "}\n"
-  try @fs.write_bytes_to_file(claim, @utf8.encode(claim_text)) catch {
-    _ => abort("cannot write trap claim")
-  } noraise {
-    _ => ()
-  }
+  let (analysis, _) = @process.collect_stdout(sym_cli(), [
+    "bound", orig, "--export", "run", "--symbolic", "--param", "0:0:1024", "--report", claim, "--json",
+  ])
+  assert_eq(analysis, 0)
   let (code, out) = @process.collect_stdout(sym_cli(), [
     "run", metered, "--invoke", "run", "--engine", "v8",
     "--fuel", "100", "--arg", "5", "--under-bound", claim, "--original", orig, "--json",
@@ -411,10 +391,75 @@ async test "P1 run --under-bound checks measured fuel on a guest-trap path" {
     r => r
   }
   let text = out.text()
-  assert_eq(code, 3)
+  assert_eq(code, 21)
   assert_true(text.contains("\"class\": \"guest_trap\""))
-  assert_true(text.contains("\"within_bound\": false"))
+  assert_true(text.contains("\"within_bound\": true"))
   assert_false(text.contains("\"fuel_used\": null"))
+}
+
+///|
+async test "countdown conditional bound agrees with V8 across its small domain and gates admission" {
+  if !ub_ready() {
+    return
+  }
+  let dir = fixture_tmp("liwenfuel_countdown")
+  @fs.create_dir(dir) catch { _ => () }
+  let original = dir + "/original.wasm"
+  let metered = dir + "/metered.wasm"
+  let claim = dir + "/claim.json"
+  let module_bytes = b"\x00\x61\x73\x6d\x01\x00\x00\x00\x01\x06\x01\x60\x01\x7f\x01\x7f" +
+    b"\x03\x02\x01\x00\x07\x07\x01\x03\x72\x75\x6e\x00\x00\x0a\x1d\x01\x1b\x00" +
+    b"\x02\x40\x03\x40\x20\x00\x45\x0d\x01\x41\x07\x1a\x20\x00\x41\x01\x6b\x21\x00\x0c\x00\x0b\x0b\x20\x00\x0b"
+  @fs.write_bytes_to_file(original, module_bytes)
+  let (analysis, proof) = @process.collect_stdout(sym_cli(), [
+    "bound", original, "--export", "run", "--symbolic", "--param", "0:0:8", "--report", claim, "--json",
+  ])
+  assert_eq(analysis, 0)
+  assert_true(proof.text().contains("\"max_over_domain\": 8"))
+  let (instrumented, _) = @process.collect_stdout(sym_cli(), ["instrument", original, "-o", metered])
+  assert_eq(instrumented, 0)
+  for n in 0..=8 {
+    let fuel = 5 + n * 12
+    let (rc, output) = @process.collect_stdout(sym_cli(), [
+      "run", metered, "--engine", "v8", "--invoke", "run", "--original", original,
+      "--under-bound", claim, "--fuel", fuel.to_string(), "--arg", n.to_string(), "--json",
+    ])
+    assert_eq(rc, 0)
+    assert_true(output.text().contains("\"measured\": " + fuel.to_string() + ", \"within_bound\": true"))
+  }
+  for (budget, arg, expected) in [(41, 3, 0), (40, 3, 20), (200, 9, 2)] {
+    let (rc, output) = @process.collect_stdout(sym_cli(), [
+      "run", metered, "--engine", "v8", "--invoke", "run", "--original", original,
+      "--under-bound", claim, "--fuel", budget.to_string(), "--arg", arg.to_string(), "--admission-only", "--json",
+    ])
+    assert_eq(rc, expected)
+    if expected != 2 {
+      assert_true(output.text().contains("\"guest_executed\": false"))
+      assert_true(output.text().contains("\"recomputed_bound\": 41"))
+    }
+  }
+
+  let decoded = @wasm.decode_module(module_bytes)
+  let trap_instrs = decoded.codes[0].instrs.copy()
+  trap_instrs[5] = { opcode: 0, name: "unreachable", imm: @wasm.Imm::None, offset: -1 }
+  let trap = dir + "/early-trap.wasm"
+  let trap_metered = dir + "/early-trap.metered.wasm"
+  let trap_claim = dir + "/early-trap.json"
+  @fs.write_bytes_to_file(trap, @wasm.encode_module({
+    ..decoded, codes: [{ locals: decoded.codes[0].locals, instrs: trap_instrs }],
+  }))
+  let (trap_analysis, _) = @process.collect_stdout(sym_cli(), [
+    "bound", trap, "--export", "run", "--symbolic", "--param", "0:0:8", "--report", trap_claim, "--json",
+  ])
+  assert_eq(trap_analysis, 0)
+  let (trap_instrumented, _) = @process.collect_stdout(sym_cli(), ["instrument", trap, "-o", trap_metered])
+  assert_eq(trap_instrumented, 0)
+  let (trap_code, trap_output) = @process.collect_stdout(sym_cli(), [
+    "run", trap_metered, "--engine", "v8", "--invoke", "run", "--original", trap,
+    "--under-bound", trap_claim, "--fuel", "41", "--arg", "3", "--json",
+  ])
+  assert_eq(trap_code, 21)
+  assert_true(trap_output.text().contains("\"within_bound\": true"))
 }
 
 ///|

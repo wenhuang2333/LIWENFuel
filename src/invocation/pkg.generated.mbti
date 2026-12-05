@@ -1,0 +1,142 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/invocation"
+
+// Values
+pub const INVOCATION_ERROR_SCHEMA_VERSION : String = "invocation-context-error-v1"
+
+pub const INVOCATION_JOB_SCHEMA_VERSION : String = "invocation-context-v1"
+
+pub const INVOCATION_MAX_ARGS : Int32 = 16
+
+pub const INVOCATION_MAX_BUDGET : Int64 = 4611686018427387903
+
+pub const INVOCATION_MAX_EXEC_OUTPUT_BYTES : Int32 = 1048576
+
+pub const INVOCATION_MAX_FIELD_BYTES : Int32 = 4096
+
+pub const INVOCATION_MAX_JOB_BYTES : Int32 = 65536
+
+pub const INVOCATION_MAX_JSON_INTEGER : Double = 9007199254740991.0
+
+pub const INVOCATION_REPORT_SCHEMA_VERSION : String = "invocation-context-report-v1"
+
+pub fn invocation_error_json(String, String, String) -> String
+
+pub fn parse_invocation_execution(String) -> InvocationExecution raise InvocationError
+
+pub fn parse_invocation_job(String) -> InvocationJob raise InvocationError
+
+pub fn settle_invocation(InvocationJob, InvocationArtifact, InvocationExecution) -> InvocationReport
+
+// Errors
+pub(all) suberror InvocationError {
+  InvocationMalformed(String)
+  InvocationUnsupported(String)
+  InvocationResourceLimit(String)
+}
+
+// Types and methods
+pub(all) struct InvocationArtifact {
+  outer_module_sha256 : String
+  outer_original_sha256 : String?
+  outer_verification : String
+  outer_export : String
+  inner_module_sha256 : String?
+  inner_original_sha256 : String?
+  inner_verification : String?
+  inner_export : String?
+  import_module : String?
+  import_field : String?
+  job_sha256 : String
+}
+
+pub(all) struct InvocationCall {
+  module_path : String
+  original_path : String?
+  export_name : String
+  args : Array[String]
+}
+
+pub(all) struct InvocationCheck {
+  id : String
+  status : String
+  detail : String
+}
+
+pub(all) struct InvocationExecution {
+  ok : Bool
+  stage : String?
+  error : String?
+  budget : Int64
+  class : String
+  outer : InvocationReading?
+  inner_calls : Array[InvocationReading]
+  engine_version : String
+}
+
+pub(all) struct InvocationFrame {
+  index : Int32
+  role : String
+  invocation : Int32
+  module_sha256 : String
+  export_name : String
+  entry_balance : Int64
+  exit_balance : Int64
+  settled_balance : Int64
+  fuel_used : Int64
+  overrun : Int64
+  status : Int32?
+  trapped : Bool
+  class : String
+  boundary_balance : Int64?
+  error : String?
+  self_fuel : Int64
+}
+
+pub(all) struct InvocationJob {
+  budget : Int64
+  outer : InvocationCall
+  inner : InvocationNestedCall?
+  job_sha256 : String
+}
+
+pub(all) struct InvocationNestedCall {
+  module_path : String
+  original_path : String?
+  export_name : String
+  args : Array[String]
+  import_module : String
+  import_field : String
+}
+
+pub(all) struct InvocationReading {
+  entry_balance : Int64
+  exit_balance : Int64
+  status : Int32?
+  trapped : Bool
+  class : String
+  error : String?
+  boundary_balance : Int64?
+  invocation : Int32
+}
+
+pub(all) struct InvocationReport {
+  result : String
+  class : String
+  context_id : String
+  job_sha256 : String
+  budget : Int64
+  consumed : Int64?
+  remaining : Int64?
+  overrun : Int64?
+  ledger : String
+  claim : String
+  artifact : InvocationArtifact
+  frames : Array[InvocationFrame]
+  checks : Array[InvocationCheck]
+}
+pub fn InvocationReport::to_json(Self) -> String
+
+// Type aliases
+
+// Traits

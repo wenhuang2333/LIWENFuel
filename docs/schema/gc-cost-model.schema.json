@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/gc-cost-model.schema.json",
+  "title": "gc-cost-model-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_version",
+    "cost_model",
+    "status",
+    "core_cost_model",
+    "total_instructions",
+    "defined_rules",
+    "receipt_ready_rules",
+    "ledgers",
+    "host_recorded",
+    "rules",
+    "model_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "gc-cost-model-v1" },
+    "profile_version": { "const": "gc-restricted-0" },
+    "cost_model": { "const": "gc-cost-v0" },
+    "status": { "const": "evaluating" },
+    "core_cost_model": { "const": "cost-v1" },
+    "total_instructions": { "const": 31 },
+    "defined_rules": { "type": "integer", "minimum": 0, "maximum": 31 },
+    "receipt_ready_rules": { "const": 0 },
+    "ledgers": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "enum": ["allocation-failure", "cast-failure", "budget-exhaustion"]
+      }
+    },
+    "host_recorded": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": { "enum": ["collector-pause", "heap-peak"] }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 31,
+      "maxItems": 31,
+      "items": { "$ref": "#/$defs/rule" }
+    },
+    "model_sha256": { "$ref": "#/$defs/hex" }
+  },
+  "allOf": [
+    {
+      "properties": { "defined_rules": { "const": 31 } }
+    }
+  ],
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subopcode",
+        "name",
+        "source",
+        "operand",
+        "base",
+        "per_unit",
+        "unit",
+        "zero_length",
+        "overflow",
+        "trap_order",
+        "receipt_ready"
+      ],
+      "properties": {
+        "subopcode": { "type": "integer", "minimum": 0, "maximum": 30 },
+        "name": { "type": "string", "minLength": 1 },
+        "source": {
+          "enum": ["static", "operand-length", "immediate-count"]
+        },
+        "operand": { "type": "string", "minLength": 1 },
+        "base": { "type": "integer", "minimum": 0 },
+        "per_unit": { "type": "integer", "minimum": 0 },
+        "unit": { "enum": ["none", "element", "field"] },
+        "zero_length": { "enum": ["charge-base", "not-applicable"] },
+        "overflow": { "enum": ["checked-i64", "not-applicable"] },
+        "trap_order": { "const": "precharge-then-trap" },
+        "receipt_ready": { "const": false }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "source": { "const": "static" } },
+            "required": ["source"]
+          },
+          "then": {
+            "properties": {
+              "per_unit": { "const": 0 },
+              "unit": { "const": "none" },
+              "zero_length": { "const": "not-applicable" },
+              "overflow": { "const": "not-applicable" }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": { "enum": ["operand-length", "immediate-count"] }
+            },
+            "required": ["source"]
+          },
+          "then": {
+            "properties": {
+              "unit": { "const": "element" },
+              "zero_length": { "const": "charge-base" },
+              "overflow": { "const": "checked-i64" }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

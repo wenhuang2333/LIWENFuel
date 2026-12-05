@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/proof-gate-error.schema.json",
+  "title": "LIWENFuel proof gate error",
+  "description": "The machine-readable error emitted by proof-gate when the policy itself cannot be parsed, requests an unsupported schema or proposition, or exceeds the policy size limit. Proof and identity failures are emitted as a normal proof-gate-report-v1 document instead.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "result", "code", "message"],
+  "properties": {
+    "schema_version": { "const": "proof-gate-error-v1" },
+    "result": { "enum": ["malformed", "unknown-format", "resource-limit"] },
+    "code": { "enum": ["PG-E001", "PG-E002", "PG-E003"] },
+    "message": { "type": "string", "minLength": 1 }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "result": { "const": "malformed" } }, "required": ["result"] },
+      "then": { "properties": { "code": { "const": "PG-E001" } } }
+    },
+    {
+      "if": { "properties": { "result": { "const": "unknown-format" } }, "required": ["result"] },
+      "then": { "properties": { "code": { "const": "PG-E002" } } }
+    },
+    {
+      "if": { "properties": { "result": { "const": "resource-limit" } }, "required": ["result"] },
+      "then": { "properties": { "code": { "const": "PG-E003" } } }
+    }
+  ]
+}

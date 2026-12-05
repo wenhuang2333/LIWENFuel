@@ -196,7 +196,7 @@ fn build_path_cfg(instrs : Array[@wasm.Instr], segs : Array[Segment]) -> PathCfg
       if sp > 0 {
         sp = sp - 1
       }
-    } else if code == 0x0C || code == 0x0D {
+    } else if code == 0x0C || code == 0x0D || code == 0xD5 || code == 0xD6 {
       match instrs[i].imm {
         @wasm.Imm::Idx(l) => {
           let t = path_label_target(instrs, end_of, stack, sp, l)
@@ -356,14 +356,15 @@ fn path_succs(cfg : PathCfg, si : Int) -> Array[Int] {
     }
   } else if code == 0x02 || code == 0x03 {
     path_push(out, path_next_seg(cfg, last + 1))
-  } else if code == 0x0C || code == 0x0D || code == 0x0E {
+  } else if code == 0x0C || code == 0x0D || code == 0x0E || code == 0xD5 ||
+    code == 0xD6 {
     if cfg.jumps[last].length() == 0 {
       cfg.provable = false
     }
     for t in cfg.jumps[last] {
       path_push(out, path_next_seg(cfg, t))
     }
-    if code == 0x0D {
+    if code == 0x0D || code == 0xD5 || code == 0xD6 {
       path_push(out, path_next_seg(cfg, last + 1))
     }
   } else if code == 0x0F || code == 0x12 || code == 0x13 || code == 0x00 {

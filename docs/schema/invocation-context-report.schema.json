@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/invocation-context-report.schema.json",
+  "title": "LIWENFuel invocation budget context report",
+  "description": "C3 prototype: one outer export invocation optionally bridges a nested metered module through a declared import. The host carries the outer remaining balance into the inner instance and writes the settled inner remainder back. CT-301 to CT-305 check budget propagation, frame closure, terminal position, attribution conservation and ledger completeness.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "proposition", "result", "class", "context_id", "job_sha256", "budget", "consumed", "remaining", "overrun", "ledger", "claim", "artifact", "frames", "checks"],
+  "properties": {
+    "schema_version": { "const": "invocation-context-report-v1" },
+    "proposition": { "const": "invocation-budget-context" },
+    "result": { "enum": ["completed", "exhausted", "trapped", "incomplete"] },
+    "class": {
+      "enum": [
+        "completed",
+        "outer_fuel_exhausted",
+        "nested_fuel_exhausted",
+        "outer_guest_trap",
+        "nested_guest_trap",
+        "outer_unclassified_trap",
+        "nested_unclassified_trap",
+        "incomplete"
+      ]
+    },
+    "context_id": { "$ref": "#/$defs/sha256" },
+    "job_sha256": { "$ref": "#/$defs/sha256" },
+    "budget": { "type": "integer", "minimum": 0, "maximum": 4611686018427387903 },
+    "consumed": { "type": ["integer", "null"], "minimum": 0, "maximum": 9223372036854775807 },
+    "remaining": { "type": ["integer", "null"], "minimum": 0, "maximum": 4611686018427387903 },
+    "overrun": { "type": ["integer", "null"], "minimum": 0, "maximum": 9223372036854775807 },
+    "ledger": { "enum": ["complete", "incomplete"] },
+    "claim": { "enum": ["total-consumption", "none"] },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outer_module_sha256", "outer_original_sha256", "outer_verification", "outer_export", "inner_module_sha256", "inner_original_sha256", "inner_verification", "inner_export", "import_module", "import_field", "job_sha256"],
+      "properties": {
+        "outer_module_sha256": { "$ref": "#/$defs/sha256" },
+        "outer_original_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "outer_verification": { "enum": ["structural", "original-bound"] },
+        "outer_export": { "type": "string", "minLength": 1 },
+        "inner_module_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "inner_original_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "inner_verification": { "type": ["string", "null"], "enum": ["structural", "original-bound", null] },
+        "inner_export": { "type": ["string", "null"], "minLength": 1 },
+        "import_module": { "type": ["string", "null"], "minLength": 1 },
+        "import_field": { "type": ["string", "null"], "minLength": 1 },
+        "job_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "frames": {
+      "type": "array",
+      "maxItems": 1025,
+      "items": { "$ref": "#/$defs/frame" }
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "detail"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^CT-30[1-5](?![\\s\\S])" },
+          "status": { "enum": ["pass", "fail"] },
+          "detail": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "result": { "const": "incomplete" } }, "required": ["result"] },
+      "then": {
+        "properties": {
+          "class": { "const": "incomplete" },
+          "ledger": { "const": "incomplete" },
+          "claim": { "const": "none" },
+          "consumed": { "const": null },
+          "remaining": { "const": null },
+          "overrun": { "const": null },
+          "frames": { "maxItems": 0 }
+        }
+      },
+      "else": {
+        "properties": {
+          "ledger": { "const": "complete" },
+          "consumed": { "type": "integer" },
+          "remaining": { "type": "integer" },
+          "overrun": { "type": "integer" },
+          "frames": { "minItems": 1 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "result": { "const": "completed" } }, "required": ["result"] },
+      "then": { "properties": { "class": { "const": "completed" } } }
+    },
+    {
+      "if": { "properties": { "result": { "const": "exhausted" } }, "required": ["result"] },
+      "then": {
+        "properties": {
+          "class": { "enum": ["outer_fuel_exhausted", "nested_fuel_exhausted"] }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "result": { "const": "trapped" } }, "required": ["result"] },
+      "then": {
+        "properties": {
+          "class": {
+            "enum": [
+              "outer_guest_trap",
+              "nested_guest_trap",
+              "outer_unclassified_trap",
+              "nested_unclassified_trap"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "frame": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frame", "role", "invocation", "module_sha256", "export", "entry_balance", "exit_balance", "settled_balance", "fuel_used", "overrun", "status", "trapped", "class", "boundary_balance", "error", "self_fuel"],
+      "properties": {
+        "frame": { "type": "integer", "minimum": 0 },
+        "role": { "enum": ["outer", "inner"] },
+        "invocation": { "type": "integer", "minimum": -1 },
+        "module_sha256": { "$ref": "#/$defs/sha256" },
+        "export": { "type": "string", "minLength": 1 },
+        "entry_balance": { "type": "integer", "minimum": 0, "maximum": 4611686018427387903 },
+        "exit_balance": { "type": "integer", "minimum": -9223372036854775808, "maximum": 9223372036854775807 },
+        "settled_balance": { "type": "integer", "minimum": 0, "maximum": 4611686018427387903 },
+        "fuel_used": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 },
+        "overrun": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 },
+        "status": { "type": ["integer", "null"], "minimum": 0, "maximum": 2147483647 },
+        "trapped": { "type": "boolean" },
+        "class": { "enum": ["completed", "fuel_exhausted", "guest_trap", "unclassified_trap", "aborted_at_boundary"] },
+        "boundary_balance": { "type": ["integer", "null"], "minimum": 0, "maximum": 4611686018427387903 },
+        "error": { "type": ["string", "null"] },
+        "self_fuel": { "type": "integer", "minimum": -9223372036854775808, "maximum": 9223372036854775807 }
+      }
+    }
+  }
+}

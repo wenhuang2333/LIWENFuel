@@ -1,0 +1,399 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/gcprofile"
+
+import {
+  "zhanshishan/liwenfuel/src/wasm",
+}
+
+// Values
+pub const GC_ADMISSION_SCHEMA_VERSION : String = "gc-admission-v1"
+
+pub const GC_COST_CORE_MODEL : String = "cost-v1"
+
+pub const GC_COST_MODEL_ID : String = "gc-cost-v0"
+
+pub const GC_COST_MODEL_MAX_BYTES : Int32 = 1048576
+
+pub const GC_COST_MODEL_MAX_RULES : Int32 = 64
+
+pub const GC_COST_MODEL_SCHEMA_VERSION : String = "gc-cost-model-v1"
+
+pub const GC_COST_MODEL_STATUS : String = "evaluating"
+
+pub const GC_COST_RECHECK_SCHEMA_VERSION : String = "gc-cost-recheck-v1"
+
+pub const GC_GRAPH_CHECK_SCHEMA_VERSION : String = "gc-graph-check-v1"
+
+pub const GC_GRAPH_REPORT_MAX_TYPES : Int32 = 1048576
+
+pub const GC_INVENTORY_CHECK_SCHEMA_VERSION : String = "gc-inventory-check-v1"
+
+pub const GC_INVENTORY_REPORT_MAX_INSTRUCTIONS : Int32 = 1048576
+
+pub const GC_INVENTORY_SCHEMA_VERSION : String = "gc-instruction-inventory-v1"
+
+pub const GC_METERING_PLAN_SCHEMA_VERSION : String = "gc-metering-plan-v1"
+
+pub const GC_PLAN_CHECK_SCHEMA_VERSION : String = "gc-plan-check-v1"
+
+pub const GC_PLAN_REPORT_MAX_BYTES : Int32 = 1048576
+
+pub const GC_PLAN_REPORT_MAX_SITES : Int32 = 1048576
+
+pub const GC_PROFILE_COST_MODEL : String = "cost-v1"
+
+pub const GC_PROFILE_COST_STATUS : String = "undefined-for-gc"
+
+pub const GC_PROFILE_SCHEMA_VERSION : String = "gc-profile-v1"
+
+pub const GC_PROFILE_STATUS : String = "defined-unsupported"
+
+pub const GC_PROFILE_VERSION : String = "gc-restricted-0"
+
+pub const GC_TYPE_CHECK_SCHEMA_VERSION : String = "gc-type-check-v1"
+
+pub const GC_TYPE_GRAPH_SCHEMA_VERSION : String = "gc-type-graph-v1"
+
+pub const GC_TYPE_RECHECK_SCHEMA_VERSION : String = "gc-type-recheck-v1"
+
+pub fn admit_gc(Bytes) -> GcAdmission
+
+pub fn gc2_cost_model_sha256() -> String
+
+pub fn gc2_cost_rules() -> Array[GcCostRule]
+
+pub fn gc_admission_exit_code(String) -> Int32
+
+pub fn gc_cost_check(GcCostModelReport) -> GcCostCheckReport
+
+pub fn gc_cost_host_recorded() -> Array[String]
+
+pub fn gc_cost_ledgers() -> Array[String]
+
+pub fn gc_cost_model_canonical() -> String
+
+pub fn gc_cost_model_report() -> GcCostModelReport
+
+pub fn gc_cost_report_check(String) -> GcCostCheckReport raise @wasm.LfError
+
+pub fn gc_cost_rule(Int32) -> GcCostRule?
+
+pub fn gc_cost_rules() -> Array[GcCostRule]
+
+pub fn gc_graph_check(Bytes, GcTypeGraphReport) -> GcGraphCheck raise @wasm.LfError
+
+pub fn gc_graph_report_check(Bytes, String) -> GcGraphCheck raise @wasm.LfError
+
+pub fn gc_instruction_inventory_report(Bytes) -> GcInstructionInventoryReport raise @wasm.LfError
+
+pub fn gc_inventory_check(Bytes, GcInstructionInventoryReport) -> GcInventoryCheck raise @wasm.LfError
+
+pub fn gc_inventory_report_check(Bytes, String) -> GcInventoryCheck raise @wasm.LfError
+
+pub fn gc_metering_plan(Bytes) -> GcMeteringPlan raise @wasm.LfError
+
+pub fn gc_module_shape() -> Array[String]
+
+pub fn gc_plan_check(Bytes, GcMeteringPlan) -> GcPlanCheck raise @wasm.LfError
+
+pub fn gc_plan_report_check(Bytes, String) -> GcPlanCheck raise @wasm.LfError
+
+pub fn gc_profile() -> GcProfile
+
+pub fn gc_profile_sha256() -> String
+
+pub fn gc_type_check_report(Bytes) -> GcTypeCheckReport raise @wasm.LfError
+
+pub fn gc_type_graph_report(Bytes) -> GcTypeGraphReport raise @wasm.LfError
+
+pub fn gc_type_recheck(Bytes, GcTypeCheckReport) -> GcTypeRecheck raise @wasm.LfError
+
+pub fn gc_type_report_check(Bytes, String) -> GcTypeRecheck raise @wasm.LfError
+
+pub fn parse_gc_cost_model(String) -> GcCostModelReport raise @wasm.LfError
+
+pub fn parse_gc_instruction_inventory(String) -> GcInstructionInventoryReport raise @wasm.LfError
+
+pub fn parse_gc_metering_plan(String) -> GcMeteringPlan raise @wasm.LfError
+
+pub fn parse_gc_type_check_report(String) -> GcTypeCheckReport raise @wasm.LfError
+
+pub fn parse_gc_type_graph_report(String) -> GcTypeGraphReport raise @wasm.LfError
+
+// Errors
+
+// Types and methods
+pub(all) struct GcAdmission {
+  schema_version : String
+  profile_version : String
+  profile_sha256 : String
+  module_sha256 : String
+  status : String
+  code : String?
+  feature : String?
+  offset : Int32?
+  reason : String
+}
+pub fn GcAdmission::to_json(Self) -> String
+
+pub(all) struct GcCostCheckReport {
+  schema_version : String
+  profile_version : String
+  cost_model : String
+  status : String
+  expected_model_sha256 : String
+  actual_model_sha256 : String
+  expected_rules : Int32
+  actual_rules : Int32
+  expected_receipt_ready_rules : Int32
+  actual_receipt_ready_rules : Int32
+  mismatches : Array[GcCostMismatch]
+  recheck_sha256 : String
+}
+pub fn GcCostCheckReport::canonical(Self) -> String
+pub fn GcCostCheckReport::to_json(Self) -> String
+
+pub(all) struct GcCostMismatch {
+  index : Int32
+  field : String
+  expected : String
+  actual : String
+}
+
+pub(all) struct GcCostModelReport {
+  schema_version : String
+  profile_version : String
+  cost_model : String
+  status : String
+  core_cost_model : String
+  total_instructions : Int32
+  defined_rules : Int32
+  receipt_ready_rules : Int32
+  ledgers : Array[String]
+  host_recorded : Array[String]
+  rules : Array[GcCostRule]
+  model_sha256 : String
+}
+pub fn GcCostModelReport::to_json(Self) -> String
+
+pub(all) struct GcCostRule {
+  subopcode : Int32
+  name : String
+  source : GcCostSource
+  base : Int32
+  per_unit : Int32
+  unit : String
+  zero_length : String
+  overflow : String
+  trap_order : String
+  receipt_ready : Bool
+}
+pub fn GcCostRule::cost_for(Self, Int64) -> Int64?
+
+pub(all) enum GcCostSource {
+  Static
+  OperandLength(String)
+  ImmediateCount
+}
+pub fn GcCostSource::kind(Self) -> String
+pub fn GcCostSource::operand(Self) -> String
+
+pub(all) struct GcGraphCheck {
+  schema_version : String
+  profile_version : String
+  module_sha256 : String
+  graph_sha256 : String
+  second_sha256 : String
+  status : String
+  expected_first_gc_offset : Int32?
+  actual_first_gc_offset : Int32?
+  expected_types : Int32
+  actual_types : Int32
+  expected_fields : Int32
+  actual_fields : Int32
+  mismatches : Array[GcPlanMismatch]
+}
+pub fn GcGraphCheck::to_json(Self) -> String
+
+pub(all) struct GcInstructionInventoryReport {
+  schema_version : String
+  profile_version : String
+  status : String
+  module_sha256 : String
+  body_count : Int32
+  instruction_count : Int32
+  instructions : Array[@wasm.GcInstrUse]
+  inventory_sha256 : String
+}
+pub fn GcInstructionInventoryReport::canonical(Self) -> String
+pub fn GcInstructionInventoryReport::to_json(Self) -> String
+
+pub(all) struct GcInventoryCheck {
+  schema_version : String
+  profile_version : String
+  module_sha256 : String
+  inventory_sha256 : String
+  second_sha256 : String
+  status : String
+  expected_bodies : Int32
+  actual_bodies : Int32
+  expected_instructions : Int32
+  actual_instructions : Int32
+  expected_immediates : Int32
+  actual_immediates : Int32
+  mismatches : Array[GcPlanMismatch]
+}
+pub fn GcInventoryCheck::to_json(Self) -> String
+
+pub(all) struct GcMeteringPlan {
+  schema_version : String
+  profile_version : String
+  cost_model : String
+  cost_model_sha256 : String
+  module_sha256 : String
+  status : String
+  body_count : Int32
+  instruction_count : Int32
+  static_sites : Int32
+  immediate_sites : Int32
+  dynamic_sites : Int32
+  static_precharge_total : Int64
+  static_complete : Bool
+  receipt_ready : Bool
+  sites : Array[GcMeteringSite]
+  plan_sha256 : String
+}
+pub fn GcMeteringPlan::canonical(Self) -> String
+pub fn GcMeteringPlan::to_json(Self) -> String
+
+pub(all) struct GcMeteringSite {
+  body_index : Int32
+  offset : Int32
+  subopcode : Int32
+  name : String
+  source : String
+  checkpoint : String
+  base : Int32
+  per_unit : Int32
+  unit : String
+  units : Int64?
+  static_cost : Int64?
+  runtime_operand : String?
+  receipt_ready : Bool
+}
+
+pub(all) struct GcPlanCheck {
+  schema_version : String
+  profile_version : String
+  module_sha256 : String
+  plan_sha256 : String
+  second_sha256 : String
+  status : String
+  expected_sites : Int32
+  actual_sites : Int32
+  mismatches : Array[GcPlanMismatch]
+}
+pub fn GcPlanCheck::to_json(Self) -> String
+
+pub(all) struct GcPlanMismatch {
+  index : Int32
+  field : String
+  expected : String
+  actual : String
+}
+
+pub(all) struct GcProfile {
+  schema_version : String
+  profile_version : String
+  status : String
+  cost_model : String
+  cost_status : String
+  supported_instructions : Array[String]
+  supported_types : Array[String]
+  instructions : Array[@wasm.GcOpcodeInfo]
+  type_forms : Array[@wasm.GcTypeForm]
+  module_shape : Array[String]
+  profile_sha256 : String
+}
+pub fn GcProfile::to_json(Self) -> String
+
+pub(all) struct GcTypeCheckReport {
+  schema_version : String
+  profile_version : String
+  status : String
+  module_sha256 : String
+  type_count : Int32
+  supertype_edges : Int32
+  concrete_refs : Int32
+  runtime_type_uses : Int32
+  module_type_uses : Int32
+  checks : Array[String]
+  not_checked : Array[String]
+  admission_unchanged : Bool
+  receipt_ready : Bool
+  issues : Array[GcTypeIssue]
+  check_sha256 : String
+}
+pub fn GcTypeCheckReport::canonical(Self) -> String
+pub fn GcTypeCheckReport::to_json(Self) -> String
+
+pub(all) struct GcTypeGraphReport {
+  schema_version : String
+  profile_version : String
+  status : String
+  module_sha256 : String
+  first_gc_offset : Int32?
+  types : Array[@wasm.GcTypeDef]
+  graph_sha256 : String
+}
+pub fn GcTypeGraphReport::canonical(Self) -> String
+pub fn GcTypeGraphReport::to_json(Self) -> String
+
+pub(all) struct GcTypeIssue {
+  code : String
+  type_index : Int32
+  offset : Int32
+  detail : String
+}
+
+pub(all) struct GcTypeRecheck {
+  schema_version : String
+  profile_version : String
+  module_sha256 : String
+  check_sha256 : String
+  second_sha256 : String
+  status : String
+  expected_status : String
+  actual_status : String
+  expected_types : Int32
+  actual_types : Int32
+  expected_supertype_edges : Int32
+  actual_supertype_edges : Int32
+  expected_concrete_refs : Int32
+  actual_concrete_refs : Int32
+  expected_runtime_type_uses : Int32
+  actual_runtime_type_uses : Int32
+  expected_module_type_uses : Int32
+  actual_module_type_uses : Int32
+  expected_issues : Int32
+  actual_issues : Array[GcTypeSecondIssue]
+  mismatches : Array[GcPlanMismatch]
+}
+pub fn GcTypeRecheck::second_canonical(Self) -> String
+pub fn GcTypeRecheck::to_json(Self) -> String
+
+pub(all) struct GcTypeSecondIssue {
+  code : String
+  type_index : Int32
+  offset : Int32
+}
+
+pub(all) enum GcVerdict {
+  NotGc
+  Rejected
+  Malformed
+}
+
+// Type aliases
+
+// Traits

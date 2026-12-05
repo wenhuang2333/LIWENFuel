@@ -1,0 +1,85 @@
+{
+  "schema_version": "release-bundle-v1",
+  "profile": "core-mvp.1",
+  "rule_id": "29c4f2e4f979920a",
+  "spec": {
+    "path": "docs/LFS-1.md",
+    "sha256": "dddf2440959176190194c0157144e3b0c38142e4d00d923364a816e9c2b9a87b"
+  },
+  "canonical_example": {
+    "path": "examples/add.wasm",
+    "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+    "metered_sha256": "b6c1149beea9dca6125dcd5f23f44fe2df6c5f2099670043a3051a866ec2f25b",
+    "vector_module": "coverage-add"
+  },
+  "identity": {
+    "manifest": {
+      "path": "docs/vectors/identity/identity-manifest-v1.json",
+      "sha256": "967310d667946eece274423755dd01c85b73372f9e79cfc7b27ebb38eebf9803",
+      "manifest_sha256": "b35f2fa1a63a8b3480d3441cbf66819c2806f1d5a60f62721d6105740f1b48a2"
+    },
+    "identities": [
+      {
+        "kind": "cost_model",
+        "id": "cost-v1",
+        "sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055"
+      },
+      {
+        "kind": "dynamic_cost",
+        "id": "cost-v1",
+        "sha256": "47e972fdf4edd0c3e844aaf60566f0062b8dc2bda0dc53c9e94740b8386d7582"
+      },
+      {
+        "kind": "enforcement_policy",
+        "id": "LFS-1",
+        "sha256": "e2cec1d2956d6850c6c5ab3b370cc147e412a3cc8a7521fd916df6a39f57f741"
+      },
+      {
+        "kind": "core_abi",
+        "id": "LFS-1.abi.1",
+        "sha256": "298dd2798a8a81ce8dc34e93a14ea3981dd9b1485d623cc3800a58be9a12c51b"
+      },
+      {
+        "kind": "feature_profile",
+        "id": "core-mvp.1",
+        "sha256": "dbb7d352f3823ef7c9a174e4661ac967137da3a9cdbe055cbb9a3efce83c5c63"
+      },
+      {
+        "kind": "ruleset",
+        "id": "ruleset-v1",
+        "sha256": "4176a305ea4cae7a79e55bd40056f0db83d4cde51969905026e743767b206792"
+      },
+      {
+        "kind": "metering_layout",
+        "id": "metering-layout-v1",
+        "sha256": "d50dca33f269a101c0bc1d0a8c93201f9f94c48d5f71e62921e2fadc77956f51"
+      }
+    ]
+  },
+  "vectors": {
+    "packs": [
+      {
+        "path": "docs/vectors/proof/vector-pack-v1.json",
+        "sha256": "5d4d796aea8365c01d5c3fec35c0527b0929f802a7e7a9ede2ac83c3f48c199c",
+        "positive": [
+          "coverage-add-verified",
+          "bound-countdown-verified"
+        ],
+        "negative": [
+          "coverage-witness-tampered",
+          "coverage-assumptions-tampered",
+          "coverage-metered-mismatch",
+          "bound-expression-tampered",
+          "bound-assumptions-tampered",
+          "bound-domain-widened"
+        ]
+      }
+    ]
+  },
+  "cost_baseline": {
+    "path": "docs/vectors/cost/baseline-v1.json",
+    "sha256": "7ac37931ee901a2ea5526e87a7e9639e5eb90a350a20290a1890d37cf15b4cbc",
+    "rule_id": "29c4f2e4f979920a",
+    "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055"
+  }
+}

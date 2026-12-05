@@ -1,0 +1,363 @@
+{
+  "schema_version": "version-replay-record-v1",
+  "mode": "record",
+  "tool": {
+    "version": "liwenfuel 0.2.0 (LFS-1)",
+    "sha256": "9237dc2759a490a368e7c64b346e5dfbecf93c3b8ef7f60f57f28d76cc836029"
+  },
+  "vector_pack": {
+    "path": "docs/vectors/version/vector-pack-v1.json",
+    "sha256": "650d3bf552b1ef37ce9b645466424a2ef45ed9d0632f96577f186e663825ba58"
+  },
+  "environment": {
+    "engine": "v8",
+    "node": "v24.15.0",
+    "platform": "darwin"
+  },
+  "identity": {
+    "exit": 0,
+    "report": {
+      "cost_model": "cost-v1",
+      "rule_id": "29c4f2e4f979920a",
+      "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055"
+    }
+  },
+  "cases": [
+    {
+      "id": "add",
+      "module_sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+      "instrument": {
+        "exit": 0,
+        "stdout": "instrumented <root>/examples/add.wasm -> <work>/add.metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=3\n  input=39B output=1387B\n\n",
+        "stderr": "",
+        "metered_sha256": "b6c1149beea9dca6125dcd5f23f44fe2df6c5f2099670043a3051a866ec2f25b",
+        "metered_bytes": 1387
+      },
+      "verify": {
+        "exit": 0,
+        "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"ok\": true,\n  \"verification_level\": \"original-bound\",\n  \"erased_sha256\": \"0ccb3fd27ff69aba36a140aaec0c8b9fdf1a766e8cecb515eeaa4b36fe8baac0\",\n  \"violations\": [],\n  \"stats\": {\n    \"functions_checked\": 1,\n    \"charge_points\": 1,\n    \"max_segment_cost\": 3\n  }\n}\n\n",
+        "stderr": "",
+        "report": {
+          "schema_version": "report-v1",
+          "ok": true,
+          "verification_level": "original-bound",
+          "erased_sha256": "0ccb3fd27ff69aba36a140aaec0c8b9fdf1a766e8cecb515eeaa4b36fe8baac0",
+          "violations": [],
+          "stats": {
+            "functions_checked": 1,
+            "charge_points": 1,
+            "max_segment_cost": 3
+          }
+        }
+      },
+      "run": {
+        "exit": 0,
+        "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 100,\n  \"fuel_after\": 97,\n  \"fuel_used\": 3,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"3\"\n}\n\n",
+        "stderr": "",
+        "report": {
+          "schema_version": "report-v1",
+          "engine": "v8",
+          "engine_version": "13.6.233.17-node.48",
+          "adapter_capability": "same_instance",
+          "instance_lifecycle": "set_and_call_and_get_on_one_instance",
+          "budget_set": true,
+          "fuel_before": 100,
+          "fuel_after": 97,
+          "fuel_used": 3,
+          "status": 0,
+          "class": "completed",
+          "trapped": false,
+          "result": "3"
+        }
+      }
+    },
+    {
+      "id": "fill-n0",
+      "module_sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
+      "instrument": {
+        "exit": 0,
+        "stdout": "instrumented <root>/examples/lia/vectors/fill.wasm -> <work>/fill-n0.metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=4\n  input=51B output=1401B\n\n",
+        "stderr": "",
+        "metered_sha256": "e5ca173f586557033a0415d5f4e319e338f2b7ff7298079f1eb0a5538b14bf57",
+        "metered_bytes": 1401
+      },
+      "verify": {
+        "exit": 0,
+        "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"ok\": true,\n  \"verification_level\": \"original-bound\",\n  \"erased_sha256\": \"2319cc32bdfaf47cc565f03899bed36ed0dc4a2e62712c214d86363892075a54\",\n  \"violations\": [],\n  \"stats\": {\n    \"functions_checked\": 1,\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4\n  }\n}\n\n",
+        "stderr": "",
+        "report": {
+          "schema_version": "report-v1",
+          "ok": true,
+          "verification_level": "original-bound",
+          "erased_sha256": "2319cc32bdfaf47cc565f03899bed36ed0dc4a2e62712c214d86363892075a54",
+          "violations": [],
+          "stats": {
+            "functions_checked": 1,
+            "charge_points": 1,
+            "max_segment_cost": 4
+          }
+        }
+      },
+      "run": {
+        "exit": 0,
+        "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 1000,\n  \"fuel_after\": 986,\n  \"fuel_used\": 14,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
+        "stderr": "",
+        "report": {
+          "schema_version": "report-v1",
+          "engine": "v8",
+          "engine_version": "13.6.233.17-node.48",
+          "adapter_capability": "same_instance",
+          "instance_lifecycle": "set_and_call_and_get_on_one_instance",
+          "budget_set": true,
+          "fuel_before": 1000,
+          "fuel_after": 986,
+          "fuel_used": 14,
+          "status": 0,
+          "class": "completed",
+          "trapped": false,
+          "result": "0"
+        }
+      }
+    },
+    {
+      "id": "fill-n8",
+      "module_sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
+      "instrument": {
+        "exit": 0,
+        "stdout": "instrumented <root>/examples/lia/vectors/fill.wasm -> <work>/fill-n8.metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=4\n  input=51B output=1401B\n\n",
+        "stderr": "",
+        "metered_sha256": "e5ca173f586557033a0415d5f4e319e338f2b7ff7298079f1eb0a5538b14bf57",
+        "metered_bytes": 1401
+      },
+      "verify": {
+        "exit": 0,
+        "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"ok\": true,\n  \"verification_level\": \"original-bound\",\n  \"erased_sha256\": \"2319cc32bdfaf47cc565f03899bed36ed0dc4a2e62712c214d86363892075a54\",\n  \"violations\": [],\n  \"stats\": {\n    \"functions_checked\": 1,\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4\n  }\n}\n\n",
+        "stderr": "",
+        "report": {
+          "schema_version": "report-v1",
+          "ok": true,
+          "verification_level": "original-bound",
+          "erased_sha256": "2319cc32bdfaf47cc565f03899bed36ed0dc4a2e62712c214d86363892075a54",
+          "violations": [],
+          "stats": {
+            "functions_checked": 1,
+            "charge_points": 1,
+            "max_segment_cost": 4
+          }
+        }
+      },
+      "run": {
+        "exit": 0,
+        "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 1000,\n  \"fuel_after\": 985,\n  \"fuel_used\": 15,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
+        "stderr": "",
+        "report": {
+          "schema_version": "report-v1",
+          "engine": "v8",
+          "engine_version": "13.6.233.17-node.48",
+          "adapter_capability": "same_instance",
+          "instance_lifecycle": "set_and_call_and_get_on_one_instance",
+          "budget_set": true,
+          "fuel_before": 1000,
+          "fuel_after": 985,
+          "fuel_used": 15,
+          "status": 0,
+          "class": "completed",
+          "trapped": false,
+          "result": "0"
+        }
+      }
+    },
+    {
+      "id": "fill-n9",
+      "module_sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
+      "instrument": {
+        "exit": 0,
+        "stdout": "instrumented <root>/examples/lia/vectors/fill.wasm -> <work>/fill-n9.metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=4\n  input=51B output=1401B\n\n",
+        "stderr": "",
+        "metered_sha256": "e5ca173f586557033a0415d5f4e319e338f2b7ff7298079f1eb0a5538b14bf57",
+        "metered_bytes": 1401
+      },
+      "verify": {
+        "exit": 0,
+        "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"ok\": true,\n  \"verification_level\": \"original-bound\",\n  \"erased_sha256\": \"2319cc32bdfaf47cc565f03899bed36ed0dc4a2e62712c214d86363892075a54\",\n  \"violations\": [],\n  \"stats\": {\n    \"functions_checked\": 1,\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4\n  }\n}\n\n",
+        "stderr": "",
+        "report": {
+          "schema_version": "report-v1",
+          "ok": true,
+          "verification_level": "original-bound",
+          "erased_sha256": "2319cc32bdfaf47cc565f03899bed36ed0dc4a2e62712c214d86363892075a54",
+          "violations": [],
+          "stats": {
+            "functions_checked": 1,
+            "charge_points": 1,
+            "max_segment_cost": 4
+          }
+        }
+      },
+      "run": {
+        "exit": 0,
+        "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 1000,\n  \"fuel_after\": 984,\n  \"fuel_used\": 16,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
+        "stderr": "",
+        "report": {
+          "schema_version": "report-v1",
+          "engine": "v8",
+          "engine_version": "13.6.233.17-node.48",
+          "adapter_capability": "same_instance",
+          "instance_lifecycle": "set_and_call_and_get_on_one_instance",
+          "budget_set": true,
+          "fuel_before": 1000,
+          "fuel_after": 984,
+          "fuel_used": 16,
+          "status": 0,
+          "class": "completed",
+          "trapped": false,
+          "result": "0"
+        }
+      }
+    },
+    {
+      "id": "fill-n1024",
+      "module_sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
+      "instrument": {
+        "exit": 0,
+        "stdout": "instrumented <root>/examples/lia/vectors/fill.wasm -> <work>/fill-n1024.metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=4\n  input=51B output=1401B\n\n",
+        "stderr": "",
+        "metered_sha256": "e5ca173f586557033a0415d5f4e319e338f2b7ff7298079f1eb0a5538b14bf57",
+        "metered_bytes": 1401
+      },
+      "verify": {
+        "exit": 0,
+        "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"ok\": true,\n  \"verification_level\": \"original-bound\",\n  \"erased_sha256\": \"2319cc32bdfaf47cc565f03899bed36ed0dc4a2e62712c214d86363892075a54\",\n  \"violations\": [],\n  \"stats\": {\n    \"functions_checked\": 1,\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4\n  }\n}\n\n",
+        "stderr": "",
+        "report": {
+          "schema_version": "report-v1",
+          "ok": true,
+          "verification_level": "original-bound",
+          "erased_sha256": "2319cc32bdfaf47cc565f03899bed36ed0dc4a2e62712c214d86363892075a54",
+          "violations": [],
+          "stats": {
+            "functions_checked": 1,
+            "charge_points": 1,
+            "max_segment_cost": 4
+          }
+        }
+      },
+      "run": {
+        "exit": 0,
+        "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 1000,\n  \"fuel_after\": 858,\n  \"fuel_used\": 142,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
+        "stderr": "",
+        "report": {
+          "schema_version": "report-v1",
+          "engine": "v8",
+          "engine_version": "13.6.233.17-node.48",
+          "adapter_capability": "same_instance",
+          "instance_lifecycle": "set_and_call_and_get_on_one_instance",
+          "budget_set": true,
+          "fuel_before": 1000,
+          "fuel_after": 858,
+          "fuel_used": 142,
+          "status": 0,
+          "class": "completed",
+          "trapped": false,
+          "result": "0"
+        }
+      }
+    },
+    {
+      "id": "loop-budget-20",
+      "module_sha256": "2e45e8f775cfe3fd8bffb43879f8b61843df68edac8b9e38db191fcf0d448262",
+      "instrument": {
+        "exit": 0,
+        "stdout": "instrumented <root>/examples/lia/vectors/loop.wasm -> <work>/loop-budget-20.metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=2 max_segment_cost=2\n  input=41B output=1406B\n\n",
+        "stderr": "",
+        "metered_sha256": "bf9d5753fb7c2824d336c31e873e2764c1bbb2aa0a3136f82d9c6dfa482e82a3",
+        "metered_bytes": 1406
+      },
+      "verify": {
+        "exit": 0,
+        "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"ok\": true,\n  \"verification_level\": \"original-bound\",\n  \"erased_sha256\": \"1a5ad5833cc77625ec6630ceff2ca530aff83593bbf70a6f4855add51b3a5106\",\n  \"violations\": [],\n  \"stats\": {\n    \"functions_checked\": 1,\n    \"charge_points\": 2,\n    \"max_segment_cost\": 2\n  }\n}\n\n",
+        "stderr": "",
+        "report": {
+          "schema_version": "report-v1",
+          "ok": true,
+          "verification_level": "original-bound",
+          "erased_sha256": "1a5ad5833cc77625ec6630ceff2ca530aff83593bbf70a6f4855add51b3a5106",
+          "violations": [],
+          "stats": {
+            "functions_checked": 1,
+            "charge_points": 2,
+            "max_segment_cost": 2
+          }
+        }
+      },
+      "run": {
+        "exit": 20,
+        "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 20,\n  \"fuel_after\": -2,\n  \"fuel_used\": 22,\n  \"status\": 1,\n  \"class\": \"fuel_exhausted\",\n  \"trapped\": true,\n  \"result\": \"null\"\n}\n\n",
+        "stderr": "",
+        "report": {
+          "schema_version": "report-v1",
+          "engine": "v8",
+          "engine_version": "13.6.233.17-node.48",
+          "adapter_capability": "same_instance",
+          "instance_lifecycle": "set_and_call_and_get_on_one_instance",
+          "budget_set": true,
+          "fuel_before": 20,
+          "fuel_after": -2,
+          "fuel_used": 22,
+          "status": 1,
+          "class": "fuel_exhausted",
+          "trapped": true,
+          "result": "null"
+        }
+      }
+    },
+    {
+      "id": "unreachable",
+      "module_sha256": "3d02ed928cb526a2d05bc5675f29c349a3344be8e59c58d64203e009d0818900",
+      "instrument": {
+        "exit": 0,
+        "stdout": "instrumented <root>/examples/lia/vectors/trap.wasm -> <work>/unreachable.metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=1\n  input=37B output=1385B\n\n",
+        "stderr": "",
+        "metered_sha256": "29da5b61aa5634659ca82db73b052cc4abf160aa7735aee4b1883dd64ab61b5d",
+        "metered_bytes": 1385
+      },
+      "verify": {
+        "exit": 0,
+        "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"ok\": true,\n  \"verification_level\": \"original-bound\",\n  \"erased_sha256\": \"2627990138bf46d0f3e82e521f93a2e0ab7744e5d44ab4386c9709abe42fce18\",\n  \"violations\": [],\n  \"stats\": {\n    \"functions_checked\": 1,\n    \"charge_points\": 1,\n    \"max_segment_cost\": 1\n  }\n}\n\n",
+        "stderr": "",
+        "report": {
+          "schema_version": "report-v1",
+          "ok": true,
+          "verification_level": "original-bound",
+          "erased_sha256": "2627990138bf46d0f3e82e521f93a2e0ab7744e5d44ab4386c9709abe42fce18",
+          "violations": [],
+          "stats": {
+            "functions_checked": 1,
+            "charge_points": 1,
+            "max_segment_cost": 1
+          }
+        }
+      },
+      "run": {
+        "exit": 21,
+        "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 100,\n  \"fuel_after\": 99,\n  \"fuel_used\": 1,\n  \"status\": 0,\n  \"class\": \"guest_trap\",\n  \"trapped\": true,\n  \"result\": \"null\"\n}\n\n",
+        "stderr": "",
+        "report": {
+          "schema_version": "report-v1",
+          "engine": "v8",
+          "engine_version": "13.6.233.17-node.48",
+          "adapter_capability": "same_instance",
+          "instance_lifecycle": "set_and_call_and_get_on_one_instance",
+          "budget_set": true,
+          "fuel_before": 100,
+          "fuel_after": 99,
+          "fuel_used": 1,
+          "status": 0,
+          "class": "guest_trap",
+          "trapped": true,
+          "result": "null"
+        }
+      }
+    }
+  ]
+}

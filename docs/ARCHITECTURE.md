@@ -10,7 +10,9 @@
 | `src/instrument` | 模块改写、计量片段、原子写 |
 | `src/verify` | 独立验证 V1–V4、擦除比较、证书校验 |
 | `src/cert` | 严格收据、SHA-256、ABI 常量 |
-| `src/symbolic` | 条件成本表达式与约束求值 |
+| `src/symbolic` | 条件成本表达式、约束求值与符号化形态 |
+| `src/proof` | Coverage Proof v1 与 Bound Proof v1 的生成、解析和独立检查；两个检查器都用第二解码器构造分析输入；检查器含独立第二解码器、第二成本表、第二编码器、第二覆盖扫描器，以及独立的第二形态分析器与第二表达式/约束/参数域实现 |
+| `src/contract` | C0 WIT 契约描述的严格校验与稳定身份 |
 | `src/engine` | V8 同实例与 wasm5 进程适配器 |
 | `src/lab` | 跨运行时可比较性判定与分级矩阵 |
 | `cmd/liwenfuel` | CLI；native-only |

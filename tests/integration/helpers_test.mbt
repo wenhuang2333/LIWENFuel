@@ -77,3 +77,11 @@ pub fn instrument_and_verify(body : Bytes, with_memory : Bool) -> @verify.Verify
   let out = @instrument.instrument(input, @instrument.Config::default())
   @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default())
 }
+
+///|
+fn fixture_tmp(name : String) -> String {
+  let dir = @env.get_env_var("TMPDIR").unwrap_or(
+    @env.get_env_var("TEMP").unwrap_or(@env.get_env_var("TMP").unwrap_or("/tmp")),
+  )
+  dir + "/" + name
+}

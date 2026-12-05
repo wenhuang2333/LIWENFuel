@@ -62,7 +62,7 @@ async test "I-03 symbolic bound is conditional and carries both hashes" {
     println("skipped: CLI binary not built")
     return
   }
-  let path = "/tmp/liwenfuel_sym_bound.wasm"
+  let path = fixture_tmp("liwenfuel_sym_bound.wasm")
   try @fs.write_bytes_to_file(path, sym_module()) catch {
     _ => ()
   }
@@ -92,7 +92,7 @@ async test "I-03 symbolic bound without constraints is refused" {
     println("skipped: CLI binary not built")
     return
   }
-  let path = "/tmp/liwenfuel_sym_noconstraint.wasm"
+  let path = fixture_tmp("liwenfuel_sym_noconstraint.wasm")
   try @fs.write_bytes_to_file(path, sym_module()) catch {
     _ => ()
   }

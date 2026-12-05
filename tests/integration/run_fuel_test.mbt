@@ -29,7 +29,7 @@ fn prepare_metered(tag : String) -> String {
   } noraise {
     r => r
   }
-  let path = "/tmp/liwenfuel_run_" + tag + ".wasm"
+  let path = fixture_tmp("liwenfuel_run_" + tag + ".wasm")
   let _ = try @fs.write_bytes_to_file(path, out.bytes) catch {
     e => {
       println("write failed")
@@ -135,8 +135,8 @@ async test "R-10 instrument -o - writes only the metered Wasm bytes" {
     println("skipped: CLI binary not built")
     return
   }
-  let input = "/tmp/liwenfuel_r10_in.wasm"
-  let file_out = "/tmp/liwenfuel_r10_file.wasm"
+  let input = fixture_tmp("liwenfuel_r10_in.wasm")
+  let file_out = fixture_tmp("liwenfuel_r10_file.wasm")
   try @fs.write_bytes_to_file(input, c42_module()) catch {
     _ => abort("cannot write R-10 input")
   }
@@ -183,7 +183,7 @@ async test "R-09 run refuses a budget it cannot enforce" {
     println("skipped: CLI binary not built")
     return
   }
-  let raw = "/tmp/liwenfuel_r09_raw.wasm"
+  let raw = fixture_tmp("liwenfuel_r09_raw.wasm")
   try @fs.write_bytes_to_file(raw, c42_module()) catch {
     _ => abort("cannot write R-09 input")
   }
@@ -297,7 +297,7 @@ async test "R-09 forged __lf_fuel_set/get exports do not satisfy --fuel" {
     println("skipped: node not available")
     return
   }
-  let path = "/tmp/liwenfuel_r09_forged.wasm"
+  let path = fixture_tmp("liwenfuel_r09_forged.wasm")
   try @fs.write_bytes_to_file(path, forged_abi_module()) catch {
     _ => abort("cannot write forged ABI module")
   }
@@ -324,7 +324,7 @@ async test "R-10 -o - with --report - is a usage error" {
     println("skipped: CLI binary not built")
     return
   }
-  let input = "/tmp/liwenfuel_r10_conflict_in.wasm"
+  let input = fixture_tmp("liwenfuel_r10_conflict_in.wasm")
   try @fs.write_bytes_to_file(input, c42_module()) catch {
     _ => abort("cannot write R-10 conflict input")
   }

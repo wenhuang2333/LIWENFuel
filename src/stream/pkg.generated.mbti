@@ -1,0 +1,168 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/stream"
+
+// Values
+pub const STREAM_CONTINUATION_SCHEMA_VERSION : String = "stream-continuation-v1"
+
+pub const STREAM_DEFAULT_MAX_POLLS : Int32 = 32
+
+pub const STREAM_ERROR_SCHEMA_VERSION : String = "stream-context-error-v1"
+
+pub const STREAM_JOB_SCHEMA_VERSION : String = "stream-context-v1"
+
+pub const STREAM_MAX_BUDGET : Int64 = 4611686018427387903
+
+pub const STREAM_MAX_EXEC_OUTPUT_BYTES : Int32 = 1048576
+
+pub const STREAM_MAX_FIELD_BYTES : Int32 = 4096
+
+pub const STREAM_MAX_FRAMES : Int32 = 256
+
+pub const STREAM_MAX_JOB_BYTES : Int32 = 65536
+
+pub const STREAM_MAX_JSON_INTEGER : Double = 9007199254740991.0
+
+pub const STREAM_MAX_POLLS_LIMIT : Int32 = 128
+
+pub const STREAM_REPORT_SCHEMA_VERSION : String = "stream-context-report-v1"
+
+pub fn parse_stream_execution(String) -> StreamExecution raise StreamError
+
+pub fn parse_stream_job(String) -> StreamJob raise StreamError
+
+pub fn settle_stream(StreamJob, StreamArtifact, StreamExecution) -> StreamReport
+
+pub fn stream_error_json(String, String, String) -> String
+
+// Errors
+pub(all) suberror StreamError {
+  StreamMalformed(String)
+  StreamUnsupported(String)
+  StreamResourceLimit(String)
+}
+
+// Types and methods
+pub(all) struct StreamArtifact {
+  outer_module_sha256 : String
+  outer_original_sha256 : String?
+  outer_verification : String
+  start_export : String
+  inner_module_sha256 : String
+  inner_original_sha256 : String?
+  inner_verification : String
+  poll_export : String
+  job_sha256 : String
+}
+
+pub(all) struct StreamCheck {
+  id : String
+  status : String
+  detail : String
+}
+
+pub(all) struct StreamEvent {
+  after_frame : Int32
+  kind : String
+  charged_fuel : Int64
+}
+
+pub(all) struct StreamExecution {
+  ok : Bool
+  stage : String?
+  error : String?
+  budget : Int64
+  class : String
+  frames : Array[StreamReading]
+  waits : Array[StreamWait]
+  events : Array[StreamEvent]
+  engine_version : String
+}
+
+pub(all) struct StreamFrame {
+  index : Int32
+  role : String
+  poll_index : Int32
+  module_sha256 : String
+  export_name : String
+  owner : String
+  entry_balance : Int64
+  exit_balance : Int64
+  settled_balance : Int64
+  fuel_used : Int64
+  overrun : Int64
+  status : Int32?
+  trapped : Bool
+  class : String
+  poll_result : Int32?
+  error : String?
+  self_fuel : Int64
+}
+
+pub(all) struct StreamInner {
+  module_path : String
+  original_path : String?
+  poll_export : String
+}
+
+pub(all) struct StreamJob {
+  budget : Int64
+  outer : StreamOuter
+  inner : StreamInner
+  max_polls : Int32
+  cancel_after_pending : Int32?
+  release : Bool
+  job_sha256 : String
+}
+
+pub(all) struct StreamOuter {
+  module_path : String
+  original_path : String?
+  start_export : String
+}
+
+pub(all) struct StreamReading {
+  role : String
+  poll_index : Int32
+  entry_balance : Int64
+  exit_balance : Int64
+  status : Int32?
+  trapped : Bool
+  class : String
+  poll_result : Int32?
+  error : String?
+}
+
+pub(all) struct StreamReport {
+  result : String
+  class : String
+  context_id : String
+  continuation_id : String
+  job_sha256 : String
+  budget : Int64
+  consumed : Int64?
+  remaining : Int64?
+  overrun : Int64?
+  wait_fuel : Int64?
+  items : Int32?
+  closed : Bool?
+  cancelled : Bool?
+  released : Bool?
+  ledger : String
+  claim : String
+  artifact : StreamArtifact
+  frames : Array[StreamFrame]
+  waits : Array[StreamWait]
+  events : Array[StreamEvent]
+  checks : Array[StreamCheck]
+}
+pub fn StreamReport::to_json(Self) -> String
+
+pub(all) struct StreamWait {
+  after_frame : Int32
+  kind : String
+  charged_fuel : Int64
+}
+
+// Type aliases
+
+// Traits

@@ -120,7 +120,7 @@ fn build_over_cfg(instrs : Array[@wasm.Instr], segs : Array[SegReq]) -> OverCfg 
       if sp > 0 {
         sp = sp - 1
       }
-    } else if code == 0x0C || code == 0x0D {
+    } else if code == 0x0C || code == 0x0D || code == 0xD5 || code == 0xD6 {
       match instrs[i].imm {
         @wasm.Imm::Idx(l) => {
           let t = label_target(instrs, end_of, stack, sp, l)
@@ -294,16 +294,17 @@ fn succs(cfg : OverCfg, si : Int) -> Array[Int] {
   } else if code == 0x02 || code == 0x03 {
     // block / loop：进入分支体
     push_unique(out, next_seg(cfg, last + 1))
-  } else if code == 0x0C || code == 0x0D || code == 0x0E {
-    // br / br_if / br_table：跳到解析后的目标
+  } else if code == 0x0C || code == 0x0D || code == 0x0E || code == 0xD5 ||
+    code == 0xD6 {
+    // br / br_if / br_table / br_on_null / br_on_non_null：跳到解析后的目标
     if cfg.jumps[last].length() == 0 {
       cfg.provable = false
     }
     for t in cfg.jumps[last] {
       push_unique(out, next_seg(cfg, t))
     }
-    if code == 0x0D {
-      // br_if 条件不成立时落到下一条
+    if code == 0x0D || code == 0xD5 || code == 0xD6 {
+      // 条件分支不成立时落到下一条
       push_unique(out, next_seg(cfg, last + 1))
     }
   } else if code == 0x0F || code == 0x12 || code == 0x13 || code == 0x00 {

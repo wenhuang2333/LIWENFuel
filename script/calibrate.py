@@ -18,11 +18,14 @@
   - Instrumented binary size
   - p50 / p95 / p99
 
-用法: python3 script/calibrate.py [--out report.md] [--samples N]
+用法: python3 script/calibrate.py [--out report.md] [--json record.json]
+      [--cli PATH] [--samples N]
 需要 node；不需要 wasm5（wasm5 只做时间观测，不参与 Fuel 对照）。
 """
+import hashlib
 import json
 import os
+import platform
 import statistics
 import subprocess
 import sys
@@ -225,6 +228,7 @@ const samples = Number(process.argv[3] || "15");
   console.log(JSON.stringify({
     p50: pick(0.5), p95: pick(0.95), p99: pick(0.99),
     min: times[0], max: times[times.length - 1],
+    times_ns: times,
     fuel_used: (fuelBefore !== null && fuelAfter !== null) ? fuelBefore - fuelAfter : null,
     samples: samples,
   }));
@@ -243,8 +247,157 @@ def measure(path, samples):
         return None
 
 
+def sha256_file(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def build_target(path):
+    text = os.path.abspath(path).replace(os.sep, "/")
+    if "/debug/" in text:
+        return "debug"
+    if "/release/" in text:
+        return "release"
+    return "unknown"
+
+
+def cpu_name():
+    if sys.platform == "darwin":
+        try:
+            result = subprocess.run(
+                ["sysctl", "-n", "machdep.cpu.brand_string"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if result.returncode == 0 and result.stdout.strip():
+                return result.stdout.strip()
+        except OSError:
+            pass
+    try:
+        text = open("/proc/cpuinfo", encoding="utf-8").read()
+        for line in text.splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return None
+
+
+def first_line(result):
+    lines = [line.strip() for line in (result.stdout or result.stderr).splitlines() if line.strip()]
+    return lines[0] if lines else ""
+
+
+def timing_record(entry):
+    if not isinstance(entry, dict):
+        return None
+    samples = entry.get("times_ns")
+    if not isinstance(samples, list) or not samples:
+        return None
+    return {
+        "count": len(samples),
+        "samples_ns": samples,
+        "min": entry["min"],
+        "p50": entry["p50"],
+        "p95": entry["p95"],
+        "p99": entry["p99"],
+        "max": entry["max"],
+    }
+
+
+def ratio(numerator, denominator, digits):
+    if numerator is None or denominator is None or denominator <= 0:
+        return None
+    return round(numerator / denominator, digits)
+
+
+def observatory_environment(cli, samples):
+    version = subprocess.run([cli, "--version"], capture_output=True, text=True, check=False)
+    if version.returncode != 0:
+        raise RuntimeError(f"CLI is not usable: {cli}")
+    spec_result = subprocess.run([cli, "spec", "--json"], capture_output=True, text=True, check=False)
+    if spec_result.returncode != 0:
+        raise RuntimeError(f"spec --json failed: {first_line(spec_result)}")
+    spec = json.loads(spec_result.stdout)
+    node = subprocess.run(["node", "--version"], capture_output=True, text=True, check=False)
+    if node.returncode != 0:
+        raise RuntimeError("node is not usable")
+    environment = {
+        "os": platform.system() + " " + platform.release(),
+        "arch": platform.machine(),
+        "cpu": cpu_name(),
+        "node": node.stdout.strip(),
+        "python": platform.python_version(),
+    }
+    tool = {
+        "version": first_line(version),
+        "sha256": sha256_file(cli),
+        "build_target": build_target(cli),
+    }
+    settings = {
+        "samples": samples,
+        "runtime": "node-v8",
+        "observation": "same-instance",
+        "invoke": "run",
+        "warmup": 0,
+    }
+    rule = {
+        "cost_model": spec["cost_model"],
+        "rule_id": spec["rule_id"],
+        "rule_sha256": spec["rule_sha256"],
+    }
+    return spec.get("spec", "LFS-1"), environment, tool, settings, rule
+
+
+def observatory_record(rows, cli, samples):
+    spec, environment, tool, settings, rule = observatory_environment(cli, samples)
+    workloads = []
+    for row in rows:
+        orig = row["orig_ns"]
+        met = row["met_ns"]
+        workloads.append(
+            {
+                "id": row["name"],
+                "category": row["category"],
+                "bytes": {
+                    "original": row["orig_bytes"],
+                    "instrumented": row["met_bytes"],
+                },
+                "fuel": row["fuel"],
+                "original_ns": timing_record(orig),
+                "instrumented_ns": timing_record(met),
+                "ratios": {
+                    "overhead_p50": ratio(
+                        met["p50"] if met else None, orig["p50"] if orig else None, 4
+                    ),
+                    "fuel_per_ms": (
+                        round(row["fuel"] / met["p50"] * 1_000_000.0, 3)
+                        if row["fuel"] is not None and met and met["p50"] > 0
+                        else None
+                    ),
+                },
+            }
+        )
+    return {
+        "schema_version": "calibration-observatory-v1",
+        "spec": spec,
+        "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "environment": environment,
+        "tool": tool,
+        "settings": settings,
+        "rule": rule,
+        "workloads": workloads,
+    }
+
+
 def main():
     out = None
+    json_out = None
+    cli = BIN
     samples = SAMPLES
     args = sys.argv[1:]
     i = 0
@@ -252,14 +405,20 @@ def main():
         if args[i] == "--out":
             out = args[i + 1]
             i += 2
+        elif args[i] == "--json":
+            json_out = args[i + 1]
+            i += 2
+        elif args[i] == "--cli":
+            cli = args[i + 1]
+            i += 2
         elif args[i] == "--samples":
             samples = int(args[i + 1])
             i += 2
         else:
             i += 1
 
-    if not os.path.exists(BIN):
-        print("calibrate: missing CLI binary at", BIN, file=sys.stderr)
+    if not os.path.exists(cli):
+        print("calibrate: missing CLI binary at", cli, file=sys.stderr)
         return 1
 
     tmp = tempfile.mkdtemp(prefix="lf_calib_")
@@ -270,7 +429,7 @@ def main():
         dst = os.path.join(tmp, w["name"] + ".m.wasm")
         open(src, "wb").write(w["bytes"])
         r = subprocess.run(
-            [BIN, "instrument", src, "-o", dst, "--cert", "off"],
+            [cli, "instrument", src, "-o", dst, "--cert", "off"],
             capture_output=True,
         )
         instrumented = r.returncode == 0 and os.path.exists(dst)
@@ -298,7 +457,7 @@ def main():
     lines.append("```")
     lines.append("node: " + subprocess.run(["node", "--version"], capture_output=True, text=True).stdout.strip())
     lines.append("samples per workload: %d" % samples)
-    lines.append("cli: " + BIN)
+    lines.append("cli: " + cli)
     lines.append("```")
     lines.append("")
     lines.append("| workload | category | fuel | orig p50 (ns) | met p50 (ns) | overhead | orig bytes | met bytes |")
@@ -338,6 +497,22 @@ def main():
         print("wrote", out)
     else:
         print(text)
+
+    if json_out:
+        if any(
+            row["orig_ns"] is None or row["met_ns"] is None or row["fuel"] is None
+            for row in rows
+        ):
+            print("calibrate: an observatory workload is unmeasured", file=sys.stderr)
+            return 1
+        try:
+            record = observatory_record(rows, cli, samples)
+        except (RuntimeError, KeyError, json.JSONDecodeError) as exc:
+            print("calibrate: cannot build observatory record:", exc, file=sys.stderr)
+            return 1
+        with open(json_out, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(record, ensure_ascii=False, indent=2) + "\n")
+        print("wrote", json_out)
     return 0
 
 

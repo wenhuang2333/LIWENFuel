@@ -481,7 +481,7 @@ fn cost_of(cm : @cost.CostModel, imported_funcs : Int, instr : @wasm.Instr) -> I
 /// 指令是否终结当前分段。
 fn is_terminator(code : Int) -> Bool {
   match code {
-    0x0C | 0x0D | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 => true
+    0x0C | 0x0D | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 | 0xD5 | 0xD6 => true
     _ => false
   }
 }

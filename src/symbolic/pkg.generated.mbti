@@ -1,14 +1,31 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "zhanshishan/liwenfuel/src/symbolic"
 
+import {
+  "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/wasm",
+}
+
 // Values
+pub fn analyse_sym_shape(@wasm.Module, @cost.CostModel, Int32, Array[SymShape?], Array[Bool]) -> SymShape raise SymShapeError
+
 pub fn check_constraints(Array[ParamConstraint], Array[Int64]) -> Bool
 
 pub fn constraints_canonical(Array[ParamConstraint]) -> String
 
 pub fn constraints_sha256(Array[ParamConstraint]) -> String
 
+pub fn describe_sym(SymShapeError) -> String
+
+pub fn expr_params(Expr) -> Array[Int32]
+
+pub fn func_param_types(@wasm.Module, Int32) -> Array[Byte]
+
+pub fn parameter_writes(Array[@wasm.Instr], Int32) -> Array[Int32]
+
 pub fn parse_expr(String) -> Expr raise ExprError
+
+pub fn prove_countdown(Array[@wasm.Instr], Int32, Array[Byte], Array[Int32], @cost.CostModel) -> CountdownProof?
 
 pub fn unconditional_claim(Int64) -> BoundClaim
 
@@ -29,6 +46,16 @@ pub(all) suberror ExprError {
   ExprNegative
 }
 
+pub(all) suberror SymShapeError {
+  SymLoop(Int32, Array[Int32])
+  SymIndirectCall(Int32)
+  SymConditionalBranch(Int32)
+  SymRecursion(Int32)
+  SymDynamicOperand(Int32)
+  SymCallArgument(Int32)
+  SymOverflow(Int32)
+}
+
 // Types and methods
 pub(all) struct BoundClaim {
   bound_type : String
@@ -46,6 +73,13 @@ pub(all) struct ConditionalBound {
 }
 pub fn ConditionalBound::claim(Self) -> BoundClaim
 pub fn ConditionalBound::evaluate_for_call(Self, Array[Int64]) -> Int64 raise ConstraintError
+
+pub(all) struct CountdownProof {
+  counter_param : Int32
+  end_index : Int32
+  zero_check_cost : Int64
+  iteration_cost : Int64
+}
 
 pub(all) enum Expr {
   Const(Int64)
@@ -66,6 +100,22 @@ pub(all) struct ParamConstraint {
   lo : Int64
   hi : Int64
 }
+
+pub(all) struct SymLoopProof {
+  func : Int32
+  offset : Int32
+  counter : Int32
+  iterations : Expr
+  zero_check_cost : Int64
+  iteration_cost : Int64
+}
+
+pub(all) struct SymShape {
+  static_cost : Int64
+  dynamic : Expr?
+  loops : Array[SymLoopProof]
+}
+pub fn SymShape::expression(Self) -> Expr
 
 // Type aliases
 

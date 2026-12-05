@@ -1,0 +1,168 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/future"
+
+// Values
+pub const FUTURE_CONTINUATION_SCHEMA_VERSION : String = "future-continuation-v1"
+
+pub const FUTURE_DEFAULT_MAX_POLLS : Int32 = 16
+
+pub const FUTURE_ERROR_SCHEMA_VERSION : String = "future-context-error-v1"
+
+pub const FUTURE_JOB_SCHEMA_VERSION : String = "future-context-v1"
+
+pub const FUTURE_MAX_BUDGET : Int64 = 4611686018427387903
+
+pub const FUTURE_MAX_EXEC_OUTPUT_BYTES : Int32 = 1048576
+
+pub const FUTURE_MAX_FIELD_BYTES : Int32 = 4096
+
+pub const FUTURE_MAX_FRAMES : Int32 = 256
+
+pub const FUTURE_MAX_JOB_BYTES : Int32 = 65536
+
+pub const FUTURE_MAX_JSON_INTEGER : Double = 9007199254740991.0
+
+pub const FUTURE_MAX_POLLS_LIMIT : Int32 = 64
+
+pub const FUTURE_REPORT_SCHEMA_VERSION : String = "future-context-report-v1"
+
+pub fn future_error_json(String, String, String) -> String
+
+pub fn parse_future_execution(String) -> FutureExecution raise FutureError
+
+pub fn parse_future_job(String) -> FutureJob raise FutureError
+
+pub fn settle_future(FutureJob, FutureArtifact, FutureExecution) -> FutureReport
+
+// Errors
+pub(all) suberror FutureError {
+  FutureMalformed(String)
+  FutureUnsupported(String)
+  FutureResourceLimit(String)
+}
+
+// Types and methods
+pub(all) struct FutureArtifact {
+  outer_module_sha256 : String
+  outer_original_sha256 : String?
+  outer_verification : String
+  start_export : String
+  resume_export : String
+  inner_module_sha256 : String
+  inner_original_sha256 : String?
+  inner_verification : String
+  poll_export : String
+  job_sha256 : String
+}
+
+pub(all) struct FutureCheck {
+  id : String
+  status : String
+  detail : String
+}
+
+pub(all) struct FutureEvent {
+  after_frame : Int32
+  kind : String
+  charged_fuel : Int64
+}
+
+pub(all) struct FutureExecution {
+  ok : Bool
+  stage : String?
+  error : String?
+  budget : Int64
+  class : String
+  frames : Array[FutureReading]
+  waits : Array[FutureWait]
+  events : Array[FutureEvent]
+  engine_version : String
+}
+
+pub(all) struct FutureFrame {
+  index : Int32
+  role : String
+  poll_index : Int32
+  module_sha256 : String
+  export_name : String
+  owner : String
+  entry_balance : Int64
+  exit_balance : Int64
+  settled_balance : Int64
+  fuel_used : Int64
+  overrun : Int64
+  status : Int32?
+  trapped : Bool
+  class : String
+  ready : Int32?
+  error : String?
+  self_fuel : Int64
+}
+
+pub(all) struct FutureInner {
+  module_path : String
+  original_path : String?
+  poll_export : String
+}
+
+pub(all) struct FutureJob {
+  budget : Int64
+  outer : FutureOuter
+  inner : FutureInner
+  max_polls : Int32
+  cancel_after_pending : Int32?
+  release : Bool
+  job_sha256 : String
+}
+
+pub(all) struct FutureOuter {
+  module_path : String
+  original_path : String?
+  start_export : String
+  resume_export : String
+}
+
+pub(all) struct FutureReading {
+  role : String
+  poll_index : Int32
+  entry_balance : Int64
+  exit_balance : Int64
+  status : Int32?
+  trapped : Bool
+  class : String
+  ready : Int32?
+  error : String?
+}
+
+pub(all) struct FutureReport {
+  result : String
+  class : String
+  context_id : String
+  continuation_id : String
+  job_sha256 : String
+  budget : Int64
+  consumed : Int64?
+  remaining : Int64?
+  overrun : Int64?
+  wait_fuel : Int64?
+  cancelled : Bool?
+  released : Bool?
+  ledger : String
+  claim : String
+  artifact : FutureArtifact
+  frames : Array[FutureFrame]
+  waits : Array[FutureWait]
+  events : Array[FutureEvent]
+  checks : Array[FutureCheck]
+}
+pub fn FutureReport::to_json(Self) -> String
+
+pub(all) struct FutureWait {
+  after_frame : Int32
+  kind : String
+  charged_fuel : Int64
+}
+
+// Type aliases
+
+// Traits

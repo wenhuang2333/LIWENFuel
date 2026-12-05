@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/stream-context-error.schema.json",
+  "title": "stream-context-error-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "result", "code", "message"],
+  "properties": {
+    "schema_version": { "const": "stream-context-error-v1" },
+    "result": {
+      "enum": ["malformed", "unknown-format", "resource-limit", "rejected", "engine-error"]
+    },
+    "code": { "type": "string", "pattern": "^SC-E00[1-6](?![\\s\\S])" },
+    "message": { "type": "string", "minLength": 1 }
+  }
+}

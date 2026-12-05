@@ -63,7 +63,7 @@ fn ss_pair_module(f0 : Bytes, f1 : Bytes) -> Bytes {
 
 ///|
 /// 构造 `(i32 n) -> i32` 单函数模块：`memory.fill(0, 1, n) ; return n`。
-fn ss_param_module() -> Bytes {
+fn ss_param_module(prefix~ : Bytes = b"") -> Bytes {
   let res : Array[Byte] = []
   for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() {
     res.push(b)
@@ -81,15 +81,12 @@ fn ss_param_module() -> Bytes {
   for b in b"\x07\x07\x01\x03\x72\x75\x6e\x00\x00".to_array() {
     res.push(b)
   }
-  let body : Array[Byte] = [
-    b'\x00', b'\x41', b'\x00', b'\x41', b'\x01', b'\x20', b'\x00', b'\xfc', b'\x0b', b'\x00',
-    b'\x20', b'\x00', b'\x0b',
-  ]
+  let body = b"\x00" + prefix + b"\x41\x00\x41\x01\x20\x00\xfc\x0b\x00\x20\x00\x0b"
   let payload : Array[Byte] = [b'\x01']
   for x in @wasm.encode_uleb32(body.length().reinterpret_as_uint()).to_array() {
     payload.push(x)
   }
-  for b in body {
+  for b in body.to_array() {
     payload.push(b)
   }
   res.push(b'\x0a')
@@ -137,7 +134,8 @@ async test "I-03 internal call cost is counted, not a flat 20" {
     b'\x41', b'\x00', b'\x41', b'\x00', b'\x41', b'\x08', b'\xfc', b'\x0b', b'\x00',
     b'\x10', b'\x01', b'\x0b',
   ]
-  let path = "/tmp/liwenfuel_sym_call.wasm"
+  many.push(b'\x0b')
+  let path = fixture_tmp("liwenfuel_sym_call.wasm")
   try @fs.write_bytes_to_file(
     path,
     ss_pair_module(Bytes::from_array(f0), Bytes::from_array(many)),
@@ -164,7 +162,7 @@ async test "I-03 a loop is refused, not silently linearised" {
     b'\x0c', b'\x00',
     b'\x0b', b'\x0b',
   ]
-  let path = "/tmp/liwenfuel_sym_loop.wasm"
+  let path = fixture_tmp("liwenfuel_sym_loop.wasm")
   try @fs.write_bytes_to_file(path, ss_pair_module(Bytes::from_array(f0), b"\x0b")) catch {
     _ => ()
   }
@@ -186,7 +184,7 @@ async test "I-03 a size taken from a local is refused" {
     b'\x41', b'\x00', b'\x41', b'\x00', b'\x20', b'\x00',
     b'\xfc', b'\x0b', b'\x00', b'\x0b',
   ]
-  let path = "/tmp/liwenfuel_sym_local.wasm"
+  let path = fixture_tmp("liwenfuel_sym_local.wasm")
   try @fs.write_bytes_to_file(path, ss_pair_module(Bytes::from_array(f0), b"\x0b")) catch {
     _ => ()
   }
@@ -202,7 +200,7 @@ async test "I-03 parameter semantics are part of the conditional bound" {
     println("skipped: CLI binary not built")
     return
   }
-  let path = "/tmp/liwenfuel_sym_param.wasm"
+  let path = fixture_tmp("liwenfuel_sym_param.wasm")
   try @fs.write_bytes_to_file(path, ss_param_module()) catch {
     _ => ()
   }
@@ -218,13 +216,26 @@ async test "I-03 parameter semantics are part of the conditional bound" {
 }
 
 ///|
+async test "I-03 a written parameter cannot be used as an invocation constraint" {
+  if !file_exists(ss_cli()) {
+    println("skipped: CLI binary not built")
+    return
+  }
+  let path = fixture_tmp("liwenfuel_sym_written_param.wasm")
+  @fs.write_bytes_to_file(path, ss_param_module(prefix=b"\x41\x01\x21\x00"))
+  let (code, text) = ss_run(path, ["--param", "0:0:1024", "--json"])
+  assert_eq(code, 1)
+  assert_false(text.contains("\"bound_type\""))
+}
+
+///|
 /// 约束超出 u32 域时不可能由 i32 实参满足，必须拒绝。
 async test "I-03 a constraint outside the u32 domain is refused" {
   if !file_exists(ss_cli()) {
     println("skipped: CLI binary not built")
     return
   }
-  let path = "/tmp/liwenfuel_sym_u32.wasm"
+  let path = fixture_tmp("liwenfuel_sym_u32.wasm")
   try @fs.write_bytes_to_file(path, ss_param_module()) catch {
     _ => ()
   }
@@ -239,7 +250,7 @@ async test "I-03 a parameter that drives cost must carry a constraint" {
     println("skipped: CLI binary not built")
     return
   }
-  let path = "/tmp/liwenfuel_sym_unconstrained.wasm"
+  let path = fixture_tmp("liwenfuel_sym_unconstrained.wasm")
   try @fs.write_bytes_to_file(path, ss_param_module()) catch {
     _ => ()
   }
@@ -255,7 +266,7 @@ async test "I-03 a constraint that admits negative sizes is refused" {
     println("skipped: CLI binary not built")
     return
   }
-  let path = "/tmp/liwenfuel_sym_negative.wasm"
+  let path = fixture_tmp("liwenfuel_sym_negative.wasm")
   try @fs.write_bytes_to_file(path, ss_param_module()) catch {
     _ => ()
   }
@@ -309,7 +320,7 @@ async test "R-07 callee parameters are substituted with caller arguments" {
     println("skipped: CLI binary not built")
     return
   }
-  let path = "/tmp/liwenfuel_sym_subst.wasm"
+  let path = fixture_tmp("liwenfuel_sym_subst.wasm")
   try @fs.write_bytes_to_file(path, ss_caller_module()) catch {
     _ => ()
   }

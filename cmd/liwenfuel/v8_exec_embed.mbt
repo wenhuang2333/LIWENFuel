@@ -19,6 +19,26 @@ const V8_EXEC_SOURCE : String =
   "import fs from \"node:fs\";\n" +
   "import crypto from \"node:crypto\";\n" +
   "\n" +
+  "// 上下文模式：LF_CONTEXT_JOB 指向 CLI 写入的私有作业文件。设置后只执行\n" +
+  "// 一次外层调用（可选地经导入桥接一次或多次内层调用），输出一条 JSON。\n" +
+  "// 未设置时保持原有单模块执行路径。\n" +
+  "if (process.env.LF_CONTEXT_JOB) {\n" +
+  "  await runContext(process.env.LF_CONTEXT_JOB);\n" +
+  "  process.exit(0);\n" +
+  "}\n" +
+  "// C5 模式：LF_FUTURE_JOB 指向 CLI 写入的 Future 作业。start / poll* / resume\n" +
+  "// 共享同一预算；待定轮询之间的宿主等待不计燃料。\n" +
+  "if (process.env.LF_FUTURE_JOB) {\n" +
+  "  await runFuture(process.env.LF_FUTURE_JOB);\n" +
+  "  process.exit(0);\n" +
+  "}\n" +
+  "// C5 模式：LF_STREAM_JOB 指向 CLI 写入的 Stream 作业。start / poll* 共享同一\n" +
+  "// 预算；poll 返回 0 待定、1 交付一项、2 关闭；待定轮询之间的宿主等待不计燃料。\n" +
+  "if (process.env.LF_STREAM_JOB) {\n" +
+  "  await runStream(process.env.LF_STREAM_JOB);\n" +
+  "  process.exit(0);\n" +
+  "}\n" +
+  "\n" +
   "const [, , wasmPath, invoke, ...argStrs] = process.argv;\n" +
   "// LF_BUDGET 只在模块确实导出 __lf_fuel_set 时生效；原始模块没有该导出，\n" +
   "// 因此差分执行仍然只比较语义返回值。\n" +
@@ -140,4 +160,832 @@ const V8_EXEC_SOURCE : String =
   "      : status === 0\n" +
   "        ? \"guest_trap\"\n" +
   "        : \"unclassified_trap\";\n" +
-  "console.log(JSON.stringify(out));\n"
+  "console.log(JSON.stringify(out));\n" +
+  "\n" +
+  "// ---------------------------------------------------------------------------\n" +
+  "// C3 invocation context: one outer call sharing its remaining budget with an\n" +
+  "// inner metered module through a declared import. The host is the budget\n" +
+  "// authority: before every boundary it writes the outer's current remaining\n" +
+  "// balance into the inner instance, and after the inner returns it writes the\n" +
+  "// settled inner remainder back. A terminal inner event aborts the outer call;\n" +
+  "// no boundary re-initialises a full budget.\n" +
+  "//\n" +
+  "// The private job file is written by the CLI and contains module paths, their\n" +
+  "// expected SHA-256 digests, exports, arguments and the import point. The CLI\n" +
+  "// already verified both modules; this executor re-checks digests before\n" +
+  "// instantiation and fails closed on any mismatch.\n" +
+  "async function runContext(jobPath) {\n" +
+  "  const out = {\n" +
+  "    engine: \"v8\",\n" +
+  "    engine_version: process.versions.v8,\n" +
+  "    ok: false,\n" +
+  "    stage: null,\n" +
+  "    error: null,\n" +
+  "    budget: \"0\",\n" +
+  "    class: \"incomplete\",\n" +
+  "    outer: null,\n" +
+  "    inner_calls: [],\n" +
+  "  };\n" +
+  "  const finish = () => {\n" +
+  "    console.log(JSON.stringify(out));\n" +
+  "  };\n" +
+  "  const fail = (stage, message) => {\n" +
+  "    out.ok = false;\n" +
+  "    out.stage = stage;\n" +
+  "    out.error = String(message);\n" +
+  "    finish();\n" +
+  "  };\n" +
+  "\n" +
+  "  let job;\n" +
+  "  try {\n" +
+  "    job = JSON.parse(fs.readFileSync(jobPath, \"utf8\"));\n" +
+  "  } catch (e) {\n" +
+  "    return fail(\"job\", e);\n" +
+  "  }\n" +
+  "  if (!job || typeof job !== \"object\") {\n" +
+  "    return fail(\"job\", \"context job must be a JSON object\");\n" +
+  "  }\n" +
+  "  let budget;\n" +
+  "  try {\n" +
+  "    budget = BigInt(job.budget);\n" +
+  "  } catch (e) {\n" +
+  "    return fail(\"job\", \"context budget is not a decimal integer\");\n" +
+  "  }\n" +
+  "  if (budget < 0n) {\n" +
+  "    return fail(\"job\", \"context budget must be non-negative\");\n" +
+  "  }\n" +
+  "  out.budget = budget.toString();\n" +
+  "\n" +
+  "  const readModule = (spec, label) => {\n" +
+  "    let bytes;\n" +
+  "    try {\n" +
+  "      bytes = fs.readFileSync(spec.path);\n" +
+  "    } catch (e) {\n" +
+  "      throw new Error(label + \" read: \" + String(e));\n" +
+  "    }\n" +
+  "    if (typeof spec.sha256 !== \"string\") {\n" +
+  "      throw new Error(label + \" digest is missing\");\n" +
+  "    }\n" +
+  "    const got = crypto.createHash(\"sha256\").update(bytes).digest(\"hex\");\n" +
+  "    if (got !== spec.sha256) {\n" +
+  "      throw new Error(label + \" digest mismatch before instantiation\");\n" +
+  "    }\n" +
+  "    return bytes;\n" +
+  "  };\n" +
+  "  const hasAbi = (inst) =>\n" +
+  "    typeof inst.exports.__lf_fuel_get === \"function\" &&\n" +
+  "    typeof inst.exports.__lf_fuel_set === \"function\" &&\n" +
+  "    typeof inst.exports.__lf_status === \"function\";\n" +
+  "\n" +
+  "  let innerSpec = null;\n" +
+  "  let innerInst = null;\n" +
+  "  let outerInst = null;\n" +
+  "  const innerCalls = [];\n" +
+  "  let boundarySignal = null;\n" +
+  "  try {\n" +
+  "    if (job.inner) {\n" +
+  "      innerSpec = job.inner;\n" +
+  "      const innerBytes = readModule(innerSpec, \"inner\");\n" +
+  "      const innerMod = await WebAssembly.compile(innerBytes);\n" +
+  "      innerInst = await WebAssembly.instantiate(innerMod, {});\n" +
+  "      if (!hasAbi(innerInst)) {\n" +
+  "        return fail(\"abi\", \"inner module does not export the metering ABI\");\n" +
+  "      }\n" +
+  "      if (typeof innerInst.exports[innerSpec.export] !== \"function\") {\n" +
+  "        return fail(\"export\", \"inner export not found: \" + innerSpec.export);\n" +
+  "      }\n" +
+  "    }\n" +
+  "    const outerBytes = readModule(job.outer, \"outer\");\n" +
+  "    const outerMod = await WebAssembly.compile(outerBytes);\n" +
+  "    if (typeof job.outer.export !== \"string\" || job.outer.export === \"\") {\n" +
+  "      return fail(\"job\", \"outer export is missing\");\n" +
+  "    }\n" +
+  "    if (innerSpec) {\n" +
+  "      const imports = WebAssembly.Module.imports(outerMod);\n" +
+  "      const found = imports.some(\n" +
+  "        (item) =>\n" +
+  "          item.module === innerSpec.import_module &&\n" +
+  "          item.name === innerSpec.import_field &&\n" +
+  "          item.kind === \"function\",\n" +
+  "      );\n" +
+  "      if (!found) {\n" +
+  "        return fail(\n" +
+  "          \"boundary\",\n" +
+  "          \"outer does not import \" +\n" +
+  "            innerSpec.import_module +\n" +
+  "            \".\" +\n" +
+  "            innerSpec.import_field,\n" +
+  "        );\n" +
+  "      }\n" +
+  "    }\n" +
+  "    const importObject = {};\n" +
+  "    if (innerSpec) {\n" +
+  "      const shim = (...callArgs) => {\n" +
+  "        const boundary = BigInt(outerInst.exports.__lf_fuel_get());\n" +
+  "        innerInst.exports.__lf_fuel_set(boundary);\n" +
+  "        const entry = BigInt(innerInst.exports.__lf_fuel_get());\n" +
+  "        let trapped = false;\n" +
+  "        let error = null;\n" +
+  "        let result = null;\n" +
+  "        try {\n" +
+  "          result = innerInst.exports[innerSpec.export](...callArgs);\n" +
+  "        } catch (e) {\n" +
+  "          trapped = true;\n" +
+  "          error = String(e);\n" +
+  "        }\n" +
+  "        let status = null;\n" +
+  "        try {\n" +
+  "          status = innerInst.exports.__lf_status();\n" +
+  "        } catch (e) {}\n" +
+  "        const rawExit = BigInt(innerInst.exports.__lf_fuel_get());\n" +
+  "        const settled = rawExit < 0n ? 0n : rawExit;\n" +
+  "        // The inner remainder is the only budget the outer may continue with.\n" +
+  "        outerInst.exports.__lf_fuel_set(settled);\n" +
+  "        const cls = !trapped\n" +
+  "          ? \"completed\"\n" +
+  "          : status === 1\n" +
+  "            ? \"fuel_exhausted\"\n" +
+  "            : status === 0\n" +
+  "              ? \"guest_trap\"\n" +
+  "              : \"unclassified_trap\";\n" +
+  "        innerCalls.push({\n" +
+  "          invocation: innerCalls.length,\n" +
+  "          entry_balance: entry.toString(),\n" +
+  "          boundary_balance: boundary.toString(),\n" +
+  "          exit_balance: rawExit.toString(),\n" +
+  "          status,\n" +
+  "          trapped,\n" +
+  "          class: cls,\n" +
+  "          error,\n" +
+  "        });\n" +
+  "        if (trapped) {\n" +
+  "          boundarySignal = cls;\n" +
+  "          const event = new Error(\"LIWENFUEL_BOUNDARY:\" + cls);\n" +
+  "          event.__lf_boundary = cls;\n" +
+  "          throw event;\n" +
+  "        }\n" +
+  "        return result;\n" +
+  "      };\n" +
+  "      importObject[innerSpec.import_module] = {\n" +
+  "        [innerSpec.import_field]: shim,\n" +
+  "      };\n" +
+  "    }\n" +
+  "    outerInst = await WebAssembly.instantiate(outerMod, importObject);\n" +
+  "    if (!hasAbi(outerInst)) {\n" +
+  "      return fail(\"abi\", \"outer module does not export the metering ABI\");\n" +
+  "    }\n" +
+  "    if (typeof outerInst.exports[job.outer.export] !== \"function\") {\n" +
+  "      return fail(\"export\", \"outer export not found: \" + job.outer.export);\n" +
+  "    }\n" +
+  "    outerInst.exports.__lf_fuel_set(budget);\n" +
+  "    const outerEntry = BigInt(outerInst.exports.__lf_fuel_get());\n" +
+  "    let trapped = false;\n" +
+  "    let error = null;\n" +
+  "    let result = null;\n" +
+  "    try {\n" +
+  "      const args = Array.isArray(job.outer.args) ? job.outer.args : [];\n" +
+  "      result = outerInst.exports[job.outer.export](...args.map(Number));\n" +
+  "    } catch (e) {\n" +
+  "      trapped = true;\n" +
+  "      error = String(e);\n" +
+  "    }\n" +
+  "    let outerStatus = null;\n" +
+  "    try {\n" +
+  "      outerStatus = outerInst.exports.__lf_status();\n" +
+  "    } catch (e) {}\n" +
+  "    const outerExit = BigInt(outerInst.exports.__lf_fuel_get());\n" +
+  "    let cls;\n" +
+  "    if (!trapped) {\n" +
+  "      cls = \"completed\";\n" +
+  "    } else if (boundarySignal === \"fuel_exhausted\") {\n" +
+  "      cls = \"nested_fuel_exhausted\";\n" +
+  "    } else if (boundarySignal === \"guest_trap\") {\n" +
+  "      cls = \"nested_guest_trap\";\n" +
+  "    } else if (boundarySignal === \"unclassified_trap\") {\n" +
+  "      cls = \"nested_unclassified_trap\";\n" +
+  "    } else if (outerStatus === 1) {\n" +
+  "      cls = \"outer_fuel_exhausted\";\n" +
+  "    } else if (outerStatus === 0) {\n" +
+  "      cls = \"outer_guest_trap\";\n" +
+  "    } else {\n" +
+  "      cls = \"outer_unclassified_trap\";\n" +
+  "    }\n" +
+  "    let frameClass;\n" +
+  "    if (!trapped) {\n" +
+  "      frameClass = \"completed\";\n" +
+  "    } else if (boundarySignal !== null) {\n" +
+  "      frameClass = \"aborted_at_boundary\";\n" +
+  "    } else if (outerStatus === 1) {\n" +
+  "      frameClass = \"fuel_exhausted\";\n" +
+  "    } else if (outerStatus === 0) {\n" +
+  "      frameClass = \"guest_trap\";\n" +
+  "    } else {\n" +
+  "      frameClass = \"unclassified_trap\";\n" +
+  "    }\n" +
+  "    if (innerSpec && innerCalls.length === 0 && cls === \"completed\") {\n" +
+  "      return fail(\n" +
+  "        \"boundary\",\n" +
+  "        \"the declared import was never called; the nested budget context is unexercised\",\n" +
+  "      );\n" +
+  "    }\n" +
+  "    out.ok = true;\n" +
+  "    out.class = cls;\n" +
+  "    out.outer = {\n" +
+  "      entry_balance: outerEntry.toString(),\n" +
+  "      exit_balance: outerExit.toString(),\n" +
+  "      status: outerStatus,\n" +
+  "      trapped,\n" +
+  "      class: frameClass,\n" +
+  "      error,\n" +
+  "    };\n" +
+  "    out.inner_calls = innerCalls;\n" +
+  "    finish();\n" +
+  "  } catch (e) {\n" +
+  "    return fail(out.stage === null ? \"instantiate\" : out.stage, e);\n" +
+  "  }\n" +
+  "}\n" +
+  "\n" +
+  "// ---------------------------------------------------------------------------\n" +
+  "// C5 Future/Stream budget propagation: one host-driven continuation. The outer\n" +
+  "// module exports start() and resume(ready). The inner module exports poll()\n" +
+  "// returning 0 (pending) or 1 (ready). Every step shares the same balance: the\n" +
+  "// host writes the settled balance into the next instance and reads it back.\n" +
+  "// A pending poll is followed by a host wait that is recorded with zero fuel;\n" +
+  "// the next poll begins from the same settled balance. Exactly one ready poll\n" +
+  "// is allowed and it is the last poll; resume runs once, after it.\n" +
+  "//\n" +
+  "// 只有宿主写完作业并校验摘要后才会进入这里；执行器在实例化前重新核对摘要。\n" +
+  "async function runFuture(jobPath) {\n" +
+  "  const out = {\n" +
+  "    engine: \"v8\",\n" +
+  "    engine_version: process.versions.v8,\n" +
+  "    ok: false,\n" +
+  "    stage: null,\n" +
+  "    error: null,\n" +
+  "    budget: \"0\",\n" +
+  "    class: \"incomplete\",\n" +
+  "    frames: [],\n" +
+  "    waits: [],\n" +
+  "    events: [],\n" +
+  "  };\n" +
+  "  let releaseRequested = false;\n" +
+  "  const finish = () => {\n" +
+  "    // A requested release is recorded once, after the final frame, and never\n" +
+  "    // consumes fuel. It is skipped when the execution is incomplete.\n" +
+  "    if (\n" +
+  "      out.ok &&\n" +
+  "      releaseRequested &&\n" +
+  "      out.frames.length > 0 &&\n" +
+  "      !out.events.some((event) => event.kind === \"release\")\n" +
+  "    ) {\n" +
+  "      out.events.push({\n" +
+  "        after_frame: out.frames.length - 1,\n" +
+  "        kind: \"release\",\n" +
+  "        charged_fuel: 0,\n" +
+  "      });\n" +
+  "    }\n" +
+  "    console.log(JSON.stringify(out));\n" +
+  "  };\n" +
+  "  const fail = (stage, message) => {\n" +
+  "    out.ok = false;\n" +
+  "    out.stage = stage;\n" +
+  "    out.error = String(message);\n" +
+  "    finish();\n" +
+  "  };\n" +
+  "\n" +
+  "  let job;\n" +
+  "  try {\n" +
+  "    job = JSON.parse(fs.readFileSync(jobPath, \"utf8\"));\n" +
+  "  } catch (e) {\n" +
+  "    return fail(\"job\", e);\n" +
+  "  }\n" +
+  "  if (!job || typeof job !== \"object\") {\n" +
+  "    return fail(\"job\", \"future job must be a JSON object\");\n" +
+  "  }\n" +
+  "  let budget;\n" +
+  "  try {\n" +
+  "    budget = BigInt(job.budget);\n" +
+  "  } catch (e) {\n" +
+  "    return fail(\"job\", \"future budget is not a decimal integer\");\n" +
+  "  }\n" +
+  "  if (budget < 0n) {\n" +
+  "    return fail(\"job\", \"future budget must be non-negative\");\n" +
+  "  }\n" +
+  "  out.budget = budget.toString();\n" +
+  "  const maxPolls = job.max_polls;\n" +
+  "  if (\n" +
+  "    typeof maxPolls !== \"number\" ||\n" +
+  "    !Number.isInteger(maxPolls) ||\n" +
+  "    maxPolls < 1 ||\n" +
+  "    maxPolls > 64\n" +
+  "  ) {\n" +
+  "    return fail(\"job\", \"future max_polls is not an integer between 1 and 64\");\n" +
+  "  }\n" +
+  "  const cancelAfter = job.cancel_after_pending;\n" +
+  "  if (\n" +
+  "    cancelAfter !== undefined &&\n" +
+  "    cancelAfter !== null &&\n" +
+  "    (!Number.isInteger(cancelAfter) || cancelAfter < 1 || cancelAfter > maxPolls)\n" +
+  "  ) {\n" +
+  "    return fail(\n" +
+  "      \"job\",\n" +
+  "      \"future cancel_after_pending is not an integer between 1 and max_polls\",\n" +
+  "    );\n" +
+  "  }\n" +
+  "  if (job.release !== undefined && typeof job.release !== \"boolean\") {\n" +
+  "    return fail(\"job\", \"future release is not a boolean\");\n" +
+  "  }\n" +
+  "  releaseRequested = job.release === true;\n" +
+  "  if (cancelAfter !== undefined && cancelAfter !== null && !releaseRequested) {\n" +
+  "    return fail(\n" +
+  "      \"job\",\n" +
+  "      \"future release must be true when cancel_after_pending is set\",\n" +
+  "    );\n" +
+  "  }\n" +
+  "\n" +
+  "  const readModule = (spec, label) => {\n" +
+  "    let bytes;\n" +
+  "    try {\n" +
+  "      bytes = fs.readFileSync(spec.path);\n" +
+  "    } catch (e) {\n" +
+  "      throw new Error(label + \" read: \" + String(e));\n" +
+  "    }\n" +
+  "    if (typeof spec.sha256 !== \"string\") {\n" +
+  "      throw new Error(label + \" digest is missing\");\n" +
+  "    }\n" +
+  "    const got = crypto.createHash(\"sha256\").update(bytes).digest(\"hex\");\n" +
+  "    if (got !== spec.sha256) {\n" +
+  "      throw new Error(label + \" digest mismatch before instantiation\");\n" +
+  "    }\n" +
+  "    return bytes;\n" +
+  "  };\n" +
+  "  const hasAbi = (inst) =>\n" +
+  "    typeof inst.exports.__lf_fuel_get === \"function\" &&\n" +
+  "    typeof inst.exports.__lf_fuel_set === \"function\" &&\n" +
+  "    typeof inst.exports.__lf_status === \"function\";\n" +
+  "  const frameClass = (trapped, status) =>\n" +
+  "    !trapped\n" +
+  "      ? \"completed\"\n" +
+  "      : status === 1\n" +
+  "        ? \"fuel_exhausted\"\n" +
+  "        : status === 0\n" +
+  "          ? \"guest_trap\"\n" +
+  "          : \"unclassified_trap\";\n" +
+  "  const readStatus = (inst) => {\n" +
+  "    try {\n" +
+  "      return inst.exports.__lf_status();\n" +
+  "    } catch (e) {\n" +
+  "      return null;\n" +
+  "    }\n" +
+  "  };\n" +
+  "\n" +
+  "  let outerInst = null;\n" +
+  "  let innerInst = null;\n" +
+  "  try {\n" +
+  "    const innerBytes = readModule(job.inner, \"inner\");\n" +
+  "    const innerMod = await WebAssembly.compile(innerBytes);\n" +
+  "    innerInst = await WebAssembly.instantiate(innerMod, {});\n" +
+  "    if (!hasAbi(innerInst)) {\n" +
+  "      return fail(\"abi\", \"inner module does not export the metering ABI\");\n" +
+  "    }\n" +
+  "    if (typeof innerInst.exports[job.inner.poll] !== \"function\") {\n" +
+  "      return fail(\"export\", \"inner poll export not found: \" + job.inner.poll);\n" +
+  "    }\n" +
+  "    const outerBytes = readModule(job.outer, \"outer\");\n" +
+  "    const outerMod = await WebAssembly.compile(outerBytes);\n" +
+  "    outerInst = await WebAssembly.instantiate(outerMod, {});\n" +
+  "    if (!hasAbi(outerInst)) {\n" +
+  "      return fail(\"abi\", \"outer module does not export the metering ABI\");\n" +
+  "    }\n" +
+  "    if (typeof outerInst.exports[job.outer.start] !== \"function\") {\n" +
+  "      return fail(\"export\", \"outer start export not found: \" + job.outer.start);\n" +
+  "    }\n" +
+  "    if (typeof outerInst.exports[job.outer.resume] !== \"function\") {\n" +
+  "      return fail(\"export\", \"outer resume export not found: \" + job.outer.resume);\n" +
+  "    }\n" +
+  "\n" +
+  "    outerInst.exports.__lf_fuel_set(budget);\n" +
+  "    let trapped = false;\n" +
+  "    let error = null;\n" +
+  "    const startEntry = BigInt(outerInst.exports.__lf_fuel_get());\n" +
+  "    try {\n" +
+  "      outerInst.exports[job.outer.start]();\n" +
+  "    } catch (e) {\n" +
+  "      trapped = true;\n" +
+  "      error = String(e);\n" +
+  "    }\n" +
+  "    const startStatus = readStatus(outerInst);\n" +
+  "    const startExit = BigInt(outerInst.exports.__lf_fuel_get());\n" +
+  "    const startClass = frameClass(trapped, startStatus);\n" +
+  "    out.frames.push({\n" +
+  "      frame: 0,\n" +
+  "      role: \"start\",\n" +
+  "      poll: -1,\n" +
+  "      entry_balance: startEntry.toString(),\n" +
+  "      exit_balance: startExit.toString(),\n" +
+  "      status: startStatus,\n" +
+  "      trapped,\n" +
+  "      class: startClass,\n" +
+  "      ready: null,\n" +
+  "      error,\n" +
+  "    });\n" +
+  "    if (trapped || startClass !== \"completed\") {\n" +
+  "      out.ok = true;\n" +
+  "      out.class = \"start_\" + startClass;\n" +
+  "      return finish();\n" +
+  "    }\n" +
+  "    let settled = startExit < 0n ? 0n : startExit;\n" +
+  "    innerInst.exports.__lf_fuel_set(settled);\n" +
+  "\n" +
+  "    let pollIndex = 0;\n" +
+  "    let pendingCount = 0;\n" +
+  "    let readyValue = 1;\n" +
+  "    while (true) {\n" +
+  "      if (pollIndex >= maxPolls) {\n" +
+  "        return fail(\n" +
+  "          \"poll-limit\",\n" +
+  "          \"the future did not become ready within \" +\n" +
+  "            maxPolls +\n" +
+  "            \" polls\",\n" +
+  "        );\n" +
+  "      }\n" +
+  "      let pollTrapped = false;\n" +
+  "      let pollError = null;\n" +
+  "      let result = null;\n" +
+  "      const pollEntry = BigInt(innerInst.exports.__lf_fuel_get());\n" +
+  "      try {\n" +
+  "        result = innerInst.exports[job.inner.poll]();\n" +
+  "      } catch (e) {\n" +
+  "        pollTrapped = true;\n" +
+  "        pollError = String(e);\n" +
+  "      }\n" +
+  "      const pollStatus = readStatus(innerInst);\n" +
+  "      const pollExit = BigInt(innerInst.exports.__lf_fuel_get());\n" +
+  "      let ready = null;\n" +
+  "      if (!pollTrapped) {\n" +
+  "        if (result !== 0 && result !== 1) {\n" +
+  "          return fail(\n" +
+  "            \"poll-status\",\n" +
+  "            \"poll returned \" + String(result) + \"; expected 0 or 1\",\n" +
+  "          );\n" +
+  "        }\n" +
+  "        ready = result;\n" +
+  "      }\n" +
+  "      const pollClass = frameClass(pollTrapped, pollStatus);\n" +
+  "      out.frames.push({\n" +
+  "        frame: out.frames.length,\n" +
+  "        role: \"poll\",\n" +
+  "        poll: pollIndex,\n" +
+  "        entry_balance: pollEntry.toString(),\n" +
+  "        exit_balance: pollExit.toString(),\n" +
+  "        status: pollStatus,\n" +
+  "        trapped: pollTrapped,\n" +
+  "        class: pollClass,\n" +
+  "        ready,\n" +
+  "        error: pollError,\n" +
+  "      });\n" +
+  "      settled = pollExit < 0n ? 0n : pollExit;\n" +
+  "      // 外层始终只持有本轮结算后的余额；下一次轮询从同一余额开始。\n" +
+  "      outerInst.exports.__lf_fuel_set(settled);\n" +
+  "      if (pollTrapped || pollClass !== \"completed\") {\n" +
+  "        out.ok = true;\n" +
+  "        out.class = \"poll_\" + pollClass;\n" +
+  "        return finish();\n" +
+  "      }\n" +
+  "      if (ready === 1) {\n" +
+  "        readyValue = 1;\n" +
+  "        break;\n" +
+  "      }\n" +
+  "      pendingCount += 1;\n" +
+  "      if (\n" +
+  "        cancelAfter !== undefined &&\n" +
+  "        cancelAfter !== null &&\n" +
+  "        pendingCount === cancelAfter\n" +
+  "      ) {\n" +
+  "        // 宿主在请求的待定轮询处取消：不再轮询或恢复，取消事件不计燃料。\n" +
+  "        out.events.push({\n" +
+  "          after_frame: out.frames.length - 1,\n" +
+  "          kind: \"cancel\",\n" +
+  "          charged_fuel: 0,\n" +
+  "        });\n" +
+  "        out.ok = true;\n" +
+  "        out.class = \"cancelled\";\n" +
+  "        return finish();\n" +
+  "      }\n" +
+  "      // 待定轮询之后的宿主等待不计燃料，也不改变余额。\n" +
+  "      out.waits.push({\n" +
+  "        after_frame: out.frames.length - 1,\n" +
+  "        kind: \"host-wait\",\n" +
+  "        charged_fuel: 0,\n" +
+  "      });\n" +
+  "      innerInst.exports.__lf_fuel_set(settled);\n" +
+  "      pollIndex += 1;\n" +
+  "    }\n" +
+  "\n" +
+  "    let resumeTrapped = false;\n" +
+  "    let resumeError = null;\n" +
+  "    const resumeEntry = BigInt(outerInst.exports.__lf_fuel_get());\n" +
+  "    try {\n" +
+  "      outerInst.exports[job.outer.resume](readyValue);\n" +
+  "    } catch (e) {\n" +
+  "      resumeTrapped = true;\n" +
+  "      resumeError = String(e);\n" +
+  "    }\n" +
+  "    const resumeStatus = readStatus(outerInst);\n" +
+  "    const resumeExit = BigInt(outerInst.exports.__lf_fuel_get());\n" +
+  "    const resumeClass = frameClass(resumeTrapped, resumeStatus);\n" +
+  "    out.frames.push({\n" +
+  "      frame: out.frames.length,\n" +
+  "      role: \"resume\",\n" +
+  "      poll: -1,\n" +
+  "      entry_balance: resumeEntry.toString(),\n" +
+  "      exit_balance: resumeExit.toString(),\n" +
+  "      status: resumeStatus,\n" +
+  "      trapped: resumeTrapped,\n" +
+  "      class: resumeClass,\n" +
+  "      ready: null,\n" +
+  "      error: resumeError,\n" +
+  "    });\n" +
+  "    out.ok = true;\n" +
+  "    out.class = resumeClass === \"completed\" ? \"completed\" : \"resume_\" + resumeClass;\n" +
+  "    finish();\n" +
+  "  } catch (e) {\n" +
+  "    return fail(out.stage === null ? \"instantiate\" : out.stage, e);\n" +
+  "  }\n" +
+  "}\n" +
+  "\n" +
+  "// ---------------------------------------------------------------------------\n" +
+  "// C5 Stream budget propagation: one host-driven stream continuation. The outer\n" +
+  "// module exports start(). The inner module exports poll() returning 0 (pending),\n" +
+  "// 1 (one item) or 2 (closed). Every poll shares the same balance: the host\n" +
+  "// writes the previous settled balance into the inner instance and copies the\n" +
+  "// new settled balance back to the outer instance. A pending poll is followed by\n" +
+  "// a host wait that is recorded with zero fuel. An item poll is charged and the\n" +
+  "// next poll continues; exactly one poll may return 2 and it must be the last.\n" +
+  "//\n" +
+  "// 只有宿主写完作业并校验摘要后才会进入这里；执行器在实例化前重新核对摘要。\n" +
+  "async function runStream(jobPath) {\n" +
+  "  const out = {\n" +
+  "    engine: \"v8\",\n" +
+  "    engine_version: process.versions.v8,\n" +
+  "    ok: false,\n" +
+  "    stage: null,\n" +
+  "    error: null,\n" +
+  "    budget: \"0\",\n" +
+  "    class: \"incomplete\",\n" +
+  "    frames: [],\n" +
+  "    waits: [],\n" +
+  "    events: [],\n" +
+  "  };\n" +
+  "  let releaseRequested = false;\n" +
+  "  const finish = () => {\n" +
+  "    // A requested release is recorded once, after the final frame, and never\n" +
+  "    // consumes fuel. It is skipped when the execution is incomplete.\n" +
+  "    if (\n" +
+  "      out.ok &&\n" +
+  "      releaseRequested &&\n" +
+  "      out.frames.length > 0 &&\n" +
+  "      !out.events.some((event) => event.kind === \"release\")\n" +
+  "    ) {\n" +
+  "      out.events.push({\n" +
+  "        after_frame: out.frames.length - 1,\n" +
+  "        kind: \"release\",\n" +
+  "        charged_fuel: 0,\n" +
+  "      });\n" +
+  "    }\n" +
+  "    console.log(JSON.stringify(out));\n" +
+  "  };\n" +
+  "  const fail = (stage, message) => {\n" +
+  "    out.ok = false;\n" +
+  "    out.stage = stage;\n" +
+  "    out.error = String(message);\n" +
+  "    finish();\n" +
+  "  };\n" +
+  "\n" +
+  "  let job;\n" +
+  "  try {\n" +
+  "    job = JSON.parse(fs.readFileSync(jobPath, \"utf8\"));\n" +
+  "  } catch (e) {\n" +
+  "    return fail(\"job\", e);\n" +
+  "  }\n" +
+  "  if (!job || typeof job !== \"object\") {\n" +
+  "    return fail(\"job\", \"stream job must be a JSON object\");\n" +
+  "  }\n" +
+  "  let budget;\n" +
+  "  try {\n" +
+  "    budget = BigInt(job.budget);\n" +
+  "  } catch (e) {\n" +
+  "    return fail(\"job\", \"stream budget is not a decimal integer\");\n" +
+  "  }\n" +
+  "  if (budget < 0n) {\n" +
+  "    return fail(\"job\", \"stream budget must be non-negative\");\n" +
+  "  }\n" +
+  "  out.budget = budget.toString();\n" +
+  "  const maxPolls = job.max_polls;\n" +
+  "  if (\n" +
+  "    typeof maxPolls !== \"number\" ||\n" +
+  "    !Number.isInteger(maxPolls) ||\n" +
+  "    maxPolls < 1 ||\n" +
+  "    maxPolls > 128\n" +
+  "  ) {\n" +
+  "    return fail(\"job\", \"stream max_polls is not an integer between 1 and 128\");\n" +
+  "  }\n" +
+  "  const cancelAfter = job.cancel_after_pending;\n" +
+  "  if (\n" +
+  "    cancelAfter !== undefined &&\n" +
+  "    cancelAfter !== null &&\n" +
+  "    (!Number.isInteger(cancelAfter) || cancelAfter < 1 || cancelAfter > maxPolls)\n" +
+  "  ) {\n" +
+  "    return fail(\n" +
+  "      \"job\",\n" +
+  "      \"stream cancel_after_pending is not an integer between 1 and max_polls\",\n" +
+  "    );\n" +
+  "  }\n" +
+  "  if (job.release !== undefined && typeof job.release !== \"boolean\") {\n" +
+  "    return fail(\"job\", \"stream release is not a boolean\");\n" +
+  "  }\n" +
+  "  releaseRequested = job.release === true;\n" +
+  "  if (cancelAfter !== undefined && cancelAfter !== null && !releaseRequested) {\n" +
+  "    return fail(\n" +
+  "      \"job\",\n" +
+  "      \"stream release must be true when cancel_after_pending is set\",\n" +
+  "    );\n" +
+  "  }\n" +
+  "\n" +
+  "  const readModule = (spec, label) => {\n" +
+  "    let bytes;\n" +
+  "    try {\n" +
+  "      bytes = fs.readFileSync(spec.path);\n" +
+  "    } catch (e) {\n" +
+  "      throw new Error(label + \" read: \" + String(e));\n" +
+  "    }\n" +
+  "    if (typeof spec.sha256 !== \"string\") {\n" +
+  "      throw new Error(label + \" digest is missing\");\n" +
+  "    }\n" +
+  "    const got = crypto.createHash(\"sha256\").update(bytes).digest(\"hex\");\n" +
+  "    if (got !== spec.sha256) {\n" +
+  "      throw new Error(label + \" digest mismatch before instantiation\");\n" +
+  "    }\n" +
+  "    return bytes;\n" +
+  "  };\n" +
+  "  const hasAbi = (inst) =>\n" +
+  "    typeof inst.exports.__lf_fuel_get === \"function\" &&\n" +
+  "    typeof inst.exports.__lf_fuel_set === \"function\" &&\n" +
+  "    typeof inst.exports.__lf_status === \"function\";\n" +
+  "  const frameClass = (trapped, status) =>\n" +
+  "    !trapped\n" +
+  "      ? \"completed\"\n" +
+  "      : status === 1\n" +
+  "        ? \"fuel_exhausted\"\n" +
+  "        : status === 0\n" +
+  "          ? \"guest_trap\"\n" +
+  "          : \"unclassified_trap\";\n" +
+  "  const readStatus = (inst) => {\n" +
+  "    try {\n" +
+  "      return inst.exports.__lf_status();\n" +
+  "    } catch (e) {\n" +
+  "      return null;\n" +
+  "    }\n" +
+  "  };\n" +
+  "\n" +
+  "  let outerInst = null;\n" +
+  "  let innerInst = null;\n" +
+  "  try {\n" +
+  "    const innerBytes = readModule(job.inner, \"inner\");\n" +
+  "    const innerMod = await WebAssembly.compile(innerBytes);\n" +
+  "    innerInst = await WebAssembly.instantiate(innerMod, {});\n" +
+  "    if (!hasAbi(innerInst)) {\n" +
+  "      return fail(\"abi\", \"inner module does not export the metering ABI\");\n" +
+  "    }\n" +
+  "    if (typeof innerInst.exports[job.inner.poll] !== \"function\") {\n" +
+  "      return fail(\"export\", \"inner poll export not found: \" + job.inner.poll);\n" +
+  "    }\n" +
+  "    const outerBytes = readModule(job.outer, \"outer\");\n" +
+  "    const outerMod = await WebAssembly.compile(outerBytes);\n" +
+  "    outerInst = await WebAssembly.instantiate(outerMod, {});\n" +
+  "    if (!hasAbi(outerInst)) {\n" +
+  "      return fail(\"abi\", \"outer module does not export the metering ABI\");\n" +
+  "    }\n" +
+  "    if (typeof outerInst.exports[job.outer.start] !== \"function\") {\n" +
+  "      return fail(\"export\", \"outer start export not found: \" + job.outer.start);\n" +
+  "    }\n" +
+  "\n" +
+  "    outerInst.exports.__lf_fuel_set(budget);\n" +
+  "    let trapped = false;\n" +
+  "    let error = null;\n" +
+  "    const startEntry = BigInt(outerInst.exports.__lf_fuel_get());\n" +
+  "    try {\n" +
+  "      outerInst.exports[job.outer.start]();\n" +
+  "    } catch (e) {\n" +
+  "      trapped = true;\n" +
+  "      error = String(e);\n" +
+  "    }\n" +
+  "    const startStatus = readStatus(outerInst);\n" +
+  "    const startExit = BigInt(outerInst.exports.__lf_fuel_get());\n" +
+  "    const startClass = frameClass(trapped, startStatus);\n" +
+  "    out.frames.push({\n" +
+  "      frame: 0,\n" +
+  "      role: \"start\",\n" +
+  "      poll: -1,\n" +
+  "      entry_balance: startEntry.toString(),\n" +
+  "      exit_balance: startExit.toString(),\n" +
+  "      status: startStatus,\n" +
+  "      trapped,\n" +
+  "      class: startClass,\n" +
+  "      poll_result: null,\n" +
+  "      error,\n" +
+  "    });\n" +
+  "    if (trapped || startClass !== \"completed\") {\n" +
+  "      out.ok = true;\n" +
+  "      out.class = \"start_\" + startClass;\n" +
+  "      return finish();\n" +
+  "    }\n" +
+  "    let settled = startExit < 0n ? 0n : startExit;\n" +
+  "    innerInst.exports.__lf_fuel_set(settled);\n" +
+  "\n" +
+  "    let pollIndex = 0;\n" +
+  "    let pendingCount = 0;\n" +
+  "    while (pollIndex < maxPolls) {\n" +
+  "      let pollTrapped = false;\n" +
+  "      let pollError = null;\n" +
+  "      let result = null;\n" +
+  "      const pollEntry = BigInt(innerInst.exports.__lf_fuel_get());\n" +
+  "      try {\n" +
+  "        result = innerInst.exports[job.inner.poll]();\n" +
+  "      } catch (e) {\n" +
+  "        pollTrapped = true;\n" +
+  "        pollError = String(e);\n" +
+  "      }\n" +
+  "      const pollStatus = readStatus(innerInst);\n" +
+  "      const pollExit = BigInt(innerInst.exports.__lf_fuel_get());\n" +
+  "      let pollResult = null;\n" +
+  "      if (!pollTrapped) {\n" +
+  "        if (result !== 0 && result !== 1 && result !== 2) {\n" +
+  "          return fail(\n" +
+  "            \"poll-status\",\n" +
+  "            \"poll returned \" + String(result) + \"; expected 0, 1 or 2\",\n" +
+  "          );\n" +
+  "        }\n" +
+  "        pollResult = result;\n" +
+  "      }\n" +
+  "      const pollClass = frameClass(pollTrapped, pollStatus);\n" +
+  "      out.frames.push({\n" +
+  "        frame: out.frames.length,\n" +
+  "        role: \"poll\",\n" +
+  "        poll: pollIndex,\n" +
+  "        entry_balance: pollEntry.toString(),\n" +
+  "        exit_balance: pollExit.toString(),\n" +
+  "        status: pollStatus,\n" +
+  "        trapped: pollTrapped,\n" +
+  "        class: pollClass,\n" +
+  "        poll_result: pollResult,\n" +
+  "        error: pollError,\n" +
+  "      });\n" +
+  "      settled = pollExit < 0n ? 0n : pollExit;\n" +
+  "      // 外层和内层都只持有本轮结算后的余额；下一次轮询从同一余额开始。\n" +
+  "      outerInst.exports.__lf_fuel_set(settled);\n" +
+  "      innerInst.exports.__lf_fuel_set(settled);\n" +
+  "      if (pollTrapped || pollClass !== \"completed\") {\n" +
+  "        out.ok = true;\n" +
+  "        out.class = \"poll_\" + pollClass;\n" +
+  "        return finish();\n" +
+  "      }\n" +
+  "      if (pollResult === 2) {\n" +
+  "        out.ok = true;\n" +
+  "        out.class = \"completed\";\n" +
+  "        return finish();\n" +
+  "      }\n" +
+  "      if (pollResult === 0) {\n" +
+  "        pendingCount += 1;\n" +
+  "        if (\n" +
+  "          cancelAfter !== undefined &&\n" +
+  "          cancelAfter !== null &&\n" +
+  "          pendingCount === cancelAfter\n" +
+  "        ) {\n" +
+  "          // 宿主在请求的待定轮询处取消：不再轮询，取消事件不计燃料。\n" +
+  "          out.events.push({\n" +
+  "            after_frame: out.frames.length - 1,\n" +
+  "            kind: \"cancel\",\n" +
+  "            charged_fuel: 0,\n" +
+  "          });\n" +
+  "          out.ok = true;\n" +
+  "          out.class = \"cancelled\";\n" +
+  "          return finish();\n" +
+  "        }\n" +
+  "        // 待定轮询之后的宿主等待不计燃料，也不改变余额。\n" +
+  "        out.waits.push({\n" +
+  "          after_frame: out.frames.length - 1,\n" +
+  "          kind: \"host-wait\",\n" +
+  "          charged_fuel: 0,\n" +
+  "        });\n" +
+  "      }\n" +
+  "      pollIndex += 1;\n" +
+  "    }\n" +
+  "    return fail(\n" +
+  "      \"poll-limit\",\n" +
+  "      \"the stream did not close within \" + maxPolls + \" polls\",\n" +
+  "    );\n" +
+  "  } catch (e) {\n" +
+  "    return fail(out.stage === null ? \"instantiate\" : out.stage, e);\n" +
+  "  }\n" +
+  "}\n"

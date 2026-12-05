@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/gc-type-graph.schema.json",
+  "title": "gc-type-graph-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_version",
+    "status",
+    "module_sha256",
+    "first_gc_offset",
+    "types",
+    "graph_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "gc-type-graph-v1" },
+    "profile_version": { "const": "gc-restricted-0" },
+    "status": { "enum": ["no-gc-types", "parsed-unsupported"] },
+    "module_sha256": { "$ref": "#/$defs/hex" },
+    "first_gc_offset": { "type": ["integer", "null"], "minimum": 0 },
+    "types": {
+      "type": "array",
+      "maxItems": 65536,
+      "items": { "$ref": "#/$defs/typeDef" }
+    },
+    "graph_sha256": { "$ref": "#/$defs/hex" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "no-gc-types" } }, "required": ["status"] },
+      "then": { "properties": { "first_gc_offset": { "type": "null" } } }
+    },
+    {
+      "if": { "properties": { "status": { "const": "parsed-unsupported" } }, "required": ["status"] },
+      "then": { "properties": { "first_gc_offset": { "type": "integer", "minimum": 0 } } }
+    }
+  ],
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "typeDef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "rec_group",
+        "kind",
+        "is_final",
+        "supertypes",
+        "params",
+        "results",
+        "fields",
+        "offset"
+      ],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0, "maximum": 65535 },
+        "rec_group": { "type": ["integer", "null"], "minimum": 0 },
+        "kind": { "enum": ["func", "struct", "array"] },
+        "is_final": { "type": "boolean" },
+        "supertypes": {
+          "type": "array",
+          "maxItems": 1024,
+          "items": { "type": "integer", "minimum": 0, "maximum": 65535 }
+        },
+        "params": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "results": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "fields": {
+          "type": "array",
+          "maxItems": 65536,
+          "items": { "$ref": "#/$defs/field" }
+        },
+        "offset": { "type": "integer", "minimum": 0 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "func" } }, "required": ["kind"] },
+          "then": { "properties": { "fields": { "maxItems": 0 } } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "struct" } }, "required": ["kind"] },
+          "then": {
+            "properties": {
+              "params": { "maxItems": 0 },
+              "results": { "maxItems": 0 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "array" } }, "required": ["kind"] },
+          "then": {
+            "properties": {
+              "params": { "maxItems": 0 },
+              "results": { "maxItems": 0 },
+              "fields": { "minItems": 1, "maxItems": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["storage", "mutable", "offset"],
+      "properties": {
+        "storage": { "type": "string", "minLength": 1 },
+        "mutable": { "type": "boolean" },
+        "offset": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

@@ -37,6 +37,7 @@ gate_exit_handler() {
       echo "audit: ${AUDIT_STATUS:-not reached}"
       echo "spec: ${SPEC_STATUS:-not reached}"
       echo "schema: ${SCHEMA_STATUS:-not reached}"
+      echo "assurance: ${ASSURANCE_STATUS:-not reached}"
       echo "feature-profile: ${FEATURE_STATUS:-not reached}"
       echo "wasm5-engine: ${WASM5_STATUS:-not reached}"
       echo "cli-identity: ${CLI_IDENTITY_STATUS:-not reached}${CLI_VERSION_OUTPUT:+ ($CLI_VERSION_OUTPUT)}"
@@ -180,14 +181,14 @@ echo "== 2. four-backend check --deny-warn =="
 for t in wasm wasm-gc js native; do
   echo "   [$t] check"
   moon check --target "$t" --deny-warn \
-    src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab src/liwenfuel
+    src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab src/liwenfuel src/proof src/contract src/abi src/gate src/invocation src/component src/future src/stream src/gcprofile
 done
 echo "   [native] check cli + engine"
 moon check --target native --deny-warn cmd/liwenfuel
 
 GATE_STAGE="four-backend unit tests"
 echo "== 3. four-backend test =="
-LIBPKGS="src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab src/symbolic src/engine src/liwenfuel"
+LIBPKGS="src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab src/symbolic src/engine src/liwenfuel src/proof src/contract src/abi src/gate src/invocation src/component src/future src/stream src/gcprofile"
 for t in wasm wasm-gc js native; do
   for p in $LIBPKGS; do
     echo "   [$t] test $p"
@@ -295,8 +296,37 @@ else
   echo "   not executed: python3 missing"
 fi
 
+GATE_STAGE="assurance artifact contracts"
+echo "== 4e. proof / cost baseline / release bundle / contract / ABI / gate / proof Action / version replay / cross-tool divergence / corpus history / failure vectors / perf trend / version Action / cost Action / calibration trend / identity Action / context / receipt status / future / stream / gc profile / gc vectors / ref control / identity assurance contracts =="
+ASSURANCE_STATUS="not executed (python3 missing)"
+if command -v python3 >/dev/null 2>&1; then
+  ASSURANCE_STATUS="ok"
+  for assurance_script in proof_test proof_vector_test cost_baseline_test release_bundle_test contract_test abi_meter_test abi_boundary_test proof_gate_test proof_gate_action_test version_replay_test tool_divergence_test corpus_history_test failure_vector_test perf_trend_test version_gate_action_test cost_gate_action_test calibration_trend_test receipt_status_test invocation_context_test component_receipt_test future_context_test stream_context_test gc_profile_test gc_vector_test gc_type_diff_test ref_control_test identity_test identity_gate_action_test; do
+    ARC=0
+    python3 -B "script/$assurance_script.py" --cli "$CLI" \
+         > "docs/evidence/$assurance_script.txt" 2>&1 || ARC=$?
+    case "$ARC" in
+      0)
+        tail -1 "docs/evidence/$assurance_script.txt"
+        ;;
+      77)
+        echo "   not executed: $assurance_script (dependency missing)"
+        ASSURANCE_STATUS="not executed ($assurance_script)"
+        ;;
+      *)
+        cat "docs/evidence/$assurance_script.txt"
+        echo "   FAIL: $assurance_script failed"
+        ASSURANCE_STATUS="failed ($assurance_script)"
+        exit 1
+        ;;
+    esac
+  done
+else
+  echo "   $ASSURANCE_STATUS"
+fi
+
 GATE_STAGE="feature profile boundary"
-echo "== 4e. Wasm-GC and component feature boundary =="
+echo "== 4f. Wasm-GC and component feature boundary =="
 FEATURE_STATUS="not executed (python3 missing)"
 if command -v python3 >/dev/null 2>&1; then
   if python3 script/feature_profile_test.py --cli "$CLI" > docs/evidence/feature-profile.txt 2>&1; then
@@ -690,6 +720,16 @@ echo "== 9. evidence =="
   echo "## 消费者审计"
   echo
   echo "audit: $AUDIT_STATUS"
+  echo
+  echo "## 证明与契约门禁"
+  echo
+  echo "assurance: $ASSURANCE_STATUS"
+  echo
+  echo '```'
+  for assurance_script in proof_test proof_vector_test cost_baseline_test release_bundle_test contract_test abi_meter_test abi_boundary_test proof_gate_test proof_gate_action_test version_replay_test tool_divergence_test corpus_history_test failure_vector_test perf_trend_test version_gate_action_test cost_gate_action_test calibration_trend_test receipt_status_test invocation_context_test component_receipt_test future_context_test stream_context_test gc_profile_test gc_vector_test gc_type_diff_test ref_control_test identity_test identity_gate_action_test; do
+    tail -1 "docs/evidence/$assurance_script.txt" 2>/dev/null || true
+  done
+  echo '```'
   echo
   echo "## 变异目录（G-06）"
   echo

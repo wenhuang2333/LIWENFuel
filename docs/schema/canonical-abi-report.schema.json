@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/canonical-abi-report.schema.json",
+  "title": "LIWENFuel canonical ABI metering report",
+  "description": "Function-level static metering attribution for one instrumented and verified guest core module. This is an experimental C1 prototype: it covers pre-charged segment costs and lists runtime dynamic sites without converting them into runtime readings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "proposition", "format", "result", "artifact", "ledgers", "functions", "unattributed_functions", "host_imports", "totals", "checks", "report_sha256"],
+  "properties": {
+    "schema_version": { "const": "canonical-abi-report-v1" },
+    "proposition": { "const": "canonical-abi-metering" },
+    "format": { "const": "canonical-abi-map-v1" },
+    "result": { "enum": ["complete", "incomplete", "rejected"] },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["original_sha256", "metered_sha256", "erased_sha256", "contract_sha256", "canonical_abi_version", "cost_model_id", "rule_id", "rule_sha256", "ruleset_sha256", "support_profile", "support_profile_sha256", "lfs_abi_version", "lfs_abi_sha256", "verification_level"],
+      "properties": {
+        "original_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "metered_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "erased_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "contract_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "canonical_abi_version": { "const": "canonical-abi-v1" },
+        "cost_model_id": { "type": "string" },
+        "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}(?![\\s\\S])" },
+        "rule_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "ruleset_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "support_profile": { "type": "string" },
+        "support_profile_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "lfs_abi_version": { "type": "string" },
+        "lfs_abi_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "verification_level": { "enum": ["structural", "original-bound"] }
+      }
+    },
+    "ledgers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "functions", "segments", "charge_points", "precharged_fuel", "dynamic_sites"],
+        "properties": {
+          "role": { "enum": ["guest-business", "guest-lift", "guest-lower", "guest-alloc", "guest-post-return"] },
+          "functions": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+          "segments": { "type": "integer", "minimum": 0 },
+          "charge_points": { "type": "integer", "minimum": 0 },
+          "precharged_fuel": { "type": "integer", "minimum": 0 },
+          "dynamic_sites": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "functions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["index", "role", "label", "segments", "charge_points", "precharged_fuel", "dynamic_sites"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "role": { "enum": ["guest-business", "guest-lift", "guest-lower", "guest-alloc", "guest-post-return"] },
+          "label": { "type": "string", "minLength": 1 },
+          "segments": { "type": "integer", "minimum": 0 },
+          "charge_points": { "type": "integer", "minimum": 0 },
+          "precharged_fuel": { "type": "integer", "minimum": 0 },
+          "dynamic_sites": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "unattributed_functions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["index", "segments", "charge_points", "precharged_fuel", "dynamic_sites"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "segments": { "type": "integer", "minimum": 0 },
+          "charge_points": { "type": "integer", "minimum": 0 },
+          "precharged_fuel": { "type": "integer", "minimum": 0 },
+          "dynamic_sites": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "host_imports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["module", "field"],
+        "properties": {
+          "module": { "type": "string" },
+          "field": { "type": "string" }
+        }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["functions", "attributed_functions", "unattributed_functions", "segments", "charge_points", "precharged_fuel", "dynamic_sites", "host_imports"],
+      "properties": {
+        "functions": { "type": "integer", "minimum": 0 },
+        "attributed_functions": { "type": "integer", "minimum": 0 },
+        "unattributed_functions": { "type": "integer", "minimum": 0 },
+        "segments": { "type": "integer", "minimum": 0 },
+        "charge_points": { "type": "integer", "minimum": 0 },
+        "precharged_fuel": { "type": "integer", "minimum": 0 },
+        "dynamic_sites": { "type": "integer", "minimum": 0 },
+        "host_imports": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "detail"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^AB-[0-9]{3}(?![\\s\\S])" },
+          "status": { "enum": ["pass", "fail"] },
+          "detail": { "type": "string" }
+        }
+      }
+    },
+    "report_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "result": { "const": "complete" } }, "required": ["result"] },
+      "then": {
+        "properties": {
+          "unattributed_functions": { "maxItems": 0 },
+          "checks": { "items": { "properties": { "status": { "const": "pass" } } } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "result": { "const": "incomplete" } }, "required": ["result"] },
+      "then": { "properties": { "unattributed_functions": { "minItems": 1 } } }
+    }
+  ]
+}

@@ -1,0 +1,314 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/bound-proof.schema.json",
+  "title": "LIWENFuel Bound Proof v1",
+  "description": "Proof object emitted by `liwenfuel prove-bound`. The checker re-derives the symbolic shape from the original module and compares the claim expression, parameter domain, loop proofs and arithmetic against that derivation. `precondition_enforced` is always false: the host must enforce the parameter domain before the call.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "proposition",
+    "format",
+    "artifact",
+    "claim",
+    "checker",
+    "proof_sha256"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "liwenfuel-proof-v1"
+    },
+    "proposition": {
+      "const": "bound"
+    },
+    "format": {
+      "const": "bound-v1"
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cost_model_id",
+        "rule_id",
+        "rule_sha256",
+        "ruleset_sha256",
+        "support_profile",
+        "support_profile_sha256",
+        "abi_version",
+        "abi_sha256",
+        "original_sha256"
+      ],
+      "properties": {
+        "cost_model_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rule_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rule_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "ruleset_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "support_profile": {
+          "type": "string",
+          "minLength": 1
+        },
+        "support_profile_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "abi_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "abi_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "original_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "export",
+        "bound_type",
+        "expression",
+        "expression_hash",
+        "constraints",
+        "constraint_hash",
+        "verification_level",
+        "precondition_enforced",
+        "parameters",
+        "loop_proofs",
+        "calls"
+      ],
+      "properties": {
+        "export": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bound_type": {
+          "enum": [
+            "conditional",
+            "unconditional"
+          ]
+        },
+        "expression": {
+          "type": "string",
+          "maxLength": 16384
+        },
+        "expression_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "constraints": {
+          "type": "string",
+          "maxLength": 131072
+        },
+        "constraint_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "verification_level": {
+          "enum": [
+            "conditional-bound",
+            "unconditional-bound"
+          ]
+        },
+        "precondition_enforced": {
+          "const": false
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "index",
+              "wasm_type",
+              "bit_width",
+              "interpretation",
+              "minimum",
+              "maximum"
+            ],
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "wasm_type": {
+                "const": "i32"
+              },
+              "bit_width": {
+                "const": 32
+              },
+              "interpretation": {
+                "const": "unsigned"
+              },
+              "minimum": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              },
+              "maximum": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              }
+            }
+          },
+          "maxItems": 1000
+        },
+        "loop_proofs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule",
+              "func",
+              "offset",
+              "counter_param",
+              "step",
+              "max_iterations",
+              "max_over_domain",
+              "zero_check_cost",
+              "iteration_cost"
+            ],
+            "properties": {
+              "rule": {
+                "const": "i32-u32-countdown-v1"
+              },
+              "func": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "counter_param": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "step": {
+                "type": "integer"
+              },
+              "max_iterations": {
+                "type": "string"
+              },
+              "max_over_domain": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "zero_check_cost": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "iteration_cost": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "maxItems": 1000
+        },
+        "calls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "func",
+              "offset",
+              "target"
+            ],
+            "properties": {
+              "func": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "target": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "maxItems": 10000
+        }
+      }
+    },
+    "checker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "analysis_rule",
+        "shared_tcb",
+        "assumptions"
+      ],
+      "properties": {
+        "analysis_rule": {
+          "const": "bound-v1"
+        },
+        "shared_tcb": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "assumptions": {
+          "$ref": "#/$defs/assumptions"
+        }
+      }
+    },
+    "proof_sha256": {
+      "$ref": "#/$defs/sha256"
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "assumption_list": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      }
+    },
+    "assumptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parser",
+        "integer_arithmetic",
+        "host"
+      ],
+      "properties": {
+        "parser": {
+          "$ref": "#/$defs/assumption_list"
+        },
+        "integer_arithmetic": {
+          "$ref": "#/$defs/assumption_list"
+        },
+        "host": {
+          "$ref": "#/$defs/assumption_list"
+        }
+      }
+    }
+  }
+}

@@ -28,7 +28,16 @@ pub fn InstrDecoder::decode_instr(
   let offset = r.offset()
   let b = r.read_byte()
   let code = b.to_int()
-  // 被拒前缀
+  // GC 前缀：读出子操作码，用 Profile 目录里的规范助记符拒绝。
+  if code == 0xFB {
+    let sub = u32_index(read_uleb32(r))
+    let name = match gc_opcode_name(sub) {
+      Some(name) => name
+      None => "unknown opcode 0xfb " + sub.to_string()
+    }
+    raise LfError::Unsupported("GC " + name, offset)
+  }
+  // 其他被拒前缀
   match classify_prefix(b) {
     Some(feature) => raise LfError::Unsupported(feature, offset)
     None => ()
@@ -53,6 +62,60 @@ pub fn InstrDecoder::decode_instr(
 }
 
 ///|
+/// 读块类型。`0x40` 为空块，Core 值类型返回单字节形式；v128 与 GC 值
+/// 类型按不支持特性拒绝（`LF-E002`）；其余字节按 s33 解码，负数与超出
+/// 可寻址范围的索引按畸形拒绝（`LF-E001`）。
+fn decode_blocktype(r : Reader) -> Imm raise LfError {
+  let off = r.offset()
+  let b = r.read_byte()
+  let v = b.to_int()
+  if v == 0x40 || v == 0x7F || v == 0x7E || v == 0x7D || v == 0x7C || v == 0x70 || v == 0x6F {
+    return Imm::BlockType(b)
+  }
+  if v == 0x7B {
+    raise LfError::Unsupported("SIMD v128 value type", off)
+  }
+  match gc_type_diagnostic(v) {
+    Some(diagnostic) => raise LfError::Unsupported(diagnostic, off)
+    None => Imm::BlockTypeIdx(read_blocktype_index(r, v, off))
+  }
+}
+
+///|
+/// 从首字节之后继续读正数 s33 类型索引；最多 5 字节，负数与溢出拒绝。
+fn read_blocktype_index(r : Reader, first : Int, off : Int) -> Int raise LfError {
+  let mut value : Int64 = (first & 0x7F).to_int64()
+  let mut last = first
+  let mut count = 1
+  let mut shift = 7
+  while (last & 0x80) != 0 {
+    if count >= 5 {
+      raise LfError::Malformed("block type LEB too long", off)
+    }
+    let b = r.read_byte().to_int()
+    last = b
+    count = count + 1
+    if count == 5 {
+      let payload = b & 0x7F
+      if (payload & 0x70) != 0 {
+        raise LfError::Malformed("block type index overflow", off)
+      }
+      value = value | ((payload & 0x0F).to_int64() << 28)
+    } else {
+      value = value | ((b & 0x7F).to_int64() << shift)
+      shift = shift + 7
+    }
+  }
+  if count < 5 && (last & 0x40) != 0 {
+    raise LfError::Malformed("negative block type index", off)
+  }
+  if value > 2147483647L {
+    raise LfError::Malformed("block type index exceeds addressable range", off)
+  }
+  value.to_int()
+}
+
+///|
 /// 按 `OpInfo` 的立即数种类读取立即数。
 fn decode_imm(
   info : OpInfo,
@@ -60,7 +123,7 @@ fn decode_imm(
 ) -> Imm raise LfError {
   match info.imm {
     ImmKind::None => Imm::None
-    ImmKind::BlockType => Imm::BlockType(r.read_byte())
+    ImmKind::BlockType => decode_blocktype(r)
     ImmKind::Idx => Imm::Idx(u32_index(read_uleb32(r)))
     ImmKind::Idx2 => {
       let a = u32_index(read_uleb32(r))
@@ -150,13 +213,35 @@ fn decode_imm(
           let table = u32_index(read_uleb32(r))
           Imm::CallIndirect(ty, table)
         }
-        0xD0 => Imm::RefType(r.read_byte())
+        0xD0 => {
+          // ref.null：Core 只接受 func/extern 抽象堆类型；GC 堆类型按
+          // 不支持特性拒绝，不把 GC 引用类型带进计量流水线（Phase A）。
+          let hoff = r.offset()
+          let heap = r.read_byte()
+          let h = heap.to_int()
+          if h != 0x70 && h != 0x6F {
+            match gc_heap_type_name(h) {
+              Some(name) => raise LfError::Unsupported("GC (" + name + ")", hoff)
+              None =>
+                raise LfError::Unsupported(
+                  "ref.null heap type 0x" + hex_of(h),
+                  hoff,
+                )
+            }
+          }
+          Imm::RefType(heap)
+        }
         _ => Imm::None
       }
     }
     ImmKind::SelectT => {
-      // select：vec(valtype)，每个 valtype 一个字节（本项目支持的 valtype 都是单字节）
+      // select：vec(valtype)，每个 valtype 一个字节（本项目支持的 valtype 都是单字节）。
+      // 规范要求类型向量恰好一个元素；0 个或多个结果类型是畸形。
+      let arity_off = r.offset()
       let n = u32_index(read_uleb32(r))
+      if n != 1 {
+        raise LfError::Malformed("select result arity must be 1", arity_off)
+      }
       let types = []
       let mut i = 0
       while i < n {

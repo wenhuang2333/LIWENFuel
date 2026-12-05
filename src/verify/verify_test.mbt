@@ -52,3 +52,24 @@ test "V3 br_table erases equal (no false positive)" {
   }
   assert_false(saw_301)
 }
+
+///|
+/// 回归：含多值 `block` 类型索引的模块擦除后必须与原模块等价（此前
+/// imm_equal 缺 BlockTypeIdx 分支，fib.wasm 的 `loop (type 1)` 被误报 VF-301）。
+test "V3 block type index erases equal (no false positive)" {
+  let fb = b"\x00\x02\x81\x00\x01\x0b\x0b"
+  let mut mod_ = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x07\x02\x60\x00\x00\x60\x00\x00" +
+    b"\x03\x02\x01\x01" +
+    b"\x0a"
+  mod_ = mod_ + @wasm.encode_uleb32((1 + fb.length()).reinterpret_as_uint()) + b"\x01"
+  mod_ = mod_ + @wasm.encode_uleb32(fb.length().reinterpret_as_uint()) + fb
+  let r = @verify.verify(mod_, Some(mod_), @verify.VerifyConfig::default())
+  let mut saw_301 = false
+  for v in r.violations {
+    if v.code == "VF-301" {
+      saw_301 = true
+    }
+  }
+  assert_false(saw_301)
+}

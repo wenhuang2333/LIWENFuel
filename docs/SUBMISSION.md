@@ -14,7 +14,7 @@
 | 候选 CLI 身份 | `docs/evidence/cli-identity.txt` | 当次构建版本、路径、可执行文件 SHA-256 与自描述输出摘要 |
 | 工具链与依赖 | `script/toolchain.lock`、`moon.mod`、`docs/evidence/toolchain-lock.txt` | 已锁定并验证 |
 | 发布身份 | `docs/RELEASE-INDEX.md`、`docs/evidence/release-identity.json` | 清单已建立；消费者记录须来自公开注册表，否则保持 fail-closed |
-| 发布资产 | `docs/evidence/release-assets.json` | 37 个文件，10 项反例通过 |
+| 发布资产 | `docs/evidence/release-assets.json` | 92 个文件，10 项反例通过 |
 | 安装说明 | `README.mbt.md`、`docs/REPRODUCIBILITY.md` | 已提供；公开 `0.2.0` 重取身份已核对 |
 
 ## 证据与规格
@@ -30,7 +30,12 @@
 | 证据清单 | `docs/evidence/evidence-manifest.json` |
 | 成功与拒绝日志 | `docs/evidence/demos.txt`、`docs/evidence/audit-contract.txt` |
 | 外部 Validator | `docs/evidence/external-validator.txt` |
-| 语料与运行时矩阵 | `docs/MWCBS.md`、`docs/evidence/corpus.json`、`docs/evidence/corpus.md`；37 条中 34 ok、3 固定不支持 |
+| 语料与运行时矩阵 | `docs/MWCBS.md`、`docs/evidence/corpus.json`、`docs/evidence/corpus.md`；38 条中 34 ok、4 固定不支持 |
+| 语料历史比较 | `docs/CORPUS-HISTORY.md`、`docs/evidence/corpus-history.json`；0.2.0 到候选版 38 条中 35 不变、3 变化（1 条尚未支持、2 条诊断修正），另记 2 项环境差异 |
+| 可重放失败向量 | `docs/FAILURE-VECTORS.md`、`docs/vectors/failures/vector-pack-v1.json`、`docs/evidence/failure-vector-replay.json`；4 个声明不支持向量 4/4 重放一致 |
+| 性能基线与趋势 | `docs/PERF-TREND.md`、`docs/evidence/perf-baseline.json`、`docs/evidence/perf-trend.json`；7 模块三阶段共 42 项比较，41 在 10% 带内、1 项小模块计时越界，0 增删 |
+| 校准观测与趋势 | `docs/CALIBRATION-OBSERVATORY.md`、`docs/evidence/calibration-observatory.json`、`docs/evidence/calibration-trend.json`；11 个 workload 共 33 项比较，22 在带内、11 项变化，Fuel 11/11 稳定 |
+| C5 Future/Stream 生命周期 | `docs/FUTURE-CONTEXT.md`、`docs/STREAM-CONTEXT.md`、`docs/evidence/schema-check.txt`；两条路径都按待定轮询计数由宿主取消并在终帧后释放一次，CV-506/507 与 SV-606/607 复核；Future 单测 32/32、集成 64/64；Stream 单测 30/30、集成 68/68；Schema 67 项 |
 | 性能、变异、fuzz | `docs/evidence/benchmark.md`、`calibration.md`、`fuzz.txt`、`docs/evidence/check-summary.md` |
 | AI 辅助记录 | `docs/ai-log.md` |
 | 来源与许可 | `docs/SOURCES.md` |

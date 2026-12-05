@@ -23,6 +23,14 @@ pub struct Opts {
   mut cert : String?
   /// `--report` 报告输出文件
   mut report : String?
+  /// `--plan` 已发布 GC 计量计划（`gc-check-plan` 的输入）
+  mut plan : String?
+  /// `--inventory` 已发布 GC 指令清单（`gc-check-inventory` 的输入）
+  mut inventory : String?
+  /// `--graph` 已发布 GC 类型节结构图（`gc-check-graph` 的输入）
+  mut graph : String?
+  /// `--type-check` 已发布 GC 类型检查报告（`gc-check-type` 的输入）
+  mut type_check_file : String?
   /// `--original` 原模块（verify 用）
   mut original : String?
   /// `--exact`
@@ -31,6 +39,8 @@ pub struct Opts {
   mut json : Bool
   /// `--segments` 函数索引
   mut segments : Int32?
+  /// `inspect --analysis --json` 输出结构化计量计划。
+  mut analysis : Bool
   /// `--export` 导出名
   mut export_name : String?
   /// `--fuel`
@@ -49,6 +59,8 @@ pub struct Opts {
   params : Array[String]
   /// `--under-bound FILE`：调用前读取条件上界 claim，校验实参并比较预算
   mut under_bound : String?
+  /// Check one verified invocation without instantiating the module.
+  mut admission_only : Bool
 }
 
 ///|
@@ -66,10 +78,15 @@ fn empty_opts() -> Opts {
     keep_debug: false,
     cert: None,
     report: None,
+    plan: None,
+    inventory: None,
+    graph: None,
+    type_check_file: None,
     original: None,
     exact: false,
     json: false,
     segments: None,
+    analysis: false,
     export_name: None,
     fuel: None,
     invoke: None,
@@ -79,6 +96,7 @@ fn empty_opts() -> Opts {
     symbolic: false,
     params: [],
     under_bound: None,
+    admission_only: false,
   }
 }
 
@@ -118,6 +136,18 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
     } else if a == "--report" {
       i = i + 1
       o.report = Some(need(argv, i, "--report"))
+    } else if a == "--plan" {
+      i = i + 1
+      o.plan = Some(need(argv, i, "--plan"))
+    } else if a == "--inventory" {
+      i = i + 1
+      o.inventory = Some(need(argv, i, "--inventory"))
+    } else if a == "--graph" {
+      i = i + 1
+      o.graph = Some(need(argv, i, "--graph"))
+    } else if a == "--type-check" {
+      i = i + 1
+      o.type_check_file = Some(need(argv, i, "--type-check"))
     } else if a == "--original" {
       i = i + 1
       o.original = Some(need(argv, i, "--original"))
@@ -128,6 +158,8 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
     } else if a == "--segments" {
       i = i + 1
       o.segments = Some(parse_i32(need(argv, i, "--segments")))
+    } else if a == "--analysis" {
+      o.analysis = true
     } else if a == "--export" {
       i = i + 1
       o.export_name = Some(need(argv, i, "--export"))
@@ -151,6 +183,8 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
     } else if a == "--under-bound" {
       i = i + 1
       o.under_bound = Some(need(argv, i, "--under-bound"))
+    } else if a == "--admission-only" {
+      o.admission_only = true
     } else if a == "--vectors" {
       i = i + 1
       o.vectors = Some(need(argv, i, "--vectors"))

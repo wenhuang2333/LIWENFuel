@@ -110,6 +110,10 @@ CI 在原生 CLI 后执行同一构建，写入 `docs/evidence/wasm5-build.txt`�
 smoke 结果写入 `docs/evidence/wasm5-engine.txt`。未配置时相关测试明确记为未执行，
 不能进入全绿条件。
 
+## Wasmtime 同实例探测
+
+可用 `python3 script/wasmtime_probe.py` 评估第二个 SameInstance Runtime。命令需要已构建的 CLI、Node.js 和 Python `wasmtime`。它用同一份经 original-bound 验证的 LFS-1 插桩制品，对照 V8 与 Wasmtime 的调用结果、Fuel 账本和 trap 后状态。评估走 Wasm 导出的 LFS-1 ABI，结果不计入 Wasmtime 自带的 Fuel 模型。
+
 ## 官方套件与 WABT
 
 `script/spec_suite.sh` 默认遍历

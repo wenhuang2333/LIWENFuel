@@ -4,7 +4,7 @@
 The corpus is deliberately source-pinned: the 28 wasm5 0.1.1 binaries, six
 upstream WAT benchmarks, one real MoonBit example, and two modules extracted
 from upstream WebAssembly spec assets all have pinned source/artifact hashes.
-Only the three explicitly declared LF-E002 cases are accepted rejections.
+Only the four explicitly declared LF-E002 cases are accepted rejections.
 """
 
 from __future__ import annotations
@@ -18,10 +18,12 @@ import os
 import platform
 import re
 import shutil
+import signal
 import statistics
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -31,6 +33,7 @@ from unittest import mock
 
 DIMENSIONS = (
     "binary_validation",
+    "memory_boundary",
     "control_flow",
     "trap_semantics",
     "resource_metering",
@@ -87,13 +90,17 @@ DECLARED = {
         "reason": "exception handling (tag import)",
         "pattern": r"exception handling \(tag import\)",
     },
+    ".mooncakes/moonbitlang/wasm5/smith/coverage_reference.wasm": {
+        "reason": "GC (any heap type)",
+        "pattern": r"GC \(any heap type\)",
+    },
     ".mooncakes/moonbitlang/wasm5/smith/coverage_valtypes.wasm": {
         "reason": "GC (rec group)",
         "pattern": r"GC \(rec group\)",
     },
     ".mooncakes/moonbitlang/wasm5/test/reference_tests/type-rec.wast": {
-        "reason": "GC typed function reference (value type 0x64)",
-        "pattern": r"value type 0x64",
+        "reason": "GC (ref type)",
+        "pattern": r"GC \(ref type\)",
     },
 }
 
@@ -137,6 +144,10 @@ VECTORS: dict[str, dict[str, Any]] = {
     },
     "wasm5:bench:matmul": {
         "invoke": "run", "args": ["2"], "types": ["i64"], "result": "0",
+    },
+    "wasm5:bench:matmul.boundary": {
+        "invoke": "run", "args": ["250"], "types": ["i64"], "trap": True,
+        "trap_reason": "out of bounds memory access",
     },
     "wasm5:bench:primes": {
         "invoke": "run", "args": ["5"], "types": ["i64"], "result": "11",
@@ -206,6 +217,7 @@ class CorpusError(Exception):
     def __init__(self, code: str, message: str):
         super().__init__(message)
         self.code = code
+        self.message = message
 
 
 @dataclass
@@ -223,6 +235,7 @@ class CaseSpec:
     vector: dict[str, Any] | None = None
     build_inputs: list[str] = field(default_factory=list)
     origin: str | None = None
+    expected_external_error: str | None = None
 
 
 @dataclass
@@ -231,6 +244,8 @@ class CommandResult:
     stdout: str
     stderr: str
     timed_out: bool = False
+    wall_ms: float | None = None
+    peak_rss_bytes: int | None = None
 
     @property
     def output(self) -> str:
@@ -247,6 +262,10 @@ def sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def moonbit_source_sha256(path: Path) -> str:
+    return sha256_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
 
 
 def relpath(path: Path, root: Path) -> str:
@@ -268,34 +287,89 @@ def source_tree_sha256(root: Path) -> str:
         relative = path.relative_to(root)
         if any(part in {".git", ".mooncakes", "_build"} for part in relative.parts):
             continue
-        rows.append((relative.as_posix(), sha256_file(path)))
+        rows.append((relative.as_posix(), moonbit_source_sha256(path)))
     digest = hashlib.sha256()
     for name, digest_hex in rows:
         digest.update(name.encode("utf-8") + b"\0" + digest_hex.encode("ascii") + b"\n")
     return digest.hexdigest()
 
 
-def run_command(argv: list[str], *, cwd: Path | None = None, timeout: int = 60) -> CommandResult:
+def windows_peak_working_set(process: subprocess.Popen) -> int | None:
+    import ctypes
+    from ctypes import wintypes
+
+    class Counters(ctypes.Structure):
+        _fields_ = [
+            ("cb", wintypes.DWORD), ("page_faults", wintypes.DWORD),
+            ("peak_working_set", ctypes.c_size_t), ("other_counters", ctypes.c_size_t * 7),
+        ]
+
+    # CPython retains the CreateProcess handle after communicate() reaps the child.
+    handle = getattr(process, "_handle", None)
+    if handle is None:
+        return None
+    query = ctypes.WinDLL("psapi").GetProcessMemoryInfo
+    query.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+    query.restype = wintypes.BOOL
+    counters = Counters()
+    counters.cb = ctypes.sizeof(counters)
+    if query(int(handle), ctypes.byref(counters), counters.cb):
+        return counters.peak_working_set or None
+    return None
+
+
+def peak_rss_method() -> str | None:
+    if sys.platform == "win32":
+        return "win32_peak_working_set"
+    if sys.platform == "linux" and Path("/usr/bin/time").is_file():
+        return "gnu_time_max_rss"
+    return None
+
+
+def run_command(argv: list[str], *, cwd: Path | None = None, timeout: int = 60, profile: bool = False) -> CommandResult:
+    started = time.perf_counter()
+    method = peak_rss_method() if profile else None
+    if method == "gnu_time_max_rss":
+        with tempfile.TemporaryDirectory(prefix="mwcbs-rss-") as temporary:
+            sample = Path(temporary) / "rss-kib"
+            result = run_child(["/usr/bin/time", "-q", "-f", "%M", "-o", str(sample), "--", *argv], cwd, timeout, method)
+            if sample.is_file():
+                value = sample.read_text(encoding="ascii", errors="replace").strip()
+                if value.isascii() and value.isdecimal():
+                    result.peak_rss_bytes = int(value) * 1024 or None
+    else:
+        result = run_child(argv, cwd, timeout, method)
+    result.wall_ms = (time.perf_counter() - started) * 1000
+    return result
+
+
+def run_child(argv: list[str], cwd: Path | None, timeout: int, method: str | None) -> CommandResult:
+    in_group = method == "gnu_time_max_rss"
     try:
-        result = subprocess.run(
+        with subprocess.Popen(
             argv,
             cwd=str(cwd) if cwd else None,
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=timeout,
-            check=False,
-        )
-        return CommandResult(result.returncode, result.stdout, result.stderr)
-    except subprocess.TimeoutExpired as exc:
-        stdout = exc.stdout or ""
-        stderr = exc.stderr or ""
-        if isinstance(stdout, bytes):
-            stdout = stdout.decode("utf-8", "replace")
-        if isinstance(stderr, bytes):
-            stderr = stderr.decode("utf-8", "replace")
-        return CommandResult(124, stdout, stderr, True)
+            start_new_session=in_group,
+        ) as process:
+            try:
+                stdout, stderr = process.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                try:
+                    if in_group:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    else:
+                        process.kill()
+                except ProcessLookupError:
+                    pass
+                stdout, stderr = process.communicate()
+                return CommandResult(124, stdout, stderr, True)
+            peak = windows_peak_working_set(process) if method == "win32_peak_working_set" else None
+            return CommandResult(process.returncode, stdout, stderr, peak_rss_bytes=peak)
     except OSError as exc:
         return CommandResult(127, "", str(exc))
 
@@ -581,6 +655,7 @@ def make_specs() -> list[CaseSpec]:
             license="Apache-2.0",
             declared=declared,
             vector=VECTORS.get(case_id),
+            expected_external_error=("type mismatch: expected i32" if case_id == "wasm5:smith:coverage_table" else None),
         ))
 
     for name, (artifact_digest, source_digest) in sorted(WAT_ARTIFACTS.items()):
@@ -597,6 +672,20 @@ def make_specs() -> list[CaseSpec]:
             new=True,
             vector=VECTORS[case_id],
         ))
+
+    artifact_digest, source_digest = WAT_ARTIFACTS["matmul"]
+    specs.append(CaseSpec(
+        case_id="wasm5:bench:matmul.boundary",
+        source_path=".mooncakes/moonbitlang/wasm5/bench/wat/matmul.wat",
+        kind="wat",
+        artifact_sha256=artifact_digest,
+        source_sha256=source_digest,
+        upstream=WASM5_UPSTREAM,
+        version="0.1.1",
+        license="Apache-2.0",
+        new=True,
+        vector=VECTORS["wasm5:bench:matmul.boundary"],
+    ))
 
     specs.append(CaseSpec(
         case_id="moonbit:example:add3",
@@ -636,7 +725,7 @@ def make_specs() -> list[CaseSpec]:
 
 
 def prepare_artifact(spec: CaseSpec, root: Path, work: Path, tools: dict[str, str | None]) -> tuple[Path | None, dict[str, Any], CorpusError | None]:
-    case_dir = work / "cases" / spec.case_id.replace(":", "_")
+    case_dir = case_directory(work, spec)
     case_dir.mkdir(parents=True, exist_ok=True)
     original = case_dir / "original.wasm"
     build: dict[str, Any] = {"kind": spec.kind, "command": None}
@@ -644,7 +733,7 @@ def prepare_artifact(spec: CaseSpec, root: Path, work: Path, tools: dict[str, st
         source = root / spec.source_path
         if not source.is_file():
             raise CorpusError("CORPUS-SOURCE-MISSING", f"missing source {spec.source_path}")
-        actual_source_sha = sha256_file(source)
+        actual_source_sha = moonbit_source_sha256(source) if spec.kind == "moonbit" else sha256_file(source)
         if actual_source_sha != spec.source_sha256:
             raise CorpusError("CORPUS-SOURCE-DRIFT", f"source SHA-256 mismatch for {spec.source_path}")
         build["source_sha256"] = actual_source_sha
@@ -677,15 +766,17 @@ def prepare_artifact(spec: CaseSpec, root: Path, work: Path, tools: dict[str, st
                 raise CorpusError("CORPUS-TOOL-MISSING", "moon is required for the MoonBit example")
             project = root / "examples/moonbit_add"
             copied = case_dir / "moonbit_add"
-            shutil.copytree(project, copied, ignore=shutil.ignore_patterns("_build", ".git"))
             build["command"] = ["moon", "build", "--target", "wasm"]
             build["cwd"] = "<temporary>/examples/moonbit_add"
             build["inputs"] = []
             for input_path in spec.build_inputs:
                 path = root / input_path
-                digest = sha256_file(path)
+                digest = moonbit_source_sha256(path)
                 build["inputs"].append({"path": input_path, "sha256": digest})
-            build["source_tree_sha256"] = source_tree_sha256(project)
+                copied_input = copied / path.relative_to(project)
+                copied_input.parent.mkdir(parents=True, exist_ok=True)
+                copied_input.write_bytes(path.read_bytes().replace(b"\r\n", b"\n"))
+            build["source_tree_sha256"] = source_tree_sha256(copied)
             result = run_command([tool, "build", "--target", "wasm"], cwd=copied)
             build["stdout"] = result.stdout.strip()
             if result.returncode != 0:
@@ -710,6 +801,10 @@ def prepare_artifact(spec: CaseSpec, root: Path, work: Path, tools: dict[str, st
         return None, build, CorpusError("CORPUS-BUILD-IO", str(exc))
 
 
+def case_directory(work: Path, spec: CaseSpec) -> Path:
+    return work / "cases" / spec.case_id.replace(":", "_")
+
+
 def profile_for(path: Path, wasm_tools: str | None) -> tuple[dict[str, Any], CorpusError | None]:
     if not wasm_tools:
         return {"profile_id": "unknown", "observed": [], "unsupported_detected": []}, CorpusError("CORPUS-TOOL-MISSING", "wasm-tools is required for Feature Profiles")
@@ -719,14 +814,25 @@ def profile_for(path: Path, wasm_tools: str | None) -> tuple[dict[str, Any], Cor
     return detect_feature_profile(result.stdout), None
 
 
-def run_v8(node: str, path: Path, vector: dict[str, Any], budget: int | None) -> dict[str, Any]:
+def validate_binary(path: Path, validator: str | None) -> dict[str, Any]:
+    if validator is None:
+        return {"accepted": None, "returncode": None, "diagnostic": "wasm-tools is unavailable"}
+    result = run_command([validator, "validate", str(path)])
+    return {
+        "accepted": result.returncode == 0 if result.returncode in (0, 1) and not result.timed_out else None,
+        "returncode": result.returncode,
+        "diagnostic": first_line(result.output),
+    }
+
+
+def run_v8(node: str, path: Path, vector: dict[str, Any], budget: int | None, *, profile: bool = False) -> dict[str, Any]:
     argv = [
         node, "-e", NODE_RUNNER, str(path), vector["invoke"],
         json.dumps(vector["args"], separators=(",", ":")),
         json.dumps(vector["types"], separators=(",", ":")),
         "" if budget is None else str(budget),
     ]
-    result = run_command(argv)
+    result = run_command(argv, profile=profile)
     if result.returncode != 0:
         return {"ok": False, "stage": "node", "error": first_line(result.output), "returncode": result.returncode}
     try:
@@ -734,11 +840,13 @@ def run_v8(node: str, path: Path, vector: dict[str, Any], budget: int | None) ->
     except json.JSONDecodeError:
         return {"ok": False, "stage": "json", "error": first_line(result.output)}
     payload["returncode"] = result.returncode
+    if profile:
+        payload.update(wall_ms=result.wall_ms, peak_rss_bytes=result.peak_rss_bytes)
     return payload
 
 
-def run_wasm5(wasm5: str, path: Path, vector: dict[str, Any]) -> dict[str, Any]:
-    result = run_command([wasm5, str(path), "--invoke", vector["invoke"], *vector["args"]])
+def run_wasm5(wasm5: str, path: Path, vector: dict[str, Any], *, profile: bool = False) -> dict[str, Any]:
+    result = run_command([wasm5, str(path), "--invoke", vector["invoke"], *vector["args"]], profile=profile)
     stdout = result.stdout.strip()
     stderr = result.stderr.strip()
     output = (stdout + "\n" + stderr).lower()
@@ -753,6 +861,8 @@ def run_wasm5(wasm5: str, path: Path, vector: dict[str, Any]) -> dict[str, Any]:
         "call stack exhausted",
     )
     trapped = any(marker in output for marker in trap_markers)
+    memory_trap = stderr == "MemoryOutOfBounds" or "out of bounds memory access" in output
+    trapped = trapped or memory_trap
     error_call = stdout.startswith("Error:")
     execution_error = (
         result.timed_out
@@ -764,7 +874,7 @@ def run_wasm5(wasm5: str, path: Path, vector: dict[str, Any]) -> dict[str, Any]:
     lines = [line.strip() for line in stdout.splitlines() if line.strip()]
     return {
         "engine": "wasm5",
-        "engine_version": "0.1.1",
+        **({"wall_ms": result.wall_ms, "peak_rss_bytes": result.peak_rss_bytes} if profile else {}),
         "adapter_capability": "process_per_call",
         "observation_stage": "process_exit",
         "ok": completed or trapped,
@@ -772,6 +882,7 @@ def run_wasm5(wasm5: str, path: Path, vector: dict[str, Any]) -> dict[str, Any]:
         "stdout": stdout,
         "stderr": stderr,
         "trapped": trapped,
+        "trap_reason": "out of bounds memory access" if memory_trap else None,
         "result": lines[-1] if completed and lines else None,
         "class": "unclassified_trap" if trapped else "execution_error" if execution_error else "completed",
         "execution_error": execution_error,
@@ -790,10 +901,21 @@ def outcome_signature(observation: dict[str, Any]) -> tuple[bool, Any]:
     return bool(observation.get("trapped")), observation.get("result")
 
 
+def timing_stats(values: list[float]) -> dict[str, float | int | None]:
+    ordered = sorted(values)
+    return {
+        "sample_count": len(ordered),
+        "median_ms": statistics.median(ordered) if ordered else None,
+        "p95_ms": ordered[(95 * len(ordered) + 99) // 100 - 1] if ordered else None,
+        "min_ms": ordered[0] if ordered else None,
+        "max_ms": ordered[-1] if ordered else None,
+    }
+
+
 def measure_performance(runtime: str, tool: str, original: Path, metered: Path, vector: dict[str, Any], fuel: int, runs: int) -> dict[str, Any]:
     timings: dict[str, list[float]] = {"original": [], "metered": []}
+    rss: dict[str, list[int]] = {"original": [], "metered": []}
     errors: list[str] = []
-    import time
 
     for _ in range(runs):
         for label, path, budget in (
@@ -802,24 +924,28 @@ def measure_performance(runtime: str, tool: str, original: Path, metered: Path, 
         ):
             started = time.perf_counter()
             if runtime == "v8":
-                observation = run_v8(tool, path, vector, budget)
+                observation = run_v8(tool, path, vector, budget, profile=True)
             else:
-                observation = run_wasm5(tool, path, vector)
-            elapsed_ms = (time.perf_counter() - started) * 1000.0
-            timings[label].append(elapsed_ms)
+                observation = run_wasm5(tool, path, vector, profile=True)
+            elapsed_ms = observation.get("wall_ms")
+            timings[label].append(elapsed_ms if elapsed_ms is not None else (time.perf_counter() - started) * 1000)
+            if peak := observation.get("peak_rss_bytes"):
+                rss[label].append(peak)
             if not outcome_matches(observation, vector):
                 errors.append(f"{label}: {observation.get('error') or observation.get('stdout') or 'unexpected outcome'}")
 
     summary: dict[str, Any] = {
         "runs_per_artifact": runs,
-        "scope": "process startup + instantiate + invoke; descriptive, no speed threshold",
+        "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
         "samples_ms": timings,
+        "peak_rss_method": peak_rss_method(),
+        "samples_peak_rss_bytes": rss,
     }
     for label, values in timings.items():
         summary[label] = {
-            "median_ms": statistics.median(values),
-            "min_ms": min(values),
-            "max_ms": max(values),
+            **timing_stats(values),
+            "peak_rss_bytes": max(rss[label], default=None),
+            "rss_sample_count": len(rss[label]),
         }
     if timings["original"] and timings["metered"]:
         summary["metered_over_original_median"] = (
@@ -855,6 +981,22 @@ def evaluate_runtime(
     metered_ok = outcome_matches(metered_obs, vector)
     control_status = "pass" if original_ok and metered_ok else "fail"
     differential_status = "pass" if original_ok and metered_ok and outcome_signature(original_obs) == outcome_signature(metered_obs) else "fail"
+
+    memory_boundary = dimension("not_applicable", "the selected vector has no memory-boundary expectation")
+    if trap_reason := vector.get("trap_reason"):
+        def matches_boundary(obs):
+            diagnostic = " ".join(str(obs.get(key, "")) for key in ("error", "stdout", "stderr"))
+            text = diagnostic.lower()
+            return obs.get("trapped") is True and (
+                obs.get("trap_reason") == trap_reason or trap_reason in text or "memory access out of bounds" in text
+            )
+
+        matches = matches_boundary(original_obs) and matches_boundary(metered_obs)
+        memory_boundary = dimension(
+            "pass" if matches else "fail",
+            "original and metered modules report the expected memory trap" if matches else "expected memory trap differs",
+            expected_trap=trap_reason,
+        )
 
     if not vector.get("trap"):
         trap_status = "not_applicable"
@@ -915,6 +1057,7 @@ def evaluate_runtime(
         "original": original_obs,
         "metered": metered_obs,
         "dimensions": {
+            "memory_boundary": memory_boundary,
             "control_flow": dimension(control_status, "selected branch/call/loop path matches the expected outcome" if control_status == "pass" else "selected path outcome differs"),
             "trap_semantics": dimension(trap_status, trap_reason),
             "resource_metering": dimension(resource_status, resource_reason, ledger_consistent=ledger_ok, static_bound=bound, within_static_bound=within_bound),
@@ -932,8 +1075,14 @@ def process_case(
     tools: dict[str, str | None],
     fuel: int,
     perf_runs: int,
+    *,
+    prepared: tuple[Path, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    original, build, build_error = prepare_artifact(spec, root, work, tools)
+    if prepared is None:
+        original, build, build_error = prepare_artifact(spec, root, work, tools)
+    else:
+        original, build = prepared
+        build_error = None
     case: dict[str, Any] = {
         "id": spec.case_id,
         "new": spec.new,
@@ -973,12 +1122,34 @@ def process_case(
     profile, profile_error = profile_for(original, tools.get("wasm-tools"))
     case["feature_profile"] = profile["profile_id"]
     case["feature_profile_detail"] = profile
+    original_validation = validate_binary(original, tools.get("wasm-tools"))
+    case["external_validation"] = {
+        "original": original_validation,
+        "metered": None,
+        "expected_original_rejection": spec.expected_external_error,
+    }
 
     inspect = run_command([cli, "inspect", str(original)])
     case["inspect"] = {"returncode": inspect.returncode, "stdout": inspect.stdout.strip(), "stderr": inspect.stderr.strip()}
     declared_match = False
     if spec.declared and inspect.returncode == 2 and "LF-E002" in inspect.output and re.search(spec.declared["pattern"], inspect.output):
         declared_match = True
+
+    original_diagnostic = original_validation["diagnostic"]
+    if spec.expected_external_error:
+        external_matches = original_validation["accepted"] is False and spec.expected_external_error in original_diagnostic
+    else:
+        external_matches = original_validation["accepted"] is True
+    if not external_matches or (spec.declared and not declared_match):
+        message = (f"external validator outcome differs from expectation: {original_diagnostic or 'module accepted'}"
+                   if not external_matches else f"expected pinned LF-E002 rejection: {spec.declared['reason']}")
+        case["error_code"] = "CORPUS-VALIDATION-EXPECTATION"
+        case["error"] = message
+        case["dimensions"] = {
+            name: dimension("fail" if name == "binary_validation" else "not_executed", message)
+            for name in DIMENSIONS
+        }
+        return case
 
     if declared_match:
         case["disposition"] = "declared-unsupported"
@@ -1001,9 +1172,9 @@ def process_case(
         }
         return case
 
-    metered = work / "cases" / spec.case_id.replace(":", "_") / "metered.wasm"
+    metered = case_directory(work, spec) / "metered.wasm"
     instrument = run_command([cli, "instrument", str(original), "-o", str(metered), "--cert", "off"])
-    case["instrument"] = {"returncode": instrument.returncode, "stdout": instrument.stdout.strip(), "stderr": instrument.stderr.strip()}
+    case["instrument"] = {"returncode": instrument.returncode, "stdout": instrument.stdout.strip(), "stderr": instrument.stderr.strip(), "wall_ms": instrument.wall_ms}
     if instrument.returncode != 0 or not metered.is_file():
         code = stable_error_code(instrument.output, "CORPUS-INSTRUMENT")
         message = first_line(instrument.output) or "instrument produced no module"
@@ -1016,7 +1187,7 @@ def process_case(
         return case
 
     verify = run_command([cli, "verify", str(metered), "--original", str(original)])
-    case["verify"] = {"returncode": verify.returncode, "stdout": verify.stdout.strip(), "stderr": verify.stderr.strip()}
+    case["verify"] = {"returncode": verify.returncode, "stdout": verify.stdout.strip(), "stderr": verify.stderr.strip(), "wall_ms": verify.wall_ms}
     if verify.returncode != 0:
         code = stable_error_code(verify.output, "CORPUS-VERIFY")
         message = first_line(verify.output) or "verify failed"
@@ -1028,11 +1199,26 @@ def process_case(
         }
         return case
 
+    if original_validation["accepted"]:
+        metered_validation = validate_binary(metered, tools.get("wasm-tools"))
+        case["external_validation"]["metered"] = metered_validation
+        if metered_validation["accepted"] is not True:
+            reason = metered_validation["diagnostic"] or "external validator rejected the metered module"
+            case["error_code"] = "CORPUS-METERED-VALIDATION"
+            case["error"] = reason
+            case["dimensions"] = {
+                name: dimension("fail" if name == "binary_validation" else "not_executed", reason)
+                for name in DIMENSIONS
+            }
+            return case
+
     case["disposition"] = "ok"
     case["dimensions"] = {
         "binary_validation": dimension(
             "pass",
-            "inspect, instrument and original-bound verify passed",
+            ("pinned invalid-input diagnostic observed; LIWENFuel structural checks passed"
+             if spec.expected_external_error else
+             "internal structural checks and external validation of original and metered modules passed"),
             inspect_returncode=inspect.returncode,
             instrument_returncode=instrument.returncode,
             verify_returncode=verify.returncode,
@@ -1068,6 +1254,7 @@ def process_case(
             bound_error = first_line(bound_result.output) or "bound failed"
         case["analysis"] = {
             "returncode": bound_result.returncode,
+            "wall_ms": bound_result.wall_ms,
             "report": bound,
             "stderr": bound_result.stderr.strip(),
         }
@@ -1215,7 +1402,9 @@ def render_markdown(report: dict[str, Any]) -> str:
         f"- `wasm5/bench`：同一依赖完整源码树中的 6 个 WAT 基准，用 WABT {markdown_cell(tools['wat2wasm'])} 在临时目录编译。",
         "- `moonbit:example:add3`：真实 `examples/moonbit_add` MoonBit 项目，用锁定 MoonBit 工具链构建 Wasm。",
         f"- `wasm5/spec`：从 wasm5 0.1.1 附带的 WebAssembly 官方 spec 资产抽取首个模块，用 wasm-tools {markdown_cell(tools['wasm-tools'])} 编译；包含 1 个 trap 向量与 1 个 GC 拒绝例。",
-        "- 依赖全深度 `.wasm` 清单双向闭合：缺失与意外文件均为空。二进制不复制进仓库，也不接收随机 fuzz 或自造空模块。",
+        ("- 语料包已通过成员清单和逐文件摘要校验。"
+         if "corpus_pack" in report else
+         "- 依赖全深度 `.wasm` 清单双向闭合：缺失与意外文件均为空。"),
         "",
         "```sh",
         "sh script/corpus.sh",
@@ -1226,17 +1415,56 @@ def render_markdown(report: dict[str, Any]) -> str:
         "`LIWENFUEL_BIN`、`LIWENFUEL_CORPUS_REPORT`、`LIWENFUEL_CORPUS_MIN`、",
         "`LIWENFUEL_WASM5`、`LIWENFUEL_CORPUS_PERF_RUNS` 可覆盖默认值。",
         "",
-        "## 六维状态",
+        "## 七维状态",
         "",
         "| 维度 | pass | fail | not_executed | not_applicable | unsupported | not_comparable | 执行数 | 未执行数 | 排除数 | 分母 |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
+    if "corpus_pack" in report:
+        lines[6:6] = [f"语料包 SHA-256：`{report['corpus_pack']['archive_sha256']}`。", ""]
     for name in DIMENSIONS:
         counts = summary["dimensions"][name]
         lines.append(
             f"| {name} | {counts['pass']} | {counts['fail']} | {counts['not_executed']} | "
             f"{counts['not_applicable']} | {counts['unsupported']} | {counts['not_comparable']} | "
             f"{counts['executed']} | {counts['not_executed']} | {counts['excluded']} | {counts['denominator']} |"
+        )
+    lines.extend([
+        "",
+        "## Feature Profile",
+        "",
+        "| Feature Profile | 维度 | 状态计数 | 分母 |",
+        "| --- | --- | --- | ---: |",
+    ])
+    for profile, dimensions in report["by_profile"].items():
+        for name, counts in dimensions.items():
+            lines.append(f"| {markdown_cell(profile)} | {name} | {markdown_cell(compact_counts(counts))} | {counts['denominator']} |")
+    performance = report["performance"]
+    lines.extend([
+        "",
+        "## 性能样本",
+        "",
+        f"峰值 RSS 采样方式为 `{performance['peak_rss_method'] or 'unavailable'}`。运行时耗时覆盖进程启动、实例化和调用。",
+        "",
+        "| Runtime | 制品 | 规模 | 工作负载 | 模块字节数 | 耗时样本 | p50 (ms) | p95 (ms) | RSS 样本 | 峰值 RSS (B) |",
+        "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ])
+    for item in performance["runtime"]:
+        sizes = ", ".join(str(size) for size in item["module_bytes"])
+        lines.append(
+            f"| {item['runtime']} | {item['artifact']} | {item['size_band']} | {markdown_cell(item['workload'])} | "
+            f"{sizes} | {item['sample_count']} | {item['median_ms']:.2f} | {item['p95_ms']:.2f} | "
+            f"{item['rss_sample_count']} | {item['peak_rss_bytes'] or '—'} |"
+        )
+    lines.extend([
+        "",
+        "| CLI 阶段 | 原始模块规模 | 工作负载 | 耗时样本 | p50 (ms) | p95 (ms) |",
+        "| --- | --- | --- | ---: | ---: | ---: |",
+    ])
+    for item in performance["cli_stages"]:
+        lines.append(
+            f"| {item['stage']} | {item['size_band']} | {markdown_cell(item['workload'])} | "
+            f"{item['sample_count']} | {item['median_ms']:.2f} | {item['p95_ms']:.2f} |"
         )
     lines.extend([
         "",
@@ -1277,13 +1505,32 @@ def render_markdown(report: dict[str, Any]) -> str:
         )
     lines.extend([
         "",
-        "## 逐条六维结果",
+        "## 逐条结果",
         "",
-        "| case | Binary Validation | Control Flow | Trap Semantics | Resource Metering | Performance | Differential Testing |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+        "| case | " + " | ".join(DIMENSIONS) + " |",
+        "| " + " | ".join("---" for _ in range(len(DIMENSIONS) + 1)) + " |",
     ])
     for case in report["cases"]:
         lines.append("| " + markdown_cell(case["id"]) + " | " + " | ".join(case["dimensions"][name]["status"] for name in DIMENSIONS) + " |")
+    lines.extend([
+        "",
+        "## wasm-tools 外部验证",
+        "",
+        "| case | 原始模块 | 插桩模块 |",
+        "| --- | --- | --- |",
+    ])
+    for case in report["cases"]:
+        external = case.get("external_validation", {})
+        cells = []
+        for target in ("original", "metered"):
+            outcome = external.get(target) or {}
+            if outcome.get("accepted") is True:
+                cells.append("pass")
+            elif outcome.get("accepted") is False:
+                cells.append(markdown_cell(outcome["diagnostic"]))
+            else:
+                cells.append("not_executed")
+        lines.append(f"| {markdown_cell(case['id'])} | {' | '.join(cells)} |")
     lines.extend([
         "",
         "## 固定回归资产",
@@ -1340,7 +1587,8 @@ def collect_environment(root: Path, cli: Path, tools: dict[str, str | None], sta
     version = run_command([str(cli), "--version"])
     capabilities = run_command([str(cli), "capabilities"])
     try:
-        capability_json = json.loads(capabilities.stdout)
+        payload = json.loads(capabilities.stdout)
+        capability_json = payload if capabilities.returncode == 0 and isinstance(payload, dict) else {}
     except json.JSONDecodeError:
         capability_json = {}
 
@@ -1352,6 +1600,9 @@ def collect_environment(root: Path, cli: Path, tools: dict[str, str | None], sta
     return {
         "started_at": started_at,
         "platform": platform.platform(),
+        "machine": platform.machine(),
+        "processor": platform.processor() or None,
+        "logical_cpus": os.cpu_count(),
         "python": platform.python_version(),
         "cli": {
             "path": path_label(cli, root),
@@ -1368,7 +1619,7 @@ def collect_environment(root: Path, cli: Path, tools: dict[str, str | None], sta
             "wasm-tools": first_line(wasm_tools_version.stdout) or "not configured",
             "node": first_line(node_version.stdout) or "not configured",
             "v8": first_line(v8_version.stdout) or "not configured",
-            "wasm5": "0.1.1" if tools.get("wasm5") else "not configured",
+            "wasm5": f"SHA-256 {sha256_file(Path(tools['wasm5']))}" if tools.get("wasm5") else "not configured",
         },
         "dependencies": [
             {"name": "moonbitlang/wasm5", "version": "0.1.1", "license": "Apache-2.0", "upstream": WASM5_UPSTREAM},
@@ -1413,7 +1664,58 @@ def regression_assets(cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return assets
 
 
-def run_report(args: argparse.Namespace, root: Path) -> int:
+def module_size_band(size: int) -> str:
+    if size < 1024:
+        return "<1 KiB"
+    if size < 65536:
+        return "1–<64 KiB"
+    return "≥64 KiB"
+
+
+def performance_summary(cases: list[dict[str, Any]]) -> dict[str, Any]:
+    runtime_groups = {}
+    stage_groups = {}
+    for case in cases:
+        if case["bytes"] is None:
+            continue
+        size_band = module_size_band(case["bytes"])
+        workload = case["id"] if case["expected_execution"] else "structural-only"
+        for stage in ("instrument", "verify", "analysis"):
+            result = case[stage]
+            if result and result["returncode"] == 0 and result["wall_ms"] is not None:
+                key = ("bound" if stage == "analysis" else stage, size_band, workload)
+                stage_groups.setdefault(key, []).append(result["wall_ms"])
+        for runtime, observation in case["observations"].items():
+            performance = observation["dimensions"]["performance"]
+            if performance["status"] != "pass":
+                continue
+            measurement = performance["measurement"]
+            sizes = {
+                "original": case["bytes"],
+                "metered": case["dimensions"]["binary_validation"]["evidence"]["metered_bytes"],
+            }
+            for artifact, size in sizes.items():
+                key = (runtime, artifact, module_size_band(size), workload)
+                bucket = runtime_groups.setdefault(key, {"wall": [], "rss": [], "bytes": []})
+                bucket["wall"].extend(measurement["samples_ms"][artifact])
+                bucket["rss"].extend(measurement["samples_peak_rss_bytes"][artifact])
+                bucket["bytes"].append(size)
+    return {
+        "runtime": [
+            {"runtime": runtime, "artifact": artifact, "size_band": band, "workload": workload,
+             "module_bytes": sorted(set(bucket["bytes"])), **timing_stats(bucket["wall"]),
+             "peak_rss_bytes": max(bucket["rss"], default=None), "rss_sample_count": len(bucket["rss"])}
+            for (runtime, artifact, band, workload), bucket in sorted(runtime_groups.items())
+        ],
+        "cli_stages": [
+            {"stage": stage, "size_band": band, "workload": workload, **timing_stats(wall)}
+            for (stage, band, workload), wall in sorted(stage_groups.items())
+        ],
+        "peak_rss_method": peak_rss_method(),
+    }
+
+
+def run_report(args: argparse.Namespace, root: Path, *, replay=None) -> int:
     started_at = utc_now()
     cli = Path(args.cli)
     if not cli.is_absolute():
@@ -1430,18 +1732,28 @@ def run_report(args: argparse.Namespace, root: Path) -> int:
         "wasm5": resolve_tool(args.wasm5, root) if args.wasm5 else None,
     }
     environment = collect_environment(root, cli, tools, started_at)
-    source_root = root / args.source_root
-    inv = inventory(root, source_root)
+    if replay is not None and any(environment["cli"].get(key) != value for key, value in replay.manifest["rule"].items()):
+        print("corpus: CLI cost rule is incompatible with the corpus pack", file=sys.stderr)
+        return 1
+    inv = inventory(root, root / args.source_root) if replay is None else replay.inventory()
     specs = make_specs()
     cases: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory(prefix="liwenfuel-corpus-") as temporary:
         work = Path(temporary)
         for spec in specs:
-            cases.append(process_case(spec, root, work, str(cli), tools, args.fuel, args.perf_runs))
+            prepared = replay.materialize(spec, work) if replay is not None else None
+            cases.append(process_case(spec, root, work, str(cli), tools, args.fuel, args.perf_runs, prepared=prepared))
 
     dimensions = {
         name: status_counts(case["dimensions"][name]["status"] for case in cases)
         for name in DIMENSIONS
+    }
+    profiles = {
+        profile: {
+            name: status_counts(case["dimensions"][name]["status"] for case in cases if case["feature_profile"] == profile)
+            for name in DIMENSIONS
+        }
+        for profile in sorted({case["feature_profile"] for case in cases})
     }
     baseline = [case for case in cases if not case["new"]]
     new_cases = [case for case in cases if case["new"]]
@@ -1453,13 +1765,14 @@ def run_report(args: argparse.Namespace, root: Path) -> int:
     gate_errors: list[str] = []
     if not inv["closed"]:
         gate_errors.append(f"dependency Wasm inventory is not closed: missing={inv['missing']} unexpected={inv['unexpected']}")
-    for tool_name, tool_path in tools.items():
-        if not tool_path:
+    required_tools = tools if replay is None else ("wasm-tools", "node", "wasm5")
+    for tool_name in required_tools:
+        if not tools[tool_name]:
             gate_errors.append(f"required tool is not configured: {tool_name}")
-    if not environment["cli"]["version"] or not environment["cli"]["cost_model"] or not environment["cli"]["rule_id"]:
+    if not all(environment["cli"][key] for key in ("version", "cost_model", "rule_id", "rule_sha256")):
         gate_errors.append("CLI identity/capabilities could not be recorded")
-    if baseline_counts["ok"] != 26 or baseline_counts["declared_unsupported"] != 2:
-        gate_errors.append("the original 26 ok + 2 declared-unsupported baseline changed")
+    if baseline_counts["ok"] != 25 or baseline_counts["declared_unsupported"] != 3:
+        gate_errors.append("the original 25 ok + 3 declared-unsupported baseline changed")
     if new_counts["ok"] < 4:
         gate_errors.append("fewer than four new real modules passed")
     if ok < args.min_total:
@@ -1495,10 +1808,14 @@ def run_report(args: argparse.Namespace, root: Path) -> int:
         "inventory": inv,
         "cases": cases,
         "matrix": build_matrix(cases),
+        "by_profile": profiles,
+        "performance": performance_summary(cases),
         "comparability": build_comparability(cases),
         "regression_assets": regression_assets(cases),
         "gate": {"ok": not gate_errors, "errors": gate_errors},
     }
+    if replay is not None:
+        report["corpus_pack"] = replay.identity()
 
     out = Path(args.out)
     if not out.is_absolute():
@@ -1599,12 +1916,21 @@ class CorpusReportTests(unittest.TestCase):
         self.assertTrue(spec.declared)
         self.assertRegex("LF-E002 GC (rec group) (at byte 0x1)", spec.declared["pattern"])
         self.assertNotRegex("LF-E002 GC instruction", spec.declared["pattern"])
+        reference = next(item for item in make_specs() if item.source_path.endswith("coverage_reference.wasm"))
+        self.assertTrue(reference.declared)
+        self.assertRegex("LF-E002 GC (any heap type) (at byte 0x25)", reference.declared["pattern"])
+        type_rec = next(item for item in make_specs() if item.source_path.endswith("type-rec.wast"))
+        self.assertTrue(type_rec.declared)
+        self.assertRegex("LF-E002 GC (ref type) (at byte 0xd)", type_rec.declared["pattern"])
+        self.assertNotRegex("LF-E002 value type 0x64", type_rec.declared["pattern"])
 
-    def test_corpus_has_nine_new_real_assets(self) -> None:
+    def test_corpus_includes_memory_boundary_vector(self) -> None:
         specs = make_specs()
-        self.assertEqual(len(specs), 37)
-        self.assertEqual(len([item for item in specs if item.new]), 9)
+        self.assertEqual(len(specs), 38)
+        self.assertEqual(len([item for item in specs if item.new]), 10)
         self.assertEqual(len(BASELINE_SHA256), 28)
+        boundary = next(item for item in specs if item.case_id == "wasm5:bench:matmul.boundary")
+        self.assertEqual(boundary.vector["trap_reason"], "out of bounds memory access")
         example = next(item for item in specs if item.case_id == "moonbit:example:add3")
         self.assertEqual(example.version, "0.2.0")
 

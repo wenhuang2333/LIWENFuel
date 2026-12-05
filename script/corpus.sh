@@ -1,6 +1,6 @@
 #!/bin/sh
-# Reproducible MWCBS audit: source-pinned assets, six dimensions, and a
-# runtime/adapter/observation-stage matrix. Only the three path-pinned LF-E002
+# Reproducible MWCBS audit: source-pinned assets, seven dimensions, and a
+# runtime/adapter/observation-stage matrix. Only the four path-pinned LF-E002
 # rejections are accepted; every other failure fails this script.
 set -eu
 

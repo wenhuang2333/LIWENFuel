@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/component-receipt.schema.json",
+  "title": "LIWENFuel component receipt",
+  "description": "C4 prototype: binds a C0 contract identity, an external Canonical ABI version, an opaque component artifact digest, two original-bound Core receipts and their import/export wiring. It does not parse the component binary or prove Canonical ABI option semantics.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "result", "contract_sha256", "canonical_abi_version", "component", "outer", "inner", "wiring", "checks", "receipt_sha256"],
+  "properties": {
+    "schema_version": { "const": "component-receipt-v1" },
+    "result": { "enum": ["complete", "rejected"] },
+    "contract_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "canonical_abi_version": { "const": "canonical-abi-v1" },
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha256", "size_bytes"],
+      "properties": {
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "size_bytes": { "type": "integer", "minimum": 0, "maximum": 67108864 }
+      }
+    },
+    "outer": { "$ref": "#/$defs/core" },
+    "inner": { "$ref": "#/$defs/core" },
+    "wiring": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["import_module", "import_field"],
+      "properties": {
+        "import_module": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "import_field": { "type": "string", "minLength": 1, "maxLength": 256 }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "prefixItems": [
+        { "$ref": "#/$defs/check" },
+        { "$ref": "#/$defs/check" },
+        { "$ref": "#/$defs/check" },
+        { "$ref": "#/$defs/check" },
+        { "$ref": "#/$defs/check" },
+        { "$ref": "#/$defs/check" }
+      ],
+      "items": false
+    },
+    "receipt_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "result": { "const": "complete" } },
+        "required": ["result"]
+      },
+      "then": {
+        "properties": {
+          "component": {
+            "properties": { "size_bytes": { "minimum": 1 } }
+          },
+          "outer": { "$ref": "#/$defs/completeCore" },
+          "inner": { "$ref": "#/$defs/completeCore" },
+          "checks": {
+            "type": "array",
+            "minItems": 6,
+            "maxItems": 6,
+            "items": {
+              "properties": { "status": { "const": "pass" } }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "result": { "const": "rejected" } },
+        "required": ["result"]
+      },
+      "then": {
+        "properties": {
+          "checks": {
+            "type": "array",
+            "minItems": 6,
+            "maxItems": 6,
+            "contains": {
+              "properties": { "status": { "const": "fail" } },
+              "required": ["status"]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "hexOrEmpty": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{64}|)(?![\\s\\S])"
+    },
+    "core": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "export", "original_sha256", "metered_sha256", "erased_sha256", "verification_level", "certificate_sha256", "cost_model_id", "rule_id", "rule_sha256", "ruleset_sha256", "support_profile", "support_profile_sha256", "lfs_abi_version", "lfs_abi_sha256", "start_fuel", "max_segment_cost", "max_overrun_fuel"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "export": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "original_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "metered_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "erased_sha256": { "$ref": "#/$defs/hexOrEmpty" },
+        "verification_level": { "enum": ["original-bound", "structural"] },
+        "certificate_sha256": { "$ref": "#/$defs/hexOrEmpty" },
+        "cost_model_id": { "type": "string", "maxLength": 4096 },
+        "rule_id": { "type": "string", "maxLength": 4096 },
+        "rule_sha256": { "$ref": "#/$defs/hexOrEmpty" },
+        "ruleset_sha256": { "$ref": "#/$defs/hexOrEmpty" },
+        "support_profile": { "type": "string", "maxLength": 4096 },
+        "support_profile_sha256": { "$ref": "#/$defs/hexOrEmpty" },
+        "lfs_abi_version": { "type": "string", "maxLength": 4096 },
+        "lfs_abi_sha256": { "$ref": "#/$defs/hexOrEmpty" },
+        "start_fuel": { "type": "integer", "minimum": 0 },
+        "max_segment_cost": { "type": "integer", "minimum": 0 },
+        "max_overrun_fuel": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "completeCore": {
+      "allOf": [
+        { "$ref": "#/$defs/core" },
+        {
+          "type": "object",
+          "properties": {
+            "verification_level": { "const": "original-bound" },
+            "erased_sha256": { "$ref": "#/$defs/hex" },
+            "certificate_sha256": { "$ref": "#/$defs/hex" },
+            "cost_model_id": { "const": "cost-v1" },
+            "rule_id": { "type": "string", "minLength": 1 },
+            "rule_sha256": { "$ref": "#/$defs/hex" },
+            "ruleset_sha256": { "$ref": "#/$defs/hex" },
+            "support_profile": { "const": "core-mvp.1" },
+            "support_profile_sha256": { "$ref": "#/$defs/hex" },
+            "lfs_abi_version": { "const": "LFS-1.abi.1" },
+            "lfs_abi_sha256": { "$ref": "#/$defs/hex" }
+          }
+        }
+      ]
+    },
+    "hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "status", "detail"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^CR-40[1-6](?![\\s\\S])" },
+        "status": { "enum": ["pass", "fail"] },
+        "detail": { "type": "string", "maxLength": 4096 }
+      }
+    }
+  }
+}

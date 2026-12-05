@@ -141,3 +141,27 @@ test "FR-04 function entry segment is marked as entry" {
   let p = plan_first(b"\x41\x01\x0b")
   assert_true(p.segments[0].is_entry)
 }
+
+///|
+/// br_on_null 与 br_if 同为条件分支：必须终结当前分段，否则取分支的路径会
+/// 被预扣后续（未执行）指令的成本，违反 T-Exact。
+test "FR-04 br_on_null terminates segment and opens a new one" {
+  // block ; ref.null func ; br_on_null 0 ; i32.const 1 ; drop ; end ; end
+  let p = plan_first(b"\x02\x40\xd0\x70\xd5\x00\x41\x01\x1a\x0b\x0b")
+  // 段1: ref.null(1) + br_on_null(2) = 3；段2: const(1) + drop(1) = 2
+  assert_eq(p.segments.length(), 2)
+  assert_eq(p.segments[0].cost, 3)
+  assert_eq(p.segments[1].cost, 2)
+  assert_eq(p.max_segment_cost, 3)
+}
+
+///|
+/// br_on_non_null 同样是条件分支，按同一规则分段。
+test "FR-04 br_on_non_null terminates segment and opens a new one" {
+  // block ; ref.null func ; br_on_non_null 0 ; i32.const 1 ; drop ; end ; end
+  let p = plan_first(b"\x02\x40\xd0\x70\xd6\x00\x41\x01\x1a\x0b\x0b")
+  assert_eq(p.segments.length(), 2)
+  assert_eq(p.segments[0].cost, 3)
+  assert_eq(p.segments[1].cost, 2)
+  assert_eq(p.max_segment_cost, 3)
+}

@@ -9,6 +9,19 @@
 - [BENCHMARK.md](BENCHMARK.md) — 基准方法与复现
 - [CONFORMANCE.md](CONFORMANCE.md) — C0–C4 与运行方式
 - [LIA-0.1.md](LIA-0.1.md) — 互操作描述与参考适配器
+- [PROOF-CARRYING.md](PROOF-CARRYING.md) — Coverage/Bound Proof 原型与检查器契约
+- [CONTRACT-IDENTITY.md](CONTRACT-IDENTITY.md) — C0 规范化 WIT 契约身份
+- [CANONICAL-ABI.md](CANONICAL-ABI.md) — C1–C4 Canonical ABI、边界检查、调用上下文与组件收据原型
+- [FUTURE-CONTEXT.md](FUTURE-CONTEXT.md) — C5 Future 续体预算传播、宿主取消与释放原型（单独 Profile）
+- [STREAM-CONTEXT.md](STREAM-CONTEXT.md) — C5 Stream 续体预算传播、宿主取消与释放原型（单独 Profile）
+- [GC-PROFILE.md](GC-PROFILE.md) — Phase A 关闭 GC Profile 与 fail-closed 准入
+- [GC-PHASE-B-BASELINE.md](GC-PHASE-B-BASELINE.md) — Phase B 校验基线：探针、差分与证据链冻结
+- [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
+- [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
+- [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态
+- [PERF-TREND.md](PERF-TREND.md) — 机器可读性能基线、报告带与两次采集的趋势比较
+- [CALIBRATION-OBSERVATORY.md](CALIBRATION-OBSERVATORY.md) — Fuel/Wall 原始观测、比值与两次采集的趋势比较
+- [TOOL-DIVERGENCE.md](TOOL-DIVERGENCE.md) — 同一向量上不同工具的准入观测与分歧分类
 - [ROADMAP.md](ROADMAP.md) — 阶段完成度
 - [REVIEW.md](REVIEW.md) — 评审入口
 - [toolchain.md](toolchain.md) — 工具链、外部工具、内嵌执行器

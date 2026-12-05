@@ -85,7 +85,11 @@ pub async fn stage_module(
 ///|
 /// Create a unique staging directory with owner-only permissions.
 pub async fn make_stage_dir(prefix : String) -> String {
-  let dir = @env.get_env_var("TMPDIR").unwrap_or("/tmp")
+  let dir = @env.get_env_var("TMPDIR").unwrap_or(
+    @env.get_env_var("TEMP").unwrap_or(
+      @env.get_env_var("TMP").unwrap_or("/tmp"),
+    ),
+  )
   let mut made = ""
   let mut attempt = 0
   while attempt < 64 && made == "" {
@@ -122,9 +126,7 @@ pub fn drop_file(path : String) -> Unit {
 ///|
 /// Remove this call's staged files and directory (best effort).
 pub fn drop_stage_dir(dir : String) -> Unit {
-  let entries = @fs.read_dir(dir) catch {
-    _ => return
-  }
+  let entries = @fs.read_dir(dir) catch { _ => return }
   for entry in entries {
     drop_file(dir + "/" + entry)
   }

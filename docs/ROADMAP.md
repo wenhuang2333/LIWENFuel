@@ -13,12 +13,16 @@
 | 规模性能 | 1 MiB 合成模块、RSS 与漂移测量；仅作当次环境证据 | `docs/evidence/benchmark.md` |
 | 第二执行环境 | 完成：CI 从锁定 wasm5 0.1.1 源码隔离构建测试引擎，使用项目锁定的 async 0.22.10；Gate 记录引擎二进制摘要并执行 smoke | `script/build_wasm5.sh`、`docs/evidence/wasm5-build.txt`、`docs/evidence/wasm5-engine.txt` |
 | LFS-1 / JSON Schema | `report-v1` 与严格 `audit-v1`；CLI 契约逐命令校验，缺失位置统一为 `null`，进程级 `conform` 读数显式标记 `fresh_instance` | `docs/schema/`、`docs/evidence/schema-check.txt` |
-| Wasm-GC / Component 边界 | 完成 Phase A/B/C Feature Profile 与 DOC-16 技术评审；Component 和 GC 均按 `LF-E002` 拒绝，不宣称支持 | `docs/FEATURE-PROFILES.md`、`docs/evidence/feature-profile.txt` |
+| Wasm-GC / Component 边界 | 完成 GC Phase A、近期规划 Phase B（Canonical ABI）与 Component C0–C5 Feature Profile，以及 DOC-16 技术评审；GC Phase A 已发布关闭目录 `gc-restricted-0`、`gc-admit` fail-closed 准入、`gc-type-graph` 类型节结构图与 `gc-inventory` 指令清单，支持指令与类型均为空；Component 和 GC 均按 `LF-E002` 拒绝，不宣称支持 | `docs/GC-PROFILE.md`、`docs/FEATURE-PROFILES.md`、`docs/evidence/feature-profile.txt` |
 | LIA 0.1 | 完成统一 Manifest、Cost Model Metadata、4 个向量族、7 个案例与 18 项回归；格式可解析、规则不同、语义未评估和燃料不可比较分别记录 | `docs/LIA-0.1.md`、`examples/lia/public-vectors.json`、`docs/evidence/lia-test.txt` |
-| MWCBS 语料 | 保留 26 ok + 2 固定不支持，新增 9 条真实资产；合计 37 条中 34 ok、3 固定不支持、0 regression，六维与运行时矩阵排除不可比项 | `docs/MWCBS.md`、`docs/evidence/corpus.json`、`docs/evidence/corpus.md` |
-| 版本化发布资产 | 37 个文件形成带角色、字节数和 SHA-256 的清单；生成、校验与 10 项反例进入 Gate | `docs/evidence/release-assets.json`、`script/release_assets_test.py` |
+| MWCBS 语料 | 原始 28 条中 25 ok + 3 固定不支持，新增 10 条中 9 ok + 1 固定拒绝；合计 38 条中 34 ok、4 固定不支持、0 regression，六维与运行时矩阵排除不可比项 | `docs/MWCBS.md`、`docs/evidence/corpus.json`、`docs/evidence/corpus.md` |
+| MWCBS 历史比较 | 完成：`corpus_history.py` 按 `id` 比较两份 `mwcb-report-v1`，归档上游演进、尚未支持、验证回归、运行时差异、诊断修正与案例身份六类；`environment.differences` 另记平台、工具链、Node/V8/wasm5、CLI 与规则版本，不进入案例类别。0.2.0 到候选版 35 不变、3 变化（`unsupported=1`、`diagnostic-change=2`）及 2 项环境差异 | `docs/CORPUS-HISTORY.md`、`docs/evidence/corpus-history.json` |
+| 可重放失败向量 | 完成：`failure_vector.py record` 从语料报告导出 4 个声明不支持向量（3 个 Wasm + 1 个 WAST 首模块），只引用相对路径与源/模块摘要；`replay` 核对摘要后运行 `inspect`，比较退出码与 `LF-E###`，五类状态分开；4/4 匹配，0 漂移/缺失/构建失败 | `docs/FAILURE-VECTORS.md`、`docs/vectors/failures/vector-pack-v1.json`、`docs/evidence/failure-vector-replay.json` |
+| 性能基线与趋势 | 完成：`perf_baseline.py` 写出机器可读基线（环境/构建身份、7 模块 3 阶段 p50/p95、峰值 RSS、40 次长时漂移），`perf_trend.py` 按 10% 报告带比较并拒绝跨环境/跨构建的计时；两次同环境采集 42 项比较中 41 在带内、1 项小模块计时越界，0 增删 | `docs/PERF-TREND.md`、`docs/evidence/perf-baseline.json`、`docs/evidence/perf-trend.json` |
+| 校准观测与趋势 | 完成：`calibrate.py --json` 写出 `calibration-observatory-v1`（11 个 workload 的 Fuel、原始时间样本、百分位、字节数、overhead 与每毫秒 Fuel 比值）；`calibration_trend.py` 按 10% 报告带比较两次观测，环境/运行时/规则/采样不一致时整体不可比；两次观测 33 项比较中 22 在带内、11 项变化（7 个 workload），Fuel 11/11 稳定，0 增删 | `docs/CALIBRATION-OBSERVATORY.md`、`docs/evidence/calibration-observatory.json`、`docs/evidence/calibration-trend.json` |
+| 版本化发布资产 | 92 个文件形成带角色、字节数和 SHA-256 的清单；生成、校验与 10 项反例进入 Gate | `docs/evidence/release-assets.json`、`script/release_assets_test.py` |
 | 真实 MoonBit 示例 | `add3` 完成构建、分析、插桩、验证与执行；返回值 6，燃料 7 等于静态上界 | `docs/evidence/moonbit-example.txt` |
-| CI Action MVP | 本地复合 Action 契约通过：独立 run 目录、原始快照、完整报告、预算和 `original-bound`；示例 pin 固定已推送的候选提交 `976029d`，公开包版本 `0.2.0`；外部采用仍待完成 | `.github/actions/liwenfuel-audit/`、`examples/ci_action_demo/.github/workflows/audit.yml`、`docs/evidence/audit-contract.txt` |
+| CI Action MVP | 本地复合 Action 契约通过：独立 run 目录、原始快照、完整报告、预算和 `original-bound`；审计后可选出证明、身份、版本回放与成本基线门禁，四类报告分文件归档；示例 pin 固定已推送的候选提交 `976029d`，公开包版本 `0.2.0`；外部采用仍待完成 | `.github/actions/liwenfuel-audit/`、`examples/ci_action_demo/.github/workflows/audit.yml`、`docs/evidence/audit-contract.txt`、`docs/evidence/version_gate_action_test.txt`、`docs/evidence/cost_gate_action_test.txt` |
 | 五个演示 | 01–05 可运行；输入、步骤、预期与限制见演示说明 | `demo/`、`docs/evidence/demos.txt` |
 | Studio | 未启动；核心发布闭环完成前不纳入交付 | — |
 
@@ -32,8 +36,9 @@
 - 特性边界：5 个公开 CLI 用例通过，覆盖 Component 的 inspect/bound/instrument、GC 拒绝和 Core 未知版本负例。
 - 工具链：6 项通过，覆盖摘要格式、精确版本、内容清单缺失、已验证复用、篡改拒绝和非破坏性安装保护。
 - LIA：18/18 回归通过，0 skipped；公开报告为 4 个向量族、7 个案例、7 个 Manifest，7 个均通过 Schema。
-- MWCBS：报告器 9 项单测通过；37 条语料中 34 ok、3 declared-unsupported、0 regression。Binary Validation 分母 34；Control Flow、Resource Metering、Differential Testing 分母各 10，Trap Semantics 分母 1，Performance 分母 9。
-- 发布资产：37 个文件摘要一致，10 项反例通过；发布身份 16 项测试通过；证据清单 12 项测试通过。
+- MWCBS：报告器 9 项单测通过；38 条语料中 34 ok、4 declared-unsupported、0 regression。Binary Validation 分母 34；Control Flow、Resource Metering、Differential Testing 分母各 11，Trap Semantics 分母 2，Performance 分母 9。
+- 发布资产：92 个文件摘要一致，10 项反例通过；发布身份 16 项测试通过；证据清单 12 项测试通过。
+- 校准观测：11 个 workload、33 项比较，22 在带内、11 项变化（7 个 workload），Fuel 11/11 稳定、0 增删；趋势契约 61 项通过。
 - 跨后端黄金摘要：wasm、wasm-gc、js、native 四个值相同。
 - 公开数字以对应原始日志和最近一次完整 Gate 为准；候选树改动后，旧数字不得当作当次结果。环境跳过、不支持、失败和未执行分别列示。
 

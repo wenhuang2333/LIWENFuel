@@ -61,7 +61,7 @@ async test "I-04 all five levels pass on V8 with the full vector set" {
   if !lv_ready() {
     return
   }
-  let dir = "/tmp/lf_levels_full"
+  let dir = fixture_tmp("lf_levels_full")
   let _ = try @fs.create_dir(dir) catch { _ => () } noraise { _ => () }
   // 前置条件都满足时，生成失败就是真失败，不能退化成“跳过”。
   if !lv_generate(dir) {
@@ -93,13 +93,13 @@ async test "I-04 a level with no vectors is SKIP and blocks overall pass" {
     return
   }
   // 用自己的目录：两个测试并发跑时不能互相删对方的向量。
-  let full = "/tmp/lf_levels_full_b"
+  let full = fixture_tmp("lf_levels_full_b")
   let _ = try @fs.create_dir(full) catch { _ => () } noraise { _ => () }
   if !lv_generate(full) {
     abort("vector generation failed")
   }
   // 复制到新目录并删掉 C3 的向量
-  let dir = "/tmp/lf_levels_noc3"
+  let dir = fixture_tmp("lf_levels_noc3")
   let _ = try @fs.create_dir(dir) catch { _ => () } noraise { _ => () }
   let entries = @fs.read_dir(full) catch {
     _ => return

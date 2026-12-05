@@ -14,7 +14,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-STAGES = ("arguments", "preflight", "bound", "instrument", "verify", "decision", "complete")
 SHA256 = re.compile(r"[0-9a-f]{64}")
 MAX_I64_TEXT = "9223372036854775807"
 
@@ -27,6 +26,16 @@ def parse_budget(text):
     return int(text)
 
 
+def parse_invocation(text):
+    try:
+        arguments = json.loads(text)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(arguments, list) or any(type(arg) is not int or not 0 <= arg <= 4294967295 for arg in arguments):
+        return None
+    return arguments
+
+
 values = {
     "module": "",
     "export": "",
@@ -34,6 +43,11 @@ values = {
     "cli": os.environ.get("LIWENFUEL_BIN", "liwenfuel"),
     "out": "liwenfuel-audit",
     "run_id_file": os.environ.get("LIWENFUEL_AUDIT_RUN_ID_FILE", ""),
+    "max-growth-permille": "",
+    "baseline": "",
+    "require-baseline": "false",
+    "symbolic-params": "",
+    "invoke-args-json": "",
 }
 argument_errors = []
 argv = sys.argv[1:]
@@ -204,6 +218,7 @@ def publish():
             ("instrument", run_dir / "instrument.json"),
             ("metered_module", run_dir / "module.metered.wasm"),
             ("verify", run_dir / "verify.json"),
+            ("admit", run_dir / "admit.json"),
         )
         if (name == "metered_module" or name in command_reports) and is_regular(path)
     }
@@ -287,7 +302,35 @@ def require_string(value, label, pattern=None, nonempty=False):
     return True
 
 
-def validate_bound(document):
+def validate_bound(document, invocation=None):
+    if document.get("bound_type") == "conditional" and document.get("export") == values["export"]:
+        if invocation is not None:
+            valid = (
+                document.get("schema_version") == "report-v1"
+                and document.get("analysis_rule") == "symbolic-v2"
+                and document.get("verification_level") == "conditional-bound"
+                and document.get("module_sha256") == state["module_sha256"]
+                and document.get("precondition_enforced") is False
+                and document.get("host_work") == "excluded"
+                and all(require_string(document.get(key), "conditional bound", SHA256)
+                        for key in ("rule_sha256", "expression_hash", "constraint_hash"))
+                and require_string(document.get("expression"), "conditional bound", nonempty=True)
+                and require_string(document.get("constraints"), "conditional bound")
+            )
+            if not valid:
+                state["problems"].append("conditional bound has an incompatible analysis rule or source identity")
+            return valid
+        state["problems"].append(
+            f"conditional bound {document.get('expression')} over {document.get('constraints')} "
+            "requires verified invocation arguments; use run --under-bound --original"
+        )
+        return False
+    if invocation is not None:
+        state["problems"].append("invocation admission requires a conditional bound report for the requested export")
+        return False
+    if document.get("result") == "Unbounded" and document.get("export") == values["export"]:
+        state["problems"].append(f"export has no constant bound: {document.get('reason')}")
+        return False
     if not require_keys(document, ("schema_version", "export", "result", "bound", "import_call_cost", "host_work"), "bound"):
         return False
     valid = (
@@ -305,6 +348,36 @@ def validate_bound(document):
     return valid
 
 
+def validate_admission(document, claim, invocation, code):
+    expected = {
+        "schema_version": "bound-admission-v1",
+        "decision": "pass" if code == 0 else "fail",
+        "export": state["export"],
+        "arguments": invocation,
+        "module_sha256": state["module_sha256"],
+        "metered_sha256": state["metered_sha256"],
+        "rule_sha256": state["rule_sha256"],
+        "analysis_rule": claim["analysis_rule"],
+        "expression_hash": claim["expression_hash"],
+        "constraint_hash": claim["constraint_hash"],
+        "budget": state["budget"],
+        "verification_level": "original-bound",
+        "guest_executed": False,
+    }
+    valid = (
+        code in (0, 20)
+        and set(document) == set(expected) | {"bound", "recomputed_bound"}
+        and all(type(document[key]) is type(value) and document[key] == value for key, value in expected.items())
+        and all(type(arg) is int for arg in document["arguments"])
+        and type(document["bound"]) is int and type(document["recomputed_bound"]) is int
+        and 0 <= document["recomputed_bound"] <= document["bound"] <= 9223372036854775807
+        and (document["bound"] <= state["budget"]) == (code == 0)
+    )
+    if not valid:
+        state["problems"].append("admission report does not match the verified invocation, rule, claim or budget")
+    return valid
+
+
 def validate_instrument(document):
     keys = ("schema_version", "spec", "tool", "rule_id", "rule_sha256", "policy", "enforcement", "emit", "start_fuel", "input", "output", "plan", "warnings")
     if not require_keys(document, keys, "instrument"):
@@ -315,9 +388,10 @@ def validate_instrument(document):
         and require_string(document.get("tool"), "instrument", nonempty=True)
         and require_string(document.get("rule_id"), "instrument", re.compile(r"[0-9a-f]{16}"))
         and require_string(document.get("rule_sha256"), "instrument", SHA256)
-        and document.get("policy") in ("eager", "lazy")
-        and document.get("enforcement") in ("strict", "bounded_lazy")
-        and document.get("emit") in ("inline", "call")
+        and document["rule_id"] == document["rule_sha256"][:16]
+        and document.get("policy") == "eager"
+        and document.get("enforcement") == "strict"
+        and document.get("emit") == "inline"
         and type(document.get("start_fuel")) is int
     )
     input_report = document.get("input")
@@ -415,6 +489,8 @@ def run_command(name, arguments):
         "status": "ok" if process.returncode == 0 else "failed",
         "exit_code": process.returncode,
     }
+    if command_reports[name]:
+        state.setdefault("report_sha256", {})[name] = hashlib.sha256(command_reports[name]).hexdigest()
     sys.stdout.buffer.write(command_reports[name])
     sys.stdout.buffer.flush()
     if command_diagnostics[name]:
@@ -422,6 +498,12 @@ def run_command(name, arguments):
         sys.stderr.buffer.flush()
     if process.returncode != 0:
         state["problems"].append(f"{name} command exited with status {process.returncode}")
+        for diagnostic in command_diagnostics[name].decode("utf-8", "replace").splitlines():
+            if re.match(r"^LF-E[0-9]{3}\b", diagnostic) or (
+                name == "admit" and diagnostic.startswith(("refused:", "argument ", "bad --under-bound"))
+            ):
+                state["problems"].append(diagnostic[:1000])
+                break
     publish()
     return process.returncode
 
@@ -506,6 +588,55 @@ def finish(code=0):
     return code
 
 
+def baseline_comparison():
+    result = dict(status="missing", reason="no baseline supplied", run_id=None,
+                  module_sha256=None, rule_id=None, bound=None, growth_permille=None,
+                  bound_delta=None, growth_delta=None)
+    if not values["baseline"]:
+        return result
+    try:
+        baseline = json.loads(read_regular(Path(values["baseline"]).expanduser()))
+        if (not isinstance(baseline, dict) or baseline.get("schema_version") != "audit-v1"
+                or baseline.get("decision") != "pass" or baseline.get("stage") != "complete"
+                or baseline.get("verification_ok") is not True or baseline.get("problems") != []
+                or not re.fullmatch(r"run-[a-z0-9_]+", str(baseline.get("run_id")))
+                or not SHA256.fullmatch(str(baseline.get("module_sha256")))
+                or not re.fullmatch(r"[0-9a-f]{16}", str(baseline.get("rule_id")))
+                or not SHA256.fullmatch(str(baseline.get("rule_sha256")))
+                or any(type(baseline.get(k)) is not int or baseline[k] < 0
+                       for k in ("bound", "growth_permille"))):
+            raise ValueError("baseline needs a passing audit with module, rule and growth identity")
+    except FileNotFoundError:
+        result["reason"] = "baseline file is missing"
+        return result
+    except (OSError, UnicodeError, ValueError) as error:
+        return result | {"status": "invalid", "reason": str(error)}
+    for key in ("run_id", "module_sha256", "rule_id", "bound", "growth_permille"):
+        result[key] = baseline[key]
+    if any(baseline.get(key) != state.get(key) for key in ("export", "rule_id", "rule_sha256", "comparison_basis", "invocation_arguments")):
+        return result | {"status": "incomparable", "reason": "export, rule or comparison basis differs"}
+    if state.get("conditional_admission") and (
+        not isinstance(baseline.get("conditional_admission"), dict)
+        or baseline["conditional_admission"].get("constraint_hash") != state["conditional_admission"]["constraint_hash"]
+        or baseline["conditional_admission"].get("analysis_rule") != state["conditional_admission"]["analysis_rule"]
+    ):
+        return result | {"status": "incomparable", "reason": "conditional parameter domain or analysis rule differs"}
+    return result | {"status": "comparable", "reason": "",
+                     "bound_delta": state["bound"] - baseline["bound"],
+                     "growth_delta": state["growth_permille"] - baseline["growth_permille"]}
+
+
+def apply_budget_decision(max_growth):
+    if state["bound"] > state["budget"]:
+        state["problems"].append(f"bound {state['bound']} exceeds budget {state['budget']}")
+    if max_growth is not None and state["growth_permille"] > max_growth:
+        state["problems"].append(f"metered module growth {state['growth_permille']} permille exceeds limit {max_growth}")
+    if values["baseline"] or values["require-baseline"] == "true":
+        state["baseline"] = baseline_comparison()
+        if values["require-baseline"] == "true" and state["baseline"]["status"] != "comparable":
+            state["problems"].append(f"trend requires a comparable baseline: {state['baseline']['reason']}")
+
+
 publish()
 if values["run_id_file"]:
     try:
@@ -522,15 +653,31 @@ if budget is None:
     state["problems"].append("--budget must be a non-negative 64-bit integer")
 else:
     state["budget"] = budget
+max_growth = parse_budget(values["max-growth-permille"]) if values["max-growth-permille"] else None
+if values["max-growth-permille"] and max_growth is None:
+    state["problems"].append("--max-growth-permille must be a non-negative 64-bit integer")
+if values["require-baseline"] not in {"true", "false"}:
+    state["problems"].append("--require-baseline must be true or false")
+invocation = None
+if values["invoke-args-json"]:
+    invocation = parse_invocation(values["invoke-args-json"])
+    if invocation is None:
+        state["problems"].append("--invoke-args-json must be a JSON array of unsigned i32 integers")
+    else:
+        state["invocation_arguments"] = invocation
+        state["commands"]["admit"] = {"status": "not_run", "exit_code": None}
 if state["problems"]:
     sys.exit(finish(1))
 
 state["stage"] = "preflight"
+if os.name != "posix" or not hasattr(os, "O_NOFOLLOW") or not Path("/dev/fd").is_dir():
+    state["problems"].append("audit requires a POSIX runner with no-follow opens and /dev/fd")
+    sys.exit(finish(1))
 module_path = Path(values["module"]).expanduser()
 try:
     if not stat.S_ISREG(module_path.lstat().st_mode):
         raise ValueError("module must be a regular file, not a symbolic link or special file")
-    descriptor = os.open(module_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NONBLOCK)
+    descriptor = os.open(module_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         if not stat.S_ISREG(os.fstat(descriptor).st_mode):
             raise ValueError("module is not a regular file")
@@ -570,15 +717,22 @@ publish()
 
 if not require_snapshot("before bound"):
     sys.exit(finish(1))
-bound_rc = run_command("bound", [cli, "bound", snapshot_argument, "--export", values["export"], "--json"])
+bound_args = [cli, "bound", snapshot_argument, "--export", values["export"], "--json"]
+if values["symbolic-params"] or invocation is not None:
+    bound_args.append("--symbolic")
+if values["symbolic-params"]:
+    for param_range in values["symbolic-params"].split(","):
+        bound_args.extend(("--param", param_range))
+bound_rc = run_command("bound", bound_args)
 if not require_snapshot("after bound"):
     sys.exit(finish(1))
 bound_document = read_report("bound")
 if bound_rc != 0 or bound_document is None:
     sys.exit(finish(1))
-if not validate_bound(bound_document):
+if not validate_bound(bound_document, invocation):
     sys.exit(finish(1))
-state["bound"] = bound_document["bound"]
+if invocation is None:
+    state["bound"] = bound_document["bound"]
 publish()
 
 if not require_snapshot("before instrument"):
@@ -617,6 +771,11 @@ if input_report["bytes"] != len(module_bytes) or input_report["sha256"] != state
 if instrument_document["output"]["bytes"] != metered_size:
     state["problems"].append("instrument report output bytes do not match module.metered.wasm")
     sys.exit(finish(1))
+state["rule_id"] = instrument_document["rule_id"]
+state["rule_sha256"] = instrument_document["rule_sha256"]
+state["growth_permille"] = metered_size * 1000 // len(module_bytes)
+state["comparison_basis"] = ("lfs-1/strict/inline/constant-bound" if invocation is None
+                             else "lfs-1/strict/inline/conditional-invocation")
 publish()
 
 if not require_snapshot("before verify") or not require_metered("before verify"):
@@ -630,7 +789,7 @@ if verify_document is None:
 if not validate_verify(verify_document):
     sys.exit(finish(1))
 state["verification_ok"] = verify_document["ok"]
-if verify_rc not in (0, 3) or not state["verification_ok"]:
+if verify_rc != 0 or not state["verification_ok"]:
     state["problems"].append("independent verification rejected the metered module")
     sys.exit(finish(1))
 if verify_document["verification_level"] != "original-bound":
@@ -643,9 +802,39 @@ if verify_document["stats"]["max_segment_cost"] != instrument_document["plan"]["
     state["problems"].append("verify and instrument reports disagree on maximum segment cost")
     sys.exit(finish(1))
 
+if invocation is not None:
+    if bound_document["rule_sha256"] != state["rule_sha256"]:
+        state["problems"].append("conditional bound rule differs from independent instrumentation")
+        sys.exit(finish(1))
+    if not require_snapshot("before admission") or not require_metered("before admission"):
+        sys.exit(finish(1))
+    claim_path = private_dir / "bound.json"
+    try:
+        atomic_write_bytes(claim_path, command_reports["bound"])
+    except OSError as error:
+        state["problems"].append(f"cannot stage the verified invocation claim: {error}")
+        sys.exit(finish(1))
+    admission_args = [
+        cli, "run", metered_argument, "--original", snapshot_argument, "--under-bound", str(claim_path),
+        "--engine", "v8", "--invoke", values["export"], "--fuel", str(state["budget"]), "--admission-only", "--json",
+    ]
+    for arg in invocation:
+        admission_args.extend(("--arg", str(arg)))
+    admission_rc = run_command("admit", admission_args)
+    if not require_snapshot("after admission") or not require_metered("after admission"):
+        sys.exit(finish(1))
+    admission = read_report("admit")
+    if admission is None or not validate_admission(admission, bound_document, invocation, admission_rc):
+        sys.exit(finish(1))
+    state["bound"] = admission["bound"]
+    state["conditional_admission"] = {
+        key: admission[key] for key in (
+            "decision", "analysis_rule", "expression_hash", "constraint_hash", "recomputed_bound", "guest_executed",
+        )
+    }
+
 state["stage"] = "decision"
-if state["bound"] > state["budget"]:
-    state["problems"].append(f"bound {state['bound']} exceeds budget {state['budget']}")
+apply_budget_decision(max_growth)
 if state["problems"]:
     sys.exit(finish(1))
 state["stage"] = "complete"

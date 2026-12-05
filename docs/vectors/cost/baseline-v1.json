@@ -1,0 +1,1299 @@
+{
+  "schema_version": "cost-baseline-v1",
+  "spec": "LFS-1",
+  "cost_model": "cost-v1",
+  "rule_id": "29c4f2e4f979920a",
+  "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
+  "fuel": {
+    "signed": true,
+    "bits": 64,
+    "fuel_max": 4611686018427387903,
+    "exhausted_when": "F < 0"
+  },
+  "opcodes_covered": 209,
+  "import_call_cost": 20,
+  "dynamic": [
+    {
+      "op": "memory.grow",
+      "formula": "200 + 8192 * delta",
+      "operand": "delta (u32, unsigned), multiply in i64",
+      "charged_by": "F_DYN_GROW before the instruction"
+    },
+    {
+      "op": "memory.fill|copy",
+      "formula": "10 + ceil(n / 8)",
+      "operand": "n (u32, unsigned); ceil via (n + 7) >> 3",
+      "boundary": "base only when n = 0",
+      "charged_by": "F_DYN_BULK8 before the instruction"
+    },
+    {
+      "op": "memory.init|table.init|table.copy",
+      "formula": "10 + n",
+      "operand": "n (u32, unsigned)",
+      "charged_by": "F_DYN_BULK1 before the instruction"
+    },
+    {
+      "op": "table.grow|fill",
+      "formula": "100",
+      "note": "fixed weight, not scaled with n (LIM-3)",
+      "charged_by": "folded into the segment pre-charge (no helper)"
+    }
+  ],
+  "entries": [
+    {
+      "opcode": 0,
+      "name": "unreachable",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 1,
+      "name": "nop",
+      "cost": 0,
+      "segment_cost": 0
+    },
+    {
+      "opcode": 2,
+      "name": "block",
+      "cost": 0,
+      "segment_cost": 0
+    },
+    {
+      "opcode": 3,
+      "name": "loop",
+      "cost": 0,
+      "segment_cost": 0
+    },
+    {
+      "opcode": 4,
+      "name": "if",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 5,
+      "name": "else",
+      "cost": 0,
+      "segment_cost": 0
+    },
+    {
+      "opcode": 11,
+      "name": "end",
+      "cost": 0,
+      "segment_cost": 0
+    },
+    {
+      "opcode": 12,
+      "name": "br",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 13,
+      "name": "br_if",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 14,
+      "name": "br_table",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 15,
+      "name": "return",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 16,
+      "name": "call",
+      "cost": 5,
+      "segment_cost": 5
+    },
+    {
+      "opcode": 17,
+      "name": "call_indirect",
+      "cost": 8,
+      "segment_cost": 8
+    },
+    {
+      "opcode": 18,
+      "name": "return_call",
+      "cost": 5,
+      "segment_cost": 5
+    },
+    {
+      "opcode": 19,
+      "name": "return_call_indirect",
+      "cost": 8,
+      "segment_cost": 8
+    },
+    {
+      "opcode": 20,
+      "name": "call_ref",
+      "cost": 5,
+      "segment_cost": 5
+    },
+    {
+      "opcode": 21,
+      "name": "return_call_ref",
+      "cost": 5,
+      "segment_cost": 5
+    },
+    {
+      "opcode": 26,
+      "name": "drop",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 27,
+      "name": "select",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 28,
+      "name": "select_t",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 32,
+      "name": "local.get",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 33,
+      "name": "local.set",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 34,
+      "name": "local.tee",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 35,
+      "name": "global.get",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 36,
+      "name": "global.set",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 37,
+      "name": "table.get",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 38,
+      "name": "table.set",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 40,
+      "name": "i32.load",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 41,
+      "name": "i64.load",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 42,
+      "name": "f32.load",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 43,
+      "name": "f64.load",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 44,
+      "name": "i32.load8_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 45,
+      "name": "i32.load8_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 46,
+      "name": "i32.load16_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 47,
+      "name": "i32.load16_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 48,
+      "name": "i64.load8_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 49,
+      "name": "i64.load8_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 50,
+      "name": "i64.load16_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 51,
+      "name": "i64.load16_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 52,
+      "name": "i64.load32_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 53,
+      "name": "i64.load32_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 54,
+      "name": "i32.store",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 55,
+      "name": "i64.store",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 56,
+      "name": "f32.store",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 57,
+      "name": "f64.store",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 58,
+      "name": "i32.store8",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 59,
+      "name": "i32.store16",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 60,
+      "name": "i64.store8",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 61,
+      "name": "i64.store16",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 62,
+      "name": "i64.store32",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 63,
+      "name": "memory.size",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 64,
+      "name": "memory.grow",
+      "cost": 0,
+      "segment_cost": 0
+    },
+    {
+      "opcode": 65,
+      "name": "i32.const",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 66,
+      "name": "i64.const",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 67,
+      "name": "f32.const",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 68,
+      "name": "f64.const",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 69,
+      "name": "i32.eqz",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 70,
+      "name": "i32.eq",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 71,
+      "name": "i32.ne",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 72,
+      "name": "i32.lt_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 73,
+      "name": "i32.lt_u",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 74,
+      "name": "i32.gt_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 75,
+      "name": "i32.gt_u",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 76,
+      "name": "i32.le_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 77,
+      "name": "i32.le_u",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 78,
+      "name": "i32.ge_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 79,
+      "name": "i32.ge_u",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 80,
+      "name": "i64.eqz",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 81,
+      "name": "i64.eq",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 82,
+      "name": "i64.ne",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 83,
+      "name": "i64.lt_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 84,
+      "name": "i64.lt_u",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 85,
+      "name": "i64.gt_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 86,
+      "name": "i64.gt_u",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 87,
+      "name": "i64.le_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 88,
+      "name": "i64.le_u",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 89,
+      "name": "i64.ge_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 90,
+      "name": "i64.ge_u",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 91,
+      "name": "f32.eq",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 92,
+      "name": "f32.ne",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 93,
+      "name": "f32.lt",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 94,
+      "name": "f32.gt",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 95,
+      "name": "f32.le",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 96,
+      "name": "f32.ge",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 97,
+      "name": "f64.eq",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 98,
+      "name": "f64.ne",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 99,
+      "name": "f64.lt",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 100,
+      "name": "f64.gt",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 101,
+      "name": "f64.le",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 102,
+      "name": "f64.ge",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 103,
+      "name": "i32.clz",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 104,
+      "name": "i32.ctz",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 105,
+      "name": "i32.popcnt",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 106,
+      "name": "i32.add",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 107,
+      "name": "i32.sub",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 108,
+      "name": "i32.mul",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 109,
+      "name": "i32.div_s",
+      "cost": 6,
+      "segment_cost": 6
+    },
+    {
+      "opcode": 110,
+      "name": "i32.div_u",
+      "cost": 6,
+      "segment_cost": 6
+    },
+    {
+      "opcode": 111,
+      "name": "i32.rem_s",
+      "cost": 6,
+      "segment_cost": 6
+    },
+    {
+      "opcode": 112,
+      "name": "i32.rem_u",
+      "cost": 6,
+      "segment_cost": 6
+    },
+    {
+      "opcode": 113,
+      "name": "i32.and",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 114,
+      "name": "i32.or",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 115,
+      "name": "i32.xor",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 116,
+      "name": "i32.shl",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 117,
+      "name": "i32.shr_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 118,
+      "name": "i32.shr_u",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 119,
+      "name": "i32.rotl",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 120,
+      "name": "i32.rotr",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 121,
+      "name": "i64.clz",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 122,
+      "name": "i64.ctz",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 123,
+      "name": "i64.popcnt",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 124,
+      "name": "i64.add",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 125,
+      "name": "i64.sub",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 126,
+      "name": "i64.mul",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 127,
+      "name": "i64.div_s",
+      "cost": 6,
+      "segment_cost": 6
+    },
+    {
+      "opcode": 128,
+      "name": "i64.div_u",
+      "cost": 6,
+      "segment_cost": 6
+    },
+    {
+      "opcode": 129,
+      "name": "i64.rem_s",
+      "cost": 6,
+      "segment_cost": 6
+    },
+    {
+      "opcode": 130,
+      "name": "i64.rem_u",
+      "cost": 6,
+      "segment_cost": 6
+    },
+    {
+      "opcode": 131,
+      "name": "i64.and",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 132,
+      "name": "i64.or",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 133,
+      "name": "i64.xor",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 134,
+      "name": "i64.shl",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 135,
+      "name": "i64.shr_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 136,
+      "name": "i64.shr_u",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 137,
+      "name": "i64.rotl",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 138,
+      "name": "i64.rotr",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 139,
+      "name": "f32.abs",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 140,
+      "name": "f32.neg",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 141,
+      "name": "f32.ceil",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 142,
+      "name": "f32.floor",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 143,
+      "name": "f32.trunc",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 144,
+      "name": "f32.nearest",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 145,
+      "name": "f32.sqrt",
+      "cost": 8,
+      "segment_cost": 8
+    },
+    {
+      "opcode": 146,
+      "name": "f32.add",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 147,
+      "name": "f32.sub",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 148,
+      "name": "f32.mul",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 149,
+      "name": "f32.div",
+      "cost": 6,
+      "segment_cost": 6
+    },
+    {
+      "opcode": 150,
+      "name": "f32.min",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 151,
+      "name": "f32.max",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 152,
+      "name": "f32.copysign",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 153,
+      "name": "f64.abs",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 154,
+      "name": "f64.neg",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 155,
+      "name": "f64.ceil",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 156,
+      "name": "f64.floor",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 157,
+      "name": "f64.trunc",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 158,
+      "name": "f64.nearest",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 159,
+      "name": "f64.sqrt",
+      "cost": 8,
+      "segment_cost": 8
+    },
+    {
+      "opcode": 160,
+      "name": "f64.add",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 161,
+      "name": "f64.sub",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 162,
+      "name": "f64.mul",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 163,
+      "name": "f64.div",
+      "cost": 6,
+      "segment_cost": 6
+    },
+    {
+      "opcode": 164,
+      "name": "f64.min",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 165,
+      "name": "f64.max",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 166,
+      "name": "f64.copysign",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 167,
+      "name": "i32.wrap_i64",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 168,
+      "name": "i32.trunc_f32_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 169,
+      "name": "i32.trunc_f32_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 170,
+      "name": "i32.trunc_f64_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 171,
+      "name": "i32.trunc_f64_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 172,
+      "name": "i64.extend_i32_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 173,
+      "name": "i64.extend_i32_u",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 174,
+      "name": "i64.trunc_f32_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 175,
+      "name": "i64.trunc_f32_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 176,
+      "name": "i64.trunc_f64_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 177,
+      "name": "i64.trunc_f64_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 178,
+      "name": "f32.convert_i32_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 179,
+      "name": "f32.convert_i32_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 180,
+      "name": "f32.convert_i64_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 181,
+      "name": "f32.convert_i64_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 182,
+      "name": "f32.demote_f64",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 183,
+      "name": "f64.convert_i32_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 184,
+      "name": "f64.convert_i32_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 185,
+      "name": "f64.convert_i64_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 186,
+      "name": "f64.convert_i64_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 187,
+      "name": "f64.promote_f32",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 188,
+      "name": "i32.reinterpret_f32",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 189,
+      "name": "i64.reinterpret_f64",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 190,
+      "name": "f32.reinterpret_i32",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 191,
+      "name": "f64.reinterpret_i64",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 192,
+      "name": "i32.extend8_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 193,
+      "name": "i32.extend16_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 194,
+      "name": "i64.extend8_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 195,
+      "name": "i64.extend16_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 196,
+      "name": "i64.extend32_s",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 208,
+      "name": "ref.null",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 209,
+      "name": "ref.is_null",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 210,
+      "name": "ref.func",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 211,
+      "name": "ref.eq",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 212,
+      "name": "ref.as_non_null",
+      "cost": 1,
+      "segment_cost": 1
+    },
+    {
+      "opcode": 213,
+      "name": "br_on_null",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 214,
+      "name": "br_on_non_null",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 64512,
+      "name": "i32.trunc_sat_f32_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 64513,
+      "name": "i32.trunc_sat_f32_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 64514,
+      "name": "i32.trunc_sat_f64_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 64515,
+      "name": "i32.trunc_sat_f64_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 64516,
+      "name": "i64.trunc_sat_f32_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 64517,
+      "name": "i64.trunc_sat_f32_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 64518,
+      "name": "i64.trunc_sat_f64_s",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 64519,
+      "name": "i64.trunc_sat_f64_u",
+      "cost": 3,
+      "segment_cost": 3
+    },
+    {
+      "opcode": 64520,
+      "name": "memory.init",
+      "cost": 0,
+      "segment_cost": 0
+    },
+    {
+      "opcode": 64521,
+      "name": "data.drop",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 64522,
+      "name": "memory.copy",
+      "cost": 0,
+      "segment_cost": 0
+    },
+    {
+      "opcode": 64523,
+      "name": "memory.fill",
+      "cost": 0,
+      "segment_cost": 0
+    },
+    {
+      "opcode": 64524,
+      "name": "table.init",
+      "cost": 0,
+      "segment_cost": 0
+    },
+    {
+      "opcode": 64525,
+      "name": "elem.drop",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 64526,
+      "name": "table.copy",
+      "cost": 0,
+      "segment_cost": 0
+    },
+    {
+      "opcode": 64527,
+      "name": "table.grow",
+      "cost": 0,
+      "segment_cost": 100
+    },
+    {
+      "opcode": 64528,
+      "name": "table.size",
+      "cost": 2,
+      "segment_cost": 2
+    },
+    {
+      "opcode": 64529,
+      "name": "table.fill",
+      "cost": 0,
+      "segment_cost": 100
+    }
+  ],
+  "baseline_sha256": "b7b9364394429d59da556b1bc32f440a2fee119ac079f6ccf0e6181d136c4b61"
+}

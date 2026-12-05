@@ -1,0 +1,192 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/proof"
+
+import {
+  "zhanshishan/liwenfuel/src/cert",
+  "zhanshishan/liwenfuel/src/symbolic",
+  "zhanshishan/liwenfuel/src/wasm",
+}
+
+// Values
+pub const BOUND_MAX_CALLS : Int32 = 10000
+
+pub const BOUND_MAX_CONSTRAINTS_BYTES : Int32 = 131072
+
+pub const BOUND_MAX_EXPRESSION_BYTES : Int32 = 16384
+
+pub const BOUND_MAX_LOOPS : Int32 = 1000
+
+pub const BOUND_MAX_PARAMETERS : Int32 = 1000
+
+pub const BOUND_PROOF_FORMAT : String = "bound-v1"
+
+pub const COVERAGE_PROOF_FORMAT : String = "coverage-v1"
+
+pub const PROOF_MAX_BYTES : Int32 = 1048576
+
+pub const PROOF_MAX_FUNCTIONS : Int32 = 10000
+
+pub const PROOF_SCHEMA_VERSION : String = "liwenfuel-proof-v1"
+
+pub fn bound_assumptions() -> ProofAssumptions
+
+pub fn check_bound(BoundProof, Bytes) -> ProofCheck
+
+pub fn check_coverage(CoverageProof, Bytes, Bytes) -> ProofCheck
+
+pub fn coverage_assumptions() -> ProofAssumptions
+
+pub fn find_certificate(@wasm.Module) -> @cert.Certificate?
+
+pub fn parse_bound_proof(String) -> BoundProof raise ProofError
+
+pub fn parse_coverage_proof(String) -> CoverageProof raise ProofError
+
+pub fn prove_bound(Bytes, String, Array[@symbolic.ParamConstraint]) -> BoundProof raise ProveError
+
+pub fn prove_coverage(Bytes, Bytes) -> CoverageProof raise ProveError
+
+// Errors
+pub(all) suberror ProofError {
+  ProofUnsupported(String)
+  ProofMalformed(String)
+  ProofResourceLimit(String)
+}
+
+pub(all) suberror ProveError {
+  ProveError(String)
+}
+
+// Types and methods
+pub(all) struct BoundArtifact {
+  cost_model_id : String
+  rule_id : String
+  rule_sha256 : String
+  ruleset_sha256 : String
+  support_profile : String
+  support_profile_sha256 : String
+  abi_version : String
+  abi_sha256 : String
+  original_sha256 : String
+}
+
+pub(all) struct BoundCall {
+  func : Int32
+  offset : Int32
+  target : Int32
+}
+
+pub(all) struct BoundClaim {
+  export_name : String
+  bound_type : String
+  expression : String
+  expression_hash : String
+  constraints : String
+  constraint_hash : String
+  verification_level : String
+  precondition_enforced : Bool
+  parameters : Array[BoundParameter]
+  loop_proofs : Array[BoundLoopProof]
+  calls : Array[BoundCall]
+}
+
+pub(all) struct BoundLoopProof {
+  rule : String
+  func : Int32
+  offset : Int32
+  counter_param : Int32
+  step : Int32
+  max_iterations : String
+  max_over_domain : Int64
+  zero_check_cost : Int64
+  iteration_cost : Int64
+}
+
+pub(all) struct BoundParameter {
+  index : Int32
+  wasm_type : String
+  bit_width : Int32
+  interpretation : String
+  minimum : Int64
+  maximum : Int64
+}
+
+pub(all) struct BoundProof {
+  artifact : BoundArtifact
+  claim : BoundClaim
+  analysis_rule : String
+  shared_tcb : Array[String]
+  assumptions : ProofAssumptions
+  proof_sha256 : String
+}
+pub fn BoundProof::canonical_body(Self) -> String
+pub fn BoundProof::seal(Self) -> Self
+pub fn BoundProof::to_json(Self) -> String
+
+pub(all) struct CoverageProof {
+  artifact : ProofArtifact
+  functions : Array[ProofFunction]
+  charge_points : Int32
+  max_segment_cost : Int32
+  analysis_rule : String
+  shared_tcb : Array[String]
+  assumptions : ProofAssumptions
+  proof_sha256 : String
+}
+pub fn CoverageProof::canonical_body(Self) -> String
+pub fn CoverageProof::seal(Self) -> Self
+pub fn CoverageProof::to_json(Self) -> String
+
+pub(all) struct ProofArtifact {
+  cost_model_id : String
+  rule_id : String
+  rule_sha256 : String
+  ruleset_sha256 : String
+  support_profile : String
+  support_profile_sha256 : String
+  abi_version : String
+  abi_sha256 : String
+  enforcement : String
+  policy : String
+  emit : String
+  original_sha256 : String
+  metered_sha256 : String
+  erased_sha256 : String
+}
+
+pub(all) struct ProofAssumptions {
+  parser : Array[String]
+  integer_arithmetic : Array[String]
+  host : Array[String]
+}
+pub fn ProofAssumptions::to_json(Self) -> String
+
+pub(all) struct ProofCheck {
+  result : String
+  code : String
+  func : Int32
+  message : String
+  proof_sha256 : String
+  original_sha256 : String
+  metered_sha256 : String
+  erased_sha256 : String
+  checks : Array[String]
+}
+
+pub(all) struct ProofFunction {
+  func : Int32
+  erased_instructions : Int32
+  segments : Int32
+  charges : Int32
+  charge_total : Int64
+  max_segment_cost : Int32
+  dynamic_calls : Int32
+  dynamic_sites : Int32
+  segments_sha256 : String
+  charges_sha256 : String
+  dynamic_sha256 : String
+}
+
+// Type aliases
+
+// Traits

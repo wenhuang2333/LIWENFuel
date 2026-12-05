@@ -161,6 +161,7 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
   let mut flat_table = 0
   let warnings : Array[String] = []
   let new_codes : Array[@wasm.FuncBody] = []
+  let op_index = @wasm.OpIndex::new()
   let mut fi = 0
   while fi < m.codes.length() {
     let body = m.codes[fi]
@@ -202,7 +203,7 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
       }
     }
     // 5. 重写函数体
-    let rewritten = rewrite_func(body, fp, idx, cfg)
+    let rewritten = rewrite_func(body, fp, idx, cfg, op_index)
     let entry_check = match cfg.policy {
       // bounded-lazy：函数入口检查必须独立于首段成本（R-02）。首段成本为 0
       // 时规划器不登记分段，入口标记会被零成本前缀吞掉；这里补一条检查点。
@@ -321,6 +322,7 @@ fn rewrite_func(
   fp : @plan.FuncPlan,
   idx : Indices,
   cfg : Config,
+  op_index : @wasm.OpIndex,
 ) -> @wasm.FuncBody {
   // 建立「指令下标 -> 片段」映射，键为分段起点下标
   let charge_at : Array[Array[@wasm.Instr]] = Array::make(body.instrs.length(), [])
@@ -360,7 +362,7 @@ fn rewrite_func(
   let dyn_at : Array[Array[@wasm.Instr]] = Array::make(body.instrs.length(), [])
   for (site, opcode) in fp.dynamic_sites {
     if site < body.instrs.length() {
-      let info = @wasm.OpIndex::new().get(opcode)
+      let info = op_index.get(opcode)
       match info {
         Some(i) => {
           match i.dyn_kind() {

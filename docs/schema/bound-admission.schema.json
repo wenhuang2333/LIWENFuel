@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/bound-admission.schema.json",
+  "title": "LIWENFuel verified invocation admission",
+  "description": "One argument tuple checked by run --under-bound --admission-only --json before instantiation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "decision", "export", "arguments", "module_sha256", "metered_sha256", "rule_sha256", "analysis_rule", "expression_hash", "constraint_hash", "bound", "recomputed_bound", "budget", "verification_level", "guest_executed"],
+  "properties": {
+    "schema_version": { "const": "bound-admission-v1" },
+    "decision": { "enum": ["pass", "fail"] },
+    "export": { "type": "string", "minLength": 1 },
+    "arguments": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 4294967295 } },
+    "module_sha256": { "$ref": "#/$defs/sha256" },
+    "metered_sha256": { "$ref": "#/$defs/sha256" },
+    "rule_sha256": { "$ref": "#/$defs/sha256" },
+    "analysis_rule": { "const": "symbolic-v2" },
+    "expression_hash": { "$ref": "#/$defs/sha256" },
+    "constraint_hash": { "$ref": "#/$defs/sha256" },
+    "bound": { "$ref": "#/$defs/fuel" },
+    "recomputed_bound": { "$ref": "#/$defs/fuel" },
+    "budget": { "$ref": "#/$defs/fuel" },
+    "verification_level": { "const": "original-bound" },
+    "guest_executed": { "const": false }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "fuel": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 }
+  }
+}

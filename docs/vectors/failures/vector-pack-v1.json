@@ -1,0 +1,58 @@
+{
+  "schema_version": "failure-vector-pack-v1",
+  "spec": "LFS-1",
+  "source": {
+    "report_path": "docs/evidence/corpus.json",
+    "report_sha256": "e5cbe36d51b599eec2167952fe2b4511a543fe3d2e957f497abe343592c46341",
+    "generated_at": "2026-12-03T07:56:21Z"
+  },
+  "vectors": [
+    {
+      "id": "wasm5:smith:coverage_import_export",
+      "source_path": ".mooncakes/moonbitlang/wasm5/smith/coverage_import_export.wasm",
+      "source_sha256": "1865a10e611422b6b4fc7643ac003473ffb9381f8589a2df90eec69d09cb2cde",
+      "sha256": "1865a10e611422b6b4fc7643ac003473ffb9381f8589a2df90eec69d09cb2cde",
+      "bytes": 107,
+      "reason": "exception handling (tag import)",
+      "error_code": "LF-E002",
+      "expected_exit": 2,
+      "observed": "LF-E002 exception handling (tag import) (at byte 0x24)"
+    },
+    {
+      "id": "wasm5:smith:coverage_reference",
+      "source_path": ".mooncakes/moonbitlang/wasm5/smith/coverage_reference.wasm",
+      "source_sha256": "d01cbcd6980806aeda22c806b2e229b60fcd10416b2c12a691b6271a5732b426",
+      "sha256": "d01cbcd6980806aeda22c806b2e229b60fcd10416b2c12a691b6271a5732b426",
+      "bytes": 128,
+      "reason": "GC (any heap type)",
+      "error_code": "LF-E002",
+      "expected_exit": 2,
+      "observed": "LF-E002 GC (any heap type) (at byte 0x25)"
+    },
+    {
+      "id": "wasm5:smith:coverage_valtypes",
+      "source_path": ".mooncakes/moonbitlang/wasm5/smith/coverage_valtypes.wasm",
+      "source_sha256": "b34d8e6fcde110d801c966e97cb5505d22d61f0c0a1145300ba39dcfe555efd5",
+      "sha256": "b34d8e6fcde110d801c966e97cb5505d22d61f0c0a1145300ba39dcfe555efd5",
+      "bytes": 92,
+      "reason": "GC (rec group)",
+      "error_code": "LF-E002",
+      "expected_exit": 2,
+      "observed": "LF-E002 GC (rec group) (at byte 0xb)"
+    },
+    {
+      "id": "wasm5:spec:type-rec:first-module",
+      "source_path": ".mooncakes/moonbitlang/wasm5/test/reference_tests/type-rec.wast",
+      "source_sha256": "490fcb220f3dea47f5c41bd1971bd5f89a849071f34aeeb32c0a1bc7c85779a4",
+      "sha256": "105206200dc23984983fb05c25da70059391885c0c4dff15b9905e74d0bd699e",
+      "bytes": 104,
+      "reason": "GC (ref type)",
+      "error_code": "LF-E002",
+      "expected_exit": 2,
+      "observed": "LF-E002 GC (ref type) (at byte 0xd)",
+      "build": {
+        "kind": "wast-first-module"
+      }
+    }
+  ]
+}

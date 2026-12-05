@@ -37,6 +37,10 @@ pub fn decode_module(bytes : Bytes) -> Module raise LfError {
   let passthrough : Array[(Int, Bytes)] = []
   let customs : Array[Custom] = []
   let mut last_rank : Int = 0
+  let mut data_count_declared : Int? = None
+  let mut data_count_offset = 0
+  let mut data_segments = 0
+  let mut data_present = false
   while !r.at_end() {
     let section_start = r.offset()
     let id = r.read_byte().to_int()
@@ -61,35 +65,89 @@ pub fn decode_module(bytes : Bytes) -> Module raise LfError {
       last_rank = rank
     }
     match id {
-      SEC_TYPE => decode_types(payload, types)
-      SEC_IMPORT => decode_imports(payload, imports)
+      SEC_TYPE => decode_types(payload, payload_abs_start, types)
+      SEC_IMPORT => decode_imports(payload, payload_abs_start, imports)
       SEC_FUNCTION => decode_function(payload, funcs)
-      SEC_GLOBAL => decode_globals(payload, globals)
-      SEC_EXPORT => decode_exports(payload, exports)
+      SEC_GLOBAL => decode_globals(payload, payload_abs_start, globals)
+      SEC_EXPORT => decode_exports(payload, payload_abs_start, exports)
       SEC_START => {
         let sr = Reader::new(payload)
-        start = Some(u32_index(read_uleb32(sr)))
+        let value = try u32_index(read_uleb32(sr)) catch {
+          err => raise rebase_error(err, payload_abs_start)
+        } noraise {
+          value => value
+        }
+        if !sr.at_end() {
+          raise LfError::Malformed(
+            "trailing bytes in start section", payload_abs_start + sr.offset(),
+          )
+        }
+        start = Some(value)
       }
       SEC_CODE => decode_codes(payload, payload_abs_start, codes)
       SEC_CUSTOM => decode_custom(payload, customs)
       SEC_TABLE => {
-        // fail-closed：多表未支持。
-        let n = count_entries(payload, "table")
-        if n > 1 {
+        // fail-closed：多表未支持；表元素类型必须是 Core 的 func/extern 引用。
+        // 导入表与定义表共用同一表索引空间，数量按两者之和计算。
+        let n = validate_tables(payload, payload_abs_start)
+        let imported = count_import_kind(imports, 0x01)
+        if imported + n > 1 {
           raise LfError::Unsupported("multiple tables", section_start)
         }
         passthrough.push((id, payload))
       }
+      SEC_ELEMENT => {
+        // 元素段按表达式扫描，拒绝 GC 堆类型和 GC 引用类型。
+        validate_elements(payload, payload_abs_start)
+        passthrough.push((id, payload))
+      }
       SEC_MEMORY => {
-        // fail-closed：多内存未支持（MVP 只有一张内存，指令层用内存索引 0）。
-        let n = count_entries(payload, "memory")
-        if n > 1 {
+        // 逐条校验 limits；fail-closed：多内存未支持（MVP 只有一张内存，
+        // 指令层用内存索引 0）。导入内存与定义内存合计为内存数。
+        let n = scan_memory_section(payload, payload_abs_start)
+        let imported = count_import_kind(imports, 0x02)
+        if imported + n > 1 {
           raise LfError::Unsupported("multi-memory", section_start)
         }
         passthrough.push((id, payload))
       }
+      SEC_DATACOUNT => {
+        // 数据计数值必须恰好是一个 u32，且与数据节段数一致。
+        let dr = Reader::new(payload)
+        let declared = try u32_index(read_uleb32(dr)) catch {
+          err => raise rebase_error(err, payload_abs_start)
+        } noraise {
+          value => value
+        }
+        if !dr.at_end() {
+          raise LfError::Malformed(
+            "trailing bytes in data count section", payload_abs_start + dr.offset(),
+          )
+        }
+        data_count_declared = Some(declared)
+        data_count_offset = payload_abs_start
+        passthrough.push((id, payload))
+      }
+      SEC_DATA => {
+        data_segments = scan_data_section_layout(payload, payload_abs_start)
+        data_present = true
+        passthrough.push((id, payload))
+      }
       _ => passthrough.push((id, payload))
     }
+  }
+  match data_count_declared {
+    Some(declared) =>
+      if !data_present && declared != 0 {
+        raise LfError::Malformed(
+          "data count is non-zero but data section is absent", data_count_offset,
+        )
+      } else if data_present && declared != data_segments {
+        raise LfError::Malformed(
+          "data count and data section length mismatch", data_count_offset,
+        )
+      }
+    None => ()
   }
   if funcs.length() != codes.length() {
     raise LfError::Malformed("function and code section length mismatch", 0)
@@ -109,7 +167,11 @@ pub fn decode_module(bytes : Bytes) -> Module raise LfError {
 
 ///|
 /// 类型节：向量长度 + 每条 raw 字节。
-fn decode_types(payload : Bytes, out : Array[Bytes]) -> Unit raise LfError {
+fn decode_types(
+  payload : Bytes,
+  payload_abs_start : Int,
+  out : Array[Bytes],
+) -> Unit raise LfError {
   let r = Reader::new(payload)
   let n = u32_index(read_uleb32(r))
   let mut i = 0
@@ -117,40 +179,57 @@ fn decode_types(payload : Bytes, out : Array[Bytes]) -> Unit raise LfError {
     let start = r.offset()
     let tag = r.read_byte()
     if tag != b'\x60' {
-      // GC 的 rec group 以 0x4E 起头；这是不支持特性（LF-E002），不是畸形（D09）。
-      if tag.to_int() == 0x4E {
-        raise LfError::Unsupported("GC (rec group)", start)
+      // GC 的 rec group、subtype、struct/array 类型形式是不支持特性
+      // （LF-E002），不是畸形（LF-E001）。
+      match gc_type_form_name(tag.to_int()) {
+        Some(name) => raise LfError::Unsupported("GC (" + name + ")", payload_abs_start + start)
+        None => raise LfError::Malformed("type form must be 0x60", payload_abs_start + start)
       }
-      raise LfError::Malformed("type form must be 0x60", start)
     }
     let np = u32_index(read_uleb32(r))
     let mut j = 0
     while j < np {
-      let _ = read_valtype(r)
+      let _ = read_valtype_abs(r, payload_abs_start)
       j = j + 1
     }
     let nr = u32_index(read_uleb32(r))
     let mut k = 0
     while k < nr {
-      let _ = read_valtype(r)
+      let _ = read_valtype_abs(r, payload_abs_start)
       k = k + 1
     }
     out.push(payload[start : r.offset()].to_owned())
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in type section", r.offset())
+    raise LfError::Malformed("trailing bytes in type section", payload_abs_start + r.offset())
   }
 }
 
 ///|
-/// 读一个节的向量长度（首字节起 u32 LEB），用于表/内存节的条目数检查。
-fn count_entries(payload : Bytes, what : String) -> Int raise LfError {
-  if payload.length() == 0 {
-    raise LfError::Malformed("empty " + what + " section", 0)
+/// 以模块绝对偏移报告错误的值类型读取。
+fn read_valtype_abs(r : Reader, base : Int) -> Byte raise LfError {
+  try read_valtype(r) catch {
+    LfError::Malformed(reason, offset) =>
+      raise LfError::Malformed(reason, base + offset)
+    LfError::Unsupported(reason, offset) =>
+      raise LfError::Unsupported(reason, base + offset)
+    error => raise error
+  } noraise {
+    value => value
   }
-  let r = Reader::new(payload)
-  u32_index(read_uleb32(r))
+}
+
+///|
+/// 给一个解码错误的字节偏移加上模块基址；没有偏移的错误原样返回。
+fn rebase_error(error : LfError, base : Int) -> LfError {
+  match error {
+    LfError::Malformed(reason, offset) =>
+      LfError::Malformed(reason, base + offset)
+    LfError::Unsupported(reason, offset) =>
+      LfError::Unsupported(reason, base + offset)
+    _ => error
+  }
 }
 
 ///|
@@ -165,56 +244,133 @@ pub fn read_valtype(r : Reader) -> Byte raise LfError {
   if v == 0x7F || v == 0x7E || v == 0x7D || v == 0x7C || v == 0x70 || v == 0x6F {
     b
   } else {
-    // 0x63/0x64 是 GC 引用类型
-    raise LfError::Unsupported("value type 0x" + hex_of(v), off)
+    // 0x63/0x64 是 GC 引用类型，0x69–0x6E/0x71–0x74 是 GC 抽象堆类型。
+    match gc_type_diagnostic(v) {
+      Some(diagnostic) => raise LfError::Unsupported(diagnostic, off)
+      None => raise LfError::Malformed("unknown value type 0x" + hex_of(v), off)
+    }
   }
 }
 
 ///|
 /// 导入节。描述符按原始字节保存，读写原样往返（D01/D02/D13）。
-fn decode_imports(payload : Bytes, out : Array[Import]) -> Unit raise LfError {
+///|
+/// 统计已解码导入项中指定 external kind 的数量。导入表与导入内存计入
+/// 各自的索引空间，Profile 的单表/单内存上限必须按导入与定义的总和计算。
+fn count_import_kind(imports : Array[Import], kind : Byte) -> Int {
+  let mut n = 0
+  for imp in imports {
+    if imp.kind == kind {
+      n = n + 1
+    }
+  }
+  n
+}
+
+///|
+fn decode_imports(
+  payload : Bytes,
+  payload_abs_start : Int,
+  out : Array[Import],
+) -> Unit raise LfError {
   let r = Reader::new(payload)
-  let n = u32_index(read_uleb32(r))
+  let n = try u32_index(read_uleb32(r)) catch {
+    err => raise rebase_error(err, payload_abs_start)
+  } noraise {
+    value => value
+  }
   let mut i = 0
+  let mut table_imports = 0
+  let mut memory_imports = 0
   while i < n {
-    let mod_name = read_name(r)
-    let field_name = read_name(r)
+    let mod_name = try read_name(r) catch {
+      err => raise rebase_error(err, payload_abs_start)
+    } noraise {
+      value => value
+    }
+    let field_name = try read_name(r) catch {
+      err => raise rebase_error(err, payload_abs_start)
+    } noraise {
+      value => value
+    }
+    let kind_off = r.offset()
     let kind = r.read_byte()
     let desc_start = r.offset()
     match kind.to_int() {
       0x00 => {
         // 函数类型索引
-        let _ = u32_index(read_uleb32(r))
+        let _ = try u32_index(read_uleb32(r)) catch {
+          err => raise rebase_error(err, payload_abs_start)
+        } noraise {
+          value => value
+        }
       }
       0x01 => {
         // 表类型：elemtype + limits；elemtype 必须是受支持的引用类型
         let elem_off = r.offset()
         let elem_type = r.read_byte()
         if elem_type.to_int() != 0x70 && elem_type.to_int() != 0x6F {
-          raise LfError::Unsupported("table element type 0x" + hex_of(elem_type.to_int()), elem_off)
+          match gc_type_diagnostic(elem_type.to_int()) {
+            Some(diagnostic) =>
+              raise LfError::Unsupported(diagnostic, payload_abs_start + elem_off)
+            None =>
+              raise LfError::Malformed(
+                "bad reftype 0x" + hex_of(elem_type.to_int()),
+                payload_abs_start + elem_off,
+              )
+          }
         }
-        let _ = read_limits(r)
+        try read_table_limits(r) catch {
+          err => raise rebase_error(err, payload_abs_start)
+        } noraise {
+          _ => ()
+        }
+        // 导入表计入表索引空间；两张导入表已超出 Profile 的单表上限。
+        table_imports = table_imports + 1
+        if table_imports > 1 {
+          raise LfError::Unsupported("multiple tables", payload_abs_start + kind_off)
+        }
       }
       0x02 => {
         // 内存类型：limits；memory64 被拒
-        let _ = read_memory_desc(r)
+        try read_limits(r) catch {
+          err => raise rebase_error(err, payload_abs_start)
+        } noraise {
+          _ => ()
+        }
+        // 导入内存计入内存数；两张导入内存已超出 Profile 的单内存上限。
+        memory_imports = memory_imports + 1
+        if memory_imports > 1 {
+          raise LfError::Unsupported("multi-memory", payload_abs_start + kind_off)
+        }
       }
       0x03 => {
         // 全局类型：valtype + mutability
-        let _ = read_valtype(r)
+        let _ = read_valtype_abs(r, payload_abs_start)
         let mut_off = r.offset()
         let mutability = r.read_byte()
         if mutability.to_int() > 1 {
-          raise LfError::Malformed("bad global mutability", mut_off)
+          raise LfError::Malformed("bad global mutability", payload_abs_start + mut_off)
         }
       }
       _ => {
         // kind 0x04 是异常处理的 tag 导入；列为不支持特性（LF-E002），
         // 而不是畸形（LF-E001）（D09）。
         if kind.to_int() == 0x04 {
-          raise LfError::Unsupported("exception handling (tag import)", r.offset())
+          raise LfError::Unsupported(
+            "exception handling (tag import)", payload_abs_start + kind_off,
+          )
         }
-        raise LfError::Malformed("bad import kind", r.offset())
+        match import_kind_diagnostic(kind.to_int()) {
+          Some(feature) =>
+            raise LfError::Unsupported(
+              feature, payload_abs_start + kind_off,
+            )
+          None =>
+            raise LfError::Malformed(
+              "bad import kind", payload_abs_start + kind_off,
+            )
+        }
       }
     }
     let desc = payload[desc_start : r.offset()].to_owned()
@@ -222,14 +378,10 @@ fn decode_imports(payload : Bytes, out : Array[Import]) -> Unit raise LfError {
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in import section", r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in import section", payload_abs_start + r.offset(),
+    )
   }
-}
-
-///|
-/// 读内存类型，校验 memory64。限制本身由 `read_limits` 读入。
-fn read_memory_desc(r : Reader) -> Unit raise LfError {
-  let _ = read_limits(r)
 }
 
 ///|
@@ -240,26 +392,84 @@ fn read_memory_desc(r : Reader) -> Unit raise LfError {
 /// max，其余情况不再无条件多读一个值（D01）。
 pub fn read_limits(r : Reader) -> Unit raise LfError {
   let off = r.offset()
-  let flags = u32_index(read_uleb32(r))
+  // limits flags 是单字节字面量（0x00/0x01/...），不是 u32 LEB 字段；
+  // 按 LEB 读取会把填充编码（例如 `80 00`）误当成 flags 0。
+  let flags = r.read_byte().to_int()
   if (flags & 0x04) != 0 {
     raise LfError::Unsupported("memory64/table64", off)
   }
-  let _ = u32_index(read_uleb32(r)) // min
+  if flags > 7 {
+    // bit 3 起属于其它提案（例如 custom page sizes），按不支持特性拒绝。
+    raise LfError::Unsupported(
+      "unsupported limits flags " + flags.to_string(), off,
+    )
+  }
+  if (flags & 0x02) != 0 && (flags & 0x01) == 0 {
+    // threads 提案要求 shared 内存必须声明 max。
+    raise LfError::Malformed("shared memory must have maximum size", off)
+  }
+  // min/max 是任意 u32，不是数组下标；取值到 0xFFFFFFFF 仍合法，
+  // 用按位重解释避免把大值误报为畸形。
+  let _ = u32_bits(read_uleb32(r)) // min
   if (flags & 0x01) != 0 {
-    let _ = u32_index(read_uleb32(r)) // max
+    let _ = u32_bits(read_uleb32(r)) // max
+  }
+}
+
+///|
+/// 读表限制：表只接受 flags 0（无 max）与 1（有 max）。
+///
+/// threads 的 shared 表标记（bit 1）与 64 位表（bit 2）都属于未支持提案，
+/// 与分析扫描器 `shape_read_table_limits` 保持同一分类（LF-E002）。
+fn read_table_limits(r : Reader) -> Unit raise LfError {
+  let off = r.offset()
+  // 与内存 limits 相同，flags 是单字节字面量而非 u32 LEB 字段。
+  let flags = r.read_byte().to_int()
+  if flags != 0 && flags != 1 {
+    raise LfError::Unsupported(
+      "unsupported table limits flags " + flags.to_string(), off,
+    )
+  }
+  let _ = u32_bits(read_uleb32(r)) // min
+  if flags == 1 {
+    let _ = u32_bits(read_uleb32(r)) // max
   }
 }
 
 ///|
 /// 读全局类型，返回类型字节。
-fn read_globaltype(r : Reader) -> Int raise LfError {
-  let ty = read_valtype(r)
+fn read_globaltype(r : Reader, base : Int) -> Int raise LfError {
+  let ty = read_valtype_abs(r, base)
   let mut_off = r.offset()
   let mutability = r.read_byte()
   if mutability.to_int() > 1 {
-    raise LfError::Malformed("bad global mutability", mut_off)
+    raise LfError::Malformed("bad global mutability", base + mut_off)
   }
   ty.to_int()
+}
+
+///|
+/// 导入项的 external kind 位置出现值类型字节时，说明导入节使用了
+/// shared-everything-threads 的 import groups 编码；按不支持特性拒绝。
+pub fn import_kind_diagnostic(kind : Int) -> String? {
+  match kind {
+    0x63 | 0x64 | 0x69 | 0x6A | 0x6B | 0x6C | 0x6D | 0x6E | 0x6F | 0x70
+    | 0x71 | 0x72 | 0x73 | 0x74 | 0x7B | 0x7C | 0x7D | 0x7E | 0x7F =>
+      Some("import groups (shared-everything-threads)")
+    _ => None
+  }
+}
+
+///|
+/// 校验自定义节载荷：名称长度必须落在载荷内，名称必须是合法 UTF-8。
+/// 名称之后的内容是任意字节，不解释。准入与分析扫描器共用同一规则。
+fn validate_custom_section(payload : Bytes, base : Int) -> Unit raise LfError {
+  let r = Reader::new(payload)
+  try read_name(r) catch {
+    err => raise rebase_error(err, base)
+  } noraise {
+    _ => ()
+  }
 }
 
 ///|
@@ -290,13 +500,17 @@ fn decode_function(payload : Bytes, out : Array[Int]) -> Unit raise LfError {
 
 ///|
 /// 全局节：每条 raw 字节（globaltype + init expr）。
-fn decode_globals(payload : Bytes, out : Array[Bytes]) -> Unit raise LfError {
+fn decode_globals(
+  payload : Bytes,
+  payload_abs_start : Int,
+  out : Array[Bytes],
+) -> Unit raise LfError {
   let r = Reader::new(payload)
   let n = u32_index(read_uleb32(r))
   let mut i = 0
   while i < n {
     let start = r.offset()
-    let _ = read_globaltype(r)
+    let _ = read_globaltype(r, payload_abs_start)
     skip_const_expr(r)
     out.push(payload[start : r.offset()].to_owned())
     i = i + 1
@@ -311,6 +525,18 @@ fn decode_globals(payload : Bytes, out : Array[Bytes]) -> Unit raise LfError {
 ///
 /// fail-closed：扩展常量表达式（i32.add 等）被拒，只接受 const/global.get/ref.null/ref.func。
 pub fn skip_const_expr(r : Reader) -> Unit raise LfError {
+  skip_const_expr_abs(r, 0)
+}
+
+///|
+/// 跳过常量表达式直到匹配的 `end`，错误偏移以 `base` 为模块绝对基址。
+pub fn skip_const_expr_at(r : Reader, base : Int) -> Unit raise LfError {
+  skip_const_expr_abs(r, base)
+}
+
+///|
+/// 跳过常量表达式，错误偏移以 `base` 为模块绝对基址。
+fn skip_const_expr_abs(r : Reader, base : Int) -> Unit raise LfError {
   let mut depth = 1
   while depth > 0 {
     let off = r.offset()
@@ -339,35 +565,242 @@ pub fn skip_const_expr(r : Reader) -> Unit raise LfError {
         let _ = read_uleb32(r)
       }
       0xD0 => {
-        // ref.null
-        let _ = r.read_byte()
+        // ref.null：只接受 func/extern；GC 堆类型 fail-closed。
+        let hoff = r.offset()
+        let heap = r.read_byte()
+        let h = heap.to_int()
+        if h != 0x70 && h != 0x6F {
+          match gc_heap_type_name(h) {
+            Some(name) => raise LfError::Unsupported("GC (" + name + ")", base + hoff)
+            None =>
+              raise LfError::Unsupported(
+                "ref.null heap type 0x" + hex_of(h),
+                base + hoff,
+              )
+          }
+        }
       }
       0xD2 => {
         let _ = read_uleb32(r)
       }
       0x6A | 0x6B | 0x6C | 0x7C | 0x7D | 0x7E | 0x0C => {
-        raise LfError::Unsupported("extended constant expression", off)
+        raise LfError::Unsupported("extended constant expression", base + off)
       }
-      _ => raise LfError::Unsupported("constant expression opcode 0x" + hex_of(code), off)
+      _ =>
+        raise LfError::Unsupported(
+          "constant expression opcode 0x" + hex_of(code),
+          base + off,
+        )
     }
   }
 }
 
 ///|
-/// 导出节。
-fn decode_exports(payload : Bytes, out : Array[Export]) -> Unit raise LfError {
+/// 校验表节：每个表类型的元素类型必须是 Core 的 func/extern 引用。
+/// 返回条目数，供多表检查使用。
+fn validate_tables(payload : Bytes, base : Int) -> Int raise LfError {
   let r = Reader::new(payload)
   let n = u32_index(read_uleb32(r))
   let mut i = 0
   while i < n {
-    let name = read_name(r)
+    let first_off = r.offset()
+    let first = r.read_byte()
+    if first.to_int() == 0x40 {
+      // 带初始化表达式的表：0x40 0x00 <reftype> <limits> <expr>。
+      // 保留字节必须是 0；初始化表达式沿用常量表达式扫描，仍 fail-closed。
+      let reserved_off = r.offset()
+      let reserved = r.read_byte()
+      if reserved.to_int() != 0 {
+        raise LfError::Malformed("bad table init flag", base + reserved_off)
+      }
+      let _ = read_reftype_abs(r, base)
+      try read_table_limits(r) catch {
+        error => raise rebase_error(error, base)
+      } noraise {
+        _ => ()
+      }
+      skip_const_expr_abs(r, base)
+    } else {
+      check_reftype_byte(first, base, first_off)
+      try read_table_limits(r) catch {
+        error => raise rebase_error(error, base)
+      } noraise {
+        _ => ()
+      }
+    }
+    i = i + 1
+  }
+  if !r.at_end() {
+    raise LfError::Malformed("trailing bytes in table section", base + r.offset())
+  }
+  n
+}
+
+///|
+/// 读一个引用类型：Core 只接受 0x70/0x6F；GC 类型形式与堆类型 fail-closed。
+fn read_reftype_abs(r : Reader, base : Int) -> Byte raise LfError {
+  let off = r.offset()
+  let b = r.read_byte()
+  check_reftype_byte(b, base, off)
+  b
+}
+
+///|
+/// 校验单个引用类型字节；偏移来自调用方读该字节之前的位置。
+fn check_reftype_byte(b : Byte, base : Int, off : Int) -> Unit raise LfError {
+  let v = b.to_int()
+  if v != 0x70 && v != 0x6F {
+    match gc_type_diagnostic(v) {
+      Some(diagnostic) => raise LfError::Unsupported(diagnostic, base + off)
+      None =>
+        raise LfError::Malformed(
+          "bad reftype 0x" + hex_of(v),
+          base + off,
+        )
+    }
+  }
+}
+
+///|
+/// 读元素种类字节，当前只接受 0x00（funcref）。
+fn read_elemkind(r : Reader, base : Int) -> Unit raise LfError {
+  let off = r.offset()
+  let kind = r.read_byte()
+  if kind.to_int() != 0x00 {
+    raise LfError::Malformed(
+      "bad element kind 0x" + hex_of(kind.to_int()),
+      base + off,
+    )
+  }
+}
+
+///|
+/// 读一个函数索引向量。
+fn read_funcidx_vec(r : Reader) -> Unit raise LfError {
+  let n = u32_index(read_uleb32(r))
+  let mut i = 0
+  while i < n {
+    let _ = u32_index(read_uleb32(r))
+    i = i + 1
+  }
+}
+
+///|
+/// 读一个元素表达式向量；每个表达式必须是受支持的常量表达式。
+fn read_expr_vec(r : Reader, base : Int) -> Unit raise LfError {
+  let n = u32_index(read_uleb32(r))
+  let mut i = 0
+  while i < n {
+    skip_const_expr_abs(r, base)
+    i = i + 1
+  }
+}
+
+///|
+/// 校验元素节。所有形式都读到底，拒绝 GC 引用类型和 GC 堆类型。
+fn validate_elements(payload : Bytes, base : Int) -> Unit raise LfError {
+  let r = Reader::new(payload)
+  let n = u32_index(read_uleb32(r))
+  let mut i = 0
+  while i < n {
+    let flags = u32_index(read_uleb32(r))
+    match flags {
+      0 => {
+        skip_const_expr_abs(r, base)
+        read_funcidx_vec(r)
+      }
+      1 => {
+        read_elemkind(r, base)
+        read_funcidx_vec(r)
+      }
+      2 => {
+        let _ = u32_index(read_uleb32(r))
+        skip_const_expr_abs(r, base)
+        read_elemkind(r, base)
+        read_funcidx_vec(r)
+      }
+      3 => {
+        read_elemkind(r, base)
+        read_funcidx_vec(r)
+      }
+      4 => {
+        skip_const_expr_abs(r, base)
+        read_expr_vec(r, base)
+      }
+      5 => {
+        let _ = read_reftype_abs(r, base)
+        read_expr_vec(r, base)
+      }
+      6 => {
+        let _ = u32_index(read_uleb32(r))
+        skip_const_expr_abs(r, base)
+        let _ = read_reftype_abs(r, base)
+        read_expr_vec(r, base)
+      }
+      7 => {
+        let _ = read_reftype_abs(r, base)
+        read_expr_vec(r, base)
+      }
+      _ =>
+        raise LfError::Malformed(
+          "bad element segment flags " + flags.to_string(),
+          base + r.offset(),
+        )
+    }
+    i = i + 1
+  }
+  if !r.at_end() {
+    raise LfError::Malformed("trailing bytes in element section", base + r.offset())
+  }
+}
+
+///|
+/// 导出节。
+fn decode_exports(
+  payload : Bytes,
+  payload_abs_start : Int,
+  out : Array[Export],
+) -> Unit raise LfError {
+  let r = Reader::new(payload)
+  let n = try u32_index(read_uleb32(r)) catch {
+    err => raise rebase_error(err, payload_abs_start)
+  } noraise {
+    value => value
+  }
+  let mut i = 0
+  while i < n {
+    let name = try read_name(r) catch {
+      err => raise rebase_error(err, payload_abs_start)
+    } noraise {
+      value => value
+    }
+    let kind_off = r.offset()
     let kind = r.read_byte()
-    let index = u32_index(read_uleb32(r))
+    // 导出种类 0x04 是 tag，属于异常处理提案；按不支持特性拒绝（LF-E002）。
+    // 0x00–0x03（函数、表、内存、全局）之外的值是畸形。
+    if kind.to_int() == 4 {
+      raise LfError::Unsupported(
+        "exception handling (tag export)", payload_abs_start + kind_off,
+      )
+    }
+    if kind.to_int() < 0 || kind.to_int() > 4 {
+      raise LfError::Malformed(
+        "bad export kind " + kind.to_int().to_string(),
+        payload_abs_start + kind_off,
+      )
+    }
+    let index = try u32_index(read_uleb32(r)) catch {
+      err => raise rebase_error(err, payload_abs_start)
+    } noraise {
+      value => value
+    }
     out.push({ name, kind, index })
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in export section", r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in export section", payload_abs_start + r.offset(),
+    )
   }
 }
 
@@ -398,31 +831,86 @@ fn decode_codes(
     let mut j = 0
     while j < nl {
       let count = u32_index(read_uleb32(br))
-      let ty = read_valtype(br)
+      let ty = read_valtype_abs(br, body_abs_start)
       locals.push({ count, valtype: ty })
       j = j + 1
     }
-    // 指令偏移：函数体绝对起点 + 函数体内偏移（含局部声明后的偏移）
-    let instr_base = body_abs_start + br.offset()
-    // 指令
+    // decode_instr 的偏移已包含局部声明，基址使用函数体起点。
+    // 指令与控制结构：维护 0=block、1=if、2=else 的帧栈，与分析扫描器
+    // 使用同一套配对规则，避免准入接受未闭合或多余的 end/else。
     let instrs = []
-    let mut depth = 0
+    let frames : Array[Int] = []
+    let mut closed = false
     while !br.at_end() {
-      let instr = decoder.decode_instr(br, depth)
+      let instr = try decoder.decode_instr(br, frames.length()) catch {
+        error => raise rebase_error(error, body_abs_start)
+      } noraise {
+        value => value
+      }
       let absolute = Instr::{
         opcode: instr.opcode,
         name: instr.name,
         imm: instr.imm,
-        offset: instr_base + instr.offset,
+        offset: body_abs_start + instr.offset,
       }
-      if absolute.opcode == 0x02 || absolute.opcode == 0x03 || absolute.opcode == 0x04 {
-        depth = depth + 1
+      // 分支标签深度：函数体自身构成隐含标签，因此允许的最大深度是
+      // 当前帧数；超出按畸形拒绝，偏移指向指令首字节（与分析扫描器一致）。
+      if absolute.opcode == 0x0C || absolute.opcode == 0x0D ||
+        absolute.opcode == 0xD5 || absolute.opcode == 0xD6 {
+        match absolute.imm {
+          Imm::Idx(label) =>
+            if label > frames.length() {
+              raise LfError::Malformed(
+                "control label index out of bounds", absolute.offset,
+              )
+            }
+          _ => ()
+        }
+      } else if absolute.opcode == 0x0E {
+        match absolute.imm {
+          Imm::BrTable(targets, default) => {
+            let mut ok = default <= frames.length()
+            for target in targets {
+              if target > frames.length() {
+                ok = false
+              }
+            }
+            if !ok {
+              raise LfError::Malformed(
+                "control label index out of bounds", absolute.offset,
+              )
+            }
+          }
+          _ => ()
+        }
+      }
+      if absolute.opcode == 0x02 || absolute.opcode == 0x03 ||
+        absolute.opcode == 0x04 {
+        frames.push(if absolute.opcode == 0x04 { 1 } else { 0 })
+        if frames.length() > 1000 {
+          raise LfError::LimitExceeded("control nesting depth")
+        }
+      } else if absolute.opcode == 0x05 {
+        if frames.length() == 0 || frames[frames.length() - 1] != 1 {
+          raise LfError::Malformed("else outside if", absolute.offset)
+        }
+        frames[frames.length() - 1] = 2
       } else if absolute.opcode == 0x0B {
-        if depth > 0 {
-          depth = depth - 1
+        if frames.length() > 0 {
+          let _ = frames.pop()
+        } else {
+          if !br.at_end() {
+            raise LfError::Malformed(
+              "trailing bytes after function end", body_abs_start + br.offset(),
+            )
+          }
+          closed = true
         }
       }
       instrs.push(absolute)
+    }
+    if !closed {
+      raise LfError::Malformed("function body does not end with end", body_abs_start)
     }
     out.push({ locals, instrs })
     i = i + 1

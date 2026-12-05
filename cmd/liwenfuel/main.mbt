@@ -27,10 +27,38 @@ async fn run_cli(argv : Array[String]) -> Int32 {
   let result = match cmd {
     "instrument" => cmd_instrument(argv)
     "verify" => cmd_verify(argv)
+    "receipt-status" => cmd_receipt_status(argv)
     "inspect" => cmd_inspect(argv)
     "cost-table" => cmd_cost_table(argv)
     "spec" => cmd_spec(argv)
     "bound" => cmd_bound(argv)
+    "prove" => cmd_prove(argv)
+    "check-proof" => cmd_check_proof(argv)
+    "prove-bound" => cmd_prove_bound(argv)
+    "check-bound-proof" => cmd_check_bound_proof(argv)
+    "contract-id" => cmd_contract_id(argv)
+    "abi-meter" => cmd_abi_meter(argv)
+    "abi-boundary" => cmd_abi_boundary(argv)
+    "proof-gate" => cmd_proof_gate(argv)
+    "run-context" => cmd_run_context(argv)
+    "component-receipt" => cmd_component_receipt(argv)
+    "check-component-receipt" => cmd_check_component_receipt(argv)
+    "run-future" => cmd_run_future(argv)
+    "run-stream" => cmd_run_stream(argv)
+    "gc-profile" => cmd_gc_profile(argv)
+    "gc-admit" => cmd_gc_admit(argv)
+    "gc-type-graph" => cmd_gc_type_graph(argv)
+    "gc-type-check" => cmd_gc_type_check(argv)
+    "gc-check-type" => cmd_gc_check_type(argv)
+    "gc-inventory" => cmd_gc_inventory(argv)
+    "gc-cost" => cmd_gc_cost(argv)
+    "gc-check-cost" => cmd_gc_check_cost(argv)
+    "gc-metering-plan" => cmd_gc_metering_plan(argv)
+    "gc-check-plan" => cmd_gc_check_plan(argv)
+    "gc-check-inventory" => cmd_gc_check_inventory(argv)
+    "gc-check-graph" => cmd_gc_check_graph(argv)
+    "identity-manifest" => cmd_identity_manifest(argv)
+    "check-identity" => cmd_check_identity(argv)
     "run" => cmd_run(argv)
     "conform" => cmd_conform(argv)
     "conformance" => cmd_conformance(argv)
@@ -63,6 +91,9 @@ fn print_usage() -> Unit {
   println("Commands:")
   println("  instrument <in.wasm|dir|-> -o <out.wasm|dir|->   inject metering")
   println("  verify <m.wasm|-> [--original in.wasm]   independently verify")
+  println(
+    "  receipt-status <m.wasm|-> [--original in.wasm]  separate recorded certificate from current admission",
+  )
   println("  inspect <in.wasm>                     decode and report structure")
   println(
     "  cost-table                            print cost model and rule_id",
@@ -71,6 +102,87 @@ fn print_usage() -> Unit {
     "  spec                                  print machine-readable rule spec (JSON)",
   )
   println("  bound <in.wasm> [--export NAME]       static worst-case fuel")
+  println(
+    "  prove <original.wasm> <metered.wasm> [-o proof.json]  emit a coverage proof",
+  )
+  println(
+    "  check-proof <proof.json> <original.wasm> <metered.wasm>  check a coverage proof",
+  )
+  println(
+    "  prove-bound <original.wasm> --export NAME --param N:lo:hi [-o proof.json]",
+  )
+  println(
+    "  check-bound-proof <proof.json> <original.wasm>  check a bound proof",
+  )
+  println(
+    "  contract-id <contract.json|->           canonical WIT contract identity",
+  )
+  println(
+    "  abi-meter <orig> <metered> <contract> <map>  attribute Canonical ABI glue costs",
+  )
+  println(
+    "  abi-boundary <orig> <metered> <contract> <map> --export N --fuel N  check an invocation boundary",
+  )
+  println(
+    "  proof-gate <policy> <proof> <original> [<metered>]  enforce a proof admission policy",
+  )
+  println(
+    "  run-context <job.json>                execute one budget context across a nested boundary",
+  )
+  println(
+    "  component-receipt <job.json>          bind contract, ABI, Core receipts and component artifact",
+  )
+  println(
+    "  check-component-receipt <receipt> <job>  recompute and compare a component receipt",
+  )
+  println(
+    "  run-future <job.json>                 execute one Future continuation across start, polls and resume",
+  )
+  println(
+    "  run-stream <job.json>                 execute one Stream continuation across start and polls",
+  )
+  println(
+    "  gc-profile                            print the closed Wasm-GC Phase A profile",
+  )
+  println(
+    "  gc-admit <module.wasm>                classify a module against the GC profile (fail-closed)",
+  )
+  println(
+    "  gc-type-graph <module.wasm>           rebuild the GC type-section graph (admission unchanged)",
+  )
+  println(
+    "  gc-type-check <module.wasm>           check GC type references and supertypes (admission unchanged)",
+  )
+  println(
+    "  gc-check-type <module.wasm>           independently rebuild and compare the type check (admission unchanged)",
+  )
+  println(
+    "  gc-inventory <module.wasm>            list GC instructions and immediates (admission unchanged)",
+  )
+  println(
+    "  gc-cost                                 print the evaluating GC cost model (no receipts)",
+  )
+  println(
+    "  gc-check-cost [--cost FILE]             independently rebuild and compare the cost model",
+  )
+  println(
+    "  gc-metering-plan <module.wasm>          bind GC instructions to cost rules (no receipts)",
+  )
+  println(
+    "  gc-check-plan <module.wasm> [--plan FILE]  independently rebuild and compare the plan",
+  )
+  println(
+    "  gc-check-inventory <module.wasm> [--inventory FILE]  independently rebuild and compare the instruction list",
+  )
+  println(
+    "  gc-check-graph <module.wasm> [--graph FILE]  independently rebuild and compare the type graph",
+  )
+  println(
+    "  identity-manifest                        print the versioned identity manifest",
+  )
+  println(
+    "  check-identity <manifest.json>           compare the current build against a published identity vector",
+  )
   println(
     "  run <m.wasm> --invoke NAME            execute via an engine (--under-bound FILE)",
   )

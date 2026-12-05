@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/component-receipt-error.schema.json",
+  "title": "LIWENFuel component receipt error",
+  "description": "Error object emitted by component-receipt and check-component-receipt for malformed input, unsupported format or resource limits. These results are not receipts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "result", "code", "message"],
+  "properties": {
+    "schema_version": { "const": "component-receipt-error-v1" },
+    "result": { "enum": ["malformed", "unknown-format", "resource-limit"] },
+    "code": { "type": "string", "pattern": "^CR-E00[1-5](?![\\s\\S])" },
+    "message": { "type": "string", "minLength": 1, "maxLength": 4096 }
+  }
+}

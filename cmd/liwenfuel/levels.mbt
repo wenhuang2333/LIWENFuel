@@ -108,11 +108,8 @@ async fn cmd_conformance_levels(argv : Array[String]) -> Int32 {
       continue
     }
     let source_path = dir + "/" + mod_name
-    let module_path = match stage_module(
-      stage,
-      "vector-" + vector_index.to_string(),
-      source_path,
-    ) {
+    let module_path = match
+      stage_module(stage, "vector-" + vector_index.to_string(), source_path) {
       Some(path) => path
       None => {
         drop_stage_dir(stage)
@@ -297,15 +294,22 @@ async fn run_vector(
     Some(v) => v.to_string()
     None => "100000"
   }
-  let argv : Array[String] = []
-  if !instrument_budget {
-    argv.push("LF_BUDGET=" + budget)
+  let env : Map[String, String] = {
+    "LF_BUDGET": if instrument_budget {
+      ""
+    } else {
+      budget
+    },
+    "LF_SET_BUDGET": "0",
+    "LF_EXPECT_SHA256": "",
   }
-  argv.push("node")
-  argv.push(script)
-  argv.push(module_path)
-  argv.push(invoke)
-  let (code, out) = try @process.collect_stdout("env", argv) catch {
+  let (code, out) = try
+    @process.collect_stdout(
+      "node",
+      [script, module_path, invoke],
+      extra_env=env,
+    )
+  catch {
     _ =>
       return {
         ok: false,

@@ -29,7 +29,7 @@
     "run_id": { "type": "string", "pattern": "^(?:run-[a-z0-9_]+|unavailable-[0-9]+-[0-9]+)(?![\\s\\S])" },
     "run_dir": { "type": "string", "pattern": "^(?:|runs/run-[a-z0-9_]+)(?![\\s\\S])" },
     "stage": {
-      "enum": ["arguments", "preflight", "bound", "instrument", "verify", "decision", "complete"]
+      "enum": ["arguments", "preflight", "bound", "instrument", "verify", "admit", "decision", "complete"]
     },
     "module": { "type": "string" },
     "module_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
@@ -41,6 +41,45 @@
     "verification_ok": { "type": "boolean" },
     "decision": { "enum": ["pass", "fail"] },
     "problems": { "type": "array", "items": { "type": "string" } },
+    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}(?![\\s\\S])" },
+    "rule_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "growth_permille": { "type": "integer", "minimum": 0 },
+    "comparison_basis": { "enum": ["lfs-1/strict/inline/constant-bound", "lfs-1/strict/inline/conditional-invocation"] },
+    "invocation_arguments": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 4294967295 } },
+    "conditional_admission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decision", "analysis_rule", "expression_hash", "constraint_hash", "recomputed_bound", "guest_executed"],
+      "properties": {
+        "decision": { "enum": ["pass", "fail"] },
+        "analysis_rule": { "const": "symbolic-v2" },
+        "expression_hash": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "constraint_hash": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "recomputed_bound": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 },
+        "guest_executed": { "const": false }
+      }
+    },
+    "report_sha256": {
+      "type": "object",
+      "propertyNames": { "enum": ["bound", "instrument", "verify", "admit"] },
+      "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" }
+    },
+    "baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "reason", "run_id", "module_sha256", "rule_id", "bound", "growth_permille", "bound_delta", "growth_delta"],
+      "properties": {
+        "status": { "enum": ["missing", "invalid", "incomparable", "comparable"] },
+        "reason": { "type": "string" },
+        "run_id": { "type": ["string", "null"] },
+        "module_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+        "rule_id": { "type": ["string", "null"], "pattern": "^[0-9a-f]{16}(?![\\s\\S])" },
+        "bound": { "type": ["integer", "null"], "minimum": 0 },
+        "growth_permille": { "type": ["integer", "null"], "minimum": 0 },
+        "bound_delta": { "type": ["integer", "null"] },
+        "growth_delta": { "type": ["integer", "null"] }
+      }
+    },
     "commands": {
       "type": "object",
       "required": ["bound", "instrument", "verify"],
@@ -48,7 +87,8 @@
       "properties": {
         "bound": { "$ref": "#/$defs/command" },
         "instrument": { "$ref": "#/$defs/command" },
-        "verify": { "$ref": "#/$defs/command" }
+        "verify": { "$ref": "#/$defs/command" },
+        "admit": { "$ref": "#/$defs/command" }
       }
     },
     "artifacts": {
@@ -58,7 +98,8 @@
         "bound": { "type": "string", "minLength": 1 },
         "instrument": { "type": "string", "minLength": 1 },
         "metered_module": { "type": "string", "minLength": 1 },
-        "verify": { "type": "string", "minLength": 1 }
+        "verify": { "type": "string", "minLength": 1 },
+        "admit": { "type": "string", "minLength": 1 }
       }
     }
   },
@@ -74,6 +115,22 @@
     }
   },
   "allOf": [
+    {
+      "if": { "required": ["invocation_arguments"], "properties": { "decision": { "const": "pass" } } },
+      "then": {
+        "required": ["conditional_admission", "report_sha256", "comparison_basis"],
+        "properties": {
+          "comparison_basis": { "const": "lfs-1/strict/inline/conditional-invocation" },
+          "conditional_admission": { "properties": { "decision": { "const": "pass" } } },
+          "report_sha256": { "required": ["admit"] },
+          "artifacts": { "required": ["admit"] },
+          "commands": {
+            "required": ["admit"],
+            "properties": { "admit": { "properties": { "status": { "const": "ok" }, "exit_code": { "const": 0 } } } }
+          }
+        }
+      }
+    },
     {
       "if": {
         "properties": { "run_id": { "pattern": "^run-" } },
@@ -114,7 +171,7 @@
       "if": { "properties": { "decision": { "const": "fail" } }, "required": ["decision"] },
       "then": {
         "properties": {
-          "stage": { "enum": ["arguments", "preflight", "bound", "instrument", "verify", "decision"] },
+          "stage": { "enum": ["arguments", "preflight", "bound", "instrument", "verify", "admit", "decision"] },
           "problems": { "minItems": 1 },
           "artifacts": {
             "properties": { "metered_module": false }

@@ -1,0 +1,20 @@
+{
+  "gc-enabled": true,
+  "reference-types-enabled": true,
+  "threads-enabled": false,
+  "shared-everything-threads-enabled": false,
+  "simd-enabled": false,
+  "bulk-memory-enabled": true,
+  "memory64-enabled": false,
+  "exceptions-enabled": false,
+  "tail-call-enabled": true,
+  "saturating-float-to-int-enabled": true,
+  "sign-extension-ops-enabled": true,
+  "extended-const-enabled": true,
+  "max-type-size": 20,
+  "max-types": 10,
+  "max-funcs": 10,
+  "max-instructions": 50,
+  "compact-imports-enabled": false,
+  "custom-descriptors-enabled": false
+}

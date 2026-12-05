@@ -1,0 +1,133 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/identity"
+
+// Values
+pub const IDENTITY_COMPAT_SCHEMA_VERSION : String = "identity-compat-v1"
+
+pub const IDENTITY_MANIFEST_SCHEMA_VERSION : String = "identity-manifest-v1"
+
+pub const IDENTITY_SPEC : String = "LFS-1"
+
+pub const IDENTITY_TOOL_VERSION : String = "liwenfuel@0.2.0"
+
+pub const IDENTITY_VECTOR_MAX_BYTES : Int32 = 1048576
+
+pub fn check_identity_manifest(String) -> IdentityCompatReport raise IdentityCompatError
+
+pub fn compare_identity_adapters(Array[AdapterEntry], Array[AdapterEntry]) -> Array[AdapterCompatEntry]
+
+pub fn compare_identity_formats(Array[FormatEntry], Array[FormatEntry]) -> Array[FormatCompatEntry]
+
+pub fn compare_identity_manifests(IdentityManifest, IdentityManifest) -> Array[IdentityCompatEntry]
+
+pub fn identity_compat_report(IdentityManifest, IdentityManifest) -> IdentityCompatReport
+
+pub fn identity_incomparability() -> Array[String]
+
+pub fn identity_manifest() -> IdentityManifest
+
+pub fn identity_manifest_canonical() -> String
+
+pub fn metering_layout_canonical() -> String
+
+pub fn metering_layout_sha256() -> String
+
+pub fn parse_identity_manifest(String) -> IdentityManifest raise IdentityCompatError
+
+// Errors
+pub(all) suberror IdentityCompatError {
+  IdentityCompatMalformed(String)
+  IdentityCompatUnsupported(String)
+  IdentityCompatResourceLimit(String)
+}
+pub fn IdentityCompatError::message(Self) -> String
+
+// Types and methods
+pub(all) struct AdapterCompatEntry {
+  id : String
+  changes : Array[String]
+  changed_capabilities : Array[String]
+}
+
+pub(all) struct AdapterEntry {
+  id : String
+  same_instance_execution : Bool
+  pre_execution_budget : Bool
+  post_execution_ledger : Bool
+  trap_classification : Bool
+  memory_limit : Bool
+  wall_clock_limit : Bool
+}
+
+pub(all) struct EvidenceCapability {
+  id : String
+  format : String
+}
+
+pub(all) struct FormatCompatEntry {
+  id : String
+  changes : Array[String]
+}
+
+pub(all) struct FormatEntry {
+  id : String
+  purpose : String
+}
+
+pub(all) struct IdentityCompatEntry {
+  kind : String
+  reference_id : String?
+  current_id : String?
+  reference_status : String?
+  current_status : String?
+  reference_sha256 : String?
+  current_sha256 : String?
+  changes : Array[String]
+}
+
+pub(all) struct IdentityCompatReport {
+  schema_version : String
+  reference_manifest_sha256 : String
+  current_manifest_sha256 : String
+  status : String
+  entries : Array[IdentityCompatEntry]
+  formats : Array[FormatCompatEntry]
+  adapters : Array[AdapterCompatEntry]
+  unchanged_entries : Int32
+  added_entries : Int32
+  incompatible_entries : Int32
+  incompatible_formats : Int32
+  incompatible_adapters : Int32
+}
+pub fn IdentityCompatReport::to_json(Self) -> String
+
+pub(all) struct IdentityEntry {
+  kind : String
+  id : String
+  status : String
+  sha256 : String
+}
+
+pub(all) struct IdentityManifest {
+  schema_version : String
+  tool : String
+  spec : String
+  identities : Array[IdentityEntry]
+  formats : Array[FormatEntry]
+  verification_levels : Array[VerificationLevel]
+  evidence_capabilities : Array[EvidenceCapability]
+  adapters : Array[AdapterEntry]
+  observation_phases : Array[String]
+  incomparability : Array[String]
+  manifest_sha256 : String
+}
+pub fn IdentityManifest::to_json(Self) -> String
+
+pub(all) struct VerificationLevel {
+  id : String
+  scope : String
+}
+
+// Type aliases
+
+// Traits

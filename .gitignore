@@ -7,3 +7,6 @@ temp/
 tests/conform/*.wasm
 __pycache__/
 *.pyc
+_err.txt
+liwen.jpg
+liwenfuel-audit/

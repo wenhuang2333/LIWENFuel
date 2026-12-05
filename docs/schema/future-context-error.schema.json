@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/future-context-error.schema.json",
+  "title": "future-context-error-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "result", "code", "message"],
+  "properties": {
+    "schema_version": { "const": "future-context-error-v1" },
+    "result": {
+      "enum": ["malformed", "unknown-format", "resource-limit", "rejected", "engine-error"]
+    },
+    "code": { "type": "string", "pattern": "^FC-E00[1-6](?![\\s\\S])" },
+    "message": { "type": "string", "minLength": 1 }
+  }
+}

@@ -1,0 +1,901 @@
+{
+  "schema_version": "proof-vector-pack-v1",
+  "description": "Replayable Coverage and Bound proof vectors. Positive cases must verify; negative cases pin counterexample and unknown-format classes. Checker assumptions are part of every expected result.",
+  "modules": {
+    "coverage-add": {
+      "original": {
+        "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+        "hex": "0061736d010000000105016000017f030201000707010372756e00000a09010700410141026a0b"
+      },
+      "metered": {
+        "sha256": "b6c1149beea9dca6125dcd5f23f44fe2df6c5f2099670043a3051a866ec2f25b",
+        "hex": "0061736d010000000122076000017f6000006000017e60017e006000017f60017f017f60037f7f7f037f7f7f0309080001020304050606060e027e014280c2d72f0b7f0141000b0735040372756e00000d5f5f6c665f6675656c5f67657400020d5f5f6c665f6675656c5f73657400030b5f5f6c665f73746174757300040ac901081800230042037d24002300420053044010010b410141026a0b070041012401000b040023000b2c01017f420042ffffffffffffffff3f2000200042ffffffffffffffff3f551b20004200531b2400410024010b040023010b2101017f230042c8012000ad4280c0007e7c7d24002300420053044010010b20000b2903017f017f017f2300420a2002ad42077c4203887c7d24002300420053044010010b2000200120020b2303017f017f017f2300420a2002ad7c7d24002300420053044010010b2000200120020b009e080e6c6977656e6675656c2e636572747b226162695f736861323536223a2232393864643237393861386138316365386463333465393361313465613339383164643962313438356436323363633338303061353862653961313263353162222c226162695f76657273696f6e223a224c46532d312e6162692e31222c226368617267655f706f696e7473223a312c22636f73745f6d6f64656c5f6964223a22636f73742d7631222c2264796e616d69635f636f73745f736861323536223a2234376539373266646634656464306333653834346161663630353636663030363262386463326264613064633533633965393437343062383338366437353832222c22656d6974223a22696e6c696e65222c22656e666f7263656d656e74223a22737472696374222c226572617365645f736861323536223a2230636362336664323766663639616261333661313430616165633063386239666466316137363665386365636235313565656161346233366665386261616330222c226d61785f6f76657272756e5f6675656c223a302c226d61785f7365676d656e745f636f7374223a332c226f70636f64655f636f766572616765223a3230392c226f7269675f736861323536223a2266363437643866363933656264613239656564666463623534646131343531363531613663373964323037383636393337636434626234616136316238643138222c22706f6c696379223a226561676572222c22706f6c6963795f736861323536223a2265326365633164323935366436383530633663356162336233373063633134376534313261336363386137353231666439313664663661333966353766373431222c2272756c655f6964223a2232396334663265346639373939323061222c2272756c655f736861323536223a2232396334663265346639373939323061316561366633386565346132303036623362626564323765396166663666653765636631653133633735666431303535222c2272756c657365745f736861323536223a2234313736613330356561346361653761373965353562643430303536663064623833643463646535313936393930353032366537343337363762323036373932222c22736368656d615f76657273696f6e223a22636572742d7631222c2273706563223a224c46532d31222c22737065635f76657273696f6e223a224c46532d31222c2273746172745f6675656c223a3130303030303030302c22737570706f72745f70726f66696c65223a22636f72652d6d76702e31222c22737570706f72745f70726f66696c655f736861323536223a2264626237643335326633383233656637633961313734653436363161633936373133376461336139636462653035356362623961336566636538336335633633222c22746f6f6c223a226c6977656e6675656c40302e322e30227d"
+      }
+    },
+    "coverage-two": {
+      "metered": {
+        "sha256": "86414f9439797533d7abedb920ccf5969ae43e01fa7a8b07e172bc5c155b8670",
+        "hex": "0061736d010000000121076000006000006000017e60017e006000017f60017f017f60037f7f7f037f7f7f030a09000001020304050606060e027e014280c2d72f0b7f0141000b07370501610000016200010d5f5f6c665f6675656c5f67657400030d5f5f6c665f6675656c5f73657400040b5f5f6c665f73746174757300050ade01091600230042027d24002300420053044010020b41071a0b1600230042027d24002300420053044010020b41081a0b070041012401000b040023000b2c01017f420042ffffffffffffffff3f2000200042ffffffffffffffff3f551b20004200531b2400410024010b040023010b2101017f230042c8012000ad4280c0007e7c7d24002300420053044010020b20000b2903017f017f017f2300420a2002ad42077c4203887c7d24002300420053044010020b2000200120020b2303017f017f017f2300420a2002ad7c7d24002300420053044010020b2000200120020b009e080e6c6977656e6675656c2e636572747b226162695f736861323536223a2232393864643237393861386138316365386463333465393361313465613339383164643962313438356436323363633338303061353862653961313263353162222c226162695f76657273696f6e223a224c46532d312e6162692e31222c226368617267655f706f696e7473223a322c22636f73745f6d6f64656c5f6964223a22636f73742d7631222c2264796e616d69635f636f73745f736861323536223a2234376539373266646634656464306333653834346161663630353636663030363262386463326264613064633533633965393437343062383338366437353832222c22656d6974223a22696e6c696e65222c22656e666f7263656d656e74223a22737472696374222c226572617365645f736861323536223a2235396331326536616532363636333133386539333836333261346534376265376563323239623564333433353664316263353031633731666365626638653432222c226d61785f6f76657272756e5f6675656c223a302c226d61785f7365676d656e745f636f7374223a322c226f70636f64655f636f766572616765223a3230392c226f7269675f736861323536223a2261663730373464346161376437633138316361646262626363653130343133356438363334306432366534613936663433663835396232666534363533333931222c22706f6c696379223a226561676572222c22706f6c6963795f736861323536223a2265326365633164323935366436383530633663356162336233373063633134376534313261336363386137353231666439313664663661333966353766373431222c2272756c655f6964223a2232396334663265346639373939323061222c2272756c655f736861323536223a2232396334663265346639373939323061316561366633386565346132303036623362626564323765396166663666653765636631653133633735666431303535222c2272756c657365745f736861323536223a2234313736613330356561346361653761373965353562643430303536663064623833643463646535313936393930353032366537343337363762323036373932222c22736368656d615f76657273696f6e223a22636572742d7631222c2273706563223a224c46532d31222c22737065635f76657273696f6e223a224c46532d31222c2273746172745f6675656c223a3130303030303030302c22737570706f72745f70726f66696c65223a22636f72652d6d76702e31222c22737570706f72745f70726f66696c655f736861323536223a2264626237643335326633383233656637633961313734653436363161633936373133376461336139636462653035356362623961336566636538336335633633222c22746f6f6c223a226c6977656e6675656c40302e322e30227d"
+      }
+    },
+    "bound-countdown": {
+      "original": {
+        "sha256": "b3f6d404f26a1621b1a20923694b840df47185d4d2570c05078e9ac3ba6a4c98",
+        "hex": "0061736d0100000001060160017f017f030201000707010372756e00000a1d011b00024003402000450d0141071a200041016b21000c000b0b20000b"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "coverage-add-verified",
+      "proposition": "coverage",
+      "original_module": "coverage-add",
+      "proof": {
+        "schema_version": "liwenfuel-proof-v1",
+        "proposition": "coverage",
+        "format": "coverage-v1",
+        "artifact": {
+          "cost_model_id": "cost-v1",
+          "rule_id": "29c4f2e4f979920a",
+          "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
+          "ruleset_sha256": "4176a305ea4cae7a79e55bd40056f0db83d4cde51969905026e743767b206792",
+          "support_profile": "core-mvp.1",
+          "support_profile_sha256": "dbb7d352f3823ef7c9a174e4661ac967137da3a9cdbe055cbb9a3efce83c5c63",
+          "abi_version": "LFS-1.abi.1",
+          "abi_sha256": "298dd2798a8a81ce8dc34e93a14ea3981dd9b1485d623cc3800a58be9a12c51b",
+          "enforcement": "strict",
+          "policy": "eager",
+          "emit": "inline",
+          "original_sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+          "metered_sha256": "b6c1149beea9dca6125dcd5f23f44fe2df6c5f2099670043a3051a866ec2f25b",
+          "erased_sha256": "0ccb3fd27ff69aba36a140aaec0c8b9fdf1a766e8cecb515eeaa4b36fe8baac0"
+        },
+        "witness": {
+          "functions": [
+            {
+              "func": 0,
+              "erased_instructions": 4,
+              "segments": 1,
+              "charges": 1,
+              "charge_total": 3,
+              "max_segment_cost": 3,
+              "dynamic_calls": 0,
+              "dynamic_sites": 0,
+              "segments_sha256": "f5259418569f565bcb1aed6982e815e03457f953f52d7f9cf7d5db8c75e1b2d6",
+              "charges_sha256": "f12aa464736ae5213fb5b4272f25afaa9129c9acfdbd9e472a353f04337df52f",
+              "dynamic_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          ],
+          "charge_points": 1,
+          "max_segment_cost": 3
+        },
+        "checker": {
+          "analysis_rule": "coverage-v1",
+          "shared_tcb": [
+            "wasm-decoder",
+            "cost-v1",
+            "verify",
+            "verify-scan",
+            "second-decode-v1",
+            "second-cost-v1",
+            "second-encode-v1",
+            "second-sha256-v1",
+            "second-coverage-v1"
+          ],
+          "assumptions": {
+            "parser": [
+              "core-binary-decoder-v1",
+              "strict-uleb128-width",
+              "cert-custom-section-only",
+              "no-signature-verification"
+            ],
+            "integer_arithmetic": [
+              "u32-count-domain",
+              "machine-integer-witness"
+            ],
+            "host": [
+              "budget-set-before-invoke",
+              "no-fuel-reset-mid-invocation",
+              "discard-instance-after-trap"
+            ]
+          }
+        },
+        "proof_sha256": "89f0b3a1c18dd690e9c132d95e2544238d7d4ffad7dde4fbf84e9a1345b49174"
+      },
+      "expected": {
+        "exit": 0,
+        "result": "verified",
+        "checks": [
+          "PB-101",
+          "PB-102",
+          "PB-103",
+          "PB-104",
+          "PB-105",
+          "PB-106"
+        ],
+        "counterexample_code": null,
+        "proof_sha256": "89f0b3a1c18dd690e9c132d95e2544238d7d4ffad7dde4fbf84e9a1345b49174",
+        "assumptions": {
+          "parser": [
+            "core-binary-decoder-v1",
+            "strict-uleb128-width",
+            "cert-custom-section-only",
+            "no-signature-verification"
+          ],
+          "integer_arithmetic": [
+            "u32-count-domain",
+            "machine-integer-witness"
+          ],
+          "host": [
+            "budget-set-before-invoke",
+            "no-fuel-reset-mid-invocation",
+            "discard-instance-after-trap"
+          ]
+        }
+      },
+      "metered_module": "coverage-add"
+    },
+    {
+      "name": "coverage-witness-tampered",
+      "proposition": "coverage",
+      "original_module": "coverage-add",
+      "proof": {
+        "schema_version": "liwenfuel-proof-v1",
+        "proposition": "coverage",
+        "format": "coverage-v1",
+        "artifact": {
+          "cost_model_id": "cost-v1",
+          "rule_id": "29c4f2e4f979920a",
+          "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
+          "ruleset_sha256": "4176a305ea4cae7a79e55bd40056f0db83d4cde51969905026e743767b206792",
+          "support_profile": "core-mvp.1",
+          "support_profile_sha256": "dbb7d352f3823ef7c9a174e4661ac967137da3a9cdbe055cbb9a3efce83c5c63",
+          "abi_version": "LFS-1.abi.1",
+          "abi_sha256": "298dd2798a8a81ce8dc34e93a14ea3981dd9b1485d623cc3800a58be9a12c51b",
+          "enforcement": "strict",
+          "policy": "eager",
+          "emit": "inline",
+          "original_sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+          "metered_sha256": "b6c1149beea9dca6125dcd5f23f44fe2df6c5f2099670043a3051a866ec2f25b",
+          "erased_sha256": "0ccb3fd27ff69aba36a140aaec0c8b9fdf1a766e8cecb515eeaa4b36fe8baac0"
+        },
+        "witness": {
+          "functions": [
+            {
+              "func": 0,
+              "erased_instructions": 4,
+              "segments": 1,
+              "charges": 1,
+              "charge_total": 3,
+              "max_segment_cost": 3,
+              "dynamic_calls": 0,
+              "dynamic_sites": 0,
+              "segments_sha256": "f5259418569f565bcb1aed6982e815e03457f953f52d7f9cf7d5db8c75e1b2d6",
+              "charges_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+              "dynamic_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          ],
+          "charge_points": 1,
+          "max_segment_cost": 3
+        },
+        "checker": {
+          "analysis_rule": "coverage-v1",
+          "shared_tcb": [
+            "wasm-decoder",
+            "cost-v1",
+            "verify",
+            "verify-scan",
+            "second-decode-v1",
+            "second-cost-v1",
+            "second-encode-v1",
+            "second-sha256-v1",
+            "second-coverage-v1"
+          ],
+          "assumptions": {
+            "parser": [
+              "core-binary-decoder-v1",
+              "strict-uleb128-width",
+              "cert-custom-section-only",
+              "no-signature-verification"
+            ],
+            "integer_arithmetic": [
+              "u32-count-domain",
+              "machine-integer-witness"
+            ],
+            "host": [
+              "budget-set-before-invoke",
+              "no-fuel-reset-mid-invocation",
+              "discard-instance-after-trap"
+            ]
+          }
+        },
+        "proof_sha256": "89f0b3a1c18dd690e9c132d95e2544238d7d4ffad7dde4fbf84e9a1345b49174"
+      },
+      "expected": {
+        "exit": 3,
+        "result": "counterexample",
+        "checks": [
+          "PB-101",
+          "PB-102",
+          "PB-103",
+          "PB-104"
+        ],
+        "counterexample_code": "PR-105",
+        "proof_sha256": "89f0b3a1c18dd690e9c132d95e2544238d7d4ffad7dde4fbf84e9a1345b49174",
+        "assumptions": {
+          "parser": [
+            "core-binary-decoder-v1",
+            "strict-uleb128-width",
+            "cert-custom-section-only",
+            "no-signature-verification"
+          ],
+          "integer_arithmetic": [
+            "u32-count-domain",
+            "machine-integer-witness"
+          ],
+          "host": [
+            "budget-set-before-invoke",
+            "no-fuel-reset-mid-invocation",
+            "discard-instance-after-trap"
+          ]
+        }
+      },
+      "metered_module": "coverage-add"
+    },
+    {
+      "name": "coverage-assumptions-tampered",
+      "proposition": "coverage",
+      "original_module": "coverage-add",
+      "proof": {
+        "schema_version": "liwenfuel-proof-v1",
+        "proposition": "coverage",
+        "format": "coverage-v1",
+        "artifact": {
+          "cost_model_id": "cost-v1",
+          "rule_id": "29c4f2e4f979920a",
+          "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
+          "ruleset_sha256": "4176a305ea4cae7a79e55bd40056f0db83d4cde51969905026e743767b206792",
+          "support_profile": "core-mvp.1",
+          "support_profile_sha256": "dbb7d352f3823ef7c9a174e4661ac967137da3a9cdbe055cbb9a3efce83c5c63",
+          "abi_version": "LFS-1.abi.1",
+          "abi_sha256": "298dd2798a8a81ce8dc34e93a14ea3981dd9b1485d623cc3800a58be9a12c51b",
+          "enforcement": "strict",
+          "policy": "eager",
+          "emit": "inline",
+          "original_sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+          "metered_sha256": "b6c1149beea9dca6125dcd5f23f44fe2df6c5f2099670043a3051a866ec2f25b",
+          "erased_sha256": "0ccb3fd27ff69aba36a140aaec0c8b9fdf1a766e8cecb515eeaa4b36fe8baac0"
+        },
+        "witness": {
+          "functions": [
+            {
+              "func": 0,
+              "erased_instructions": 4,
+              "segments": 1,
+              "charges": 1,
+              "charge_total": 3,
+              "max_segment_cost": 3,
+              "dynamic_calls": 0,
+              "dynamic_sites": 0,
+              "segments_sha256": "f5259418569f565bcb1aed6982e815e03457f953f52d7f9cf7d5db8c75e1b2d6",
+              "charges_sha256": "f12aa464736ae5213fb5b4272f25afaa9129c9acfdbd9e472a353f04337df52f",
+              "dynamic_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          ],
+          "charge_points": 1,
+          "max_segment_cost": 3
+        },
+        "checker": {
+          "analysis_rule": "coverage-v1",
+          "shared_tcb": [
+            "wasm-decoder",
+            "cost-v1",
+            "verify",
+            "verify-scan",
+            "second-decode-v1",
+            "second-cost-v1",
+            "second-encode-v1",
+            "second-sha256-v1",
+            "second-coverage-v1"
+          ],
+          "assumptions": {
+            "parser": [
+              "lax-uleb128-width",
+              "strict-uleb128-width",
+              "cert-custom-section-only",
+              "no-signature-verification"
+            ],
+            "integer_arithmetic": [
+              "u32-count-domain",
+              "machine-integer-witness"
+            ],
+            "host": [
+              "budget-set-before-invoke",
+              "no-fuel-reset-mid-invocation",
+              "discard-instance-after-trap"
+            ]
+          }
+        },
+        "proof_sha256": "89f0b3a1c18dd690e9c132d95e2544238d7d4ffad7dde4fbf84e9a1345b49174"
+      },
+      "expected": {
+        "exit": 6,
+        "result": "unknown-format",
+        "checks": [],
+        "counterexample_code": "PF-001",
+        "proof_sha256": null,
+        "assumptions": {
+          "parser": [
+            "core-binary-decoder-v1",
+            "strict-uleb128-width",
+            "cert-custom-section-only",
+            "no-signature-verification"
+          ],
+          "integer_arithmetic": [
+            "u32-count-domain",
+            "machine-integer-witness"
+          ],
+          "host": [
+            "budget-set-before-invoke",
+            "no-fuel-reset-mid-invocation",
+            "discard-instance-after-trap"
+          ]
+        }
+      },
+      "metered_module": "coverage-add"
+    },
+    {
+      "name": "coverage-metered-mismatch",
+      "proposition": "coverage",
+      "original_module": "coverage-add",
+      "proof": {
+        "schema_version": "liwenfuel-proof-v1",
+        "proposition": "coverage",
+        "format": "coverage-v1",
+        "artifact": {
+          "cost_model_id": "cost-v1",
+          "rule_id": "29c4f2e4f979920a",
+          "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
+          "ruleset_sha256": "4176a305ea4cae7a79e55bd40056f0db83d4cde51969905026e743767b206792",
+          "support_profile": "core-mvp.1",
+          "support_profile_sha256": "dbb7d352f3823ef7c9a174e4661ac967137da3a9cdbe055cbb9a3efce83c5c63",
+          "abi_version": "LFS-1.abi.1",
+          "abi_sha256": "298dd2798a8a81ce8dc34e93a14ea3981dd9b1485d623cc3800a58be9a12c51b",
+          "enforcement": "strict",
+          "policy": "eager",
+          "emit": "inline",
+          "original_sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+          "metered_sha256": "b6c1149beea9dca6125dcd5f23f44fe2df6c5f2099670043a3051a866ec2f25b",
+          "erased_sha256": "0ccb3fd27ff69aba36a140aaec0c8b9fdf1a766e8cecb515eeaa4b36fe8baac0"
+        },
+        "witness": {
+          "functions": [
+            {
+              "func": 0,
+              "erased_instructions": 4,
+              "segments": 1,
+              "charges": 1,
+              "charge_total": 3,
+              "max_segment_cost": 3,
+              "dynamic_calls": 0,
+              "dynamic_sites": 0,
+              "segments_sha256": "f5259418569f565bcb1aed6982e815e03457f953f52d7f9cf7d5db8c75e1b2d6",
+              "charges_sha256": "f12aa464736ae5213fb5b4272f25afaa9129c9acfdbd9e472a353f04337df52f",
+              "dynamic_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+            }
+          ],
+          "charge_points": 1,
+          "max_segment_cost": 3
+        },
+        "checker": {
+          "analysis_rule": "coverage-v1",
+          "shared_tcb": [
+            "wasm-decoder",
+            "cost-v1",
+            "verify",
+            "verify-scan",
+            "second-decode-v1",
+            "second-cost-v1",
+            "second-encode-v1",
+            "second-sha256-v1",
+            "second-coverage-v1"
+          ],
+          "assumptions": {
+            "parser": [
+              "core-binary-decoder-v1",
+              "strict-uleb128-width",
+              "cert-custom-section-only",
+              "no-signature-verification"
+            ],
+            "integer_arithmetic": [
+              "u32-count-domain",
+              "machine-integer-witness"
+            ],
+            "host": [
+              "budget-set-before-invoke",
+              "no-fuel-reset-mid-invocation",
+              "discard-instance-after-trap"
+            ]
+          }
+        },
+        "proof_sha256": "89f0b3a1c18dd690e9c132d95e2544238d7d4ffad7dde4fbf84e9a1345b49174"
+      },
+      "expected": {
+        "exit": 3,
+        "result": "counterexample",
+        "checks": [],
+        "counterexample_code": "PR-101",
+        "proof_sha256": "89f0b3a1c18dd690e9c132d95e2544238d7d4ffad7dde4fbf84e9a1345b49174",
+        "assumptions": {
+          "parser": [
+            "core-binary-decoder-v1",
+            "strict-uleb128-width",
+            "cert-custom-section-only",
+            "no-signature-verification"
+          ],
+          "integer_arithmetic": [
+            "u32-count-domain",
+            "machine-integer-witness"
+          ],
+          "host": [
+            "budget-set-before-invoke",
+            "no-fuel-reset-mid-invocation",
+            "discard-instance-after-trap"
+          ]
+        }
+      },
+      "metered_module": "coverage-two"
+    },
+    {
+      "name": "bound-countdown-verified",
+      "proposition": "bound",
+      "original_module": "bound-countdown",
+      "proof": {
+        "schema_version": "liwenfuel-proof-v1",
+        "proposition": "bound",
+        "format": "bound-v1",
+        "artifact": {
+          "cost_model_id": "cost-v1",
+          "rule_id": "29c4f2e4f979920a",
+          "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
+          "ruleset_sha256": "4176a305ea4cae7a79e55bd40056f0db83d4cde51969905026e743767b206792",
+          "support_profile": "core-mvp.1",
+          "support_profile_sha256": "dbb7d352f3823ef7c9a174e4661ac967137da3a9cdbe055cbb9a3efce83c5c63",
+          "abi_version": "LFS-1.abi.1",
+          "abi_sha256": "298dd2798a8a81ce8dc34e93a14ea3981dd9b1485d623cc3800a58be9a12c51b",
+          "original_sha256": "b3f6d404f26a1621b1a20923694b840df47185d4d2570c05078e9ac3ba6a4c98"
+        },
+        "claim": {
+          "export": "run",
+          "bound_type": "conditional",
+          "expression": "(5 + (n0 * 12))",
+          "expression_hash": "fa30fc24d9bb4f41cf9e9a437a19ddcf3971d795a8ebc132745608827f92b24f",
+          "constraints": "n0 in [0, 8]\n",
+          "constraint_hash": "85f549432095d80c279779645285bd1db65d50054fc1308736ce0f0925f54311",
+          "verification_level": "conditional-bound",
+          "precondition_enforced": false,
+          "parameters": [
+            {
+              "index": 0,
+              "wasm_type": "i32",
+              "bit_width": 32,
+              "interpretation": "unsigned",
+              "minimum": 0,
+              "maximum": 8
+            }
+          ],
+          "loop_proofs": [
+            {
+              "rule": "i32-u32-countdown-v1",
+              "func": 0,
+              "offset": 36,
+              "counter_param": 0,
+              "step": -1,
+              "max_iterations": "n0",
+              "max_over_domain": 8,
+              "zero_check_cost": 4,
+              "iteration_cost": 12
+            }
+          ],
+          "calls": []
+        },
+        "checker": {
+          "analysis_rule": "bound-v1",
+          "shared_tcb": [
+            "cost-v1",
+            "second-decode-v1",
+            "second-cost-v1",
+            "second-shape-v1",
+            "second-expr-v1",
+            "second-sha256-v1"
+          ],
+          "assumptions": {
+            "parser": [
+              "core-binary-decoder-v1",
+              "strict-uleb128-width",
+              "cert-custom-section-only",
+              "no-signature-verification"
+            ],
+            "integer_arithmetic": [
+              "u32-count-domain",
+              "i64-expression-evaluation",
+              "overflow-rejected"
+            ],
+            "host": [
+              "budget-set-before-invoke",
+              "no-fuel-reset-mid-invocation",
+              "parameter-domain-enforced"
+            ]
+          }
+        },
+        "proof_sha256": "9d3eb4ac26d65c2d9df25e4f728b059e2cebbc3dc32d74616608938197d0612b"
+      },
+      "expected": {
+        "exit": 0,
+        "result": "verified",
+        "checks": [
+          "PB-201",
+          "PB-202",
+          "PB-203",
+          "PB-204",
+          "PB-205",
+          "PB-206"
+        ],
+        "counterexample_code": null,
+        "proof_sha256": "9d3eb4ac26d65c2d9df25e4f728b059e2cebbc3dc32d74616608938197d0612b",
+        "assumptions": {
+          "parser": [
+            "core-binary-decoder-v1",
+            "strict-uleb128-width",
+            "cert-custom-section-only",
+            "no-signature-verification"
+          ],
+          "integer_arithmetic": [
+            "u32-count-domain",
+            "i64-expression-evaluation",
+            "overflow-rejected"
+          ],
+          "host": [
+            "budget-set-before-invoke",
+            "no-fuel-reset-mid-invocation",
+            "parameter-domain-enforced"
+          ]
+        }
+      }
+    },
+    {
+      "name": "bound-expression-tampered",
+      "proposition": "bound",
+      "original_module": "bound-countdown",
+      "proof": {
+        "schema_version": "liwenfuel-proof-v1",
+        "proposition": "bound",
+        "format": "bound-v1",
+        "artifact": {
+          "cost_model_id": "cost-v1",
+          "rule_id": "29c4f2e4f979920a",
+          "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
+          "ruleset_sha256": "4176a305ea4cae7a79e55bd40056f0db83d4cde51969905026e743767b206792",
+          "support_profile": "core-mvp.1",
+          "support_profile_sha256": "dbb7d352f3823ef7c9a174e4661ac967137da3a9cdbe055cbb9a3efce83c5c63",
+          "abi_version": "LFS-1.abi.1",
+          "abi_sha256": "298dd2798a8a81ce8dc34e93a14ea3981dd9b1485d623cc3800a58be9a12c51b",
+          "original_sha256": "b3f6d404f26a1621b1a20923694b840df47185d4d2570c05078e9ac3ba6a4c98"
+        },
+        "claim": {
+          "export": "run",
+          "bound_type": "conditional",
+          "expression": "6",
+          "expression_hash": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+          "constraints": "n0 in [0, 8]\n",
+          "constraint_hash": "85f549432095d80c279779645285bd1db65d50054fc1308736ce0f0925f54311",
+          "verification_level": "conditional-bound",
+          "precondition_enforced": false,
+          "parameters": [
+            {
+              "index": 0,
+              "wasm_type": "i32",
+              "bit_width": 32,
+              "interpretation": "unsigned",
+              "minimum": 0,
+              "maximum": 8
+            }
+          ],
+          "loop_proofs": [
+            {
+              "rule": "i32-u32-countdown-v1",
+              "func": 0,
+              "offset": 36,
+              "counter_param": 0,
+              "step": -1,
+              "max_iterations": "n0",
+              "max_over_domain": 8,
+              "zero_check_cost": 4,
+              "iteration_cost": 12
+            }
+          ],
+          "calls": []
+        },
+        "checker": {
+          "analysis_rule": "bound-v1",
+          "shared_tcb": [
+            "cost-v1",
+            "second-decode-v1",
+            "second-cost-v1",
+            "second-shape-v1",
+            "second-expr-v1",
+            "second-sha256-v1"
+          ],
+          "assumptions": {
+            "parser": [
+              "core-binary-decoder-v1",
+              "strict-uleb128-width",
+              "cert-custom-section-only",
+              "no-signature-verification"
+            ],
+            "integer_arithmetic": [
+              "u32-count-domain",
+              "i64-expression-evaluation",
+              "overflow-rejected"
+            ],
+            "host": [
+              "budget-set-before-invoke",
+              "no-fuel-reset-mid-invocation",
+              "parameter-domain-enforced"
+            ]
+          }
+        },
+        "proof_sha256": "9d3eb4ac26d65c2d9df25e4f728b059e2cebbc3dc32d74616608938197d0612b"
+      },
+      "expected": {
+        "exit": 3,
+        "result": "counterexample",
+        "checks": [
+          "PB-201"
+        ],
+        "counterexample_code": "PR-202",
+        "proof_sha256": "9d3eb4ac26d65c2d9df25e4f728b059e2cebbc3dc32d74616608938197d0612b",
+        "assumptions": {
+          "parser": [
+            "core-binary-decoder-v1",
+            "strict-uleb128-width",
+            "cert-custom-section-only",
+            "no-signature-verification"
+          ],
+          "integer_arithmetic": [
+            "u32-count-domain",
+            "i64-expression-evaluation",
+            "overflow-rejected"
+          ],
+          "host": [
+            "budget-set-before-invoke",
+            "no-fuel-reset-mid-invocation",
+            "parameter-domain-enforced"
+          ]
+        }
+      }
+    },
+    {
+      "name": "bound-assumptions-tampered",
+      "proposition": "bound",
+      "original_module": "bound-countdown",
+      "proof": {
+        "schema_version": "liwenfuel-proof-v1",
+        "proposition": "bound",
+        "format": "bound-v1",
+        "artifact": {
+          "cost_model_id": "cost-v1",
+          "rule_id": "29c4f2e4f979920a",
+          "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
+          "ruleset_sha256": "4176a305ea4cae7a79e55bd40056f0db83d4cde51969905026e743767b206792",
+          "support_profile": "core-mvp.1",
+          "support_profile_sha256": "dbb7d352f3823ef7c9a174e4661ac967137da3a9cdbe055cbb9a3efce83c5c63",
+          "abi_version": "LFS-1.abi.1",
+          "abi_sha256": "298dd2798a8a81ce8dc34e93a14ea3981dd9b1485d623cc3800a58be9a12c51b",
+          "original_sha256": "b3f6d404f26a1621b1a20923694b840df47185d4d2570c05078e9ac3ba6a4c98"
+        },
+        "claim": {
+          "export": "run",
+          "bound_type": "conditional",
+          "expression": "(5 + (n0 * 12))",
+          "expression_hash": "fa30fc24d9bb4f41cf9e9a437a19ddcf3971d795a8ebc132745608827f92b24f",
+          "constraints": "n0 in [0, 8]\n",
+          "constraint_hash": "85f549432095d80c279779645285bd1db65d50054fc1308736ce0f0925f54311",
+          "verification_level": "conditional-bound",
+          "precondition_enforced": false,
+          "parameters": [
+            {
+              "index": 0,
+              "wasm_type": "i32",
+              "bit_width": 32,
+              "interpretation": "unsigned",
+              "minimum": 0,
+              "maximum": 8
+            }
+          ],
+          "loop_proofs": [
+            {
+              "rule": "i32-u32-countdown-v1",
+              "func": 0,
+              "offset": 36,
+              "counter_param": 0,
+              "step": -1,
+              "max_iterations": "n0",
+              "max_over_domain": 8,
+              "zero_check_cost": 4,
+              "iteration_cost": 12
+            }
+          ],
+          "calls": []
+        },
+        "checker": {
+          "analysis_rule": "bound-v1",
+          "shared_tcb": [
+            "cost-v1",
+            "second-decode-v1",
+            "second-cost-v1",
+            "second-shape-v1",
+            "second-expr-v1",
+            "second-sha256-v1"
+          ],
+          "assumptions": {
+            "parser": [
+              "core-binary-decoder-v1",
+              "strict-uleb128-width",
+              "cert-custom-section-only",
+              "no-signature-verification"
+            ],
+            "integer_arithmetic": [
+              "u32-count-domain",
+              "i32-expression-evaluation",
+              "overflow-rejected"
+            ],
+            "host": [
+              "budget-set-before-invoke",
+              "no-fuel-reset-mid-invocation",
+              "parameter-domain-enforced"
+            ]
+          }
+        },
+        "proof_sha256": "9d3eb4ac26d65c2d9df25e4f728b059e2cebbc3dc32d74616608938197d0612b"
+      },
+      "expected": {
+        "exit": 6,
+        "result": "unknown-format",
+        "checks": [],
+        "counterexample_code": "PF-001",
+        "proof_sha256": null,
+        "assumptions": {
+          "parser": [
+            "core-binary-decoder-v1",
+            "strict-uleb128-width",
+            "cert-custom-section-only",
+            "no-signature-verification"
+          ],
+          "integer_arithmetic": [
+            "u32-count-domain",
+            "i64-expression-evaluation",
+            "overflow-rejected"
+          ],
+          "host": [
+            "budget-set-before-invoke",
+            "no-fuel-reset-mid-invocation",
+            "parameter-domain-enforced"
+          ]
+        }
+      }
+    },
+    {
+      "name": "bound-domain-widened",
+      "proposition": "bound",
+      "original_module": "bound-countdown",
+      "proof": {
+        "schema_version": "liwenfuel-proof-v1",
+        "proposition": "bound",
+        "format": "bound-v1",
+        "artifact": {
+          "cost_model_id": "cost-v1",
+          "rule_id": "29c4f2e4f979920a",
+          "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
+          "ruleset_sha256": "4176a305ea4cae7a79e55bd40056f0db83d4cde51969905026e743767b206792",
+          "support_profile": "core-mvp.1",
+          "support_profile_sha256": "dbb7d352f3823ef7c9a174e4661ac967137da3a9cdbe055cbb9a3efce83c5c63",
+          "abi_version": "LFS-1.abi.1",
+          "abi_sha256": "298dd2798a8a81ce8dc34e93a14ea3981dd9b1485d623cc3800a58be9a12c51b",
+          "original_sha256": "b3f6d404f26a1621b1a20923694b840df47185d4d2570c05078e9ac3ba6a4c98"
+        },
+        "claim": {
+          "export": "run",
+          "bound_type": "conditional",
+          "expression": "(5 + (n0 * 12))",
+          "expression_hash": "fa30fc24d9bb4f41cf9e9a437a19ddcf3971d795a8ebc132745608827f92b24f",
+          "constraints": "n0 in [0, 8]\n",
+          "constraint_hash": "85f549432095d80c279779645285bd1db65d50054fc1308736ce0f0925f54311",
+          "verification_level": "conditional-bound",
+          "precondition_enforced": false,
+          "parameters": [
+            {
+              "index": 0,
+              "wasm_type": "i32",
+              "bit_width": 32,
+              "interpretation": "unsigned",
+              "minimum": 0,
+              "maximum": 9
+            }
+          ],
+          "loop_proofs": [
+            {
+              "rule": "i32-u32-countdown-v1",
+              "func": 0,
+              "offset": 36,
+              "counter_param": 0,
+              "step": -1,
+              "max_iterations": "n0",
+              "max_over_domain": 8,
+              "zero_check_cost": 4,
+              "iteration_cost": 12
+            }
+          ],
+          "calls": []
+        },
+        "checker": {
+          "analysis_rule": "bound-v1",
+          "shared_tcb": [
+            "cost-v1",
+            "second-decode-v1",
+            "second-cost-v1",
+            "second-shape-v1",
+            "second-expr-v1",
+            "second-sha256-v1"
+          ],
+          "assumptions": {
+            "parser": [
+              "core-binary-decoder-v1",
+              "strict-uleb128-width",
+              "cert-custom-section-only",
+              "no-signature-verification"
+            ],
+            "integer_arithmetic": [
+              "u32-count-domain",
+              "i64-expression-evaluation",
+              "overflow-rejected"
+            ],
+            "host": [
+              "budget-set-before-invoke",
+              "no-fuel-reset-mid-invocation",
+              "parameter-domain-enforced"
+            ]
+          }
+        },
+        "proof_sha256": "9d3eb4ac26d65c2d9df25e4f728b059e2cebbc3dc32d74616608938197d0612b"
+      },
+      "expected": {
+        "exit": 3,
+        "result": "counterexample",
+        "checks": [
+          "PB-201"
+        ],
+        "counterexample_code": "PR-203",
+        "proof_sha256": "9d3eb4ac26d65c2d9df25e4f728b059e2cebbc3dc32d74616608938197d0612b",
+        "assumptions": {
+          "parser": [
+            "core-binary-decoder-v1",
+            "strict-uleb128-width",
+            "cert-custom-section-only",
+            "no-signature-verification"
+          ],
+          "integer_arithmetic": [
+            "u32-count-domain",
+            "i64-expression-evaluation",
+            "overflow-rejected"
+          ],
+          "host": [
+            "budget-set-before-invoke",
+            "no-fuel-reset-mid-invocation",
+            "parameter-domain-enforced"
+          ]
+        }
+      }
+    }
+  ]
+}

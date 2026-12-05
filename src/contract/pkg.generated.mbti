@@ -1,0 +1,67 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/contract"
+
+// Values
+pub const CONTRACT_CANONICALIZATION : String = "wit-canonical-v1"
+
+pub const CONTRACT_MAX_BYTES : Int32 = 1048576
+
+pub const CONTRACT_MAX_FIELD_BYTES : Int32 = 8192
+
+pub const CONTRACT_MAX_ITEMS : Int32 = 10000
+
+pub const CONTRACT_MAX_WORLDS : Int32 = 1000
+
+pub const CONTRACT_SCHEMA_VERSION : String = "contract-description-v1"
+
+pub fn parse_contract(String) -> ContractDescription raise ContractError
+
+// Errors
+pub(all) suberror ContractError {
+  ContractMalformed(String)
+  ContractUnsupported(String)
+  ContractResourceLimit(String)
+}
+
+// Types and methods
+pub(all) struct ContractDependency {
+  name : String
+  contract_sha256 : String
+}
+
+pub(all) struct ContractDescription {
+  schema_version : String
+  canonicalization : String
+  pkg : ContractPackage
+  types : Array[ContractType]
+  dependencies : Array[ContractDependency]
+  worlds : Array[ContractWorld]
+}
+pub fn ContractDescription::canonical_body(Self) -> String
+pub fn ContractDescription::identity(Self) -> String
+
+pub(all) struct ContractItem {
+  name : String
+  signature : String
+}
+
+pub(all) struct ContractPackage {
+  ns : String
+  name : String
+  version : String
+}
+
+pub(all) struct ContractType {
+  name : String
+  definition : String
+}
+
+pub(all) struct ContractWorld {
+  name : String
+  imports : Array[ContractItem]
+  exports : Array[ContractItem]
+}
+
+// Type aliases
+
+// Traits

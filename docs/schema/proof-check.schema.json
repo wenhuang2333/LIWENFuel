@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/proof-check.schema.json",
+  "title": "LIWENFuel proof check result",
+  "description": "Output of `liwenfuel check-proof` and `liwenfuel check-bound-proof`. `verified` is the only result that satisfies a proof-required policy; unknown-format, resource-limit and malformed are not proofs of failure and not proofs of success.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "proposition",
+    "result",
+    "proof_sha256",
+    "artifact",
+    "checks",
+    "assumptions",
+    "counterexample"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "proof-check-v1"
+    },
+    "proposition": {
+      "enum": [
+        "coverage",
+        "bound"
+      ]
+    },
+    "result": {
+      "enum": [
+        "verified",
+        "counterexample",
+        "unknown-format",
+        "resource-limit",
+        "malformed"
+      ]
+    },
+    "proof_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "artifact": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "original_sha256"
+      ],
+      "properties": {
+        "original_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "metered_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "erased_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "assumptions": {
+      "$ref": "#/$defs/assumptions"
+    },
+    "counterexample": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "func",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^(?:PR-[12]0[0-9]|PF-[0-9][0-9][0-9])(?![\\s\\S])"
+        },
+        "func": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "assumption_list": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      }
+    },
+    "assumptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "parser",
+        "integer_arithmetic",
+        "host"
+      ],
+      "properties": {
+        "parser": {
+          "$ref": "#/$defs/assumption_list"
+        },
+        "integer_arithmetic": {
+          "$ref": "#/$defs/assumption_list"
+        },
+        "host": {
+          "$ref": "#/$defs/assumption_list"
+        }
+      }
+    }
+  }
+}

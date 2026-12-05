@@ -1,0 +1,129 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/component"
+
+// Values
+pub const COMPONENT_CHECK_SCHEMA_VERSION : String = "component-receipt-check-v1"
+
+pub const COMPONENT_ERROR_SCHEMA_VERSION : String = "component-receipt-error-v1"
+
+pub const COMPONENT_JOB_SCHEMA_VERSION : String = "component-receipt-job-v1"
+
+pub const COMPONENT_MAX_COMPONENT_BYTES : Int32 = 67108864
+
+pub const COMPONENT_MAX_FIELD_BYTES : Int32 = 4096
+
+pub const COMPONENT_MAX_JOB_BYTES : Int32 = 65536
+
+pub const COMPONENT_MAX_RECEIPT_BYTES : Int32 = 262144
+
+pub const COMPONENT_RECEIPT_SCHEMA_VERSION : String = "component-receipt-v1"
+
+pub fn check_component_receipt(ComponentReceipt, ComponentReceipt) -> ComponentCheckReport
+
+pub fn component_error_json(String, String, String) -> String
+
+pub fn component_header_error(Bytes) -> String
+
+pub fn make_component_receipt(ComponentJob, Bytes, String, Bytes, Bytes, Bytes, Bytes) -> ComponentReceipt raise ComponentError
+
+pub fn parse_component_job(String) -> ComponentJob raise ComponentError
+
+pub fn parse_component_receipt(String) -> ComponentReceipt raise ComponentError
+
+// Errors
+pub(all) suberror ComponentError {
+  ComponentMalformed(String)
+  ComponentUnsupported(String)
+  ComponentResourceLimit(String)
+}
+
+// Types and methods
+pub(all) struct ComponentArtifact {
+  sha256 : String
+  size_bytes : Int64
+}
+
+pub(all) struct ComponentCheck {
+  id : String
+  status : String
+  detail : String
+}
+
+pub(all) struct ComponentCheckReport {
+  result : String
+  digest_status : String
+  binding_status : String
+  receipt_sha256 : String
+  recomputed_sha256 : String
+  mismatches : Array[ComponentMismatch]
+  checks : Array[ComponentCheck]
+}
+pub fn ComponentCheckReport::to_json(Self) -> String
+
+pub(all) struct ComponentCoreReceipt {
+  name : String
+  export_name : String
+  original_sha256 : String
+  metered_sha256 : String
+  erased_sha256 : String
+  verification_level : String
+  certificate_sha256 : String
+  cost_model_id : String
+  rule_id : String
+  rule_sha256 : String
+  ruleset_sha256 : String
+  support_profile : String
+  support_profile_sha256 : String
+  lfs_abi_version : String
+  lfs_abi_sha256 : String
+  start_fuel : Int64
+  max_segment_cost : Int64
+  max_overrun_fuel : Int64
+}
+
+pub(all) struct ComponentJob {
+  component_path : String
+  contract_path : String
+  canonical_abi_version : String
+  outer : ComponentJobInstance
+  inner : ComponentJobInstance
+  import_module : String
+  import_field : String
+}
+
+pub(all) struct ComponentJobInstance {
+  name : String
+  module_path : String
+  original_path : String
+  export_name : String
+}
+
+pub(all) struct ComponentMismatch {
+  field : String
+  declared : String
+  recomputed : String
+}
+
+pub(all) struct ComponentReceipt {
+  result : String
+  contract_sha256 : String
+  canonical_abi_version : String
+  component : ComponentArtifact
+  outer : ComponentCoreReceipt
+  inner : ComponentCoreReceipt
+  wiring : ComponentWiringReceipt
+  checks : Array[ComponentCheck]
+  receipt_sha256 : String
+}
+pub fn ComponentReceipt::canonical_body(Self) -> String
+pub fn ComponentReceipt::seal(Self) -> Self
+pub fn ComponentReceipt::to_json(Self) -> String
+
+pub(all) struct ComponentWiringReceipt {
+  import_module : String
+  import_field : String
+}
+
+// Type aliases
+
+// Traits

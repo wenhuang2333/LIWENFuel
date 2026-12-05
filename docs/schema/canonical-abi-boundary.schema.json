@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/canonical-abi-boundary.schema.json",
+  "title": "LIWENFuel canonical ABI invocation boundary checkpoint",
+  "description": "C2 static prototype: binds one export invocation to its reachable guest functions, requires complete C1 attribution and no reachable indirect calls, and admits a total budget only when it covers the reachable static pre-charge. Conversion attribution is static; runtime argument and return observations are not included.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "proposition", "result", "export", "invocation_id", "budget", "artifact", "functions", "conversions", "totals", "checks"],
+  "properties": {
+    "schema_version": { "const": "canonical-abi-boundary-v1" },
+    "proposition": { "const": "canonical-abi-boundary" },
+    "result": { "enum": ["admitted", "rejected"] },
+    "export": { "type": "string", "minLength": 1 },
+    "invocation_id": { "$ref": "#/$defs/sha256" },
+    "budget": { "type": "integer", "minimum": 0, "maximum": 4611686018427387903 },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract_sha256", "original_sha256", "metered_sha256", "rule_id", "rule_sha256", "support_profile", "abi_version", "verification_level", "abi_report_sha256"],
+      "properties": {
+        "contract_sha256": { "$ref": "#/$defs/sha256" },
+        "original_sha256": { "$ref": "#/$defs/sha256" },
+        "metered_sha256": { "$ref": "#/$defs/sha256" },
+        "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}(?![\\s\\S])" },
+        "rule_sha256": { "$ref": "#/$defs/sha256" },
+        "support_profile": { "type": "string", "minLength": 1 },
+        "abi_version": { "type": "string", "minLength": 1 },
+        "verification_level": { "const": "original-bound" },
+        "abi_report_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "functions": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": { "$ref": "#/$defs/boundaryFunction" }
+    },
+    "conversions": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": { "$ref": "#/$defs/boundaryFunction" }
+    },
+    "totals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reachable_functions", "attributed_functions", "unattributed_functions", "conversion_functions", "precharged_fuel", "budget"],
+      "properties": {
+        "reachable_functions": { "type": "integer", "minimum": 0 },
+        "attributed_functions": { "type": "integer", "minimum": 0 },
+        "unattributed_functions": { "type": "integer", "minimum": 0 },
+        "conversion_functions": { "type": "integer", "minimum": 0 },
+        "precharged_fuel": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 },
+        "budget": { "type": "integer", "minimum": 0, "maximum": 4611686018427387903 }
+      }
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status", "detail"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^BC-20[0-4](?![\\s\\S])" },
+          "status": { "enum": ["pass", "fail"] },
+          "detail": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "result": { "const": "admitted" } }, "required": ["result"] },
+      "then": {
+        "properties": {
+          "checks": {
+            "items": { "properties": { "status": { "const": "pass" } } }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "boundaryFunction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["index", "role", "label", "precharged_fuel"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "role": {
+          "enum": ["guest-business", "guest-lift", "guest-lower", "guest-alloc", "guest-post-return"]
+        },
+        "label": { "type": "string", "minLength": 1 },
+        "precharged_fuel": { "type": "integer", "minimum": 0, "maximum": 9223372036854775807 }
+      }
+    }
+  }
+}

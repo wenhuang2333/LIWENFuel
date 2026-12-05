@@ -52,8 +52,8 @@ if "stdout" in entry:
     stdout = entry["stdout"]
 else:
     stdout = json.dumps(entry.get("report", {})) + "\n"
-sys.stdout.write(stdout)
-sys.stderr.write(entry.get("stderr", ""))
+sys.stdout.buffer.write(stdout.encode("utf-8"))
+sys.stderr.buffer.write(entry.get("stderr", "").encode("utf-8"))
 sys.exit(entry.get("rc", 0))
 '''
 
@@ -68,8 +68,8 @@ command = sys.argv[1]
 entry = config.get("wasm-tools-" + command, {})
 if entry.get("mutate_snapshot"):
     Path(sys.argv[2]).write_bytes(b"changed by fake wasm-tools")
-sys.stdout.write(entry.get("stdout", ""))
-sys.stderr.write(entry.get("stderr", ""))
+sys.stdout.buffer.write(entry.get("stdout", "").encode("utf-8"))
+sys.stderr.buffer.write(entry.get("stderr", "").encode("utf-8"))
 sys.exit(entry.get("rc", 0))
 '''
 
@@ -191,8 +191,8 @@ class LiaTests(unittest.TestCase):
         self.temporary = tempfile.TemporaryDirectory(prefix="lia tests ")
         self.addCleanup(self.temporary.cleanup)
         self.work = Path(self.temporary.name)
-        self.fake_cli = self.work / "fake-liwenfuel"
-        self.fake_wasm_tools = self.work / "fake-wasm-tools"
+        self.fake_cli = self.work / "fake-liwenfuel.py"
+        self.fake_wasm_tools = self.work / "fake-wasm-tools.py"
         self.fake_cli.write_text(FAKE_CLI, encoding="utf-8")
         self.fake_wasm_tools.write_text(FAKE_WASM_TOOLS, encoding="utf-8")
         self.fake_cli.chmod(0o755)
@@ -212,7 +212,7 @@ class LiaTests(unittest.TestCase):
             "--out", str(output),
             "--bound-export", "run",
         ] + list(extra)
-        process = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=30)
+        process = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, encoding="utf-8", timeout=30)
         self.assertTrue(output.exists(), process.stderr)
         manifest = json.loads(output.read_text(encoding="utf-8"))
         errors = list(self.validator.iter_errors(manifest))

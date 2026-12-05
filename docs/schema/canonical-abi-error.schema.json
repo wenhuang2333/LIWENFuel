@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/canonical-abi-error.schema.json",
+  "title": "LIWENFuel canonical ABI metering error",
+  "description": "The machine-readable error emitted by abi-meter when the input map or contract cannot be parsed, when a requested format is unsupported, or when an input exceeds the size limit. Rejected analysis results are emitted as a normal canonical-abi-report-v1 document instead.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "proposition", "result", "code", "message"],
+  "properties": {
+    "schema_version": { "const": "canonical-abi-error-v1" },
+    "proposition": { "const": "canonical-abi-metering" },
+    "result": { "enum": ["malformed", "unknown-format", "resource-limit"] },
+    "code": { "enum": ["AB-E001", "AB-E002", "AB-E003"] },
+    "message": { "type": "string", "minLength": 1 }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "result": { "const": "malformed" } }, "required": ["result"] },
+      "then": { "properties": { "code": { "const": "AB-E001" } } }
+    },
+    {
+      "if": { "properties": { "result": { "const": "unknown-format" } }, "required": ["result"] },
+      "then": { "properties": { "code": { "const": "AB-E002" } } }
+    },
+    {
+      "if": { "properties": { "result": { "const": "resource-limit" } }, "required": ["result"] },
+      "then": { "properties": { "code": { "const": "AB-E003" } } }
+    }
+  ]
+}

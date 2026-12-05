@@ -1,7 +1,7 @@
 ///|
 /// 静态燃料上界（FR-17，DOC-06 §6.5）。
 ///
-/// 对无循环、无递归、无间接调用的导出函数给出可证明的最坏燃料上界；
+/// 对无可重入循环、无递归、无间接调用的导出函数给出可证明的最坏燃料上界；
 /// 对其余给出“无上界”的具体原因。
 pub(all) enum Bound {
   /// 有上界：最坏情况成本
@@ -233,7 +233,7 @@ fn add3(a : Int64, b : Int64, c : Int64) -> Int64? {
 /// 计算一段序列从入口到退出的最大成本（DOC-06 §6.5 的 `path`）。
 ///
 /// 简化实现：无循环代码中所有分支都向前，因此对结构化控制流取各分支 maxima。
-/// 遇到 loop / call_indirect / 动态指令 / 递归调用即判无上界，并记录首个
+/// 遇到可重入 loop / call_indirect / 动态指令 / 递归调用即判无上界，并记录首个
 /// 触发位置与依赖链（路线图 §4.3 层级 A）。
 fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> PathResult {
   let mut acc : Int64 = base
@@ -251,10 +251,9 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> Pat
         if instr.opcode == 0x14 || instr.opcode == 0x15 {
           return PathResult::Unbounded(UnboundReason::IndirectCall, instr.offset, [])
         }
-        // br_on_null / br_on_non_null 是条件分支，可能跳过后续计费，不能按直线累计。
-        if instr.opcode == 0xD5 || instr.opcode == 0xD6 {
-          return PathResult::Unbounded(UnboundReason::IndirectCall, instr.offset, [])
-        }
+        // br_on_null / br_on_non_null 与 br_if 同为条件分支：取分支时提前离开，
+        // 落空时继续。线性累计只走落空路径，它覆盖了分支路径的全部前缀，因此
+        // 仍是上界；指向 loop 标签的回边由 has_loop_back_edge 判为 Loop。
         let c = self.instr_cost(instr)
         if instr.opcode == 0x10 || instr.opcode == 0x12 {
           // `call` 与 `return_call` 都必须把被调函数的成本算进来。
@@ -265,12 +264,18 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> Pat
               let local_idx = t - self.imported_funcs
               if local_idx >= 0 {
                 match self.analyse(local_idx) {
-                  Analysis::Done(b, _) =>
+                  Analysis::Done(b, nested_imports) => {
                     match add3(acc, c, b) {
                       Some(v) => acc = v
                       None =>
                         return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
                     }
+                    match add_cost(imp, nested_imports) {
+                      Some(v) => imp = v
+                      None =>
+                        return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+                    }
+                  }
                   Analysis::Fail(r, _, chain) =>
                     return PathResult::Unbounded(r, instr.offset, chain)
                 }
@@ -321,8 +326,7 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> Pat
         }
       }
       Tree::Block(instr, body) => {
-        if instr.opcode == 0x03 {
-          // loop：无上界
+        if instr.opcode == 0x03 && has_loop_back_edge(body, 0) {
           return PathResult::Unbounded(UnboundReason::Loop, instr.offset, [])
         }
         // block：取“落到末尾”的最大值
@@ -355,7 +359,8 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> Pat
             return PathResult::Unbounded(r1, pos, ch)
         }
         let max_imp : Int64 = match (t, e) {
-          (PathResult::Ok(a, ia), PathResult::Ok(b, ib)) => if a > b { ia } else { ib }
+          (PathResult::Ok(a, ia), PathResult::Ok(b, ib)) =>
+            if a > b || (a == b && ia >= ib) { ia } else { ib }
           _ => 0L
         }
         let _ = instr
@@ -372,6 +377,38 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> Pat
     }
   }
   PathResult::Ok(acc, imp)
+}
+
+///|
+/// A loop without any branch to its label executes its body at most once.
+/// Each nested control construct adds one relative label depth.
+fn has_loop_back_edge(items : Array[Tree], depth : Int) -> Bool {
+  for item in items {
+    match item {
+      Tree::Block(_, body) => if has_loop_back_edge(body, depth + 1) { return true }
+      Tree::If(_, then_body, else_body) =>
+        if has_loop_back_edge(then_body, depth + 1) || has_loop_back_edge(else_body, depth + 1) {
+          return true
+        }
+      Tree::Plain(instr) =>
+        match instr.opcode {
+          0x0C | 0x0D | 0xD5 | 0xD6 =>
+            match instr.imm {
+              @wasm.Imm::Idx(target) => if target == depth { return true }
+              _ => return true
+            }
+          0x0E =>
+            match instr.imm {
+              @wasm.Imm::BrTable(targets, default_target) =>
+                if default_target == depth || targets.contains(depth) { return true }
+              _ => return true
+            }
+          _ => ()
+        }
+      Tree::End(_) => ()
+    }
+  }
+  false
 }
 
 ///|

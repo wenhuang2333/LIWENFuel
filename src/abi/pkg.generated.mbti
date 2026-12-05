@@ -1,0 +1,170 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/abi"
+
+// Values
+pub const ABI_BOUNDARY_SCHEMA_VERSION : String = "canonical-abi-boundary-v1"
+
+pub const ABI_MAP_SCHEMA_VERSION : String = "canonical-abi-map-v1"
+
+pub const ABI_MAX_FIELD_BYTES : Int32 = 8192
+
+pub const ABI_MAX_FUNCTIONS : Int32 = 100000
+
+pub const ABI_MAX_MAP_BYTES : Int32 = 1048576
+
+pub const ABI_REPORT_SCHEMA_VERSION : String = "canonical-abi-report-v1"
+
+pub const ABI_VERSION : String = "canonical-abi-v1"
+
+pub fn analyse(Bytes, Bytes, String, String) -> AbiReport raise AbiError
+
+pub fn analyse_boundary(Bytes, Bytes, String, String, String, Int64) -> AbiBoundaryReport raise AbiError
+
+pub fn parse_abi_map(String) -> CanonicalAbiMap raise AbiError
+
+// Errors
+pub(all) suberror AbiError {
+  AbiMalformed(String)
+  AbiUnsupported(String)
+  AbiResourceLimit(String)
+}
+
+// Types and methods
+pub(all) struct AbiArtifact {
+  original_sha256 : String
+  metered_sha256 : String
+  erased_sha256 : String
+  contract_sha256 : String
+  canonical_abi_version : String
+  cost_model_id : String
+  rule_id : String
+  rule_sha256 : String
+  ruleset_sha256 : String
+  support_profile : String
+  support_profile_sha256 : String
+  lfs_abi_version : String
+  lfs_abi_sha256 : String
+  verification_level : String
+}
+
+pub(all) struct AbiBoundaryFunction {
+  index : Int32
+  role : String
+  label : String
+  precharged_fuel : Int64
+}
+
+pub(all) struct AbiBoundaryReport {
+  result : String
+  export_name : String
+  invocation_id : String
+  budget : Int64
+  artifact : AbiArtifact
+  abi_report_sha256 : String
+  functions : Array[AbiBoundaryFunction]
+  conversions : Array[AbiBoundaryFunction]
+  totals : AbiBoundaryTotals
+  checks : Array[AbiCheck]
+}
+pub fn AbiBoundaryReport::to_json(Self) -> String
+
+pub(all) struct AbiBoundaryTotals {
+  reachable_functions : Int32
+  attributed_functions : Int32
+  unattributed_functions : Int32
+  conversion_functions : Int32
+  precharged_fuel : Int64
+  budget : Int64
+}
+
+pub(all) struct AbiCheck {
+  id : String
+  status : String
+  detail : String
+}
+
+pub(all) struct AbiFunctionMap {
+  index : Int32
+  role : AbiRole
+  label : String
+}
+
+pub(all) struct AbiFunctionReport {
+  index : Int32
+  role : String
+  label : String
+  segments : Int32
+  charge_points : Int32
+  precharged_fuel : Int64
+  dynamic_sites : Int32
+}
+
+pub(all) struct AbiHostImport {
+  module_name : String
+  field_name : String
+}
+
+pub(all) struct AbiReport {
+  result : String
+  artifact : AbiArtifact
+  ledgers : Array[AbiRoleLedger]
+  functions : Array[AbiFunctionReport]
+  unattributed : Array[AbiUnattributed]
+  host_imports : Array[AbiHostImport]
+  totals : AbiTotals
+  checks : Array[AbiCheck]
+  report_sha256 : String
+}
+pub fn AbiReport::canonical_body(Self) -> String
+pub fn AbiReport::seal(Self) -> Self
+pub fn AbiReport::to_json(Self) -> String
+
+pub(all) enum AbiRole {
+  GuestBusiness
+  GuestLift
+  GuestLower
+  GuestAlloc
+  GuestPostReturn
+  HostWork
+}
+pub fn AbiRole::name(Self) -> String
+
+pub(all) struct AbiRoleLedger {
+  role : String
+  functions : Array[Int32]
+  segments : Int32
+  charge_points : Int32
+  precharged_fuel : Int64
+  dynamic_sites : Int32
+}
+
+pub(all) struct AbiTotals {
+  functions : Int32
+  attributed_functions : Int32
+  unattributed_functions : Int32
+  segments : Int32
+  charge_points : Int32
+  precharged_fuel : Int64
+  dynamic_sites : Int32
+  host_imports : Int32
+}
+
+pub(all) struct AbiUnattributed {
+  index : Int32
+  segments : Int32
+  charge_points : Int32
+  precharged_fuel : Int64
+  dynamic_sites : Int32
+}
+
+pub(all) struct CanonicalAbiMap {
+  schema_version : String
+  contract_sha256 : String
+  abi_version : String
+  module_sha256 : String
+  functions : Array[AbiFunctionMap]
+}
+
+// Type aliases
+
+// Traits

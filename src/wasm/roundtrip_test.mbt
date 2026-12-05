@@ -55,6 +55,7 @@ test "FR-01 roundtrip preserves locals" {
   let m = @wasm.decode_module(src)
   assert_eq(m.codes[0].locals.length(), 1)
   assert_eq(m.codes[0].locals[0].count, 2)
+  assert_eq(m.codes[0].instrs[0].offset, src.length() - 1)
   assert_eq(@wasm.encode_module(m), src)
 }
 
@@ -186,9 +187,9 @@ test "D09 GC rec group and tag import are LF-E002" {
 }
 
 ///|
-/// D06：指令偏移必须是模块绝对偏移（`i32.const` 在 `const42` 模块的第 34 字节）。
+/// D06：绝对偏移以零为起点。
 test "D06 instruction offsets are absolute" {
-  // 类型/函数/导出 + code：函数体 = 00 41 2a 0b，i32.const 位于总偏移 34。
+  // 函数体 = 00 41 2a 0b，i32.const 是倒数第三个字节。
   let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x01\x05\x01\x60\x00\x01\x7f" +
     b"\x03\x02\x01\x00" +
@@ -196,7 +197,7 @@ test "D06 instruction offsets are absolute" {
     b"\x0a\x06\x01\x04\x00\x41\x2a\x0b"
   let m = @wasm.decode_module(src)
   assert_eq(m.codes[0].instrs[0].opcode, 0x41)
-  assert_eq(m.codes[0].instrs[0].offset, 34)
+  assert_eq(m.codes[0].instrs[0].offset, src.length() - 3)
   assert_eq(src.length(), 36)
 }
 
@@ -216,6 +217,34 @@ test "bulk: memory.fill takes one memory index and roundtrips" {
 }
 
 ///|
+/// 回归：表节允许 0x40 0x00 前缀的初始化表达式编码，并逐字节往返。
+test "table with init expression roundtrips" {
+  // table section: 1 entry, 0x40 0x00 funcref flags=0 min=2, init ref.null func, end
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x04\x09\x01\x40\x00\x70\x00\x02\xd0\x70\x0b"
+  let m = @wasm.decode_module(src)
+  assert_eq(@wasm.encode_module(m), src)
+}
+
+///|
+/// 回归：表初始化形式的保留字节非 0 时必须报畸形（LF-E001）。
+test "table with bad init flag rejected" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x04\x09\x01\x40\x01\x70\x00\x02\xd0\x70\x0b"
+  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e.code(), "LF-E001")
+}
+
+///|
+/// 回归：表初始化表达式使用 GC 堆类型时仍 fail-closed（LF-E002）。
+test "table init with GC heap type rejected" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x04\x09\x01\x40\x00\x70\x00\x02\xd0\x6e\x0b"
+  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e.code(), "LF-E002")
+}
+
+///|
 /// 回归：两张表（多表）必须 fail-closed 拒绝（LF-E002），不能当普通模块接受。
 test "bulk: multiple tables rejected" {
   let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
@@ -231,4 +260,117 @@ test "bulk: multiple memories rejected at section level" {
     b"\x05\x05\x02\x00\x01\x00\x01"
   let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
   assert_eq(e.code(), "LF-E002")
+}
+
+///|
+test "bulk: two imported tables rejected" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x02\x11\x02" +
+    b"\x01\x6D\x01\x61\x01\x70\x00\x01" +
+    b"\x01\x6D\x01\x62\x01\x70\x00\x01"
+  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e.code(), "LF-E002")
+  assert_eq(e.reason(), "multiple tables")
+}
+
+///|
+test "bulk: imported plus defined table rejected" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x02\x09\x01\x01\x6D\x01\x74\x01\x70\x00\x01" +
+    b"\x04\x04\x01\x70\x00\x01"
+  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e.code(), "LF-E002")
+  assert_eq(e.reason(), "multiple tables")
+}
+
+///|
+test "bulk: two imported memories rejected" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x02\x0F\x02" +
+    b"\x01\x6D\x01\x61\x02\x00\x01" +
+    b"\x01\x6D\x01\x62\x02\x00\x01"
+  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e.code(), "LF-E002")
+  assert_eq(e.reason(), "multi-memory")
+}
+
+///|
+test "bulk: imported plus defined memory rejected" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x02\x08\x01\x01\x6D\x01\x6D\x02\x00\x01" +
+    b"\x05\x03\x01\x00\x01"
+  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e.code(), "LF-E002")
+  assert_eq(e.reason(), "multi-memory")
+}
+
+///|
+test "bulk: one imported table and one imported memory accepted" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x02\x10\x02" +
+    b"\x01\x6D\x01\x61\x01\x70\x00\x01" +
+    b"\x01\x6D\x01\x62\x02\x00\x01"
+  let _ = @wasm.decode_module(src)
+}
+
+///|
+test "control: block without function end rejected at admission" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" + b"\x03\x02\x01\x00" +
+    b"\x0A\x05\x01\x03\x00\x02\x40"
+  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e.code(), "LF-E001")
+  assert_eq(e.reason(), "function body does not end with end")
+  assert_eq(e.offset(), 22)
+}
+
+///|
+test "control: extra end after function end rejected at admission" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" + b"\x03\x02\x01\x00" +
+    b"\x0A\x05\x01\x03\x00\x0B\x0B"
+  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e.code(), "LF-E001")
+  assert_eq(e.reason(), "trailing bytes after function end")
+  assert_eq(e.offset(), 24)
+}
+
+///|
+test "control: else outside if rejected at admission" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" + b"\x03\x02\x01\x00" +
+    b"\x0A\x08\x01\x06\x00\x02\x40\x05\x0B\x0B"
+  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  assert_eq(e.code(), "LF-E001")
+  assert_eq(e.reason(), "else outside if")
+  assert_eq(e.offset(), 25)
+}
+
+///|
+test "control: paired if/else is accepted structurally" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" + b"\x03\x02\x01\x00" +
+    b"\x0A\x08\x01\x06\x00\x04\x40\x05\x0B\x0B"
+  let m = @wasm.decode_module(src)
+  assert_eq(m.codes[0].instrs.length(), 4)
+}
+
+///|
+test "control: branch label index beyond depth rejected at admission" {
+  let prefix = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" + b"\x03\x02\x01\x00"
+  let cases : Array[(Bytes, Int)] = [
+    (prefix + b"\x0A\x09\x01\x07\x00\x02\x40\x0C\x05\x0B\x0B", 25),
+    (prefix + b"\x0A\x0D\x01\x0B\x00\x02\x40\x41\x00\x0E\x01\x05\x05\x0B\x0B", 27),
+    (prefix + b"\x0A\x06\x01\x04\x00\x0C\x05\x0B", 23),
+    (prefix + b"\x0A\x08\x01\x06\x00\x20\x00\xD5\x05\x0B", 25),
+  ]
+  for (src, offset) in cases {
+    let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+    assert_eq(e.code(), "LF-E001")
+    assert_eq(e.reason(), "control label index out of bounds")
+    assert_eq(e.offset(), offset)
+  }
+  let valid = prefix + b"\x0A\x09\x01\x07\x00\x02\x40\x0C\x00\x0B\x0B"
+  let _ = @wasm.decode_module(valid)
 }

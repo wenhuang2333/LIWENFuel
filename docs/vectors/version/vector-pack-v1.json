@@ -1,0 +1,68 @@
+{
+  "schema_version": "version-vector-pack-v1",
+  "vectors": [
+    {
+      "id": "add",
+      "module": "examples/add.wasm",
+      "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+      "bytes": 39,
+      "export": "run",
+      "arguments": [],
+      "fuel": 100
+    },
+    {
+      "id": "fill-n0",
+      "module": "examples/lia/vectors/fill.wasm",
+      "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
+      "bytes": 51,
+      "export": "run",
+      "arguments": ["0"],
+      "fuel": 1000
+    },
+    {
+      "id": "fill-n8",
+      "module": "examples/lia/vectors/fill.wasm",
+      "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
+      "bytes": 51,
+      "export": "run",
+      "arguments": ["8"],
+      "fuel": 1000
+    },
+    {
+      "id": "fill-n9",
+      "module": "examples/lia/vectors/fill.wasm",
+      "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
+      "bytes": 51,
+      "export": "run",
+      "arguments": ["9"],
+      "fuel": 1000
+    },
+    {
+      "id": "fill-n1024",
+      "module": "examples/lia/vectors/fill.wasm",
+      "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
+      "bytes": 51,
+      "export": "run",
+      "arguments": ["1024"],
+      "fuel": 1000
+    },
+    {
+      "id": "loop-budget-20",
+      "module": "examples/lia/vectors/loop.wasm",
+      "sha256": "2e45e8f775cfe3fd8bffb43879f8b61843df68edac8b9e38db191fcf0d448262",
+      "bytes": 41,
+      "export": "run",
+      "arguments": [],
+      "fuel": 20
+    },
+    {
+      "id": "unreachable",
+      "module": "examples/lia/vectors/trap.wasm",
+      "sha256": "3d02ed928cb526a2d05bc5675f29c349a3344be8e59c58d64203e009d0818900",
+      "bytes": 37,
+      "export": "run",
+      "arguments": [],
+      "fuel": 100
+    }
+  ]
+}
