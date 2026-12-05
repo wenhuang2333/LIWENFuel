@@ -558,6 +558,26 @@ else
   echo "   $CORPUS_STATUS"
 fi
 
+# corpus_report.py rewrites docs/evidence/corpus.json with the current
+# environment (including the CLI binary digest and start time). Rebind the
+# checked-in history to that report so the next gate's pre-corpus history
+# check sees a matched pair; the history tool exits 1 when changes exist.
+if [ "$CORPUS_STATUS" = "ok" ]; then
+  python3 script/corpus_history.py \
+    --previous docs/evidence/history/corpus-0.2.0.json \
+    --current docs/evidence/corpus.json \
+    --out docs/evidence/corpus-history.json \
+    > docs/evidence/corpus-history.txt 2>&1 || true
+  if python3 script/corpus_history_test.py \
+       > docs/evidence/corpus_history_test.txt 2>&1; then
+    tail -1 docs/evidence/corpus_history_test.txt
+  else
+    cat docs/evidence/corpus_history_test.txt
+    echo "   FAIL: corpus history refresh contract failed"
+    exit 1
+  fi
+fi
+
 echo "== 7c. atomic write under concurrency =="
 AW_DIR="$PWD/.atomic_probe"
 rm -rf "$AW_DIR"

@@ -391,9 +391,9 @@ def main() -> int:
                  checked["previous"]["sha256"] == digest(PREVIOUS_REPORT))
             case("checked-in history summarizes the expected changes",
                  checked["summary"]["case_count"] == 38
-                 and checked["summary"]["changed"] == 3
+                 and checked["summary"]["changed"] == 4
                  and checked["summary"]["by_category"] == {
-                     "unsupported": 1, "diagnostic-change": 2,
+                     "unsupported": 1, "diagnostic-change": 3,
                  })
             with tempfile.TemporaryDirectory(prefix="liwenfuel-corpus-history-real-") as real_dir:
                 result = run_tool(ROOT, PREVIOUS_REPORT, CURRENT_REPORT, out=str(Path(real_dir) / "history.json"))

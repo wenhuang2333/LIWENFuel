@@ -78,6 +78,8 @@ pub fn gc_type_form_table() -> Array[GcTypeForm]
 
 pub fn hex_of(Int32) -> String
 
+pub fn import_kind_diagnostic(Int32) -> String?
+
 pub fn op_table() -> Array[OpInfo]
 
 pub fn opcode_name(Int32) -> String
