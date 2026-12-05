@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-05 18:28:20
+生成时间：2026-12-05 18:41:00
 
 ## 规则指纹
 
@@ -124,7 +124,7 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 release-assets: ok
 release-assets: wrote 92 file(s) to docs/evidence/release-assets.json
-release-assets: 92 file(s) match sha256; source 9974bce8ddbcaeb2314743c605d362c2f2b8b00c
+release-assets: 92 file(s) match sha256; source 990f59b1d5ef7cc9ef69b397e0fe4a2c5a51545e
 
 ## 外部验证器（P0-4）
 
