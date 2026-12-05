@@ -1,8 +1,8 @@
 {
   "manifest_version": "evidence-v1",
-  "generated_at": "2026-12-05T16:42:36.381435+08:00",
+  "generated_at": "2026-12-05T16:46:51.103252+08:00",
   "source": {
-    "git_sha": "4cfb06e2f18ac082a2ef0190cd9a4ae82c0426a9",
+    "git_sha": "1e2656d22eacd2bcc591dcd771f868b90eefcf80",
     "branch": "closure/gc-long-term-plan",
     "tag": "",
     "dirty": false,
@@ -10,9 +10,9 @@
   },
   "toolchain": {
     "raw": [
-      "moon 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moon",
-      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonc",
-      "moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonrun"
+      "moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon",
+      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/.moon/bin/moonc",
+      "moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moonrun"
     ],
     "moon": "0.1.20261126",
     "moonc": "v1.0.0-rc1+3c0520448",
@@ -189,7 +189,7 @@
         "asset_count": 92,
         "external_asset_count": 90,
         "source": {
-          "git_sha": "4cfb06e2f18ac082a2ef0190cd9a4ae82c0426a9",
+          "git_sha": "1e2656d22eacd2bcc591dcd771f868b90eefcf80",
           "dirty": false
         }
       }
@@ -433,9 +433,9 @@
     },
     {
       "path": "docs/evidence/gc_phase_b_baseline.txt",
-      "bytes": 3486,
-      "sha256": "f8896ab321de1cae8ca4ab1e4437bd5198ec89312b00901ab398e83e7c42763f",
-      "mtime": "2026-12-04T18:44:42.383933+00:00"
+      "bytes": 4379,
+      "sha256": "d00c8d316e4fed42bcd723655c341ac61fe61c170cef4b15a49cd6e73ab7cc96",
+      "mtime": "2026-12-05T08:44:42.663713+00:00"
     },
     {
       "path": "docs/evidence/gc_profile_test.txt",
@@ -614,8 +614,8 @@
     {
       "path": "docs/evidence/release-assets.json",
       "bytes": 19223,
-      "sha256": "416e7131900be4aef414f053c9811e3d33ece11c98437a55014ddeeacfddd055",
-      "mtime": "2026-12-05T08:42:26.443352+00:00"
+      "sha256": "e08ead7b594749892e59db70ec2886a70b07d62aa3e80f15bf30dc7ae2516559",
+      "mtime": "2026-12-05T08:46:50.933902+00:00"
     },
     {
       "path": "docs/evidence/release-assets.txt",
