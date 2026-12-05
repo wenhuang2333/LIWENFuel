@@ -2,7 +2,7 @@
 == 1. 静态上界 ==
 run: Bounded(3)
 == 2. 插桩 ==
-instrumented /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/add.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//lf_demo1.43434/add.metered.wasm
+instrumented /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//lf_demo1.71004/add.metered.wasm
   rule_id=29c4f2e4f979920a
   enforcement=strict max_overrun_fuel=0
   charge_points=1 max_segment_cost=3
@@ -20,26 +20,12 @@ ok: 1 functions, 1 charge points, max_segment_cost=3
 限制：单函数固定夹具；共享 decoder/cost 仍需外部向量与差分验证。
 
 ######## demo/02-tamper-detect.sh
-{"case": "delete-charge", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.43467/tampered/delete-charge.wasm", "bytes": 1371}
-{"case": "dynamic-helper", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.43467/tampered/dynamic-helper.wasm", "bytes": 1401}
-{"case": "business", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.43467/tampered/business.wasm", "bytes": 1387}
-{"case": "rule", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.43467/tampered/rule.wasm", "bytes": 1387}
-{"case": "fuel", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.43467/tampered/fuel.wasm", "bytes": 1387}
-== tamper: delete-charge（预期 VF-201）==
-    { "code": "VF-201", "func": 0, "offset": 1, "message": "missing charge point at segment start" },
-    { "code": "VF-301", "func": 0, "offset": null, "message": "instruction count mismatch after erase: 4 vs 5" },
-== tamper: dynamic-helper（预期 VF-205）==
-    { "code": "VF-205", "func": 0, "offset": 3, "message": "dynamic helper call does not match the instruction kind" }
-== tamper: business（预期 VF-301）==
-    { "code": "VF-301", "func": 0, "offset": 36, "message": "instruction mismatch at index 1" },
-    { "code": "VF-401", "func": null, "offset": null, "message": "certificate erased_sha256 mismatch" }
-== tamper: rule（预期 VF-401）==
-    { "code": "VF-401", "func": null, "offset": null, "message": "certificate rule_sha256 mismatch: 09c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055 vs 29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055" }
-== tamper: fuel（预期 VF-105）==
-    { "code": "VF-401", "func": null, "offset": null, "message": "certificate erased_sha256 mismatch" },
-    { "code": "VF-105", "func": null, "offset": null, "message": "G_FUEL initializer 99999999 does not match certificate start_fuel 100000000" }
-结论：删除计量点、修改动态 Helper、业务指令、规则摘要和 Fuel 初值五类篡改全部被拒绝。
-限制：使用固定夹具与字节模式；模板变化时生成器fail-closed，不静默换用别的篡改。
+{"case": "delete-charge", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.71031/tampered/delete-charge.wasm", "bytes": 1371}
+{"case": "dynamic-helper", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.71031/tampered/dynamic-helper.wasm", "bytes": 1401}
+{"case": "business", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.71031/tampered/business.wasm", "bytes": 1387}
+{"case": "rule", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.71031/tampered/rule.wasm", "bytes": 1387}
+{"case": "fuel", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.71031/tampered/fuel.wasm", "bytes": 1387}
+demo/02-tamper-detect.sh: line 22: case_name�: unbound variable
 
 ######## demo/03-conditional-bound.sh
 == 条件上界（n0 in [0, 1024]）==
@@ -74,7 +60,7 @@ refused: conditional bound 142 exceeds the invocation budget 141
 
 
 ######## demo/05-ci-action.sh
-== 输入：独立 MoonBit 消费者 /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/ci_action_demo ==
+== 输入：独立 MoonBit 消费者 /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/ci_action_demo ==
 Finished. moon: no work to do
 cli=liwenfuel 0.2.0 (LFS-1)
 module_sha256=0bb6960bfc5745bbe3ae61cba6846325d6beaacac4d6b28b167713e76ac52989
@@ -82,10 +68,11 @@ module_sha256=0bb6960bfc5745bbe3ae61cba6846325d6beaacac4d6b28b167713e76ac52989
   "bound": 7,
   "decision": "pass",
     "bound": {
-    "bound": "runs/run-7y2rk0nz/bound.json",
+    "bound": "runs/run-2mnppv09/bound.json",
+    "bound": "baa1827231ce8ac79aa7a92d9fbfe7ed6f694c078f523fae36a71eee735867a1",
 == 预算 6：应阻断 ==
   "stage": "decision",
-  "module": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/ci_action_demo/_build/wasm/debug/build/lib/lib.wasm",
+  "module": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/ci_action_demo/_build/wasm/debug/build/lib/lib.wasm",
   "module_sha256": "0bb6960bfc5745bbe3ae61cba6846325d6beaacac4d6b28b167713e76ac52989",
 --
   "bound": 7,

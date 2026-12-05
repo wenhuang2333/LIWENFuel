@@ -1,0 +1,64 @@
+  ok: identical baselines exit zero
+  ok: identical baselines leave every comparison unchanged
+  ok: identical baselines have no changed modules
+  ok: identical record matches its schema
+  ok: slower stage exits one
+  ok: slower stage is classified by p50
+  ok: slower stage records the ratio
+  ok: slower stage keeps p95 for context
+  ok: slower counts one comparison
+  ok: slower record matches its schema
+  ok: faster stage is classified by p50
+  ok: faster records a negative ratio
+  ok: five percent stays within the default tolerance
+  ok: within-noise does not create a changed module
+  ok: peak RSS growth is memory increase
+  ok: peak RSS delta is recorded
+  ok: memory record matches its schema
+  ok: peak RSS decline is memory decrease
+  ok: missing RSS is unmeasured, not quiet
+  ok: artifact change covers wall clock and memory
+  ok: artifact change counts the affected module once
+  ok: artifact record matches its schema
+  ok: added and removed modules exit one
+  ok: added module is listed once
+  ok: removed module is listed once
+  ok: membership changes are not marked changed
+  ok: membership record matches its schema
+  ok: environment change is incomparable
+  ok: environment difference names the CPU
+  ok: incomparable applies to every comparison
+  ok: environment record matches its schema
+  ok: sampling change is incomparable
+  ok: sampling difference is named
+  ok: build target change is incomparable
+  ok: invalid JSON exits two
+  ok: wrong baseline schema exits two
+  ok: empty modules exit two
+  ok: duplicate ids exit two
+  ok: missing stage exits two
+  ok: zero p50 exits two
+  ok: repeated comparisons are byte-identical
+  ok: inputs stay byte-identical
+  ok: record binds both baseline digests
+  ok: stdout mode prints JSON
+  ok: stdout mode keeps the summary on stderr
+  ok: outside baselines are labelled external
+  ok: producer writes real-a.json
+  ok: producer writes real-b.json
+  ok: produced baseline matches its schema
+  ok: producer binds the executable digest
+  ok: producer records the module digest
+  ok: produced baselines are comparable
+  ok: produced baselines keep six comparisons
+  ok: producer rejects duplicate module ids
+  ok: checked-in previous baseline matches its schema
+  ok: checked-in current baseline matches its schema
+  ok: checked-in perf trend matches its schema
+  ok: checked-in trend matches the current baseline digest
+  ok: checked-in trend matches the previous baseline digest
+  ok: checked-in trend has no membership changes
+  ok: checked-in trend covers every module and stage pair
+  ok: checked-in trend is reproducible
+  ok: rebuilt trend is byte-identical
+perf-trend: 63/63 checks passed

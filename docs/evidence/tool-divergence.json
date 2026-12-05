@@ -1,0 +1,830 @@
+{
+  "schema_version": "tool-divergence-record-v1",
+  "vector_pack": {
+    "path": "docs/vectors/version/vector-pack-v1.json",
+    "sha256": "650d3bf552b1ef37ce9b645466424a2ef45ed9d0632f96577f186e663825ba58"
+  },
+  "environment": {
+    "platform": "darwin",
+    "python": "3.12.6"
+  },
+  "tools": [
+    {
+      "id": "liwenfuel",
+      "kind": "metering",
+      "status": "available",
+      "version": "liwenfuel 0.2.0 (LFS-1)",
+      "sha256": "af9672d8282bebbae9ab89ddf12a580d649b008546bf9a7dc1c7b008523ec4c5",
+      "reason": ""
+    },
+    {
+      "id": "wasm-tools",
+      "kind": "validator",
+      "status": "available",
+      "version": "wasm-tools 1.263.0",
+      "sha256": "74848fd45a5be18118995544470c1de5e7f3b68432cc23c609181f76e03b8ce6",
+      "reason": ""
+    },
+    {
+      "id": "wabt",
+      "kind": "validator",
+      "status": "available",
+      "version": "1.0.42",
+      "sha256": "99a52c782fcd4fbeb285ef9d65353147ac0b98b04dee4574c87c407367b984d7",
+      "reason": ""
+    }
+  ],
+  "rules": [
+    {
+      "tool": "liwenfuel",
+      "status": "observed",
+      "report": {
+        "cost_model": "cost-v1",
+        "rule_id": "29c4f2e4f979920a",
+        "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055"
+      },
+      "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.2.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
+      "stderr": ""
+    }
+  ],
+  "cases": [
+    {
+      "id": "add",
+      "kind": "vector",
+      "module": {
+        "path": "examples/add.wasm",
+        "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+        "bytes": 39
+      },
+      "original": {
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "instrumented <root>/examples/add.wasm -> <work>/add.metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=3\n  input=39B output=1387B\n\n",
+            "stderr": ""
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "accept"
+      },
+      "metered": {
+        "artifact": {
+          "sha256": "b6c1149beea9dca6125dcd5f23f44fe2df6c5f2099670043a3051a866ec2f25b",
+          "bytes": 1387
+        },
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"ok\": true,\n  \"verification_level\": \"original-bound\",\n  \"erased_sha256\": \"0ccb3fd27ff69aba36a140aaec0c8b9fdf1a766e8cecb515eeaa4b36fe8baac0\",\n  \"violations\": [],\n  \"stats\": {\n    \"functions_checked\": 1,\n    \"charge_points\": 1,\n    \"max_segment_cost\": 3\n  }\n}\n\n",
+            "stderr": ""
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "accept"
+      }
+    },
+    {
+      "id": "fill-n0",
+      "kind": "vector",
+      "module": {
+        "path": "examples/lia/vectors/fill.wasm",
+        "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
+        "bytes": 51
+      },
+      "original": {
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "instrumented <root>/examples/lia/vectors/fill.wasm -> <work>/fill-n0.metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=4\n  input=51B output=1401B\n\n",
+            "stderr": ""
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "accept"
+      },
+      "metered": {
+        "artifact": {
+          "sha256": "e5ca173f586557033a0415d5f4e319e338f2b7ff7298079f1eb0a5538b14bf57",
+          "bytes": 1401
+        },
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"ok\": true,\n  \"verification_level\": \"original-bound\",\n  \"erased_sha256\": \"2319cc32bdfaf47cc565f03899bed36ed0dc4a2e62712c214d86363892075a54\",\n  \"violations\": [],\n  \"stats\": {\n    \"functions_checked\": 1,\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4\n  }\n}\n\n",
+            "stderr": ""
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "accept"
+      }
+    },
+    {
+      "id": "fill-n8",
+      "kind": "vector",
+      "module": {
+        "path": "examples/lia/vectors/fill.wasm",
+        "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
+        "bytes": 51
+      },
+      "original": {
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "instrumented <root>/examples/lia/vectors/fill.wasm -> <work>/fill-n8.metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=4\n  input=51B output=1401B\n\n",
+            "stderr": ""
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "accept"
+      },
+      "metered": {
+        "artifact": {
+          "sha256": "e5ca173f586557033a0415d5f4e319e338f2b7ff7298079f1eb0a5538b14bf57",
+          "bytes": 1401
+        },
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"ok\": true,\n  \"verification_level\": \"original-bound\",\n  \"erased_sha256\": \"2319cc32bdfaf47cc565f03899bed36ed0dc4a2e62712c214d86363892075a54\",\n  \"violations\": [],\n  \"stats\": {\n    \"functions_checked\": 1,\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4\n  }\n}\n\n",
+            "stderr": ""
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "accept"
+      }
+    },
+    {
+      "id": "fill-n9",
+      "kind": "vector",
+      "module": {
+        "path": "examples/lia/vectors/fill.wasm",
+        "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
+        "bytes": 51
+      },
+      "original": {
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "instrumented <root>/examples/lia/vectors/fill.wasm -> <work>/fill-n9.metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=4\n  input=51B output=1401B\n\n",
+            "stderr": ""
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "accept"
+      },
+      "metered": {
+        "artifact": {
+          "sha256": "e5ca173f586557033a0415d5f4e319e338f2b7ff7298079f1eb0a5538b14bf57",
+          "bytes": 1401
+        },
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"ok\": true,\n  \"verification_level\": \"original-bound\",\n  \"erased_sha256\": \"2319cc32bdfaf47cc565f03899bed36ed0dc4a2e62712c214d86363892075a54\",\n  \"violations\": [],\n  \"stats\": {\n    \"functions_checked\": 1,\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4\n  }\n}\n\n",
+            "stderr": ""
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "accept"
+      }
+    },
+    {
+      "id": "fill-n1024",
+      "kind": "vector",
+      "module": {
+        "path": "examples/lia/vectors/fill.wasm",
+        "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
+        "bytes": 51
+      },
+      "original": {
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "instrumented <root>/examples/lia/vectors/fill.wasm -> <work>/fill-n1024.metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=4\n  input=51B output=1401B\n\n",
+            "stderr": ""
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "accept"
+      },
+      "metered": {
+        "artifact": {
+          "sha256": "e5ca173f586557033a0415d5f4e319e338f2b7ff7298079f1eb0a5538b14bf57",
+          "bytes": 1401
+        },
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"ok\": true,\n  \"verification_level\": \"original-bound\",\n  \"erased_sha256\": \"2319cc32bdfaf47cc565f03899bed36ed0dc4a2e62712c214d86363892075a54\",\n  \"violations\": [],\n  \"stats\": {\n    \"functions_checked\": 1,\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4\n  }\n}\n\n",
+            "stderr": ""
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "accept"
+      }
+    },
+    {
+      "id": "loop-budget-20",
+      "kind": "vector",
+      "module": {
+        "path": "examples/lia/vectors/loop.wasm",
+        "sha256": "2e45e8f775cfe3fd8bffb43879f8b61843df68edac8b9e38db191fcf0d448262",
+        "bytes": 41
+      },
+      "original": {
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "instrumented <root>/examples/lia/vectors/loop.wasm -> <work>/loop-budget-20.metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=2 max_segment_cost=2\n  input=41B output=1406B\n\n",
+            "stderr": ""
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "accept"
+      },
+      "metered": {
+        "artifact": {
+          "sha256": "bf9d5753fb7c2824d336c31e873e2764c1bbb2aa0a3136f82d9c6dfa482e82a3",
+          "bytes": 1406
+        },
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"ok\": true,\n  \"verification_level\": \"original-bound\",\n  \"erased_sha256\": \"1a5ad5833cc77625ec6630ceff2ca530aff83593bbf70a6f4855add51b3a5106\",\n  \"violations\": [],\n  \"stats\": {\n    \"functions_checked\": 1,\n    \"charge_points\": 2,\n    \"max_segment_cost\": 2\n  }\n}\n\n",
+            "stderr": ""
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "accept"
+      }
+    },
+    {
+      "id": "unreachable",
+      "kind": "vector",
+      "module": {
+        "path": "examples/lia/vectors/trap.wasm",
+        "sha256": "3d02ed928cb526a2d05bc5675f29c349a3344be8e59c58d64203e009d0818900",
+        "bytes": 37
+      },
+      "original": {
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "instrumented <root>/examples/lia/vectors/trap.wasm -> <work>/unreachable.metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=1\n  input=37B output=1385B\n\n",
+            "stderr": ""
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "accept"
+      },
+      "metered": {
+        "artifact": {
+          "sha256": "29da5b61aa5634659ca82db73b052cc4abf160aa7735aee4b1883dd64ab61b5d",
+          "bytes": 1385
+        },
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"ok\": true,\n  \"verification_level\": \"original-bound\",\n  \"erased_sha256\": \"2627990138bf46d0f3e82e521f93a2e0ab7744e5d44ab4386c9709abe42fce18\",\n  \"violations\": [],\n  \"stats\": {\n    \"functions_checked\": 1,\n    \"charge_points\": 1,\n    \"max_segment_cost\": 1\n  }\n}\n\n",
+            "stderr": ""
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "accept"
+      }
+    },
+    {
+      "id": "wasm5-import-export",
+      "kind": "control",
+      "module": {
+        "path": ".mooncakes/moonbitlang/wasm5/smith/coverage_import_export.wasm",
+        "sha256": "1865a10e611422b6b4fc7643ac003473ffb9381f8589a2df90eec69d09cb2cde",
+        "bytes": 107
+      },
+      "original": {
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 2,
+            "admission": "reject",
+            "stdout": "",
+            "stderr": "LF-E002 exception handling (tag import) (at byte 0x24)\n"
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          }
+        ],
+        "agreement": "mixed"
+      },
+      "metered": {
+        "artifact": null,
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "not_applicable",
+            "exit": null,
+            "admission": null,
+            "stdout": "",
+            "stderr": "original module was rejected"
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "not_applicable",
+            "exit": null,
+            "admission": null,
+            "stdout": "",
+            "stderr": "original module was rejected"
+          },
+          {
+            "tool": "wabt",
+            "status": "not_applicable",
+            "exit": null,
+            "admission": null,
+            "stdout": "",
+            "stderr": "original module was rejected"
+          }
+        ],
+        "agreement": "not_observed"
+      }
+    },
+    {
+      "id": "wasm5-valtypes",
+      "kind": "control",
+      "module": {
+        "path": ".mooncakes/moonbitlang/wasm5/smith/coverage_valtypes.wasm",
+        "sha256": "b34d8e6fcde110d801c966e97cb5505d22d61f0c0a1145300ba39dcfe555efd5",
+        "bytes": 92
+      },
+      "original": {
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 2,
+            "admission": "reject",
+            "stdout": "",
+            "stderr": "LF-E002 GC (rec group) (at byte 0xb)\n"
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 1,
+            "admission": "reject",
+            "stdout": "",
+            "stderr": "000000c: error: unexpected type form (got 0x4e)\n"
+          }
+        ],
+        "agreement": "mixed"
+      },
+      "metered": {
+        "artifact": null,
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "not_applicable",
+            "exit": null,
+            "admission": null,
+            "stdout": "",
+            "stderr": "original module was rejected"
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "not_applicable",
+            "exit": null,
+            "admission": null,
+            "stdout": "",
+            "stderr": "original module was rejected"
+          },
+          {
+            "tool": "wabt",
+            "status": "not_applicable",
+            "exit": null,
+            "admission": null,
+            "stdout": "",
+            "stderr": "original module was rejected"
+          }
+        ],
+        "agreement": "not_observed"
+      }
+    },
+    {
+      "id": "moonbit-gc-probe",
+      "kind": "control",
+      "module": {
+        "path": "examples/moonbit_gc/probe.wasm",
+        "sha256": "04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493",
+        "bytes": 4053
+      },
+      "original": {
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "observed",
+            "exit": 2,
+            "admission": "reject",
+            "stdout": "",
+            "stderr": "LF-E002 GC (array type) (at byte 0xb)\n"
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "observed",
+            "exit": 0,
+            "admission": "accept",
+            "stdout": "",
+            "stderr": ""
+          },
+          {
+            "tool": "wabt",
+            "status": "observed",
+            "exit": 1,
+            "admission": "reject",
+            "stdout": "",
+            "stderr": "000000c: error: unexpected type form (got 0x5e)\n"
+          }
+        ],
+        "agreement": "mixed"
+      },
+      "metered": {
+        "artifact": null,
+        "observations": [
+          {
+            "tool": "liwenfuel",
+            "status": "not_applicable",
+            "exit": null,
+            "admission": null,
+            "stdout": "",
+            "stderr": "original module was rejected"
+          },
+          {
+            "tool": "wasm-tools",
+            "status": "not_applicable",
+            "exit": null,
+            "admission": null,
+            "stdout": "",
+            "stderr": "original module was rejected"
+          },
+          {
+            "tool": "wabt",
+            "status": "not_applicable",
+            "exit": null,
+            "admission": null,
+            "stdout": "",
+            "stderr": "original module was rejected"
+          }
+        ],
+        "agreement": "not_observed"
+      }
+    }
+  ],
+  "divergences": [
+    {
+      "case": "wasm5-import-export",
+      "stage": "original",
+      "category": "input-domain",
+      "tools": [
+        "liwenfuel",
+        "wabt",
+        "wasm-tools"
+      ],
+      "accepting": [
+        "wabt",
+        "wasm-tools"
+      ],
+      "rejecting": [
+        "liwenfuel"
+      ],
+      "unobserved": [],
+      "detail": "rejection output matches 'lf-e'"
+    },
+    {
+      "case": "wasm5-valtypes",
+      "stage": "original",
+      "category": "input-domain",
+      "tools": [
+        "liwenfuel",
+        "wabt",
+        "wasm-tools"
+      ],
+      "accepting": [
+        "wasm-tools"
+      ],
+      "rejecting": [
+        "liwenfuel",
+        "wabt"
+      ],
+      "unobserved": [],
+      "detail": "rejection output matches 'lf-e'"
+    },
+    {
+      "case": "moonbit-gc-probe",
+      "stage": "original",
+      "category": "input-domain",
+      "tools": [
+        "liwenfuel",
+        "wabt",
+        "wasm-tools"
+      ],
+      "accepting": [
+        "wasm-tools"
+      ],
+      "rejecting": [
+        "liwenfuel",
+        "wabt"
+      ],
+      "unobserved": [],
+      "detail": "rejection output matches 'lf-e'"
+    }
+  ],
+  "summary": {
+    "cases": 10,
+    "stages": 20,
+    "tools": 3,
+    "case_tools": 3,
+    "observations": 60,
+    "observed": 51,
+    "not_executed": 0,
+    "not_applicable": 9,
+    "divergences": 3,
+    "cases_with_divergence": 3,
+    "by_category": {
+      "input-domain": 3,
+      "rule": 0,
+      "observation-capability": 0,
+      "specification-ambiguity": 0
+    }
+  }
+}

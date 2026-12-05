@@ -1,27 +1,30 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-11-29T07:50:05.853283+00:00",
+  "generated_at": "2026-12-05T08:42:36.563170+00:00",
   "release": {
-    "status": "released",
-    "blockers": [],
+    "status": "candidate",
+    "blockers": [
+      "release tag not provided",
+      "evidence commit not provided"
+    ],
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
-    "tested_commit": "4fbac893ffbe9de9ff70efe7510dbf7877c630db",
-    "current_commit": "a6497916ae3dd93d5e4c633471f8b29f1b8ee99d",
+    "tested_commit": "4cfb06e2f18ac082a2ef0190cd9a4ae82c0426a9",
+    "current_commit": "4cfb06e2f18ac082a2ef0190cd9a4ae82c0426a9",
     "dirty": false
   },
   "evidence": {
-    "commit": "a6497916ae3dd93d5e4c633471f8b29f1b8ee99d",
-    "status": "verified",
+    "commit": null,
+    "status": "not provided",
     "manifest": "docs/evidence/evidence-manifest.json",
-    "manifest_sha256": "e944008842c59e2b36db162e9163b1dc6f46ad8288536f1bd8da9fd37bee9c23",
+    "manifest_sha256": "05444a57252afd3c650767a214fbd1cff3fb25f888fddb77dad369a72d1fbb4e",
     "asset_inventory": "docs/evidence/release-assets.json",
-    "asset_inventory_sha256": "b7b3208849d6d214cca2b432f9b728275c61d63f0703bf712212d92e6ce0c867"
+    "asset_inventory_sha256": "416e7131900be4aef414f053c9811e3d33ece11c98437a55014ddeeacfddd055"
   },
   "tag": {
-    "name": "v0.2.0",
-    "commit": "4fbac893ffbe9de9ff70efe7510dbf7877c630db"
+    "name": null,
+    "commit": null
   },
   "package": {
     "name": "zhanshishan/liwenfuel/cmd/liwenfuel",
@@ -30,7 +33,7 @@
   "cli": {
     "evidence": "docs/evidence/cli-identity.txt",
     "version": "liwenfuel 0.2.0 (LFS-1)",
-    "sha256": "eef52081a5bc53b13a3339cc729794fd17cc017aa6d637e5e30f4932e4e8c688",
+    "sha256": "fbaef960186d1fa6ee9f6b97097bb3bc3bd96288c1af1f3b858da885074a99a0",
     "binary_matches_evidence": true,
     "self_identity_sha256": "6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9"
   },
@@ -48,15 +51,15 @@
       "executed_at": "2026-11-29T07:42:08Z",
       "source": "public-registry",
       "evidence": "docs/evidence/consumer-install.json",
-      "evidence_sha256": "e3971b5f552d38214c6206e365d46e85ca69640811894ca17266edb8e829fad8"
+      "evidence_sha256": "4cb0eca506e22b8ad51c284de73822e56e1465b60b0cf29f6d597a26179a358c"
     },
     "evidence": "docs/evidence/consumer-install.json"
   },
   "toolchain": {
     "raw": [
-      "moon 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/moonbit/bin/moon",
-      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/moonbit/bin/moonc",
-      "moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/moonbit/bin/moonrun"
+      "moon 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moon",
+      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonc",
+      "moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonrun"
     ],
     "moon": "0.1.20261126",
     "moonc": "v1.0.0-rc1+3c0520448",
@@ -71,15 +74,13 @@
       "moonbitlang/x@0.5.6"
     ],
     "resolved": [
-      "moonbitlang/async@0.20.2",
       "moonbitlang/async@0.22.10",
       "moonbitlang/async_examples@0.3.0",
-      "moonbitlang/async_test_programs@0.0.1",
       "moonbitlang/wasm5@0.1.1",
       "moonbitlang/x@0.5.6"
     ],
     "moon_mod_sha256": "50e72816061f58ae7bca735f90ac55b47d0c51165e82f2dfa435514b4046281c",
-    "lock_digest_sha256": "2c594d83e26799f955ed5a3a4b5b5c509459a55ab24554a1c134e8d1eac2b8bb",
+    "lock_digest_sha256": "52aa070d98168915a73d513132c3317f2a1e6cf23322a73c4d55ceea9798a0d5",
     "lock_digest_basis": "sorted resolved moon.mod name@version lines"
   },
   "commands": {
@@ -87,9 +88,9 @@
     "statuses": {
       "gate": "ok",
       "integration": {
-        "total": 151,
+        "total": 154,
         "not_executed": 0,
-        "executed_passed": 151
+        "executed_passed": 154
       },
       "spec_suite": "ok",
       "schema_contract": "ok",

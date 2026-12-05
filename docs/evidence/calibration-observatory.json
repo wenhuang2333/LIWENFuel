@@ -1,0 +1,592 @@
+{
+  "schema_version": "calibration-observatory-v1",
+  "spec": "LFS-1",
+  "generated_at": "2026-12-03T09:30:06Z",
+  "environment": {
+    "os": "Darwin 25.5.0",
+    "arch": "arm64",
+    "cpu": "Apple M5",
+    "node": "v24.15.0",
+    "python": "3.12.6"
+  },
+  "tool": {
+    "version": "liwenfuel 0.2.0 (LFS-1)",
+    "sha256": "efde4fd6b4fc7c339ec6679a6e2e2c94ae31751c2cf6b0d31d863cd023f0fd8c",
+    "build_target": "debug"
+  },
+  "settings": {
+    "samples": 9,
+    "runtime": "node-v8",
+    "observation": "same-instance",
+    "invoke": "run",
+    "warmup": 0
+  },
+  "rule": {
+    "cost_model": "cost-v1",
+    "rule_id": "29c4f2e4f979920a",
+    "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055"
+  },
+  "workloads": [
+    {
+      "id": "arith_loop_1000",
+      "category": "arithmetic",
+      "bytes": {
+        "original": 57,
+        "instrumented": 382
+      },
+      "fuel": 7003,
+      "original_ns": {
+        "count": 9,
+        "samples_ns": [
+          1667,
+          1708,
+          1709,
+          1709,
+          1875,
+          1917,
+          2375,
+          3667,
+          33042
+        ],
+        "min": 1667,
+        "p50": 1875,
+        "p95": 33042,
+        "p99": 33042,
+        "max": 33042
+      },
+      "instrumented_ns": {
+        "count": 9,
+        "samples_ns": [
+          1833,
+          1834,
+          1834,
+          1917,
+          2000,
+          2042,
+          2625,
+          3084,
+          13125
+        ],
+        "min": 1833,
+        "p50": 2000,
+        "p95": 13125,
+        "p99": 13125,
+        "max": 13125
+      },
+      "ratios": {
+        "overhead_p50": 1.0667,
+        "fuel_per_ms": 3501500.0
+      }
+    },
+    {
+      "id": "mem_store_512",
+      "category": "memory",
+      "bytes": {
+        "original": 69,
+        "instrumented": 394
+      },
+      "fuel": 6147,
+      "original_ns": {
+        "count": 9,
+        "samples_ns": [
+          3333,
+          3334,
+          3375,
+          3416,
+          3542,
+          3792,
+          4917,
+          6416,
+          33042
+        ],
+        "min": 3333,
+        "p50": 3542,
+        "p95": 33042,
+        "p99": 33042,
+        "max": 33042
+      },
+      "instrumented_ns": {
+        "count": 9,
+        "samples_ns": [
+          2959,
+          3167,
+          3542,
+          3625,
+          3625,
+          4125,
+          4208,
+          6709,
+          14917
+        ],
+        "min": 2959,
+        "p50": 3625,
+        "p95": 14917,
+        "p99": 14917,
+        "max": 14917
+      },
+      "ratios": {
+        "overhead_p50": 1.0234,
+        "fuel_per_ms": 1695724.138
+      }
+    },
+    {
+      "id": "bulk_fill_1024",
+      "category": "bulk-memory",
+      "bytes": {
+        "original": 51,
+        "instrumented": 344
+      },
+      "fuel": 142,
+      "original_ns": {
+        "count": 9,
+        "samples_ns": [
+          2667,
+          2750,
+          2791,
+          2958,
+          3333,
+          3625,
+          4166,
+          5042,
+          32459
+        ],
+        "min": 2667,
+        "p50": 3333,
+        "p95": 32459,
+        "p99": 32459,
+        "max": 32459
+      },
+      "instrumented_ns": {
+        "count": 9,
+        "samples_ns": [
+          2667,
+          2750,
+          2792,
+          2917,
+          2958,
+          3292,
+          4750,
+          6083,
+          22333
+        ],
+        "min": 2667,
+        "p50": 2958,
+        "p95": 22333,
+        "p99": 22333,
+        "max": 22333
+      },
+      "ratios": {
+        "overhead_p50": 0.8875,
+        "fuel_per_ms": 48005.409
+      }
+    },
+    {
+      "id": "control_branch_1000",
+      "category": "control-flow",
+      "bytes": {
+        "original": 57,
+        "instrumented": 382
+      },
+      "fuel": 7003,
+      "original_ns": {
+        "count": 9,
+        "samples_ns": [
+          1708,
+          1708,
+          1750,
+          1791,
+          1875,
+          1916,
+          2375,
+          3250,
+          29875
+        ],
+        "min": 1708,
+        "p50": 1875,
+        "p95": 29875,
+        "p99": 29875,
+        "max": 29875
+      },
+      "instrumented_ns": {
+        "count": 9,
+        "samples_ns": [
+          1875,
+          1875,
+          1875,
+          1916,
+          2042,
+          2042,
+          2500,
+          2875,
+          13541
+        ],
+        "min": 1875,
+        "p50": 2042,
+        "p95": 13541,
+        "p99": 13541,
+        "max": 13541
+      },
+      "ratios": {
+        "overhead_p50": 1.0891,
+        "fuel_per_ms": 3429480.901
+      }
+    },
+    {
+      "id": "call_loop_100",
+      "category": "function",
+      "bytes": {
+        "original": 57,
+        "instrumented": 382
+      },
+      "fuel": 703,
+      "original_ns": {
+        "count": 9,
+        "samples_ns": [
+          333,
+          333,
+          334,
+          334,
+          500,
+          584,
+          1000,
+          2583,
+          29208
+        ],
+        "min": 333,
+        "p50": 500,
+        "p95": 29208,
+        "p99": 29208,
+        "max": 29208
+      },
+      "instrumented_ns": {
+        "count": 9,
+        "samples_ns": [
+          291,
+          333,
+          334,
+          375,
+          541,
+          625,
+          1041,
+          1292,
+          11750
+        ],
+        "min": 291,
+        "p50": 541,
+        "p95": 11750,
+        "p99": 11750,
+        "max": 11750
+      },
+      "ratios": {
+        "overhead_p50": 1.082,
+        "fuel_per_ms": 1299445.471
+      }
+    },
+    {
+      "id": "bulk_copy_512",
+      "category": "bulk-memory",
+      "bytes": {
+        "original": 52,
+        "instrumented": 345
+      },
+      "fuel": 78,
+      "original_ns": {
+        "count": 9,
+        "samples_ns": [
+          208,
+          208,
+          209,
+          250,
+          417,
+          417,
+          875,
+          1333,
+          30625
+        ],
+        "min": 208,
+        "p50": 417,
+        "p95": 30625,
+        "p99": 30625,
+        "max": 30625
+      },
+      "instrumented_ns": {
+        "count": 9,
+        "samples_ns": [
+          208,
+          209,
+          250,
+          250,
+          416,
+          417,
+          541,
+          834,
+          19042
+        ],
+        "min": 208,
+        "p50": 416,
+        "p95": 19042,
+        "p99": 19042,
+        "max": 19042
+      },
+      "ratios": {
+        "overhead_p50": 0.9976,
+        "fuel_per_ms": 187500.0
+      }
+    },
+    {
+      "id": "mixed_256",
+      "category": "mixed",
+      "bytes": {
+        "original": 69,
+        "instrumented": 394
+      },
+      "fuel": 3075,
+      "original_ns": {
+        "count": 9,
+        "samples_ns": [
+          2583,
+          2834,
+          2875,
+          2917,
+          3083,
+          3292,
+          4708,
+          4875,
+          33875
+        ],
+        "min": 2583,
+        "p50": 3083,
+        "p95": 33875,
+        "p99": 33875,
+        "max": 33875
+      },
+      "instrumented_ns": {
+        "count": 9,
+        "samples_ns": [
+          2417,
+          2833,
+          2917,
+          2958,
+          3125,
+          4666,
+          5250,
+          6333,
+          14792
+        ],
+        "min": 2417,
+        "p50": 3125,
+        "p95": 14792,
+        "p99": 14792,
+        "max": 14792
+      },
+      "ratios": {
+        "overhead_p50": 1.0136,
+        "fuel_per_ms": 984000.0
+      }
+    },
+    {
+      "id": "table_fill_1024",
+      "category": "table",
+      "bytes": {
+        "original": 53,
+        "instrumented": 345
+      },
+      "fuel": 104,
+      "original_ns": {
+        "count": 9,
+        "samples_ns": [
+          3417,
+          3458,
+          3459,
+          3500,
+          3625,
+          3750,
+          4167,
+          6167,
+          32416
+        ],
+        "min": 3417,
+        "p50": 3625,
+        "p95": 32416,
+        "p99": 32416,
+        "max": 32416
+      },
+      "instrumented_ns": {
+        "count": 9,
+        "samples_ns": [
+          3250,
+          3375,
+          3375,
+          3375,
+          3583,
+          3666,
+          4167,
+          4583,
+          15208
+        ],
+        "min": 3250,
+        "p50": 3583,
+        "p95": 15208,
+        "p99": 15208,
+        "max": 15208
+      },
+      "ratios": {
+        "overhead_p50": 0.9884,
+        "fuel_per_ms": 29025.956
+      }
+    },
+    {
+      "id": "table_copy_512",
+      "category": "table",
+      "bytes": {
+        "original": 54,
+        "instrumented": 347
+      },
+      "fuel": 526,
+      "original_ns": {
+        "count": 9,
+        "samples_ns": [
+          167,
+          208,
+          250,
+          416,
+          459,
+          875,
+          1250,
+          2125,
+          29167
+        ],
+        "min": 167,
+        "p50": 459,
+        "p95": 29167,
+        "p99": 29167,
+        "max": 29167
+      },
+      "instrumented_ns": {
+        "count": 9,
+        "samples_ns": [
+          209,
+          250,
+          250,
+          250,
+          417,
+          500,
+          917,
+          2000,
+          18834
+        ],
+        "min": 209,
+        "p50": 417,
+        "p95": 18834,
+        "p99": 18834,
+        "max": 18834
+      },
+      "ratios": {
+        "overhead_p50": 0.9085,
+        "fuel_per_ms": 1261390.887
+      }
+    },
+    {
+      "id": "table_grow_8",
+      "category": "table",
+      "bytes": {
+        "original": 50,
+        "instrumented": 342
+      },
+      "fuel": 104,
+      "original_ns": {
+        "count": 9,
+        "samples_ns": [
+          292,
+          333,
+          333,
+          375,
+          625,
+          709,
+          1167,
+          3125,
+          29542
+        ],
+        "min": 292,
+        "p50": 625,
+        "p95": 29542,
+        "p99": 29542,
+        "max": 29542
+      },
+      "instrumented_ns": {
+        "count": 9,
+        "samples_ns": [
+          292,
+          333,
+          334,
+          375,
+          583,
+          584,
+          1042,
+          1417,
+          12833
+        ],
+        "min": 292,
+        "p50": 583,
+        "p95": 12833,
+        "p99": 12833,
+        "max": 12833
+      },
+      "ratios": {
+        "overhead_p50": 0.9328,
+        "fuel_per_ms": 178387.65
+      }
+    },
+    {
+      "id": "small_const",
+      "category": "small",
+      "bytes": {
+        "original": 36,
+        "instrumented": 327
+      },
+      "fuel": 1,
+      "original_ns": {
+        "count": 9,
+        "samples_ns": [
+          125,
+          166,
+          167,
+          208,
+          375,
+          375,
+          875,
+          2416,
+          23459
+        ],
+        "min": 125,
+        "p50": 375,
+        "p95": 23459,
+        "p99": 23459,
+        "max": 23459
+      },
+      "instrumented_ns": {
+        "count": 9,
+        "samples_ns": [
+          166,
+          208,
+          209,
+          209,
+          333,
+          375,
+          500,
+          1750,
+          7959
+        ],
+        "min": 166,
+        "p50": 333,
+        "p95": 7959,
+        "p99": 7959,
+        "max": 7959
+      },
+      "ratios": {
+        "overhead_p50": 0.888,
+        "fuel_per_ms": 3003.003
+      }
+    }
+  ]
+}

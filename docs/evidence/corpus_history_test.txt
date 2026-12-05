@@ -1,0 +1,55 @@
+  ok: identical reports exit zero
+  ok: identical reports keep every case unchanged
+  ok: identical reports have no changed cases
+  ok: identical record matches its schema
+  ok: disposition changes exit one
+  ok: ok to declared is unsupported
+  ok: ok to regression is a verification regression
+  ok: declared to ok is an unsupported boundary change
+  ok: disposition changes carry the failing diagnostic
+  ok: summary counts categories per case
+  ok: disposition record matches its schema
+  ok: artifact changes are upstream evolution
+  ok: artifact changes name every field
+  ok: upstream record matches its schema
+  ok: same disposition and code is a diagnostic change
+  ok: diagnostic change records text only
+  ok: diagnostic record matches its schema
+  ok: runtime changes are runtime differences
+  ok: runtime projection ignores engine versions and records fuel/result
+  ok: runtime record matches its schema
+  ok: source path changes are case identity changes
+  ok: identity record matches its schema
+  ok: added and removed cases exit one
+  ok: added case is listed once
+  ok: removed case is listed once
+  ok: added and removed cases are not marked changed
+  ok: membership record matches its schema
+  ok: multiple categories stay sorted
+  ok: category counts count cases, not fields
+  ok: multi-category record matches its schema
+  ok: invalid JSON exits two
+  ok: wrong report schema exits two
+  ok: empty case list exits two
+  ok: duplicate ids exit two
+  ok: unknown disposition exits two
+  ok: repeated comparisons are byte-identical
+  ok: inputs stay byte-identical
+  ok: record binds both report digests
+  ok: stdout mode prints JSON
+  ok: stdout mode keeps the summary on stderr
+  ok: outside reports are labelled external
+  ok: environment-only changes exit one
+  ok: environment changes do not mark cases changed
+  ok: environment changes name the toolchain and CLI fields
+  ok: environment change summary is printed
+  ok: environment record matches its schema
+  ok: a report without environment is still comparable by case
+  ok: absent environment values are recorded as null
+  ok: checked-in corpus history matches its schema
+  ok: checked-in history matches the current report digest
+  ok: checked-in history matches the previous report digest
+  ok: checked-in history summarizes the expected changes
+  ok: checked-in history is reproducible
+  ok: rebuilt history is byte-identical
+corpus-history: 54/54 checks passed

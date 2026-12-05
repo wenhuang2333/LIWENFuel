@@ -1,0 +1,493 @@
+{
+  "schema_version": "perf-baseline-v1",
+  "generated_at": "2026-12-03T08:39:34Z",
+  "environment": {
+    "os": "Darwin 25.5.0",
+    "arch": "arm64",
+    "cpu": "Apple M5",
+    "moon": "moon 0.1.20261126 (ccd306a 2026-11-26)",
+    "python": "3.12.6"
+  },
+  "tool": {
+    "version": "liwenfuel 0.2.0 (LFS-1)",
+    "sha256": "efde4fd6b4fc7c339ec6679a6e2e2c94ae31751c2cf6b0d31d863cd023f0fd8c",
+    "build_target": "debug"
+  },
+  "settings": {
+    "samples": 9,
+    "warmup": 1,
+    "stages": [
+      "instrument",
+      "verify",
+      "bound"
+    ],
+    "long_run": 40
+  },
+  "modules": [
+    {
+      "id": "vector:add",
+      "path": "examples/add.wasm",
+      "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+      "bytes": 39,
+      "bucket": "small",
+      "generation": null,
+      "stages": {
+        "instrument": {
+          "samples_ms": [
+            3.312,
+            3.364,
+            3.448,
+            3.319,
+            3.449,
+            3.477,
+            3.256,
+            3.328,
+            3.326
+          ],
+          "p50_ms": 3.328,
+          "p95_ms": 3.477,
+          "output_bytes": 330
+        },
+        "verify": {
+          "samples_ms": [
+            2.342,
+            2.257,
+            2.19,
+            2.28,
+            2.24,
+            2.214,
+            2.286,
+            2.255,
+            2.26
+          ],
+          "p50_ms": 2.257,
+          "p95_ms": 2.342
+        },
+        "bound": {
+          "samples_ms": [
+            2.03,
+            2.126,
+            2.063,
+            2.098,
+            2.144,
+            1.994,
+            2.039,
+            1.997,
+            2.005
+          ],
+          "p50_ms": 2.039,
+          "p95_ms": 2.144
+        }
+      },
+      "peak_rss": {
+        "method": "time-l-bytes",
+        "instrument": 4882432,
+        "verify": 4734976,
+        "bound": 3997696
+      }
+    },
+    {
+      "id": "vector:fill",
+      "path": "examples/lia/vectors/fill.wasm",
+      "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
+      "bytes": 51,
+      "bucket": "small",
+      "generation": null,
+      "stages": {
+        "instrument": {
+          "samples_ms": [
+            3.445,
+            3.379,
+            3.27,
+            3.284,
+            3.352,
+            3.261,
+            3.337,
+            3.489,
+            3.965
+          ],
+          "p50_ms": 3.352,
+          "p95_ms": 3.965,
+          "output_bytes": 344
+        },
+        "verify": {
+          "samples_ms": [
+            2.271,
+            2.211,
+            2.239,
+            2.23,
+            2.206,
+            2.193,
+            2.277,
+            2.183,
+            2.165
+          ],
+          "p50_ms": 2.211,
+          "p95_ms": 2.277
+        },
+        "bound": {
+          "samples_ms": [
+            2.046,
+            2.215,
+            1.985,
+            1.978,
+            1.979,
+            1.977,
+            2.074,
+            2.149,
+            2.221
+          ],
+          "p50_ms": 2.046,
+          "p95_ms": 2.221
+        }
+      },
+      "peak_rss": {
+        "method": "time-l-bytes",
+        "instrument": 4898816,
+        "verify": 4702208,
+        "bound": 4030464
+      }
+    },
+    {
+      "id": "vector:loop",
+      "path": "examples/lia/vectors/loop.wasm",
+      "sha256": "2e45e8f775cfe3fd8bffb43879f8b61843df68edac8b9e38db191fcf0d448262",
+      "bytes": 41,
+      "bucket": "small",
+      "generation": null,
+      "stages": {
+        "instrument": {
+          "samples_ms": [
+            3.996,
+            3.663,
+            3.599,
+            3.795,
+            3.862,
+            3.778,
+            3.898,
+            3.863,
+            4.272
+          ],
+          "p50_ms": 3.862,
+          "p95_ms": 4.272,
+          "output_bytes": 349
+        },
+        "verify": {
+          "samples_ms": [
+            2.581,
+            2.525,
+            2.574,
+            2.732,
+            2.661,
+            2.564,
+            2.545,
+            2.516,
+            2.454
+          ],
+          "p50_ms": 2.564,
+          "p95_ms": 2.732
+        },
+        "bound": {
+          "samples_ms": [
+            2.359,
+            2.301,
+            2.418,
+            2.327,
+            2.318,
+            2.206,
+            2.381,
+            2.278,
+            2.258
+          ],
+          "p50_ms": 2.318,
+          "p95_ms": 2.418
+        }
+      },
+      "peak_rss": {
+        "method": "time-l-bytes",
+        "instrument": 4898816,
+        "verify": 4702208,
+        "bound": 4030464
+      }
+    },
+    {
+      "id": "vector:trap",
+      "path": "examples/lia/vectors/trap.wasm",
+      "sha256": "3d02ed928cb526a2d05bc5675f29c349a3344be8e59c58d64203e009d0818900",
+      "bytes": 37,
+      "bucket": "small",
+      "generation": null,
+      "stages": {
+        "instrument": {
+          "samples_ms": [
+            3.586,
+            3.572,
+            3.708,
+            3.92,
+            3.755,
+            3.612,
+            3.669,
+            3.733,
+            3.831
+          ],
+          "p50_ms": 3.708,
+          "p95_ms": 3.92,
+          "output_bytes": 328
+        },
+        "verify": {
+          "samples_ms": [
+            2.516,
+            2.446,
+            2.539,
+            2.52,
+            2.657,
+            2.525,
+            2.443,
+            2.408,
+            2.498
+          ],
+          "p50_ms": 2.516,
+          "p95_ms": 2.657
+        },
+        "bound": {
+          "samples_ms": [
+            2.31,
+            2.32,
+            2.269,
+            2.259,
+            2.255,
+            2.35,
+            2.284,
+            2.442,
+            2.182
+          ],
+          "p50_ms": 2.284,
+          "p95_ms": 2.442
+        }
+      },
+      "peak_rss": {
+        "method": "time-l-bytes",
+        "instrument": 4898816,
+        "verify": 4685824,
+        "bound": 4030464
+      }
+    },
+    {
+      "id": "scale:small",
+      "path": "<generated>/scale-small.wasm",
+      "sha256": "987a36540ba5e1e184e246a56e55f5bdf6885d333d7c61359b4aba14508c6b31",
+      "bytes": 524,
+      "bucket": "small",
+      "generation": {
+        "generator": "tests/large/gen_large.py",
+        "arguments": [
+          "--functions",
+          "2",
+          "--ops",
+          "160"
+        ]
+      },
+      "stages": {
+        "instrument": {
+          "samples_ms": [
+            3.885,
+            3.849,
+            3.894,
+            3.922,
+            3.802,
+            3.805,
+            4.034,
+            3.82,
+            3.701
+          ],
+          "p50_ms": 3.849,
+          "p95_ms": 4.034,
+          "output_bytes": 832
+        },
+        "verify": {
+          "samples_ms": [
+            2.634,
+            2.56,
+            2.824,
+            2.655,
+            2.471,
+            2.464,
+            2.446,
+            2.64,
+            2.642
+          ],
+          "p50_ms": 2.634,
+          "p95_ms": 2.824
+        },
+        "bound": {
+          "samples_ms": [
+            2.269,
+            2.322,
+            2.251,
+            2.273,
+            2.255,
+            2.378,
+            2.561,
+            2.38,
+            2.272
+          ],
+          "p50_ms": 2.273,
+          "p95_ms": 2.561
+        }
+      },
+      "peak_rss": {
+        "method": "time-l-bytes",
+        "instrument": 4947968,
+        "verify": 5275648,
+        "bound": 4014080
+      }
+    },
+    {
+      "id": "scale:medium",
+      "path": "<generated>/scale-medium.wasm",
+      "sha256": "ad5a57adfad238f4ed275e2f3af49d4c1bbd8cb19848cf2b9aac384df0320def",
+      "bytes": 3446,
+      "bucket": "medium",
+      "generation": {
+        "generator": "tests/large/gen_large.py",
+        "arguments": [
+          "--functions",
+          "8",
+          "--ops",
+          "160"
+        ]
+      },
+      "stages": {
+        "instrument": {
+          "samples_ms": [
+            4.765,
+            4.568,
+            4.654,
+            4.827,
+            4.653,
+            4.715,
+            4.659,
+            4.79,
+            4.702
+          ],
+          "p50_ms": 4.702,
+          "p95_ms": 4.827,
+          "output_bytes": 3862
+        },
+        "verify": {
+          "samples_ms": [
+            2.99,
+            3.152,
+            3.113,
+            3.146,
+            3.053,
+            3.054,
+            3.06,
+            2.947,
+            3.014
+          ],
+          "p50_ms": 3.054,
+          "p95_ms": 3.152
+        },
+        "bound": {
+          "samples_ms": [
+            2.246,
+            2.228,
+            2.187,
+            2.204,
+            2.266,
+            2.229,
+            2.215,
+            2.219,
+            2.23
+          ],
+          "p50_ms": 2.228,
+          "p95_ms": 2.266
+        }
+      },
+      "peak_rss": {
+        "method": "time-l-bytes",
+        "instrument": 5144576,
+        "verify": 5439488,
+        "bound": 4177920
+      }
+    },
+    {
+      "id": "scale:large",
+      "path": "<generated>/scale-large.wasm",
+      "sha256": "0674421691a8eb50159a696b6030307317926a54670b9d5b0ac3b933653392cc",
+      "bytes": 1070954,
+      "bucket": "large",
+      "generation": {
+        "generator": "tests/large/gen_large.py",
+        "arguments": [
+          "--functions",
+          "2200",
+          "--ops",
+          "160"
+        ]
+      },
+      "stages": {
+        "instrument": {
+          "samples_ms": [
+            416.061,
+            414.699,
+            414.333,
+            414.618,
+            410.771,
+            412.908,
+            416.438,
+            414.817,
+            413.675
+          ],
+          "p50_ms": 414.618,
+          "p95_ms": 416.438,
+          "output_bytes": 1113032
+        },
+        "verify": {
+          "samples_ms": [
+            238.203,
+            240.289,
+            242.857,
+            242.317,
+            240.928,
+            240.074,
+            239.134,
+            240.51,
+            242.133
+          ],
+          "p50_ms": 240.51,
+          "p95_ms": 242.857
+        },
+        "bound": {
+          "samples_ms": [
+            62.894,
+            63.338,
+            63.41,
+            63.345,
+            63.819,
+            63.301,
+            63.921,
+            64.0,
+            62.998
+          ],
+          "p50_ms": 63.345,
+          "p95_ms": 64.0
+        }
+      },
+      "peak_rss": {
+        "method": "time-l-bytes",
+        "instrument": 79822848,
+        "verify": 127369216,
+        "bound": 58769408
+      }
+    }
+  ],
+  "long_run": {
+    "module": "scale:large",
+    "runs": 40,
+    "first_quarter_p50_ms": 415.641,
+    "last_quarter_p50_ms": 414.486,
+    "drift_percent": -0.3
+  }
+}

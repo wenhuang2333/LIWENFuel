@@ -1,0 +1,34 @@
+  exit 0: ok
+  schema version: ok
+  digest recomputed from canonical text: ok
+  deterministic output: ok
+  -o writes the same JSON: ok
+  positional rejected: ok
+  nine distinct kinds: ok
+  cost model frozen: ok
+  gc profile status: ok
+  gc cost evaluating: ok
+  every identity digest is 64 hex: ok
+  cost identity matches capabilities: ok
+  gc profile identity matches gc-profile: ok
+  gc cost identity matches gc-cost: ok
+  golden vector compatible: ok
+  golden reports no incompatible entries: ok
+  golden reports no incompatible formats or adapters: ok
+  digest drift rejected: ok
+  digest drift classified: ok
+  status drift rejected: ok
+  status drift classified: ok
+  new identity allowed by older vector: ok
+  retired format rejected: ok
+  retired format classified: ok
+  new format allowed by older vector: ok
+  format purpose ignored: ok
+  adapter capability drift rejected: ok
+  adapter capability classified: ok
+  new adapter allowed by older vector: ok
+  duplicate format id rejected: ok
+  duplicate adapter id rejected: ok
+  unrecomputable vector rejected: ok
+  malformed vector rejected: ok
+identity: 33/33 checks passed

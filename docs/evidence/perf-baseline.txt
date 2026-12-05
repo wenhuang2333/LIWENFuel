@@ -1,0 +1,47 @@
+# 性能基线：`perf-baseline-v1`
+
+命令：
+
+```sh
+python3 -B script/perf_baseline.py \
+  --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe \
+  --out docs/evidence/perf-baseline.json
+```
+
+环境：
+
+```
+os: Darwin 25.5.0
+arch: arm64
+cpu: Apple M5
+moon: moon 0.1.20261126 (ccd306a 2026-11-26)
+python: 3.12.6
+tool: liwenfuel 0.2.0 (LFS-1) sha256=efde4fd6b4fc7c339ec6679a6e2e2c94ae31751c2cf6b0d31d863cd023f0fd8c target=debug
+settings: samples=9 warmup=1 long_run=40
+```
+
+| module | bytes | bucket | instrument p50/p95 ms | verify p50/p95 ms | bound p50/p95 ms |
+| --- | --- | --- | --- | --- | --- |
+| vector:add | 39 | small | 3.33 / 3.48 | 2.26 / 2.34 | 2.04 / 2.14 |
+| vector:fill | 51 | small | 3.35 / 3.96 | 2.21 / 2.28 | 2.05 / 2.22 |
+| vector:loop | 41 | small | 3.86 / 4.27 | 2.56 / 2.73 | 2.32 / 2.42 |
+| vector:trap | 37 | small | 3.71 / 3.92 | 2.52 / 2.66 | 2.28 / 2.44 |
+| scale:small | 524 | small | 3.85 / 4.03 | 2.63 / 2.82 | 2.27 / 2.56 |
+| scale:medium | 3446 | medium | 4.70 / 4.83 | 3.05 / 3.15 | 2.23 / 2.27 |
+| scale:large | 1070954 | large | 414.62 / 416.44 | 240.51 / 242.86 | 63.34 / 64.00 |
+
+峰值 RSS：
+
+| module | instrument | verify | bound |
+| --- | --- | --- | --- |
+| vector:add | 4882432 B | 4734976 B | 3997696 B |
+| vector:fill | 4898816 B | 4702208 B | 4030464 B |
+| vector:loop | 4898816 B | 4702208 B | 4030464 B |
+| vector:trap | 4898816 B | 4685824 B | 4030464 B |
+| scale:small | 4947968 B | 5275648 B | 4014080 B |
+| scale:medium | 5144576 B | 5439488 B | 4177920 B |
+| scale:large | 79822848 B | 127369216 B | 58769408 B |
+
+长时稳定性：`scale:large` 连续 40 次 instrument，前四分之一 p50 415.64 ms，后四分之一 p50 414.49 ms，漂移 -0.3%。
+
+本记录只含 Wall Clock 与峰值 RSS，不含 Fuel。Fuel 是确定性的逻辑成本，由版本回放与语料报告比较；这里的数字不参与 `cost-v1`。

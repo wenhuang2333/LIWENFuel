@@ -1,0 +1,26 @@
+# 性能趋势比较：`perf-trend-v1`
+
+命令：
+
+```sh
+python3 -B script/perf_trend.py \
+  --previous docs/evidence/history/perf-baseline-first.json \
+  --current docs/evidence/perf-baseline.json \
+  --out docs/evidence/perf-trend.json
+```
+
+判定口径：p50 相对变化超过 10% 记为 `slower` / `faster`；峰值 RSS 同理记为 `rss-increase` / `rss-decrease`；环境、构建目标或采样设置不一致时整份记录不可比。
+
+```
+perf-trend: 7 module(s), 42 comparison(s), 41 unchanged, 1 changed, 0 added, 0 removed; comparable; categories: slower=1
+```
+
+| module | stage | previous p50/p95 ms | current p50/p95 ms | p50 delta | category |
+| --- | --- | --- | --- | --- | --- |
+| vector:loop | instrument | 3.37 / 3.85 | 3.86 / 4.27 | +14.6% | slower |
+
+其余 41 项比较在 10% 带内。唯一越界项是 `vector:loop` 的 instrument p50：3.369 ms 变为 3.862 ms（+14.6%，绝对差 0.49 ms），p95 同向 +10.9%。本记录只声明该次观测越出报告带，不推断代码回归；判定回归需要重复采集或更大样本。
+
+长时稳定性：`40` 次对 `40` 次，漂移 +0.7% 对 -0.3%，差 -1.0 个百分点；漂移不进入类别计数。
+
+边界：两份基线的环境、构建目标和采样设置一致才可比；模块摘要或字节数变化记 `artifact-changed`；记录不读写模块，也不重算 Fuel。

@@ -1,0 +1,6 @@
+release-bundle: ok
+  profile=core-mvp.1
+  spec=docs/LFS-1.md sha256=dddf2440959176190194c0157144e3b0c38142e4d00d923364a816e9c2b9a87b
+  example=examples/add.wasm original=f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18 metered=b6c1149beea9dca6125dcd5f23f44fe2df6c5f2099670043a3051a866ec2f25b module=coverage-add
+  identities=7 vector_packs=1 positive=2 negative=6
+  cost_baseline=docs/vectors/cost/baseline-v1.json rule_id=29c4f2e4f979920a

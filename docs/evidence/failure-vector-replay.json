@@ -1,0 +1,81 @@
+{
+  "schema_version": "failure-vector-replay-v1",
+  "spec": "LFS-1",
+  "pack": {
+    "path": "docs/vectors/failures/vector-pack-v1.json",
+    "sha256": "830e9c978338d99163f79920a8b9878c9926b0cf582e4d6cad9bb5249c835a9b"
+  },
+  "tool": {
+    "version": "liwenfuel 0.2.0 (LFS-1)",
+    "sha256": "613fce4920bceb1eea7f495e9252616c34285a310e64e786fd0873d55154a993"
+  },
+  "summary": {
+    "total": 4,
+    "matched": 4,
+    "mismatched": 0,
+    "missing": 0,
+    "artifact_changed": 0,
+    "build_failed": 0,
+    "by_status": {
+      "match": 4
+    }
+  },
+  "vectors": [
+    {
+      "id": "wasm5:smith:coverage_import_export",
+      "source_path": ".mooncakes/moonbitlang/wasm5/smith/coverage_import_export.wasm",
+      "expected": {
+        "exit": 2,
+        "error_code": "LF-E002"
+      },
+      "observed": {
+        "exit": 2,
+        "error_code": "LF-E002",
+        "first_line": "LF-E002 exception handling (tag import) (at byte 0x24)"
+      },
+      "status": "match"
+    },
+    {
+      "id": "wasm5:smith:coverage_reference",
+      "source_path": ".mooncakes/moonbitlang/wasm5/smith/coverage_reference.wasm",
+      "expected": {
+        "exit": 2,
+        "error_code": "LF-E002"
+      },
+      "observed": {
+        "exit": 2,
+        "error_code": "LF-E002",
+        "first_line": "LF-E002 GC (any heap type) (at byte 0x25)"
+      },
+      "status": "match"
+    },
+    {
+      "id": "wasm5:smith:coverage_valtypes",
+      "source_path": ".mooncakes/moonbitlang/wasm5/smith/coverage_valtypes.wasm",
+      "expected": {
+        "exit": 2,
+        "error_code": "LF-E002"
+      },
+      "observed": {
+        "exit": 2,
+        "error_code": "LF-E002",
+        "first_line": "LF-E002 GC (rec group) (at byte 0xb)"
+      },
+      "status": "match"
+    },
+    {
+      "id": "wasm5:spec:type-rec:first-module",
+      "source_path": ".mooncakes/moonbitlang/wasm5/test/reference_tests/type-rec.wast",
+      "expected": {
+        "exit": 2,
+        "error_code": "LF-E002"
+      },
+      "observed": {
+        "exit": 2,
+        "error_code": "LF-E002",
+        "first_line": "LF-E002 GC (ref type) (at byte 0xd)"
+      },
+      "status": "match"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+# 校准观测趋势：`calibration-trend-v1`
+
+命令：
+
+```sh
+python3 -B script/calibration_trend.py \
+  --previous docs/evidence/calibration-observatory-first.json \
+  --current docs/evidence/calibration-observatory.json \
+  --root . \
+  --out docs/evidence/calibration-trend.json
+```
+
+判定口径：Fuel 只在同一规则身份下比较，重复运行必须稳定；插桩后 wall clock 的 p50 与 `overhead_p50` 各自按 10% 报告带分类。环境、运行时、规则身份或采样设置不一致时整份记录不可比。
+
+```
+calibration-trend: 11 workload(s), 33 comparison(s), 22 unchanged, 11 changed, 0 added, 0 removed; comparable; categories: overhead-decrease=4, overhead-increase=3, wall-faster=1, wall-slower=3
+```
+
+| workload | fuel | wall p50 first → second (ns) | wall delta | overhead first → second | overhead delta | categories |
+| --- | --- | --- | --- | --- | --- | --- |
+| bulk_copy_512 | stable 78 | 375 → 416 | +10.9% | 0.8993 → 0.9976 | +10.9% | wall-slower, overhead-increase |
+| bulk_fill_1024 | stable 142 | 2583 → 2958 | +14.5% | 1.0000 → 0.8875 | -11.3% | wall-slower, overhead-decrease |
+| call_loop_100 | stable 703 | 459 → 541 | +17.9% | 0.9180 → 1.0820 | +17.9% | wall-slower, overhead-increase |
+| mem_store_512 | stable 6147 | 3750 → 3625 | -3.3% | 0.8181 → 1.0234 | +25.1% | overhead-increase |
+| mixed_256 | stable 3075 | 4208 → 3125 | -25.7% | 1.1348 → 1.0136 | -10.7% | wall-faster, overhead-decrease |
+| small_const | stable 1 | 334 → 333 | -0.3% | 1.0030 → 0.8880 | -11.5% | overhead-decrease |
+| table_copy_512 | stable 526 | 417 → 417 | 0.0% | 1.4281 → 0.9085 | -36.4% | overhead-decrease |
+
+其余 4 个 workload 的 Fuel、wall clock 与 overhead 全部在带内：`arith_loop_1000`、`control_branch_1000`、`table_fill_1024`、`table_grow_8`。
+
+11 个 workload 的 Fuel 在两次运行中逐一相同，没有 `fuel-changed`。变化只出现在 wall clock 与 overhead 比值：这是同一台机器上两次微基准运行的观测差异，不构成成本规则回归，也不触发 `cost-v1` 或 `rule_id` 更新。
+
+边界：本记录只有 Node/V8 同实例运行时；wasm5 的进程级适配器不暴露 Fuel 账本，因此不参与 Fuel/Wall 比值。原始时间样本、p50/p95/p99、字节数与比值分别保存在两份 `calibration-observatory-v1` 记录中；趋势记录只读这些输入，不重算 Fuel，也不改写成本规则。

@@ -1,0 +1,181 @@
+{
+  "schema_version": "perf-trend-v1",
+  "spec": "LFS-1",
+  "tolerance": 0.1,
+  "previous": {
+    "path": "docs/evidence/history/perf-baseline-first.json",
+    "sha256": "72c16a50a11d2ffe374cd3bb0dbe6353c7583dfd6123674f2ee7b8f0fd9b0e28",
+    "generated_at": "2026-12-03T08:38:55Z",
+    "tool": {
+      "version": "liwenfuel 0.2.0 (LFS-1)",
+      "sha256": "efde4fd6b4fc7c339ec6679a6e2e2c94ae31751c2cf6b0d31d863cd023f0fd8c",
+      "build_target": "debug"
+    },
+    "environment": {
+      "os": "Darwin 25.5.0",
+      "arch": "arm64",
+      "cpu": "Apple M5",
+      "moon": "moon 0.1.20261126 (ccd306a 2026-11-26)",
+      "python": "3.12.6"
+    },
+    "settings": {
+      "samples": 9,
+      "warmup": 1,
+      "stages": [
+        "instrument",
+        "verify",
+        "bound"
+      ],
+      "long_run": 40
+    },
+    "module_count": 7
+  },
+  "current": {
+    "path": "docs/evidence/perf-baseline.json",
+    "sha256": "3479ab36b8b9ef78997ae6ebf14bad39989bef197c4524dcb4c03c5dcd0c6cb3",
+    "generated_at": "2026-12-03T08:39:34Z",
+    "tool": {
+      "version": "liwenfuel 0.2.0 (LFS-1)",
+      "sha256": "efde4fd6b4fc7c339ec6679a6e2e2c94ae31751c2cf6b0d31d863cd023f0fd8c",
+      "build_target": "debug"
+    },
+    "environment": {
+      "os": "Darwin 25.5.0",
+      "arch": "arm64",
+      "cpu": "Apple M5",
+      "moon": "moon 0.1.20261126 (ccd306a 2026-11-26)",
+      "python": "3.12.6"
+    },
+    "settings": {
+      "samples": 9,
+      "warmup": 1,
+      "stages": [
+        "instrument",
+        "verify",
+        "bound"
+      ],
+      "long_run": 40
+    },
+    "module_count": 7
+  },
+  "comparability": {
+    "comparable": true,
+    "differences": []
+  },
+  "summary": {
+    "module_count": 7,
+    "comparisons": 42,
+    "unchanged": 41,
+    "changed": 1,
+    "changed_modules": 1,
+    "added": 0,
+    "removed": 0,
+    "by_category": {
+      "slower": 1
+    }
+  },
+  "unchanged": [
+    "scale:large",
+    "scale:medium",
+    "scale:small",
+    "vector:add",
+    "vector:fill",
+    "vector:trap"
+  ],
+  "added": [],
+  "removed": [],
+  "modules": [
+    {
+      "id": "vector:loop",
+      "kind": "changed",
+      "categories": [
+        "slower"
+      ],
+      "wall_clock": [
+        {
+          "stage": "instrument",
+          "previous": {
+            "p50_ms": 3.369,
+            "p95_ms": 3.852
+          },
+          "current": {
+            "p50_ms": 3.862,
+            "p95_ms": 4.272
+          },
+          "p50_delta_percent": 14.6,
+          "p95_delta_percent": 10.9,
+          "category": "slower"
+        },
+        {
+          "stage": "verify",
+          "previous": {
+            "p50_ms": 2.462,
+            "p95_ms": 2.647
+          },
+          "current": {
+            "p50_ms": 2.564,
+            "p95_ms": 2.732
+          },
+          "p50_delta_percent": 4.1,
+          "p95_delta_percent": 3.2,
+          "category": "within-noise"
+        },
+        {
+          "stage": "bound",
+          "previous": {
+            "p50_ms": 2.302,
+            "p95_ms": 2.404
+          },
+          "current": {
+            "p50_ms": 2.318,
+            "p95_ms": 2.418
+          },
+          "p50_delta_percent": 0.7,
+          "p95_delta_percent": 0.6,
+          "category": "within-noise"
+        }
+      ],
+      "memory": [
+        {
+          "stage": "instrument",
+          "previous_bytes": 4898816,
+          "current_bytes": 4898816,
+          "delta_percent": 0.0,
+          "category": "within-noise"
+        },
+        {
+          "stage": "verify",
+          "previous_bytes": 4702208,
+          "current_bytes": 4702208,
+          "delta_percent": 0.0,
+          "category": "within-noise"
+        },
+        {
+          "stage": "bound",
+          "previous_bytes": 4014080,
+          "current_bytes": 4030464,
+          "delta_percent": 0.4,
+          "category": "within-noise"
+        }
+      ]
+    }
+  ],
+  "long_run": {
+    "status": "compared",
+    "previous": {
+      "module": "scale:large",
+      "runs": 40,
+      "first_quarter_p50_ms": 411.666,
+      "last_quarter_p50_ms": 414.505,
+      "drift_percent": 0.7
+    },
+    "current": {
+      "module": "scale:large",
+      "runs": 40,
+      "first_quarter_p50_ms": 415.641,
+      "last_quarter_p50_ms": 414.486,
+      "drift_percent": -0.3
+    },
+    "drift_delta_points": -1.0
+  }
+}

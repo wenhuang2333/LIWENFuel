@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-11-29 15:49:46
+生成时间：2026-12-05 16:42:34
 
 ## 规则指纹
 
@@ -11,9 +11,9 @@ cost-v1  rule_id=29c4f2e4f979920a
 ## CLI 身份
 
 cli-identity: ok
-path=/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+path=/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
 version=liwenfuel 0.2.0 (LFS-1)
-sha256=eef52081a5bc53b13a3339cc729794fd17cc017aa6d637e5e30f4932e4e8c688
+sha256=fbaef960186d1fa6ee9f6b97097bb3bc3bd96288c1af1f3b858da885074a99a0
 self_identity_sha256=6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
 
 ## 跨后端黄金摘要（NFR-02）
@@ -29,9 +29,9 @@ native 2ddfe1e1f73a586ac52e82a424901a53344461c6e9ff974ffc8fc58e6b7b5c4b
 
 ## 集成测试执行分母（G-03）
 
-- total: 151
+- total: 154
 - not executed: 0
-- executed and passed: 151
+- executed and passed: 154
 
 ## 工具链锁定
 
@@ -41,11 +41,46 @@ toolchain-test: ok
 
 audit: ok
 
+## 证明与契约门禁
+
+assurance: ok
+
+```
+proof: 45 cases passed (coverage and bound proofs and counterexamples)
+proof-vector: 290/290 checks passed (8 cases, verified 2, counterexample 4, unknown-format 2)
+cost-baseline: 658/658 checks passed (209 entries, rule 29c4f2e4f979920a, 4 dynamic formulas)
+release-bundle: 60/60 checks passed
+contract: 12 cases passed (identity and rejection controls)
+abi-meter: 44 cases passed (C1 attribution and rejection controls)
+abi-boundary: 48 cases passed (C2 checkpoint and rejection controls)
+proof-gate: 51 cases passed (admission and rejection controls)
+proof-gate-action: 106/106 checks passed
+version-replay: 59/59 checks passed
+tool-divergence: 85/85 checks passed
+corpus-history: 54/54 checks passed
+failure-vector: 38 checks passed
+perf-trend: 63/63 checks passed
+version-gate-action: 38 checks passed
+cost-gate-action: 34 checks passed
+calibration-trend: 61 checks passed
+receipt-status: 87/87 checks passed
+invocation-context: 46 cases passed
+component-receipt: 37 cases passed
+future-context: 64/64 cases passed
+stream-context: 68/68 cases passed
+gc-profile: 1122/1122 cases passed
+gc-vector: 3605/3605 checks passed (47 cases, sha256 bound)
+gc-type-diff: 1688/1688 checks passed (324 modules, our-invalid 145)
+ref-control: 60/60 checks passed (4 modules, segment-exact fuel on V8)
+identity: 33/33 checks passed
+identity-gate-action: 37/37 checks passed
+```
+
 ## 变异目录（G-06）
 
 ```
 mutation: tests=44 ids=27/27 unsound=26 killed=26/26 equivalent=1/1
-corpus-mutation: modules=26 skipped=2 positions=487 dynamic=13 unsound=961 killed=961/961 equivalent=474/474
+corpus-mutation: modules=25 skipped=3 positions=484 dynamic=13 unsound=955 killed=955/955 equivalent=471/471
 ```
 
 ## 官方套件
@@ -82,20 +117,20 @@ wrote examples/lia/public-vectors.json and examples/lia/public-vectors.md: 4 vec
 
 corpus: ok
 corpus-report: 9 unit tests, 0 failures, 0 errors
-corpus: 34 ok, 3 declared-unsupported, 0 regression (total 37, floor 32)
+corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 ## 版本化发布资产
 
 release-assets: ok
-release-assets: wrote 37 file(s) to docs/evidence/release-assets.json
-release-assets: 37 file(s) match sha256; source 4fbac893ffbe9de9ff70efe7510dbf7877c630db
+release-assets: wrote 92 file(s) to docs/evidence/release-assets.json
+release-assets: 92 file(s) match sha256; source 4cfb06e2f18ac082a2ef0190cd9a4ae82c0426a9
 
 ## 外部验证器（P0-4）
 
 external-validator: ok
 
 ```
-external-validator: originals=30 valid=29 invalid-input=1 instrumented=27 outputs-valid=27 unsupported=2 fixtures=6 fixtures-valid=6 mismatches=0 negative-control=ok
+external-validator: originals=30 valid=29 invalid-input=1 instrumented=26 outputs-valid=26 unsupported=3 fixtures=6 fixtures-valid=6 mismatches=0 negative-control=ok
 external-validator: wabt originals-checked=29 accepted=27 rejected=2 outputs-checked=26 valid=26 mismatches=0 tool=1.0.42
 large-module: in=1070954 out=1113032
 ```
@@ -103,8 +138,8 @@ large-module: in=1070954 out=1113032
 ## 第二执行环境
 
 wasm5-engine: ok
-path=/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/wasm5/wasm5
-sha256=c7ae7cffa9bca0952ad615734bc7ff054f7af72c4bada55ab54966debe274869
+path=/Users/zhanshishan/.moon/bin/wasm5
+sha256=77bf5488f536c43cfc6621eed4beb27a9ca931b0bdace539bac91a6a77ef582a
 smoke=42
 
 ## 未执行项

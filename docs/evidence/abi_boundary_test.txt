@@ -1,0 +1,1 @@
+abi-boundary: 48 cases passed (C2 checkpoint and rejection controls)

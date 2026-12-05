@@ -1,0 +1,21 @@
+tool-divergence record: 2026-12-03, macOS, candidate build
+command: python3 -B script/tool_divergence.py record \
+  --pack docs/vectors/version/vector-pack-v1.json \
+  --liwenfuel _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe \
+  --wasm-tools wasm-tools --wabt wasm-validate \
+  --control wasm5-import-export=.mooncakes/moonbitlang/wasm5/smith/coverage_import_export.wasm \
+  --control wasm5-valtypes=.mooncakes/moonbitlang/wasm5/smith/coverage_valtypes.wasm \
+  --control moonbit-gc-probe=examples/moonbit_gc/probe.wasm \
+  --out docs/evidence/tool-divergence.json
+exit: 1 (three recorded divergences, all input-domain)
+tool-divergence: 10 case(s), 51 observed, 0 not-executed, 9 not-applicable, 3 divergence(s); categories: input-domain=3
+summary: cases=10 stages=20 tools=3 observations=60 observed=51 not_executed=0 not_applicable=9 divergences=3 cases_with_divergence=3
+divergences:
+  wasm5-import-export original input-domain accepting=wabt,wasm-tools rejecting=liwenfuel
+  wasm5-valtypes original input-domain accepting=wasm-tools rejecting=liwenfuel,wabt
+  moonbit-gc-probe original input-domain accepting=wasm-tools rejecting=liwenfuel,wabt
+tools:
+  liwenfuel 0.2.0 (LFS-1) sha256=af9672d8282bebbae9ab89ddf12a580d649b008546bf9a7dc1c7b008523ec4c5
+  wasm-tools 1.263.0 sha256=74848fd45a5be18118995544470c1de5e7f3b68432cc23c609181f76e03b8ce6
+  wabt 1.0.42 sha256=99a52c782fcd4fbeb285ef9d65353147ac0b98b04dee4574c87c407367b984d7
+rule: cost-v1 rule_id=29c4f2e4f979920a rule_sha256=29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055

@@ -1,3 +1,3 @@
-path=/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/wasm5/wasm5
-sha256=c7ae7cffa9bca0952ad615734bc7ff054f7af72c4bada55ab54966debe274869
+path=/Users/zhanshishan/.moon/bin/wasm5
+sha256=77bf5488f536c43cfc6621eed4beb27a9ca931b0bdace539bac91a6a77ef582a
 smoke=42

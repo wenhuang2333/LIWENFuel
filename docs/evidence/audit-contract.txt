@@ -1,3 +1,4 @@
+audit: absolute budget, growth, baseline and verified invocation evidence passed
 cli-security: embedded executor, private stages, and wasm5 snapshot passed
 audit: local Action contract passed; audit-v1 schema: validated
 audit: contract cases passed (consumer workflow, CI cache contract, run identity, snapshots, archive integrity, report contracts, setup failure, fallback, tilde paths, oversized budgets, concurrent summaries, CLI security); audit-v1 schema: validated

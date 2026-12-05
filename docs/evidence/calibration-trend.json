@@ -1,0 +1,345 @@
+{
+  "schema_version": "calibration-trend-v1",
+  "spec": "LFS-1",
+  "tolerance": 0.1,
+  "previous": {
+    "path": "docs/evidence/calibration-observatory-first.json",
+    "sha256": "e18b5a54af8e1dd63553830f7b75fb249a010e117f4885adb6d2f44f88c8caf6",
+    "generated_at": "2026-12-03T09:30:05Z",
+    "spec": "LFS-1",
+    "tool": {
+      "version": "liwenfuel 0.2.0 (LFS-1)",
+      "sha256": "efde4fd6b4fc7c339ec6679a6e2e2c94ae31751c2cf6b0d31d863cd023f0fd8c",
+      "build_target": "debug"
+    },
+    "environment": {
+      "os": "Darwin 25.5.0",
+      "arch": "arm64",
+      "cpu": "Apple M5",
+      "node": "v24.15.0",
+      "python": "3.12.6"
+    },
+    "settings": {
+      "samples": 9,
+      "runtime": "node-v8",
+      "observation": "same-instance",
+      "invoke": "run",
+      "warmup": 0
+    },
+    "rule": {
+      "cost_model": "cost-v1",
+      "rule_id": "29c4f2e4f979920a",
+      "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055"
+    },
+    "workload_count": 11
+  },
+  "current": {
+    "path": "docs/evidence/calibration-observatory.json",
+    "sha256": "91fc37cb8638c8f76677908fb02f3b62f881b8fef2df5fc362bf2b7575db0f19",
+    "generated_at": "2026-12-03T09:30:06Z",
+    "spec": "LFS-1",
+    "tool": {
+      "version": "liwenfuel 0.2.0 (LFS-1)",
+      "sha256": "efde4fd6b4fc7c339ec6679a6e2e2c94ae31751c2cf6b0d31d863cd023f0fd8c",
+      "build_target": "debug"
+    },
+    "environment": {
+      "os": "Darwin 25.5.0",
+      "arch": "arm64",
+      "cpu": "Apple M5",
+      "node": "v24.15.0",
+      "python": "3.12.6"
+    },
+    "settings": {
+      "samples": 9,
+      "runtime": "node-v8",
+      "observation": "same-instance",
+      "invoke": "run",
+      "warmup": 0
+    },
+    "rule": {
+      "cost_model": "cost-v1",
+      "rule_id": "29c4f2e4f979920a",
+      "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055"
+    },
+    "workload_count": 11
+  },
+  "comparability": {
+    "comparable": true,
+    "differences": []
+  },
+  "summary": {
+    "workload_count": 11,
+    "comparisons": 33,
+    "unchanged": 22,
+    "changed": 11,
+    "changed_workloads": 7,
+    "added": 0,
+    "removed": 0,
+    "by_category": {
+      "overhead-decrease": 4,
+      "overhead-increase": 3,
+      "wall-faster": 1,
+      "wall-slower": 3
+    }
+  },
+  "unchanged": [
+    "arith_loop_1000",
+    "control_branch_1000",
+    "table_fill_1024",
+    "table_grow_8"
+  ],
+  "added": [],
+  "removed": [],
+  "workloads": [
+    {
+      "id": "bulk_copy_512",
+      "categories": [
+        "overhead-increase",
+        "wall-slower"
+      ],
+      "fuel": {
+        "previous": 78,
+        "current": 78,
+        "delta": 0,
+        "category": "fuel-stable"
+      },
+      "wall_clock": {
+        "previous_p50_ns": 375,
+        "current_p50_ns": 416,
+        "delta_percent": 10.9,
+        "category": "wall-slower"
+      },
+      "overhead": {
+        "previous": 0.8993,
+        "current": 0.9976,
+        "delta_percent": 10.9,
+        "category": "overhead-increase"
+      },
+      "artifact": {
+        "previous_bytes": {
+          "original": 52,
+          "instrumented": 345
+        },
+        "current_bytes": {
+          "original": 52,
+          "instrumented": 345
+        },
+        "changed": false
+      }
+    },
+    {
+      "id": "bulk_fill_1024",
+      "categories": [
+        "overhead-decrease",
+        "wall-slower"
+      ],
+      "fuel": {
+        "previous": 142,
+        "current": 142,
+        "delta": 0,
+        "category": "fuel-stable"
+      },
+      "wall_clock": {
+        "previous_p50_ns": 2583,
+        "current_p50_ns": 2958,
+        "delta_percent": 14.5,
+        "category": "wall-slower"
+      },
+      "overhead": {
+        "previous": 1.0,
+        "current": 0.8875,
+        "delta_percent": -11.3,
+        "category": "overhead-decrease"
+      },
+      "artifact": {
+        "previous_bytes": {
+          "original": 51,
+          "instrumented": 344
+        },
+        "current_bytes": {
+          "original": 51,
+          "instrumented": 344
+        },
+        "changed": false
+      }
+    },
+    {
+      "id": "call_loop_100",
+      "categories": [
+        "overhead-increase",
+        "wall-slower"
+      ],
+      "fuel": {
+        "previous": 703,
+        "current": 703,
+        "delta": 0,
+        "category": "fuel-stable"
+      },
+      "wall_clock": {
+        "previous_p50_ns": 459,
+        "current_p50_ns": 541,
+        "delta_percent": 17.9,
+        "category": "wall-slower"
+      },
+      "overhead": {
+        "previous": 0.918,
+        "current": 1.082,
+        "delta_percent": 17.9,
+        "category": "overhead-increase"
+      },
+      "artifact": {
+        "previous_bytes": {
+          "original": 57,
+          "instrumented": 382
+        },
+        "current_bytes": {
+          "original": 57,
+          "instrumented": 382
+        },
+        "changed": false
+      }
+    },
+    {
+      "id": "mem_store_512",
+      "categories": [
+        "overhead-increase"
+      ],
+      "fuel": {
+        "previous": 6147,
+        "current": 6147,
+        "delta": 0,
+        "category": "fuel-stable"
+      },
+      "wall_clock": {
+        "previous_p50_ns": 3750,
+        "current_p50_ns": 3625,
+        "delta_percent": -3.3,
+        "category": "wall-within-noise"
+      },
+      "overhead": {
+        "previous": 0.8181,
+        "current": 1.0234,
+        "delta_percent": 25.1,
+        "category": "overhead-increase"
+      },
+      "artifact": {
+        "previous_bytes": {
+          "original": 69,
+          "instrumented": 394
+        },
+        "current_bytes": {
+          "original": 69,
+          "instrumented": 394
+        },
+        "changed": false
+      }
+    },
+    {
+      "id": "mixed_256",
+      "categories": [
+        "overhead-decrease",
+        "wall-faster"
+      ],
+      "fuel": {
+        "previous": 3075,
+        "current": 3075,
+        "delta": 0,
+        "category": "fuel-stable"
+      },
+      "wall_clock": {
+        "previous_p50_ns": 4208,
+        "current_p50_ns": 3125,
+        "delta_percent": -25.7,
+        "category": "wall-faster"
+      },
+      "overhead": {
+        "previous": 1.1348,
+        "current": 1.0136,
+        "delta_percent": -10.7,
+        "category": "overhead-decrease"
+      },
+      "artifact": {
+        "previous_bytes": {
+          "original": 69,
+          "instrumented": 394
+        },
+        "current_bytes": {
+          "original": 69,
+          "instrumented": 394
+        },
+        "changed": false
+      }
+    },
+    {
+      "id": "small_const",
+      "categories": [
+        "overhead-decrease"
+      ],
+      "fuel": {
+        "previous": 1,
+        "current": 1,
+        "delta": 0,
+        "category": "fuel-stable"
+      },
+      "wall_clock": {
+        "previous_p50_ns": 334,
+        "current_p50_ns": 333,
+        "delta_percent": -0.3,
+        "category": "wall-within-noise"
+      },
+      "overhead": {
+        "previous": 1.003,
+        "current": 0.888,
+        "delta_percent": -11.5,
+        "category": "overhead-decrease"
+      },
+      "artifact": {
+        "previous_bytes": {
+          "original": 36,
+          "instrumented": 327
+        },
+        "current_bytes": {
+          "original": 36,
+          "instrumented": 327
+        },
+        "changed": false
+      }
+    },
+    {
+      "id": "table_copy_512",
+      "categories": [
+        "overhead-decrease"
+      ],
+      "fuel": {
+        "previous": 526,
+        "current": 526,
+        "delta": 0,
+        "category": "fuel-stable"
+      },
+      "wall_clock": {
+        "previous_p50_ns": 417,
+        "current_p50_ns": 417,
+        "delta_percent": 0.0,
+        "category": "wall-within-noise"
+      },
+      "overhead": {
+        "previous": 1.4281,
+        "current": 0.9085,
+        "delta_percent": -36.4,
+        "category": "overhead-decrease"
+      },
+      "artifact": {
+        "previous_bytes": {
+          "original": 54,
+          "instrumented": 347
+        },
+        "current_bytes": {
+          "original": 54,
+          "instrumented": 347
+        },
+        "changed": false
+      }
+    }
+  ]
+}

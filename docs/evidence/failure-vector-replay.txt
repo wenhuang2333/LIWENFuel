@@ -1,0 +1,35 @@
+# 可重放失败向量：`failure-vector-pack-v1` / `failure-vector-replay-v1`
+
+命令：
+
+```sh
+python3 -B script/failure_vector.py record \
+  --corpus docs/evidence/corpus.json \
+  --root . \
+  --wasm-tools /opt/homebrew/bin/wasm-tools \
+  --out docs/vectors/failures/vector-pack-v1.json
+
+python3 -B script/failure_vector.py replay \
+  --pack docs/vectors/failures/vector-pack-v1.json \
+  --root . \
+  --wasm-tools /opt/homebrew/bin/wasm-tools \
+  --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe \
+  --out docs/evidence/failure-vector-replay.json
+```
+
+向量包只引用已锁定的相对源路径与摘要，不复制第三方字节。`wasm5:smith:*` 指向三个原始 Wasm 模块；`wasm5:spec:type-rec:first-module` 指向 WAST，重放时按语料报告相同的“首个模块”规则提取并用 `wasm-tools parse` 编译，再核对编译后模块摘要。
+
+```
+failure-vector: 4 vector(s), 4 matched, 0 mismatched, 0 missing, 0 artifact-changed, 0 build-failed; statuses: match=4
+```
+
+| vector | 期望 | 观测 | 状态 |
+| --- | --- | --- | --- |
+| `wasm5:smith:coverage_import_export` | exit 2, `LF-E002` | exit 2, `LF-E002 exception handling (tag import)` | match |
+| `wasm5:smith:coverage_reference` | exit 2, `LF-E002` | exit 2, `LF-E002 GC (any heap type)` | match |
+| `wasm5:smith:coverage_valtypes` | exit 2, `LF-E002` | exit 2, `LF-E002 GC (rec group)` | match |
+| `wasm5:spec:type-rec:first-module` | exit 2, `LF-E002` | exit 2, `LF-E002 GC (ref type)` | match |
+
+重放顺序固定为 `id` 排序；源文件摘要不符记 `artifact-changed`，文件缺失记 `missing`，提取或编译失败记 `build-failed`，退出码或错误码不符记 `mismatch`。只有全部 `match` 才退出 0。
+
+边界：向量包不包含执行期结果、性能样本或证明，只固定声明不支持的拒绝行为；路径必须位于 `--root` 下，不接受绝对路径或 `..`。WAST 向量需要 `wasm-tools`，其余向量只需要候选 CLI 的 `inspect`。

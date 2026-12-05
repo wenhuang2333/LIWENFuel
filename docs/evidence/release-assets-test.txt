@@ -1,11 +1,11 @@
-ok: wrote 27 file(s)
-ok: 27 file(s) match sha256
+ok: wrote 31 file(s)
+ok: 31 file(s) match sha256
 ok: release asset digest mismatch: docs/LFS-1.md
 ok: inventory does not match
 ok: dirty status does not match
 ok: refusing to generate
-ok: wrote 27 file(s)
-ok: 27 file(s) match sha256
+ok: wrote 31 file(s)
+ok: 31 file(s) match sha256
 ok: require a clean source tree
 ok: inventory does not match
 release-assets: 10 cases passed

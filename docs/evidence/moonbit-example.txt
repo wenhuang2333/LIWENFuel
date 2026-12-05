@@ -1,8 +1,8 @@
 == build the MoonBit library to Wasm ==
 Finished. moon: no work to do
 Artifacts:
-  example/moonbit_add/lib  wasm  /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/moonbit_add/_build/wasm/debug/build/lib/lib.wasm
-  /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/moonbit_add/_build/wasm/debug/build/lib/lib.wasm (325 bytes)
+  example/moonbit_add/lib  wasm  /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/moonbit_add/_build/wasm/debug/build/lib/lib.wasm
+  /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/moonbit_add/_build/wasm/debug/build/lib/lib.wasm (325 bytes)
 == inspect ==
 module: 325 bytes
   functions: 1 (imported 0)

@@ -1,0 +1,162 @@
+{
+  "schema_version": "corpus-history-v1",
+  "spec": "LFS-1",
+  "previous": {
+    "path": "docs/evidence/history/corpus-0.2.0.json",
+    "sha256": "600c407bcc4f87cfd1e707dcb398127dd614db8ba6e0bfd3285334e325398178",
+    "schema_version": "mwcb-report-v1",
+    "generated_at": "2026-12-03T07:25:55Z",
+    "case_count": 38,
+    "summary": "corpus: 35 ok, 3 declared-unsupported, 0 regression (total 38, floor 32)"
+  },
+  "current": {
+    "path": "docs/evidence/corpus.json",
+    "sha256": "171dd188f8c631687f463329d76e5af4febfc9e97541f786471ab0999214ad98",
+    "schema_version": "mwcb-report-v1",
+    "generated_at": "2026-12-05T08:41:55Z",
+    "case_count": 38,
+    "summary": "corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)"
+  },
+  "summary": {
+    "case_count": 38,
+    "unchanged": 34,
+    "changed": 4,
+    "added": 0,
+    "removed": 0,
+    "by_category": {
+      "unsupported": 1,
+      "diagnostic-change": 3
+    }
+  },
+  "environment": {
+    "differences": [
+      {
+        "field": "cli.sha256",
+        "previous": "9237dc2759a490a368e7c64b346e5dfbecf93c3b8ef7f60f57f28d76cc836029",
+        "current": "fbaef960186d1fa6ee9f6b97097bb3bc3bd96288c1af1f3b858da885074a99a0"
+      },
+      {
+        "field": "tools.moon",
+        "previous": "moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/.moon/bin/moonc\nmoonrun 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moonrun",
+        "current": "moon 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moon\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonc\nmoonrun 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonrun"
+      },
+      {
+        "field": "tools.wasm5",
+        "previous": "not configured",
+        "current": "SHA-256 77bf5488f536c43cfc6621eed4beb27a9ca931b0bdace539bac91a6a77ef582a"
+      }
+    ]
+  },
+  "unchanged": [
+    "moonbit:example:add3",
+    "wasm5:bench:bulk-ops",
+    "wasm5:bench:counter",
+    "wasm5:bench:fib.iterative",
+    "wasm5:bench:fib.recursive",
+    "wasm5:bench:matmul",
+    "wasm5:bench:matmul.boundary",
+    "wasm5:bench:primes",
+    "wasm5:smith:coverage_control",
+    "wasm5:smith:coverage_memory",
+    "wasm5:smith:coverage_numeric",
+    "wasm5:smith:coverage_table",
+    "wasm5:smith:global_counter",
+    "wasm5:smith:memory_hello",
+    "wasm5:smith:simple_add",
+    "wasm5:smith:validate_smith_alpha",
+    "wasm5:smith:validate_smith_bravo",
+    "wasm5:smith:validate_smith_charlie",
+    "wasm5:smith:validate_smith_delta",
+    "wasm5:smith:validate_smith_echo",
+    "wasm5:smith:validate_smith_foxtrot",
+    "wasm5:smith:validate_smith_golf",
+    "wasm5:smith:validate_smith_hotel",
+    "wasm5:smith:validate_smith_india",
+    "wasm5:smith:validate_smith_juliet",
+    "wasm5:smith:validate_smith_kilo",
+    "wasm5:smith:validate_smith_lima",
+    "wasm5:spec:unreachable:first-module",
+    "wasm5:test:simple:add42",
+    "wasm5:test:simple:fib",
+    "wasm5:test:simple:fib_slow",
+    "wasm5:test:simple:import_side_effect",
+    "wasm5:test:simple:print42",
+    "wasm5:test:simple:print_str"
+  ],
+  "added": [],
+  "removed": [],
+  "cases": [
+    {
+      "id": "wasm5:smith:coverage_import_export",
+      "kind": "changed",
+      "categories": [
+        "diagnostic-change"
+      ],
+      "changes": [
+        {
+          "field": "error",
+          "category": "diagnostic-change",
+          "previous": "LF-E002 exception handling (tag import) (at byte 0x24)",
+          "current": "LF-E002 exception handling (tag import) (at byte 0x37)"
+        }
+      ]
+    },
+    {
+      "id": "wasm5:smith:coverage_reference",
+      "kind": "changed",
+      "categories": [
+        "unsupported"
+      ],
+      "changes": [
+        {
+          "field": "disposition",
+          "category": "unsupported",
+          "previous": "ok",
+          "current": "declared-unsupported"
+        },
+        {
+          "field": "error",
+          "category": "unsupported",
+          "previous": null,
+          "current": "LF-E002 GC (any heap type) (at byte 0x25)"
+        },
+        {
+          "field": "error_code",
+          "category": "unsupported",
+          "previous": null,
+          "current": "LF-E002"
+        }
+      ]
+    },
+    {
+      "id": "wasm5:smith:coverage_valtypes",
+      "kind": "changed",
+      "categories": [
+        "diagnostic-change"
+      ],
+      "changes": [
+        {
+          "field": "error",
+          "category": "diagnostic-change",
+          "previous": "LF-E002 GC (rec group) (at byte 0x1)",
+          "current": "LF-E002 GC (rec group) (at byte 0xb)"
+        }
+      ]
+    },
+    {
+      "id": "wasm5:spec:type-rec:first-module",
+      "kind": "changed",
+      "categories": [
+        "diagnostic-change"
+      ],
+      "changes": [
+        {
+          "field": "error",
+          "category": "diagnostic-change",
+          "previous": "LF-E002 value type 0x64 (at byte 0x3)",
+          "current": "LF-E002 GC (ref type) (at byte 0xd)"
+        }
+      ]
+    }
+  ]
+}

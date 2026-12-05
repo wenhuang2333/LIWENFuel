@@ -1,0 +1,80 @@
+gc-phase-b-baseline: gc-phase-b-baseline-3
+generated: 2026-12-05
+git-head: 4cfb06e2f18ac082a2ef0190cd9a4ae82c0426a9 (gate run; non-evidence tree clean)
+cli: _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+cli-sha256: fbaef960186d1fa6ee9f6b97097bb3bc3bd96288c1af1f3b858da885074a99a0
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+source-digest-basis: sha256 over sorted files matching src/wasm/*.mbt, src/gcprofile/*.mbt, src/proof/*.mbt, cmd/liwenfuel/gc_*.mbt, docs/schema/gc-*.schema.json, docs/vectors/gc/*, script/gc_*.py; each entry contributes "path\0sha256(file)\n"
+source-files: 110
+source-digest-sha256: 071a4c267358b934e7e388a39e37d6cbfff1cca7f8919dbc79caf432a45a4f71
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448 (2026-11-26); wasm-tools 1.263.0
+profile: gc-restricted-0
+smith-config: docs/vectors/gc/smith-gc-config-v1.json
+smith-config-sha256: 232c26433e40d8477279a929ed1a2b7284f6625ffb3c5e53a534e1dd9aa56e92
+gate: sh script/check.sh exit 0; toolchain, audit, spec, schema, assurance, feature-profile, wasm5, cli, lia, moonbit-example, corpus, release-assets and external-validator all ok
+evidence-manifest: 87 evidence file(s) and 90 release artifact(s) verified; source 4cfb06e2f18a, dirty=false
+release-identity: candidate; release tag and evidence commit not provided; core gate all green
+
+gc-profile: 1122/1122 cases passed
+gc-type-diff: 1688/1688 checks passed (324 modules, our-invalid 145)
+gc-vector: 3605/3605 checks passed (47 cases, sha256 bound)
+native-tests: 863/863 passed
+target-tests: wasm 692/692 across 19 packages; wasm-gc 692/692; js 692/692; native 692/692; key packages wasm 95/95, gcprofile 260/260, proof 70/70 on each target
+integration-tests: 154/154 executed and passed
+
+corpus-pack-hex: 46 seeds
+  external-accept=11
+  external-reject=35
+  admit-reject=18 (GC feature)
+  admit-not-gc=27
+  admit-malformed=1
+  graph-parsed-unsupported=12 (func types 9, struct types 15, array types 7)
+  graph-no-gc-types=34 (includes 24 func type entries)
+corpus-smith-gc: 100 seeds (wasm-tools smith 1.263.0, config above)
+  external-accept=100
+  admit-reject=44 (nofunc heap type 22, noextern heap type 10, array heap type 10, eq heap type 2)
+  admit-not-gc=56
+  graph-no-gc-types=100 (abstract heap-type uses only; no GC type definitions)
+
+probe-baseline: 3000 mutants (3 rounds x 1000, seed 202612040, 46 published hex seeds + 100 deterministic GC smith seeds)
+  external-accept=239
+  admission-reject=2730
+  type-invalid=17
+  stack-not-checked=14
+  admission-gap=0
+  fail-open=0
+probe-mutate: 438 mutants (146 seeds x 3 wasm-tools mutate seeds)
+  mutate-failed=93
+  external-accept=310
+  admission-reject=4
+  type-invalid=25
+  stack-not-checked=6
+  admission-gap=0
+  fail-open=0
+  detection-gap=0
+  taxonomy-mismatch=0
+fresh-probe-total: 3438 mutants, fail-open=0, admission-gap=0, detection-gap=0, taxonomy-mismatch=0
+
+corpus-history: 38 cases, 34 unchanged, 4 changed (unsupported 1, diagnostic-change 3), 0 added, 0 removed; 3 environment differences (cli.sha256, tools.moon, tools.wasm5); 54/54 checks passed
+
+declared-exclusions: stack-type validity is not checked; externally rejected stack-type mutants are counted as stack-not-checked, not as pass.
+declared-unsupported: table64 and shared-everything-threads import groups are accepted by wasm-tools 1.263.0 but rejected by all six commands as LF-E002; the differential expectations encode this fail-closed policy.
+
+reproduce:
+  export LIWENFUEL_WASM5="$HOME/.moon/bin/wasm5"
+  export WASM_TOOLS="$(command -v wasm-tools)"
+  python3 script/gc_phase_b_baseline_test.py
+  python3 script/gc_phase_b_corpus.py --smith-seeds 100
+  python3 script/gc_phase_b_probe.py --rounds 3 --mutants 1000 --seed 202612040 --smith-seeds 100 --smith-config docs/vectors/gc/smith-gc-config-v1.json
+  python3 script/gc_phase_b_mutate.py --per-seed 3 --smith-seeds 100 --smith-config docs/vectors/gc/smith-gc-config-v1.json
+  python3 script/gc_profile_test.py
+  python3 script/gc_type_diff_test.py
+  python3 script/gc_vector_test.py
+  moon test --target native
+  for target in wasm wasm-gc js; do
+    for package in wasm gcprofile proof; do
+      moon test --target "$target" -p "zhanshishan/liwenfuel/$package"
+    done
+  done
+  sh script/check.sh
+  python3 script/evidence_manifest.py --verify docs/evidence/evidence-manifest.json
