@@ -1,0 +1,13 @@
+gc-phase-c-baseline: gc-phase-c-baseline-1
+date: 2026-12-05
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 026a0feb588bbae8b06a7f191bb3f641858e1f32dbd0698d64f9500474c3a68f
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+source-files: 95
+source-digest-sha256: 22740653a77ce133ea84a1abc268b41f081f2a7cc6e02cd753cc2d8eb3dc9445
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c_test 142/142 checks passed
+external: wasm-tools validate 9/9 modules agreed
+moon-tests: src/wasm 98/98; src/gcprofile 267/267 (native)
+schema: 70 cases validated, 2 strict-pattern negative controls, 0 skipped

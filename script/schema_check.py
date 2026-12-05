@@ -82,6 +82,15 @@ def gc_struct_module():
     code = section(10, vec([uleb(len(body)) + body]))
     return b"\0asm\x01\0\0\0" + types + funcs + exports + code
 
+def gc_cast_module():
+    """run() -> () using ref.test func (admitted by gc-restricted-1)."""
+    types = section(1, vec([bytes([0x60, 0x00, 0x00])]))
+    funcs = section(3, vec([bytes([0x00])]))
+    exports = section(7, vec([name("run") + bytes([0x00]) + uleb(0)]))
+    body = bytes([0x00, 0xD0, 0x70, 0xFB, 0x14, 0x70, 0x1A, 0x0B])
+    code = section(10, vec([uleb(len(body)) + body]))
+    return b"\0asm\x01\0\0\0" + types + funcs + exports + code
+
 def gc_rec_module():
     """rec group: struct(mut i32) and array(sub struct, mut i32)."""
     payload = bytes([
@@ -596,6 +605,8 @@ def main():
 
     gc_struct = work / "gc-struct.wasm"
     gc_struct.write_bytes(gc_struct_module())
+    gc_cast = work / "gc-cast.wasm"
+    gc_cast.write_bytes(gc_cast_module())
     gc_rec = work / "gc-rec.wasm"
     gc_rec.write_bytes(gc_rec_module())
     gc_inv = work / "gc-inventory.wasm"
@@ -676,6 +687,8 @@ def main():
     add("run-stream-error", ["run-stream", str(stream_bad_job), "--json"],
         "stream-context-error.schema.json", expected_rc=6)
     add("gc-profile", ["gc-profile", "--json"], "gc-profile.schema.json")
+    add("gc-profile-v1", ["gc-profile", "--profile", "gc-restricted-1", "--json"],
+        "gc-profile.schema.json")
     add("gc-cost", ["gc-cost", "--json"], "gc-cost-model.schema.json")
     add("gc-cost-check", ["gc-check-cost", "--json"], "gc-cost-recheck.schema.json")
     add("gc-metering-plan", ["gc-metering-plan", "examples/moonbit_gc/probe.wasm", "--json"],
@@ -690,6 +703,9 @@ def main():
         "gc-admission.schema.json")
     add("gc-admit-rejected", ["gc-admit", str(gc_struct), "--json"],
         "gc-admission.schema.json", expected_rc=3)
+    add("gc-admit-accepted-analysis",
+        ["gc-admit", str(gc_cast), "--profile", "gc-restricted-1", "--json"],
+        "gc-admission.schema.json")
     add("gc-type-graph-core", ["gc-type-graph", "examples/add.wasm", "--json"],
         "gc-type-graph.schema.json")
     add("gc-type-graph-rec", ["gc-type-graph", str(gc_rec), "--json"],

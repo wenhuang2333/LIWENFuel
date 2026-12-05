@@ -1,6 +1,8 @@
 # Wasm-GC Phase B 校验基线
 
-本文件冻结 Wasm-GC 远期规划的 Phase B 校验基线：连续多轮探针与变异未再发现 fail-open，六条命令与外部 Validator 的差分案例全部落在预期结果上，证据文件清单可复核。当前基线为 `gc-phase-b-baseline-3`；基线以内容摘要标识，不以提交号标识。
+本文件冻结 Wasm-GC 远期规划的 Phase B 校验基线：连续多轮探针与变异未再发现 fail-open，六条命令与外部 Validator 的差分案例全部落在预期结果上，证据文件清单可复核。基线 `gc-phase-b-baseline-3` 以内容摘要标识，不以提交号标识。
+
+状态：自 2026-12-05 起为历史基线。`gc-phase-c-baseline-1` 修改了本文件源码摘要覆盖的 `src/wasm`、`src/gcprofile` 与 CLI 文件，`script/gc_phase_b_baseline_test.py` 会按设计报告 stale，不再对当前树通过。第 3 至 7 节的测量与边界保留为历史记录；当前身份见 `docs/GC-PHASE-C-BASELINE.md` 与 `docs/evidence/gc_phase_c_baseline.txt`。
 
 ## 1 冻结状态
 

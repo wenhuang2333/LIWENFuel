@@ -142,10 +142,10 @@ fn print_usage() -> Unit {
     "  run-stream <job.json>                 execute one Stream continuation across start and polls",
   )
   println(
-    "  gc-profile                            print the closed Wasm-GC Phase A profile",
+    "  gc-profile [--profile VERSION]        print a GC admission profile (gc-restricted-0 / gc-restricted-1)",
   )
   println(
-    "  gc-admit <module.wasm>                classify a module against the GC profile (fail-closed)",
+    "  gc-admit <module.wasm> [--profile VERSION]  classify a module against a GC profile",
   )
   println(
     "  gc-type-graph <module.wasm>           rebuild the GC type-section graph (admission unchanged)",

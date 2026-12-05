@@ -16,50 +16,164 @@
     "reason"
   ],
   "properties": {
-    "schema_version": { "const": "gc-admission-v1" },
-    "profile_version": { "const": "gc-restricted-0" },
-    "profile_sha256": { "$ref": "#/$defs/hex" },
-    "module_sha256": { "$ref": "#/$defs/hex" },
-    "status": { "enum": ["not-gc", "rejected", "malformed"] },
-    "code": {
-      "enum": [null, "LF-E001", "LF-E002", "LF-E003", "LF-E004", "LF-E005", "LF-E900"]
+    "schema_version": {
+      "const": "gc-admission-v1"
     },
-    "feature": { "type": ["string", "null"], "minLength": 1 },
-    "offset": { "type": ["integer", "null"], "minimum": 0 },
-    "reason": { "type": "string", "minLength": 1 }
+    "profile_version": {
+      "enum": [
+        "gc-restricted-0",
+        "gc-restricted-1"
+      ]
+    },
+    "profile_sha256": {
+      "$ref": "#/$defs/hex"
+    },
+    "module_sha256": {
+      "$ref": "#/$defs/hex"
+    },
+    "status": {
+      "enum": [
+        "not-gc",
+        "accepted-analysis",
+        "rejected",
+        "malformed"
+      ]
+    },
+    "code": {
+      "enum": [
+        null,
+        "LF-E001",
+        "LF-E002",
+        "LF-E003",
+        "LF-E004",
+        "LF-E005",
+        "LF-E900"
+      ]
+    },
+    "feature": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
+    },
+    "offset": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    }
   },
   "allOf": [
     {
-      "if": { "properties": { "status": { "const": "not-gc" } }, "required": ["status"] },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "not-gc"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
       "then": {
         "properties": {
-          "code": { "type": "null" },
-          "feature": { "type": "null" },
-          "offset": { "type": "null" }
+          "code": {
+            "type": "null"
+          },
+          "feature": {
+            "type": "null"
+          },
+          "offset": {
+            "type": "null"
+          }
         }
       }
     },
     {
-      "if": { "properties": { "status": { "const": "rejected" } }, "required": ["status"] },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "accepted-analysis"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
       "then": {
         "properties": {
-          "code": { "const": "LF-E002" },
-          "feature": { "type": "string", "minLength": 1 },
-          "offset": { "type": "integer", "minimum": 0 }
+          "code": {
+            "type": "null"
+          },
+          "feature": {
+            "type": "null"
+          },
+          "offset": {
+            "type": "null"
+          }
         }
       }
     },
     {
-      "if": { "properties": { "status": { "const": "malformed" } }, "required": ["status"] },
+      "if": {
+        "properties": {
+          "status": {
+            "const": "rejected"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
       "then": {
         "properties": {
-          "code": { "type": "string" },
-          "feature": { "type": "null" }
+          "code": {
+            "const": "LF-E002"
+          },
+          "feature": {
+            "type": "string",
+            "minLength": 1
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "malformed"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "feature": {
+            "type": "null"
+          }
         }
       }
     }
   ],
   "$defs": {
-    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" }
+    "hex": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    }
   }
 }

@@ -1,16 +1,16 @@
 {
   "schema_version": "release-assets-v1",
-  "generated_at": "2026-12-05T08:53:16.637923+00:00",
+  "generated_at": "2026-12-05T10:28:10.101633+00:00",
   "source": {
-    "git_sha": "b4e4d71b3e7e723cbdbb27985ecb89afcfd9d875",
-    "dirty": false
+    "git_sha": "9974bce8ddbcaeb2314743c605d362c2f2b8b00c",
+    "dirty": true
   },
   "assets": [
     {
       "path": "docs/FEATURE-PROFILES.md",
       "role": "feature-profile",
-      "bytes": 24333,
-      "sha256": "29ec7cb6664ab2525cd57349d91bde8f16a1c187d23eac727dea37450d2f4fcf"
+      "bytes": 25101,
+      "sha256": "ec7a9a37c9c51d51994b68b1d5d9be91a15a47b9ec563e93f4a4db2570a48875"
     },
     {
       "path": "docs/LFS-1.md",
@@ -33,14 +33,14 @@
     {
       "path": "docs/evidence/corpus.json",
       "role": "corpus-results",
-      "bytes": 469315,
-      "sha256": "171dd188f8c631687f463329d76e5af4febfc9e97541f786471ab0999214ad98"
+      "bytes": 469290,
+      "sha256": "d28b2e1b5f8c8c020dd4680a6cd4b1e7ebdf910f061141d7d1867b1180839869"
     },
     {
       "path": "docs/evidence/corpus.md",
       "role": "corpus-summary",
       "bytes": 50812,
-      "sha256": "4341588ce4573e0a36b80a851e003ceaed3e804a98467fac1195eec2cf6710d4"
+      "sha256": "094461167133940ccae6f64dd53b8567571de3641ec8e3502abbdea1ff61ab76"
     },
     {
       "path": "docs/schema/audit-summary.schema.json",
@@ -207,8 +207,8 @@
     {
       "path": "docs/schema/gc-admission.schema.json",
       "role": "cli-json-schema",
-      "bytes": 1920,
-      "sha256": "6cf021b39c720648110533df7c94caf788ab0da2f30ba3872ac960679181c4b5"
+      "bytes": 3136,
+      "sha256": "a982b71860c8ffff05fd24080f01c4e3ae291995da310808a0e4f3a813d7130e"
     },
     {
       "path": "docs/schema/gc-cost-model.schema.json",
@@ -255,8 +255,8 @@
     {
       "path": "docs/schema/gc-profile.schema.json",
       "role": "cli-json-schema",
-      "bytes": 2110,
-      "sha256": "91b9d982aa3156a1d90ae66c4888c97600119491375dcb52628955881364e480"
+      "bytes": 3187,
+      "sha256": "68ea1b19bb5fdbefb5ac8eced03bbc96aba60ade97c4459cb8f64790268fac19"
     },
     {
       "path": "docs/schema/gc-type-check.schema.json",

@@ -55,6 +55,7 @@ type ComponentArtifacts
 pub struct Opts {
   positional : Array[String]
   mut output : String?
+  mut profile : String?
   mut cost : String?
   mut policy : String?
   mut emit : String?

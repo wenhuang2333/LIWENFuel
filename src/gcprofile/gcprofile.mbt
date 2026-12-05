@@ -23,6 +23,13 @@ pub const GC_PROFILE_VERSION : String = "gc-restricted-0"
 pub const GC_PROFILE_STATUS : String = "defined-unsupported"
 
 ///|
+/// Phase C 分析准入 Profile：只放行四条 Core 堆类型的转换指令。
+pub const GC_PROFILE_V1_VERSION : String = "gc-restricted-1"
+
+///|
+pub const GC_PROFILE_V1_STATUS : String = "defined-analysis"
+
+///|
 pub const GC_PROFILE_COST_MODEL : String = "cost-v1"
 
 ///|
@@ -68,6 +75,19 @@ pub fn gc_module_shape() -> Array[String] {
 }
 
 ///|
+/// Phase C 分析准入 Profile 的模块形状约束。
+pub fn gc_module_shape_v1() -> Array[String] {
+  [
+    "core-module-version-1",
+    "gc-casts-func-extern-only",
+    "no-other-0xfb-instructions",
+    "no-gc-type-forms",
+    "no-gc-reference-types",
+    "no-gc-heap-types",
+  ]
+}
+
+///|
 /// 构造 Profile 并计算摘要。
 pub fn gc_profile() -> GcProfile {
   let supported_instructions : Array[String] = []
@@ -85,6 +105,29 @@ pub fn gc_profile() -> GcProfile {
     type_forms: @wasm.gc_type_form_table(),
     module_shape: shape,
     profile_sha256: gc_profile_sha256(),
+  }
+}
+
+///|
+/// 构造 Phase C 分析准入 Profile。
+pub fn gc_profile_v1() -> GcProfile {
+  {
+    schema_version: GC_PROFILE_SCHEMA_VERSION,
+    profile_version: GC_PROFILE_V1_VERSION,
+    status: GC_PROFILE_V1_STATUS,
+    cost_model: GC_PROFILE_COST_MODEL,
+    cost_status: GC_PROFILE_COST_STATUS,
+    supported_instructions: [
+      "ref.test",
+      "ref.test null",
+      "ref.cast",
+      "ref.cast null",
+    ],
+    supported_types: ["func", "extern"],
+    instructions: @wasm.gc_opcode_table(),
+    type_forms: @wasm.gc_type_form_table(),
+    module_shape: gc_module_shape_v1(),
+    profile_sha256: gc_profile_v1_sha256(),
   }
 }
 
@@ -123,6 +166,43 @@ fn gc_profile_canonical() -> String {
 /// Profile 目录摘要。
 pub fn gc_profile_sha256() -> String {
   @cert.sha256_hex(@utf8.encode(gc_profile_canonical()))
+}
+
+///|
+/// Phase C 分析准入 Profile 的规范化文本。
+fn gc_profile_v1_canonical() -> String {
+  let b = StringBuilder()
+  b.write_string(GC_PROFILE_SCHEMA_VERSION + "\n")
+  b.write_string("profile_version=" + GC_PROFILE_V1_VERSION + "\n")
+  b.write_string("status=" + GC_PROFILE_V1_STATUS + "\n")
+  b.write_string("cost_model=" + GC_PROFILE_COST_MODEL + "\n")
+  b.write_string("cost_status=" + GC_PROFILE_COST_STATUS + "\n")
+  for info in @wasm.gc_opcode_table() {
+    b.write_string(
+      "op|0x" +
+      hex2(info.subopcode) +
+      "|" +
+      info.name +
+      "|" +
+      info.immediate +
+      "\n",
+    )
+  }
+  for form in @wasm.gc_type_form_table() {
+    b.write_string("type|0x" + hex2(form.tag) + "|" + form.name + "\n")
+  }
+  for line in gc_module_shape_v1() {
+    b.write_string("shape|" + line + "\n")
+  }
+  b.write_string("supported_instructions=ref.test,ref.test null,ref.cast,ref.cast null\n")
+  b.write_string("supported_types=func,extern\n")
+  b.to_string()
+}
+
+///|
+/// Phase C 分析准入 Profile 的目录摘要。
+pub fn gc_profile_v1_sha256() -> String {
+  @cert.sha256_hex(@utf8.encode(gc_profile_v1_canonical()))
 }
 
 ///|
@@ -225,7 +305,129 @@ pub fn admit_gc(module_bytes : Bytes) -> GcAdmission {
 }
 
 ///|
+/// 统计解码后模块代码节中的 Phase C 转换指令。
+fn count_gc_cast_instructions(decoded : @wasm.Module) -> Int {
+  let mut n = 0
+  for body in decoded.codes {
+    for instr in body.instrs {
+      if instr.opcode >= 0xFB14 && instr.opcode <= 0xFB17 {
+        n = n + 1
+      }
+    }
+  }
+  n
+}
+
+///|
+/// 判定一个模块是否落在 Phase C 分析准入 Profile 内。
+///
+/// 这是特性层准入，不是模块合法性结论：操作数栈与局部变量的运行期类型
+/// 仍不在检查范围内。只接受 `func` / `extern` 堆类型操作数；其余 GC
+/// 指令、GC 类型形式与 GC 堆类型继续 fail-closed。
+pub fn admit_gc_v1(module_bytes : Bytes) -> GcAdmission {
+  let module_sha256 = @cert.sha256_hex(module_bytes)
+  let profile_sha = gc_profile_v1_sha256()
+  try @wasm.decode_module_gc_casts(module_bytes) catch {
+    @wasm.LfError::Unsupported(reason, offset) =>
+      make_admission_for(
+        GC_PROFILE_V1_VERSION,
+        profile_sha,
+        module_sha256,
+        "rejected",
+        Some("LF-E002"),
+        Some(reason),
+        Some(offset),
+        if reason.has_prefix("GC") {
+          "the gc-restricted-1 profile accepts only ref.test, ref.test null, ref.cast and ref.cast null with func or extern heap types; the module uses " +
+          reason
+        } else {
+          "the module was rejected before a GC verdict, using the non-GC feature " +
+          reason
+        },
+      )
+    @wasm.LfError::Malformed(reason, offset) =>
+      make_admission_for(
+        GC_PROFILE_V1_VERSION,
+        profile_sha,
+        module_sha256,
+        "malformed",
+        Some("LF-E001"),
+        None,
+        Some(offset),
+        reason,
+      )
+    error =>
+      make_admission_for(
+        GC_PROFILE_V1_VERSION,
+        profile_sha,
+        module_sha256,
+        "malformed",
+        Some(error.code()),
+        None,
+        if error.offset() >= 0 {
+          Some(error.offset())
+        } else {
+          None
+        },
+        error.reason(),
+      )
+  } noraise {
+    decoded => {
+      let observed = count_gc_cast_instructions(decoded)
+      if observed == 0 {
+        make_admission_for(
+          GC_PROFILE_V1_VERSION,
+          profile_sha,
+          module_sha256,
+          "not-gc",
+          None,
+          None,
+          None,
+          "the Core decoder accepted the module and observed no supported GC cast instruction",
+        )
+      } else {
+        make_admission_for(
+          GC_PROFILE_V1_VERSION,
+          profile_sha,
+          module_sha256,
+          "accepted-analysis",
+          None,
+          None,
+          None,
+          "feature-level admission only: the module uses " +
+          observed.to_string() +
+          " supported ref.test/ref.cast instruction(s) with func or extern heap types; stack-type validity is not checked",
+        )
+      }
+    }
+  }
+}
+
+///|
 fn make_admission(
+  module_sha256 : String,
+  status : String,
+  code : String?,
+  feature : String?,
+  offset : Int?,
+  reason : String,
+) -> GcAdmission {
+  make_admission_for(
+    GC_PROFILE_VERSION,
+    gc_profile_sha256(),
+    module_sha256,
+    status,
+    code,
+    feature,
+    offset,
+    reason,
+  )
+}
+
+///|
+fn make_admission_for(
+  profile_version : String,
+  profile_sha256 : String,
   module_sha256 : String,
   status : String,
   code : String?,
@@ -235,8 +437,8 @@ fn make_admission(
 ) -> GcAdmission {
   {
     schema_version: GC_ADMISSION_SCHEMA_VERSION,
-    profile_version: GC_PROFILE_VERSION,
-    profile_sha256: gc_profile_sha256(),
+    profile_version,
+    profile_sha256,
     module_sha256,
     status,
     code,
@@ -395,6 +597,7 @@ pub fn GcAdmission::to_json(self : GcAdmission) -> String {
 pub fn gc_admission_exit_code(status : String) -> Int32 {
   match status {
     "not-gc" => 0
+    "accepted-analysis" => 0
     "rejected" => 3
     _ => 2
   }

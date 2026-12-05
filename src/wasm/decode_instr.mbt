@@ -5,12 +5,22 @@
 /// memory64、扩展常量表达式一律拒绝，抛 LF-E002 并带特性名与字节偏移。
 pub struct InstrDecoder {
   index : OpIndex
+  /// Phase C：允许 `ref.test` / `ref.test null` / `ref.cast` / `ref.cast null`
+  /// 且堆类型操作数只接受 `func` / `extern`。默认关闭，保持 Phase A 的
+  /// 全量 GC 拒绝。
+  gc_casts : Bool
 }
 
 ///|
 /// 新建解码器。
 pub fn InstrDecoder::new() -> InstrDecoder {
-  { index: OpIndex::new() }
+  { index: OpIndex::new(), gc_casts: false }
+}
+
+///|
+/// 新建允许 Core 堆类型 `ref.test` / `ref.cast` 子集的解码器。
+pub fn InstrDecoder::new_gc_casts() -> InstrDecoder {
+  { index: OpIndex::new(), gc_casts: true }
 }
 
 ///|
@@ -28,9 +38,33 @@ pub fn InstrDecoder::decode_instr(
   let offset = r.offset()
   let b = r.read_byte()
   let code = b.to_int()
-  // GC 前缀：读出子操作码，用 Profile 目录里的规范助记符拒绝。
+  // GC 前缀：读出子操作码。Phase C 的 `gc-restricted-1` 只放行四条
+  // 转换指令，且堆类型操作数只接受单字节的 `func` / `extern`；其余
+  // 子操作码与堆类型仍用 Profile 目录里的规范助记符拒绝。
   if code == 0xFB {
     let sub = u32_index(read_uleb32(r))
+    if self.gc_casts && sub >= 0x14 && sub <= 0x17 {
+      let heap = r.read_byte()
+      if heap == b'\x70' || heap == b'\x6f' {
+        let name = match sub {
+          0x14 => "ref.test"
+          0x15 => "ref.test null"
+          0x16 => "ref.cast"
+          _ => "ref.cast null"
+        }
+        return {
+          opcode: 0xFB00 + sub,
+          name,
+          imm: Imm::RefType(heap),
+          offset,
+        }
+      }
+      let reason = match gc_heap_type_name(heap.to_int()) {
+        Some(name) => "GC (" + name + ")"
+        None => "GC (heap type operand is not func or extern)"
+      }
+      raise LfError::Unsupported(reason, offset)
+    }
     let name = match gc_opcode_name(sub) {
       Some(name) => name
       None => "unknown opcode 0xfb " + sub.to_string()

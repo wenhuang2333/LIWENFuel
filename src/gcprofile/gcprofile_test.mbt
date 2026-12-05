@@ -229,3 +229,90 @@ test "a malformed module is reported as malformed" {
   assert_eq(admission.code, Some("LF-E001"))
   assert_true(admission.to_json().contains("\"status\": \"malformed\""))
 }
+
+///|
+fn cast_module(body : Bytes) -> Bytes {
+  if body.length() != 6 {
+    abort("cast_module expects a 6-byte body")
+  }
+  empty_module() +
+  b"\x01\x04\x01\x60\x00\x00" +
+  b"\x03\x02\x01\x00" +
+  b"\x0a\x08\x01\x06" +
+  body
+}
+
+///|
+test "gc-restricted-1 is an analysis-only profile with four instructions" {
+  let profile = @gcprofile.gc_profile_v1()
+  assert_eq(profile.profile_version, "gc-restricted-1")
+  assert_eq(profile.status, "defined-analysis")
+  assert_eq(profile.supported_instructions.length(), 4)
+  assert_eq(profile.supported_instructions[0], "ref.test")
+  assert_eq(profile.supported_instructions[3], "ref.cast null")
+  assert_eq(profile.supported_types.length(), 2)
+  assert_eq(profile.module_shape.length(), 6)
+  assert_eq(profile.profile_sha256.length(), 64)
+  assert_eq(profile.profile_sha256, @gcprofile.gc_profile_v1_sha256())
+  assert_true(profile.profile_sha256 != @gcprofile.gc_profile_sha256())
+}
+
+///|
+test "gc-restricted-1 accepts ref.test with a func heap type" {
+  let admission = @gcprofile.admit_gc_v1(
+    cast_module(b"\x00\xfb\x14\x70\x1a\x0b"),
+  )
+  assert_eq(admission.status, "accepted-analysis")
+  assert_eq(admission.profile_version, "gc-restricted-1")
+  assert_eq(admission.code, None)
+  assert_eq(admission.feature, None)
+  assert_eq(admission.offset, None)
+  assert_eq(@gcprofile.gc_admission_exit_code(admission.status), 0)
+}
+
+///|
+test "gc-restricted-1 accepts ref.cast null with an extern heap type" {
+  let admission = @gcprofile.admit_gc_v1(
+    cast_module(b"\x00\xfb\x17\x6f\x1a\x0b"),
+  )
+  assert_eq(admission.status, "accepted-analysis")
+  assert_eq(admission.code, None)
+}
+
+///|
+test "gc-restricted-1 rejects non-Core heap type operands" {
+  let admission = @gcprofile.admit_gc_v1(
+    cast_module(b"\x00\xfb\x14\x6e\x1a\x0b"),
+  )
+  assert_eq(admission.status, "rejected")
+  assert_eq(admission.code, Some("LF-E002"))
+  assert_eq(admission.feature, Some("GC (any heap type)"))
+}
+
+///|
+test "gc-restricted-1 rejects other GC instructions" {
+  let admission = @gcprofile.admit_gc_v1(
+    cast_module(b"\x00\xfb\x00\x00\x1a\x0b"),
+  )
+  assert_eq(admission.status, "rejected")
+  assert_eq(admission.feature, Some("GC struct.new"))
+}
+
+///|
+test "gc-restricted-1 rejects GC type forms" {
+  let admission = @gcprofile.admit_gc_v1(
+    empty_module() + b"\x01\x05\x01\x4e\x00\x00\x00\x00",
+  )
+  assert_eq(admission.status, "rejected")
+  assert_eq(admission.code, Some("LF-E002"))
+}
+
+///|
+test "default admission still rejects a Core-heap ref.test" {
+  let admission = @gcprofile.admit_gc(
+    cast_module(b"\x00\xfb\x14\x70\x1a\x0b"),
+  )
+  assert_eq(admission.status, "rejected")
+  assert_eq(admission.feature, Some("GC ref.test"))
+  assert_eq(admission.profile_version, "gc-restricted-0")
+}

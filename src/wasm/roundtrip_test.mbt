@@ -374,3 +374,63 @@ test "control: branch label index beyond depth rejected at admission" {
   let valid = prefix + b"\x0A\x09\x01\x07\x00\x02\x40\x0C\x00\x0B\x0B"
   let _ = @wasm.decode_module(valid)
 }
+
+///|
+/// Phase C：四条转换指令的最小模块，堆类型与操作数同为 `func` / `extern`。
+fn phase_c_cast_module(sub : Byte, heap : Byte) -> Bytes {
+  let body = Bytes::from_array([
+    b'\x00', b'\xd0', heap, b'\xfb', sub, heap, b'\x1a', b'\x0b',
+  ])
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01\x04\x01\x60\x00\x00" +
+  b"\x03\x02\x01\x00" +
+  b"\x0a\x0a\x01\x08" +
+  body
+}
+
+///|
+test "Phase C cast decode encode roundtrip" {
+  let cases : Array[(Byte, String, Byte)] = [
+    (b'\x14', "ref.test", b'\x70'),
+    (b'\x15', "ref.test null", b'\x70'),
+    (b'\x16', "ref.cast", b'\x70'),
+    (b'\x17', "ref.cast null", b'\x70'),
+    (b'\x14', "ref.test", b'\x6f'),
+    (b'\x15', "ref.test null", b'\x6f'),
+    (b'\x16', "ref.cast", b'\x6f'),
+    (b'\x17', "ref.cast null", b'\x6f'),
+  ]
+  for (sub, name, heap) in cases {
+    let src = phase_c_cast_module(sub, heap)
+    let m = @wasm.decode_module_gc_casts(src)
+    assert_eq(m.codes[0].instrs.length(), 4)
+    let cast = m.codes[0].instrs[1]
+    assert_eq(cast.opcode, 0xFB00 + sub.to_int())
+    assert_eq(cast.name, name)
+    match cast.imm {
+      @wasm.Imm::RefType(actual) => assert_eq(actual, heap)
+      _ => abort("expected a ref-type immediate")
+    }
+    assert_eq(@wasm.encode_module(m), src)
+  }
+}
+
+///|
+test "Phase C casts stay fail-closed in the default decoder" {
+  let src = phase_c_cast_module(b'\x14', b'\x70')
+  let e = try @wasm.decode_module(src) catch { err => err } noraise {
+    _ => abort("expected a rejection")
+  }
+  assert_eq(e.code(), "LF-E002")
+  assert_eq(e.reason(), "GC ref.test")
+}
+
+///|
+test "Phase C decoder rejects a non-func-extern cast heap" {
+  let src = phase_c_cast_module(b'\x14', b'\x6e')
+  let e = try @wasm.decode_module_gc_casts(src) catch { err => err } noraise {
+    _ => abort("expected a rejection")
+  }
+  assert_eq(e.code(), "LF-E002")
+  assert_eq(e.reason(), "GC (any heap type)")
+}

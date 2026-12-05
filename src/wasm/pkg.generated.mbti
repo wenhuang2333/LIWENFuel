@@ -46,6 +46,8 @@ pub fn classify_prefix(Byte) -> String?
 
 pub fn decode_module(Bytes) -> Module raise LfError
 
+pub fn decode_module_gc_casts(Bytes) -> Module raise LfError
+
 pub fn empty_sha256() -> String
 
 pub fn encode_func_body(FuncBody) -> Bytes
@@ -461,9 +463,11 @@ pub(all) struct Instr {
 
 pub struct InstrDecoder {
   index : OpIndex
+  gc_casts : Bool
 }
 pub fn InstrDecoder::decode_instr(Self, Reader, Int32) -> Instr raise LfError
 pub fn InstrDecoder::new() -> Self
+pub fn InstrDecoder::new_gc_casts() -> Self
 
 pub(all) struct LocalDecl {
   count : Int32

@@ -19,12 +19,20 @@
   ],
   "properties": {
     "schema_version": { "const": "gc-profile-v1" },
-    "profile_version": { "const": "gc-restricted-0" },
-    "status": { "const": "defined-unsupported" },
+    "profile_version": { "enum": ["gc-restricted-0", "gc-restricted-1"] },
+    "status": { "enum": ["defined-unsupported", "defined-analysis"] },
     "cost_model": { "const": "cost-v1" },
     "cost_status": { "const": "undefined-for-gc" },
-    "supported_instructions": { "type": "array", "maxItems": 0 },
-    "supported_types": { "type": "array", "maxItems": 0 },
+    "supported_instructions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["ref.test", "ref.test null", "ref.cast", "ref.cast null"] }
+    },
+    "supported_types": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "enum": ["func", "extern"] }
+    },
     "instructions": {
       "type": "array",
       "minItems": 31,
@@ -42,11 +50,35 @@
     "module_shape": {
       "type": "array",
       "minItems": 5,
-      "maxItems": 5,
+      "maxItems": 6,
       "items": { "type": "string", "minLength": 1 }
     },
     "profile_sha256": { "$ref": "#/$defs/hex" }
   },
+  "allOf": [
+    {
+      "if": { "properties": { "profile_version": { "const": "gc-restricted-0" } }, "required": ["profile_version"] },
+      "then": {
+        "properties": {
+          "status": { "const": "defined-unsupported" },
+          "supported_instructions": { "maxItems": 0 },
+          "supported_types": { "maxItems": 0 },
+          "module_shape": { "minItems": 5, "maxItems": 5 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "profile_version": { "const": "gc-restricted-1" } }, "required": ["profile_version"] },
+      "then": {
+        "properties": {
+          "status": { "const": "defined-analysis" },
+          "supported_instructions": { "minItems": 4, "maxItems": 4 },
+          "supported_types": { "minItems": 2, "maxItems": 2 },
+          "module_shape": { "minItems": 6, "maxItems": 6 }
+        }
+      }
+    }
+  ],
   "$defs": {
     "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
     "instruction": {

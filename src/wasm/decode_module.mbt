@@ -9,8 +9,24 @@ pub const MAX_MODULE_BYTES : Int = 67108864
 pub const MAX_FUNC_BODY_BYTES : Int = 8388608
 
 ///|
-/// 解码整个模块。
+/// 解码整个模块，保持 Phase A 的全量 GC 拒绝。
 pub fn decode_module(bytes : Bytes) -> Module raise LfError {
+  decode_module_impl(bytes, false)
+}
+
+///|
+/// 解码整个模块，允许 Phase C 的 Core 堆类型 `ref.test` / `ref.cast` 子集。
+/// 类型节、导入、表、全局、元素段与局部声明仍按原规则拒绝 GC 类型。
+pub fn decode_module_gc_casts(bytes : Bytes) -> Module raise LfError {
+  decode_module_impl(bytes, true)
+}
+
+///|
+/// 解码实现的共享入口。
+fn decode_module_impl(
+  bytes : Bytes,
+  allow_gc_casts : Bool,
+) -> Module raise LfError {
   if bytes.length() > MAX_MODULE_BYTES {
     raise LfError::LimitExceeded("module size")
   }
@@ -84,7 +100,7 @@ pub fn decode_module(bytes : Bytes) -> Module raise LfError {
         }
         start = Some(value)
       }
-      SEC_CODE => decode_codes(payload, payload_abs_start, codes)
+      SEC_CODE => decode_codes(payload, payload_abs_start, codes, allow_gc_casts)
       SEC_CUSTOM => decode_custom(payload, customs)
       SEC_TABLE => {
         // fail-closed：多表未支持；表元素类型必须是 Core 的 func/extern 引用。
@@ -811,10 +827,15 @@ fn decode_codes(
   payload : Bytes,
   code_payload_start : Int,
   out : Array[FuncBody],
+  allow_gc_casts : Bool,
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
   let n = u32_index(read_uleb32(r))
-  let decoder = InstrDecoder::new()
+  let decoder = if allow_gc_casts {
+    InstrDecoder::new_gc_casts()
+  } else {
+    InstrDecoder::new()
+  }
   let mut i = 0
   while i < n {
     let size = u32_index(read_uleb32(r))

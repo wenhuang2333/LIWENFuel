@@ -4,7 +4,15 @@
 /// 编码必须与解码严格互逆：LFS-1 §4.8 的 V3 擦除等价依赖这一点。
 pub fn encode_instr(instr : Instr) -> Bytes {
   let out = []
-  if instr.opcode >= 0xFC00 {
+  if instr.opcode >= 0xFB00 && instr.opcode < 0xFC00 {
+    // 0xFB 前缀：Phase C 的 GC 转换子集使用 `opcode = 0xFB00 + 子操作码`
+    out.push(b'\xfb')
+    let sub = instr.opcode - 0xFB00
+    let sub_bytes = encode_uleb32(sub.reinterpret_as_uint())
+    for b in sub_bytes.to_array() {
+      out.push(b)
+    }
+  } else if instr.opcode >= 0xFC00 {
     // 0xFC 前缀：子操作码用 uleb32
     out.push(b'\xfc')
     let sub = instr.opcode - 0xFC00

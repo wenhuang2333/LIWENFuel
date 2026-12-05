@@ -1,6 +1,6 @@
 # Wasm-GC Phase A 受限 Profile
 
-本文件描述 `gc-restricted-0` Profile 与其准入命令。Profile 是关闭的目录，不是支持声明：当前没有一条 GC 指令或 GC 类型进入计量流水线，`cost-v1` 不覆盖 GC。
+本文件描述两个 GC 准入 Profile：`gc-restricted-0`（关闭目录，拒绝全部 GC 构造）与 `gc-restricted-1`（Phase C 分析准入，只放行四条 Core 堆类型的转换指令）。两者都不是支持声明：`cost-v1` 不覆盖 GC，也没有一条 GC 指令进入计量流水线。
 
 ## 1 范围
 
@@ -59,6 +59,35 @@ GC 抽象堆类型 `0x69` exn、`0x6A` array、`0x6B` struct、`0x6C` i31、`0x6
 | `no-gc-heap-types` | 值类型、表/元素引用类型与 `ref.null` 立即数不出现 GC 抽象堆类型 |
 
 检查位置包括类型节、导入描述、全局类型与初始化表达式、表元素类型、元素段（全部 8 种 flags 形式、偏移表达式与元素表达式）、函数局部声明、函数体指令。元素段与表节按只读方式扫描，原始载荷仍按透传处理，插桩不改变其字节。
+
+### 2.4 Phase C 分析准入 Profile：`gc-restricted-1`
+
+`gc-restricted-1` 在 `gc-restricted-0` 的封闭目录上放行四条转换指令，用于特性层准入分析。目录其余条目仍是未支持状态，不因该 Profile 变为可计量。
+
+| 字段 | 内容 |
+| --- | --- |
+| Profile 版本 | `gc-restricted-1` |
+| 状态 | `defined-analysis` |
+| 支持指令 | `ref.test`、`ref.test null`、`ref.cast`、`ref.cast null`（`0xFB 0x14`–`0xFB 0x17`） |
+| 支持类型 | `func`（`0x70`）、`extern`（`0x6F`） |
+| 成本模型 | `cost-v1` |
+| GC 成本状态 | `undefined-for-gc` |
+| 准入状态 | `accepted-analysis`（退出码 0） |
+
+六条模块形状不变量：
+
+| 形状行 | 含义 |
+| --- | --- |
+| `core-module-version-1` | 只接受版本 1 的 Core Module |
+| `gc-casts-func-extern-only` | 只放行四条转换指令，堆类型操作数只接受 `func` / `extern` |
+| `no-other-0xfb-instructions` | 其余 `0xFB` 子操作码继续 fail-closed |
+| `no-gc-type-forms` | 类型节不出现 rec/sub/struct/array/ref 类型形式 |
+| `no-gc-reference-types` | 类型、导入、全局、表、元素段不出现 GC 引用类型 |
+| `no-gc-heap-types` | 值类型、表/元素引用类型与 `ref.null` 立即数不出现 GC 抽象堆类型 |
+
+判定只读 `0xFB` 子操作码后的首个堆类型字节：`0x70` / `0x6F` 进入解码，其它字节立即以 `LF-E002` 拒绝。具体 `typeidx` 编码不属于本 Profile。判定不检查操作数栈、局部变量或函数签名中的运行期类型关系；`accepted-analysis` 的 `reason` 明确写出 `feature-level admission only` 与 `stack-type validity is not checked`。
+
+同一模块在默认 Profile（`gc-restricted-0`）下仍以 `GC ref.test` 等名字拒绝，退出码 3；只有显式 `--profile gc-restricted-1` 得到 `accepted-analysis`。因此既有准入结果与 `gc-restricted-0` 的摘要保持不变。
 
 ## 3 类型节结构图
 
@@ -172,12 +201,13 @@ GC 引用值类型可以出现在 Core 指令的立即数位置，扫描器必�
 
 ## 10 准入报告
 
-`gc-admit <module.wasm>` 对模块做一次常规解码，并把结果映射为三种状态：
+`gc-admit <module.wasm>` 对模块做一次常规解码，并把结果映射为四种状态：
 
 | 状态 | 退出码 | 报告字段 | 含义 |
 | --- | --- | --- | --- |
 | `not-gc` | 0 | `code`、`feature`、`offset` 为 `null` | 未观察到 GC 构造，模块仍受 LFS-1 Core 子集约束 |
-| `rejected` | 3 | `code=LF-E002`，带 `feature` 与 `offset` | 观察到 GC 构造，或观察到其它不支持特性 |
+| `accepted-analysis` | 0 | `code`、`feature`、`offset` 为 `null` | `gc-restricted-1` 观察到至少一条 `func` / `extern` 转换指令并通过 Core 解码；只做特性层准入，不检查栈类型 |
+| `rejected` | 3 | `code=LF-E002`，带 `feature` 与 `offset` | 观察到 Profile 外的 GC 构造，或观察到其它不支持特性 |
 | `malformed` | 2 | `code` 为具体 LF-E00x，`feature=null` | 字节畸形、资源超限或其它输入错误 |
 
 `rejected` 的 `reason` 明确写出是 GC 还是 non-GC feature。GC 构造一律不退化为 `LF-E001`；畸形与不支持特性保持分离。准入不产生插桩模块、证书或部分计量结果。
@@ -187,11 +217,13 @@ GC 引用值类型可以出现在 Core 指令的立即数位置，扫描器必�
 ## 11 命令
 
 ```sh
-liwenfuel gc-profile            # 人类可读摘要
+liwenfuel gc-profile            # gc-restricted-0，人类可读摘要
+liwenfuel gc-profile --profile gc-restricted-1   # Phase C 分析准入目录
 liwenfuel gc-profile --json     # gc-profile-v1
 liwenfuel gc-profile -o FILE    # 原子写入报告，同时打印摘要或 JSON
 
-liwenfuel gc-admit module.wasm            # 人类可读摘要
+liwenfuel gc-admit module.wasm            # 默认按 gc-restricted-0 判定
+liwenfuel gc-admit module.wasm --profile gc-restricted-1  # 特性层分析准入
 liwenfuel gc-admit module.wasm --json     # gc-admission-v1
 liwenfuel gc-admit module.wasm -o FILE
 
@@ -259,14 +291,14 @@ liwenfuel gc-check-graph module.wasm -o FILE
 | `docs/schema/gc-inventory-check.schema.json` | `gc-check-inventory --json` / `-o` |
 | `docs/schema/gc-graph-check.schema.json` | `gc-check-graph --json` / `-o` |
 
-十一份 Schema 都是封闭对象：`additionalProperties: false`，版本、状态、成本身份和数组长度固定。准入 Schema 对 `not-gc`、`rejected`、`malformed` 分别约束字段组合，`rejected` 必须携带 `LF-E002`、非空 feature 和非负整数 offset；结构图 Schema 按 `kind` 约束字段、参数与结果数组，并要求 `array` 恰好一个字段；类型检查 Schema 固定二十条 `checks` 与一条 `not_checked`，`valid` 时 `issues` 为空、`invalid` 时至少一条，issue code 限定为三十四种已发出的诊断；类型复查 Schema 要求 `verified` 时差异为空、`mismatch` 时至少一条，并把两侧状态与 issue 条数绑定；清单 Schema 约束状态与条数的一致性、立即数种类和数组长度；成本 Schema 固定 31 条规则、成功/失败账本、宿主记录项，并按来源约束动态字段组合与 `receipt_ready=false`；计量计划 Schema 按站点来源约束检查点、`units`、`static_cost` 与运行期操作数，并要求状态、`static_complete` 与 `dynamic_sites` 一致；计划检查 Schema 要求 `verified` 时差异为空、`mismatch` 时至少一条差异，并绑定两侧摘要；清单检查 Schema 另绑定第一/第二清单摘要、两侧函数体/指令/立即数计数，并采用同一差异规则；结构图检查 Schema 绑定两侧结构图摘要、首个 GC 偏移与类型/字段计数，`verified` 时差异为空。
+十一份 Schema 都是封闭对象：`additionalProperties: false`，版本、状态、成本身份和数组长度固定。`gc-profile.schema.json` 允许 `gc-restricted-0` / `gc-restricted-1` 两个版本，并按 `profile_version` 条件约束状态、支持数组和模块形状行数：`gc-restricted-0` 的支持集为空、模块形状 5 行；`gc-restricted-1` 的支持指令 4 条、支持类型 2 条、模块形状 6 行。准入 Schema 对 `not-gc`、`accepted-analysis`、`rejected`、`malformed` 分别约束字段组合，`accepted-analysis` 与 `not-gc` 都清空 code/feature/offset，`rejected` 必须携带 `LF-E002`、非空 feature 和非负整数 offset；结构图 Schema 按 `kind` 约束字段、参数与结果数组，并要求 `array` 恰好一个字段；类型检查 Schema 固定二十条 `checks` 与一条 `not_checked`，`valid` 时 `issues` 为空、`invalid` 时至少一条，issue code 限定为三十四种已发出的诊断；类型复查 Schema 要求 `verified` 时差异为空、`mismatch` 时至少一条，并把两侧状态与 issue 条数绑定；清单 Schema 约束状态与条数的一致性、立即数种类和数组长度；成本 Schema 固定 31 条规则、成功/失败账本、宿主记录项，并按来源约束动态字段组合与 `receipt_ready=false`；计量计划 Schema 按站点来源约束检查点、`units`、`static_cost` 与运行期操作数，并要求状态、`static_complete` 与 `dynamic_sites` 一致；计划检查 Schema 要求 `verified` 时差异为空、`mismatch` 时至少一条差异，并绑定两侧摘要；清单检查 Schema 另绑定第一/第二清单摘要、两侧函数体/指令/立即数计数，并采用同一差异规则；结构图检查 Schema 绑定两侧结构图摘要、首个 GC 偏移与类型/字段计数，`verified` 时差异为空。
 
 不变量：
 
-1. `supported_instructions` 与 `supported_types` 为空；加入任一支持项必须发布新的 `profile_version` 与摘要。
+1. `gc-restricted-0` 的 `supported_instructions` 与 `supported_types` 为空；`gc-restricted-1` 只登记四条转换指令与 `func` / `extern` 两种堆类型。加入任一支持项或改变堆类型集合必须发布新的 `profile_version` 与摘要。
 2. `cost_status=undefined-for-gc`；GC 不进入 `cost-v1`，不改变现有 `rule_sha256`。
-3. 任何 GC 构造都 fail-closed，错误分类为 `LF-E002`，偏移为模块绝对偏移。
-4. `gc-admit` 只做准入分类，不证明类型合法性、不执行、不计量。
+3. 默认 Profile 下任何 GC 构造都 fail-closed，错误分类为 `LF-E002`，偏移为模块绝对偏移；`gc-restricted-1` 只对四条转换指令与 `func` / `extern` 堆类型返回 `accepted-analysis`，其余构造保持同一错误分类。
+4. `gc-admit` 只做准入分类，不证明类型合法性、不执行、不计量；`accepted-analysis` 不表示取到了操作数栈上的 `ref`，也不表示指令可计费。
 5. `gc-type-graph` 只描述类型节；`parsed-unsupported` 不改变准入结论，也不产生可执行制品。
 6. `gc-inventory` 只逐条记录 GC 指令与立即数；`observed-unsupported` 不是支持声明，也不改变准入结论。
 7. `gc-cost` 使用独立身份 `gc-cost-v0`；`receipt_ready_rules=0`，不签发收据，不参与准入或计量。
@@ -289,9 +321,12 @@ moon test --target native src/wasm
 moon test --target native src/gcprofile
 python3 script/gc_profile_test.py \
   --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+python3 script/gc_phase_c_test.py \
+  --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+python3 script/gc_phase_c_baseline_test.py
 ```
 
-当前实测：`src/wasm` 单元测试 95/95；`src/gcprofile` 单元测试 260/260，在 `wasm`、`wasm-gc`、`js`、`native` 四后端通过；`gc_profile_test.py` 1122/1122，包含 limits flags 的单字节语义（定义内存与导入表/导入内存的填充编码 `80 00` 由准入按 `LF-E002` 退出 3、五条分析命令按 `LF-E002` 退出 2）、节序与重复节（八条分析命令对乱序或重复的类型/导入/函数/表/内存/全局/导出/start/元素/数据计数/代码/数据节均以 `LF-E001` 退出 2）、DataCount 与数据节条目数一致（六条分析命令对不一致、数据节缺失、空载荷与尾随字节退出 2，三种合法形态退出 0）、导入节与内存节结构（六条命令对非法 UTF-8 名称、非法 import kind、缺失 max 的 shared 内存与保留 limits flags 退出 2，tag 导入按 `LF-E002` 拒绝，三种合法形态退出 0）、其余节载荷（表、全局、导出、start、元素与函数节的非法载荷由五条分析命令退出 2，函数体未知指令由清单、计划与类型检查拒绝）、tag 节与 tag 导出（id 13 与导出 kind 4 的模块在六条命令上按 `LF-E002` 退出 2）、未知类型字节与块类型（导入表、表、元素段、`select` 与块类型的未知字节由六条命令按 `LF-E001` 退出 2，GC 块类型准入按 `LF-E002` 拒绝、分析接受）、表与内存总数（两张导入表、导入表加定义表、两张导入内存与导入内存加定义内存由 `gc-admit` 按 `LF-E002` 拒绝，单张导入表加单张导入内存接受）、控制帧配对（未闭合块、多余 `end` 与 `else` 位于块外由准入与五条分析命令按 `LF-E001` 拒绝，配对的 `if`/`else` 结构接受）、分支标签界内（`br`/`br_if`/`br_table`/`br_on_null`/`br_on_non_null` 的越界标签由准入与五条分析命令按 `LF-E001` 拒绝，界内标签接受）、块类型 s33 索引（padded `81 00` 与 canonical `C0 00` 在六条命令接受，负数、超长与 2^31 溢出的多字节形式在准入与五条分析命令按 `LF-E001` 拒绝）、limits 最小值/最大值顺序（定义与导入的表/内存 min>max 由类型检查报 `table-limit-min-greater-than-max` 或 `memory-limit-min-greater-than-max`、退出 3，独立复查 `verified`，准入、结构图、清单与计划仍退出 0；min=max 与未声明 max 的类型检查 `valid`）、limits 完整 u32 取值（表 min 与 max 到 `0xFFFFFFFF` 的合法模块在六条命令接受、类型检查 `valid`，min 0xFFFFFFFF>max 1 按无符号比较报 `table-limit-min-greater-than-max`）、内存页上限（定义与导入内存的 min 或 max 超过 65536 页由类型检查报 `memory-limit-too-large`、退出 3，独立复查 `verified`，准入、结构图、清单与计划仍退出 0；65536 页与 min=max=65536 的类型检查 `valid`，65537 页的表仍 `valid`，max 为 0xFFFFFFFF 时按无符号语义仍超上限）、Profile 摘要重算、GC 成本模型的 31 条规则/来源/摘要重算/确定性、独立成本检查的第二份规则表/规范摘要一致/已发布模型核对/规则与摘要篡改拒绝/未知 schema、GC 计量计划的静态/立即数/运行期站点/摘要重算/确定性、独立计划检查的验证/摘要绑定/确定性/已发布计划绑定（摘要漂移、模块漂移、畸形 JSON、缺参）、独立清单检查的 36 条指令/41 个立即数验证/摘要绑定/核心模块/确定性/畸形输入/已发布清单绑定（摘要漂移、模块漂移、畸形 JSON、缺参）、独立结构图检查的 22 个类型/8 个字段/首个 GC 偏移/摘要绑定/核心模块/确定性/畸形输入/已发布结构图绑定（摘要漂移、模块漂移、畸形 JSON、缺参）、类型完整性检查的二十条规则/摘要重算/确定性/三十四种拒绝诊断/具体类型引用不越过所属 rec group 的末端（含普通类型、rec group 成员、自引用与互递归引用）/间接调用表操作数（表索引界内与表元素类型为 `(ref null func)` 的子类型，含导入表与具体 func 类型表）/定义表的默认值与 `0x40` 初始化表达式（非空元素类型无初始化报 `non-defaultable-table`，导入表不受限）/活动元素段目标表与声明类型（表索引界内且段类型 <: 表元素类型，索引式非空 `(ref func)`、表达式段可空、被动段跳过）/字段可变性与协变/结构体字段前缀扩展（追加字段合法，删去或改写前缀字段被拒）/函数参数逆变与结果协变/GC 与 Core 指令类型操作数（含 `call`/`return_call` 与 `ref.func` 的函数索引界内/导出、元素段、全局与表初始化表达式声明、索引式元素段函数索引列表界内，`call_ref`/`return_call_ref` 的类型索引界内，全局与表初始化的 `ref.func` 同时声明、start 不声明；`global.get`/`global.set` 的全局索引界内、`global.set` 目标全局可变、需内存指令与活动数据段的内存索引界内、`memory.init`/`data.drop` 的数据段索引界内、`local.get`/`local.set`/`local.tee` 的局部索引界内（含参数与多组声明局部）、导出项目标索引界内（函数、表、内存与全局，含导入表计入表索引空间）、导出名合法 UTF-8 且节内唯一（重复名报 `duplicate-export-name`）、函数节与代码节函数体数一致（解码阶段 `LF-E001`）、start 入口的函数索引/`[] -> []` 签名与常量表达式 `global.get` 的可见性/不可变性与结果类型兼容；`table.get`/`set`/`grow`/`size`/`fill`/`init`/`copy` 与 `elem.drop` 的表/元素段索引和元素类型兼容）/默认存储/字段访问的 packed 模式与可变性/`array.copy` 目标元素可变性/`array.copy` 源元素到目标元素的子类型（含声明 supertype、抽象堆类型方向、空值方向与 rec group 对齐的结构等价，已访问对按成对索引精确比较）/`array.new_data` 与 `array.new_elem` 的段索引界内、存储种类与元素段声明类型/`br_on_cast` 与 `br_on_cast_fail` 的 `castflags,labelidx,heaptype,heaptype` 解码（含抽象与具体堆类型操作数、非法 `castflags` fail-closed）与目标引用类型必须可赋给源引用类型的兼容性（含空值方向、声明 supertype 链与结构等价）/模块形状类型引用（导入、函数节、表、全局初始化、元素段与函数局部）/互递归与 forward supertype 解析、类型检查的独立复查/摘要重算/确定性/畸形输入/已发布报告绑定（摘要篡改、计数篡改、模块漂移、未知 schema、缺参）、Core 模块、GC 指令、未知子操作码、7 种类型形式、5 处堆类型位置（函数体、全局初始化、表、元素类型、元素表达式）、类型节结构图（rec group、subtype、字段、摘要重算与确定性）、GC 指令清单（子操作码、立即数、绝对偏移、`struct.get` 双立即数、GC 块类型跳过、分支标签界内、`else`/`end` 配对与摘要重算/确定性）、真实 MoonBit wasm-gc 模块、标准输入、SIMD 拒绝与畸形输入；`script/schema_check.py` 在设置 `LIWENFUEL_WASM5` 时验证 68 项、2 个严格结尾负例、0 项未执行。
+当前实测：`src/wasm` 单元测试 98/98；`src/gcprofile` 单元测试 267/267，在 `wasm`、`wasm-gc`、`js`、`native` 四后端通过；`gc_profile_test.py` 1122/1122；`gc_phase_c_test.py` 142/142 项通过，其中 9 个正例模块与 `wasm-tools validate` 一致；`schema_check.py` 70 项、2 个严格结尾负例、0 项未执行。`gc_profile_test.py` 包含 limits flags 的单字节语义（定义内存与导入表/导入内存的填充编码 `80 00` 由准入按 `LF-E002` 退出 3、五条分析命令按 `LF-E002` 退出 2）、节序与重复节（八条分析命令对乱序或重复的类型/导入/函数/表/内存/全局/导出/start/元素/数据计数/代码/数据节均以 `LF-E001` 退出 2）、DataCount 与数据节条目数一致（六条分析命令对不一致、数据节缺失、空载荷与尾随字节退出 2，三种合法形态退出 0）、导入节与内存节结构（六条命令对非法 UTF-8 名称、非法 import kind、缺失 max 的 shared 内存与保留 limits flags 退出 2，tag 导入按 `LF-E002` 拒绝，三种合法形态退出 0）、其余节载荷（表、全局、导出、start、元素与函数节的非法载荷由五条分析命令退出 2，函数体未知指令由清单、计划与类型检查拒绝）、tag 节与 tag 导出（id 13 与导出 kind 4 的模块在六条命令上按 `LF-E002` 退出 2）、未知类型字节与块类型（导入表、表、元素段、`select` 与块类型的未知字节由六条命令按 `LF-E001` 退出 2，GC 块类型准入按 `LF-E002` 拒绝、分析接受）、表与内存总数（两张导入表、导入表加定义表、两张导入内存与导入内存加定义内存由 `gc-admit` 按 `LF-E002` 拒绝，单张导入表加单张导入内存接受）、控制帧配对（未闭合块、多余 `end` 与 `else` 位于块外由准入与五条分析命令按 `LF-E001` 拒绝，配对的 `if`/`else` 结构接受）、分支标签界内（`br`/`br_if`/`br_table`/`br_on_null`/`br_on_non_null` 的越界标签由准入与五条分析命令按 `LF-E001` 拒绝，界内标签接受）、块类型 s33 索引（padded `81 00` 与 canonical `C0 00` 在六条命令接受，负数、超长与 2^31 溢出的多字节形式在准入与五条分析命令按 `LF-E001` 拒绝）、limits 最小值/最大值顺序（定义与导入的表/内存 min>max 由类型检查报 `table-limit-min-greater-than-max` 或 `memory-limit-min-greater-than-max`、退出 3，独立复查 `verified`，准入、结构图、清单与计划仍退出 0；min=max 与未声明 max 的类型检查 `valid`）、limits 完整 u32 取值（表 min 与 max 到 `0xFFFFFFFF` 的合法模块在六条命令接受、类型检查 `valid`，min 0xFFFFFFFF>max 1 按无符号比较报 `table-limit-min-greater-than-max`）、内存页上限（定义与导入内存的 min 或 max 超过 65536 页由类型检查报 `memory-limit-too-large`、退出 3，独立复查 `verified`，准入、结构图、清单与计划仍退出 0；65536 页与 min=max=65536 的类型检查 `valid`，65537 页的表仍 `valid`，max 为 0xFFFFFFFF 时按无符号语义仍超上限）、Profile 摘要重算、GC 成本模型的 31 条规则/来源/摘要重算/确定性、独立成本检查的第二份规则表/规范摘要一致/已发布模型核对/规则与摘要篡改拒绝/未知 schema、GC 计量计划的静态/立即数/运行期站点/摘要重算/确定性、独立计划检查的验证/摘要绑定/确定性/已发布计划绑定（摘要漂移、模块漂移、畸形 JSON、缺参）、独立清单检查的 36 条指令/41 个立即数验证/摘要绑定/核心模块/确定性/畸形输入/已发布清单绑定（摘要漂移、模块漂移、畸形 JSON、缺参）、独立结构图检查的 22 个类型/8 个字段/首个 GC 偏移/摘要绑定/核心模块/确定性/畸形输入/已发布结构图绑定（摘要漂移、模块漂移、畸形 JSON、缺参）、类型完整性检查的二十条规则/摘要重算/确定性/三十四种拒绝诊断/具体类型引用不越过所属 rec group 的末端（含普通类型、rec group 成员、自引用与互递归引用）/间接调用表操作数（表索引界内与表元素类型为 `(ref null func)` 的子类型，含导入表与具体 func 类型表）/定义表的默认值与 `0x40` 初始化表达式（非空元素类型无初始化报 `non-defaultable-table`，导入表不受限）/活动元素段目标表与声明类型（表索引界内且段类型 <: 表元素类型，索引式非空 `(ref func)`、表达式段可空、被动段跳过）/字段可变性与协变/结构体字段前缀扩展（追加字段合法，删去或改写前缀字段被拒）/函数参数逆变与结果协变/GC 与 Core 指令类型操作数（含 `call`/`return_call` 与 `ref.func` 的函数索引界内/导出、元素段、全局与表初始化表达式声明、索引式元素段函数索引列表界内，`call_ref`/`return_call_ref` 的类型索引界内，全局与表初始化的 `ref.func` 同时声明、start 不声明；`global.get`/`global.set` 的全局索引界内、`global.set` 目标全局可变、需内存指令与活动数据段的内存索引界内、`memory.init`/`data.drop` 的数据段索引界内、`local.get`/`local.set`/`local.tee` 的局部索引界内（含参数与多组声明局部）、导出项目标索引界内（函数、表、内存与全局，含导入表计入表索引空间）、导出名合法 UTF-8 且节内唯一（重复名报 `duplicate-export-name`）、函数节与代码节函数体数一致（解码阶段 `LF-E001`）、start 入口的函数索引/`[] -> []` 签名与常量表达式 `global.get` 的可见性/不可变性与结果类型兼容；`table.get`/`set`/`grow`/`size`/`fill`/`init`/`copy` 与 `elem.drop` 的表/元素段索引和元素类型兼容）/默认存储/字段访问的 packed 模式与可变性/`array.copy` 目标元素可变性/`array.copy` 源元素到目标元素的子类型（含声明 supertype、抽象堆类型方向、空值方向与 rec group 对齐的结构等价，已访问对按成对索引精确比较）/`array.new_data` 与 `array.new_elem` 的段索引界内、存储种类与元素段声明类型/`br_on_cast` 与 `br_on_cast_fail` 的 `castflags,labelidx,heaptype,heaptype` 解码（含抽象与具体堆类型操作数、非法 `castflags` fail-closed）与目标引用类型必须可赋给源引用类型的兼容性（含空值方向、声明 supertype 链与结构等价）/模块形状类型引用（导入、函数节、表、全局初始化、元素段与函数局部）/互递归与 forward supertype 解析、类型检查的独立复查/摘要重算/确定性/畸形输入/已发布报告绑定（摘要篡改、计数篡改、模块漂移、未知 schema、缺参）、Core 模块、GC 指令、未知子操作码、7 种类型形式、5 处堆类型位置（函数体、全局初始化、表、元素类型、元素表达式）、类型节结构图（rec group、subtype、字段、摘要重算与确定性）、GC 指令清单（子操作码、立即数、绝对偏移、`struct.get` 双立即数、GC 块类型跳过、分支标签界内、`else`/`end` 配对与摘要重算/确定性）、真实 MoonBit wasm-gc 模块、标准输入、SIMD 拒绝与畸形输入；`script/schema_check.py` 在设置 `LIWENFUEL_WASM5` 时验证 68 项、2 个严格结尾负例、0 项未执行。
 
 `script/gc_vector_test.py` 读取 `docs/vectors/gc/vector-pack-v1.json` 的 47 个案例，逐案例复放准入、结构图、类型检查、类型复查、清单、计划与四项独立检查，核对固定的状态、计数和摘要，当前 3605/3605 项检查通过。
 
@@ -299,8 +334,8 @@ python3 script/gc_profile_test.py \
 
 `examples/moonbit_gc/` 提供一个真实 MoonBit `wasm-gc` 模块：`Point` struct、数组运算和可执行入口。固定产物 `probe.wasm`（4053 字节，SHA-256 `04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493`）被集成脚本读取，实测 `gc-admit` 在偏移 11 拒绝 `GC (array type)`，`gc-type-graph` 解析 22 个类型，`gc-type-graph` 与 `gc-check-graph` 独立复核 22 个类型、8 个字段与首个 GC 偏移 11，`gc-inventory` 扫描 17 个函数体、36 条 GC 指令，`gc-check-inventory` 独立复核 36 条指令与 41 个立即数，`gc-metering-plan` 得到 31 个静态、1 个立即数、4 个运行期站点与 41 的静态预扣合计，状态 `planned-incomplete`；`gc-type-check` 对同一模块给出 `valid`，22 个类型、0 条 supertype 边、13 个具体引用、43 个指令类型操作数（35 条 GC 指令与 8 条 Core 指令）、28 个模块形状类型引用（18 个函数类型索引，含 17 个函数节条目与 1 个导入函数；8 个局部具体类型；1 个全局类型堆类型与 1 个全局初始化 `typeidx`），检查摘要 `54662008…11cc1`；`gc-check-type` 的独立复查为 `verified`，second 摘要 `2c79ec16…78809`。`sh examples/moonbit_gc/run.sh` 从源码重新构建并复核同一组结论。
 
-完整 Gate 的 4e 阶段运行 `gc_profile_test` 并把结果写入 `docs/evidence/gc_profile_test.txt`，失败即阻断。
+完整 Gate 的 4e 阶段运行 `gc_profile_test` 与 `gc_phase_c_test`，结果分别写入 `docs/evidence/gc_profile_test.txt` 与 `docs/evidence/gc_phase_c_test.txt`，失败即阻断；`gc_phase_c_baseline_test.py` 在冻结检查中复算源码、CLI、Profile 与工具版本身份。
 
 ## 14 边界
 
-本 Profile 只建立准入层、类型节结构图及其独立重建检查与已发布结构图的绑定核对、类型引用、supertype 形状与模块形状类型检查及其独立复查与已发布报告的绑定核对、GC 指令清单及其独立重建检查与已发布清单的绑定核对、评估中的成本规则、静态计量计划、该计划的独立重建检查与已发布计划的绑定核对。尚未实现：栈上的运行期类型检查（`stack-type-validity`）、段索引规则之外的数据/元素段条目内容与数组元素具体类型等价、成本规则的实验校准与启用、插桩、插桩制品与原始模块的绑定、对插桩制品的独立 GC 验证、运行期差分和上界。`gc-segment-use` 只核对 DataCount 与元素段声明的索引上界，以及数组元素的数值/向量或引用存储分类。成本规则与计划全部不可签发收据；结构图、指令清单、成本规则与计量计划是后续插桩和验证的输入，不是支持声明。上述任一层落地前，`gc-restricted-0` 保持 `defined-unsupported`，任何晋升都需要新的封闭清单、正负向量与新的成本身份。公开向量包只固定当前关闭 Profile 的拒绝、分析与检查结果，晋升时必须新增案例而不是改写旧向量。Profile 与 GC 成本模型的摘要同时出现在 `identity-manifest-v1`，见 `docs/IDENTITY-MANIFEST.md`。
+`gc-restricted-0` 只建立准入层、类型节结构图及其独立重建检查与已发布结构图的绑定核对、类型引用、supertype 形状与模块形状类型检查及其独立复查与已发布报告的绑定核对、GC 指令清单及其独立重建检查与已发布清单的绑定核对、评估中的成本规则、静态计量计划、该计划的独立重建检查与已发布计划的绑定核对。`gc-restricted-1` 在准入层之上只增加四条转换指令的特性级接受，其它分析命令仍按 `gc-restricted-0` 发布结果。尚未实现：栈上的运行期类型检查（`stack-type-validity`）、段索引规则之外的数据/元素段条目内容与数组元素具体类型等价、成本规则的实验校准与启用、插桩、插桩制品与原始模块的绑定、对插桩制品的独立 GC 验证、运行期差分和上界。`gc-segment-use` 只核对 DataCount 与元素段声明的索引上界，以及数组元素的数值/向量或引用存储分类。成本规则与计划全部不可签发收据；结构图、指令清单、成本规则与计量计划是后续插桩和验证的输入，不是支持声明。上述任一层落地前，`gc-restricted-0` 保持 `defined-unsupported`，任何晋升都需要新的封闭清单、正负向量与新的成本身份。公开向量包只固定当前关闭 Profile 的拒绝、分析与检查结果，晋升时必须新增案例而不是改写旧向量。`identity-manifest-v1` 仍绑定 `gc-restricted-0` 的 Profile 摘要与 GC 成本模型摘要，见 `docs/IDENTITY-MANIFEST.md`；`gc-restricted-1` 的摘要由 `script/gc_phase_c_test.py` 与 `docs/evidence/gc_phase_c_baseline.txt` 固定。

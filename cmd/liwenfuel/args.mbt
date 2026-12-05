@@ -5,6 +5,8 @@ pub struct Opts {
   positional : Array[String]
   /// `-o` 输出文件
   mut output : String?
+  /// `--profile` GC Profile 版本（`gc-restricted-0` / `gc-restricted-1`）
+  mut profile : String?
   /// `--cost` 成本表（`cost-v1` 或文件）
   mut cost : String?
   /// `--policy` eager / lazy
@@ -69,6 +71,7 @@ fn empty_opts() -> Opts {
   {
     positional: [],
     output: None,
+    profile: None,
     cost: None,
     policy: None,
     emit: None,
@@ -110,6 +113,9 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
     if a == "-o" {
       i = i + 1
       o.output = Some(need(argv, i, "-o"))
+    } else if a == "--profile" {
+      i = i + 1
+      o.profile = Some(need(argv, i, "--profile"))
     } else if a == "--cost" {
       i = i + 1
       o.cost = Some(need(argv, i, "--cost"))

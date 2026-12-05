@@ -18,10 +18,18 @@ async fn cmd_gc_profile(argv : Array[String]) -> Int32 {
     }
   }
   if opts.positional.length() != 0 {
-    eprintln("usage: liwenfuel gc-profile [--json] [-o FILE]")
+    eprintln("usage: liwenfuel gc-profile [--profile VERSION] [--json] [-o FILE]")
     return 1
   }
-  let profile = @gcprofile.gc_profile()
+  let profile = match opts.profile {
+    None => @gcprofile.gc_profile()
+    Some("gc-restricted-0") => @gcprofile.gc_profile()
+    Some("gc-restricted-1") => @gcprofile.gc_profile_v1()
+    Some(other) => {
+      eprintln("unknown GC profile: " + other)
+      return 1
+    }
+  }
   let text = profile.to_json() + "\n"
   match opts.output {
     Some(path) if path != "-" => {
@@ -49,14 +57,22 @@ async fn cmd_gc_admit(argv : Array[String]) -> Int32 {
     }
   }
   if opts.positional.length() != 1 {
-    eprintln("usage: liwenfuel gc-admit <module.wasm> [--json] [-o FILE]")
+    eprintln("usage: liwenfuel gc-admit <module.wasm> [--profile VERSION] [--json] [-o FILE]")
     return 1
   }
   let bytes = match read_input_or_stdin(opts.positional[0]) {
     Some(value) => value
     None => return 2
   }
-  let admission = @gcprofile.admit_gc(bytes)
+  let admission = match opts.profile {
+    None => @gcprofile.admit_gc(bytes)
+    Some("gc-restricted-0") => @gcprofile.admit_gc(bytes)
+    Some("gc-restricted-1") => @gcprofile.admit_gc_v1(bytes)
+    Some(other) => {
+      eprintln("unknown GC profile: " + other)
+      return 1
+    }
+  }
   let text = admission.to_json() + "\n"
   match opts.output {
     Some(path) if path != "-" => {
