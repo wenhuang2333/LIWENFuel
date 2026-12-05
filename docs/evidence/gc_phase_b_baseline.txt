@@ -13,7 +13,7 @@ smith-config: docs/vectors/gc/smith-gc-config-v1.json
 smith-config-sha256: 232c26433e40d8477279a929ed1a2b7284f6625ffb3c5e53a534e1dd9aa56e92
 gate: sh script/check.sh exit 0; toolchain, audit, spec, schema, assurance, feature-profile, wasm5, cli, lia, moonbit-example, corpus, release-assets and external-validator all ok
 evidence-manifest: 87 evidence file(s) and 90 release artifact(s) verified; source 4cfb06e2f18a, dirty=false
-release-identity: candidate; release tag and evidence commit not provided; core gate all green
+release-identity: candidate; release tag not provided; evidence commit verified; core gate all green
 
 gc-profile: 1122/1122 cases passed
 gc-type-diff: 1688/1688 checks passed (324 modules, our-invalid 145)

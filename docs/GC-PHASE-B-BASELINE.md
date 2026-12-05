@@ -114,7 +114,7 @@ python3 script/evidence_manifest.py --verify docs/evidence/evidence-manifest.jso
 边界：
 
 - 门禁在 git HEAD `4cfb06e2f18ac082a2ef0190cd9a4ae82c0426a9` 的非证据文件干净工作树上运行；`docs/evidence/` 是门禁输出目录，其文件在证据提交中更新。证据清单记录 `source.dirty=false`。
-- Release identity 为 `candidate`，两个 blocker 是未提供发布 tag 与证据提交；核心门禁全绿，但本基线不声称已发布。远端 push 未执行，消费者 Action pin 指向本地提交，push 后才能解析。
+- Release identity 为 `candidate`，唯一 blocker 是未提供发布 tag；证据提交已校验为仅改动 `docs/evidence/` 的提交。核心门禁全绿，但本基线不声称已发布。远端 push 未执行，消费者 Action pin 指向本地提交，push 后才能解析。
 - 本基线证明六条 GC 命令在声明的检查范围内保持 fail-closed；不证明 stack 类型有效性，也不把 `gc-restricted-0` 之外的提案当作支持能力。
 - `.github/workflows/gc-nightly.yml` 以较小预算每日运行同一组探针（800 个字节变异体与 100 个结构变异种子），只作为回归哨兵；完整 3438 个变异体的冻结测量以第 5 节命令为准。
 - GC smith 种子只覆盖抽象堆类型，不覆盖 rec group、struct 与 array 定义；这些形状由公开向量 hex 种子覆盖。探针未使用真实 MoonBit `wasm-gc` 产物作为种子，真实产物只由 `gc_profile_test` 的固定案例覆盖。
