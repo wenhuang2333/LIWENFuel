@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Verify the frozen Phase B baseline identity without running mutations.
 
-The baseline evidence file records the source digest, CLI hash, wasm-tools
-version, and smith config hash. This script recomputes each value from the
-current tree and compares it with the record. A mismatch means the baseline
-is stale and must be re-frozen, not silently reused.
+The baseline evidence file records the source digest, the CLI cost/spec
+self-identity digest, wasm-tools version, and smith config hash. This script
+recomputes each value from the current tree and compares it with the record.
+The native executable hash is recorded for the measured build but is not a
+condition: native linkage makes it vary between clean builds of the same
+source. A mismatch in a recorded identity means the baseline is stale and
+must be re-frozen, not silently reused.
 
 Usage: python3 script/gc_phase_b_baseline_test.py [--cli PATH]
        [--wasm-tools PATH] [--evidence PATH]
@@ -62,6 +65,16 @@ def wasm_tools_version(binary):
     return tokens[-1] if proc.returncode == 0 and tokens else None
 
 
+def cli_self_identity(binary):
+    first = subprocess.run(
+        [binary, "cost-table"], capture_output=True, check=False
+    )
+    second = subprocess.run([binary, "spec"], capture_output=True, check=False)
+    if first.returncode != 0 or second.returncode != 0:
+        return None
+    return hashlib.sha256(first.stdout + second.stdout).hexdigest()
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -100,8 +113,13 @@ def main():
             "source digest: expected "
             f"{record.get('source-digest-sha256')}, got {digest}"
         )
-    if sha256(cli) != record.get("cli-sha256"):
-        failures.append("CLI sha256 does not match the baseline record")
+    self_identity = cli_self_identity(cli)
+    if self_identity is None:
+        failures.append("CLI self-identity could not be computed")
+    elif self_identity != record.get("cli-self-identity-sha256"):
+        failures.append(
+            "CLI self-identity sha256 does not match the baseline record"
+        )
     if SMITH_CONFIG.is_file():
         if sha256(SMITH_CONFIG) != record.get("smith-config-sha256"):
             failures.append("smith config sha256 does not match the baseline record")
