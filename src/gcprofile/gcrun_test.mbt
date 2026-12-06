@@ -55,6 +55,40 @@ fn gc12_test_i64_param_module(body : Bytes) -> Bytes {
 }
 
 ///|
+/// 两个函数体的测试模块：`run` 调用一个单 i32 参数、i32 结果的函数体。
+/// `root_has_param` 控制 `run` 是否带一个 i32 参数；`helper_export` 控制
+/// 辅助函数是否额外导出。
+fn gc13_test_module(
+  root_body : Bytes,
+  helper_body : Bytes,
+  root_has_param : Bool,
+  helper_export : Bool,
+) -> Bytes {
+  let root_type = if root_has_param {
+    b"\x60\x01\x7f\x01\x7f"
+  } else {
+    b"\x60\x00\x01\x7f"
+  }
+  let types = b"\x02" + root_type + b"\x60\x01\x7f\x01\x7f"
+  let funcs = b"\x02\x00\x01"
+  let exports = if helper_export {
+    b"\x02" +
+    b"\x03\x72\x75\x6e\x00\x00" +
+    b"\x06\x68\x65\x6c\x70\x65\x72\x00\x01"
+  } else {
+    b"\x01\x03\x72\x75\x6e\x00\x00"
+  }
+  let code_payload = b"\x02" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(helper_body.length()) + helper_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
 /// 一个 `ref.test func` 站点，返回 i32。
 fn gc4_test_one_cast() -> Bytes {
   gc4_test_module(b"\x00\xd0\x70\xfb\x14\x70\x0b", 1, 0)
@@ -1908,4 +1942,177 @@ test "gc c12: zero argument stays unbounded" {
   )
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c13: callee countdown with a constant argument is bounded" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x41\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.site_count, 2)
+  assert_eq(shape.static_cost_total, 4L)
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+  assert_eq(shape.reachable_body_count, 2)
+  assert_eq(shape.reachable_site_count, 2)
+  assert_eq(shape.call_edge_count, 1)
+  assert_eq(shape.max_body_executions, 1L)
+}
+
+///|
+test "gc c13: callee ascending bound with a constant argument is bounded" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x41\x05\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c13: two call sites with the same constant are bounded" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x06\x10\x01\x1a" + b"\x41\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 14L)
+  assert_eq(shape.bound, 14L)
+  assert_eq(shape.call_edge_count, 2)
+  assert_eq(shape.max_body_executions, 2L)
+}
+
+///|
+test "gc c13: differing call-site constants stay unbounded" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x10\x01\x1a" + b"\x41\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c13: root parameter propagates to a callee" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc13_test_module(root, helper, true, false), "run", ["6"],
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c13: unknown local argument stays unbounded" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x01\x01\x7f" + gc7_test_site() +
+    b"\x41\x06\x21\x00\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c13: exported callee stays unbounded" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x41\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, true), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c13: two-parameter callee stays unbounded" {
+  let types = b"\x02" + b"\x60\x00\x01\x7f" + b"\x60\x02\x7f\x7f\x01\x7f"
+  let funcs = b"\x02\x00\x01"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let root = b"\x00" + gc7_test_site() + b"\x41\x06\x41\x07\x10\x01\x0b"
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let code_payload = b"\x02" +
+    gc4_test_uleb(root.length()) + root +
+    gc4_test_uleb(helper.length()) + helper
+  let wasm = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01" + gc4_test_uleb(types.length()) + types +
+    b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+    b"\x07" + gc4_test_uleb(exports.length()) + exports +
+    b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+  let shape = @gcprofile.gc_run_shape(wasm, "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c13: tail call with a constant argument is bounded" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00\x41\x06\x12\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+  assert_eq(shape.call_edge_count, 1)
+}
+
+///|
+test "gc c13: written caller parameter is not propagated" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00\x41\x06\x21\x00\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc13_test_module(root, helper, true, false), "run", ["4"],
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
 }

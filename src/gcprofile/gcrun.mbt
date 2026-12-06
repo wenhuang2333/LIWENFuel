@@ -1,5 +1,5 @@
 ///|
-/// Phase C C12：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C13：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -27,6 +27,10 @@
 /// 函数体内从未被写入。上界只对该次调用成立，报告已在 `arguments` 中记录
 /// 实参；被调函数体没有已知参数值，其中的循环仍按 `loop-cycle` 拒绝。
 /// i64 参数、缺失实参、被写入的参数与非整除递减循环都不声明上界。
+/// 直接调用点还可以把 `i32.const` 实参或调用方已知的 i32 参数传播给恰有
+/// 一个 i32 参数、且不能经函数导出、元素段或常量 `ref.func` 间接进入的
+/// 被调函数体；全部可达直接调用点必须给出同一个值。被调函数体的规范循环
+/// 因此也能使用该参数；调用点实参未知或互相不一致时仍保持 `loop-cycle`。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -609,6 +613,168 @@ fn gc_run_known_params(
 }
 
 ///|
+/// 函数体是否写入指定局部（`local.set` 或 `local.tee`）。参数传播只在参数
+/// 全程未被写入时使用入口实参，避免入口值与调用点的当前值不同。
+fn gc_run_body_writes_local(
+  instrs : Array[@wasm.Instr],
+  index : Int,
+) -> Bool {
+  let mut written = false
+  for ins in instrs {
+    if ins.opcode == 0x21 || ins.opcode == 0x22 {
+      match ins.imm {
+        @wasm.Imm::Idx(target) =>
+          if target == index {
+            written = true
+          }
+        _ => ()
+      }
+    }
+  }
+  written
+}
+
+///|
+/// 直接调用点传入的已知 i32 实参：取 `call`/`return_call` 前一条指令。
+/// 只接受 `i32.const` 的 1..2^31-1 常量或调用方已知的 i32 参数；其他形式
+/// 返回 -1，调用方据此不传播该参数值。
+fn gc_run_call_argument(
+  instrs : Array[@wasm.Instr],
+  call_index : Int,
+  caller_params : Array[Int64],
+) -> Int64 {
+  if call_index <= 0 {
+    return -1L
+  }
+  let arg = instrs[call_index - 1]
+  match arg.opcode {
+    0x41 =>
+      match arg.imm {
+        @wasm.Imm::I32(value) =>
+          if value >= 1 && value <= 2147483647 {
+            value.to_int64()
+          } else {
+            -1L
+          }
+        _ => -1L
+      }
+    0x20 =>
+      match arg.imm {
+        @wasm.Imm::Idx(source) =>
+          if source >= 0 && source < caller_params.length() &&
+            caller_params[source] >= 1L && !gc_run_body_writes_local(instrs, source) {
+            caller_params[source]
+          } else {
+            -1L
+          }
+        _ => -1L
+      }
+    _ => -1L
+  }
+}
+
+///|
+/// 被调函数体是否可作为 C13 参数传播的目标：恰有一个 i32 参数，且函数索引
+/// 不在导出或元素段声明集合中，也不被常量表达式里的 `ref.func` 引用。
+/// 这样该函数只能经直接调用进入，调用点的实参才能代表全部入口。
+fn gc_run_param_propagation_allowed(
+  graph : @wasm.GcTypeGraph,
+  m : @wasm.Module,
+  imported : Int,
+  callee : Int,
+  declared : Array[Int],
+  const_uses : Array[@wasm.GcRefFuncUse],
+) -> Bool {
+  let kinds = gc_run_param_kinds(graph, m, callee)
+  if kinds.length() != 1 || kinds[0] != 0x7f {
+    return false
+  }
+  let index = imported + callee
+  let mut allowed = true
+  for item in declared {
+    if item == index {
+      allowed = false
+    }
+  }
+  for entry in const_uses {
+    if entry.value == index {
+      allowed = false
+    }
+  }
+  allowed
+}
+
+///|
+/// 把直接调用点的已知实参传播到被调函数体。只处理恰有一个 i32 参数且
+/// 不可被导出、元素段或常量 `ref.func` 间接进入的函数体；一个函数体的全部
+/// 可达直接调用点必须给出同一个 1..2^31-1 的值，否则保持未知。
+///
+/// `order` 是 DFS 后序，反转后即为调用图的拓扑序：先处理根，再处理被调
+/// 函数，因此轮到某个函数体时，它的全部可达直接调用点都已累加完毕。
+fn gc_run_propagate_params(
+  graph : @wasm.GcTypeGraph,
+  m : @wasm.Module,
+  imported : Int,
+  body_count : Int,
+  order : Array[Int],
+  body_params : Array[Array[Int64]],
+  declared : Array[Int],
+  const_uses : Array[@wasm.GcRefFuncUse],
+) -> Unit {
+  let allowed : Array[Bool] = []
+  let seen : Array[Int64] = []
+  let calls : Array[Int] = []
+  let unknown : Array[Bool] = []
+  let mut init = 0
+  while init < body_count {
+    allowed.push(
+      gc_run_param_propagation_allowed(
+        graph, m, imported, init, declared, const_uses,
+      ),
+    )
+    seen.push(-1L)
+    calls.push(0)
+    unknown.push(false)
+    init = init + 1
+  }
+  let mut cursor = order.length()
+  while cursor > 0 {
+    cursor = cursor - 1
+    let node = order[cursor]
+    if body_params[node].length() == 0 && allowed[node] && calls[node] > 0 &&
+      !unknown[node] && seen[node] >= 1L {
+      body_params[node].push(seen[node])
+    }
+    let caller_params = body_params[node]
+    let instrs = m.codes[node].instrs
+    let mut k = 0
+    while k < instrs.length() {
+      let op = instrs[k].opcode
+      if op == 0x10 || op == 0x12 {
+        let target = match instrs[k].imm {
+          @wasm.Imm::Idx(value) => value
+          _ => -1
+        }
+        let callee = target - imported
+        if callee >= 0 && callee < body_count && callee != node &&
+          allowed[callee] {
+          calls[callee] = calls[callee] + 1
+          let value = gc_run_call_argument(instrs, k, caller_params)
+          if value < 1L {
+            unknown[callee] = true
+          } else if seen[callee] < 0L {
+            seen[callee] = value
+          } else if seen[callee] != value {
+            unknown[callee] = true
+          }
+        }
+      }
+      k = k + 1
+    }
+  }
+}
+
+///|
 /// 识别一个规范的有界递减或递增循环并返回迭代次数。
 ///
 /// i32 递减形状：
@@ -623,8 +789,9 @@ fn gc_run_known_params(
 /// const C; lt_u; br_if 0; end`，C ≥ 1、S ≥ 1，迭代次数为
 /// `ceil(C/S)`。
 /// i32 形状中的初值 `C`（递减）或上界 `C`（递增）可以是指令 `local.get P`
-/// 读取的导出函数 i32 参数；此时 `known_params[P]` 必须是该次调用的已知
-/// 实参，且函数体内没有 `local.set`/`local.tee` 写 P。i64 形状仍只接受常量。
+/// 读取的 i32 参数；此时 `known_params[P]` 必须来自导出调用实参或 C13 的
+/// 直接调用点传播，且函数体内没有 `local.set`/`local.tee` 写 P。
+/// i64 形状仍只接受常量。
 /// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含不可枚举的
 /// 间接调用；直接调用、直接尾调用与可枚举目标集合的 `call_indirect` 按外层
 /// 循环迭代次数加权计入调用边。任何不匹配都按 `loop-cycle` 拒绝。
@@ -1358,16 +1525,6 @@ pub fn gc_run_shape_with_args(
     locals_body = locals_body + 1
   }
   let root_params = gc_run_known_params(graph, m, body_index, arguments)
-  let body_params : Array[Array[Int64]] = []
-  let mut params_body = 0
-  while params_body < body_count {
-    if params_body == body_index {
-      body_params.push(root_params)
-    } else {
-      body_params.push([])
-    }
-    params_body = params_body + 1
-  }
   let inventory = @wasm.scan_gc_instructions(original)
   let indirect_targets = gc_run_indirect_targets(original, m)
   let mut site_count = 0
@@ -1554,6 +1711,20 @@ pub fn gc_run_shape_with_args(
         }
       }
       if has_branch {
+        let body_params : Array[Array[Int64]] = []
+        let mut params_body = 0
+        while params_body < body_count {
+          body_params.push([])
+          params_body = params_body + 1
+        }
+        if body_index >= 0 && body_index < body_count {
+          body_params[body_index] = root_params
+        }
+        let ref_scope = @wasm.scan_ref_func_scope(original)
+        gc_run_propagate_params(
+          graph, m, imported, body_count, order, body_params,
+          ref_scope.declared, ref_scope.const_uses,
+        )
         let costs = gc_run_site_costs(inventory, m.codes)
         let mut weighted : Int64 = 0L
         let mut bounded_loop = false
