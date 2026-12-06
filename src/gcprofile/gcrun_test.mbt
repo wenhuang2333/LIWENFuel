@@ -2035,7 +2035,7 @@ test "gc c13: root parameter propagates to a callee" {
 }
 
 ///|
-test "gc c13: unknown local argument stays unbounded" {
+test "gc c13: prologue local argument is bounded by C15" {
   let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
@@ -2045,8 +2045,10 @@ test "gc c13: unknown local argument stays unbounded" {
   let shape = @gcprofile.gc_run_shape(
     gc13_test_module(root, helper, false, false), "run",
   )
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
 }
 
 ///|
@@ -2219,7 +2221,7 @@ test "gc c14: written parameter invalidates a local copy" {
 }
 
 ///|
-test "gc c14: a known local is not propagated as a call argument" {
+test "gc c15: a known local is propagated as a call argument" {
   let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
@@ -2229,6 +2231,181 @@ test "gc c14: a known local is not propagated as a call argument" {
   let shape = @gcprofile.gc_run_shape(
     gc13_test_module(root, helper, false, false), "run",
   )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// 三个函数体的测试模块：`run` 调用 `first`，`first` 调用 `second`；
+/// 后两者均为单 i32 参数、i32 结果。
+fn gc15_test_three_module(
+  root_body : Bytes,
+  first_body : Bytes,
+  second_body : Bytes,
+) -> Bytes {
+  let types = b"\x02\x60\x00\x01\x7f\x60\x01\x7f\x01\x7f"
+  let funcs = b"\x03\x00\x01\x01"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x03" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(first_body.length()) + first_body +
+    gc4_test_uleb(second_body.length()) + second_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+test "gc c15: root parameter copied to a local is propagated as an argument" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x01\x01\x7f" + gc7_test_site() +
+    b"\x20\x00\x21\x01\x20\x01\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc13_test_module(root, helper, true, false), "run", ["6"],
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c15: two call sites with the same local value are bounded" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x01\x01\x7f" + gc7_test_site() +
+    b"\x41\x06\x21\x00" +
+    b"\x20\x00\x10\x01\x1a" + b"\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 14L)
+  assert_eq(shape.bound, 14L)
+  assert_eq(shape.call_edge_count, 2)
+  assert_eq(shape.max_body_executions, 2L)
+}
+
+///|
+test "gc c15: two local values that differ stay unbounded" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x01\x02\x7f" + gc7_test_site() +
+    b"\x41\x04\x21\x00" + b"\x41\x06\x21\x01" +
+    b"\x20\x00\x10\x01\x1a" + b"\x20\x01\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c15: a local written twice is not a known argument" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x01\x01\x7f" + gc7_test_site() +
+    b"\x41\x06\x21\x00" + b"\x41\x07\x21\x00" +
+    b"\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c15: a local assigned after control flow is not a known argument" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x01\x01\x7f" + gc7_test_site() +
+    b"\x02\x40\x0b" + b"\x41\x06\x21\x00" + b"\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c15: a zero local value is not a known argument" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x01\x01\x7f" + gc7_test_site() +
+    b"\x41\x00\x21\x00" + b"\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c15: tail call through a known local is bounded" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x01\x01\x7f" + b"\x41\x06\x21\x00" + b"\x20\x00\x12\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+  assert_eq(shape.call_edge_count, 1)
+}
+
+///|
+test "gc c15: exported callee ignores the local argument" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x01\x01\x7f" + gc7_test_site() +
+    b"\x41\x06\x21\x00" + b"\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, true), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c15: a callee local copy propagates to the next callee" {
+  let second = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let first = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" + b"\x20\x01\x10\x02\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x41\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc15_test_three_module(root, first, second), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+  assert_eq(shape.reachable_body_count, 3)
+  assert_eq(shape.call_edge_count, 2)
 }

@@ -17,7 +17,7 @@ transitively from the exported invocation's `--arg`.
 Fixtures cover a constant callee countdown, an ascending callee bound, two
 call sites with the same constant, differing constants, a root parameter
 forwarded to a callee, an exported callee, a tail call, a two-parameter callee
-and an unknown local argument. They also cover budget exhaustion, both
+and a local argument that C15 now bounds. They also cover budget exhaustion, both
 engines, determinism, output files, schema validation and fail-closed
 rejections.
 
@@ -161,7 +161,7 @@ FIXTURES = {
         HELPER,
         helper_two_params=True,
     ),
-    # A local argument is not a known parameter value.
+    # A prologue-local argument; C15 makes this value known.
     "callee-unknown-local": two_func_module(
         b"\x01\x01\x7f" + SITE + b"\x41\x06\x21\x00\x20\x00\x10\x01\x0B",
         HELPER,
@@ -340,7 +340,7 @@ def main():
     # 5. Exported, two-parameter and unknown-local callees stay unbounded.
     unbounded("callee-exported", 8)
     unbounded("callee-two-params", 8)
-    unbounded("callee-unknown-local", 8)
+    bounded("callee-unknown-local", 8, 8, 1, 1)
     unbounded("callee-written-arg", 6, expected=0, argument="4")
 
     # 6. Tail call with a constant: one helper site and no root site.

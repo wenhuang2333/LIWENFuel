@@ -11,13 +11,14 @@ from the function entry:
 
 Parameters written anywhere in the body stay unknown, including writes inside
 the prologue. A local written more than once or assigned after control flow
-stays unknown. Known locals bound the function's own loops; they are not
-propagated as direct-call arguments, which remains C13's const/parameter rule.
+stays unknown. Known locals bound the function's own loops; C15 also accepts
+them as direct-call arguments, so the call-argument fixture records that later
+extension rather than a C14 boundary.
 
 Fixtures cover a root local countdown and ascending bound, a root parameter
 copied to a local, a callee local copy of a propagated parameter, two negative
-local forms, a written-parameter copy, and the unchanged call-argument
-boundary. They also cover budget exhaustion, both engines, determinism, output
+local forms, a written-parameter copy, and a known local passed as a call
+argument. They also cover budget exhaustion, both engines, determinism, output
 files, schema validation and fail-closed rejections.
 
 Usage: python3 script/gc_phase_c14_test.py [--cli PATH] [--wasm-tools PATH]
@@ -227,7 +228,7 @@ FIXTURES = {
     "param-written-local-copy": one_func_module(
         param_written_local_copy(), param=True
     ),
-    # C13 boundary: a known local used as a call argument stays unknown.
+    # C15 extension: a known local is now a direct-call argument.
     "call-argument-local": two_func_module(
         b"\x01\x01\x7f" + SITE + b"\x41\x06\x21\x00\x20\x00\x10\x01\x0b",
         HELPER,
@@ -409,8 +410,8 @@ def main():
     unbounded("local-after-block", 12)
     unbounded("param-written-local-copy", 14, argument="4")
 
-    # 5. C13 boundary unchanged: a known local is not a call argument.
-    unbounded("call-argument-local", 8)
+    # 5. C15 extension: a known local passed to a single-parameter callee.
+    bounded("call-argument-local", 8, 8, 1, 1, 4, 2, 2)
 
     # 6. Budget below the root-local bound is an expected difference.
     doc = report("root-local-countdown", "--engine", "v8", "--fuel", "1")

@@ -1,5 +1,5 @@
 ///|
-/// Phase C C14：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C15：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -34,7 +34,8 @@
 /// 规范循环的初值/上界还可以是入口直线段中赋值一次的 i32 局部：该局部在
 /// 首个控制流指令之前由 `i32.const` 或已知参数/局部经 `local.set` 写入，
 /// 且函数体内没有其他写入。参数一旦被写入即失效；局部写入多次、来源未知
-/// 或赋值位于控制流之后时不声明上界。
+/// 或赋值位于控制流之后时不声明上界。同一个已知局部也可以作为直接调用的
+/// 实参，与常量或已知参数一样按调用点传播；全部可达调用点仍须同值。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -617,35 +618,15 @@ fn gc_run_known_params(
 }
 
 ///|
-/// 函数体是否写入指定局部（`local.set` 或 `local.tee`）。参数传播只在参数
-/// 全程未被写入时使用入口实参，避免入口值与调用点的当前值不同。
-fn gc_run_body_writes_local(
-  instrs : Array[@wasm.Instr],
-  index : Int,
-) -> Bool {
-  let mut written = false
-  for ins in instrs {
-    if ins.opcode == 0x21 || ins.opcode == 0x22 {
-      match ins.imm {
-        @wasm.Imm::Idx(target) =>
-          if target == index {
-            written = true
-          }
-        _ => ()
-      }
-    }
-  }
-  written
-}
-
-///|
 /// 直接调用点传入的已知 i32 实参：取 `call`/`return_call` 前一条指令。
-/// 只接受 `i32.const` 的 1..2^31-1 常量或调用方已知的 i32 参数；其他形式
-/// 返回 -1，调用方据此不传播该参数值。
+/// 接受 `i32.const` 的 1..2^31-1 常量，或调用方逐局部已知值数组中值为
+/// 1..2^31-1 的 `local.get`；参数已由 C14 的写入失效规则处理，非参数局部
+/// 已由入口直线段单次赋值规则处理。其他形式返回 -1，调用方据此不传播该
+/// 参数值。
 fn gc_run_call_argument(
   instrs : Array[@wasm.Instr],
   call_index : Int,
-  caller_params : Array[Int64],
+  caller_values : Array[Int64],
 ) -> Int64 {
   if call_index <= 0 {
     return -1L
@@ -665,9 +646,9 @@ fn gc_run_call_argument(
     0x20 =>
       match arg.imm {
         @wasm.Imm::Idx(source) =>
-          if source >= 0 && source < caller_params.length() &&
-            caller_params[source] >= 1L && !gc_run_body_writes_local(instrs, source) {
-            caller_params[source]
+          if source >= 0 && source < caller_values.length() &&
+            caller_values[source] >= 1L {
+            caller_values[source]
           } else {
             -1L
           }
@@ -808,10 +789,13 @@ fn gc_run_param_propagation_allowed(
 ///|
 /// 把直接调用点的已知实参传播到被调函数体。只处理恰有一个 i32 参数且
 /// 不可被导出、元素段或常量 `ref.func` 间接进入的函数体；一个函数体的全部
-/// 可达直接调用点必须给出同一个 1..2^31-1 的值，否则保持未知。
+/// 可达直接调用点必须给出同一个 1..2^31-1 的值，否则保持未知。实参可以是
+/// `i32.const`，也可以是调用方逐局部已知值数组中的 `local.get`，因此参数
+/// 复制到入口直线段局部后仍可继续传播。
 ///
 /// `order` 是 DFS 后序，反转后即为调用图的拓扑序：先处理根，再处理被调
-/// 函数，因此轮到某个函数体时，它的全部可达直接调用点都已累加完毕。
+/// 函数，因此轮到某个函数体时，它的全部可达直接调用点都已累加完毕；本轮
+/// 参数确定后立即重建该函数体的逐局部已知值，供其调用点使用。
 fn gc_run_propagate_params(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
@@ -819,6 +803,8 @@ fn gc_run_propagate_params(
   body_count : Int,
   order : Array[Int],
   body_params : Array[Array[Int64]],
+  body_local_kinds : Array[Array[Int]],
+  body_values : Array[Array[Int64]],
   declared : Array[Int],
   const_uses : Array[@wasm.GcRefFuncUse],
 ) -> Unit {
@@ -846,8 +832,12 @@ fn gc_run_propagate_params(
       !unknown[node] && seen[node] >= 1L {
       body_params[node].push(seen[node])
     }
-    let caller_params = body_params[node]
     let instrs = m.codes[node].instrs
+    body_values[node] = gc_run_known_local_values(
+      instrs, body_local_kinds[node],
+      gc_run_param_kinds(graph, m, node), body_params[node],
+    )
+    let caller_values = body_values[node]
     let mut k = 0
     while k < instrs.length() {
       let op = instrs[k].opcode
@@ -860,7 +850,7 @@ fn gc_run_propagate_params(
         if callee >= 0 && callee < body_count && callee != node &&
           allowed[callee] {
           calls[callee] = calls[callee] + 1
-          let value = gc_run_call_argument(instrs, k, caller_params)
+          let value = gc_run_call_argument(instrs, k, caller_values)
           if value < 1L {
             unknown[callee] = true
           } else if seen[callee] < 0L {
@@ -1792,23 +1782,18 @@ pub fn gc_run_shape_with_args(
         if body_index >= 0 && body_index < body_count {
           body_params[body_index] = root_params
         }
-        let ref_scope = @wasm.scan_ref_func_scope(original)
-        gc_run_propagate_params(
-          graph, m, imported, body_count, order, body_params,
-          ref_scope.declared, ref_scope.const_uses,
-        )
         let body_values : Array[Array[Int64]] = []
         let mut values_body = 0
         while values_body < body_count {
           body_values.push([])
           values_body = values_body + 1
         }
-        for node in order {
-          body_values[node] = gc_run_known_local_values(
-            m.codes[node].instrs, body_local_kinds[node],
-            gc_run_param_kinds(graph, m, node), body_params[node],
-          )
-        }
+        let ref_scope = @wasm.scan_ref_func_scope(original)
+        gc_run_propagate_params(
+          graph, m, imported, body_count, order, body_params,
+          body_local_kinds, body_values,
+          ref_scope.declared, ref_scope.const_uses,
+        )
         let costs = gc_run_site_costs(inventory, m.codes)
         let mut weighted : Int64 = 0L
         let mut bounded_loop = false
