@@ -18,7 +18,7 @@ test_unsupported_input_does_not_claim_verification (__main__.LiaTests.test_unsup
 test_verify_rejection_preserves_the_cli_report (__main__.LiaTests.test_verify_rejection_preserves_the_cli_report) ... ok
 
 ----------------------------------------------------------------------
-Ran 18 tests in 6.680s
+Ran 18 tests in 6.780s
 
 OK
 lia: 18/18 cases passed; 0 skipped; 18 discovered

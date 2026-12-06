@@ -1,0 +1,38 @@
+gc-phase-c21-baseline: gc-phase-c21-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 149
+source-digest-sha256: 412ccd09bb07e7ceb12ff36f49cd83dc1f28f38405b8931030e535627781019d
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-bits-and-original-sha256: d69c2ec038f70306630949856f673823fa142799382397d10261ba3f6996f739
+fixture-bits-and-instrumented-sha256: 4badd4b42751d41e7202477abd6a10c6621765c9dfbff073e4d3731add8235d9
+fixture-bits-or-original-sha256: 426c118ba67fad6e77d60fdf8bfdd7ab9f81d56ccfd686c9437d997dea354323
+fixture-bits-or-instrumented-sha256: 9f993a895d3af38aa60c9a7b9e797cd3acdac09480cc28029a816290b958c07e
+fixture-bits-xor-original-sha256: 064e7b10d8c6aece518e0cb44a78e14f1acf96c39fcbe0948836cbacfffb582a
+fixture-bits-xor-instrumented-sha256: 6d672940a00ed58f738c790df6c6c1c6d4894bde2dd96d31356267b4ae4f222c
+fixture-shift-left-original-sha256: 3244f0f351d5072650d21eb00f750158f9c8e6c0cc4ba61ee7dfb4a93a2732cc
+fixture-shift-left-instrumented-sha256: a599a343c54b5d805704944d77e857894eb7da19bcfc567cecf9424c3a52a965
+fixture-shift-mask-original-sha256: cb965e7856a7b8bef47264a59d7170e220add78df5bf03c7e90a80e503d1a12b
+fixture-shift-mask-instrumented-sha256: 61cde7feeb64db122fbff810a3e286fc005369e465fc0d9e3a453c1845617012
+fixture-shift-right-original-sha256: 50bf728f3aa98fb2b54fbe62117420520d674437243405a8a7f70fe033e4ba2f
+fixture-shift-right-instrumented-sha256: 59409fc1d263357346c5a194b91aa193b5160827e040d872976c9a0d3a4a1a1c
+fixture-rotate-original-sha256: a1dbd1c5488e11ddc40e9cdec506085eabe9e95644a9c4f0631a3f568f5a6785
+fixture-rotate-instrumented-sha256: 468e02ad069ad093f0e0a8d8122ec1327a761e6dd2f0d61644f74be7738fd673
+fixture-div-rem-pair-original-sha256: a6224cbba613adf88fc2634e4c4c298a7deb4e2b9f018d5e9dc859d0ed271e17
+fixture-div-rem-pair-instrumented-sha256: 1f6a5dcca77378253984b3cec31bd70b9645add00f4de5ca1fb2eebb946a23e8
+fixture-div-unknown-original-sha256: c173358dc8e1b528ed7696ad5f4f2a0e192b9d4969cc96e4c8e526d32e09aa4b
+fixture-div-unknown-instrumented-sha256: d1748d79f18a1f848760fc0399c43cce6dc03fef18a5fff02ece30695fc7d015
+fixture-xor-zero-original-sha256: 3dbb0e8e925f50207e3a9abafb17a36f656c1a8cbf2a24a699af8d323ec9b77a
+fixture-xor-zero-instrumented-sha256: a21591908496c29ca893dab7b0658d1908bd04fa366d31499c17020d5795df3f
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: bits-and bound 4 charge 4; bits-or bound 8 charge 8; bits-xor bound 6 charge 6; shift-left bound 10 charge 10; shift-mask bound 4 charge 4; shift-right bound 4 charge 4; rotate bound 4 charge 4; div-rem-pair bound 4 charge 4; div-unknown control-flow loop-cycle bound none expected 2 charge 4; xor-zero control-flow loop-cycle bound none expected 2 charge 4; budget 1 below static 4 charge 2
+contract: gc_phase_c21_test 191/191 cases passed
+external: wasm-tools validate 20/20 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 438/438 on each of wasm, wasm-gc, js, native; native full suite 1044/1044
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 8eff672dbb8910b8e7ae3d2957739c78764058d4 (core gate all green; 129 evidence files and 94 release artifacts; dirty=false)
