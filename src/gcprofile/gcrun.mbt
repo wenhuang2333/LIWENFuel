@@ -1,5 +1,5 @@
 ///|
-/// Phase C C15：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C16：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -32,10 +32,11 @@
 /// 被调函数体；全部可达直接调用点必须给出同一个值。被调函数体的规范循环
 /// 因此也能使用该参数；调用点实参未知或互相不一致时仍保持 `loop-cycle`。
 /// 规范循环的初值/上界还可以是入口直线段中赋值一次的 i32 局部：该局部在
-/// 首个控制流指令之前由 `i32.const` 或已知参数/局部经 `local.set` 写入，
-/// 且函数体内没有其他写入。参数一旦被写入即失效；局部写入多次、来源未知
-/// 或赋值位于控制流之后时不声明上界。同一个已知局部也可以作为直接调用的
-/// 实参，与常量或已知参数一样按调用点传播；全部可达调用点仍须同值。
+/// 首个控制流指令之前由 `i32.const` 或已知参数/局部经 `local.set` 或
+/// `local.tee` 写入，且函数体内没有其他写入。参数一旦被写入即失效；局部
+/// 写入多次、来源未知或赋值位于控制流之后时不声明上界。同一个已知局部也
+/// 可以作为直接调用的实参；`i32.const`、`local.get` 与 `local.tee` 形式
+/// 与已知参数一样按调用点传播，全部可达调用点仍须同值。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -619,10 +620,10 @@ fn gc_run_known_params(
 
 ///|
 /// 直接调用点传入的已知 i32 实参：取 `call`/`return_call` 前一条指令。
-/// 接受 `i32.const` 的 1..2^31-1 常量，或调用方逐局部已知值数组中值为
-/// 1..2^31-1 的 `local.get`；参数已由 C14 的写入失效规则处理，非参数局部
-/// 已由入口直线段单次赋值规则处理。其他形式返回 -1，调用方据此不传播该
-/// 参数值。
+/// 接受 `i32.const` 的 1..2^31-1 常量、调用方逐局部已知值数组中值为
+/// 1..2^31-1 的 `local.get`，以及透传前一条指令值的 `local.tee`。参数已由
+/// C14 的写入失效规则处理，非参数局部已由入口直线段单次赋值规则处理。其他
+/// 形式返回 -1，调用方据此不传播该参数值。
 fn gc_run_call_argument(
   instrs : Array[@wasm.Instr],
   call_index : Int,
@@ -631,40 +632,27 @@ fn gc_run_call_argument(
   if call_index <= 0 {
     return -1L
   }
-  let arg = instrs[call_index - 1]
-  match arg.opcode {
-    0x41 =>
-      match arg.imm {
-        @wasm.Imm::I32(value) =>
-          if value >= 1 && value <= 2147483647 {
-            value.to_int64()
-          } else {
-            -1L
-          }
-        _ => -1L
-      }
-    0x20 =>
-      match arg.imm {
-        @wasm.Imm::Idx(source) =>
-          if source >= 0 && source < caller_values.length() &&
-            caller_values[source] >= 1L {
-            caller_values[source]
-          } else {
-            -1L
-          }
-        _ => -1L
-      }
-    _ => -1L
+  let value = gc_run_value_at(instrs, call_index - 1, caller_values)
+  if value >= 1L {
+    value
+  } else {
+    -1L
   }
 }
 
 ///|
-/// 一条指令产生的已知 i32 值：`i32.const` 的 1..2^31-1 常量，或 `local.get`
-/// 读取的已知局部。其他形式返回 -1。
-fn gc_run_known_value(
-  instr : @wasm.Instr,
+/// 第 `index` 条指令留在栈顶的已知 i32 值：`i32.const` 的 1..2^31-1 常量、
+/// `local.get` 读取的已知局部，或 `local.tee` 透传其前一条指令的值。其他形式
+/// 返回 -1。`local.tee` 向前递归，链式写入不会绕过检查。
+fn gc_run_value_at(
+  instrs : Array[@wasm.Instr],
+  index : Int,
   values : Array[Int64],
 ) -> Int64 {
+  if index < 0 || index >= instrs.length() {
+    return -1L
+  }
+  let instr = instrs[index]
   match instr.opcode {
     0x41 =>
       match instr.imm {
@@ -686,6 +674,7 @@ fn gc_run_known_value(
           }
         _ => -1L
       }
+    0x22 => gc_run_value_at(instrs, index - 1, values)
     _ => -1L
   }
 }
@@ -693,9 +682,9 @@ fn gc_run_known_value(
 ///|
 /// 函数体内的已知 i32 局部值。参数值只来自 `param_values`；参数一旦被
 /// `local.set`/`local.tee` 写入即失效。非参数局部只有在其唯一写入位于入口
-/// 直线段（首个控制流指令之前）、来源为 1..2^31-1 的 `i32.const` 或另一个
-/// 已知值时才是已知；同一局部写入多次、来源未知或赋值发生在控制流之后时
-/// 保持 -1。`-1` 表示未知。
+/// 直线段（首个控制流指令之前）、来源为 1..2^31-1 的 `i32.const`、另一个
+/// 已知值或透传已知值的 `local.tee` 时才是已知；同一局部写入多次、来源未知
+/// 或赋值发生在控制流之后时保持 -1。`-1` 表示未知。
 fn gc_run_known_local_values(
   instrs : Array[@wasm.Instr],
   local_kinds : Array[Int],
@@ -737,12 +726,12 @@ fn gc_run_known_local_values(
     if gc_run_control_flow_opcode(op) {
       break
     }
-    if op == 0x21 {
+    if op == 0x21 || op == 0x22 {
       match instrs[k].imm {
         @wasm.Imm::Idx(target) =>
           if target >= param_count && target < values.length() &&
             local_kinds[target] == 0x7f && writes[target] == 1 && k > 0 {
-            let value = gc_run_known_value(instrs[k - 1], values)
+            let value = gc_run_value_at(instrs, k - 1, values)
             if value >= 1L {
               values[target] = value
             }
