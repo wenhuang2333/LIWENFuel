@@ -1,0 +1,4 @@
+gc-phase-c5: real MoonBit wasm-gc artifact examples/moonbit_gc/probe.wasm rejected by gc-restricted-1 (LF-E002 GC (array type)); recorded as a C4/C5 blocker
+gc-phase-c5: external wasm-tools validate 16/16 modules agreed
+gc-phase-c5: 8/8 fixtures instrumented and driven
+gc-phase-c5: 134/134 cases passed
