@@ -117,6 +117,21 @@ def gc_if_module():
     code = section(10, vec([uleb(len(body)) + body]))
     return b"\0asm\x01\0\0\0" + types + funcs + exports + code
 
+
+def gc_loop_module():
+    """run() -> i32 has a loop back edge; it terminates after one iteration."""
+    types = section(1, vec([bytes([0x60, 0x00, 0x01, 0x7F])]))
+    funcs = section(3, vec([bytes([0x00])]))
+    exports = section(7, vec([name("run") + bytes([0x00]) + uleb(0)]))
+    body = bytes([
+        0x00, 0x03, 0x40,
+        0xD0, 0x70, 0xFB, 0x14, 0x70, 0x1A,
+        0x41, 0x00, 0x0D, 0x00,
+        0x0B, 0x41, 0x00, 0x0B,
+    ])
+    code = section(10, vec([uleb(len(body)) + body]))
+    return b"\0asm\x01\0\0\0" + types + funcs + exports + code
+
 def gc_rec_module():
     """rec group: struct(mut i32) and array(sub struct, mut i32)."""
     payload = bytes([
@@ -662,6 +677,13 @@ def main():
     if rc != 0:
         print(f"schema: FAIL could not prepare the gc if fixture: {err.strip()[:120]}")
         return 1
+    gc_loop = work / "gc-loop.wasm"
+    gc_loop.write_bytes(gc_loop_module())
+    gc_loop_metered = work / "gc-loop.metered.wasm"
+    rc, _, err = run(cli, ["gc-instrument", str(gc_loop), "-o", str(gc_loop_metered)], root)
+    if rc != 0:
+        print(f"schema: FAIL could not prepare the gc loop fixture: {err.strip()[:120]}")
+        return 1
     gc_erased = work / "gc-cast.erased.wasm"
     rc, _, err = run(cli, ["gc-erase", str(gc_metered), "-o", str(gc_erased)], root)
     if rc != 0:
@@ -778,7 +800,10 @@ def main():
     add("gc-run-call-graph", ["gc-run", str(gc_call), str(gc_call_metered),
         "--export", "run", "--engine", "v8", "--json"],
         "gc-run-report-v2.schema.json")
-    add("gc-run-control-flow", ["gc-run", str(gc_if), str(gc_if_metered),
+    add("gc-run-branch-graph", ["gc-run", str(gc_if), str(gc_if_metered),
+        "--export", "run", "--engine", "v8", "--json"],
+        "gc-run-report-v2.schema.json")
+    add("gc-run-control-flow", ["gc-run", str(gc_loop), str(gc_loop_metered),
         "--export", "run", "--engine", "v8", "--json"],
         "gc-run-report-v2.schema.json")
     add("gc-graph-check", ["gc-check-graph", "examples/moonbit_gc/probe.wasm", "--json"],

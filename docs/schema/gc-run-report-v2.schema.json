@@ -61,12 +61,15 @@
     },
     "budget_explicit": { "type": "boolean" },
     "start_fuel": { "const": 100000000 },
-    "shape": { "enum": ["flat", "call-graph", "control-flow"] },
+    "shape": { "enum": ["flat", "call-graph", "branch-graph", "control-flow"] },
     "shape_reason": {
       "enum": [
         "straight-line",
         "acyclic-calls",
+        "acyclic-branches",
         "control-opcode",
+        "loop-cycle",
+        "indirect-call",
         "call-cycle",
         "import-call",
         "imported-export"
@@ -87,7 +90,12 @@
       "multipleOf": 2
     },
     "bound_kind": {
-      "enum": ["static-cost-total", "reachable-call-cost", "none"]
+      "enum": [
+        "static-cost-total",
+        "reachable-call-cost",
+        "branch-upper-bound",
+        "none"
+      ]
     },
     "bound": {
       "type": "integer",
@@ -159,6 +167,18 @@
       }
     },
     {
+      "if": { "properties": { "shape": { "const": "branch-graph" } } },
+      "then": {
+        "properties": {
+          "shape_reason": { "const": "acyclic-branches" },
+          "bound_kind": { "const": "branch-upper-bound" },
+          "reachable_body_count": { "minimum": 1 },
+          "max_body_executions": { "minimum": 1 },
+          "bound": { "minimum": 0 }
+        }
+      }
+    },
+    {
       "if": { "properties": { "shape": { "const": "control-flow" } } },
       "then": {
         "properties": {
@@ -186,6 +206,15 @@
         "properties": {
           "shape": { "const": "call-graph" },
           "bound": { "minimum": 2 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "bound_kind": { "const": "branch-upper-bound" } } },
+      "then": {
+        "properties": {
+          "shape": { "const": "branch-graph" },
+          "bound": { "minimum": 0 }
         }
       }
     },

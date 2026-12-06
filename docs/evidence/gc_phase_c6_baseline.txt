@@ -1,0 +1,28 @@
+gc-phase-c6-baseline: gc-phase-c6-baseline-1
+date: 2026-12-06
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 119
+source-digest-sha256: f9b63d1a5b4090124719ece547babf2bc2b071c5852cac9b4a1131a8d00ca357
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-flat-original-sha256: b5ac49a66b8bde699aafabfd70dca07491b8c49fbc5927efa564347885e68b1d
+fixture-flat-instrumented-sha256: 888f63101b9495d5066ff310f396c46de5789e92fa46a2524be15ea336ae687c
+fixture-branch-if-original-sha256: d9a848c0080a05b9a1bf3db41a2e4d693866f586059a483497d29399a33fb66d
+fixture-branch-if-instrumented-sha256: 6987ca2c0af025a41a829791b66d28e6e6bba1b717c02af27ed4193cf56f6978
+fixture-branch-if-else-original-sha256: 88b45b1d8ae90dd67944bae91de64ef076b76718c781877684ae4b78aa1b6d74
+fixture-branch-if-else-instrumented-sha256: 04dba53dca40a725b7d2af9d91acf303c8000e4fe19e4a81e0ced65731de4938
+fixture-loop-edge-original-sha256: 30d29d6fca1b30b87a5a1714c06ff3dee56c43b28ccbb2d0bf28969b46ebea8b
+fixture-loop-edge-instrumented-sha256: 14af33e332c37fae017439628145e6201dd5fcfdb6c967c0e49a655607490c58
+fixture-branch-call-original-sha256: 386248f7bd8555f1b62cf000f9a88ba29f3fd13f2123aaacd7627357e3c3e1c3
+fixture-branch-call-instrumented-sha256: 3188160d9ed8fb04a974f8a1a4d26492c576319495ee00581f803bcdede75194
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: flat charge 2 of bound 2; branch-if charge 2 of bound 2; branch-if-else static 4 bound 2 charge 2; loop-edge bound none reason loop-cycle charge 2; branch-call charge 4 of bound 4; budget 1 expected-difference
+contract: gc_phase_c6_test 162/162 cases passed
+external: wasm-tools validate 18/18 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 320/320 on each of wasm, wasm-gc, js, native; native integration 154/154
+schema: 85 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: pending

@@ -20,7 +20,8 @@
 - [GC-PHASE-C2-BASELINE.md](GC-PHASE-C2-BASELINE.md) — Phase C C2 分析成本基线：`gc-cost-v1`、分析清单与静态计量计划（历史，自 2026-12-06 起由 C3 取代）
 - [GC-PHASE-C3-BASELINE.md](GC-PHASE-C3-BASELINE.md) — Phase C C3 插桩基线：S-EAGER 静态预扣、`gc-metering-layout-v1`、逐字节擦除等价与独立复核（历史，自 2026-12-06 起由 C4 取代）
 - [GC-PHASE-C4-BASELINE.md](GC-PHASE-C4-BASELINE.md) — Phase C C4 运行期差分基线：V8/wasm5 语义、账本、Trap 与不可比较项，直线型静态上界（历史，自 2026-12-06 起由 C5 取代）
-- [GC-PHASE-C5-BASELINE.md](GC-PHASE-C5-BASELINE.md) — Phase C C5 调用图上界基线：`call-graph` 形状、加权可达成本、共享被调函数体与形状原因
+- [GC-PHASE-C5-BASELINE.md](GC-PHASE-C5-BASELINE.md) — Phase C C5 调用图上界基线：`call-graph` 形状、加权可达成本、共享被调函数体与形状原因（历史，自 2026-12-06 起由 C6 取代）
+- [GC-PHASE-C6-BASELINE.md](GC-PHASE-C6-BASELINE.md) — Phase C C6 分支上界基线：`branch-graph` 形状、`branch-upper-bound`、回边/间接调用/调用环的无上界判定
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

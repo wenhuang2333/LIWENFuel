@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Phase C C5 call-graph bound contract test.
 
-`gc-run` now classifies the invocation shape into `flat`, `call-graph` or
-`control-flow` and reports the reason plus the reachable call graph:
+C5 introduced `gc-run-report-v2` with `flat`, `call-graph` and
+`control-flow`; C6 adds `branch-graph`, so this test now expects a
+structured branch without a loop back edge to report that shape and
+`branch-upper-bound`:
 
 - `flat`: no branch or call in any body; `static_cost_total` is the upper
   bound and the invoked body's charge is exact.
@@ -10,7 +12,10 @@
   calls to defined functions; the call graph is acyclic and every body is
   charged once per incoming call edge. The weighted reachable cost is both
   the exact completed charge and the upper bound.
-- `control-flow`: reachable branches, indirect/import calls, call cycles or
+- `branch-graph`: reachable bodies may contain structured branches without
+  a loop back edge; the per-body maximum branch-path cost weighted by the
+  call edges is an upper bound, not an exact charge.
+- `control-flow`: loop back edges, indirect/import calls, call cycles or
   an imported export; no bound is claimed.
 
 The test re-verifies the instrumented module, executes the fixtures on V8,
@@ -106,7 +111,7 @@ FIXTURES = {
         ],
         1,
     ),
-    # if void { ref.test; drop }; i32.const 0 -> control-flow.
+    # if void { ref.test; drop }; i32.const 0 -> branch-graph, bound 2.
     "control": module_with_body(
         bytes([0x00, 0x41, 0x01, 0x04, 0x40, 0xD0, 0x70, 0xFB, 0x14, 0x70,
                0x1A, 0x0B, 0x41, 0x00, 0x0B])
@@ -331,18 +336,18 @@ def main():
     check("unreachable bound", doc.get("bound") == 2)
     check("unreachable charged", v8.get("metered", {}).get("charged") == "2")
 
-    # 10. Control-flow bodies are reported without an upper bound.
+    # 10. Structured branches report a branch upper bound.
     doc = report("control", "--engine", "v8")
     v8 = find_engine(doc, "v8") or {}
-    check("control shape", doc.get("shape") == "control-flow")
-    check("control shape reason", doc.get("shape_reason") == "control-opcode")
-    check("control reachable bodies", doc.get("reachable_body_count") == 0)
-    check("control bound_kind", doc.get("bound_kind") == "none")
-    check("control bound", doc.get("bound") == 0)
+    check("control shape", doc.get("shape") == "branch-graph")
+    check("control shape reason", doc.get("shape_reason") == "acyclic-branches")
+    check("control reachable bodies", doc.get("reachable_body_count") == 1)
+    check("control bound_kind", doc.get("bound_kind") == "branch-upper-bound")
+    check("control bound", doc.get("bound") == 2)
     check("control charged", v8.get("metered", {}).get("charged") == "2")
-    check("control bound incomparable",
-          any(i.get("engine") == "static" and i.get("field") == "bound"
-              for i in doc.get("incomparable", [])))
+    check("control no static bound incomparable",
+          not any(i.get("engine") == "static" and i.get("field") == "bound"
+                  for i in doc.get("incomparable", [])))
 
     # 11. Both runtimes: wasm5 reports semantics and its incomparable fields.
     doc = report("flat-test", "--engine", "both")

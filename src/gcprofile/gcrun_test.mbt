@@ -137,13 +137,18 @@ test "gc c4: expected charge is per invoked body" {
 }
 
 ///|
-test "gc c4: if marks control flow" {
+test "gc c6: if takes the branch upper bound" {
   let shape = @gcprofile.gc_run_shape(gc4_test_if_module(), "run")
-  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "acyclic-branches")
   assert_eq(shape.site_count, 1)
   assert_eq(shape.expected_charge, 2L)
-  assert_eq(shape.bound_kind, "none")
-  assert_eq(shape.bound, 0L)
+  assert_eq(shape.bound_kind, "branch-upper-bound")
+  assert_eq(shape.bound, 2L)
+  assert_eq(shape.reachable_body_count, 1)
+  assert_eq(shape.reachable_site_count, 1)
+  assert_eq(shape.call_edge_count, 0)
+  assert_eq(shape.max_body_executions, 1L)
   assert_eq(shape.control_flow_opcodes.length(), 1)
   assert_eq(shape.control_flow_opcodes[0], 0x04)
 }
@@ -273,7 +278,7 @@ test "gc c4: exhaustion above the static charge fails" {
 
 ///|
 test "gc c4: control-flow exhaustion is not attributed to the budget" {
-  let shape = @gcprofile.gc_run_shape(gc4_test_if_module(), "run")
+  let shape = @gcprofile.gc_run_shape(gc4_test_call_module(), "run")
   let original = @gcprofile.gc_run_side_completed("0")
   let metered = @gcprofile.gc_run_side_trap(
     "fuel_exhausted", "1", "100000000", "99999998",
@@ -542,4 +547,216 @@ test "gc c5: report carries the shape reason and reachable counts" {
   let json = report.to_json()
   assert_true(json.contains("\"shape_reason\": \"acyclic-calls\""))
   assert_true(json.contains("\"call_edge_count\": 1"))
+}
+
+///|
+/// `if`/`else` 两支各一个站点。
+fn gc6_test_if_else_module() -> Bytes {
+  gc4_test_module(
+    b"\x00\x41\x01\x04\x40\xd0\x70\xfb\x14\x70\x1a\x05" +
+    b"\xd0\x70\xfb\x14\x70\x1a\x0b\x41\x00\x0b",
+    1,
+    0,
+  )
+}
+
+///|
+/// `block` 内一个站点。
+fn gc6_test_block_module() -> Bytes {
+  gc4_test_module(
+    b"\x00\x02\x40\xd0\x70\xfb\x14\x70\x1a\x0b\x41\x00\x0b",
+    1,
+    0,
+  )
+}
+
+///|
+/// `loop` 内一个站点，没有回边。
+fn gc6_test_loop_once_module() -> Bytes {
+  gc4_test_module(
+    b"\x00\x03\x40\xd0\x70\xfb\x14\x70\x1a\x0b\x41\x00\x0b",
+    1,
+    0,
+  )
+}
+
+///|
+/// `loop` 内 `br_if` 回边：条件为假时只执行一次，但形状不再成立。
+fn gc6_test_loop_edge_module() -> Bytes {
+  gc4_test_module(
+    b"\x00\x03\x40\xd0\x70\xfb\x14\x70\x1a\x41\x00\x0d\x00\x0b" +
+    b"\x41\x00\x0b",
+    1,
+    0,
+  )
+}
+
+///|
+/// 根函数的 `if` 一支含一个站点并调用第二个函数体。
+fn gc6_test_branch_call_module() -> Bytes {
+  gc5_test_multi_module(
+    [
+      b"\x00\x41\x01\x04\x40\xd0\x70\xfb\x14\x70\x1a\x10\x01\x1a" +
+      b"\x0b\x41\x00\x0b",
+      b"\x00\xd0\x70\xfb\x14\x70\x0b",
+    ],
+    0,
+  )
+}
+
+///|
+/// 含 `call_indirect` 的模块（只用于形状分析，不执行）。
+fn gc6_test_indirect_module() -> Bytes {
+  let body = b"\x00\x41\x00\x11\x00\x00\x0b"
+  let code_payload = b"\x01" + gc4_test_uleb(body.length()) + body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01\x05\x01\x60\x00\x01\x7f" +
+  b"\x03\x02\x01\x00" +
+  b"\x04\x04\x01\x70\x00\x01" +
+  b"\x07\x07\x01\x03\x72\x75\x6e\x00\x00" +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+test "gc c6: if/else bound is the heavier arm" {
+  let shape = @gcprofile.gc_run_shape(gc6_test_if_else_module(), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "acyclic-branches")
+  assert_eq(shape.site_count, 2)
+  assert_eq(shape.static_cost_total, 4L)
+  assert_eq(shape.expected_charge, 2L)
+  assert_eq(shape.bound_kind, "branch-upper-bound")
+  assert_eq(shape.bound, 2L)
+  assert_eq(shape.reachable_body_count, 1)
+  assert_eq(shape.reachable_site_count, 2)
+  assert_eq(shape.call_edge_count, 0)
+  assert_eq(shape.max_body_executions, 1L)
+}
+
+///|
+test "gc c6: block and loop without a back edge are bounded" {
+  let block_shape = @gcprofile.gc_run_shape(gc6_test_block_module(), "run")
+  assert_eq(block_shape.shape, "branch-graph")
+  assert_eq(block_shape.bound, 2L)
+  assert_eq(block_shape.control_flow_opcodes[0], 0x02)
+  let loop_shape = @gcprofile.gc_run_shape(gc6_test_loop_once_module(), "run")
+  assert_eq(loop_shape.shape, "branch-graph")
+  assert_eq(loop_shape.shape_reason, "acyclic-branches")
+  assert_eq(loop_shape.bound, 2L)
+  assert_eq(loop_shape.control_flow_opcodes[0], 0x03)
+}
+
+///|
+test "gc c6: loop back edge has no bound" {
+  let shape = @gcprofile.gc_run_shape(gc6_test_loop_edge_module(), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+  assert_eq(shape.bound, 0L)
+  assert_eq(shape.reachable_body_count, 0)
+}
+
+///|
+test "gc c6: indirect call has no bound" {
+  let shape = @gcprofile.gc_run_shape(gc6_test_indirect_module(), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "indirect-call")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c6: branch plus direct call weighs each body" {
+  let shape = @gcprofile.gc_run_shape(gc6_test_branch_call_module(), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.reachable_body_count, 2)
+  assert_eq(shape.reachable_site_count, 2)
+  assert_eq(shape.call_edge_count, 1)
+  assert_eq(shape.max_body_executions, 1L)
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound_kind, "branch-upper-bound")
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+test "gc c6: completed charge above the branch upper bound fails" {
+  let shape = @gcprofile.gc_run_shape(gc4_test_if_module(), "run")
+  let original = @gcprofile.gc_run_side_completed("0")
+  let metered = @gcprofile.gc_run_side_completed_with_ledger(
+    "0", "100000000", "99999996",
+  )
+  let report = @gcprofile.gc_run_assess(
+    shape, 100000000L, "v8", "test", original, metered, gc4_test_v8(),
+  )
+  assert_eq(report.assessment, "failed")
+  assert_true(report.mismatches[0].contains("branch upper bound"))
+}
+
+///|
+test "gc c6: completed charge below the branch upper bound passes" {
+  let shape = @gcprofile.gc_run_shape(gc4_test_if_module(), "run")
+  let original = @gcprofile.gc_run_side_completed("0")
+  let metered = @gcprofile.gc_run_side_completed_with_ledger(
+    "0", "100000000", "100000000",
+  )
+  let report = @gcprofile.gc_run_assess(
+    shape, 100000000L, "v8", "test", original, metered, gc4_test_v8(),
+  )
+  assert_eq(report.assessment, "passed")
+  assert_eq(report.mismatches.length(), 0)
+}
+
+///|
+test "gc c6: branch exhaustion below the upper bound is an expected difference" {
+  let shape = @gcprofile.gc_run_shape(gc4_test_if_module(), "run")
+  let original = @gcprofile.gc_run_side_completed("0")
+  let metered = @gcprofile.gc_run_side_trap(
+    "fuel_exhausted", "1", "1", "-1",
+  )
+  let report = @gcprofile.gc_run_assess(
+    shape, 1L, "v8", "test", original, metered, gc4_test_v8(),
+  )
+  assert_eq(report.assessment, "expected-difference")
+  assert_true(report.expected_differences[0].contains("below the static charge"))
+}
+
+///|
+test "gc c6: branch exhaustion above the upper bound fails" {
+  let shape = @gcprofile.gc_run_shape(gc4_test_if_module(), "run")
+  let original = @gcprofile.gc_run_side_completed("0")
+  let metered = @gcprofile.gc_run_side_trap(
+    "fuel_exhausted", "1", "100000000", "99999998",
+  )
+  let report = @gcprofile.gc_run_assess(
+    shape, 100000000L, "v8", "test", original, metered, gc4_test_v8(),
+  )
+  assert_eq(report.assessment, "failed")
+  assert_true(report.mismatches[0].contains("covers the static charge"))
+}
+
+///|
+test "gc c6: report carries branch shape reason and reachable counts" {
+  let shape = @gcprofile.gc_run_shape(gc6_test_if_else_module(), "run")
+  let original = @gcprofile.gc_run_side_completed("0")
+  let metered = @gcprofile.gc_run_side_completed_with_ledger(
+    "0", "100000000", "99999998",
+  )
+  let engine = @gcprofile.gc_run_assess(
+    shape, 100000000L, "v8", "test", original, metered, gc4_test_v8(),
+  )
+  let engines : Array[@gcprofile.GcRunEngineReport] = [engine]
+  let incomparable : Array[@gcprofile.GcRunIncomparable] = []
+  let report = @gcprofile.gc_run_report_build(
+    shape, [], 100000000L, false, "aa", "bb", "aa", true, "verified",
+    engines, incomparable,
+  )
+  assert_eq(report.schema_version, "gc-run-report-v2")
+  assert_eq(report.shape_reason, "acyclic-branches")
+  assert_eq(report.reachable_body_count, 1)
+  assert_eq(report.reachable_site_count, 2)
+  assert_eq(report.call_edge_count, 0)
+  assert_true(report.canonical().contains("shape|branch-graph|acyclic-branches"))
+  assert_true(report.canonical().contains("reachable|1|2|0|1"))
+  let json = report.to_json()
+  assert_true(json.contains("\"shape_reason\": \"acyclic-branches\""))
+  assert_true(json.contains("\"reachable_site_count\": 2"))
 }

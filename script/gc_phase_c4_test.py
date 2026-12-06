@@ -10,10 +10,10 @@ semantics, the fuel ledger, trap classification and every incomparable field:
   class are comparable. For a straight-line module the completed charge must
   equal the invoked body's static cost; a guest trap must be precharged.
 - wasm5 is process-per-call: only semantics are comparable.
-- The static upper bound is claimed only for straight-line bodies. A budget
-  below the invoked body's static charge must surface as
-  `expected-difference`, not as a pass or a failure. A control-flow body is
-  reported without a bound.
+- The static upper bound is claimed for straight-line bodies. A budget below
+  the invoked body's static charge must surface as `expected-difference`, not
+  as a pass or a failure. Structured branches are reported with a branch
+  upper bound; loop back edges still have no bound.
 
 Negative cases: an uninstrumented or foreign metered module, a tampered
 fragment, an unknown export and bad options are rejected with exit 2/1.
@@ -108,7 +108,7 @@ FIXTURES = {
         bytes([0x00, 0xD0, 0x70, 0xFB, 0x14, 0x70, 0x0B]),
         bytes([0x00, 0xD0, 0x70, 0xFB, 0x14, 0x70, 0x1A, 0x41, 0x00, 0x0B]),
     ),
-    # if void { ref.test; drop }; i32.const 0 -> control-flow.
+    # if void { ref.test; drop }; i32.const 0 -> branch-graph.
     "control": module_with_body(
         bytes([0x00, 0x41, 0x01, 0x04, 0x40, 0xD0, 0x70, 0xFB, 0x14, 0x70,
                0x1A, 0x0B, 0x41, 0x00, 0x0B])
@@ -271,17 +271,17 @@ def main():
     check("budget charged", v8.get("metered", {}).get("charged") == "2")
     check("budget expected text", len(v8.get("expected_differences", [])) == 1)
 
-    # 6. Control-flow bodies are reported without an upper bound.
+    # 6. Structured branches report a branch upper bound.
     doc = report("control", "--engine", "v8")
     v8 = find_engine(doc, "v8") or {}
-    check("control shape", doc.get("shape") == "control-flow")
-    check("control bound_kind", doc.get("bound_kind") == "none")
-    check("control bound", doc.get("bound") == 0)
+    check("control shape", doc.get("shape") == "branch-graph")
+    check("control bound_kind", doc.get("bound_kind") == "branch-upper-bound")
+    check("control bound", doc.get("bound") == 2)
     check("control charged", v8.get("metered", {}).get("charged") == "2")
     check("control status", doc.get("status") == "passed")
-    check("control bound incomparable",
-          any(i.get("engine") == "static" and i.get("field") == "bound"
-              for i in doc.get("incomparable", [])))
+    check("control has no static bound incomparable",
+          not any(i.get("engine") == "static" and i.get("field") == "bound"
+                  for i in doc.get("incomparable", [])))
 
     # 7. Both runtimes: wasm5 reports semantics and its incomparable fields.
     doc = report("flat-test", "--engine", "both")

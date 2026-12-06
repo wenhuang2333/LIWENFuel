@@ -1,15 +1,20 @@
 ///|
-/// Phase C C5：`gc-restricted-1` 的运行期差分与调用图上界。
+/// Phase C C6：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
-/// 本文件只做纯计算：从原模块重建直线型/无环调用图/控制流形状与站点成本，
-/// 对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块观测做差分
-/// 评估，并构造 `gc-run-report-v2`。执行本身由 CLI 与两个适配器完成。
+/// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
+/// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
+/// 观测做差分评估，并构造 `gc-run-report-v2`。执行本身由 CLI 与两个适配器
+/// 完成。
 ///
-/// 上界在两种形状下成立：
+/// 上界在三种形状下成立：
 /// - 直线型（全部函数体内没有分支或调用）：`static_cost_total` 是上界，
 ///   `expected_charge` 是被调函数体内的精确扣费；
 /// - 无环直接调用图（可达函数体内没有分支、间接调用或导入调用，且调用图
-///   无环）：按每个函数体的执行次数加权求和，`expected_charge` 等于上界。
+///   无环）：按每个函数体的执行次数加权求和，`expected_charge` 等于上界；
+/// - 结构化分支图（可达函数体内的 `block`/`if`/`else`/`br`/`br_if`/
+///   `br_table`/`return` 不构成回边，且直接调用图无环、不调用导入函数）：
+///   逐函数体取分支路径的最大站点成本，再按执行次数加权；`expected_charge`
+///   是该上界，完成扣费只要求不超过它。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -39,6 +44,9 @@ pub const GC_RUN_SHAPE_FLAT : String = "flat"
 pub const GC_RUN_SHAPE_CALL_GRAPH : String = "call-graph"
 
 ///|
+pub const GC_RUN_SHAPE_BRANCH_GRAPH : String = "branch-graph"
+
+///|
 pub const GC_RUN_SHAPE_CONTROL_FLOW : String = "control-flow"
 
 ///|
@@ -46,6 +54,9 @@ pub const GC_RUN_BOUND_STATIC : String = "static-cost-total"
 
 ///|
 pub const GC_RUN_BOUND_CALL_GRAPH : String = "reachable-call-cost"
+
+///|
+pub const GC_RUN_BOUND_BRANCH_GRAPH : String = "branch-upper-bound"
 
 ///|
 pub const GC_RUN_BOUND_NONE : String = "none"
@@ -57,7 +68,16 @@ pub const GC_RUN_REASON_STRAIGHT_LINE : String = "straight-line"
 pub const GC_RUN_REASON_ACYCLIC_CALLS : String = "acyclic-calls"
 
 ///|
+pub const GC_RUN_REASON_ACYCLIC_BRANCHES : String = "acyclic-branches"
+
+///|
 pub const GC_RUN_REASON_CONTROL_OPCODE : String = "control-opcode"
+
+///|
+pub const GC_RUN_REASON_LOOP_CYCLE : String = "loop-cycle"
+
+///|
+pub const GC_RUN_REASON_INDIRECT_CALL : String = "indirect-call"
 
 ///|
 pub const GC_RUN_REASON_CALL_CYCLE : String = "call-cycle"
@@ -94,7 +114,7 @@ pub(all) struct GcRunShape {
   func_index : Int
   /// 定义函数体序号；导出的是导入函数时为 -1
   body_index : Int
-  /// `flat` / `call-graph` / `control-flow`
+  /// `flat` / `call-graph` / `branch-graph` / `control-flow`
   shape : String
   /// 形状的判定原因
   shape_reason : String
@@ -102,11 +122,11 @@ pub(all) struct GcRunShape {
   site_count : Int
   /// 模块全部站点的静态成本之和
   static_cost_total : Int64
-  /// 完成路径的精确扣费；不可精确时为被调函数体内的静态合计
+  /// 完成路径的精确扣费；分支图为上界；不可声明时为被调函数体内的静态合计
   expected_charge : Int64
-  /// `static-cost-total` / `reachable-call-cost` / `none`
+  /// `static-cost-total` / `reachable-call-cost` / `branch-upper-bound` / `none`
   bound_kind : String
-  /// 直线型时为 `static_cost_total`；无环调用图时为加权可达成本；否则为 0
+  /// 直线型时为 `static_cost_total`；调用图/分支图为加权可达成本；否则为 0
   bound : Int64
   /// 可达函数体数量
   reachable_body_count : Int
@@ -232,21 +252,23 @@ fn gc_run_control_flow_opcode(op : Int) -> Bool {
 }
 
 ///|
-/// 可达函数体内让调用图上界不成立的操作码。
-///
-/// 直接 `call`（0x10）可按调用边计数；`return`（0x0F）、结构化分支、
-/// 间接/尾/函数引用调用与 `br_on_null`/`br_on_non_null` 都使执行次数
-/// 不能仅由静态调用图确定。
-fn gc_run_call_bound_opcode(op : Int) -> Bool {
-  if op >= 0x02 && op <= 0x05 {
-    return true
-  }
-  if op >= 0x0C && op <= 0x0F {
-    return true
-  }
-  if op >= 0x11 && op <= 0x15 {
-    return true
-  }
+/// 可进入结构化分支分析的操作码：`block`/`loop`/`if`/`else`/`br`/`br_if`/
+/// `br_table`/`return`。`end`（0x0B）是结构配对符，不计入形状判定。
+fn gc_run_branch_opcode(op : Int) -> Bool {
+  (op >= 0x02 && op <= 0x05) || (op >= 0x0C && op <= 0x0F)
+}
+
+///|
+/// 间接、尾或函数引用调用：`call_indirect`（0x11）、`return_call`（0x12）、
+/// `return_call_indirect`（0x13）、`call_ref`（0x14）、`return_call_ref`
+/// （0x15）。它们的目标不能由静态直接调用图确定。
+fn gc_run_indirect_opcode(op : Int) -> Bool {
+  op >= 0x11 && op <= 0x15
+}
+
+///|
+/// 暂不分析的控制操作码：`br_on_null`（0xD5）与 `br_on_non_null`（0xD6）。
+fn gc_run_unsupported_control_opcode(op : Int) -> Bool {
   op == 0xD5 || op == 0xD6
 }
 
@@ -299,13 +321,14 @@ fn gc_run_i64_mul(a : Int64, b : Int64) -> Int64 raise @wasm.LfError {
 ///|
 /// 从导出函数出发深度优先遍历直接调用图。
 ///
-/// 灰色再次访问表示环；可达函数体含分支/间接调用、或调用导入函数时
-/// 分别报出具体原因，由调用方映射为形状原因。
-fn gc_run_dfs(
+/// 灰色再次访问表示环；可达函数体含间接/尾调用、暂不分析的控制操作码或
+/// 导入调用时分别报出具体原因，由调用方映射为形状原因。
+fn gc_run_reach_dfs(
   node : Int,
   edges : Array[Array[Int]],
-  unsafe_body : Array[Bool],
   import_call : Array[Bool],
+  indirect_call : Array[Bool],
+  unsupported_control : Array[Bool],
   colors : Array[Int],
   order : Array[Int],
 ) -> Unit raise @wasm.LfError {
@@ -319,9 +342,15 @@ fn gc_run_dfs(
     return
   }
   colors[node] = 1
-  if unsafe_body[node] {
+  if indirect_call[node] {
     raise @wasm.LfError::Unsupported(
-      "gc-run: reachable body has a control-flow opcode",
+      "gc-run: reachable body has an indirect call",
+      -1,
+    )
+  }
+  if unsupported_control[node] {
+    raise @wasm.LfError::Unsupported(
+      "gc-run: reachable body has an unsupported control opcode",
       -1,
     )
   }
@@ -332,7 +361,10 @@ fn gc_run_dfs(
     )
   }
   for target in edges[node] {
-    gc_run_dfs(target, edges, unsafe_body, import_call, colors, order)
+    gc_run_reach_dfs(
+      target, edges, import_call, indirect_call, unsupported_control, colors,
+      order,
+    )
   }
   colors[node] = 2
   order.push(node)
@@ -367,15 +399,214 @@ fn gc_run_call_counts(
 }
 
 ///|
-/// 把 DFS 失败文本映射为形状原因。
+/// 把 DFS 或结构化分析失败文本映射为形状原因。
 fn gc_run_call_failure_reason(message : String) -> String {
-  if message.contains("cycle") {
+  if message.contains("loop") {
+    GC_RUN_REASON_LOOP_CYCLE
+  } else if message.contains("indirect") {
+    GC_RUN_REASON_INDIRECT_CALL
+  } else if message.contains("cycle") {
     GC_RUN_REASON_CALL_CYCLE
   } else if message.contains("imported") {
     GC_RUN_REASON_IMPORT_CALL
   } else {
     GC_RUN_REASON_CONTROL_OPCODE
   }
+}
+
+///|
+/// 检查一个分支深度是否指向 `loop`；指向即构成回边，不能声明上界。
+fn gc_run_check_loop_label(
+  depth : Int,
+  starts : Array[Int],
+  kinds : Array[Int],
+  offset : Int,
+) -> Unit raise @wasm.LfError {
+  if depth >= 0 && depth < starts.length() {
+    let frame = starts.length() - 1 - depth
+    if kinds[frame] == 0x03 {
+      raise @wasm.LfError::Unsupported(
+        "gc-run: reachable body has a loop back edge",
+        offset,
+      )
+    }
+  }
+}
+
+///|
+/// 为一个函数体配对结构化控制流，返回每个开启指令的 `end` 与 `else`
+/// 位置；任一分支指向 `loop` 时按回边拒绝。
+fn gc_run_branch_layout(
+  instrs : Array[@wasm.Instr],
+) -> (Array[Int], Array[Int]) raise @wasm.LfError {
+  let n = instrs.length()
+  let open_end : Array[Int] = []
+  let open_else : Array[Int] = []
+  let mut i = 0
+  while i < n {
+    open_end.push(-1)
+    open_else.push(-1)
+    i = i + 1
+  }
+  let starts : Array[Int] = []
+  let kinds : Array[Int] = []
+  let mut k = 0
+  while k < n {
+    let op = instrs[k].opcode
+    if op == 0x02 || op == 0x03 || op == 0x04 {
+      starts.push(k)
+      kinds.push(op)
+    } else if op == 0x05 {
+      if starts.length() > 0 {
+        open_else[starts[starts.length() - 1]] = k
+      }
+    } else if op == 0x0B {
+      if starts.length() > 0 {
+        let start = starts[starts.length() - 1]
+        let _ = starts.pop()
+        let _ = kinds.pop()
+        open_end[start] = k
+      }
+    } else if op == 0x0C || op == 0x0D || op == 0x0E {
+      match instrs[k].imm {
+        @wasm.Imm::Idx(value) =>
+          gc_run_check_loop_label(value, starts, kinds, instrs[k].offset)
+        @wasm.Imm::BrTable(targets, default) => {
+          for target in targets {
+            gc_run_check_loop_label(target, starts, kinds, instrs[k].offset)
+          }
+          gc_run_check_loop_label(default, starts, kinds, instrs[k].offset)
+        }
+        _ => ()
+      }
+    }
+    k = k + 1
+  }
+  (open_end, open_else)
+}
+
+///|
+/// 一个结构化区间内单次执行的最大站点成本：顺序取和，`if` 取两支的较大
+/// 者，`block`/无回边的 `loop` 取内容。分支提前离开只跳过代码，按未跳过
+/// 计算仍是上界，因此不建模跳转目标。
+fn gc_run_branch_max(
+  instrs : Array[@wasm.Instr],
+  costs : Array[Int64],
+  open_end : Array[Int],
+  open_else : Array[Int],
+  lo : Int,
+  hi : Int,
+) -> Int64 raise @wasm.LfError {
+  let mut sum : Int64 = 0L
+  let mut k = lo
+  while k < hi {
+    let op = instrs[k].opcode
+    if op == 0x04 {
+      let end = open_end[k]
+      if end < 0 {
+        raise @wasm.LfError::Unsupported(
+          "gc-run: unclosed structured control",
+          instrs[k].offset,
+        )
+      }
+      let else_pos = open_else[k]
+      let then_hi = if else_pos >= 0 { else_pos } else { end }
+      let then_cost = gc_run_branch_max(
+        instrs, costs, open_end, open_else, k + 1, then_hi,
+      )
+      let else_cost = if else_pos >= 0 {
+        gc_run_branch_max(
+          instrs, costs, open_end, open_else, else_pos + 1, end,
+        )
+      } else {
+        0L
+      }
+      let arm = if then_cost > else_cost { then_cost } else { else_cost }
+      sum = gc_run_i64_add(sum, arm)
+      k = end + 1
+    } else if op == 0x02 || op == 0x03 {
+      let end = open_end[k]
+      if end < 0 {
+        raise @wasm.LfError::Unsupported(
+          "gc-run: unclosed structured control",
+          instrs[k].offset,
+        )
+      }
+      let inner = gc_run_branch_max(
+        instrs, costs, open_end, open_else, k + 1, end,
+      )
+      sum = gc_run_i64_add(sum, inner)
+      k = end + 1
+    } else if op == 0x05 || op == 0x0B {
+      k = k + 1
+    } else {
+      sum = gc_run_i64_add(sum, costs[k])
+      k = k + 1
+    }
+  }
+  sum
+}
+
+///|
+/// 一个函数体单次执行的最大站点成本。
+fn gc_run_body_max(
+  instrs : Array[@wasm.Instr],
+  costs : Array[Int64],
+) -> Int64 raise @wasm.LfError {
+  let (open_end, open_else) = gc_run_branch_layout(instrs)
+  gc_run_branch_max(instrs, costs, open_end, open_else, 0, instrs.length())
+}
+
+///|
+/// 把 GC 站点成本按函数体与指令位置展开。清单按函数体与偏移升序扫描，
+/// 因此与解码后的指令序列合并即可；有站点找不到指令时按失败关闭处理。
+fn gc_run_site_costs(
+  inventory : @wasm.GcInventory,
+  codes : Array[@wasm.FuncBody],
+) -> Array[Array[Int64]] raise @wasm.LfError {
+  let all : Array[Array[Int64]] = []
+  let mut b = 0
+  while b < codes.length() {
+    let costs : Array[Int64] = []
+    let mut k = 0
+    while k < codes[b].instrs.length() {
+      costs.push(0L)
+      k = k + 1
+    }
+    all.push(costs)
+    b = b + 1
+  }
+  let items = inventory.instructions
+  let mut item = 0
+  b = 0
+  while b < codes.length() {
+    let instrs = codes[b].instrs
+    let mut k = 0
+    while k < instrs.length() {
+      if item < items.length() && items[item].body_index == b &&
+        items[item].offset == instrs[k].offset {
+        let rule = match gc_cost_rule_v1(items[item].subopcode) {
+          Some(value) => value
+          None =>
+            raise @wasm.LfError::Unsupported(
+              "GC instruction without a gc-cost-v1 rule: " + items[item].name,
+              items[item].offset,
+            )
+        }
+        all[b][k] = (rule.base).to_int64()
+        item = item + 1
+      }
+      k = k + 1
+    }
+    b = b + 1
+  }
+  if item != items.length() {
+    raise @wasm.LfError::Unsupported(
+      "gc-run: GC site offset not found in the code section",
+      -1,
+    )
+  }
+  all
 }
 
 ///|
@@ -421,14 +652,18 @@ pub fn gc_run_shape(
   let mut total : Int64 = 0L
   let body_sites : Array[Int] = []
   let body_cost : Array[Int64] = []
-  let unsafe_body : Array[Bool] = []
+  let branch_body : Array[Bool] = []
+  let indirect_body : Array[Bool] = []
+  let unsupported_body : Array[Bool] = []
   let import_call : Array[Bool] = []
   let edges : Array[Array[Int]] = []
   let mut i = 0
   while i < body_count {
     body_sites.push(0)
     body_cost.push(0L)
-    unsafe_body.push(false)
+    branch_body.push(false)
+    indirect_body.push(false)
+    unsupported_body.push(false)
     import_call.push(false)
     edges.push([])
     i = i + 1
@@ -467,8 +702,14 @@ pub fn gc_run_shape(
       if gc_run_control_flow_opcode(ins.opcode) {
         gc_run_add_opcode(flow, ins.opcode)
       }
-      if gc_run_call_bound_opcode(ins.opcode) {
-        unsafe_body[b] = true
+      if gc_run_branch_opcode(ins.opcode) {
+        branch_body[b] = true
+      }
+      if gc_run_indirect_opcode(ins.opcode) {
+        indirect_body[b] = true
+      }
+      if gc_run_unsupported_control_opcode(ins.opcode) {
+        unsupported_body[b] = true
       }
       if ins.opcode == 0x10 {
         let target = match ins.imm {
@@ -525,7 +766,10 @@ pub fn gc_run_shape(
     }
     let mut failure = ""
     let _ = try
-      gc_run_dfs(body_index, edges, unsafe_body, import_call, colors, order)
+      gc_run_reach_dfs(
+        body_index, edges, import_call, indirect_body, unsupported_body,
+        colors, order,
+      )
     catch {
       e => {
         failure = e.describe()
@@ -536,10 +780,55 @@ pub fn gc_run_shape(
     }
     if failure == "" {
       let mut edge_total = 0
+      let mut has_branch = false
       for node in order {
         edge_total = edge_total + edges[node].length()
+        if branch_body[node] {
+          has_branch = true
+        }
       }
-      if edge_total > 0 {
+      if has_branch {
+        let counts = gc_run_call_counts(body_count, edges, order, body_index)
+        let costs = gc_run_site_costs(inventory, m.codes)
+        let mut weighted : Int64 = 0L
+        let mut branch_failure = ""
+        let _ = try {
+          for node in order {
+            let own = gc_run_body_max(m.codes[node].instrs, costs[node])
+            weighted = gc_run_i64_add(
+              weighted,
+              gc_run_i64_mul(counts[node], own),
+            )
+          }
+        } catch {
+          e => {
+            branch_failure = e.describe()
+            0
+          }
+        } noraise {
+          _ => 0
+        }
+        if branch_failure.contains("overflows") {
+          raise @wasm.LfError::Unsupported(branch_failure, -1)
+        }
+        if branch_failure == "" {
+          for node in order {
+            reachable_sites = reachable_sites + body_sites[node]
+            if counts[node] > max_exec {
+              max_exec = counts[node]
+            }
+          }
+          shape = GC_RUN_SHAPE_BRANCH_GRAPH
+          reason = GC_RUN_REASON_ACYCLIC_BRANCHES
+          expected = weighted
+          bound_kind = GC_RUN_BOUND_BRANCH_GRAPH
+          bound = weighted
+          reachable_bodies = order.length()
+          call_edges = edge_total
+        } else {
+          reason = gc_run_call_failure_reason(branch_failure)
+        }
+      } else if edge_total > 0 {
         let counts = gc_run_call_counts(body_count, edges, order, body_index)
         let mut weighted : Int64 = 0L
         for node in order {
@@ -746,6 +1035,13 @@ fn gc_run_exact_bound(shape : GcRunShape) -> Bool {
 }
 
 ///|
+/// 形状是否声明了扣费上界（精确或分支上界）。
+fn gc_run_upper_bound(shape : GcRunShape) -> Bool {
+  gc_run_exact_bound(shape) ||
+  shape.bound_kind == GC_RUN_BOUND_BRANCH_GRAPH
+}
+
+///|
 /// 对一对观测做差分评估。
 ///
 /// 语义不一致一律失败。燃料账本只在同实例适配器上可比；直线型模块的
@@ -781,7 +1077,7 @@ pub fn gc_run_assess(
     let sem_match = original.trapped == metered.trapped &&
       (original.trapped || original.result == metered.result)
     if metered.class_name == GC_RUN_CLASS_FUEL_EXHAUSTED {
-      if gc_run_exact_bound(shape) && budget < shape.expected_charge {
+      if gc_run_upper_bound(shape) && budget < shape.expected_charge {
         match charged {
           Some(value) =>
             if value < 2L {
@@ -877,23 +1173,40 @@ pub fn gc_run_assess(
               budget.to_string() +
               " on a non-exhausted run",
             )
-          } else if gc_run_exact_bound(shape) {
+          } else if gc_run_upper_bound(shape) {
             if metered.class_name == GC_RUN_CLASS_GUEST_TRAP {
               if value > shape.expected_charge {
                 assessment = GC_RUN_STATUS_FAILED
+                let label = if gc_run_exact_bound(shape) {
+                  "the static charge"
+                } else {
+                  "the branch upper bound"
+                }
                 mismatches.push(
                   "guest trap charged " +
                   value.to_string() +
-                  ", above the static charge " +
+                  ", above " +
+                  label +
+                  " " +
                   shape.expected_charge.to_string(),
                 )
               }
-            } else if value != shape.expected_charge {
+            } else if gc_run_exact_bound(shape) {
+              if value != shape.expected_charge {
+                assessment = GC_RUN_STATUS_FAILED
+                mismatches.push(
+                  "completed run charged " +
+                  value.to_string() +
+                  ", static charge is " +
+                  shape.expected_charge.to_string(),
+                )
+              }
+            } else if value > shape.expected_charge {
               assessment = GC_RUN_STATUS_FAILED
               mismatches.push(
                 "completed run charged " +
                 value.to_string() +
-                ", static charge is " +
+                ", above the branch upper bound " +
                 shape.expected_charge.to_string(),
               )
             }
