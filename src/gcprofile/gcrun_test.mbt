@@ -207,7 +207,7 @@ test "gc c4: wrong completed charge fails" {
     shape, 100000000L, "v8", "test", original, metered, gc4_test_v8(),
   )
   assert_eq(report.assessment, "failed")
-  assert_true(report.mismatches[0].contains("straight-line static charge"))
+  assert_true(report.mismatches[0].contains("static charge"))
 }
 
 ///|
@@ -254,7 +254,7 @@ test "gc c4: budget below the static charge is an expected difference" {
   )
   assert_eq(report.assessment, "expected-difference")
   assert_eq(report.mismatches.length(), 0)
-  assert_true(report.expected_differences[0].contains("below the straight-line"))
+  assert_true(report.expected_differences[0].contains("below the static charge"))
 }
 
 ///|
@@ -268,7 +268,7 @@ test "gc c4: exhaustion above the static charge fails" {
     shape, 100000000L, "v8", "test", original, metered, gc4_test_v8(),
   )
   assert_eq(report.assessment, "failed")
-  assert_true(report.mismatches[0].contains("covers the straight-line"))
+  assert_true(report.mismatches[0].contains("covers the static charge"))
 }
 
 ///|
@@ -361,4 +361,185 @@ test "gc c4: report digest binds the canonical text" {
   let json = report.to_json()
   assert_true(json.contains("\"run_sha256\""))
   assert_true(json.contains("\"precharge_on_trap\": null"))
+}
+
+///|
+/// 多函数体模块：全部函数共享 `() -> i32` 类型，导出指定的函数。
+fn gc5_test_multi_module(bodies : Array[Bytes], export_index : Int) -> Bytes {
+  let mut funcs = Bytes::from_array([bodies.length().to_byte()])
+  for _ in bodies {
+    funcs = funcs + b"\x00"
+  }
+  let exports = b"\x01\x03\x72\x75\x6e\x00" + gc4_test_uleb(export_index)
+  let mut code_payload = Bytes::from_array([bodies.length().to_byte()])
+  for body in bodies {
+    code_payload = code_payload + gc4_test_uleb(body.length()) + body
+  }
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01\x05\x01\x60\x00\x01\x7f" +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+/// 根函数调用另一个直线函数体。
+fn gc5_test_call_chain() -> Bytes {
+  gc5_test_multi_module(
+    [
+      b"\x00\xd0\x70\xfb\x14\x70\x1a\x10\x01\x1a\x41\x00\x0b",
+      b"\x00\xd0\x70\xfb\x14\x70\x0b",
+    ],
+    0,
+  )
+}
+
+///|
+/// 两个调用者共享同一个被调函数体：被调体执行两次。
+fn gc5_test_shared_callee() -> Bytes {
+  gc5_test_multi_module(
+    [
+      b"\x00\x10\x01\x1a\x10\x02\x1a\x41\x00\x0b",
+      b"\x00\xd0\x70\xfb\x14\x70\x1a\x10\x03\x1a\x41\x00\x0b",
+      b"\x00\xd0\x70\xfb\x14\x70\x1a\x10\x03\x1a\x41\x00\x0b",
+      b"\x00\xd0\x70\xfb\x14\x70\x0b",
+    ],
+    0,
+  )
+}
+
+///|
+/// 两个函数互相直接调用，形成环。
+fn gc5_test_call_cycle() -> Bytes {
+  gc5_test_multi_module(
+    [
+      b"\x00\x10\x01\x1a\x41\x00\x0b",
+      b"\x00\x10\x00\x1a\x41\x00\x0b",
+    ],
+    0,
+  )
+}
+
+///|
+/// 根调用导入函数：模块含一个 `env.f` 导入，导出定义函数 0（导入索引 1）。
+fn gc5_test_import_call() -> Bytes {
+  let imports = b"\x01\x03\x65\x6e\x76\x01\x66\x00\x00"
+  let funcs = b"\x01\x00"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x01"
+  let body = b"\x00\x10\x00\x1a\x41\x00\x0b"
+  let code_payload = b"\x01" + gc4_test_uleb(body.length()) + body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01\x05\x01\x60\x00\x01\x7f" +
+  b"\x02" + gc4_test_uleb(imports.length()) + imports +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+test "gc c5: direct call chain carries a reachable bound" {
+  let shape = @gcprofile.gc_run_shape(gc5_test_call_chain(), "run")
+  assert_eq(shape.shape, "call-graph")
+  assert_eq(shape.shape_reason, "acyclic-calls")
+  assert_eq(shape.reachable_body_count, 2)
+  assert_eq(shape.reachable_site_count, 2)
+  assert_eq(shape.call_edge_count, 1)
+  assert_eq(shape.max_body_executions, 1L)
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound_kind, "reachable-call-cost")
+  assert_eq(shape.bound, 4L)
+  assert_eq(shape.static_cost_total, 4L)
+}
+
+///|
+test "gc c5: shared callee executes once per incoming call edge" {
+  let shape = @gcprofile.gc_run_shape(gc5_test_shared_callee(), "run")
+  assert_eq(shape.shape, "call-graph")
+  assert_eq(shape.reachable_body_count, 4)
+  assert_eq(shape.reachable_site_count, 3)
+  assert_eq(shape.call_edge_count, 4)
+  assert_eq(shape.max_body_executions, 2L)
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+  assert_eq(shape.static_cost_total, 6L)
+}
+
+///|
+test "gc c5: direct call cycle has no bound" {
+  let shape = @gcprofile.gc_run_shape(gc5_test_call_cycle(), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "call-cycle")
+  assert_eq(shape.bound_kind, "none")
+  assert_eq(shape.bound, 0L)
+  assert_eq(shape.reachable_body_count, 0)
+}
+
+///|
+test "gc c5: imported call has no bound" {
+  let shape = @gcprofile.gc_run_shape(gc5_test_import_call(), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "import-call")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c5: unreachable branch does not disqualify a reachable call chain" {
+  let shape = @gcprofile.gc_run_shape(
+    gc5_test_multi_module(
+      [
+        b"\x00\x10\x01\x1a\x41\x00\x0b",
+        b"\x00\xd0\x70\xfb\x14\x70\x0b",
+        b"\x00\x41\x01\x04\x40\xd0\x70\xfb\x14\x70\x1a\x0b\x41\x00\x0b",
+      ],
+      0,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "call-graph")
+  assert_eq(shape.reachable_body_count, 2)
+  assert_eq(shape.call_edge_count, 1)
+  assert_eq(shape.bound, 2L)
+}
+
+///|
+test "gc c5: completed charge must equal the reachable call bound" {
+  let shape = @gcprofile.gc_run_shape(gc5_test_call_chain(), "run")
+  let original = @gcprofile.gc_run_side_completed("0")
+  let metered = @gcprofile.gc_run_side_completed_with_ledger(
+    "0", "100000000", "99999996",
+  )
+  let report = @gcprofile.gc_run_assess(
+    shape, 100000000L, "v8", "test", original, metered, gc4_test_v8(),
+  )
+  assert_eq(report.assessment, "passed")
+  assert_eq(report.metered.charged_text(), "4")
+}
+
+///|
+test "gc c5: report carries the shape reason and reachable counts" {
+  let shape = @gcprofile.gc_run_shape(gc5_test_call_chain(), "run")
+  assert_eq(shape.shape, "call-graph")
+  assert_eq(shape.reachable_body_count, 2)
+  assert_eq(shape.call_edge_count, 1)
+  let original = @gcprofile.gc_run_side_completed("0")
+  let metered = @gcprofile.gc_run_side_completed_with_ledger(
+    "0", "100000000", "99999996",
+  )
+  let engine = @gcprofile.gc_run_assess(
+    shape, 100000000L, "v8", "test", original, metered, gc4_test_v8(),
+  )
+  let engines : Array[@gcprofile.GcRunEngineReport] = [engine]
+  let incomparable : Array[@gcprofile.GcRunIncomparable] = []
+  let report = @gcprofile.gc_run_report_build(
+    shape, [], 100000000L, false, "aa", "bb", "aa", true, "verified",
+    engines, incomparable,
+  )
+  assert_eq(report.schema_version, "gc-run-report-v2")
+  assert_eq(report.shape_reason, "acyclic-calls")
+  assert_eq(report.reachable_body_count, 2)
+  assert_true(report.canonical().contains("shape|call-graph|acyclic-calls"))
+  assert_true(report.canonical().contains("reachable|2|2|1|1"))
+  let json = report.to_json()
+  assert_true(json.contains("\"shape_reason\": \"acyclic-calls\""))
+  assert_true(json.contains("\"call_edge_count\": 1"))
 }

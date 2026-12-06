@@ -2,7 +2,7 @@
 
 本文件冻结 `gc-phase-c4-baseline-1`：在 C3 的 S-EAGER 插桩、`gc-metering-layout-v1` 追加布局与逐字节擦除等价之上，为 `gc-restricted-1` 发布运行期差分。`gc-run` 先要求 `gc-check-instrument` 复核通过，再在 V8（同实例）与 wasm5（进程级）上分别执行原模块与插桩模块，按语义、燃料账本、Trap 分类与不可比较项分别报告；只有不含分支与调用的直线型函数体声明静态上界。C4 仍不签发收据，默认 `gc-restricted-0` 的目录、摘要与输出保持不变。
 
-这里的 “Phase C” 是承接 `gc-phase-c3-baseline-1` 的代码基线编号，不是远期规划 §3.3 的 Component Model Phase C。
+这里的 “Phase C” 是承接 `gc-phase-c3-baseline-1` 的代码基线编号，不是远期规划 §3.3 的 Component Model Phase C。`gc-phase-c5-baseline-1` 发布后，本文件保留为历史测量；当前运行报告格式与调用图上界以 C5 基线与 `gc-run-report-v2` 为准。
 
 ## 1 冻结状态
 

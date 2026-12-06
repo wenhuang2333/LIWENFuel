@@ -9,7 +9,7 @@
 /// - `--engine wasm5`：进程级，只能比较语义；
 /// - `--engine both`（默认）：两个运行时都执行。
 ///
-/// 上界只在直线型模块上声明。退出码：0 通过或文档化的预期差异、
+/// 上界在直线型模块与无环直接调用图上声明。退出码：0 通过或文档化的预期差异、
 /// 1 差分失败、2 输入或用法错误、3 引擎没有执行。
 
 ///|
@@ -199,7 +199,11 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
       @gcprofile.GcRunIncomparable::{
         engine: "static",
         field: "bound",
-        reason: "control-flow body: static_cost_total is not an upper bound",
+        reason: "shape " +
+          shape.shape +
+          " (" +
+          shape.shape_reason +
+          "): no static upper bound is claimed",
       },
     )
   }
@@ -378,6 +382,17 @@ fn print_gc_run_summary(report : @gcprofile.GcRunReport) -> Unit {
     report.export_name +
     " shape=" +
     report.shape +
+    " (" +
+    report.shape_reason +
+    ")" +
+    " reachable=" +
+    report.reachable_body_count.to_string() +
+    "/" +
+    report.reachable_site_count.to_string() +
+    "/" +
+    report.call_edge_count.to_string() +
+    "/" +
+    report.max_body_executions.to_string() +
     " sites=" +
     report.site_count.to_string() +
     " static_cost_total=" +

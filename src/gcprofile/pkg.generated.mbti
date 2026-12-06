@@ -80,6 +80,8 @@ pub const GC_PROFILE_V1_VERSION : String = "gc-restricted-1"
 
 pub const GC_PROFILE_VERSION : String = "gc-restricted-0"
 
+pub const GC_RUN_BOUND_CALL_GRAPH : String = "reachable-call-cost"
+
 pub const GC_RUN_BOUND_NONE : String = "none"
 
 pub const GC_RUN_BOUND_STATIC : String = "static-cost-total"
@@ -96,7 +98,21 @@ pub const GC_RUN_ENGINE_V8 : String = "v8"
 
 pub const GC_RUN_ENGINE_WASM5 : String = "wasm5"
 
-pub const GC_RUN_SCHEMA_VERSION : String = "gc-run-report-v1"
+pub const GC_RUN_REASON_ACYCLIC_CALLS : String = "acyclic-calls"
+
+pub const GC_RUN_REASON_CALL_CYCLE : String = "call-cycle"
+
+pub const GC_RUN_REASON_CONTROL_OPCODE : String = "control-opcode"
+
+pub const GC_RUN_REASON_IMPORTED_EXPORT : String = "imported-export"
+
+pub const GC_RUN_REASON_IMPORT_CALL : String = "import-call"
+
+pub const GC_RUN_REASON_STRAIGHT_LINE : String = "straight-line"
+
+pub const GC_RUN_SCHEMA_VERSION : String = "gc-run-report-v2"
+
+pub const GC_RUN_SHAPE_CALL_GRAPH : String = "call-graph"
 
 pub const GC_RUN_SHAPE_CONTROL_FLOW : String = "control-flow"
 
@@ -542,12 +558,17 @@ pub(all) struct GcRunReport {
   budget_explicit : Bool
   start_fuel : Int64
   shape : String
+  shape_reason : String
   body_count : Int32
   site_count : Int32
   static_cost_total : Int64
   expected_charge : Int64
   bound_kind : String
   bound : Int64
+  reachable_body_count : Int32
+  reachable_site_count : Int32
+  call_edge_count : Int32
+  max_body_executions : Int64
   original_sha256 : String
   metered_sha256 : String
   erased_sha256 : String
@@ -565,12 +586,17 @@ pub(all) struct GcRunShape {
   func_index : Int32
   body_index : Int32
   shape : String
+  shape_reason : String
   body_count : Int32
   site_count : Int32
   static_cost_total : Int64
   expected_charge : Int64
   bound_kind : String
   bound : Int64
+  reachable_body_count : Int32
+  reachable_site_count : Int32
+  call_edge_count : Int32
+  max_body_executions : Int64
   control_flow_opcodes : Array[Int32]
 }
 

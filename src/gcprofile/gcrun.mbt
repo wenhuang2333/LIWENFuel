@@ -1,19 +1,21 @@
 ///|
-/// Phase C C4：`gc-restricted-1` 的运行期差分与上界。
+/// Phase C C5：`gc-restricted-1` 的运行期差分与调用图上界。
 ///
-/// 本文件只做纯计算：从原模块重建直线型/控制流形状与静态站点成本，
+/// 本文件只做纯计算：从原模块重建直线型/无环调用图/控制流形状与站点成本，
 /// 对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块观测做差分
-/// 评估，并构造 `gc-run-report-v1`。执行本身由 CLI 与两个适配器完成。
+/// 评估，并构造 `gc-run-report-v2`。执行本身由 CLI 与两个适配器完成。
 ///
-/// 上界只在直线型（函数体内没有分支或调用）时成立：
-/// - `static_cost_total` 是模块全部站点的静态成本和，是任何一次调用的上界；
-/// - `expected_charge` 是被调函数体内的站点成本，是完成路径的精确扣费。
-/// 控制流模块只报告观测，不声明上界，燃料耗尽也不归因于预算。
+/// 上界在两种形状下成立：
+/// - 直线型（全部函数体内没有分支或调用）：`static_cost_total` 是上界，
+///   `expected_charge` 是被调函数体内的精确扣费；
+/// - 无环直接调用图（可达函数体内没有分支、间接调用或导入调用，且调用图
+///   无环）：按每个函数体的执行次数加权求和，`expected_charge` 等于上界。
+/// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
 
 ///|
-pub const GC_RUN_SCHEMA_VERSION : String = "gc-run-report-v1"
+pub const GC_RUN_SCHEMA_VERSION : String = "gc-run-report-v2"
 
 ///|
 pub const GC_RUN_STATUS_PASSED : String = "passed"
@@ -34,13 +36,37 @@ pub const GC_RUN_STATUS_NOT_EXECUTED : String = "not-executed"
 pub const GC_RUN_SHAPE_FLAT : String = "flat"
 
 ///|
+pub const GC_RUN_SHAPE_CALL_GRAPH : String = "call-graph"
+
+///|
 pub const GC_RUN_SHAPE_CONTROL_FLOW : String = "control-flow"
 
 ///|
 pub const GC_RUN_BOUND_STATIC : String = "static-cost-total"
 
 ///|
+pub const GC_RUN_BOUND_CALL_GRAPH : String = "reachable-call-cost"
+
+///|
 pub const GC_RUN_BOUND_NONE : String = "none"
+
+///|
+pub const GC_RUN_REASON_STRAIGHT_LINE : String = "straight-line"
+
+///|
+pub const GC_RUN_REASON_ACYCLIC_CALLS : String = "acyclic-calls"
+
+///|
+pub const GC_RUN_REASON_CONTROL_OPCODE : String = "control-opcode"
+
+///|
+pub const GC_RUN_REASON_CALL_CYCLE : String = "call-cycle"
+
+///|
+pub const GC_RUN_REASON_IMPORT_CALL : String = "import-call"
+
+///|
+pub const GC_RUN_REASON_IMPORTED_EXPORT : String = "imported-export"
 
 ///|
 pub const GC_RUN_CLASS_COMPLETED : String = "completed"
@@ -68,18 +94,28 @@ pub(all) struct GcRunShape {
   func_index : Int
   /// 定义函数体序号；导出的是导入函数时为 -1
   body_index : Int
-  /// `flat` / `control-flow`
+  /// `flat` / `call-graph` / `control-flow`
   shape : String
+  /// 形状的判定原因
+  shape_reason : String
   body_count : Int
   site_count : Int
   /// 模块全部站点的静态成本之和
   static_cost_total : Int64
-  /// 被调函数体内的站点成本；控制流下只是静态合计，不是精确扣费
+  /// 完成路径的精确扣费；不可精确时为被调函数体内的静态合计
   expected_charge : Int64
-  /// `static-cost-total` / `none`
+  /// `static-cost-total` / `reachable-call-cost` / `none`
   bound_kind : String
-  /// 直线型时为 `static_cost_total`，否则为 0
+  /// 直线型时为 `static_cost_total`；无环调用图时为加权可达成本；否则为 0
   bound : Int64
+  /// 可达函数体数量
+  reachable_body_count : Int
+  /// 可达函数体内的站点数量
+  reachable_site_count : Int
+  /// 可达调用图的直接调用边数量
+  call_edge_count : Int
+  /// 单个函数体的最大执行次数
+  max_body_executions : Int64
   /// 函数体中出现的控制流操作码，升序去重
   control_flow_opcodes : Array[Int]
 }
@@ -158,12 +194,17 @@ pub(all) struct GcRunReport {
   budget_explicit : Bool
   start_fuel : Int64
   shape : String
+  shape_reason : String
   body_count : Int
   site_count : Int
   static_cost_total : Int64
   expected_charge : Int64
   bound_kind : String
   bound : Int64
+  reachable_body_count : Int
+  reachable_site_count : Int
+  call_edge_count : Int
+  max_body_executions : Int64
   original_sha256 : String
   metered_sha256 : String
   erased_sha256 : String
@@ -191,6 +232,25 @@ fn gc_run_control_flow_opcode(op : Int) -> Bool {
 }
 
 ///|
+/// 可达函数体内让调用图上界不成立的操作码。
+///
+/// 直接 `call`（0x10）可按调用边计数；`return`（0x0F）、结构化分支、
+/// 间接/尾/函数引用调用与 `br_on_null`/`br_on_non_null` 都使执行次数
+/// 不能仅由静态调用图确定。
+fn gc_run_call_bound_opcode(op : Int) -> Bool {
+  if op >= 0x02 && op <= 0x05 {
+    return true
+  }
+  if op >= 0x0C && op <= 0x0F {
+    return true
+  }
+  if op >= 0x11 && op <= 0x15 {
+    return true
+  }
+  op == 0xD5 || op == 0xD6
+}
+
+///|
 /// 把一个操作码加入升序去重数组。
 fn gc_run_add_opcode(out : Array[Int], op : Int) -> Unit {
   for value in out {
@@ -209,6 +269,112 @@ fn gc_run_add_opcode(out : Array[Int], op : Int) -> Unit {
     }
     out[j + 1] = key
     i = i + 1
+  }
+}
+
+///|
+/// 受检的 Int64 加法：只接受非负操作数，溢出即拒绝。
+fn gc_run_i64_add(a : Int64, b : Int64) -> Int64 raise @wasm.LfError {
+  if a < 0L || b < 0L || a > 9223372036854775807L - b {
+    raise @wasm.LfError::Unsupported("gc-run: cost overflows i64", -1)
+  }
+  a + b
+}
+
+///|
+/// 受检的 Int64 乘法：只接受非负操作数，溢出即拒绝。
+fn gc_run_i64_mul(a : Int64, b : Int64) -> Int64 raise @wasm.LfError {
+  if a < 0L || b < 0L {
+    raise @wasm.LfError::Unsupported("gc-run: cost overflows i64", -1)
+  }
+  if a == 0L || b == 0L {
+    return 0L
+  }
+  if a > 9223372036854775807L / b {
+    raise @wasm.LfError::Unsupported("gc-run: cost overflows i64", -1)
+  }
+  a * b
+}
+
+///|
+/// 从导出函数出发深度优先遍历直接调用图。
+///
+/// 灰色再次访问表示环；可达函数体含分支/间接调用、或调用导入函数时
+/// 分别报出具体原因，由调用方映射为形状原因。
+fn gc_run_dfs(
+  node : Int,
+  edges : Array[Array[Int]],
+  unsafe_body : Array[Bool],
+  import_call : Array[Bool],
+  colors : Array[Int],
+  order : Array[Int],
+) -> Unit raise @wasm.LfError {
+  if colors[node] == 1 {
+    raise @wasm.LfError::Unsupported(
+      "gc-run: direct-call graph has a cycle",
+      -1,
+    )
+  }
+  if colors[node] == 2 {
+    return
+  }
+  colors[node] = 1
+  if unsafe_body[node] {
+    raise @wasm.LfError::Unsupported(
+      "gc-run: reachable body has a control-flow opcode",
+      -1,
+    )
+  }
+  if import_call[node] {
+    raise @wasm.LfError::Unsupported(
+      "gc-run: reachable body calls an imported function",
+      -1,
+    )
+  }
+  for target in edges[node] {
+    gc_run_dfs(target, edges, unsafe_body, import_call, colors, order)
+  }
+  colors[node] = 2
+  order.push(node)
+}
+
+///|
+/// 按逆后序（拓扑序）累加每个函数体的执行次数。
+fn gc_run_call_counts(
+  body_count : Int,
+  edges : Array[Array[Int]],
+  order : Array[Int],
+  root : Int,
+) -> Array[Int64] raise @wasm.LfError {
+  let counts : Array[Int64] = []
+  let mut i = 0
+  while i < body_count {
+    counts.push(0L)
+    i = i + 1
+  }
+  if body_count > 0 {
+    counts[root] = 1L
+  }
+  let mut k = order.length()
+  while k > 0 {
+    k = k - 1
+    let node = order[k]
+    for target in edges[node] {
+      counts[target] = gc_run_i64_add(counts[target], counts[node])
+    }
+  }
+  counts
+}
+
+///|
+/// 把 DFS 失败文本映射为形状原因。
+fn gc_run_call_failure_reason(message : String) -> String {
+  if message.contains("cycle") {
+    GC_RUN_REASON_CALL_CYCLE
+  } else if message.contains("imported") {
+    GC_RUN_REASON_IMPORT_CALL
+  } else {
+    GC_RUN_REASON_CONTROL_OPCODE
   }
 }
 
@@ -244,6 +410,7 @@ pub fn gc_run_shape(
     )
   }
   let imported = m.imported_func_count()
+  let body_count = m.codes.length()
   let body_index = if func_index >= imported {
     func_index - imported
   } else {
@@ -252,7 +419,20 @@ pub fn gc_run_shape(
   let inventory = @wasm.scan_gc_instructions(original)
   let mut site_count = 0
   let mut total : Int64 = 0L
-  let mut expected : Int64 = 0L
+  let body_sites : Array[Int] = []
+  let body_cost : Array[Int64] = []
+  let unsafe_body : Array[Bool] = []
+  let import_call : Array[Bool] = []
+  let edges : Array[Array[Int]] = []
+  let mut i = 0
+  while i < body_count {
+    body_sites.push(0)
+    body_cost.push(0L)
+    unsafe_body.push(false)
+    import_call.push(false)
+    edges.push([])
+    i = i + 1
+  }
   for item in inventory.instructions {
     let rule = match gc_cost_rule_v1(item.subopcode) {
       Some(value) => value
@@ -272,32 +452,136 @@ pub fn gc_run_shape(
         item.offset,
       )
     }
+    let cost = (rule.base).to_int64()
     site_count = site_count + 1
-    total = total + (rule.base).to_int64()
-    if body_index >= 0 && item.body_index == body_index {
-      expected = expected + (rule.base).to_int64()
-    }
+    total = gc_run_i64_add(total, cost)
+    body_sites[item.body_index] = body_sites[item.body_index] + 1
+    body_cost[item.body_index] = gc_run_i64_add(
+      body_cost[item.body_index], cost,
+    )
   }
   let flow : Array[Int] = []
-  for body in m.codes {
-    for ins in body.instrs {
+  let mut b = 0
+  while b < body_count {
+    for ins in m.codes[b].instrs {
       if gc_run_control_flow_opcode(ins.opcode) {
         gc_run_add_opcode(flow, ins.opcode)
       }
+      if gc_run_call_bound_opcode(ins.opcode) {
+        unsafe_body[b] = true
+      }
+      if ins.opcode == 0x10 {
+        let target = match ins.imm {
+          @wasm.Imm::Idx(value) => value
+          _ => -1
+        }
+        if target < imported {
+          import_call[b] = true
+        } else {
+          let callee = target - imported
+          if callee >= 0 && callee < body_count {
+            edges[b].push(callee)
+          } else {
+            raise @wasm.LfError::Unsupported(
+              "gc-run: call target out of range",
+              -1,
+            )
+          }
+        }
+      }
     }
+    b = b + 1
   }
-  let flat = flow.length() == 0
+  let root_charge = if body_index >= 0 && body_index < body_count {
+    body_cost[body_index]
+  } else {
+    0L
+  }
+  let mut shape = GC_RUN_SHAPE_CONTROL_FLOW
+  let mut reason = GC_RUN_REASON_CONTROL_OPCODE
+  let mut expected = root_charge
+  let mut bound_kind = GC_RUN_BOUND_NONE
+  let mut bound = 0L
+  let mut reachable_bodies = 0
+  let mut reachable_sites = 0
+  let mut call_edges = 0
+  let mut max_exec : Int64 = 0L
+  if flow.length() == 0 && body_index >= 0 {
+    shape = GC_RUN_SHAPE_FLAT
+    reason = GC_RUN_REASON_STRAIGHT_LINE
+    expected = root_charge
+    bound_kind = GC_RUN_BOUND_STATIC
+    bound = total
+    reachable_bodies = 1
+    reachable_sites = body_sites[body_index]
+    max_exec = 1L
+  } else if body_index >= 0 {
+    let colors : Array[Int] = []
+    let order : Array[Int] = []
+    let mut c = 0
+    while c < body_count {
+      colors.push(0)
+      c = c + 1
+    }
+    let mut failure = ""
+    let _ = try
+      gc_run_dfs(body_index, edges, unsafe_body, import_call, colors, order)
+    catch {
+      e => {
+        failure = e.describe()
+        0
+      }
+    } noraise {
+      _ => 0
+    }
+    if failure == "" {
+      let mut edge_total = 0
+      for node in order {
+        edge_total = edge_total + edges[node].length()
+      }
+      if edge_total > 0 {
+        let counts = gc_run_call_counts(body_count, edges, order, body_index)
+        let mut weighted : Int64 = 0L
+        for node in order {
+          weighted = gc_run_i64_add(
+            weighted,
+            gc_run_i64_mul(counts[node], body_cost[node]),
+          )
+          reachable_sites = reachable_sites + body_sites[node]
+          if counts[node] > max_exec {
+            max_exec = counts[node]
+          }
+        }
+        shape = GC_RUN_SHAPE_CALL_GRAPH
+        reason = GC_RUN_REASON_ACYCLIC_CALLS
+        expected = weighted
+        bound_kind = GC_RUN_BOUND_CALL_GRAPH
+        bound = weighted
+        reachable_bodies = order.length()
+        call_edges = edge_total
+      }
+    } else {
+      reason = gc_run_call_failure_reason(failure)
+    }
+  } else {
+    reason = GC_RUN_REASON_IMPORTED_EXPORT
+  }
   {
     export_name,
     func_index,
     body_index,
-    shape: if flat { GC_RUN_SHAPE_FLAT } else { GC_RUN_SHAPE_CONTROL_FLOW },
-    body_count: m.codes.length(),
+    shape,
+    shape_reason: reason,
+    body_count,
     site_count,
     static_cost_total: total,
     expected_charge: expected,
-    bound_kind: if flat { GC_RUN_BOUND_STATIC } else { GC_RUN_BOUND_NONE },
-    bound: if flat { total } else { 0L },
+    bound_kind,
+    bound,
+    reachable_body_count: reachable_bodies,
+    reachable_site_count: reachable_sites,
+    call_edge_count: call_edges,
+    max_body_executions: max_exec,
     control_flow_opcodes: flow,
   }
 }
@@ -455,6 +739,13 @@ fn gc_run_error_suffix(error : String) -> String {
 }
 
 ///|
+/// 形状是否给出完成路径的精确扣费与上界。
+fn gc_run_exact_bound(shape : GcRunShape) -> Bool {
+  shape.bound_kind == GC_RUN_BOUND_STATIC ||
+  shape.bound_kind == GC_RUN_BOUND_CALL_GRAPH
+}
+
+///|
 /// 对一对观测做差分评估。
 ///
 /// 语义不一致一律失败。燃料账本只在同实例适配器上可比；直线型模块的
@@ -490,7 +781,7 @@ pub fn gc_run_assess(
     let sem_match = original.trapped == metered.trapped &&
       (original.trapped || original.result == metered.result)
     if metered.class_name == GC_RUN_CLASS_FUEL_EXHAUSTED {
-      if shape.shape == GC_RUN_SHAPE_FLAT && budget < shape.expected_charge {
+      if gc_run_exact_bound(shape) && budget < shape.expected_charge {
         match charged {
           Some(value) =>
             if value < 2L {
@@ -503,7 +794,7 @@ pub fn gc_run_assess(
               mismatches.push(
                 "exhausted run charged " +
                 value.to_string() +
-                ", above the straight-line static charge " +
+                ", above the static charge " +
                 shape.expected_charge.to_string(),
               )
             } else {
@@ -511,7 +802,7 @@ pub fn gc_run_assess(
               expected_differences.push(
                 "budget " +
                 budget.to_string() +
-                " is below the straight-line static charge " +
+                " is below the static charge " +
                 shape.expected_charge.to_string() +
                 "; the metered run exhausted after charging " +
                 value.to_string(),
@@ -549,7 +840,7 @@ pub fn gc_run_assess(
         mismatches.push(
           "metered run exhausted fuel although budget " +
           budget.to_string() +
-          " covers the straight-line static charge " +
+          " covers the static charge " +
           shape.expected_charge.to_string(),
         )
       }
@@ -586,14 +877,14 @@ pub fn gc_run_assess(
               budget.to_string() +
               " on a non-exhausted run",
             )
-          } else if shape.shape == GC_RUN_SHAPE_FLAT {
+          } else if gc_run_exact_bound(shape) {
             if metered.class_name == GC_RUN_CLASS_GUEST_TRAP {
               if value > shape.expected_charge {
                 assessment = GC_RUN_STATUS_FAILED
                 mismatches.push(
                   "guest trap charged " +
                   value.to_string() +
-                  ", above the straight-line static charge " +
+                  ", above the static charge " +
                   shape.expected_charge.to_string(),
                 )
               }
@@ -602,7 +893,7 @@ pub fn gc_run_assess(
               mismatches.push(
                 "completed run charged " +
                 value.to_string() +
-                ", straight-line static charge is " +
+                ", static charge is " +
                 shape.expected_charge.to_string(),
               )
             }
@@ -697,12 +988,17 @@ pub fn gc_run_report_build(
     budget_explicit,
     start_fuel: GC_INSTRUMENT_START_FUEL,
     shape: shape.shape,
+    shape_reason: shape.shape_reason,
     body_count: shape.body_count,
     site_count: shape.site_count,
     static_cost_total: shape.static_cost_total,
     expected_charge: shape.expected_charge,
     bound_kind: shape.bound_kind,
     bound: shape.bound,
+    reachable_body_count: shape.reachable_body_count,
+    reachable_site_count: shape.reachable_site_count,
+    call_edge_count: shape.call_edge_count,
+    max_body_executions: shape.max_body_executions,
     original_sha256,
     metered_sha256,
     erased_sha256,
@@ -736,7 +1032,7 @@ fn gc_run_side_canonical(side : GcRunSide) -> String {
 /// 报告的规范文本。
 pub fn GcRunReport::canonical(self : GcRunReport) -> String {
   let b = StringBuilder()
-  b.write_string("gc-run-report-v1\n")
+  b.write_string("gc-run-report-v2\n")
   b.write_string("profile|" + self.profile_version + "\n")
   b.write_string(
     "cost_model|" + self.cost_model + "|" + self.cost_model_sha256 + "\n",
@@ -758,7 +1054,18 @@ pub fn GcRunReport::canonical(self : GcRunReport) -> String {
     "budget_explicit|" + (if self.budget_explicit { "true" } else { "false" }) + "\n",
   )
   b.write_string("start_fuel|" + self.start_fuel.to_string() + "\n")
-  b.write_string("shape|" + self.shape + "\n")
+  b.write_string("shape|" + self.shape + "|" + self.shape_reason + "\n")
+  b.write_string(
+    "reachable|" +
+    self.reachable_body_count.to_string() +
+    "|" +
+    self.reachable_site_count.to_string() +
+    "|" +
+    self.call_edge_count.to_string() +
+    "|" +
+    self.max_body_executions.to_string() +
+    "\n",
+  )
   b.write_string("bodies|" + self.body_count.to_string() + "\n")
   b.write_string("sites|" + self.site_count.to_string() + "\n")
   b.write_string(
@@ -872,6 +1179,7 @@ pub fn GcRunReport::to_json(self : GcRunReport) -> String {
   )
   b.write_string("  \"start_fuel\": " + self.start_fuel.to_string() + ",\n")
   b.write_string("  \"shape\": " + json_q(self.shape) + ",\n")
+  b.write_string("  \"shape_reason\": " + json_q(self.shape_reason) + ",\n")
   b.write_string("  \"body_count\": " + self.body_count.to_string() + ",\n")
   b.write_string("  \"site_count\": " + self.site_count.to_string() + ",\n")
   b.write_string(
@@ -880,6 +1188,22 @@ pub fn GcRunReport::to_json(self : GcRunReport) -> String {
   b.write_string("  \"expected_charge\": " + self.expected_charge.to_string() + ",\n")
   b.write_string("  \"bound_kind\": " + json_q(self.bound_kind) + ",\n")
   b.write_string("  \"bound\": " + self.bound.to_string() + ",\n")
+  b.write_string(
+    "  \"reachable_body_count\": " +
+    self.reachable_body_count.to_string() +
+    ",\n",
+  )
+  b.write_string(
+    "  \"reachable_site_count\": " +
+    self.reachable_site_count.to_string() +
+    ",\n",
+  )
+  b.write_string(
+    "  \"call_edge_count\": " + self.call_edge_count.to_string() + ",\n",
+  )
+  b.write_string(
+    "  \"max_body_executions\": " + self.max_body_executions.to_string() + ",\n",
+  )
   b.write_string("  \"original_sha256\": " + json_q(self.original_sha256) + ",\n")
   b.write_string("  \"metered_sha256\": " + json_q(self.metered_sha256) + ",\n")
   b.write_string("  \"erased_sha256\": " + json_q(self.erased_sha256) + ",\n")

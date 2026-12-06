@@ -91,6 +91,32 @@ def gc_cast_module():
     code = section(10, vec([uleb(len(body)) + body]))
     return b"\0asm\x01\0\0\0" + types + funcs + exports + code
 
+def gc_call_module():
+    """run() -> i32 calls a second body; both carry one ref.test site."""
+    types = section(1, vec([bytes([0x60, 0x00, 0x01, 0x7F])]))
+    funcs = section(3, vec([bytes([0x00]), bytes([0x00])]))
+    exports = section(7, vec([name("run") + bytes([0x00]) + uleb(0)]))
+    body0 = bytes([
+        0x00, 0xD0, 0x70, 0xFB, 0x14, 0x70, 0x1A,
+        0x10, 0x01, 0x1A, 0x41, 0x00, 0x0B,
+    ])
+    body1 = bytes([0x00, 0xD0, 0x70, 0xFB, 0x14, 0x70, 0x0B])
+    code = section(10, vec([uleb(len(body0)) + body0, uleb(len(body1)) + body1]))
+    return b"\0asm\x01\0\0\0" + types + funcs + exports + code
+
+def gc_if_module():
+    """run() -> i32 executes one ref.test site inside an if."""
+    types = section(1, vec([bytes([0x60, 0x00, 0x01, 0x7F])]))
+    funcs = section(3, vec([bytes([0x00])]))
+    exports = section(7, vec([name("run") + bytes([0x00]) + uleb(0)]))
+    body = bytes([
+        0x00, 0x41, 0x01, 0x04, 0x40,
+        0xD0, 0x70, 0xFB, 0x14, 0x70, 0x1A,
+        0x0B, 0x41, 0x00, 0x0B,
+    ])
+    code = section(10, vec([uleb(len(body)) + body]))
+    return b"\0asm\x01\0\0\0" + types + funcs + exports + code
+
 def gc_rec_module():
     """rec group: struct(mut i32) and array(sub struct, mut i32)."""
     payload = bytes([
@@ -622,6 +648,20 @@ def main():
     if rc != 0:
         print(f"schema: FAIL could not prepare the gc-instrument fixture: {err.strip()[:120]}")
         return 1
+    gc_call = work / "gc-call.wasm"
+    gc_call.write_bytes(gc_call_module())
+    gc_call_metered = work / "gc-call.metered.wasm"
+    rc, _, err = run(cli, ["gc-instrument", str(gc_call), "-o", str(gc_call_metered)], root)
+    if rc != 0:
+        print(f"schema: FAIL could not prepare the gc call fixture: {err.strip()[:120]}")
+        return 1
+    gc_if = work / "gc-if.wasm"
+    gc_if.write_bytes(gc_if_module())
+    gc_if_metered = work / "gc-if.metered.wasm"
+    rc, _, err = run(cli, ["gc-instrument", str(gc_if), "-o", str(gc_if_metered)], root)
+    if rc != 0:
+        print(f"schema: FAIL could not prepare the gc if fixture: {err.strip()[:120]}")
+        return 1
     gc_erased = work / "gc-cast.erased.wasm"
     rc, _, err = run(cli, ["gc-erase", str(gc_metered), "-o", str(gc_erased)], root)
     if rc != 0:
@@ -729,12 +769,18 @@ def main():
         str(gc_erased), "--json"], "gc-instrument-check.schema.json",
         expected_rc=3)
     add("gc-run-v8", ["gc-run", str(gc_cast), str(gc_metered), "--export", "run",
-        "--engine", "v8", "--json"], "gc-run-report.schema.json")
+        "--engine", "v8", "--json"], "gc-run-report-v2.schema.json")
     add("gc-run-v8-exhausted", ["gc-run", str(gc_cast), str(gc_metered), "--export",
         "run", "--engine", "v8", "--fuel", "1", "--json"],
-        "gc-run-report.schema.json")
+        "gc-run-report-v2.schema.json")
     add("gc-run-both", ["gc-run", str(gc_cast), str(gc_metered), "--export", "run",
-        "--engine", "both", "--json"], "gc-run-report.schema.json")
+        "--engine", "both", "--json"], "gc-run-report-v2.schema.json")
+    add("gc-run-call-graph", ["gc-run", str(gc_call), str(gc_call_metered),
+        "--export", "run", "--engine", "v8", "--json"],
+        "gc-run-report-v2.schema.json")
+    add("gc-run-control-flow", ["gc-run", str(gc_if), str(gc_if_metered),
+        "--export", "run", "--engine", "v8", "--json"],
+        "gc-run-report-v2.schema.json")
     add("gc-graph-check", ["gc-check-graph", "examples/moonbit_gc/probe.wasm", "--json"],
         "gc-graph-check.schema.json")
     add("gc-admit-core", ["gc-admit", "examples/add.wasm", "--json"],

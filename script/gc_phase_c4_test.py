@@ -174,7 +174,7 @@ def main():
     schema = None
     if jsonschema is not None:
         schema = jsonschema.Draft202012Validator(
-            json.loads((ROOT / "docs/schema/gc-run-report.schema.json").read_text())
+            json.loads((ROOT / "docs/schema/gc-run-report-v2.schema.json").read_text())
         )
 
     work = Path(tempfile.mkdtemp(prefix="lf_gc_c4_"))
@@ -327,7 +327,7 @@ def main():
         stdout_doc = json.loads(out)
     except Exception:
         stdout_doc = None
-    check("output stdout JSON", stdout_doc is not None and stdout_doc.get("schema_version") == "gc-run-report-v1")
+    check("output stdout JSON", stdout_doc is not None and stdout_doc.get("schema_version") == "gc-run-report-v2")
 
     # 10. Negative cases stay fail-closed.
     rc, _, err = run(cli, "gc-run", originals["flat-test"], originals["flat-test"], "--export", "run")
