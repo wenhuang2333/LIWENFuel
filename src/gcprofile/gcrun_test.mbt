@@ -29,6 +29,32 @@ fn gc4_test_module(body : Bytes, function_count : Int, export_index : Int) -> By
 }
 
 ///|
+/// 一个 i32 参数的测试模块：`run(i32) -> i32`，单函数体。
+fn gc12_test_i32_param_module(body : Bytes) -> Bytes {
+  let funcs = b"\x01\x00"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x01" + gc4_test_uleb(body.length()) + body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01\x06\x01\x60\x01\x7f\x01\x7f" +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+/// 一个 i64 参数的测试模块：`run(i64) -> i32`，单函数体。
+fn gc12_test_i64_param_module(body : Bytes) -> Bytes {
+  let funcs = b"\x01\x00"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x01" + gc4_test_uleb(body.length()) + body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01\x06\x01\x60\x01\x7e\x01\x7f" +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
 /// 一个 `ref.test func` 站点，返回 i32。
 fn gc4_test_one_cast() -> Bytes {
   gc4_test_module(b"\x00\xd0\x70\xfb\x14\x70\x0b", 1, 0)
@@ -1767,4 +1793,119 @@ test "gc c11: enumerated return_call_indirect inside a loop stays loop-cycle" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
   assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c12: parameter countdown with a known argument is bounded" {
+  let body = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i32_param_module(body), "run", ["6"],
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.site_count, 1)
+  assert_eq(shape.static_cost_total, 2L)
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+  assert_eq(shape.max_body_executions, 1L)
+}
+
+///|
+test "gc c12: parameter countdown without an argument stays unbounded" {
+  let body = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc12_test_i32_param_module(body), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c12: written parameter stays unbounded" {
+  let body = b"\x01\x01\x7f" + b"\x41\x07\x21\x00" +
+    b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x01\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i32_param_module(body), "run", ["6"],
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c12: non-divisible parameter countdown stays unbounded" {
+  let body = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i32_param_module(body), "run", ["5"],
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c12: parameter ascending bound with a known argument is bounded" {
+  let body = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i32_param_module(body), "run", ["5"],
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c12: written ascending bound stays unbounded" {
+  let body = b"\x01\x01\x7f" + b"\x41\x07\x21\x00" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i32_param_module(body), "run", ["5"],
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c12: i64 parameter countdown stays unbounded" {
+  let body = b"\x01\x01\x7e" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x42\x02\x7d\x22\x01\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i64_param_module(body), "run", ["6"],
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c12: zero argument stays unbounded" {
+  let body = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x01\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i32_param_module(body), "run", ["0"],
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
 }

@@ -11,8 +11,10 @@
 ///
 /// 上界在直线型、无环调用图（含静态可枚举的 `call_indirect`、
 /// `return_call_indirect` 目标与直接 `return_call`）、无环结构化分支与规范
-/// 递减/递增循环上声明；循环支持非单位常量步长，循环内的直接调用、直接尾
-/// 调用与可枚举目标间接调用按迭代次数加权计入调用边；不可枚举的表与
+/// 递减/递增循环上声明；循环支持非单位常量步长，规范 i32 循环的初值或递增
+/// 上界还可以取自 `--arg` 提供的导出函数 i32 参数（1..2^31-1，函数体不写
+/// 该参数），此时上界只对这次调用成立；循环内的直接调用、直接尾调用与
+/// 可枚举目标间接调用按迭代次数加权计入调用边；不可枚举的表与
 /// `call_ref`/`return_call_ref` 保持 `indirect-call`。
 /// 退出码：0 通过或文档化的预期差异、1 差分失败、2 输入或用法错误、
 /// 3 引擎没有执行。
@@ -96,7 +98,9 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
     }
     return 2
   }
-  let shape = try @gcprofile.gc_run_shape(original, export_name) catch {
+  let shape = try @gcprofile.gc_run_shape_with_args(
+    original, export_name, opts.args,
+  ) catch {
     error => {
       eprintln("gc-run: " + error.describe())
       return 2

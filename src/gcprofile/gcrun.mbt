@@ -1,5 +1,5 @@
 ///|
-/// Phase C C11：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C12：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -22,6 +22,11 @@
 ///   直接尾调用与目标可静态枚举的间接调用按外侧迭代次数加权；目标不可枚举
 ///   的间接调用、循环内的 `return_call_indirect` 与函数引用调用使该循环不
 ///   声明上界；`expected_charge` 是该上界，完成扣费只要求不超过它。
+/// 规范 i32 递减循环的迭代初值与 i32 递增循环的上界还可以取自导出函数的
+/// i32 参数：该次调用通过 `--arg` 提供 1..2^31-1 的十进制值，且该参数在
+/// 函数体内从未被写入。上界只对该次调用成立，报告已在 `arguments` 中记录
+/// 实参；被调函数体没有已知参数值，其中的循环仍按 `loop-cycle` 拒绝。
+/// i64 参数、缺失实参、被写入的参数与非整除递减循环都不声明上界。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -443,11 +448,12 @@ fn gc_run_apply_edge_weights(
   edge_sites : Array[Array[Int]],
   edge_weights : Array[Array[Int64]],
   allow_indirect : Bool,
+  body_params : Array[Array[Int64]],
 ) -> Unit raise @wasm.LfError {
   for node in order {
     let instrs = codes[node].instrs
     let (open_end, _, loop_trips) = gc_run_branch_layout(
-      instrs, local_kinds[node], allow_indirect,
+      instrs, local_kinds[node], allow_indirect, body_params[node],
     )
     let site_weights : Array[Int64] = []
     let mut k = 0
@@ -546,6 +552,63 @@ fn gc_run_local_kinds(
 }
 
 ///|
+/// 函数体的参数局部类型：0 表示非整数，0x7f 表示 i32，0x7e 表示 i64。
+fn gc_run_param_kinds(
+  graph : @wasm.GcTypeGraph,
+  m : @wasm.Module,
+  body_index : Int,
+) -> Array[Int] {
+  let kinds : Array[Int] = []
+  if body_index >= 0 && body_index < m.funcs.length() {
+    let type_index = m.funcs[body_index]
+    for def in graph.types {
+      if def.index == type_index {
+        for param in def.params {
+          let kind = if param == "i32" {
+            0x7f
+          } else if param == "i64" {
+            0x7e
+          } else {
+            0
+          }
+          kinds.push(kind)
+        }
+      }
+    }
+  }
+  kinds
+}
+
+///|
+/// 导出函数在该次调用中的已知 i32 参数值。数组按参数索引排列，-1 表示
+/// 未知或不在 C12 支持域内（非 i32、缺失、非十进制或超出 1..2^31-1）。
+fn gc_run_known_params(
+  graph : @wasm.GcTypeGraph,
+  m : @wasm.Module,
+  body_index : Int,
+  arguments : Array[String],
+) -> Array[Int64] {
+  let kinds = gc_run_param_kinds(graph, m, body_index)
+  let values : Array[Int64] = []
+  let mut i = 0
+  while i < kinds.length() {
+    let mut value = -1L
+    if kinds[i] == 0x7f && i < arguments.length() {
+      match gc_run_parse_i64(arguments[i]) {
+        Some(parsed) =>
+          if parsed >= 1L && parsed <= 2147483647L {
+            value = parsed
+          }
+        None => ()
+      }
+    }
+    values.push(value)
+    i = i + 1
+  }
+  values
+}
+
+///|
 /// 识别一个规范的有界递减或递增循环并返回迭代次数。
 ///
 /// i32 递减形状：
@@ -559,6 +622,9 @@ fn gc_run_local_kinds(
 /// `const 0; local.set L; loop … local.get L; const S; add; local.tee L;
 /// const C; lt_u; br_if 0; end`，C ≥ 1、S ≥ 1，迭代次数为
 /// `ceil(C/S)`。
+/// i32 形状中的初值 `C`（递减）或上界 `C`（递增）可以是指令 `local.get P`
+/// 读取的导出函数 i32 参数；此时 `known_params[P]` 必须是该次调用的已知
+/// 实参，且函数体内没有 `local.set`/`local.tee` 写 P。i64 形状仍只接受常量。
 /// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含不可枚举的
 /// 间接调用；直接调用、直接尾调用与可枚举目标集合的 `call_indirect` 按外层
 /// 循环迭代次数加权计入调用边。任何不匹配都按 `loop-cycle` 拒绝。
@@ -568,6 +634,7 @@ fn gc_run_loop_trip(
   end : Int,
   local_kinds : Array[Int],
   allow_indirect : Bool,
+  known_params : Array[Int64],
 ) -> Int64 raise @wasm.LfError {
   let loop_offset = instrs[start].offset
   match instrs[start].imm {
@@ -588,6 +655,7 @@ fn gc_run_loop_trip(
   let mut init_kind = 0
   let mut init_i32 = 0
   let mut init_i64 : Int64 = 0L
+  let mut init_param = -1
   match init_const.opcode {
     0x41 => {
       init_kind = 0x7f
@@ -603,6 +671,21 @@ fn gc_run_loop_trip(
         _ => gc_run_loop_unbounded(init_const.offset)
       }
     }
+    0x20 => {
+      match init_const.imm {
+        @wasm.Imm::Idx(source) => {
+          if source < 0 || source >= known_params.length() ||
+            source >= local_kinds.length() || local_kinds[source] != 0x7f ||
+            known_params[source] < 1L {
+            gc_run_loop_unbounded(init_const.offset)
+          }
+          init_kind = 0x7f
+          init_i32 = known_params[source].to_int()
+          init_param = source
+        }
+        _ => gc_run_loop_unbounded(init_const.offset)
+      }
+    }
     _ => gc_run_loop_unbounded(init_const.offset)
   }
   let counter = match init_set.imm {
@@ -615,6 +698,25 @@ fn gc_run_loop_trip(
   if counter < 0 || counter >= local_kinds.length() ||
     local_kinds[counter] != init_kind {
     gc_run_loop_unbounded(init_set.offset)
+  }
+  if init_param >= 0 {
+    if init_param == counter {
+      gc_run_loop_unbounded(init_const.offset)
+    }
+    let mut scan = 0
+    while scan < instrs.length() {
+      let op = instrs[scan].opcode
+      if op == 0x21 || op == 0x22 {
+        match instrs[scan].imm {
+          @wasm.Imm::Idx(value) =>
+            if value == init_param {
+              gc_run_loop_unbounded(instrs[scan].offset)
+            }
+          _ => ()
+        }
+      }
+      scan = scan + 1
+    }
   }
   let br = instrs[end - 1]
   if br.opcode != 0x0D {
@@ -762,21 +864,49 @@ fn gc_run_loop_trip(
       gc_run_loop_unbounded(one.offset)
     }
     if init_kind == 0x7f {
-      if init_i32 != 0 || add.opcode != 0x6A || lt.opcode != 0x49 ||
-        bound.opcode != 0x41 {
+      if init_i32 != 0 || add.opcode != 0x6A || lt.opcode != 0x49 {
         gc_run_loop_unbounded(br.offset)
       }
-      let bound_value = match bound.imm {
-        @wasm.Imm::I32(value) => value
-        _ => {
-          gc_run_loop_unbounded(bound.offset)
-          0
+      let mut bound_value = -1L
+      if bound.opcode == 0x41 {
+        match bound.imm {
+          @wasm.Imm::I32(value) => bound_value = value.to_int64()
+          _ => gc_run_loop_unbounded(bound.offset)
         }
-      }
-      if bound_value < 1 {
+      } else if bound.opcode == 0x20 {
+        match bound.imm {
+          @wasm.Imm::Idx(source) => {
+            if source < 0 || source >= known_params.length() ||
+              source >= local_kinds.length() ||
+              local_kinds[source] != 0x7f ||
+              known_params[source] < 1L {
+              gc_run_loop_unbounded(bound.offset)
+            }
+            let mut scan = 0
+            while scan < instrs.length() {
+              let op = instrs[scan].opcode
+              if op == 0x21 || op == 0x22 {
+                match instrs[scan].imm {
+                  @wasm.Imm::Idx(value) =>
+                    if value == source {
+                      gc_run_loop_unbounded(instrs[scan].offset)
+                    }
+                  _ => ()
+                }
+              }
+              scan = scan + 1
+            }
+            bound_value = known_params[source]
+          }
+          _ => gc_run_loop_unbounded(bound.offset)
+        }
+      } else {
         gc_run_loop_unbounded(bound.offset)
       }
-      let b = bound_value.to_int64()
+      if bound_value < 1L {
+        gc_run_loop_unbounded(bound.offset)
+      }
+      let b = bound_value
       trip = b / step
       if b % step != 0L {
         trip = trip + 1L
@@ -862,6 +992,7 @@ fn gc_run_branch_layout(
   instrs : Array[@wasm.Instr],
   local_kinds : Array[Int],
   allow_indirect : Bool,
+  known_params : Array[Int64],
 ) -> (Array[Int], Array[Int], Array[Int64]) raise @wasm.LfError {
   let n = instrs.length()
   let open_end : Array[Int] = []
@@ -908,7 +1039,7 @@ fn gc_run_branch_layout(
               gc_run_loop_unbounded(instrs[start].offset)
             }
             loop_trips[start] = gc_run_loop_trip(
-              instrs, start, k, local_kinds, allow_indirect,
+              instrs, start, k, local_kinds, allow_indirect, known_params,
             )
           }
         }
@@ -1040,9 +1171,10 @@ fn gc_run_body_max(
   costs : Array[Int64],
   local_kinds : Array[Int],
   allow_indirect : Bool,
+  known_params : Array[Int64],
 ) -> GcRunBodyMax raise @wasm.LfError {
   let (open_end, open_else, loop_trips) =
-    gc_run_branch_layout(instrs, local_kinds, allow_indirect)
+    gc_run_branch_layout(instrs, local_kinds, allow_indirect, known_params)
   gc_run_branch_max(
     instrs, costs, open_end, open_else, loop_trips, 0, instrs.length(),
   )
@@ -1176,6 +1308,18 @@ pub fn gc_run_shape(
   original : Bytes,
   export_name : String,
 ) -> GcRunShape raise @wasm.LfError {
+  gc_run_shape_with_args(original, export_name, [])
+}
+
+///|
+/// 与 `gc_run_shape` 相同，但把该次调用的 `--arg` 字符串纳入分析：导出函数
+/// 的 i32 参数在 1..2^31-1 的十进制取值可作为规范循环的迭代初值或递增上界。
+/// 被调函数体没有已知参数，仍保持 `loop-cycle`。
+pub fn gc_run_shape_with_args(
+  original : Bytes,
+  export_name : String,
+  arguments : Array[String],
+) -> GcRunShape raise @wasm.LfError {
   let m = @wasm.decode_module_gc_casts(original)
   let mut found : Int? = None
   let mut found_kind = b'\x00'
@@ -1212,6 +1356,17 @@ pub fn gc_run_shape(
   while locals_body < body_count {
     body_local_kinds.push(gc_run_local_kinds(graph, m, locals_body))
     locals_body = locals_body + 1
+  }
+  let root_params = gc_run_known_params(graph, m, body_index, arguments)
+  let body_params : Array[Array[Int64]] = []
+  let mut params_body = 0
+  while params_body < body_count {
+    if params_body == body_index {
+      body_params.push(root_params)
+    } else {
+      body_params.push([])
+    }
+    params_body = params_body + 1
   }
   let inventory = @wasm.scan_gc_instructions(original)
   let indirect_targets = gc_run_indirect_targets(original, m)
@@ -1411,7 +1566,7 @@ pub fn gc_run_shape(
         let _ = try {
           gc_run_apply_edge_weights(
             m.codes, body_local_kinds, order, edges, edge_sites, edge_weights,
-            allow_indirect,
+            allow_indirect, body_params,
           )
           counts = gc_run_call_counts(
             body_count, edges, edge_weights, order, body_index,
@@ -1419,7 +1574,7 @@ pub fn gc_run_shape(
           for node in order {
             let own = gc_run_body_max(
               m.codes[node].instrs, costs[node], body_local_kinds[node],
-              allow_indirect,
+              allow_indirect, body_params[node],
             )
             weighted = gc_run_i64_add(
               weighted,

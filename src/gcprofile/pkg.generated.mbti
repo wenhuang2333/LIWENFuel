@@ -250,6 +250,8 @@ pub fn gc_run_report_build(GcRunShape, Array[String], Int64, Bool, String, Strin
 
 pub fn gc_run_shape(Bytes, String) -> GcRunShape raise @wasm.LfError
 
+pub fn gc_run_shape_with_args(Bytes, String, Array[String]) -> GcRunShape raise @wasm.LfError
+
 pub fn gc_run_side_completed(String) -> GcRunSide
 
 pub fn gc_run_side_completed_with_ledger(String, String, String) -> GcRunSide
