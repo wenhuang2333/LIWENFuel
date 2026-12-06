@@ -760,3 +760,208 @@ test "gc c6: report carries branch shape reason and reachable counts" {
   assert_true(json.contains("\"shape_reason\": \"acyclic-branches\""))
   assert_true(json.contains("\"reachable_site_count\": 2"))
 }
+
+///|
+/// 一个 `ref.test func` + `drop` 站点。
+fn gc7_test_site() -> Bytes {
+  b"\xd0\x70\xfb\x14\x70\x1a"
+}
+
+///|
+/// 规范递减循环：局部 0 从 `count` 递减到 0。
+fn gc7_test_countdown_body(count : Int) -> Bytes {
+  b"\x01\x01\x7f" +
+  b"\x41" + gc4_test_uleb(count) + b"\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+fn gc7_test_countdown_module(count : Int) -> Bytes {
+  gc4_test_module(gc7_test_countdown_body(count), 1, 0)
+}
+
+///|
+/// 循环体里多写一次计数器：形状不可界。
+fn gc7_test_countdown_extra_write_module() -> Bytes {
+  gc4_test_module(
+    b"\x01\x01\x7f" +
+    b"\x41\x02\x21\x00" +
+    b"\x03\x40" + gc7_test_site() + b"\x41\x05\x21\x00" +
+    b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+    b"\x0b\x41\x00\x0b",
+    1,
+    0,
+  )
+}
+
+///|
+/// 循环体里直接调用另一个函数体：循环上界不成立。
+fn gc7_test_countdown_call_module() -> Bytes {
+  gc5_test_multi_module(
+    [
+      b"\x01\x01\x7f" +
+      b"\x41\x02\x21\x00" +
+      b"\x03\x40" + gc7_test_site() + b"\x10\x01\x1a" +
+      b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+      b"\x0b\x41\x00\x0b",
+      b"\x00" + gc7_test_site() + b"\x0b",
+    ],
+    0,
+  )
+}
+
+///|
+/// 两层有界循环：外层 2 次、内层 2 次，单个站点每次成本 2。
+fn gc7_test_nested_countdown_module() -> Bytes {
+  gc4_test_module(
+    b"\x01\x02\x7f" +
+    b"\x41\x02\x21\x00" +
+    b"\x03\x40" +
+    b"\x41\x02\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x01\x6b\x22\x01\x0d\x00" +
+    b"\x0b" +
+    b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+    b"\x0b\x41\x00\x0b",
+    1,
+    0,
+  )
+}
+
+///|
+test "gc c7: countdown loop multiplies the site bound" {
+  let shape = @gcprofile.gc_run_shape(gc7_test_countdown_module(3), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.body_count, 1)
+  assert_eq(shape.site_count, 1)
+  assert_eq(shape.static_cost_total, 2L)
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound_kind, "branch-upper-bound")
+  assert_eq(shape.bound, 6L)
+  assert_eq(shape.reachable_body_count, 1)
+  assert_eq(shape.reachable_site_count, 1)
+  assert_eq(shape.call_edge_count, 0)
+  assert_eq(shape.max_body_executions, 1L)
+  assert_eq(shape.control_flow_opcodes[0], 0x03)
+  assert_eq(shape.control_flow_opcodes[1], 0x0D)
+}
+
+///|
+test "gc c7: one-trip countdown loop is still bounded" {
+  let shape = @gcprofile.gc_run_shape(gc7_test_countdown_module(1), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 2L)
+  assert_eq(shape.bound, 2L)
+}
+
+///|
+test "gc c7: nested countdown loops multiply" {
+  let shape = @gcprofile.gc_run_shape(gc7_test_nested_countdown_module(), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.site_count, 1)
+  assert_eq(shape.static_cost_total, 2L)
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+  assert_eq(shape.reachable_site_count, 1)
+}
+
+///|
+test "gc c7: zero-trip initializer is rejected" {
+  let shape = @gcprofile.gc_run_shape(gc7_test_countdown_module(0), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+  assert_eq(shape.bound, 0L)
+  assert_eq(shape.reachable_body_count, 0)
+}
+
+///|
+test "gc c7: additional counter write is rejected" {
+  let shape = @gcprofile.gc_run_shape(
+    gc7_test_countdown_extra_write_module(), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c7: direct call inside a loop is rejected" {
+  let shape = @gcprofile.gc_run_shape(gc7_test_countdown_call_module(), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+  assert_eq(shape.reachable_body_count, 0)
+}
+
+///|
+test "gc c7: completed charge above the loop bound fails" {
+  let shape = @gcprofile.gc_run_shape(gc7_test_countdown_module(1), "run")
+  let original = @gcprofile.gc_run_side_completed("0")
+  let metered = @gcprofile.gc_run_side_completed_with_ledger(
+    "0", "100000000", "99999996",
+  )
+  let report = @gcprofile.gc_run_assess(
+    shape, 100000000L, "v8", "test", original, metered, gc4_test_v8(),
+  )
+  assert_eq(report.assessment, "failed")
+  assert_true(report.mismatches[0].contains("branch upper bound"))
+}
+
+///|
+test "gc c7: completed charge below the loop bound passes" {
+  let shape = @gcprofile.gc_run_shape(gc7_test_countdown_module(3), "run")
+  let original = @gcprofile.gc_run_side_completed("0")
+  let metered = @gcprofile.gc_run_side_completed_with_ledger(
+    "0", "100000000", "99999996",
+  )
+  let report = @gcprofile.gc_run_assess(
+    shape, 100000000L, "v8", "test", original, metered, gc4_test_v8(),
+  )
+  assert_eq(report.assessment, "passed")
+  assert_eq(report.mismatches.length(), 0)
+}
+
+///|
+test "gc c7: loop exhaustion below the bound is an expected difference" {
+  let shape = @gcprofile.gc_run_shape(gc7_test_countdown_module(3), "run")
+  let original = @gcprofile.gc_run_side_completed("0")
+  let metered = @gcprofile.gc_run_side_trap(
+    "fuel_exhausted", "1", "1", "-1",
+  )
+  let report = @gcprofile.gc_run_assess(
+    shape, 1L, "v8", "test", original, metered, gc4_test_v8(),
+  )
+  assert_eq(report.assessment, "expected-difference")
+  assert_true(report.expected_differences[0].contains("below the static charge"))
+}
+
+///|
+test "gc c7: report carries the bounded-loop reason" {
+  let shape = @gcprofile.gc_run_shape(gc7_test_countdown_module(3), "run")
+  let original = @gcprofile.gc_run_side_completed("0")
+  let metered = @gcprofile.gc_run_side_completed_with_ledger(
+    "0", "100000000", "99999994",
+  )
+  let engine = @gcprofile.gc_run_assess(
+    shape, 100000000L, "v8", "test", original, metered, gc4_test_v8(),
+  )
+  let engines : Array[@gcprofile.GcRunEngineReport] = [engine]
+  let incomparable : Array[@gcprofile.GcRunIncomparable] = []
+  let report = @gcprofile.gc_run_report_build(
+    shape, [], 100000000L, false, "aa", "bb", "aa", true, "verified",
+    engines, incomparable,
+  )
+  assert_eq(report.shape_reason, "bounded-loop")
+  assert_eq(report.expected_charge, 6L)
+  assert_eq(report.bound, 6L)
+  assert_true(report.canonical().contains("shape|branch-graph|bounded-loop"))
+  assert_true(report.canonical().contains("expected_charge|6"))
+  let json = report.to_json()
+  assert_true(json.contains("\"shape_reason\": \"bounded-loop\""))
+}

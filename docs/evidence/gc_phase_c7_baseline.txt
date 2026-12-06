@@ -1,0 +1,30 @@
+gc-phase-c7-baseline: gc-phase-c7-baseline-1
+date: 2026-12-06
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 121
+source-digest-sha256: 6b5ad2943b83fba213369ce73d5ff2cb2dfb5ddace9d0f5d4c31fe346405afea
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-flat-original-sha256: b5ac49a66b8bde699aafabfd70dca07491b8c49fbc5927efa564347885e68b1d
+fixture-flat-instrumented-sha256: 888f63101b9495d5066ff310f396c46de5789e92fa46a2524be15ea336ae687c
+fixture-bounded-loop-3-original-sha256: 19254b95c66e80a72414f7ca0fae53fbfa1b237949ec0b81dd772979453fa973
+fixture-bounded-loop-3-instrumented-sha256: bc7f11f395d97515676c109e838a9dc1c5bfcf2709746335e0d017b61c794ad0
+fixture-bounded-loop-1-original-sha256: 1288a57900fd413dd69d7487ec51009e2ab5477fd8044d9961dd38fab6dcb230
+fixture-bounded-loop-1-instrumented-sha256: 1919819fd2c16ac0c574e9dc95429fd407a416c2e351b611b03f86d78b1ef3b3
+fixture-nested-loop-original-sha256: 759ea2c702eaa63623d1097feca2f744d59bf9ddb8cf30e12cec10dd86d73787
+fixture-nested-loop-instrumented-sha256: dc6ef0271898f6355b6ce1227d1b675e2b51819c16f42644531046c7a749081c
+fixture-loop-edge-original-sha256: 30d29d6fca1b30b87a5a1714c06ff3dee56c43b28ccbb2d0bf28969b46ebea8b
+fixture-loop-edge-instrumented-sha256: 14af33e332c37fae017439628145e6201dd5fcfdb6c967c0e49a655607490c58
+fixture-branch-if-original-sha256: d9a848c0080a05b9a1bf3db41a2e4d693866f586059a483497d29399a33fb66d
+fixture-branch-if-instrumented-sha256: 6987ca2c0af025a41a829791b66d28e6e6bba1b717c02af27ed4193cf56f6978
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: flat charge 2 of bound 2; bounded-3 charge 6 of bound 6; bounded-1 charge 2 of bound 2; nested 2x2 charge 8 of bound 8; loop-edge bound none reason loop-cycle charge 2; branch-if charge 2 of bound 2; budget 1 expected-difference
+contract: gc_phase_c7_test 106/106 cases passed
+external: wasm-tools validate 10/10 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 330/330 on each of wasm, wasm-gc, js, native; native integration 154/154
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: pending clean gate run

@@ -104,6 +104,8 @@ pub const GC_RUN_REASON_ACYCLIC_BRANCHES : String = "acyclic-branches"
 
 pub const GC_RUN_REASON_ACYCLIC_CALLS : String = "acyclic-calls"
 
+pub const GC_RUN_REASON_BOUNDED_LOOP : String = "bounded-loop"
+
 pub const GC_RUN_REASON_CALL_CYCLE : String = "call-cycle"
 
 pub const GC_RUN_REASON_CONTROL_OPCODE : String = "control-opcode"

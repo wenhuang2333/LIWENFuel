@@ -1,5 +1,5 @@
 ///|
-/// Phase C C6：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C7：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -12,8 +12,9 @@
 /// - 无环直接调用图（可达函数体内没有分支、间接调用或导入调用，且调用图
 ///   无环）：按每个函数体的执行次数加权求和，`expected_charge` 等于上界；
 /// - 结构化分支图（可达函数体内的 `block`/`if`/`else`/`br`/`br_if`/
-///   `br_table`/`return` 不构成回边，且直接调用图无环、不调用导入函数）：
-///   逐函数体取分支路径的最大站点成本，再按执行次数加权；`expected_charge`
+///   `br_table`/`return` 不构成回边，或回边是规范递减循环，且直接调用图
+///   无环、不调用导入函数）：逐函数体取分支路径的最大站点成本，有界循环
+///   按迭代次数乘以其循环体最大值，再按执行次数加权；`expected_charge`
 ///   是该上界，完成扣费只要求不超过它。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
@@ -69,6 +70,11 @@ pub const GC_RUN_REASON_ACYCLIC_CALLS : String = "acyclic-calls"
 
 ///|
 pub const GC_RUN_REASON_ACYCLIC_BRANCHES : String = "acyclic-branches"
+
+///|
+/// 有界递减计数器循环：`i32.const C; local.set L; loop … end`，循环体末尾
+/// 为 `local.get L; i32.const 1; i32.sub; local.tee L; br_if 0`，C ≥ 1。
+pub const GC_RUN_REASON_BOUNDED_LOOP : String = "bounded-loop"
 
 ///|
 pub const GC_RUN_REASON_CONTROL_OPCODE : String = "control-opcode"
@@ -138,6 +144,13 @@ pub(all) struct GcRunShape {
   max_body_executions : Int64
   /// 函数体中出现的控制流操作码，升序去重
   control_flow_opcodes : Array[Int]
+}
+
+///|
+/// 一个函数体单次执行的最大成本，以及该成本是否依赖有界循环的迭代次数。
+priv struct GcRunBodyMax {
+  cost : Int64
+  bounded_loop : Bool
 }
 
 ///|
@@ -415,37 +428,198 @@ fn gc_run_call_failure_reason(message : String) -> String {
 }
 
 ///|
-/// 检查一个分支深度是否指向 `loop`；指向即构成回边，不能声明上界。
-fn gc_run_check_loop_label(
+/// 不能声明上界的回边循环。
+fn gc_run_loop_unbounded(offset : Int) -> Unit raise @wasm.LfError {
+  raise @wasm.LfError::Unsupported(
+    "gc-run: reachable body has a loop back edge",
+    offset,
+  )
+}
+
+///|
+/// 一个函数体的局部变量是否为 i32。参数在前，声明局部在后。
+fn gc_run_i32_locals(
+  graph : @wasm.GcTypeGraph,
+  m : @wasm.Module,
+  body_index : Int,
+) -> Array[Bool] {
+  let flags : Array[Bool] = []
+  let mut params : Array[String] = []
+  if body_index >= 0 && body_index < m.funcs.length() {
+    let type_index = m.funcs[body_index]
+    for def in graph.types {
+      if def.index == type_index {
+        params = def.params
+      }
+    }
+  }
+  for param in params {
+    flags.push(param == "i32")
+  }
+  for decl in m.codes[body_index].locals {
+    let is_i32 = decl.valtype == b'\x7f'
+    let mut i = 0
+    while i < decl.count {
+      flags.push(is_i32)
+      i = i + 1
+    }
+  }
+  flags
+}
+
+///|
+/// 识别一个规范的有界递减循环并返回迭代次数。
+///
+/// 形状必须是：
+/// `i32.const C; local.set L; loop … local.get L; i32.const 1; i32.sub;
+/// local.tee L; br_if 0; end`，C ≥ 1。循环体内除末尾的 `local.tee L`
+/// 外不得写 L，也不得包含直接调用。任何不匹配都按 `loop-cycle` 拒绝。
+fn gc_run_loop_trip(
+  instrs : Array[@wasm.Instr],
+  start : Int,
+  end : Int,
+  i32_locals : Array[Bool],
+) -> Int64 raise @wasm.LfError {
+  let loop_offset = instrs[start].offset
+  match instrs[start].imm {
+    @wasm.Imm::BlockType(value) =>
+      if value.to_int() != 0x40 {
+        gc_run_loop_unbounded(loop_offset)
+      }
+    _ => gc_run_loop_unbounded(loop_offset)
+  }
+  if start < 2 || end < start + 5 {
+    gc_run_loop_unbounded(loop_offset)
+  }
+  let init_const = instrs[start - 2]
+  let init_set = instrs[start - 1]
+  if init_const.opcode != 0x41 || init_set.opcode != 0x21 {
+    gc_run_loop_unbounded(init_set.offset)
+  }
+  let count = match init_const.imm {
+    @wasm.Imm::I32(value) => value
+    _ => {
+      gc_run_loop_unbounded(init_const.offset)
+      0
+    }
+  }
+  if count < 1 {
+    gc_run_loop_unbounded(init_const.offset)
+  }
+  let counter = match init_set.imm {
+    @wasm.Imm::Idx(value) => value
+    _ => {
+      gc_run_loop_unbounded(init_set.offset)
+      0
+    }
+  }
+  if counter < 0 || counter >= i32_locals.length() || !i32_locals[counter] {
+    gc_run_loop_unbounded(init_set.offset)
+  }
+  let get = instrs[end - 5]
+  let one = instrs[end - 4]
+  let sub = instrs[end - 3]
+  let tee = instrs[end - 2]
+  let br = instrs[end - 1]
+  if get.opcode != 0x20 || one.opcode != 0x41 || sub.opcode != 0x6B ||
+    tee.opcode != 0x22 || br.opcode != 0x0D {
+    gc_run_loop_unbounded(br.offset)
+  }
+  let get_local = match get.imm {
+    @wasm.Imm::Idx(value) => value
+    _ => {
+      gc_run_loop_unbounded(get.offset)
+      0
+    }
+  }
+  let one_value = match one.imm {
+    @wasm.Imm::I32(value) => value
+    _ => {
+      gc_run_loop_unbounded(one.offset)
+      0
+    }
+  }
+  let tee_local = match tee.imm {
+    @wasm.Imm::Idx(value) => value
+    _ => {
+      gc_run_loop_unbounded(tee.offset)
+      0
+    }
+  }
+  if get_local != counter || one_value != 1 || tee_local != counter {
+    gc_run_loop_unbounded(br.offset)
+  }
+  let mut k = start + 1
+  while k < end {
+    let op = instrs[k].opcode
+    if op == 0x10 {
+      gc_run_loop_unbounded(instrs[k].offset)
+    }
+    if (op == 0x21 || op == 0x22) && k != end - 2 {
+      match instrs[k].imm {
+        @wasm.Imm::Idx(value) =>
+          if value == counter {
+            gc_run_loop_unbounded(instrs[k].offset)
+          }
+        _ => ()
+      }
+    }
+    k = k + 1
+  }
+  count.to_int64()
+}
+
+///|
+/// 记录一条指向 `loop` 的分支。只有循环体末尾的单条 `br_if` 可以构成
+/// 有界循环；其余回边（`br`、`br_table` 或多条分支）一律记为不可界。
+fn gc_run_record_back_edge(
+  op : Int,
   depth : Int,
+  site : Int,
   starts : Array[Int],
   kinds : Array[Int],
-  offset : Int,
-) -> Unit raise @wasm.LfError {
+  back_count : Array[Int],
+  back_site : Array[Int],
+  back_bad : Array[Bool],
+) -> Unit {
   if depth >= 0 && depth < starts.length() {
     let frame = starts.length() - 1 - depth
     if kinds[frame] == 0x03 {
-      raise @wasm.LfError::Unsupported(
-        "gc-run: reachable body has a loop back edge",
-        offset,
-      )
+      let loop_start = starts[frame]
+      back_count[loop_start] = back_count[loop_start] + 1
+      if op != 0x0D || back_count[loop_start] > 1 {
+        back_bad[loop_start] = true
+      }
+      if back_site[loop_start] < 0 {
+        back_site[loop_start] = site
+      }
     }
   }
 }
 
 ///|
 /// 为一个函数体配对结构化控制流，返回每个开启指令的 `end` 与 `else`
-/// 位置；任一分支指向 `loop` 时按回边拒绝。
+/// 位置，以及每个 `loop` 的迭代次数（0 表示无回边、单次执行）。回边不是
+/// 规范递减循环时按 `loop-cycle` 拒绝。
 fn gc_run_branch_layout(
   instrs : Array[@wasm.Instr],
-) -> (Array[Int], Array[Int]) raise @wasm.LfError {
+  i32_locals : Array[Bool],
+) -> (Array[Int], Array[Int], Array[Int64]) raise @wasm.LfError {
   let n = instrs.length()
   let open_end : Array[Int] = []
   let open_else : Array[Int] = []
+  let loop_trips : Array[Int64] = []
+  let back_count : Array[Int] = []
+  let back_site : Array[Int] = []
+  let back_bad : Array[Bool] = []
   let mut i = 0
   while i < n {
     open_end.push(-1)
     open_else.push(-1)
+    loop_trips.push(0L)
+    back_count.push(0)
+    back_site.push(-1)
+    back_bad.push(false)
     i = i + 1
   }
   let starts : Array[Int] = []
@@ -463,41 +637,61 @@ fn gc_run_branch_layout(
     } else if op == 0x0B {
       if starts.length() > 0 {
         let start = starts[starts.length() - 1]
+        let kind = kinds[starts.length() - 1]
         let _ = starts.pop()
         let _ = kinds.pop()
         open_end[start] = k
+        if kind == 0x03 {
+          if back_bad[start] || back_count[start] > 1 {
+            gc_run_loop_unbounded(instrs[start].offset)
+          }
+          if back_count[start] == 1 {
+            if back_site[start] != k - 1 {
+              gc_run_loop_unbounded(instrs[start].offset)
+            }
+            loop_trips[start] = gc_run_loop_trip(instrs, start, k, i32_locals)
+          }
+        }
       }
     } else if op == 0x0C || op == 0x0D || op == 0x0E {
       match instrs[k].imm {
         @wasm.Imm::Idx(value) =>
-          gc_run_check_loop_label(value, starts, kinds, instrs[k].offset)
+          gc_run_record_back_edge(
+            op, value, k, starts, kinds, back_count, back_site, back_bad,
+          )
         @wasm.Imm::BrTable(targets, default) => {
           for target in targets {
-            gc_run_check_loop_label(target, starts, kinds, instrs[k].offset)
+            gc_run_record_back_edge(
+              op, target, k, starts, kinds, back_count, back_site, back_bad,
+            )
           }
-          gc_run_check_loop_label(default, starts, kinds, instrs[k].offset)
+          gc_run_record_back_edge(
+            op, default, k, starts, kinds, back_count, back_site, back_bad,
+          )
         }
         _ => ()
       }
     }
     k = k + 1
   }
-  (open_end, open_else)
+  (open_end, open_else, loop_trips)
 }
 
 ///|
 /// 一个结构化区间内单次执行的最大站点成本：顺序取和，`if` 取两支的较大
-/// 者，`block`/无回边的 `loop` 取内容。分支提前离开只跳过代码，按未跳过
-/// 计算仍是上界，因此不建模跳转目标。
+/// 者，`block` 取内容，有界循环按迭代次数乘以循环体最大值。分支提前
+/// 离开只跳过代码，按未跳过计算仍是上界，因此不建模跳转目标。
 fn gc_run_branch_max(
   instrs : Array[@wasm.Instr],
   costs : Array[Int64],
   open_end : Array[Int],
   open_else : Array[Int],
+  loop_trips : Array[Int64],
   lo : Int,
   hi : Int,
-) -> Int64 raise @wasm.LfError {
+) -> GcRunBodyMax raise @wasm.LfError {
   let mut sum : Int64 = 0L
+  let mut bounded = false
   let mut k = lo
   while k < hi {
     let op = instrs[k].opcode
@@ -511,20 +705,27 @@ fn gc_run_branch_max(
       }
       let else_pos = open_else[k]
       let then_hi = if else_pos >= 0 { else_pos } else { end }
-      let then_cost = gc_run_branch_max(
-        instrs, costs, open_end, open_else, k + 1, then_hi,
+      let then_result = gc_run_branch_max(
+        instrs, costs, open_end, open_else, loop_trips, k + 1, then_hi,
       )
-      let else_cost = if else_pos >= 0 {
+      let else_result = if else_pos >= 0 {
         gc_run_branch_max(
-          instrs, costs, open_end, open_else, else_pos + 1, end,
+          instrs, costs, open_end, open_else, loop_trips, else_pos + 1, end,
         )
       } else {
-        0L
+        { cost: 0L, bounded_loop: false }
       }
-      let arm = if then_cost > else_cost { then_cost } else { else_cost }
-      sum = gc_run_i64_add(sum, arm)
+      let arm = if then_result.cost > else_result.cost {
+        then_result
+      } else {
+        else_result
+      }
+      sum = gc_run_i64_add(sum, arm.cost)
+      if then_result.bounded_loop || else_result.bounded_loop {
+        bounded = true
+      }
       k = end + 1
-    } else if op == 0x02 || op == 0x03 {
+    } else if op == 0x02 {
       let end = open_end[k]
       if end < 0 {
         raise @wasm.LfError::Unsupported(
@@ -533,9 +734,34 @@ fn gc_run_branch_max(
         )
       }
       let inner = gc_run_branch_max(
-        instrs, costs, open_end, open_else, k + 1, end,
+        instrs, costs, open_end, open_else, loop_trips, k + 1, end,
       )
-      sum = gc_run_i64_add(sum, inner)
+      sum = gc_run_i64_add(sum, inner.cost)
+      if inner.bounded_loop {
+        bounded = true
+      }
+      k = end + 1
+    } else if op == 0x03 {
+      let end = open_end[k]
+      if end < 0 {
+        raise @wasm.LfError::Unsupported(
+          "gc-run: unclosed structured control",
+          instrs[k].offset,
+        )
+      }
+      let inner = gc_run_branch_max(
+        instrs, costs, open_end, open_else, loop_trips, k + 1, end,
+      )
+      let trip = loop_trips[k]
+      if trip > 0L {
+        sum = gc_run_i64_add(sum, gc_run_i64_mul(inner.cost, trip))
+        bounded = true
+      } else {
+        sum = gc_run_i64_add(sum, inner.cost)
+      }
+      if inner.bounded_loop {
+        bounded = true
+      }
       k = end + 1
     } else if op == 0x05 || op == 0x0B {
       k = k + 1
@@ -544,17 +770,21 @@ fn gc_run_branch_max(
       k = k + 1
     }
   }
-  sum
+  { cost: sum, bounded_loop: bounded }
 }
 
 ///|
-/// 一个函数体单次执行的最大站点成本。
+/// 一个函数体单次执行的最大站点成本，以及是否使用了有界循环。
 fn gc_run_body_max(
   instrs : Array[@wasm.Instr],
   costs : Array[Int64],
-) -> Int64 raise @wasm.LfError {
-  let (open_end, open_else) = gc_run_branch_layout(instrs)
-  gc_run_branch_max(instrs, costs, open_end, open_else, 0, instrs.length())
+  i32_locals : Array[Bool],
+) -> GcRunBodyMax raise @wasm.LfError {
+  let (open_end, open_else, loop_trips) =
+    gc_run_branch_layout(instrs, i32_locals)
+  gc_run_branch_max(
+    instrs, costs, open_end, open_else, loop_trips, 0, instrs.length(),
+  )
 }
 
 ///|
@@ -646,6 +876,13 @@ pub fn gc_run_shape(
     func_index - imported
   } else {
     -1
+  }
+  let graph = @wasm.parse_gc_type_graph(original)
+  let body_i32_locals : Array[Array[Bool]] = []
+  let mut locals_body = 0
+  while locals_body < body_count {
+    body_i32_locals.push(gc_run_i32_locals(graph, m, locals_body))
+    locals_body = locals_body + 1
   }
   let inventory = @wasm.scan_gc_instructions(original)
   let mut site_count = 0
@@ -791,14 +1028,20 @@ pub fn gc_run_shape(
         let counts = gc_run_call_counts(body_count, edges, order, body_index)
         let costs = gc_run_site_costs(inventory, m.codes)
         let mut weighted : Int64 = 0L
+        let mut bounded_loop = false
         let mut branch_failure = ""
         let _ = try {
           for node in order {
-            let own = gc_run_body_max(m.codes[node].instrs, costs[node])
+            let own = gc_run_body_max(
+              m.codes[node].instrs, costs[node], body_i32_locals[node],
+            )
             weighted = gc_run_i64_add(
               weighted,
-              gc_run_i64_mul(counts[node], own),
+              gc_run_i64_mul(counts[node], own.cost),
             )
+            if own.bounded_loop {
+              bounded_loop = true
+            }
           }
         } catch {
           e => {
@@ -819,7 +1062,11 @@ pub fn gc_run_shape(
             }
           }
           shape = GC_RUN_SHAPE_BRANCH_GRAPH
-          reason = GC_RUN_REASON_ACYCLIC_BRANCHES
+          reason = if bounded_loop {
+            GC_RUN_REASON_BOUNDED_LOOP
+          } else {
+            GC_RUN_REASON_ACYCLIC_BRANCHES
+          }
           expected = weighted
           bound_kind = GC_RUN_BOUND_BRANCH_GRAPH
           bound = weighted

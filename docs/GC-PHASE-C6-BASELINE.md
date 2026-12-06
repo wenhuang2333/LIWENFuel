@@ -4,6 +4,8 @@
 
 这里的 “Phase C” 是承接 `gc-phase-c5-baseline-1` 的代码基线编号，不是远期规划 §3.3 的 Component Model Phase C。
 
+本文件记录 C6 冻结时的测量，自 2026-12-06 起由 `gc-phase-c7-baseline-1` 取代：`branch-graph` 增加 `bounded-loop` 原因，规范递减循环从 `control-flow` 的 `loop-cycle` 移入 `branch-upper-bound` 并按迭代次数相乘，C6 的源码摘要与回边判定不再表示当前行为。
+
 ## 1 冻结状态
 
 | 字段 | 内容 |

@@ -67,6 +67,7 @@
         "straight-line",
         "acyclic-calls",
         "acyclic-branches",
+        "bounded-loop",
         "control-opcode",
         "loop-cycle",
         "indirect-call",
@@ -170,7 +171,7 @@
       "if": { "properties": { "shape": { "const": "branch-graph" } } },
       "then": {
         "properties": {
-          "shape_reason": { "const": "acyclic-branches" },
+          "shape_reason": { "enum": ["acyclic-branches", "bounded-loop"] },
           "bound_kind": { "const": "branch-upper-bound" },
           "reachable_body_count": { "minimum": 1 },
           "max_body_executions": { "minimum": 1 },
