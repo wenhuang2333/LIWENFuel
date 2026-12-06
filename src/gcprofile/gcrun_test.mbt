@@ -3588,3 +3588,105 @@ test "gc c19: a non-i32 parameter keeps the callee unbounded" {
   assert_eq(shape.shape_reason, "loop-cycle")
   assert_eq(shape.bound_kind, "none")
 }
+
+///|
+test "gc c26: an i64 global constant bounds an i64 countdown init" {
+  let root = b"\x01\x01\x7e" + b"\x23\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root, gc23_test_leaf_body(), b"\x01\x7e\x00\x42\x06\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+  assert_eq(shape.site_count, 1)
+}
+
+///|
+test "gc c26: an i64 global constant bounds an i64 ascending loop" {
+  let root = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x23\x00\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root, gc23_test_leaf_body(), b"\x01\x7e\x00\x42\x05\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c26: a mutable i64 global keeps a countdown unbounded" {
+  let root = b"\x01\x01\x7e" + b"\x23\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root, gc23_test_leaf_body(), b"\x01\x7e\x01\x42\x06\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c26: a zero-valued i64 global bound stays unbounded" {
+  let root = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x23\x00\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root, gc23_test_leaf_body(), b"\x01\x7e\x00\x42\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c26: an i32 global does not feed an i64 countdown init" {
+  let root = b"\x01\x01\x7e" + b"\x23\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x01\x7d\x22\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root, gc23_test_leaf_body(), b"\x01\x7f\x00\x41\x06\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c26: an i64 global does not feed an i32 countdown init" {
+  let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root, gc23_test_leaf_body(), b"\x01\x7e\x00\x42\x06\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}

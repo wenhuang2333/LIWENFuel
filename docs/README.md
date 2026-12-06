@@ -40,7 +40,8 @@
 - [GC-PHASE-C22-BASELINE.md](GC-PHASE-C22-BASELINE.md) — Phase C C22 已知全局实参基线：窗口读取不可变 i32 全局的 `global.get`，仅接受 `i32.const 1..2^31-1` 初始化，导入/可变/零值全局与非常量初始化的 fail-closed 判定（历史，自 2026-12-07 起由 C23 取代）
 - [GC-PHASE-C23-BASELINE.md](GC-PHASE-C23-BASELINE.md) — Phase C C23 已知全局循环边界基线：规范 i32 循环的递减初值或递增上界直接由 `global.get` 读取不可变 i32 全局常量，导入/可变/零值全局与 i64 循环的 fail-closed 判定（历史，自 2026-12-07 起由 C24 取代）
 - [GC-PHASE-C24-BASELINE.md](GC-PHASE-C24-BASELINE.md) — Phase C C24 循环初值与上界表达式窗口基线：纯 i32 表达式折叠为一个初值或上界，零操作数、零/负结果、`local.set`/`local.tee`、计数器读取与 i64 形状的 fail-closed 判定（历史，自 2026-12-07 起由 C25 取代）
-- [GC-PHASE-C25-BASELINE.md](GC-PHASE-C25-BASELINE.md) — Phase C C25 比较窗口基线：直接调用实参窗口与循环初值/上界表达式窗口接受 `i32.eqz` 与 `i32.eq` 到 `i32.ge_u`，比较为真折叠为已知 1，为假或 `i32.eqz` 保持未知，i64 形状与循环步长仍只接受常量
+- [GC-PHASE-C25-BASELINE.md](GC-PHASE-C25-BASELINE.md) — Phase C C25 比较窗口基线：直接调用实参窗口与循环初值/上界表达式窗口接受 `i32.eqz` 与 `i32.eq` 到 `i32.ge_u`，比较为真折叠为已知 1，为假或 `i32.eqz` 保持未知，i64 形状与循环步长仍只接受常量（历史，自 2026-12-07 起由 C26 取代）
+- [GC-PHASE-C26-BASELINE.md](GC-PHASE-C26-BASELINE.md) — Phase C C26 i64 全局循环边界基线：规范 i64 循环的递减初值或递增上界读取已知不可变 i64 全局常量，导入/可变/零值全局与非常量初始化保持 `loop-cycle`，i64 表达式窗口与循环步长仍不受支持
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

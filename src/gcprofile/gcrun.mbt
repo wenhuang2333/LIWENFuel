@@ -1,5 +1,5 @@
 ///|
-/// Phase C C25：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C26：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -55,9 +55,11 @@
 /// 窗口：`i32.const`、已知 `local.get`、已知 `global.get` 与全部 i32 二元
 /// 运算可组合成一个值，窗口内不写入局部，且不得读取循环计数器。C25 起
 /// 窗口与直接调用实参窗口还接受 i32 比较：已知操作数比较为真时结果恰为 1，
-/// 为假时结果为零，仍按未知处理。导入全局、可变全局、零/负值、
+/// 为假时结果为零，仍按未知处理。C26 起，规范 i64 循环的递减初值或递增
+/// 上界可以直接由 `global.get` 读取模块的已知不可变 i64 全局常量；i64
+/// 形状仍不接受表达式窗口。导入全局、可变全局、零/负值、
 /// `local.set`/`local.tee` 与其他操作码保持 `loop-cycle`；循环步长仍只接受
-/// 常量，`i64` 循环初值与上界也仍只接受常量。
+/// 常量。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -485,6 +487,7 @@ fn gc_run_apply_edge_weights(
   body_values : Array[Array[Int64]],
   body_candidates : Array[Array[Array[Int64]]],
   global_values : Array[Int64],
+  i64_global_values : Array[Int64],
 ) -> Unit raise @wasm.LfError {
   for node in order {
     let instrs = codes[node].instrs
@@ -509,7 +512,7 @@ fn gc_run_apply_edge_weights(
     for known_values in contexts {
       let (open_end, _, loop_trips) = gc_run_branch_layout(
         instrs, local_kinds[node], allow_indirect, known_values,
-        global_values,
+        global_values, i64_global_values,
       )
       let ctx_weights : Array[Int64] = []
       let mut ck = 0
@@ -751,6 +754,54 @@ fn gc_run_global_entry_value(entry : Bytes) -> Int64 {
     return -1L
   }
   gc_run_wrap_i32(value.to_int64())
+}
+
+///|
+/// 模块全局索引空间的逐项已知 i64 值。导入全局没有初始化表达式，记为未知；
+/// 定义全局按原始条目解析，只有不可变且初始化表达式恰为
+/// `i64.const 1..2^63-1` 时才是已知值。索引顺序与 wasm 的全局索引空间
+/// 一致：先导入，后定义。
+fn gc_run_known_i64_global_values(m : @wasm.Module) -> Array[Int64] {
+  let values : Array[Int64] = []
+  let mut i = 0
+  while i < m.imported_global_count() {
+    values.push(-1L)
+    i = i + 1
+  }
+  for entry in m.globals {
+    values.push(gc_run_i64_global_entry_value(entry))
+  }
+  values
+}
+
+///|
+/// 定义 i64 全局条目的已知值。只接受 `0x7E 0x00` 的不可变 i64 类型与
+/// `0x42 <sleb64> 0x0B` 的常量初始化；其他值类型、可变全局、`global.get`
+/// 等导入引用、尾随字节或非正值都记为未知。
+fn gc_run_i64_global_entry_value(entry : Bytes) -> Int64 {
+  if entry.length() < 5 {
+    return -1L
+  }
+  if entry[0].to_int() != 0x7E || entry[1].to_int() != 0x00 {
+    return -1L
+  }
+  if entry[2].to_int() != 0x42 {
+    return -1L
+  }
+  let r = @wasm.Reader::new(entry[2:entry.length()].to_owned())
+  let _ = r.read_byte() catch {
+    _ => return -1L
+  }
+  let value = @wasm.read_sleb64(r) catch {
+    _ => return -1L
+  }
+  let end = r.read_byte() catch {
+    _ => return -1L
+  }
+  if end.to_int() != 0x0B || !r.at_end() || value < 1L {
+    return -1L
+  }
+  value
 }
 
 ///|
@@ -1463,6 +1514,7 @@ fn gc_run_loop_trip(
   allow_indirect : Bool,
   known_values : Array[Int64],
   global_values : Array[Int64],
+  i64_global_values : Array[Int64],
 ) -> Int64 raise @wasm.LfError {
   let loop_offset = instrs[start].offset
   match instrs[start].imm {
@@ -1490,10 +1542,27 @@ fn gc_run_loop_trip(
       0
     }
   }
+  let counter_kind = if counter >= 0 && counter < local_kinds.length() {
+    local_kinds[counter]
+  } else {
+    0
+  }
   if init_const.opcode == 0x42 {
     init_kind = 0x7e
     match init_const.imm {
       @wasm.Imm::I64(value) => init_i64 = value
+      _ => gc_run_loop_unbounded(init_const.offset)
+    }
+  } else if init_const.opcode == 0x23 && counter_kind == 0x7e {
+    init_kind = 0x7e
+    match init_const.imm {
+      @wasm.Imm::Idx(source) =>
+        if source < 0 || source >= i64_global_values.length() ||
+          i64_global_values[source] < 1L {
+          gc_run_loop_unbounded(init_const.offset)
+        } else {
+          init_i64 = i64_global_values[source]
+        }
       _ => gc_run_loop_unbounded(init_const.offset)
     }
   } else {
@@ -1692,14 +1761,31 @@ fn gc_run_loop_trip(
       }
     } else {
       if init_i64 != 0L || add.opcode != 0x7C || lt.opcode != 0x54 ||
-        bound.opcode != 0x42 {
+        (bound.opcode != 0x42 && bound.opcode != 0x23) {
         gc_run_loop_unbounded(br.offset)
       }
-      let bound_value = match bound.imm {
-        @wasm.Imm::I64(value) => value
-        _ => {
-          gc_run_loop_unbounded(bound.offset)
-          0L
+      let bound_value = if bound.opcode == 0x42 {
+        match bound.imm {
+          @wasm.Imm::I64(value) => value
+          _ => {
+            gc_run_loop_unbounded(bound.offset)
+            0L
+          }
+        }
+      } else {
+        match bound.imm {
+          @wasm.Imm::Idx(source) =>
+            if source < 0 || source >= i64_global_values.length() ||
+              i64_global_values[source] < 1L {
+              gc_run_loop_unbounded(bound.offset)
+              0L
+            } else {
+              i64_global_values[source]
+            }
+          _ => {
+            gc_run_loop_unbounded(bound.offset)
+            0L
+          }
         }
       }
       if bound_value < 1L {
@@ -1773,6 +1859,7 @@ fn gc_run_branch_layout(
   allow_indirect : Bool,
   known_values : Array[Int64],
   global_values : Array[Int64],
+  i64_global_values : Array[Int64],
 ) -> (Array[Int], Array[Int], Array[Int64]) raise @wasm.LfError {
   let n = instrs.length()
   let open_end : Array[Int] = []
@@ -1820,7 +1907,7 @@ fn gc_run_branch_layout(
             }
             loop_trips[start] = gc_run_loop_trip(
               instrs, start, k, local_kinds, allow_indirect, known_values,
-              global_values,
+              global_values, i64_global_values,
             )
           }
         }
@@ -1954,10 +2041,12 @@ fn gc_run_body_max(
   allow_indirect : Bool,
   known_values : Array[Int64],
   global_values : Array[Int64],
+  i64_global_values : Array[Int64],
 ) -> GcRunBodyMax raise @wasm.LfError {
   let (open_end, open_else, loop_trips) =
     gc_run_branch_layout(
       instrs, local_kinds, allow_indirect, known_values, global_values,
+      i64_global_values,
     )
   gc_run_branch_max(
     instrs, costs, open_end, open_else, loop_trips, 0, instrs.length(),
@@ -2355,6 +2444,7 @@ pub fn gc_run_shape_with_args(
         )
         let costs = gc_run_site_costs(inventory, m.codes)
         let global_values = gc_run_known_global_values(m)
+        let i64_global_values = gc_run_known_i64_global_values(m)
         let mut weighted : Int64 = 0L
         let mut bounded_loop = false
         let mut branch_failure = ""
@@ -2367,7 +2457,7 @@ pub fn gc_run_shape_with_args(
           gc_run_apply_edge_weights(
             m.codes, body_local_kinds, body_param_kinds, order, edges,
             edge_sites, edge_weights, allow_indirect, body_values,
-            body_candidates, global_values,
+            body_candidates, global_values, i64_global_values,
           )
           counts = gc_run_call_counts(
             body_count, edges, edge_weights, order, body_index,
@@ -2384,7 +2474,7 @@ pub fn gc_run_shape_with_args(
                 )
                 let cand_max = gc_run_body_max(
                   instrs, costs[node], body_local_kinds[node], allow_indirect,
-                  cand_values, global_values,
+                  cand_values, global_values, i64_global_values,
                 )
                 if cand_max.cost > node_cost {
                   node_cost = cand_max.cost
@@ -2396,7 +2486,7 @@ pub fn gc_run_shape_with_args(
             } else {
               let own = gc_run_body_max(
                 instrs, costs[node], body_local_kinds[node], allow_indirect,
-                body_values[node], global_values,
+                body_values[node], global_values, i64_global_values,
               )
               node_cost = own.cost
               node_bounded = own.bounded_loop
