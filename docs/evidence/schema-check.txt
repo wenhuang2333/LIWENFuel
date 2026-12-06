@@ -56,6 +56,7 @@
   gc-run-call-graph: ok (gc-run-report-v2.schema.json)
   gc-run-branch-graph: ok (gc-run-report-v2.schema.json)
   gc-run-control-flow: ok (gc-run-report-v2.schema.json)
+  gc-run-bounded-loop: ok (gc-run-report-v2.schema.json)
   gc-graph-check: ok (gc-graph-check.schema.json)
   gc-admit-core: ok (gc-admission.schema.json)
   gc-admit-rejected: ok (gc-admission.schema.json)
@@ -85,4 +86,4 @@
   stream-context-job: ok (stream-context-job.schema.json)
   verify-erased_sha256-trailing-newline: ok (rejected)
   verify-rejected-violation_code-trailing-newline: ok (rejected)
-schema: 85 case(s) validated, 2 strict-pattern negative control(s), 0 not executed
+schema: 86 case(s) validated, 2 strict-pattern negative control(s), 0 not executed
