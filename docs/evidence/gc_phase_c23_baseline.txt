@@ -1,0 +1,26 @@
+gc-phase-c23-baseline: gc-phase-c23-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 153
+source-digest-sha256: 63f96d178e8e016c03b5dc756fb63c15893d95e3422e1e4508e6b8cbbfa0fb6d
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-global-init-original-sha256: a20541306a83fe82dabd55b4a4cc61ec934a6a1a9fab6dcf83f4462135c52941
+fixture-global-init-instrumented-sha256: 08559f02139f15667d1f93ab9ad3eadc3c6a6338584a0e34ae4e37ee96f6b33f
+fixture-global-bound-original-sha256: 6212865ceb343dbbc41cfb738bc0650f42b33c4c48f23dc0efafead0af324222
+fixture-global-bound-instrumented-sha256: dda2056f90662677c42b07ab87168644575d9998efda9d49d9ae1128f153c7ed
+fixture-global-mutable-init-original-sha256: 324f9db6aa347499287c2148e93aa68d1b0202c33f1975dbc73b029508227818
+fixture-global-mutable-init-instrumented-sha256: 4cd9178effcdbb143ea0bb432279dd24523f5ea284217a42777ab8e95e5fdcac
+fixture-global-zero-bound-original-sha256: d0dd0246e647e0d02f7da4851e44d1dc0b8291eddaa1dae52a38f969ee0b4c77
+fixture-global-zero-bound-instrumented-sha256: 1fe74bbf13388855863180dc4605658949ec690ed0d23775dc7d14ab36b49c49
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: global-init bound 6 charge 6; global-bound bound 6 charge 6; global-mutable control-flow loop-cycle bound none expected 2 charge 6; global-zero control-flow loop-cycle bound none expected 2 charge 2; budget 1 below static 2 charge 2
+contract: gc_phase_c23_test 89/89 cases passed
+external: wasm-tools validate 8/8 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 449/449 on each of wasm, wasm-gc, js, native; native full suite 1055/1055
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit a05dd1f62f2ee73b35b17d9b6fd30fa7cb3df482 (core gate all green; 132 evidence files and 94 release artifacts; dirty=false)
