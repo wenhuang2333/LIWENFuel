@@ -84,6 +84,8 @@ pub const GC_RUN_BOUND_BRANCH_GRAPH : String = "branch-upper-bound"
 
 pub const GC_RUN_BOUND_CALL_GRAPH : String = "reachable-call-cost"
 
+pub const GC_RUN_BOUND_CALL_GRAPH_UPPER : String = "reachable-call-upper-bound"
+
 pub const GC_RUN_BOUND_NONE : String = "none"
 
 pub const GC_RUN_BOUND_STATIC : String = "static-cost-total"
