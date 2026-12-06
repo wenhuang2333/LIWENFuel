@@ -965,3 +965,158 @@ test "gc c7: report carries the bounded-loop reason" {
   let json = report.to_json()
   assert_true(json.contains("\"shape_reason\": \"bounded-loop\""))
 }
+
+///|
+fn gc8_test_const(kind : Int, value : Int) -> Bytes {
+  let op = if kind == 0x7f { b"\x41" } else { b"\x42" }
+  op + Bytes::from_array([value.to_byte()])
+}
+
+///|
+fn gc8_test_countdown_body(kind : Int, count : Int) -> Bytes {
+  let decl = if kind == 0x7f { b"\x01\x01\x7f" } else { b"\x01\x01\x7e" }
+  let tail = if kind == 0x7f {
+    b"\x20\x00" + gc8_test_const(kind, 1) + b"\x6b\x22\x00\x0d\x00"
+  } else {
+    b"\x20\x00" + gc8_test_const(kind, 1) + b"\x7d\x22\x00\x50\x45\x0d\x00"
+  }
+  gc4_test_module(
+    decl + gc8_test_const(kind, count) + b"\x21\x00" +
+    b"\x03\x40" + gc7_test_site() + tail +
+    b"\x0b\x41\x00\x0b",
+    1,
+    0,
+  )
+}
+
+///|
+fn gc8_test_ascending_body(kind : Int, count : Int, lt_op : Int) -> Bytes {
+  let decl = if kind == 0x7f { b"\x01\x01\x7f" } else { b"\x01\x01\x7e" }
+  let add = if kind == 0x7f { b"\x6a" } else { b"\x7c" }
+  gc4_test_module(
+    decl + gc8_test_const(kind, 0) + b"\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00" + gc8_test_const(kind, 1) + add + b"\x22\x00" +
+    gc8_test_const(kind, count) + Bytes::from_array([lt_op.to_byte()]) +
+    b"\x0d\x00\x0b\x41\x00\x0b",
+    1,
+    0,
+  )
+}
+
+///|
+fn gc8_test_mixed_nested_body() -> Bytes {
+  gc4_test_module(
+    b"\x02\x01\x7f\x01\x7e" +
+    b"\x41\x00\x21\x00" +
+    b"\x03\x40" +
+    b"\x42\x02\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x42\x01\x7d\x22\x01\x50\x45\x0d\x00" +
+    b"\x0b" +
+    b"\x20\x00\x41\x01\x6a\x22\x00\x41\x02\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b",
+    1,
+    0,
+  )
+}
+
+///|
+test "gc c8: i64 countdown loop multiplies the site bound" {
+  let shape = @gcprofile.gc_run_shape(gc8_test_countdown_body(0x7e, 3), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+  assert_eq(shape.control_flow_opcodes[0], 0x03)
+  assert_eq(shape.control_flow_opcodes[1], 0x0D)
+}
+
+///|
+test "gc c8: i64 ascending loop multiplies the site bound" {
+  let shape = @gcprofile.gc_run_shape(
+    gc8_test_ascending_body(0x7e, 3, 0x54), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c8: i32 ascending loop multiplies the site bound" {
+  let shape = @gcprofile.gc_run_shape(
+    gc8_test_ascending_body(0x7f, 3, 0x49), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c8: mixed nested loops multiply" {
+  let shape = @gcprofile.gc_run_shape(gc8_test_mixed_nested_body(), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.site_count, 1)
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c8: zero bound ascending loop is rejected" {
+  let shape = @gcprofile.gc_run_shape(
+    gc8_test_ascending_body(0x7f, 0, 0x49), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+  assert_eq(shape.bound, 0L)
+}
+
+///|
+test "gc c8: signed ascending comparison is rejected" {
+  let shape = @gcprofile.gc_run_shape(
+    gc8_test_ascending_body(0x7f, 3, 0x48), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c8: ascending step two is rejected" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(
+      b"\x01\x01\x7f" + b"\x41\x00\x21\x00" +
+      b"\x03\x40" + gc7_test_site() +
+      b"\x20\x00\x41\x02\x6a\x22\x00\x41\x03\x49\x0d\x00" +
+      b"\x0b\x41\x00\x0b",
+      1,
+      0,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c8: counter type mismatch is rejected" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(
+      b"\x01\x01\x7f" + b"\x41\x00\x21\x00" +
+      b"\x03\x40" + gc7_test_site() +
+      b"\x20\x00\x42\x01\x7c\x22\x00\x42\x03\x56\x0d\x00" +
+      b"\x0b\x41\x00\x0b",
+      1,
+      0,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}

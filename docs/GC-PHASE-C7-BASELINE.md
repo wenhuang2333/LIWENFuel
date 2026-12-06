@@ -4,6 +4,8 @@
 
 这里的 “Phase C” 是承接 `gc-phase-c6-baseline-1` 的代码基线编号，不是远期规划 §3.3 的 Component Model Phase C。
 
+本文件记录 C7 冻结时的测量，自 2026-12-07 起由 `gc-phase-c8-baseline-1` 取代：`bounded-loop` 扩展到 i64 计数器与 i32/i64 递增循环，C7 的单一递减形状与源码摘要不再表示当前行为。
+
 ## 1 冻结状态
 
 | 字段 | 内容 |
