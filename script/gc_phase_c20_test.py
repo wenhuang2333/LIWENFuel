@@ -19,9 +19,10 @@ overflowing argument can make the runtime loop non-terminating or enormous.
 Fixtures cover single- and two-parameter arithmetic slots, a `local.set` between
 producers, a `local.tee` slot, an expression tuple forwarded through a
 two-parameter callee to a leaf, a constant-expression tail call, a twice-written
-local, a zero result and a division opcode outside the window. They also cover
-budget exhaustion, both engines, determinism, output files, schema validation
-and fail-closed rejections.
+local and a zero result. `i32.div_u` was outside the C20 window; C21 folds it,
+so the division fixture is bounded here. The contract also covers budget
+exhaustion, both engines, determinism, output files, schema validation and
+fail-closed rejections.
 
 Usage: python3 script/gc_phase_c20_test.py [--cli PATH] [--wasm-tools PATH]
 Exit: 0 all cases passed; 1 failure; 77 dependency missing.
@@ -208,7 +209,7 @@ FIXTURES = {
         b"\x00" + SITE + b"\x41\x04\x41\x04\x6b\x10\x01\x0b",
         ascending_one_param(),
     ),
-    # i32.div_u is outside the window.
+    # i32.div_u was outside the C20 window; C21 folds it to 2.
     "expr-div": one_param_module(
         b"\x00" + SITE + b"\x41\x08\x41\x04\x6e\x10\x01\x0b",
         ascending_one_param(),
@@ -375,10 +376,10 @@ def main():
     # 3. A constant-expression tail call.
     bounded("expr-tail", 12, 12, 1, 1, 2, 1, 2)
 
-    # 4. Fail-closed forms.
+    # 4. Fail-closed forms; the division slot becomes bounded at C21.
     unbounded("expr-unknown-local", 8)
     unbounded("expr-zero", 4)
-    unbounded("expr-div", 4)
+    bounded("expr-div", 4, 4, 1, 1, 4, 2, 2)
 
     # 5. Budget below the arithmetic upper bound is an expected difference.
     doc = report("expr-add", "--engine", "v8", "--fuel", "1")

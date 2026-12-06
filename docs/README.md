@@ -35,7 +35,8 @@
 - [GC-PHASE-C17-BASELINE.md](GC-PHASE-C17-BASELINE.md) — Phase C C17 多值调用点基线：不同已知实参按被调叶函数逐个求最大成本、同值保持精确权重、未知实参/含调用被调/非规范循环的 fail-closed 判定（历史，自 2026-12-07 起由 C18 取代）
 - [GC-PHASE-C18-BASELINE.md](GC-PHASE-C18-BASELINE.md) — Phase C C18 非叶多值调用基线：不同已知实参穿过含调用的被调函数，逐候选值求函数体成本与循环边权重、候选值继续向下游传播、未知实参/非规范候选的 fail-closed 判定（历史，自 2026-12-07 起由 C19 取代）
 - [GC-PHASE-C19-BASELINE.md](GC-PHASE-C19-BASELINE.md) — Phase C C19 双参数调用基线：至少一个且全部为 i32 参数的被调函数按逐参数已知元组传播，异值元组逐候选求函数体成本与边权重并继续向下游传播，非相邻生产者/未知元组/i64 参数的 fail-closed 判定（历史，自 2026-12-07 起由 C20 取代）
-- [GC-PHASE-C20-BASELINE.md](GC-PHASE-C20-BASELINE.md) — Phase C C20 栈窗口实参基线：调用指令前的栈效果窗口解释 `i32.const`/`local.get`/`local.set`/`local.tee` 与 `i32.add`/`i32.sub`/`i32.mul` 常量算术，单参数与多参数共用，窗口外操作码/未知值/非正结果的 fail-closed 判定
+- [GC-PHASE-C20-BASELINE.md](GC-PHASE-C20-BASELINE.md) — Phase C C20 栈窗口实参基线：调用指令前的栈效果窗口解释 `i32.const`/`local.get`/`local.set`/`local.tee` 与 `i32.add`/`i32.sub`/`i32.mul` 常量算术，单参数与多参数共用，窗口外操作码/未知值/非正结果的 fail-closed 判定（历史，自 2026-12-07 起由 C21 取代）
+- [GC-PHASE-C21-BASELINE.md](GC-PHASE-C21-BASELINE.md) — Phase C C21 i32 二元算术窗口基线：窗口算术扩展到除法/取余/位运算/移位/循环移位，移位量取低 5 位、结果按 32 位环绕并只保留 1..2^31-1，零/未知操作数与非窗口操作码的 fail-closed 判定
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

@@ -1,5 +1,5 @@
 ///|
-/// Phase C C20：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C21：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -31,9 +31,10 @@
 /// 一个且全部为 i32 参数、不能经函数导出、元素段或常量 `ref.func` 间接
 /// 进入的被调函数体。实参窗口从调用指令向前按栈效果累计实参个数，只解释
 /// `i32.const`、调用方已知的 `local.get`、`local.set`/`local.tee`（弹出后
-/// 丢弃或压回同一个值）与 `i32.add`/`i32.sub`/`i32.mul`（按 32 位环绕）；
-/// 窗口内的其他操作码、栈下溢或未知值使该调用点不记录观测，0、负值或
-/// 大于 2^31-1 的结果也不传播。单参数与多参数共用这一窗口规则。若全部
+/// 丢弃或压回同一个值）与全部 i32 二元运算（`i32.add` 到 `i32.rotr`，
+/// 含除法、取余、位运算、移位与循环移位，按 32 位环绕）；窗口内的其他
+/// 操作码、栈下溢或未知值使该调用点不记录观测，0、负值或大于 2^31-1 的
+/// 结果也不传播。单参数与多参数共用这一窗口规则。若全部
 /// 可达直接调用点给出同一个实参元组，被调函数体的规范循环因此也能使用
 /// 这些参数；若调用点给出多个已知元组，则对每个观测到的不同元组分别重建
 /// 被调函数体的已知局部、逐个验证规范循环并计算函数体最大成本，取其中
@@ -663,8 +664,8 @@ fn gc_run_known_params(
 ///|
 /// 实参窗口内一条指令的栈效果：(弹出, 压入)。`i32.const` 与 `local.get`
 /// 净压入一个值；`local.set` 净弹出一个值；`local.tee` 弹出并压回同一个
-/// 值；`i32.add`/`i32.sub`/`i32.mul` 弹两个压一个。其他操作码返回
-/// (-1, -1)，表示不能作为实参窗口的一部分。
+/// 值；`i32.add` 到 `i32.rotr`（0x6A..0x78）的全部 i32 二元运算弹两个压
+/// 一个。其他操作码返回 (-1, -1)，表示不能作为实参窗口的一部分。
 fn gc_run_arg_window_effect(op : Int) -> (Int, Int) {
   if op == 0x41 || op == 0x20 {
     (0, 1)
@@ -672,7 +673,7 @@ fn gc_run_arg_window_effect(op : Int) -> (Int, Int) {
     (1, 0)
   } else if op == 0x22 {
     (1, 1)
-  } else if op == 0x6A || op == 0x6B || op == 0x6C {
+  } else if op >= 0x6A && op <= 0x78 {
     (2, 1)
   } else {
     (-1, -1)
@@ -688,6 +689,66 @@ fn gc_run_wrap_i32(value : Int64) -> Int64 {
     wrapped
   } else {
     -1L
+  }
+}
+
+///|
+/// 32 位循环左移。移位量按 wasm 语义取低 5 位；结果为无符号 32 位值，
+/// 由调用方再交给 `gc_run_wrap_i32` 过滤。
+fn gc_run_rotl_i32(a : Int64, b : Int64) -> Int64 {
+  let n = (b & 31L).to_int()
+  if n == 0 {
+    a
+  } else {
+    ((a << n) | (a >> (32 - n))) & 0xFFFFFFFFL
+  }
+}
+
+///|
+/// 32 位循环右移。移位量按 wasm 语义取低 5 位；结果为无符号 32 位值。
+fn gc_run_rotr_i32(a : Int64, b : Int64) -> Int64 {
+  let n = (b & 31L).to_int()
+  if n == 0 {
+    a
+  } else {
+    ((a >> n) | (a << (32 - n))) & 0xFFFFFFFFL
+  }
+}
+
+///|
+/// i32 二元运算的窗口求值：操作码 0x6A..0x78 覆盖加减乘、有符号/无符号
+/// 除法与取余、位与/或/异或、左右移位与循环移位。任一操作数未知（-1）
+/// 时结果为未知；已知操作数都在 1..2^31-1，所以除数与取余数不会为零，
+/// 除法不会陷入。移位量取低 5 位；结果统一按 32 位环绕并只保留
+/// 1..2^31-1 的已知值。
+fn gc_run_i32_binop(op : Int, a : Int64, b : Int64) -> Int64 {
+  if a < 1L || b < 1L {
+    return -1L
+  }
+  if op == 0x6A {
+    gc_run_wrap_i32(a + b)
+  } else if op == 0x6B {
+    gc_run_wrap_i32(a - b)
+  } else if op == 0x6C {
+    gc_run_wrap_i32(a * b)
+  } else if op == 0x6D || op == 0x6E {
+    gc_run_wrap_i32(a / b)
+  } else if op == 0x6F || op == 0x70 {
+    gc_run_wrap_i32(a % b)
+  } else if op == 0x71 {
+    gc_run_wrap_i32(a & b)
+  } else if op == 0x72 {
+    gc_run_wrap_i32(a | b)
+  } else if op == 0x73 {
+    gc_run_wrap_i32(a ^ b)
+  } else if op == 0x74 {
+    gc_run_wrap_i32(a << (b & 31L).to_int())
+  } else if op == 0x75 || op == 0x76 {
+    gc_run_wrap_i32(a >> (b & 31L).to_int())
+  } else if op == 0x77 {
+    gc_run_wrap_i32(gc_run_rotl_i32(a, b))
+  } else {
+    gc_run_wrap_i32(gc_run_rotr_i32(a, b))
   }
 }
 
@@ -726,10 +787,11 @@ fn gc_run_argument_window_start(
 /// 直接调用点传入的逐参数已知 i32 实参元组。先从调用指令向前按栈效果
 /// 确定实参窗口，再从窗口起点正向解释白名单指令：`i32.const`、调用方逐
 /// 局部已知值数组中的 `local.get`、`local.set`/`local.tee` 的弹出与压回，
-/// 以及 `i32.add`/`i32.sub`/`i32.mul` 的 32 位环绕结果。窗口内的任何其他
-/// 操作码、栈下溢或未知值都使整个元组保持未观测；全部 `arity` 个槽位必须
-/// 落在 1..2^31-1。C20 起单参数与多参数共用这一窗口规则，因此多槽位调用
-/// 也可以穿过 `local.tee`/`local.set` 与常量算术。
+/// 以及 `i32.add` 到 `i32.rotr`（0x6A..0x78）全部 i32 二元运算的 32 位
+/// 环绕结果。窗口内的任何其他操作码、栈下溢或未知值都使整个元组保持
+/// 未观测；全部 `arity` 个槽位必须落在 1..2^31-1。C20 起单参数与多参数
+/// 共用这一窗口规则，因此多槽位调用也可以穿过 `local.tee`/`local.set`
+/// 与常量算术；C21 起算术白名单覆盖除法、取余、位运算、移位与循环移位。
 fn gc_run_call_arguments(
   instrs : Array[@wasm.Instr],
   call_index : Int,
@@ -768,23 +830,14 @@ fn gc_run_call_arguments(
       } else {
         sp = sp - 1
       }
-    } else if op == 0x6A || op == 0x6B || op == 0x6C {
+    } else if op >= 0x6A && op <= 0x78 {
       if sp < 2 {
         failed = true
       } else {
         let b = stack[sp - 1]
         let a = stack[sp - 2]
         sp = sp - 1
-        let result = if a < 1L || b < 1L {
-          -1L
-        } else if op == 0x6A {
-          gc_run_wrap_i32(a + b)
-        } else if op == 0x6B {
-          gc_run_wrap_i32(a - b)
-        } else {
-          gc_run_wrap_i32(a * b)
-        }
-        stack[sp - 1] = result
+        stack[sp - 1] = gc_run_i32_binop(op, a, b)
       }
     } else {
       failed = true

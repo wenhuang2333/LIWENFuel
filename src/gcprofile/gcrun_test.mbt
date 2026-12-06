@@ -2972,13 +2972,152 @@ test "gc c20: i32.sub yielding zero keeps the tuple unknown" {
 }
 
 ///|
-test "gc c20: i32.div_u is outside the argument window" {
+test "gc c21: i32.div_u folds a single-parameter argument" {
   let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
     b"\x0b\x41\x00\x0b"
   let root = b"\x00" + gc7_test_site() +
     b"\x41\x08\x41\x04\x6e\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+test "gc c21: signed division and unsigned remainder fold a tuple" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x02" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x02\x41\x02\x6a\x22\x02\x20\x01\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x0a\x41\x03\x6d" + b"\x41\x0a\x41\x03\x70" +
+    b"\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc19_test_two_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+test "gc c21: bitwise and or xor fold arguments" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let and_root = b"\x00" + gc7_test_site() +
+    b"\x41\x06\x41\x03\x71\x10\x01\x0b"
+  let and_shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(and_root, helper), "run",
+  )
+  assert_eq(and_shape.shape_reason, "bounded-loop")
+  assert_eq(and_shape.expected_charge, 4L)
+  let or_root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x41\x02\x72\x10\x01\x0b"
+  let or_shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(or_root, helper), "run",
+  )
+  assert_eq(or_shape.shape_reason, "bounded-loop")
+  assert_eq(or_shape.expected_charge, 8L)
+  let xor_root = b"\x00" + gc7_test_site() +
+    b"\x41\x06\x41\x02\x73\x10\x01\x0b"
+  let xor_shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(xor_root, helper), "run",
+  )
+  assert_eq(xor_shape.shape_reason, "bounded-loop")
+  assert_eq(xor_shape.expected_charge, 6L)
+}
+
+///|
+test "gc c21: shifts mask the count and filter the result" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shl_root = b"\x00" + gc7_test_site() +
+    b"\x41\x02\x41\x02\x74\x10\x01\x0b"
+  let shl_shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(shl_root, helper), "run",
+  )
+  assert_eq(shl_shape.shape_reason, "bounded-loop")
+  assert_eq(shl_shape.expected_charge, 10L)
+  let masked_root = b"\x00" + gc7_test_site() +
+    b"\x41\x01\x41\x21\x74\x10\x01\x0b"
+  let masked_shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(masked_root, helper), "run",
+  )
+  assert_eq(masked_shape.shape_reason, "bounded-loop")
+  assert_eq(masked_shape.expected_charge, 4L)
+  let shr_root = b"\x00" + gc7_test_site() +
+    b"\x41\x10\x41\x03\x76\x10\x01\x0b"
+  let shr_shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(shr_root, helper), "run",
+  )
+  assert_eq(shr_shape.shape_reason, "bounded-loop")
+  assert_eq(shr_shape.expected_charge, 4L)
+}
+
+///|
+test "gc c21: rotations wrap within 32 bits" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let rotl_root = b"\x00" + gc7_test_site() +
+    b"\x41\x01\x41\x01\x77\x10\x01\x0b"
+  let rotl_shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(rotl_root, helper), "run",
+  )
+  assert_eq(rotl_shape.shape_reason, "bounded-loop")
+  assert_eq(rotl_shape.expected_charge, 4L)
+}
+
+///|
+test "gc c21: xor producing zero keeps the argument unknown" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x41\x04\x73\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c21: an unknown divisor keeps the argument unknown" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x01\x01\x7f" + gc7_test_site() +
+    b"\x41\x05\x21\x00\x41\x05\x21\x00" +
+    b"\x41\x0a\x20\x00\x6e\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c21: shl overflowing 31 bits stays unknown" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x03\x41\x1f\x74\x10\x01\x0b"
   let shape = @gcprofile.gc_run_shape(
     gc20_test_one_param_module(root, helper), "run",
   )
