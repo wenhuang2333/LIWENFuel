@@ -2069,7 +2069,7 @@ test "gc c13: exported callee stays unbounded" {
 }
 
 ///|
-test "gc c13: two-parameter callee stays unbounded" {
+test "gc c19: two-parameter callee propagates adjacent constants" {
   let types = b"\x02" + b"\x60\x00\x01\x7f" + b"\x60\x02\x7f\x7f\x01\x7f"
   let funcs = b"\x02\x00\x01"
   let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
@@ -2087,8 +2087,12 @@ test "gc c13: two-parameter callee stays unbounded" {
     b"\x07" + gc4_test_uleb(exports.length()) + exports +
     b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
   let shape = @gcprofile.gc_run_shape(wasm, "run")
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+  assert_eq(shape.call_edge_count, 1)
+  assert_eq(shape.max_body_executions, 1L)
 }
 
 ///|
@@ -2775,4 +2779,156 @@ test "gc c18: same value through a non-leaf callee keeps the exact weight" {
   assert_eq(shape.bound, 14L)
   assert_eq(shape.call_edge_count, 3)
   assert_eq(shape.max_body_executions, 2L)
+}
+
+///|
+/// 单 i32 参数与双 i32 参数被调函数的测试模块：`run` 调用一个双参数函数体。
+fn gc19_test_two_param_module(root_body : Bytes, helper_body : Bytes) -> Bytes {
+  let types = b"\x02" + b"\x60\x00\x01\x7f" + b"\x60\x02\x7f\x7f\x01\x7f"
+  let funcs = b"\x02\x00\x01"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x02" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(helper_body.length()) + helper_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+/// 一个双 i32 参数中转函数与一个单 i32 参数叶函数的三函数模块。
+fn gc19_test_chain_module(
+  root_body : Bytes,
+  mid_body : Bytes,
+  leaf_body : Bytes,
+) -> Bytes {
+  let types = b"\x03" + b"\x60\x00\x01\x7f" + b"\x60\x02\x7f\x7f\x01\x7f" +
+    b"\x60\x01\x7f\x01\x7f"
+  let funcs = b"\x03\x00\x01\x02"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x03" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(mid_body.length()) + mid_body +
+    gc4_test_uleb(leaf_body.length()) + leaf_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+test "gc c19: differing constant tuples use the largest body cost" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x02" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x02\x41\x02\x6a\x22\x02\x20\x01\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x41\x06\x10\x01\x1a" + b"\x41\x06\x41\x08\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc19_test_two_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 18L)
+  assert_eq(shape.bound, 18L)
+  assert_eq(shape.call_edge_count, 2)
+  assert_eq(shape.max_body_executions, 2L)
+}
+
+///|
+test "gc c19: same constant tuple keeps the exact weight" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x02" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x02\x41\x02\x6a\x22\x02\x20\x01\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x41\x06\x10\x01\x1a" + b"\x41\x04\x41\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc19_test_two_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 14L)
+  assert_eq(shape.bound, 14L)
+}
+
+///|
+test "gc c19: unknown tuple slot keeps the two-parameter callee unbounded" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x02" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x02\x41\x02\x6a\x22\x02\x20\x01\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x01\x01\x7f" + gc7_test_site() +
+    b"\x41\x04\x41\x06\x10\x01\x1a" +
+    b"\x41\x06\x21\x00\x41\x06\x21\x00\x41\x04\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc19_test_two_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c19: non-adjacent producers keep the two-parameter callee unbounded" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x02" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x02\x41\x02\x6a\x22\x02\x20\x01\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x01\x01\x7f" + gc7_test_site() +
+    b"\x41\x08\x41\x04\x21\x00\x41\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc19_test_two_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c19: a two-parameter callee forwards one value to a leaf" {
+  let leaf = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let mid = b"\x00" + b"\x20\x00\x10\x02\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x41\x06\x10\x01\x1a" + b"\x41\x06\x41\x08\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc19_test_chain_module(root, mid, leaf), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 14L)
+  assert_eq(shape.bound, 14L)
+  assert_eq(shape.call_edge_count, 3)
+  assert_eq(shape.max_body_executions, 2L)
+  assert_eq(shape.reachable_body_count, 3)
+}
+
+///|
+test "gc c19: a non-i32 parameter keeps the callee unbounded" {
+  let types = b"\x02" + b"\x60\x00\x01\x7f" + b"\x60\x02\x7f\x7e\x01\x7f"
+  let funcs = b"\x02\x00\x01"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let root = b"\x00" + gc7_test_site() + b"\x41\x06\x42\x07\x10\x01\x0b"
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x02" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x02\x41\x02\x6b\x22\x02\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let code_payload = b"\x02" +
+    gc4_test_uleb(root.length()) + root +
+    gc4_test_uleb(helper.length()) + helper
+  let wasm = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01" + gc4_test_uleb(types.length()) + types +
+    b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+    b"\x07" + gc4_test_uleb(exports.length()) + exports +
+    b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+  let shape = @gcprofile.gc_run_shape(wasm, "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
 }

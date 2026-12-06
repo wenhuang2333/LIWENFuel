@@ -338,9 +338,10 @@ def main():
     check("callee-root-param arguments", doc.get("arguments") == ["6"],
           str(doc.get("arguments")))
 
-    # 5. Exported, two-parameter and unknown-local callees stay unbounded.
+    # 5. Exported and written-argument callees stay unbounded; the
+    # two-parameter callee uses the C19 adjacent-tuple rule.
     unbounded("callee-exported", 8)
-    unbounded("callee-two-params", 8)
+    bounded("callee-two-params", 8, 8, 1, 1)
     bounded("callee-unknown-local", 8, 8, 1, 1)
     unbounded("callee-written-arg", 6, expected=0, argument="4")
 
