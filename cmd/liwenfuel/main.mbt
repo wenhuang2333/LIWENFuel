@@ -157,22 +157,22 @@ fn print_usage() -> Unit {
     "  gc-check-type <module.wasm>           independently rebuild and compare the type check (admission unchanged)",
   )
   println(
-    "  gc-inventory <module.wasm>            list GC instructions and immediates (admission unchanged)",
+    "  gc-inventory <module.wasm> [--profile VERSION]  list GC instructions and immediates",
   )
   println(
-    "  gc-cost                                 print the evaluating GC cost model (no receipts)",
+    "  gc-cost [--profile VERSION]             print the GC cost model (no receipts)",
   )
   println(
-    "  gc-check-cost [--cost FILE]             independently rebuild and compare the cost model",
+    "  gc-check-cost [--profile VERSION] [--cost FILE]  independently rebuild and compare the cost model",
   )
   println(
-    "  gc-metering-plan <module.wasm>          bind GC instructions to cost rules (no receipts)",
+    "  gc-metering-plan <module.wasm> [--profile VERSION]  bind GC instructions to cost rules",
   )
   println(
-    "  gc-check-plan <module.wasm> [--plan FILE]  independently rebuild and compare the plan",
+    "  gc-check-plan <module.wasm> [--profile VERSION] [--plan FILE]  independently rebuild and compare the plan",
   )
   println(
-    "  gc-check-inventory <module.wasm> [--inventory FILE]  independently rebuild and compare the instruction list",
+    "  gc-check-inventory <module.wasm> [--profile VERSION] [--inventory FILE]  independently rebuild and compare the instruction list",
   )
   println(
     "  gc-check-graph <module.wasm> [--graph FILE]  independently rebuild and compare the type graph",

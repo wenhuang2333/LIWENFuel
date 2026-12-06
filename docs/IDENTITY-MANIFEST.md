@@ -27,7 +27,7 @@
 
 `cost_model` 与 `dynamic_cost` 共用 `cost-v1` 这个 ID，但摘要覆盖不同对象：前者是逐操作码静态成本，后者是动态公式。两者必须同时匹配 `rule_id` 所在的规则集。`gc_profile` 与 `gc_cost_model` 的状态保持 `defined-unsupported` / `evaluating`，清单不会把评估规则升格为可签发收据的规则。
 
-`gc-restricted-1` 是 Phase C C1 的分析准入身份，尚未进入 `identity-manifest-v1`。其摘要由 `script/gc_phase_c_test.py` 与 `docs/evidence/gc_phase_c_baseline.txt` 固定；把它纳入发布清单需要另发清单版本，不能复用当前清单的摘要。
+`gc-restricted-1` 是 Phase C 的分析准入身份，`gc-cost-v1` 是其独立分析成本身份，两者尚未进入 `identity-manifest-v1`。它们的摘要由 `script/gc_phase_c2_test.py`、`script/gc_phase_c2_baseline_test.py` 与 `docs/evidence/gc_phase_c2_baseline.txt` 固定；把它们纳入发布清单需要另发清单版本，不能复用当前清单的摘要。
 
 ## 3 Metering Layout 身份
 

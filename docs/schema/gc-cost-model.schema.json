@@ -20,9 +20,9 @@
   ],
   "properties": {
     "schema_version": { "const": "gc-cost-model-v1" },
-    "profile_version": { "const": "gc-restricted-0" },
-    "cost_model": { "const": "gc-cost-v0" },
-    "status": { "const": "evaluating" },
+    "profile_version": { "enum": ["gc-restricted-0", "gc-restricted-1"] },
+    "cost_model": { "enum": ["gc-cost-v0", "gc-cost-v1"] },
+    "status": { "enum": ["evaluating", "defined-analysis"] },
     "core_cost_model": { "const": "cost-v1" },
     "total_instructions": { "const": 31 },
     "defined_rules": { "type": "integer", "minimum": 0, "maximum": 31 },
@@ -45,7 +45,7 @@
     },
     "rules": {
       "type": "array",
-      "minItems": 31,
+      "minItems": 1,
       "maxItems": 31,
       "items": { "$ref": "#/$defs/rule" }
     },
@@ -53,7 +53,35 @@
   },
   "allOf": [
     {
-      "properties": { "defined_rules": { "const": 31 } }
+      "if": { "properties": { "profile_version": { "const": "gc-restricted-0" } }, "required": ["profile_version"] },
+      "then": {
+        "properties": {
+          "cost_model": { "const": "gc-cost-v0" },
+          "status": { "const": "evaluating" },
+          "defined_rules": { "const": 31 },
+          "rules": { "minItems": 31, "maxItems": 31 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "profile_version": { "const": "gc-restricted-1" } }, "required": ["profile_version"] },
+      "then": {
+        "properties": {
+          "cost_model": { "const": "gc-cost-v1" },
+          "status": { "const": "defined-analysis" },
+          "defined_rules": { "const": 4 },
+          "rules": {
+            "minItems": 4,
+            "maxItems": 4,
+            "prefixItems": [
+              { "allOf": [ { "$ref": "#/$defs/rule" }, { "properties": { "subopcode": { "const": 20 }, "name": { "const": "ref.test" } } } ] },
+              { "allOf": [ { "$ref": "#/$defs/rule" }, { "properties": { "subopcode": { "const": 21 }, "name": { "const": "ref.test null" } } } ] },
+              { "allOf": [ { "$ref": "#/$defs/rule" }, { "properties": { "subopcode": { "const": 22 }, "name": { "const": "ref.cast" } } } ] },
+              { "allOf": [ { "$ref": "#/$defs/rule" }, { "properties": { "subopcode": { "const": 23 }, "name": { "const": "ref.cast null" } } } ] }
+            ]
+          }
+        }
+      }
     }
   ],
   "$defs": {

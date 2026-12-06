@@ -28,11 +28,28 @@ pub(all) struct GcInventoryCheck {
 }
 
 ///|
-/// 从模块字节与第一份清单独立重建并比对。
+/// 从模块字节与第一份清单独立重建并比对默认 Profile。
 pub fn gc_inventory_check(
   bytes : Bytes,
   report : GcInstructionInventoryReport,
 ) -> GcInventoryCheck raise @wasm.LfError {
+  gc_inventory_check_for(bytes, report, GC_PROFILE_VERSION)
+}
+
+///|
+/// 从模块字节与第一份清单独立重建并比对指定 Profile。
+pub fn gc_inventory_check_for(
+  bytes : Bytes,
+  report : GcInstructionInventoryReport,
+  profile_version : String,
+) -> GcInventoryCheck raise @wasm.LfError {
+  if profile_version != GC_PROFILE_VERSION &&
+      profile_version != GC_PROFILE_V1_VERSION {
+    raise @wasm.LfError::Unsupported(
+      "unknown GC profile: " + profile_version,
+      -1,
+    )
+  }
   let scan = gc2_scan(bytes)
   let actual_bodies = scan.bodies
   let uses = scan.uses
@@ -56,13 +73,26 @@ pub fn gc_inventory_check(
       actual: GC_INVENTORY_SCHEMA_VERSION,
     })
   }
-  if report.profile_version != GC_PROFILE_VERSION {
+  if report.profile_version != profile_version {
     mismatches.push({
       index: -1,
       field: "profile_version",
       expected: report.profile_version,
-      actual: GC_PROFILE_VERSION,
+      actual: profile_version,
     })
+  }
+  if profile_version == GC_PROFILE_V1_VERSION {
+    for item in uses {
+      if !gc2_v1_supported_use(item) {
+        mismatches.push({
+          index: -1,
+          field: "profile-instruction",
+          expected: "GC instruction outside gc-restricted-1: " +
+            gc2_use_name(item),
+          actual: "",
+        })
+      }
+    }
   }
   if report.module_sha256 != module_sha {
     mismatches.push({
@@ -98,6 +128,8 @@ pub fn gc_inventory_check(
   }
   let status = if uses.length() == 0 {
     "no-gc-instructions"
+  } else if profile_version == GC_PROFILE_V1_VERSION {
+    "observed-analysis"
   } else {
     "observed-unsupported"
   }
@@ -147,7 +179,7 @@ pub fn gc_inventory_check(
   let second_sha = @cert.sha256_hex(@utf8.encode(second_canonical))
   {
     schema_version: GC_INVENTORY_CHECK_SCHEMA_VERSION,
-    profile_version: GC_PROFILE_VERSION,
+    profile_version,
     module_sha256: module_sha,
     inventory_sha256: report.inventory_sha256,
     second_sha256: second_sha,
@@ -219,6 +251,29 @@ fn gc_inventory_use_lines(uses : Array[Gc2Use]) -> Array[String] {
     lines.push("end-instruction")
   }
   lines
+}
+
+///|
+fn gc2_use_name(item : Gc2Use) -> String {
+  match gc2_name(item.subopcode) {
+    Some(value) => value
+    None => "unknown"
+  }
+}
+
+///|
+fn gc2_v1_supported_use(item : Gc2Use) -> Bool {
+  if item.subopcode < 0x14 || item.subopcode > 0x17 {
+    return false
+  }
+  for imm in item.immediates {
+    if imm.kind == "heaptype" &&
+        imm.value != "func" &&
+        imm.value != "extern" {
+      return false
+    }
+  }
+  true
 }
 
 ///|

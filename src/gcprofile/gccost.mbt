@@ -21,6 +21,14 @@ pub const GC_COST_MODEL_ID : String = "gc-cost-v0"
 pub const GC_COST_MODEL_STATUS : String = "evaluating"
 
 ///|
+/// Phase C 分析成本身份：只登记 `gc-restricted-1` 放行的四条转换指令。
+/// 与 `gc-cost-v0` 分开发布，前者 31 条评估规则的文本与摘要保持不变。
+pub const GC_COST_V1_MODEL_ID : String = "gc-cost-v1"
+
+///|
+pub const GC_COST_V1_MODEL_STATUS : String = "defined-analysis"
+
+///|
 /// 本模型继承的 Core 成本模型；GC 规则不进入它的摘要。
 pub const GC_COST_CORE_MODEL : String = "cost-v1"
 
@@ -187,9 +195,46 @@ pub fn gc_cost_rules() -> Array[GcCostRule] {
 }
 
 ///|
+/// `gc-restricted-1` 的四条静态转换规则。数值沿用候选量级 K2，不因
+/// 准入而升级为实测值；`receipt_ready` 仍为 `false`。
+pub fn gc_cost_rules_v1() -> Array[GcCostRule] {
+  [
+    gc_static_rule(0x14, "ref.test", 2),
+    gc_static_rule(0x15, "ref.test null", 2),
+    gc_static_rule(0x16, "ref.cast", 2),
+    gc_static_rule(0x17, "ref.cast null", 2),
+  ]
+}
+
+///|
 /// 按子操作码查找规则；目录外返回 `None`。
 pub fn gc_cost_rule(subopcode : Int) -> GcCostRule? {
   for rule in gc_cost_rules() {
+    if rule.subopcode == subopcode {
+      return Some(rule)
+    }
+  }
+  None
+}
+
+///|
+/// 按 Profile 查找规则；未知 Profile 返回 `None`。
+pub fn gc_cost_rules_for_profile(
+  profile_version : String,
+) -> Array[GcCostRule]? {
+  if profile_version == GC_PROFILE_VERSION {
+    Some(gc_cost_rules())
+  } else if profile_version == GC_PROFILE_V1_VERSION {
+    Some(gc_cost_rules_v1())
+  } else {
+    None
+  }
+}
+
+///|
+/// 在 `gc-cost-v1` 的四条规则中查找；目录外返回 `None`。
+pub fn gc_cost_rule_v1(subopcode : Int) -> GcCostRule? {
+  for rule in gc_cost_rules_v1() {
     if rule.subopcode == subopcode {
       return Some(rule)
     }
@@ -230,38 +275,95 @@ pub(all) struct GcCostModelReport {
 ///|
 /// 成本模型的规范文本；摘要由它计算，测试从这个入口重算。
 pub fn gc_cost_model_canonical() -> String {
-  let rules = gc_cost_rules()
-  let ledgers = gc_cost_ledgers()
-  let host_recorded = gc_cost_host_recorded()
-  let mut ready = 0
-  for rule in rules {
-    if rule.receipt_ready {
-      ready = ready + 1
-    }
-  }
-  gc_cost_canonical(rules, ledgers, host_recorded, ready)
+  gc_cost_canonical(
+    GC_PROFILE_VERSION,
+    GC_COST_MODEL_ID,
+    GC_COST_MODEL_STATUS,
+    gc_cost_rules(),
+    gc_cost_ledgers(),
+    gc_cost_host_recorded(),
+    gc_cost_rules().length(),
+    gc_cost_ready_count(gc_cost_rules()),
+  )
 }
 
 ///|
 /// 生成 GC 成本模型报告并计算独立摘要。
 pub fn gc_cost_model_report() -> GcCostModelReport {
-  let rules = gc_cost_rules()
-  let ledgers = gc_cost_ledgers()
-  let host_recorded = gc_cost_host_recorded()
+  gc_cost_model_report_for(
+    GC_PROFILE_VERSION,
+    GC_COST_MODEL_ID,
+    GC_COST_MODEL_STATUS,
+    gc_cost_rules(),
+    gc_cost_rules().length(),
+  )
+}
+
+///|
+/// 生成 `gc-restricted-1` 的分析成本模型报告。
+pub fn gc_cost_model_report_v1() -> GcCostModelReport {
+  gc_cost_model_report_for(
+    GC_PROFILE_V1_VERSION,
+    GC_COST_V1_MODEL_ID,
+    GC_COST_V1_MODEL_STATUS,
+    gc_cost_rules_v1(),
+    gc_cost_rules().length(),
+  )
+}
+
+///|
+/// 按 Profile 生成成本模型；未知 Profile 返回 `None`。
+pub fn gc_cost_model_report_for_profile(
+  profile_version : String,
+) -> GcCostModelReport? {
+  if profile_version == GC_PROFILE_VERSION {
+    Some(gc_cost_model_report())
+  } else if profile_version == GC_PROFILE_V1_VERSION {
+    Some(gc_cost_model_report_v1())
+  } else {
+    None
+  }
+}
+
+///|
+fn gc_cost_ready_count(rules : Array[GcCostRule]) -> Int {
   let mut ready = 0
   for rule in rules {
     if rule.receipt_ready {
       ready = ready + 1
     }
   }
-  let canonical = gc_cost_canonical(rules, ledgers, host_recorded, ready)
+  ready
+}
+
+///|
+fn gc_cost_model_report_for(
+  profile_version : String,
+  cost_model : String,
+  status : String,
+  rules : Array[GcCostRule],
+  total_instructions : Int,
+) -> GcCostModelReport {
+  let ledgers = gc_cost_ledgers()
+  let host_recorded = gc_cost_host_recorded()
+  let ready = gc_cost_ready_count(rules)
+  let canonical = gc_cost_canonical(
+    profile_version,
+    cost_model,
+    status,
+    rules,
+    ledgers,
+    host_recorded,
+    total_instructions,
+    ready,
+  )
   {
     schema_version: GC_COST_MODEL_SCHEMA_VERSION,
-    profile_version: GC_PROFILE_VERSION,
-    cost_model: GC_COST_MODEL_ID,
-    status: GC_COST_MODEL_STATUS,
+    profile_version,
+    cost_model,
+    status,
     core_cost_model: GC_COST_CORE_MODEL,
-    total_instructions: rules.length(),
+    total_instructions,
     defined_rules: rules.length(),
     receipt_ready_rules: ready,
     ledgers,
@@ -273,18 +375,22 @@ pub fn gc_cost_model_report() -> GcCostModelReport {
 
 ///|
 fn gc_cost_canonical(
+  profile_version : String,
+  cost_model : String,
+  status : String,
   rules : Array[GcCostRule],
   ledgers : Array[String],
   host_recorded : Array[String],
+  total_instructions : Int,
   ready : Int,
 ) -> String {
   let b = StringBuilder()
   b.write_string(GC_COST_MODEL_SCHEMA_VERSION + "\n")
-  b.write_string("profile_version=" + GC_PROFILE_VERSION + "\n")
-  b.write_string("cost_model=" + GC_COST_MODEL_ID + "\n")
-  b.write_string("status=" + GC_COST_MODEL_STATUS + "\n")
+  b.write_string("profile_version=" + profile_version + "\n")
+  b.write_string("cost_model=" + cost_model + "\n")
+  b.write_string("status=" + status + "\n")
   b.write_string("core_cost_model=" + GC_COST_CORE_MODEL + "\n")
-  b.write_string("total_instructions=" + rules.length().to_string() + "\n")
+  b.write_string("total_instructions=" + total_instructions.to_string() + "\n")
   b.write_string("defined_rules=" + rules.length().to_string() + "\n")
   b.write_string("receipt_ready_rules=" + ready.to_string() + "\n")
   for rule in rules {

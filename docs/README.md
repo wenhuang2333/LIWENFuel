@@ -16,7 +16,8 @@
 - [STREAM-CONTEXT.md](STREAM-CONTEXT.md) — C5 Stream 续体预算传播、宿主取消与释放原型（单独 Profile）
 - [GC-PROFILE.md](GC-PROFILE.md) — Phase A 关闭 GC Profile 与 fail-closed 准入
 - [GC-PHASE-B-BASELINE.md](GC-PHASE-B-BASELINE.md) — Phase B 校验基线：探针、差分与证据链冻结（历史，自 2026-12-05 起由 C1 取代）
-- [GC-PHASE-C-BASELINE.md](GC-PHASE-C-BASELINE.md) — Phase C C1 分析准入基线：`gc-restricted-1`、四条转换指令与冻结身份
+- [GC-PHASE-C-BASELINE.md](GC-PHASE-C-BASELINE.md) — Phase C C1 分析准入基线：`gc-restricted-1`、四条转换指令与冻结身份（历史，自 2026-12-06 起由 C2 取代）
+- [GC-PHASE-C2-BASELINE.md](GC-PHASE-C2-BASELINE.md) — Phase C C2 分析成本基线：`gc-cost-v1`、分析清单与静态计量计划
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

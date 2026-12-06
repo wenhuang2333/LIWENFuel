@@ -30,6 +30,14 @@ pub const GC_PROFILE_V1_VERSION : String = "gc-restricted-1"
 pub const GC_PROFILE_V1_STATUS : String = "defined-analysis"
 
 ///|
+/// Phase C 分析 Profile 绑定自己的 GC 成本身份，不改写 `cost-v1` /
+/// `gc-cost-v0` 的历史含义。
+pub const GC_PROFILE_V1_COST_MODEL : String = "gc-cost-v1"
+
+///|
+pub const GC_PROFILE_V1_COST_STATUS : String = "defined-analysis"
+
+///|
 pub const GC_PROFILE_COST_MODEL : String = "cost-v1"
 
 ///|
@@ -115,8 +123,8 @@ pub fn gc_profile_v1() -> GcProfile {
     schema_version: GC_PROFILE_SCHEMA_VERSION,
     profile_version: GC_PROFILE_V1_VERSION,
     status: GC_PROFILE_V1_STATUS,
-    cost_model: GC_PROFILE_COST_MODEL,
-    cost_status: GC_PROFILE_COST_STATUS,
+    cost_model: GC_PROFILE_V1_COST_MODEL,
+    cost_status: GC_PROFILE_V1_COST_STATUS,
     supported_instructions: [
       "ref.test",
       "ref.test null",
@@ -175,8 +183,8 @@ fn gc_profile_v1_canonical() -> String {
   b.write_string(GC_PROFILE_SCHEMA_VERSION + "\n")
   b.write_string("profile_version=" + GC_PROFILE_V1_VERSION + "\n")
   b.write_string("status=" + GC_PROFILE_V1_STATUS + "\n")
-  b.write_string("cost_model=" + GC_PROFILE_COST_MODEL + "\n")
-  b.write_string("cost_status=" + GC_PROFILE_COST_STATUS + "\n")
+  b.write_string("cost_model=" + GC_PROFILE_V1_COST_MODEL + "\n")
+  b.write_string("cost_status=" + GC_PROFILE_V1_COST_STATUS + "\n")
   for info in @wasm.gc_opcode_table() {
     b.write_string(
       "op|0x" +

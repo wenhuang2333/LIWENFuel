@@ -1181,6 +1181,23 @@ pub fn gc_plan_check(
   bytes : Bytes,
   plan : GcMeteringPlan,
 ) -> GcPlanCheck raise @wasm.LfError {
+  gc_plan_check_for(bytes, plan, GC_PROFILE_VERSION)
+}
+
+///|
+/// 用第二实现重建并比对指定 Profile 的计划。
+pub fn gc_plan_check_for(
+  bytes : Bytes,
+  plan : GcMeteringPlan,
+  profile_version : String,
+) -> GcPlanCheck raise @wasm.LfError {
+  if profile_version != GC_PROFILE_VERSION &&
+      profile_version != GC_PROFILE_V1_VERSION {
+    raise @wasm.LfError::Unsupported(
+      "unknown GC profile: " + profile_version,
+      -1,
+    )
+  }
   let module_sha = @cert.sha256_hex(bytes)
   let scan = gc2_scan(bytes)
   let bodies = scan.bodies
@@ -1194,6 +1211,18 @@ pub fn gc_plan_check(
     "planned-static-complete"
   }
   let mismatches : Array[GcPlanMismatch] = []
+  if profile_version == GC_PROFILE_V1_VERSION {
+    for item in uses {
+      if item.subopcode < 0x14 || item.subopcode > 0x17 {
+        mismatches.push({
+          index: -1,
+          field: "profile-instruction",
+          expected: "GC instruction outside gc-restricted-1",
+          actual: item.subopcode.to_string(),
+        })
+      }
+    }
+  }
   let first_lines = first_site_lines(plan)
   let n = first_lines.length()
   let m = second_lines.length()
@@ -1281,7 +1310,7 @@ pub fn gc_plan_check(
   let second_canonical = "gc-second-plan-v1\n" + module_sha + "\n" + second_lines.join("\n")
   {
     schema_version: GC_PLAN_CHECK_SCHEMA_VERSION,
-    profile_version: GC_PROFILE_VERSION,
+    profile_version,
     module_sha256: module_sha,
     plan_sha256: plan.plan_sha256,
     second_sha256: @cert.sha256_hex(@utf8.encode(second_canonical)),

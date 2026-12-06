@@ -36,6 +36,31 @@ test "gc inventory check: second implementation agrees on all immediates" {
 }
 
 ///|
+test "gc inventory check: the analysis profile verifies a cast" {
+  let bytes = inventory_module(b"\x00" + b"\xfb\x14\x70" + b"\x1a" + b"\x0b")
+  let report = @gcprofile.gc_instruction_inventory_report_v1(bytes)
+  let check = @gcprofile.gc_inventory_check_for(
+    bytes, report, "gc-restricted-1",
+  )
+  assert_eq(check.status, "verified")
+  assert_eq(check.profile_version, "gc-restricted-1")
+  assert_eq(check.mismatches.length(), 0)
+  assert_eq(check.expected_instructions, 1)
+  assert_eq(check.actual_instructions, 1)
+}
+
+///|
+test "gc inventory check: the analysis profile rejects an out-of-profile use" {
+  let bytes = inventory_module(b"\x00" + b"\xfb\x00\x00" + b"\x0b")
+  let report = @gcprofile.gc_instruction_inventory_report(bytes)
+  let check = @gcprofile.gc_inventory_check_for(
+    bytes, report, "gc-restricted-1",
+  )
+  assert_eq(check.status, "mismatch")
+  assert_true(check.mismatches.length() >= 1 && check.mismatches[0].field == "profile_version")
+}
+
+///|
 test "gc inventory check: a tampered immediate value is reported" {
   let bytes = inventory_module(b"\x00" + b"\xfb\x02\x03\x02" + b"\x0b")
   let report = @gcprofile.gc_instruction_inventory_report(bytes)

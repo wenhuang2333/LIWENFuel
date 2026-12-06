@@ -16,10 +16,18 @@ async fn cmd_gc_cost(argv : Array[String]) -> Int32 {
     }
   }
   if opts.positional.length() != 0 {
-    eprintln("usage: liwenfuel gc-cost [--json] [-o FILE]")
+    eprintln("usage: liwenfuel gc-cost [--profile VERSION] [--json] [-o FILE]")
     return 1
   }
-  let report = @gcprofile.gc_cost_model_report()
+  let report = match opts.profile {
+    None => @gcprofile.gc_cost_model_report()
+    Some("gc-restricted-0") => @gcprofile.gc_cost_model_report()
+    Some("gc-restricted-1") => @gcprofile.gc_cost_model_report_v1()
+    Some(other) => {
+      eprintln("unknown GC profile: " + other)
+      return 1
+    }
+  }
   let text = report.to_json() + "\n"
   match opts.output {
     Some(path) if path != "-" => {

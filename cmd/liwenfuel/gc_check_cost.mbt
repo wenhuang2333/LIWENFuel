@@ -17,8 +17,19 @@ async fn cmd_gc_check_cost(argv : Array[String]) -> Int32 {
     }
   }
   if opts.positional.length() != 0 {
-    eprintln("usage: liwenfuel gc-check-cost [--cost FILE] [--json] [-o FILE]")
+    eprintln(
+      "usage: liwenfuel gc-check-cost [--profile VERSION] [--cost FILE] [--json] [-o FILE]",
+    )
     return 1
+  }
+  let profile = match opts.profile {
+    None => "gc-restricted-0"
+    Some("gc-restricted-0") => "gc-restricted-0"
+    Some("gc-restricted-1") => "gc-restricted-1"
+    Some(other) => {
+      eprintln("unknown GC profile: " + other)
+      return 1
+    }
   }
   let check = match opts.cost {
     Some(path) => {
@@ -26,7 +37,7 @@ async fn cmd_gc_check_cost(argv : Array[String]) -> Int32 {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2
       }
-      try @gcprofile.gc_cost_report_check(text) catch {
+      try @gcprofile.gc_cost_report_check_for(text, profile) catch {
         error => {
           eprintln("gc-check-cost: " + error.describe())
           return 2
@@ -35,7 +46,13 @@ async fn cmd_gc_check_cost(argv : Array[String]) -> Int32 {
         value => value
       }
     }
-    None => @gcprofile.gc_cost_check(@gcprofile.gc_cost_model_report())
+    None => {
+      let model = match opts.profile {
+        Some("gc-restricted-1") => @gcprofile.gc_cost_model_report_v1()
+        _ => @gcprofile.gc_cost_model_report()
+      }
+      @gcprofile.gc_cost_check_for(model, profile)
+    }
   }
   let text = check.to_json() + "\n"
   match opts.output {

@@ -74,11 +74,11 @@ test "gc plan report: cost model and profile drift are reported" {
   let cost_sha_check = @gcprofile.gc_plan_report_check(bytes, cost_sha.to_json())
   assert_eq(cost_sha_check.status, "mismatch")
   assert_eq(cost_sha_check.mismatches[0].field, "cost_model_sha256")
-  let cost_id = { ..plan, cost_model: "gc-cost-v1" }
+  let cost_id = planr_reseal({ ..plan, cost_model: "gc-cost-v1" })
   let cost_id_check = @gcprofile.gc_plan_report_check(bytes, cost_id.to_json())
   assert_eq(cost_id_check.status, "mismatch")
   assert_eq(cost_id_check.mismatches[0].field, "cost_model")
-  let profile = { ..plan, profile_version: "gc-restricted-1" }
+  let profile = planr_reseal({ ..plan, profile_version: "gc-restricted-1" })
   let profile_check = @gcprofile.gc_plan_report_check(bytes, profile.to_json())
   assert_eq(profile_check.status, "mismatch")
   assert_eq(profile_check.mismatches[0].field, "profile_version")

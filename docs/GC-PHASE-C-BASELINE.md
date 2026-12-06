@@ -2,6 +2,8 @@
 
 本文件冻结 GC 准入层的第三段代码基线 `gc-phase-c-baseline-1`：在保持 `gc-restricted-0` 关闭目录不变的前提下，新增 `gc-restricted-1`，只对四条 Core 堆类型的转换指令做特性层准入分析。这里的 “Phase C” 是承接 `gc-phase-b-baseline-3` 的代码基线编号，不是远期规划 §3.3 的 Component Model Phase C；组件阶段在 `docs/FEATURE-PROFILES.md` 中仍写作 C0–C5。
 
+状态：自 2026-12-06 起为历史基线。C2 为 `gc-restricted-1` 发布了独立的 `gc-cost-v1` 成本身份并修改了 Profile 的成本字段与相关源码，`gc-phase-c-baseline-1` 的 Profile 摘要与源码摘要不再对应当前树；`script/gc_phase_c_baseline_test.py` 会按设计报告 stale。当前身份见 `docs/GC-PHASE-C2-BASELINE.md` 与 `docs/evidence/gc_phase_c2_baseline.txt`。
+
 ## 1 冻结状态
 
 | 字段 | 内容 |
@@ -52,7 +54,7 @@
 
 ## 4 边界与后续阶段
 
-C1 只证明特性层准入：解码器看到了受支持的子操作码与 `func` / `extern` 堆类型，没有证明操作数栈上的值确实是该堆类型的引用，也没有证明类型索引、局部变量或函数签名成立。`accepted-analysis` 不是支持声明，不进入 `cost-v1`，不产生收据，也不改变 GC 成本状态 `undefined-for-gc`。
+C1 只证明特性层准入：解码器看到了受支持的子操作码与 `func` / `extern` 堆类型，没有证明操作数栈上的值确实是该堆类型的引用，也没有证明类型索引、局部变量或函数签名成立。`accepted-analysis` 不是支持声明，不进入 `cost-v1`，不产生收据，也不改变默认 Profile 的 GC 成本状态 `undefined-for-gc`。C2 随后为 `gc-restricted-1` 发布独立成本身份 `gc-cost-v1`，见 `docs/GC-PHASE-C2-BASELINE.md`。
 
 后续阶段各自发布新身份，不复用 C1 的摘要：
 

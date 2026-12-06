@@ -17,7 +17,7 @@
   ],
   "properties": {
     "schema_version": { "const": "gc-plan-check-v1" },
-    "profile_version": { "const": "gc-restricted-0" },
+    "profile_version": { "enum": ["gc-restricted-0", "gc-restricted-1"] },
     "module_sha256": { "$ref": "#/$defs/hex" },
     "plan_sha256": { "$ref": "#/$defs/hex" },
     "second_sha256": { "$ref": "#/$defs/hex" },

@@ -15,14 +15,31 @@ async fn cmd_gc_inventory(argv : Array[String]) -> Int32 {
     }
   }
   if opts.positional.length() != 1 {
-    eprintln("usage: liwenfuel gc-inventory <module.wasm> [--json] [-o FILE]")
+    eprintln(
+      "usage: liwenfuel gc-inventory <module.wasm> [--profile VERSION] [--json] [-o FILE]",
+    )
     return 1
   }
   let bytes = match read_input_or_stdin(opts.positional[0]) {
     Some(value) => value
     None => return 2
   }
-  let report = try @gcprofile.gc_instruction_inventory_report(bytes) catch {
+  let selector = match opts.profile {
+    None => 0
+    Some("gc-restricted-0") => 0
+    Some("gc-restricted-1") => 1
+    Some(other) => {
+      eprintln("unknown GC profile: " + other)
+      return 1
+    }
+  }
+  let report = try {
+    if selector == 1 {
+      @gcprofile.gc_instruction_inventory_report_v1(bytes)
+    } else {
+      @gcprofile.gc_instruction_inventory_report(bytes)
+    }
+  } catch {
     error => {
       eprintln("gc-inventory: " + error.describe())
       return 2

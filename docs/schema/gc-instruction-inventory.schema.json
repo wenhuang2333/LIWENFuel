@@ -16,8 +16,8 @@
   ],
   "properties": {
     "schema_version": { "const": "gc-instruction-inventory-v1" },
-    "profile_version": { "const": "gc-restricted-0" },
-    "status": { "enum": ["no-gc-instructions", "observed-unsupported"] },
+    "profile_version": { "enum": ["gc-restricted-0", "gc-restricted-1"] },
+    "status": { "enum": ["no-gc-instructions", "observed-unsupported", "observed-analysis"] },
     "module_sha256": { "$ref": "#/$defs/hex" },
     "body_count": { "type": "integer", "minimum": 0 },
     "instruction_count": { "type": "integer", "minimum": 0, "maximum": 1048576 },
@@ -44,6 +44,22 @@
         "properties": {
           "instruction_count": { "minimum": 1 },
           "instructions": { "minItems": 1 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "profile_version": { "const": "gc-restricted-0" } }, "required": ["profile_version"] },
+      "then": {
+        "properties": {
+          "status": { "enum": ["no-gc-instructions", "observed-unsupported"] }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "profile_version": { "const": "gc-restricted-1" } }, "required": ["profile_version"] },
+      "then": {
+        "properties": {
+          "status": { "enum": ["no-gc-instructions", "observed-analysis"] }
         }
       }
     }

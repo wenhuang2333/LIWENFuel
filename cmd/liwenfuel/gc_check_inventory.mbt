@@ -17,9 +17,18 @@ async fn cmd_gc_check_inventory(argv : Array[String]) -> Int32 {
   }
   if opts.positional.length() != 1 {
     eprintln(
-      "usage: liwenfuel gc-check-inventory <module.wasm|-> [--inventory FILE] [--json] [-o FILE]",
+      "usage: liwenfuel gc-check-inventory <module.wasm|-> [--profile VERSION] [--inventory FILE] [--json] [-o FILE]",
     )
     return 1
+  }
+  let profile = match opts.profile {
+    None => "gc-restricted-0"
+    Some("gc-restricted-0") => "gc-restricted-0"
+    Some("gc-restricted-1") => "gc-restricted-1"
+    Some(other) => {
+      eprintln("unknown GC profile: " + other)
+      return 1
+    }
   }
   let bytes = match read_input_or_stdin(opts.positional[0]) {
     Some(b) => b
@@ -35,7 +44,9 @@ async fn cmd_gc_check_inventory(argv : Array[String]) -> Int32 {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2
       }
-      try @gcprofile.gc_inventory_report_check(bytes, inventory_text) catch {
+      try @gcprofile.gc_inventory_report_check_for(
+        bytes, inventory_text, profile,
+      ) catch {
         e => {
           eprintln("cannot check the published inventory: " + e.describe())
           return 2
@@ -45,7 +56,9 @@ async fn cmd_gc_check_inventory(argv : Array[String]) -> Int32 {
       }
     }
     None => {
-      let report = @gcprofile.gc_instruction_inventory_report(bytes) catch {
+      let report = @gcprofile.gc_instruction_inventory_report_for(
+        bytes, profile,
+      ) catch {
         e => {
           eprintln("cannot inventory the module: " + e.describe())
           return 2
@@ -53,7 +66,7 @@ async fn cmd_gc_check_inventory(argv : Array[String]) -> Int32 {
       } noraise {
         r => r
       }
-      try @gcprofile.gc_inventory_check(bytes, report) catch {
+      try @gcprofile.gc_inventory_check_for(bytes, report, profile) catch {
         e => {
           eprintln("cannot check the inventory: " + e.describe())
           return 2

@@ -367,10 +367,27 @@ pub fn gc_plan_report_check(
   bytes : Bytes,
   text : String,
 ) -> GcPlanCheck raise @wasm.LfError {
+  gc_plan_report_check_for(bytes, text, GC_PROFILE_VERSION)
+}
+
+///|
+/// 用第二实现核对一份已发布计划，并绑定指定 Profile 的成本身份。
+pub fn gc_plan_report_check_for(
+  bytes : Bytes,
+  text : String,
+  profile_version : String,
+) -> GcPlanCheck raise @wasm.LfError {
+  let model = match gc_cost_model_report_for_profile(profile_version) {
+    Some(value) => value
+    None =>
+      raise @wasm.LfError::Unsupported(
+        "unknown GC profile: " + profile_version,
+        -1,
+      )
+  }
   let plan = parse_gc_metering_plan(text)
   let plan_digest = @cert.sha256_hex(@utf8.encode(plan.canonical()))
   let module_sha = @cert.sha256_hex(bytes)
-  let model = gc_cost_model_report()
   let binding : Array[GcPlanMismatch] = []
   if plan.plan_sha256 != plan_digest {
     binding.push({
@@ -388,12 +405,12 @@ pub fn gc_plan_report_check(
       actual: module_sha,
     })
   }
-  if plan.cost_model != GC_COST_MODEL_ID {
+  if plan.cost_model != model.cost_model {
     binding.push({
       index: -1,
       field: "cost_model",
       expected: plan.cost_model,
-      actual: GC_COST_MODEL_ID,
+      actual: model.cost_model,
     })
   }
   if plan.cost_model_sha256 != model.model_sha256 {
@@ -404,15 +421,15 @@ pub fn gc_plan_report_check(
       actual: model.model_sha256,
     })
   }
-  if plan.profile_version != GC_PROFILE_VERSION {
+  if plan.profile_version != profile_version {
     binding.push({
       index: -1,
       field: "profile_version",
       expected: plan.profile_version,
-      actual: GC_PROFILE_VERSION,
+      actual: profile_version,
     })
   }
-  let rebuilt = gc_plan_check(bytes, plan)
+  let rebuilt = gc_plan_check_for(bytes, plan, profile_version)
   let mismatches : Array[GcPlanMismatch] = []
   for item in binding {
     mismatches.push(item)

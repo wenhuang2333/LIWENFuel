@@ -86,3 +86,43 @@ test "gc cost: an unknown subopcode has no rule" {
   assert_true(@gcprofile.gc_cost_rule(0x1F) is None)
   assert_true(@gcprofile.gc_cost_rule(-1) is None)
 }
+
+///|
+test "gc cost: the analysis model covers only the four admitted casts" {
+  let report = @gcprofile.gc_cost_model_report_v1()
+  assert_eq(report.profile_version, "gc-restricted-1")
+  assert_eq(report.cost_model, "gc-cost-v1")
+  assert_eq(report.status, "defined-analysis")
+  assert_eq(report.core_cost_model, "cost-v1")
+  assert_eq(report.total_instructions, 31)
+  assert_eq(report.defined_rules, 4)
+  assert_eq(report.receipt_ready_rules, 0)
+  let names : Array[String] = []
+  for rule in report.rules {
+    names.push(rule.name)
+  }
+  assert_eq(names, ["ref.test", "ref.test null", "ref.cast", "ref.cast null"])
+  for rule in report.rules {
+    assert_eq(rule.source.kind(), "static")
+    assert_eq(rule.base, 2)
+    assert_false(rule.receipt_ready)
+  }
+  assert_true(@gcprofile.gc_cost_rule_v1(0x00) is None)
+  assert_eq(@gcprofile.gc_cost_rule_v1(0x16).unwrap().base, 2)
+}
+
+///|
+test "gc cost: the analysis model keeps its own digest" {
+  let report = @gcprofile.gc_cost_model_report_v1()
+  let again = @gcprofile.gc_cost_model_report_v1()
+  assert_eq(again.model_sha256, report.model_sha256)
+  assert_eq(again.to_json(), report.to_json())
+  assert_true(report.model_sha256 != @gcprofile.gc_cost_model_report().model_sha256)
+  assert_eq(
+    @gcprofile.gc_cost_model_report_for_profile("gc-restricted-1")
+      .unwrap()
+      .model_sha256,
+    report.model_sha256,
+  )
+  assert_true(@gcprofile.gc_cost_model_report_for_profile("gc-restricted-9") is None)
+}

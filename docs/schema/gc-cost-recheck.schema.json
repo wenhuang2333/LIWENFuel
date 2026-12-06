@@ -20,8 +20,8 @@
   ],
   "properties": {
     "schema_version": { "const": "gc-cost-recheck-v1" },
-    "profile_version": { "const": "gc-restricted-0" },
-    "cost_model": { "const": "gc-cost-v0" },
+    "profile_version": { "enum": ["gc-restricted-0", "gc-restricted-1"] },
+    "cost_model": { "enum": ["gc-cost-v0", "gc-cost-v1"] },
     "status": { "enum": ["verified", "mismatch"] },
     "expected_model_sha256": { "$ref": "#/$defs/hex" },
     "actual_model_sha256": { "$ref": "#/$defs/hex" },
@@ -43,6 +43,16 @@
     },
     "recheck_sha256": { "$ref": "#/$defs/hex" }
   },
+  "allOf": [
+    {
+      "if": { "properties": { "profile_version": { "const": "gc-restricted-0" } }, "required": ["profile_version"] },
+      "then": { "properties": { "cost_model": { "const": "gc-cost-v0" } } }
+    },
+    {
+      "if": { "properties": { "profile_version": { "const": "gc-restricted-1" } }, "required": ["profile_version"] },
+      "then": { "properties": { "cost_model": { "const": "gc-cost-v1" } } }
+    }
+  ],
   "$defs": {
     "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
     "mismatch": {

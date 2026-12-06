@@ -62,18 +62,53 @@ pub(all) struct GcMeteringPlan {
 }
 
 ///|
-/// 构造 GC 计量计划。
+/// 构造默认 Profile 的 GC 计量计划。
 pub fn gc_metering_plan(bytes : Bytes) -> GcMeteringPlan raise @wasm.LfError {
+  gc_metering_plan_for(bytes, GC_PROFILE_VERSION)
+}
+
+///|
+/// 构造 `gc-restricted-1` 的分析计量计划；Profile 外的指令直接拒绝，
+/// 不产生部分站点。
+pub fn gc_metering_plan_v1(bytes : Bytes) -> GcMeteringPlan raise @wasm.LfError {
+  gc_metering_plan_for(bytes, GC_PROFILE_V1_VERSION)
+}
+
+///|
+/// 按 Profile 构造 GC 计量计划，并绑定该 Profile 的成本身份。
+pub fn gc_metering_plan_for(
+  bytes : Bytes,
+  profile_version : String,
+) -> GcMeteringPlan raise @wasm.LfError {
+  if profile_version != GC_PROFILE_VERSION &&
+      profile_version != GC_PROFILE_V1_VERSION {
+    raise @wasm.LfError::Unsupported(
+      "unknown GC profile: " + profile_version,
+      -1,
+    )
+  }
   let inventory = @wasm.scan_gc_instructions(bytes)
+  if profile_version == GC_PROFILE_V1_VERSION {
+    for item in inventory.instructions {
+      gc_v1_require_supported_use(item)
+    }
+  }
   let module_sha = @cert.sha256_hex(bytes)
-  let cost_model = gc_cost_model_report()
+  let cost_model = match gc_cost_model_report_for_profile(profile_version) {
+    Some(value) => value
+    None =>
+      raise @wasm.LfError::Unsupported(
+        "no GC cost model for profile: " + profile_version,
+        -1,
+      )
+  }
   let sites : Array[GcMeteringSite] = []
   let mut static_sites = 0
   let mut immediate_sites = 0
   let mut dynamic_sites = 0
   let mut total : Int64 = 0L
   for item in inventory.instructions {
-    let rule = match gc_cost_rule(item.subopcode) {
+    let rule = match cost_rule_from_model(cost_model.rules, item.subopcode) {
       Some(value) => value
       None =>
         raise @wasm.LfError::Unsupported(
@@ -130,6 +165,8 @@ pub fn gc_metering_plan(bytes : Bytes) -> GcMeteringPlan raise @wasm.LfError {
   }
   let static_complete = dynamic_sites == 0
   let canonical = gc_metering_canonical(
+    profile_version,
+    cost_model.cost_model,
     module_sha,
     cost_model.model_sha256,
     status,
@@ -143,7 +180,7 @@ pub fn gc_metering_plan(bytes : Bytes) -> GcMeteringPlan raise @wasm.LfError {
   )
   {
     schema_version: GC_METERING_PLAN_SCHEMA_VERSION,
-    profile_version: GC_PROFILE_VERSION,
+    profile_version,
     cost_model: cost_model.cost_model,
     cost_model_sha256: cost_model.model_sha256,
     module_sha256: module_sha,
@@ -159,6 +196,20 @@ pub fn gc_metering_plan(bytes : Bytes) -> GcMeteringPlan raise @wasm.LfError {
     sites,
     plan_sha256: @cert.sha256_hex(@utf8.encode(canonical)),
   }
+}
+
+///|
+/// 在所选成本模型内查找子操作码对应的规则。
+fn cost_rule_from_model(
+  rules : Array[GcCostRule],
+  subopcode : Int,
+) -> GcCostRule? {
+  for rule in rules {
+    if rule.subopcode == subopcode {
+      return Some(rule)
+    }
+  }
+  None
 }
 
 ///|
@@ -208,6 +259,8 @@ fn parse_units_decimal(text : String) -> Int64? {
 
 ///|
 fn gc_metering_canonical(
+  profile_version : String,
+  cost_model : String,
   module_sha : String,
   cost_sha : String,
   status : String,
@@ -221,8 +274,8 @@ fn gc_metering_canonical(
 ) -> String {
   let b = StringBuilder()
   b.write_string(GC_METERING_PLAN_SCHEMA_VERSION + "\n")
-  b.write_string("profile_version=" + GC_PROFILE_VERSION + "\n")
-  b.write_string("cost_model=" + GC_COST_MODEL_ID + "\n")
+  b.write_string("profile_version=" + profile_version + "\n")
+  b.write_string("cost_model=" + cost_model + "\n")
   b.write_string("cost_model_sha256=" + cost_sha + "\n")
   b.write_string("module_sha256=" + module_sha + "\n")
   b.write_string("status=" + status + "\n")
@@ -286,6 +339,8 @@ fn gc_metering_canonical(
 /// 计划的规范文本；摘要由它计算，测试从这个入口重算。
 pub fn GcMeteringPlan::canonical(self : GcMeteringPlan) -> String {
   gc_metering_canonical(
+    self.profile_version,
+    self.cost_model,
     self.module_sha256,
     self.cost_model_sha256,
     self.status,

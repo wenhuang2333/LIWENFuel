@@ -30,6 +30,27 @@ test "gc plan check: the second implementation agrees on a mixed plan" {
 }
 
 ///|
+test "gc plan check: the analysis profile agrees on a cast" {
+  let bytes = check_module(b"\x00" + b"\xfb\x14\x70" + b"\x1a" + b"\x0b")
+  let plan = @gcprofile.gc_metering_plan_v1(bytes)
+  let check = @gcprofile.gc_plan_check_for(bytes, plan, "gc-restricted-1")
+  assert_eq(check.status, "verified")
+  assert_eq(check.profile_version, "gc-restricted-1")
+  assert_eq(check.mismatches.length(), 0)
+  assert_eq(check.expected_sites, 1)
+  assert_eq(check.actual_sites, 1)
+}
+
+///|
+test "gc plan check: the analysis profile reports an out-of-profile use" {
+  let bytes = check_module(b"\x00" + b"\xfb\x00\x00" + b"\x0b")
+  let plan = @gcprofile.gc_metering_plan(bytes)
+  let check = @gcprofile.gc_plan_check_for(bytes, plan, "gc-restricted-1")
+  assert_eq(check.status, "mismatch")
+  assert_eq(check.mismatches[0].field, "profile-instruction")
+}
+
+///|
 test "gc plan check: a tampered total is reported" {
   let bytes = check_module(b"\x00" + b"\xfb\x02\x00\x00" + b"\x0b")
   let plan = @gcprofile.gc_metering_plan(bytes)

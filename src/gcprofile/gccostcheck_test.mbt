@@ -27,6 +27,29 @@ test "gc cost check: the second digest matches the published model" {
 }
 
 ///|
+test "gc cost check: the second table verifies the analysis model" {
+  let model = @gcprofile.gc_cost_model_report_v1()
+  let check = @gcprofile.gc_cost_check_for(model, "gc-restricted-1")
+  assert_eq(check.status, "verified")
+  assert_eq(check.profile_version, "gc-restricted-1")
+  assert_eq(check.cost_model, "gc-cost-v1")
+  assert_eq(check.mismatches.length(), 0)
+  assert_eq(check.expected_rules, 4)
+  assert_eq(check.actual_rules, 4)
+  assert_eq(
+    @gcprofile.gc2_cost_model_sha256_for("gc-restricted-1").unwrap(),
+    model.model_sha256,
+  )
+  let parsed = @gcprofile.parse_gc_cost_model(model.to_json())
+  assert_eq(parsed.profile_version, "gc-restricted-1")
+  assert_eq(parsed.rules.length(), 4)
+  let published = @gcprofile.gc_cost_report_check_for(
+    model.to_json(), "gc-restricted-1",
+  )
+  assert_eq(published.status, "verified")
+}
+
+///|
 test "gc cost check: a published model round-trips" {
   let model = @gcprofile.gc_cost_model_report()
   let parsed = @gcprofile.parse_gc_cost_model(model.to_json())

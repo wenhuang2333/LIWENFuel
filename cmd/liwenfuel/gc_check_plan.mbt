@@ -18,9 +18,18 @@ async fn cmd_gc_check_plan(argv : Array[String]) -> Int32 {
   }
   if opts.positional.length() != 1 {
     eprintln(
-      "usage: liwenfuel gc-check-plan <module.wasm> [--plan FILE] [--json] [-o FILE]",
+      "usage: liwenfuel gc-check-plan <module.wasm> [--profile VERSION] [--plan FILE] [--json] [-o FILE]",
     )
     return 1
+  }
+  let profile = match opts.profile {
+    None => "gc-restricted-0"
+    Some("gc-restricted-0") => "gc-restricted-0"
+    Some("gc-restricted-1") => "gc-restricted-1"
+    Some(other) => {
+      eprintln("unknown GC profile: " + other)
+      return 1
+    }
   }
   let bytes = match read_input_or_stdin(opts.positional[0]) {
     Some(value) => value
@@ -36,7 +45,7 @@ async fn cmd_gc_check_plan(argv : Array[String]) -> Int32 {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2
       }
-      try @gcprofile.gc_plan_report_check(bytes, plan_text) catch {
+      try @gcprofile.gc_plan_report_check_for(bytes, plan_text, profile) catch {
         error => {
           eprintln("gc-check-plan: " + error.describe())
           return 2
@@ -46,7 +55,7 @@ async fn cmd_gc_check_plan(argv : Array[String]) -> Int32 {
       }
     }
     None => {
-      let plan = try @gcprofile.gc_metering_plan(bytes) catch {
+      let plan = try @gcprofile.gc_metering_plan_for(bytes, profile) catch {
         error => {
           eprintln("gc-check-plan: " + error.describe())
           return 2
@@ -54,7 +63,7 @@ async fn cmd_gc_check_plan(argv : Array[String]) -> Int32 {
       } noraise {
         value => value
       }
-      try @gcprofile.gc_plan_check(bytes, plan) catch {
+      try @gcprofile.gc_plan_check_for(bytes, plan, profile) catch {
         error => {
           eprintln("gc-check-plan: " + error.describe())
           return 2

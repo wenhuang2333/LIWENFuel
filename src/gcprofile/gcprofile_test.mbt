@@ -258,6 +258,59 @@ test "gc-restricted-1 is an analysis-only profile with four instructions" {
 }
 
 ///|
+test "gc-restricted-1 inventory reports analysis uses" {
+  let wasm_bytes = cast_module(b"\x00\xfb\x14\x70\x1a\x0b")
+  let analysis = @gcprofile.gc_instruction_inventory_report_v1(wasm_bytes)
+  assert_eq(analysis.profile_version, "gc-restricted-1")
+  assert_eq(analysis.status, "observed-analysis")
+  assert_eq(analysis.instruction_count, 1)
+  assert_eq(analysis.instructions[0].name, "ref.test")
+  assert_eq(analysis.instructions[0].immediates[0].value, "func")
+  let closed = @gcprofile.gc_instruction_inventory_report(wasm_bytes)
+  assert_eq(closed.profile_version, "gc-restricted-0")
+  assert_eq(closed.status, "observed-unsupported")
+  assert_true(closed.inventory_sha256 != analysis.inventory_sha256)
+  let core = @gcprofile.gc_instruction_inventory_report_v1(empty_module())
+  assert_eq(core.status, "no-gc-instructions")
+}
+
+///|
+test "gc-restricted-1 inventory rejects out-of-profile uses" {
+  let struct_err = try
+    @gcprofile.gc_instruction_inventory_report_v1(
+      cast_module(b"\x00\xfb\x00\x00\x1a\x0b"),
+    )
+  catch {
+    e => e
+  } noraise {
+    _ => abort("expected the out-of-profile struct.new to be rejected")
+  }
+  match struct_err {
+    @wasm.LfError::Unsupported(message, offset) => {
+      assert_true(message.contains("struct.new"))
+      assert_eq(offset, 23)
+    }
+    _ => abort("expected LfError::Unsupported")
+  }
+  let heap_err = try
+    @gcprofile.gc_instruction_inventory_report_v1(
+      cast_module(b"\x00\xfb\x14\x6e\x1a\x0b"),
+    )
+  catch {
+    e => e
+  } noraise {
+    _ => abort("expected the any heap type to be rejected")
+  }
+  match heap_err {
+    @wasm.LfError::Unsupported(message, offset) => {
+      assert_true(message.contains("any"))
+      assert_eq(offset, 25)
+    }
+    _ => abort("expected LfError::Unsupported")
+  }
+}
+
+///|
 test "gc-restricted-1 accepts ref.test with a func heap type" {
   let admission = @gcprofile.admit_gc_v1(
     cast_module(b"\x00\xfb\x14\x70\x1a\x0b"),

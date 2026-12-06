@@ -19,18 +19,51 @@ pub(all) struct GcInstructionInventoryReport {
 }
 
 ///|
-/// 扫描并生成指令清单报告。
+/// 扫描并生成默认 Profile 的指令清单报告。
 pub fn gc_instruction_inventory_report(
   bytes : Bytes,
 ) -> GcInstructionInventoryReport raise @wasm.LfError {
+  gc_instruction_inventory_report_for(bytes, GC_PROFILE_VERSION)
+}
+
+///|
+/// 扫描并生成 `gc-restricted-1` 的分析指令清单；Profile 外的指令直接
+/// 按 `LF-E002` 拒绝，不产生部分清单。
+pub fn gc_instruction_inventory_report_v1(
+  bytes : Bytes,
+) -> GcInstructionInventoryReport raise @wasm.LfError {
+  gc_instruction_inventory_report_for(bytes, GC_PROFILE_V1_VERSION)
+}
+
+///|
+/// 按 Profile 扫描并生成指令清单报告；未知 Profile 按不支持拒绝。
+pub fn gc_instruction_inventory_report_for(
+  bytes : Bytes,
+  profile_version : String,
+) -> GcInstructionInventoryReport raise @wasm.LfError {
+  if profile_version != GC_PROFILE_VERSION &&
+      profile_version != GC_PROFILE_V1_VERSION {
+    raise @wasm.LfError::Unsupported(
+      "unknown GC profile: " + profile_version,
+      -1,
+    )
+  }
   let inventory = @wasm.scan_gc_instructions(bytes)
+  if profile_version == GC_PROFILE_V1_VERSION {
+    for item in inventory.instructions {
+      gc_v1_require_supported_use(item)
+    }
+  }
   let status = if inventory.instructions.length() == 0 {
     "no-gc-instructions"
+  } else if profile_version == GC_PROFILE_V1_VERSION {
+    "observed-analysis"
   } else {
     "observed-unsupported"
   }
   let module_sha = @cert.sha256_hex(bytes)
   let canonical = gc_inventory_canonical(
+    profile_version,
     status,
     module_sha,
     inventory.body_count,
@@ -38,7 +71,7 @@ pub fn gc_instruction_inventory_report(
   )
   {
     schema_version: GC_INVENTORY_SCHEMA_VERSION,
-    profile_version: GC_PROFILE_VERSION,
+    profile_version,
     status,
     module_sha256: module_sha,
     body_count: inventory.body_count,
@@ -49,7 +82,46 @@ pub fn gc_instruction_inventory_report(
 }
 
 ///|
+/// `gc-restricted-1` 允许的指令与堆类型；其它构造 fail-closed。
+pub fn gc_v1_supported_use(item : @wasm.GcInstrUse) -> Bool {
+  if item.subopcode < 0x14 || item.subopcode > 0x17 {
+    return false
+  }
+  for imm in item.immediates {
+    if imm.kind == "heaptype" &&
+        imm.value != "func" &&
+        imm.value != "extern" {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn gc_v1_require_supported_use(
+  item : @wasm.GcInstrUse,
+) -> Unit raise @wasm.LfError {
+  if item.subopcode < 0x14 || item.subopcode > 0x17 {
+    raise @wasm.LfError::Unsupported(
+      "GC instruction outside gc-restricted-1: " + item.name,
+      item.offset,
+    )
+  }
+  for imm in item.immediates {
+    if imm.kind == "heaptype" &&
+        imm.value != "func" &&
+        imm.value != "extern" {
+      raise @wasm.LfError::Unsupported(
+        "GC heap type outside gc-restricted-1: " + imm.value,
+        imm.offset,
+      )
+    }
+  }
+}
+
+///|
 fn gc_inventory_canonical(
+  profile_version : String,
   status : String,
   module_sha : String,
   body_count : Int,
@@ -57,7 +129,7 @@ fn gc_inventory_canonical(
 ) -> String {
   let b = StringBuilder()
   b.write_string(GC_INVENTORY_SCHEMA_VERSION + "\n")
-  b.write_string("profile_version=" + GC_PROFILE_VERSION + "\n")
+  b.write_string("profile_version=" + profile_version + "\n")
   b.write_string("status=" + status + "\n")
   b.write_string("module_sha256=" + module_sha + "\n")
   b.write_string("body_count=" + body_count.to_string() + "\n")
@@ -95,6 +167,7 @@ pub fn GcInstructionInventoryReport::canonical(
   self : GcInstructionInventoryReport,
 ) -> String {
   gc_inventory_canonical(
+    self.profile_version,
     self.status,
     self.module_sha256,
     self.body_count,

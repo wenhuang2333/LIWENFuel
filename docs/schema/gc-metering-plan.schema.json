@@ -24,8 +24,8 @@
   ],
   "properties": {
     "schema_version": { "const": "gc-metering-plan-v1" },
-    "profile_version": { "const": "gc-restricted-0" },
-    "cost_model": { "const": "gc-cost-v0" },
+    "profile_version": { "enum": ["gc-restricted-0", "gc-restricted-1"] },
+    "cost_model": { "enum": ["gc-cost-v0", "gc-cost-v1"] },
     "cost_model_sha256": { "$ref": "#/$defs/hex" },
     "module_sha256": { "$ref": "#/$defs/hex" },
     "status": {
@@ -47,6 +47,20 @@
     "plan_sha256": { "$ref": "#/$defs/hex" }
   },
   "allOf": [
+    {
+      "if": { "properties": { "profile_version": { "const": "gc-restricted-0" } }, "required": ["profile_version"] },
+      "then": { "properties": { "cost_model": { "const": "gc-cost-v0" } } }
+    },
+    {
+      "if": { "properties": { "profile_version": { "const": "gc-restricted-1" } }, "required": ["profile_version"] },
+      "then": {
+        "properties": {
+          "cost_model": { "const": "gc-cost-v1" },
+          "status": { "enum": ["no-gc-instructions", "planned-static-complete"] },
+          "static_complete": { "const": true }
+        }
+      }
+    },
     {
       "if": { "properties": { "status": { "const": "no-gc-instructions" } }, "required": ["status"] },
       "then": {

@@ -121,6 +121,39 @@ pub fn gc2_cost_rules() -> Array[GcCostRule] {
 }
 
 ///|
+/// 第二实现为 `gc-restricted-1` 独立登记的 4 条静态规则。
+pub fn gc2_cost_rules_v1() -> Array[GcCostRule] {
+  [
+    gcc2_static_rule(0x14, "ref.test", 2),
+    gcc2_static_rule(0x15, "ref.test null", 2),
+    gcc2_static_rule(0x16, "ref.cast", 2),
+    gcc2_static_rule(0x17, "ref.cast null", 2),
+  ]
+}
+
+///|
+fn gcc2_profile_rules(profile_version : String) -> Array[GcCostRule]? {
+  if profile_version == GC_PROFILE_VERSION {
+    Some(gc2_cost_rules())
+  } else if profile_version == GC_PROFILE_V1_VERSION {
+    Some(gc2_cost_rules_v1())
+  } else {
+    None
+  }
+}
+
+///|
+fn gcc2_model_header(profile_version : String) -> (String, String)? {
+  if profile_version == GC_PROFILE_VERSION {
+    Some((GC_COST_MODEL_ID, GC_COST_MODEL_STATUS))
+  } else if profile_version == GC_PROFILE_V1_VERSION {
+    Some((GC_COST_V1_MODEL_ID, GC_COST_V1_MODEL_STATUS))
+  } else {
+    None
+  }
+}
+
+///|
 fn gcc2_ledgers() -> Array[String] {
   ["allocation-failure", "cast-failure", "budget-exhaustion"]
 }
@@ -159,6 +192,7 @@ fn gcc2_cost_canonical(
   cost_model : String,
   status : String,
   core_cost_model : String,
+  total_instructions : Int,
   rules : Array[GcCostRule],
   ledgers : Array[String],
   host_recorded : Array[String],
@@ -170,7 +204,7 @@ fn gcc2_cost_canonical(
   b.write_string("cost_model=" + cost_model + "\n")
   b.write_string("status=" + status + "\n")
   b.write_string("core_cost_model=" + core_cost_model + "\n")
-  b.write_string("total_instructions=" + rules.length().to_string() + "\n")
+  b.write_string("total_instructions=" + total_instructions.to_string() + "\n")
   b.write_string("defined_rules=" + rules.length().to_string() + "\n")
   b.write_string("receipt_ready_rules=" + ready.to_string() + "\n")
   for rule in rules {
@@ -210,19 +244,38 @@ fn gcc2_cost_canonical(
 }
 
 ///|
-/// 第二实现自己的模型摘要；用于报告里的 `actual_model_sha256`。
+/// 第二实现自己的默认模型摘要；用于报告里的 `actual_model_sha256`。
 pub fn gc2_cost_model_sha256() -> String {
+  match gc2_cost_model_sha256_for(GC_PROFILE_VERSION) {
+    Some(value) => value
+    None => ""
+  }
+}
+
+///|
+/// 第二实现按 Profile 重算的模型摘要；未知 Profile 返回 `None`。
+pub fn gc2_cost_model_sha256_for(profile_version : String) -> String? {
+  let rules = match gcc2_profile_rules(profile_version) {
+    Some(value) => value
+    None => return None
+  }
+  let header = match gcc2_model_header(profile_version) {
+    Some(value) => value
+    None => return None
+  }
+  let (model, status) = header
   let canonical = gcc2_cost_canonical(
     "gc-cost-model-v1",
-    "gc-restricted-0",
-    "gc-cost-v0",
-    "evaluating",
+    profile_version,
+    model,
+    status,
     "cost-v1",
-    gc2_cost_rules(),
+    gc2_cost_rules().length(),
+    rules,
     gcc2_ledgers(),
     gcc2_host_recorded(),
   )
-  @cert.sha256_hex(@utf8.encode(canonical))
+  Some(@cert.sha256_hex(@utf8.encode(canonical)))
 }
 
 ///|
@@ -386,11 +439,30 @@ fn gcc2_min(a : Int, b : Int) -> Int {
 /// 计数、账本与 31 条规则。报告字段可解释但与本实现不一致时返回
 /// `mismatch`；不可解释的输入由 `parse_gc_cost_model` 拒绝。
 pub fn gc_cost_check(model : GcCostModelReport) -> GcCostCheckReport {
-  let rules = gc2_cost_rules()
+  gc_cost_check_for(model, GC_PROFILE_VERSION)
+}
+
+///|
+/// 用第二实现核对指定 Profile 的成本模型。
+pub fn gc_cost_check_for(
+  model : GcCostModelReport,
+  profile_version : String,
+) -> GcCostCheckReport {
+  let rules = match gcc2_profile_rules(profile_version) {
+    Some(value) => value
+    None => gc2_cost_rules()
+  }
+  let (expected_model, expected_status) = match gcc2_model_header(profile_version) {
+    Some(value) => value
+    None => ("", "")
+  }
   let ledgers = gcc2_ledgers()
   let host_recorded = gcc2_host_recorded()
   let ready = gcc2_ready_count(rules)
-  let actual_sha = gc2_cost_model_sha256()
+  let actual_sha = match gc2_cost_model_sha256_for(profile_version) {
+    Some(value) => value
+    None => ""
+  }
   let declared_sha = @cert.sha256_hex(
     @utf8.encode(
       gcc2_cost_canonical(
@@ -399,6 +471,7 @@ pub fn gc_cost_check(model : GcCostModelReport) -> GcCostCheckReport {
         model.cost_model,
         model.status,
         model.core_cost_model,
+        model.total_instructions,
         model.rules,
         model.ledgers,
         model.host_recorded,
@@ -407,12 +480,13 @@ pub fn gc_cost_check(model : GcCostModelReport) -> GcCostCheckReport {
   )
   let mismatches : Array[GcCostMismatch] = []
   gcc2_cmp(mismatches, -1, "model_sha256", model.model_sha256, declared_sha)
-  gcc2_cmp(mismatches, -1, "profile_version", model.profile_version, "gc-restricted-0")
-  gcc2_cmp(mismatches, -1, "cost_model", model.cost_model, "gc-cost-v0")
-  gcc2_cmp(mismatches, -1, "status", model.status, "evaluating")
+  gcc2_cmp(mismatches, -1, "profile_version", model.profile_version, profile_version)
+  gcc2_cmp(mismatches, -1, "cost_model", model.cost_model, expected_model)
+  gcc2_cmp(mismatches, -1, "status", model.status, expected_status)
   gcc2_cmp(mismatches, -1, "core_cost_model", model.core_cost_model, "cost-v1")
   gcc2_cmp_int(
-    mismatches, -1, "total_instructions", model.total_instructions, rules.length(),
+    mismatches, -1, "total_instructions", model.total_instructions,
+    gc2_cost_rules().length(),
   )
   gcc2_cmp_int(
     mismatches, -1, "defined_rules", model.defined_rules, rules.length(),
@@ -523,8 +597,8 @@ pub fn gc_cost_check(model : GcCostModelReport) -> GcCostCheckReport {
   }
   let report : GcCostCheckReport = {
     schema_version: GC_COST_RECHECK_SCHEMA_VERSION,
-    profile_version: "gc-restricted-0",
-    cost_model: "gc-cost-v0",
+    profile_version,
+    cost_model: expected_model,
     status,
     expected_model_sha256: model.model_sha256,
     actual_model_sha256: actual_sha,
@@ -703,5 +777,14 @@ fn costr_strings(
 ///|
 /// 读取一份已发布成本模型并交给第二实现复查。
 pub fn gc_cost_report_check(text : String) -> GcCostCheckReport raise @wasm.LfError {
-  gc_cost_check(parse_gc_cost_model(text))
+  gc_cost_report_check_for(text, GC_PROFILE_VERSION)
+}
+
+///|
+/// 读取一份已发布成本模型并交给指定 Profile 的第二实现复查。
+pub fn gc_cost_report_check_for(
+  text : String,
+  profile_version : String,
+) -> GcCostCheckReport raise @wasm.LfError {
+  gc_cost_check_for(parse_gc_cost_model(text), profile_version)
 }

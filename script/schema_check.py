@@ -690,13 +690,23 @@ def main():
     add("gc-profile-v1", ["gc-profile", "--profile", "gc-restricted-1", "--json"],
         "gc-profile.schema.json")
     add("gc-cost", ["gc-cost", "--json"], "gc-cost-model.schema.json")
+    add("gc-cost-v1", ["gc-cost", "--profile", "gc-restricted-1", "--json"],
+        "gc-cost-model.schema.json")
     add("gc-cost-check", ["gc-check-cost", "--json"], "gc-cost-recheck.schema.json")
+    add("gc-cost-check-v1", ["gc-check-cost", "--profile", "gc-restricted-1", "--json"],
+        "gc-cost-recheck.schema.json")
     add("gc-metering-plan", ["gc-metering-plan", "examples/moonbit_gc/probe.wasm", "--json"],
         "gc-metering-plan.schema.json")
+    add("gc-metering-plan-v1", ["gc-metering-plan", str(gc_cast), "--profile",
+        "gc-restricted-1", "--json"], "gc-metering-plan.schema.json")
     add("gc-plan-check", ["gc-check-plan", "examples/moonbit_gc/probe.wasm", "--json"],
         "gc-plan-check.schema.json")
+    add("gc-plan-check-v1", ["gc-check-plan", str(gc_cast), "--profile",
+        "gc-restricted-1", "--json"], "gc-plan-check.schema.json")
     add("gc-inventory-check", ["gc-check-inventory", "examples/moonbit_gc/probe.wasm", "--json"],
         "gc-inventory-check.schema.json")
+    add("gc-inventory-check-v1", ["gc-check-inventory", str(gc_cast), "--profile",
+        "gc-restricted-1", "--json"], "gc-inventory-check.schema.json")
     add("gc-graph-check", ["gc-check-graph", "examples/moonbit_gc/probe.wasm", "--json"],
         "gc-graph-check.schema.json")
     add("gc-admit-core", ["gc-admit", "examples/add.wasm", "--json"],
@@ -722,6 +732,8 @@ def main():
         "gc-instruction-inventory.schema.json")
     add("gc-inventory-observed", ["gc-inventory", str(gc_inv), "--json"],
         "gc-instruction-inventory.schema.json")
+    add("gc-inventory-analysis", ["gc-inventory", str(gc_cast), "--profile",
+        "gc-restricted-1", "--json"], "gc-instruction-inventory.schema.json")
     add("component-receipt", ["component-receipt", str(component_job), "--json"],
         "component-receipt.schema.json")
     add("check-component-receipt", ["check-component-receipt", str(component_receipt),

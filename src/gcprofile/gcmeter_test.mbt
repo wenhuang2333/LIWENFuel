@@ -82,6 +82,51 @@ test "gc metering: a static-only plan is complete but not a receipt" {
 }
 
 ///|
+test "gc metering: the analysis profile binds gc-cost-v1" {
+  let plan = @gcprofile.gc_metering_plan_v1(
+    plan_module(b"\x00" + b"\xfb\x14\x70" + b"\x1a" + b"\x0b"),
+  )
+  assert_eq(plan.profile_version, "gc-restricted-1")
+  assert_eq(plan.cost_model, "gc-cost-v1")
+  assert_eq(
+    plan.cost_model_sha256,
+    @gcprofile.gc_cost_model_report_v1().model_sha256,
+  )
+  assert_eq(plan.status, "planned-static-complete")
+  assert_eq(plan.instruction_count, 1)
+  assert_eq(plan.static_sites, 1)
+  assert_eq(plan.static_precharge_total, 2L)
+  assert_true(plan.static_complete)
+  assert_false(plan.receipt_ready)
+  assert_eq(plan.sites[0].name, "ref.test")
+  assert_eq(plan.sites[0].source, "static")
+  assert_eq(plan.sites[0].checkpoint, "precharge")
+  assert_eq(
+    plan.plan_sha256,
+    @cert.sha256_hex(@utf8.encode(plan.canonical())),
+  )
+}
+
+///|
+test "gc metering: the analysis profile rejects other GC instructions" {
+  let err = try
+    @gcprofile.gc_metering_plan_v1(
+      plan_module(b"\x00" + b"\xfb\x00\x00" + b"\x1a" + b"\x0b"),
+    )
+  catch {
+    e => e
+  } noraise {
+    _ => abort("expected struct.new to be rejected")
+  }
+  match err {
+    @wasm.LfError::Unsupported(message, _) => {
+      assert_true(message.contains("struct.new"))
+    }
+    _ => abort("expected LfError::Unsupported")
+  }
+}
+
+///|
 test "gc metering: the plan digest is canonical and deterministic" {
   let plan = @gcprofile.gc_metering_plan(
     plan_module(b"\x00" + b"\xfb\x02\x00\x00" + b"\x0b"),

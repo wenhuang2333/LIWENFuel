@@ -9,9 +9,9 @@ modules, and the fail-closed boundary for other GC instructions, heap types
 and type forms. When `wasm-tools` is available, the positive modules are also
 validated externally.
 
-This is an analysis admission, not a stack-type validity claim; the reports
-must keep `undefined-for-gc`, `receipt_ready` false is not published here, and
-the reason must say what was not checked.
+This is an analysis admission, not a stack-type validity claim; the profile
+binds the analysis-only `gc-cost-v1` identity with zero receipt-ready rules,
+and the reason must say what was not checked.
 
 Usage: python3 script/gc_phase_c_test.py [--cli PATH] [--wasm-tools PATH]
 Exit: 0 all cases passed; 1 failure.
@@ -212,9 +212,10 @@ def main():
          len(v1["instructions"]) == 31)
     case("seven GC type forms remain catalogued",
          len(v1["type_forms"]) == 7)
-    case("phase C keeps cost-v1", v1["cost_model"] == "cost-v1")
-    case("phase C keeps GC cost undefined",
-         v1["cost_status"] == "undefined-for-gc")
+    case("phase C binds its own GC cost identity",
+         v1["cost_model"] == "gc-cost-v1")
+    case("phase C cost is defined for analysis",
+         v1["cost_status"] == "defined-analysis")
     case("phase C declares its module shape",
          v1["module_shape"] == [
              "core-module-version-1",
@@ -231,8 +232,8 @@ def main():
         "gc-profile-v1",
         "profile_version=gc-restricted-1",
         "status=defined-analysis",
-        "cost_model=cost-v1",
-        "cost_status=undefined-for-gc",
+        "cost_model=gc-cost-v1",
+        "cost_status=defined-analysis",
     ]
     canonical.extend(
         f"op|0x{item['subopcode']:02x}|{item['name']}|{item['immediate']}"
@@ -249,7 +250,7 @@ def main():
     case("phase C profile digest recomputes", v1["profile_sha256"] == digest)
     case("phase C profile digest is the C1 identity",
          v1["profile_sha256"]
-         == "026a0feb588bbae8b06a7f191bb3f641858e1f32dbd0698d64f9500474c3a68f")
+         == "14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc")
 
     profile_file = work / "profile-v1.json"
     rc, document, out = json_command(

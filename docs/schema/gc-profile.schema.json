@@ -21,8 +21,8 @@
     "schema_version": { "const": "gc-profile-v1" },
     "profile_version": { "enum": ["gc-restricted-0", "gc-restricted-1"] },
     "status": { "enum": ["defined-unsupported", "defined-analysis"] },
-    "cost_model": { "const": "cost-v1" },
-    "cost_status": { "const": "undefined-for-gc" },
+    "cost_model": { "enum": ["cost-v1", "gc-cost-v1"] },
+    "cost_status": { "enum": ["undefined-for-gc", "defined-analysis"] },
     "supported_instructions": {
       "type": "array",
       "uniqueItems": true,
@@ -61,6 +61,8 @@
       "then": {
         "properties": {
           "status": { "const": "defined-unsupported" },
+          "cost_model": { "const": "cost-v1" },
+          "cost_status": { "const": "undefined-for-gc" },
           "supported_instructions": { "maxItems": 0 },
           "supported_types": { "maxItems": 0 },
           "module_shape": { "minItems": 5, "maxItems": 5 }
@@ -72,6 +74,8 @@
       "then": {
         "properties": {
           "status": { "const": "defined-analysis" },
+          "cost_model": { "const": "gc-cost-v1" },
+          "cost_status": { "const": "defined-analysis" },
           "supported_instructions": { "minItems": 4, "maxItems": 4 },
           "supported_types": { "minItems": 2, "maxItems": 2 },
           "module_shape": { "minItems": 6, "maxItems": 6 }

@@ -168,6 +168,16 @@ pub fn gc_inventory_report_check(
   bytes : Bytes,
   text : String,
 ) -> GcInventoryCheck raise @wasm.LfError {
+  gc_inventory_report_check_for(bytes, text, GC_PROFILE_VERSION)
+}
+
+///|
+/// 用第二实现核对一份已发布清单，并绑定指定 Profile。
+pub fn gc_inventory_report_check_for(
+  bytes : Bytes,
+  text : String,
+  profile_version : String,
+) -> GcInventoryCheck raise @wasm.LfError {
   let report = parse_gc_instruction_inventory(text)
   let digest = @cert.sha256_hex(@utf8.encode(report.canonical()))
   let binding : Array[GcPlanMismatch] = []
@@ -179,7 +189,7 @@ pub fn gc_inventory_report_check(
       actual: digest,
     })
   }
-  let rebuilt = gc_inventory_check(bytes, report)
+  let rebuilt = gc_inventory_check_for(bytes, report, profile_version)
   let mismatches : Array[GcPlanMismatch] = []
   for item in binding {
     mismatches.push(item)

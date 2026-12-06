@@ -53,17 +53,17 @@
 | `stream-context-job.schema.json` | `run-stream` 的输入 | C5 Stream 作业：预算、轮询上限、外层 start、内层 poll、可选取消阈值与释放 |
 | `stream-context-report.schema.json` | `run-stream --json` / `-o` | C5 单流报告：帧余额、轮询结果、项计数、关闭/取消/释放、宿主等待、归属与 SV 检查 |
 | `stream-context-error.schema.json` | `run-stream --json` 的解析、验证或执行失败 | 作业/模块/执行器错误对象；账本不完整仍输出完整报告 |
-| `gc-profile.schema.json` | `gc-profile --json` / `-o` | `gc-restricted-0` 关闭目录与 `gc-restricted-1` 分析准入 Profile：31 条指令、7 种类型形式；按版本条件约束空/四条支持指令、0/2 种堆类型、5/6 条模块形状与规范摘要 |
+| `gc-profile.schema.json` | `gc-profile --json` / `-o` | `gc-restricted-0` 关闭目录与 `gc-restricted-1` 分析准入 Profile：31 条指令、7 种类型形式；按版本条件约束空/四条支持指令、0/2 种堆类型、5/6 条模块形状、`cost-v1` / `gc-cost-v1` 成本身份与规范摘要 |
 | `gc-admission.schema.json` | `gc-admit --json` / `-o` | 准入状态、`LF-E002` 特性与模块绝对偏移、模块/Profile 摘要；`not-gc`、`accepted-analysis`、`rejected`、`malformed` 四种状态分别约束字段组合 |
 | `gc-type-graph.schema.json` | `gc-type-graph --json` / `-o` | 类型节结构图：rec group、subtype、func/struct/array 定义、字段存储类型与绝对偏移；按 kind 约束字段形状 |
 | `gc-type-check.schema.json` | `gc-type-check --json` / `-o`；`gc-check-type --type-check` 的输入 | 类型完整性检查：单字节 limits flags（填充编码按 `LF-E002` 拒绝）、类型索引界内、supertype 数量/种类/final、字段子类型（结构体按前缀扩展、数组精确比较）、函数签名、GC 指令类型操作数、默认存储（`struct.new_default`/`array.new_default`）、字段访问的 packed 模式与可变性（含 `array.copy` 目标元素可变性）、`array.copy` 源/目标元素子类型、`br_on_cast`/`br_on_cast_fail` 源/目标引用类型兼容（含 rec group 长度/成员位置对齐）、`array.new_data`/`array.new_elem` 的段索引、存储种类与元素段声明类型、代码节控制结构（分支标签界内、`else`/`end` 配对）的解码前置拒绝、具体类型引用不得越过当前 rec group、Core 指令类型操作数、间接调用表索引与表元素类型、`table.get`/`set`/`grow`/`size`/`fill`/`init`/`copy` 与 `elem.drop` 的表/元素段索引与元素类型兼容、定义表默认值与初始化表达式、活动元素段目标表与声明类型（表索引界内且段类型 <: 表元素类型）、`ref.func` 的函数索引界内与导出/元素段/全局/表初始化声明（start 不声明）、索引式元素段函数索引列表界内、`call`/`return_call`、`global.get`/`global.set`、`memory.init`/`data.drop` 的索引空间、`global.set` 目标全局可变（导入与定义全局）、需内存指令与活动数据段的内存存在性、`local.get`/`local.set`/`local.tee` 的局部索引界内、导出项目标索引界内（函数、表、内存与全局）、导出名合法 UTF-8 且节内唯一（重复名报 `duplicate-export-name`）、函数节与代码节函数体数一致（解码阶段 `LF-E001`）、start 入口签名、常量表达式 `global.get` 的可见性/不可变性与结果类型兼容、模块形状类型引用、表/内存 limits 最小值/最大值顺序（min/max 为任意 u32，按无符号语义比较）与 32 位内存 65536 页上限二十条规则、一条排除项与 issue 列表；`valid` 时 issues 为空、`invalid` 时至少一条 |
 | `gc-type-recheck.schema.json` | `gc-check-type --json` / `-o` | 类型检查的独立复查：两侧状态、类型/supertype/具体引用计数、实际 issue 三元组与差异列表；`verified` 时差异为空、`mismatch` 时至少一条；`--type-check` 时重算已发布报告摘要并核对模块/Profile/计数绑定 |
-| `gc-instruction-inventory.schema.json` | `gc-inventory --json` / `-o` | 代码节 GC 指令清单：函数体序号、子操作码、名称、立即数种类/值/绝对偏移与状态一致性 |
-| `gc-cost-model.schema.json` | `gc-cost --json` / `-o` | 评估中的 GC 成本模型：31 条规则的来源/基价/增量/零长度/溢出/Trap 先后、独立账本与宿主记录项、`receipt_ready=false` 与规范摘要 |
-| `gc-cost-recheck.schema.json` | `gc-check-cost --json` / `-o` | GC 成本模型的独立复查：两侧模型摘要、规则数与 `receipt_ready` 计数、`verified`/`mismatch` 与差异列表；`--cost` 时重算已发布模型摘要并逐条核对规则、账本与宿主观测项；`verified` 要求差异为空 |
-| `gc-metering-plan.schema.json` | `gc-metering-plan --json` / `-o` | GC 计量计划：静态/立即数/运行期站点、检查点、静态预扣合计、状态与 `static_complete` 一致性、`receipt_ready=false` 与规范摘要 |
-| `gc-plan-check.schema.json` | `gc-check-plan --json` / `-o` | 独立计划检查：两侧摘要、站点数、`verified`/`mismatch` 与差异列表；`--plan` 时重算已发布计划摘要并核对模块/Profile/成本模型绑定；`verified` 要求差异为空 |
-| `gc-inventory-check.schema.json` | `gc-check-inventory --json` / `-o` | 独立清单检查：模块/第一/第二摘要、两侧函数体/指令/立即数计数、`verified`/`mismatch` 与差异列表；`--inventory` 时重算已发布清单摘要并核对绑定 |
+| `gc-instruction-inventory.schema.json` | `gc-inventory --json` / `-o` | 代码节 GC 指令清单：函数体序号、子操作码、名称、立即数种类/值/绝对偏移与状态一致性；v0 状态为 `observed-unsupported`，v1 为 `observed-analysis` |
+| `gc-cost-model.schema.json` | `gc-cost --json` / `-o` | GC 成本模型：v0 的 31 条 `gc-cost-v0` 规则或 v1 的 4 条 `gc-cost-v1` 规则，逐条约束来源/基价/增量/零长度/溢出/Trap 先后、独立账本与宿主记录项、`receipt_ready=false` 与规范摘要 |
+| `gc-cost-recheck.schema.json` | `gc-check-cost --json` / `-o` | GC 成本模型的独立复查：两侧模型摘要、规则数与 `receipt_ready` 计数、`verified`/`mismatch` 与差异列表；v0/v1 分别绑定 `gc-cost-v0` / `gc-cost-v1`；`--cost` 时重算已发布模型摘要并逐条核对规则、账本与宿主观测项；`verified` 要求差异为空 |
+| `gc-metering-plan.schema.json` | `gc-metering-plan --json` / `-o` | GC 计量计划：静态/立即数/运行期站点、检查点、静态预扣合计、状态与 `static_complete` 一致性、`receipt_ready=false` 与规范摘要；v1 要求 `gc-cost-v1` 且静态完整 |
+| `gc-plan-check.schema.json` | `gc-check-plan --json` / `-o` | 独立计划检查：两侧摘要、站点数、`verified`/`mismatch` 与差异列表；`profile_version` 接受 v0/v1，`--plan` 时重算已发布计划摘要并核对模块/Profile/成本模型绑定；`verified` 要求差异为空 |
+| `gc-inventory-check.schema.json` | `gc-check-inventory --json` / `-o` | 独立清单检查：模块/第一/第二摘要、两侧函数体/指令/立即数计数、`verified`/`mismatch` 与差异列表；`profile_version` 接受 v0/v1，`--inventory` 时重算已发布清单摘要并核对绑定 |
 | `gc-graph-check.schema.json` | `gc-check-graph --json` / `-o` | 独立结构图检查：两侧结构图摘要、首个 GC 偏移、类型/字段计数、`verified`/`mismatch` 与差异列表；`--graph` 时重算已发布结构图摘要并核对绑定 |
 | `identity-manifest.schema.json` | `identity-manifest --json` / `-o` | 统一身份清单：9 个独立身份的摘要与状态、17 个身份绑定格式、V1–V4、Coverage/Bound 证据、适配器六位能力、观测阶段与不可比较类别 |
 | `identity-compat.schema.json` | `check-identity --json` / `-o` | 身份兼容性：参考/当前清单摘要、逐身份变化码、格式存续、适配器能力位变化、不兼容计数与 `compatible`/`incompatible` 判定；新增侧与删除侧的字段组合 |

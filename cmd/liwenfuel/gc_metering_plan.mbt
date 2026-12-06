@@ -16,7 +16,7 @@ async fn cmd_gc_metering_plan(argv : Array[String]) -> Int32 {
   }
   if opts.positional.length() != 1 {
     eprintln(
-      "usage: liwenfuel gc-metering-plan <module.wasm> [--json] [-o FILE]",
+      "usage: liwenfuel gc-metering-plan <module.wasm> [--profile VERSION] [--json] [-o FILE]",
     )
     return 1
   }
@@ -24,7 +24,22 @@ async fn cmd_gc_metering_plan(argv : Array[String]) -> Int32 {
     Some(value) => value
     None => return 2
   }
-  let plan = try @gcprofile.gc_metering_plan(bytes) catch {
+  let selector = match opts.profile {
+    None => 0
+    Some("gc-restricted-0") => 0
+    Some("gc-restricted-1") => 1
+    Some(other) => {
+      eprintln("unknown GC profile: " + other)
+      return 1
+    }
+  }
+  let plan = try {
+    if selector == 1 {
+      @gcprofile.gc_metering_plan_v1(bytes)
+    } else {
+      @gcprofile.gc_metering_plan(bytes)
+    }
+  } catch {
     error => {
       eprintln("gc-metering-plan: " + error.describe())
       return 2
