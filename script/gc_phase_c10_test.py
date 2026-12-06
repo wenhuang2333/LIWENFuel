@@ -408,12 +408,25 @@ def main():
           v8.get("metered", {}).get("charged") == "10",
           str(v8.get("metered", {}).get("charged")))
 
-    # 9. Enumerated indirect call inside a loop stays loop-cycle.
+    # 9. Enumerated indirect call inside a loop is weighted by the trip count.
     doc = report("indirect-loop", "--engine", "v8")
     v8 = find_engine(doc, "v8") or {}
-    check("indirect-loop shape", doc.get("shape") == "control-flow")
-    check("indirect-loop reason", doc.get("shape_reason") == "loop-cycle")
-    check("indirect-loop bound kind", doc.get("bound_kind") == "none")
+    check("indirect-loop shape", doc.get("shape") == "branch-graph")
+    check("indirect-loop reason", doc.get("shape_reason") == "bounded-loop")
+    check("indirect-loop bound kind",
+          doc.get("bound_kind") == "branch-upper-bound")
+    check("indirect-loop expected", doc.get("expected_charge") == 16,
+          str(doc.get("expected_charge")))
+    check("indirect-loop bound", doc.get("bound") == 16,
+          str(doc.get("bound")))
+    check("indirect-loop reachable bodies",
+          doc.get("reachable_body_count") == 3,
+          str(doc.get("reachable_body_count")))
+    check("indirect-loop call edges", doc.get("call_edge_count") == 2,
+          str(doc.get("call_edge_count")))
+    check("indirect-loop max executions",
+          doc.get("max_body_executions") == 2,
+          str(doc.get("max_body_executions")))
     check("indirect-loop status", doc.get("status") == "passed")
     check("indirect-loop charged",
           v8.get("metered", {}).get("charged") == "8",

@@ -314,13 +314,16 @@ def main():
     check("grow status", doc.get("status") == "passed")
     check("grow charged", v8.get("metered", {}).get("charged") == "2")
 
-    # 7. An indirect call inside a canonical loop stays loop-cycle.
+    # 7. An indirect call inside a canonical loop is weighted by the trip count.
     doc = report("indirect-loop", "--engine", "v8")
     v8 = find_engine(doc, "v8") or {}
-    check("loop shape", doc.get("shape") == "control-flow")
-    check("loop reason", doc.get("shape_reason") == "loop-cycle")
-    check("loop bound kind", doc.get("bound_kind") == "none")
-    check("loop reachable bodies", doc.get("reachable_body_count") == 0)
+    check("loop shape", doc.get("shape") == "branch-graph")
+    check("loop reason", doc.get("shape_reason") == "bounded-loop")
+    check("loop bound kind", doc.get("bound_kind") == "branch-upper-bound")
+    check("loop bound", doc.get("bound") == 12, str(doc.get("bound")))
+    check("loop reachable bodies", doc.get("reachable_body_count") == 2)
+    check("loop call edges", doc.get("call_edge_count") == 1)
+    check("loop max executions", doc.get("max_body_executions") == 3)
     check("loop charged", v8.get("metered", {}).get("charged") == "12")
 
     # 8. An imported table target is rejected as import-call before execution.

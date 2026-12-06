@@ -13,6 +13,8 @@
 
 本文件记录 C10 冻结时的测量，自 2026-12-07 起取代 `gc-phase-c9-baseline-1`；C9 的可枚举间接调用目标与 `reachable-call-upper-bound` 保持不变，C9 的源码摘要不再表示当前行为。
 
+本文件自 2026-12-07 起由 `gc-phase-c11-baseline-1` 取代：C11 新增直接尾调用与可枚举 `return_call_indirect` 的调用边，并允许目标可枚举的 `call_indirect` 位于规范循环内按迭代次数加权；C10 的源码摘要、163 项契约计数与循环内间接调用的 `loop-cycle` 断言均为历史测量，不再表示当前行为。
+
 ## 1 冻结状态
 
 | 字段 | 内容 |

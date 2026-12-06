@@ -1,0 +1,38 @@
+gc-phase-c11-baseline: gc-phase-c11-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 129
+source-digest-sha256: 8030d03751d4d462aae937e5d256785afde0f9ebc3a207d9720c6fd551c0d9ac
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-countdown-step2-original-sha256: c8e6506646ef68d0c7bcc6af73c6d3001ccc1488b1c67018bba0f6a783c3516d
+fixture-countdown-step2-instrumented-sha256: a250e10605f60d7fddf2f74b8730f5e7ea172528f5b7960bafc1a7a3a4932756
+fixture-indirect-loop-one-original-sha256: bed29c1d01958a539f2332882c7f68af79ba51c44b7551200b29a8be30dc694f
+fixture-indirect-loop-one-instrumented-sha256: 41f353e7d0e89e88474fa0143e6a6c2423620c3aa7e3e6b60e97f8e8aea05210
+fixture-indirect-loop-second-original-sha256: 5186c18b3d4e59f0ae462f332efe5f73c74a34ba12887cc98c9553114eccf60d
+fixture-indirect-loop-second-instrumented-sha256: e1ab925d4fa32e63df69ee17decb77695bc79a8f670da3aa02611b2ac70d9a0a
+fixture-indirect-loop-two-sites-original-sha256: 54c8eab83ab9ca907300a933bed44537297ae886a23e49878e0b3d0a922f37e7
+fixture-indirect-loop-two-sites-instrumented-sha256: d08545836011a5402b74c43dfc2739de070a5c3910a87b380a1ead62b7c86eed
+fixture-indirect-loop-passive-original-sha256: 0228818db3db4276303d381c8e7c23922dc0d5045900108f46443db3f0098626
+fixture-indirect-loop-passive-instrumented-sha256: 85a93780bd4223201d79783ac8fea28e55d2faaab86ae106bc7ae78239399f03
+fixture-tail-direct-original-sha256: f9a30ebfe2b0420ffe8d11d865e2197500ec9e76b507345c9eea0fab2e5b8c8c
+fixture-tail-direct-instrumented-sha256: 860e55aae5527b8c90d43e9728cfd945daa0cab162715bdef34781152f353318
+fixture-tail-loop-original-sha256: 9738f71199938b137df27f8055357cfdd538655dcbc9b68574aeda02125bff48
+fixture-tail-loop-instrumented-sha256: 2411494c22edb63948a7391e374e0f210e3a77528192a8aec170546d2851ae1f
+fixture-tail-indirect-original-sha256: b27ad727a97c084ee1b3224d48b0a0a2aeca91551c7b969e3c1749efc949785c
+fixture-tail-indirect-instrumented-sha256: 5b35ef089accfc8ba3f0f95075a33979dd16a75bd35e2f060f29ed975c2eb819
+fixture-tail-indirect-loop-original-sha256: e548ca049008fdd1d7469b49bb8ec48f32c031a6d6bb0c285410f5f12f77f667
+fixture-tail-indirect-loop-instrumented-sha256: d01a17e15c40cb13cbde335693e6975f3b5aef47d4f15422d633979aadf73707
+fixture-tail-imported-original-sha256: 78d7f369bf9671d6c4c0f6536037a7340b976a0b50379b80d8c0bc57e8771df5
+fixture-tail-imported-instrumented-sha256: 00c4ca970e459646b00158fb48d2a7cfe2399a6f7ed836906d7a6fff454a4df6
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: countdown-step2 shape branch-graph reason bounded-loop bound-kind branch-upper-bound bound 6 charge 6; indirect-loop-one bound 16 sites 4 static 8 expected 16 edges 2 max-exec 2 charge 8; indirect-loop-second bound 16 charge 12; indirect-loop-two-sites bound 28 edges 4 max-exec 4 charge 16; indirect-loop-passive control-flow indirect-call bound none reachable 0/0/0/0 status passed charge 2; tail-direct call-graph acyclic-calls bound-kind reachable-call-cost bound 4 charge 4; tail-loop bound 8 max-exec 2 charge 4; tail-indirect call-graph acyclic-calls bound-kind reachable-call-upper-bound bound 6 edges 2 charge 2; tail-indirect-loop control-flow loop-cycle bound none reachable 0/0/0/0 status passed charge 4; tail-imported control-flow import-call bound none status not-executed; budget 1 below static 16 charge 2
+contract: gc_phase_c11_test 195/195 cases passed
+external: wasm-tools validate 20/20 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 367/367 on each of wasm, wasm-gc, js, native; native integration 154/154
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: pending

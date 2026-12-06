@@ -1351,7 +1351,7 @@ test "gc c9: table write in any body keeps indirect-call" {
 }
 
 ///|
-test "gc c9: indirect call inside a canonical loop stays loop-cycle" {
+test "gc c11: enumerated indirect call inside a canonical loop is weighted" {
   let loop_root = b"\x01\x01\x7f" +
     b"\x41\x03\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
@@ -1362,9 +1362,13 @@ test "gc c9: indirect call inside a canonical loop stays loop-cycle" {
     gc9_test_table_module([loop_root, gc9_test_target_one()], 0, [1]),
     "run",
   )
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
-  assert_eq(shape.bound_kind, "none")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.static_cost_total, 4L)
+  assert_eq(shape.expected_charge, 12L)
+  assert_eq(shape.bound, 12L)
+  assert_eq(shape.call_edge_count, 1)
+  assert_eq(shape.max_body_executions, 3L)
 }
 
 ///|
@@ -1567,12 +1571,189 @@ test "gc c10: callee loop cost is multiplied by the call weight" {
 }
 
 ///|
-test "gc c10: indirect call inside a bounded loop stays unbounded" {
+test "gc c11: enumerated indirect call inside a loop is weighted by the trip count" {
   let shape = @gcprofile.gc_run_shape(
     gc9_test_table_module(
       [
         b"\x01\x01\x7f" + b"\x41\x02\x21\x00" +
         b"\x03\x40" + gc7_test_site() + b"\x41\x00\x11\x00\x00\x1a" +
+        b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+        b"\x0b\x41\x00\x0b",
+        gc9_test_target_one(),
+        gc9_test_target_two(),
+      ],
+      0,
+      [1, 2],
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.static_cost_total, 8L)
+  assert_eq(shape.expected_charge, 16L)
+  assert_eq(shape.bound, 16L)
+  assert_eq(shape.reachable_body_count, 3)
+  assert_eq(shape.reachable_site_count, 4)
+  assert_eq(shape.call_edge_count, 2)
+  assert_eq(shape.max_body_executions, 2L)
+}
+
+///|
+test "gc c11: direct return_call joins the call graph" {
+  let shape = @gcprofile.gc_run_shape(
+    gc5_test_multi_module(
+      [
+        b"\x00" + gc7_test_site() + b"\x12\x01\x0b",
+        b"\x00" + gc7_test_site() + b"\x0b",
+      ],
+      0,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "call-graph")
+  assert_eq(shape.shape_reason, "acyclic-calls")
+  assert_eq(shape.static_cost_total, 4L)
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound_kind, "reachable-call-cost")
+  assert_eq(shape.bound, 4L)
+  assert_eq(shape.reachable_body_count, 2)
+  assert_eq(shape.reachable_site_count, 2)
+  assert_eq(shape.call_edge_count, 1)
+  assert_eq(shape.max_body_executions, 1L)
+}
+
+///|
+test "gc c11: direct return_call inside a loop is weighted by the trip count" {
+  let shape = @gcprofile.gc_run_shape(
+    gc5_test_multi_module(
+      [
+        b"\x01\x01\x7f" + b"\x41\x02\x21\x00" +
+        b"\x03\x40" + gc7_test_site() + b"\x12\x01" +
+        b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+        b"\x0b\x41\x00\x0b",
+        b"\x00" + gc7_test_site() + b"\x0b",
+      ],
+      0,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.static_cost_total, 4L)
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+  assert_eq(shape.call_edge_count, 1)
+  assert_eq(shape.max_body_executions, 2L)
+}
+
+///|
+test "gc c11: enumerated return_call_indirect targets join the call graph" {
+  let shape = @gcprofile.gc_run_shape(
+    gc9_test_table_module(
+      [
+        b"\x00\x41\x00\x13\x00\x00\x0b",
+        gc9_test_target_one(),
+        gc9_test_target_two(),
+      ],
+      0,
+      [1, 2],
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "call-graph")
+  assert_eq(shape.shape_reason, "acyclic-calls")
+  assert_eq(shape.static_cost_total, 6L)
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound_kind, "reachable-call-upper-bound")
+  assert_eq(shape.bound, 6L)
+  assert_eq(shape.call_edge_count, 2)
+  assert_eq(shape.max_body_executions, 1L)
+}
+
+///|
+test "gc c11: passive return_call_indirect target stays indirect-call" {
+  let shape = @gcprofile.gc_run_shape(
+    gc9_test_table_module_payload(
+      [b"\x00\x41\x00\x13\x00\x00\x0b", gc9_test_target_one()],
+      0,
+      b"\x01\x01\x00\x02\x01\x02",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "indirect-call")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c11: call_ref stays indirect-call" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(b"\x00\xd0\x70\x14\x00\x0b", 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "indirect-call")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c11: return_call cycle stays unbound" {
+  let shape = @gcprofile.gc_run_shape(
+    gc5_test_multi_module(
+      [b"\x00\x12\x01\x0b", b"\x00\x12\x00\x0b"],
+      0,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "call-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c11: return_call to an imported function stays import-call" {
+  let shape = @gcprofile.gc_run_shape(
+    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x05\x01\x60\x00\x01\x7f" +
+    b"\x02\x07\x01\x01\x6d\x01\x66\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x07\x07\x01\x03\x72\x75\x6e\x00\x01" +
+    b"\x0a\x06\x01\x04\x00\x12\x00\x0b",
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "import-call")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c11: passive indirect call inside a loop stays indirect-call" {
+  let shape = @gcprofile.gc_run_shape(
+    gc9_test_table_module_payload(
+      [
+        b"\x01\x01\x7f" + b"\x41\x02\x21\x00" +
+        b"\x03\x40" + gc7_test_site() + b"\x41\x00\x11\x00\x00\x1a" +
+        b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+        b"\x0b\x41\x00\x0b",
+        gc9_test_target_one(),
+      ],
+      0,
+      b"\x01\x01\x00\x02\x01\x02",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "indirect-call")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c11: enumerated return_call_indirect inside a loop stays loop-cycle" {
+  let shape = @gcprofile.gc_run_shape(
+    gc9_test_table_module(
+      [
+        b"\x01\x01\x7f" + b"\x41\x02\x21\x00" +
+        b"\x03\x40" + gc7_test_site() + b"\x41\x00\x13\x00\x00" +
         b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
         b"\x0b\x41\x00\x0b",
         gc9_test_target_one(),

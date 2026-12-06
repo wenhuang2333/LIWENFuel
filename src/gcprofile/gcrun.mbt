@@ -1,5 +1,5 @@
 ///|
-/// Phase C C9：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C11：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -9,16 +9,19 @@
 /// 上界在三种形状下成立：
 /// - 直线型（全部函数体内没有分支或调用）：`static_cost_total` 是上界，
 ///   `expected_charge` 是被调函数体内的精确扣费；
-/// - 无环调用图（可达函数体内没有分支、不可枚举的间接调用或导入调用，
-///   且调用图无环；`call_indirect` 的目标取自静态可枚举的元素段时按全部
-///   目标加入调用边）：按每个函数体的执行次数加权求和，`expected_charge`
-///   等于上界；含可枚举间接目标时全部目标集是保守上界，`bound_kind` 记为
-///   `reachable-call-upper-bound`；
+/// - 无环调用图（可达函数体内没有分支、不可枚举的间接/函数引用调用或
+///   导入调用，且调用图无环；`call_indirect`/`return_call_indirect` 的目标
+///   取自静态可枚举的元素段时按全部目标加入调用边，直接 `return_call`
+///   按目标函数加入一条边）：按每个函数体的执行次数加权求和，
+///   `expected_charge` 等于上界；含可枚举间接目标时全部目标集是保守上界，
+///   `bound_kind` 记为 `reachable-call-upper-bound`；
 /// - 结构化分支图（可达函数体内的 `block`/`if`/`else`/`br`/`br_if`/
 ///   `br_table`/`return` 不构成回边，或回边是规范递减/递增循环，且调用图
 ///   无环、不调用导入函数）：逐函数体取分支路径的最大站点成本，有界循环
-///   按迭代次数乘以其循环体最大值，再按执行次数加权；`expected_charge`
-///   是该上界，完成扣费只要求不超过它。
+///   按迭代次数乘以其循环体最大值，再按执行次数加权；循环内的直接调用、
+///   直接尾调用与目标可静态枚举的间接调用按外侧迭代次数加权；目标不可枚举
+///   的间接调用、循环内的 `return_call_indirect` 与函数引用调用使该循环不
+///   声明上界；`expected_charge` 是该上界，完成扣费只要求不超过它。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -281,9 +284,10 @@ fn gc_run_branch_opcode(op : Int) -> Bool {
 }
 
 ///|
-/// 间接、尾或函数引用调用：`call_indirect`（0x11）、`return_call`（0x12）、
-/// `return_call_indirect`（0x13）、`call_ref`（0x14）、`return_call_ref`
-/// （0x15）。它们的目标不能由静态直接调用图确定。
+/// 间接、尾或函数引用调用操作码族：`call_indirect`（0x11）、`return_call`
+/// （0x12）、`return_call_indirect`（0x13）、`call_ref`（0x14）、
+/// `return_call_ref`（0x15）。调用方把目标可静态确定的 `return_call` 当作
+/// 直接调用边处理，其余成员按目标可否枚举分类。
 fn gc_run_indirect_opcode(op : Int) -> Bool {
   op >= 0x11 && op <= 0x15
 }
@@ -438,10 +442,13 @@ fn gc_run_apply_edge_weights(
   edges : Array[Array[Int]],
   edge_sites : Array[Array[Int]],
   edge_weights : Array[Array[Int64]],
+  allow_indirect : Bool,
 ) -> Unit raise @wasm.LfError {
   for node in order {
     let instrs = codes[node].instrs
-    let (open_end, _, loop_trips) = gc_run_branch_layout(instrs, local_kinds[node])
+    let (open_end, _, loop_trips) = gc_run_branch_layout(
+      instrs, local_kinds[node], allow_indirect,
+    )
     let site_weights : Array[Int64] = []
     let mut k = 0
     while k < instrs.length() {
@@ -552,14 +559,15 @@ fn gc_run_local_kinds(
 /// `const 0; local.set L; loop … local.get L; const S; add; local.tee L;
 /// const C; lt_u; br_if 0; end`，C ≥ 1、S ≥ 1，迭代次数为
 /// `ceil(C/S)`。
-/// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含间接调用；
-/// 直接调用按外层循环迭代次数加权计入调用边。任何不匹配都按 `loop-cycle`
-/// 拒绝。
+/// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含不可枚举的
+/// 间接调用；直接调用、直接尾调用与可枚举目标集合的 `call_indirect` 按外层
+/// 循环迭代次数加权计入调用边。任何不匹配都按 `loop-cycle` 拒绝。
 fn gc_run_loop_trip(
   instrs : Array[@wasm.Instr],
   start : Int,
   end : Int,
   local_kinds : Array[Int],
+  allow_indirect : Bool,
 ) -> Int64 raise @wasm.LfError {
   let loop_offset = instrs[start].offset
   match instrs[start].imm {
@@ -800,7 +808,8 @@ fn gc_run_loop_trip(
   let mut k = start + 1
   while k < end {
     let op = instrs[k].opcode
-    if gc_run_indirect_opcode(op) {
+    if gc_run_indirect_opcode(op) &&
+      !(op == 0x12 || (op == 0x11 && allow_indirect)) {
       gc_run_loop_unbounded(instrs[k].offset)
     }
     if (op == 0x21 || op == 0x22) && k != tee_index {
@@ -852,6 +861,7 @@ fn gc_run_record_back_edge(
 fn gc_run_branch_layout(
   instrs : Array[@wasm.Instr],
   local_kinds : Array[Int],
+  allow_indirect : Bool,
 ) -> (Array[Int], Array[Int], Array[Int64]) raise @wasm.LfError {
   let n = instrs.length()
   let open_end : Array[Int] = []
@@ -897,7 +907,9 @@ fn gc_run_branch_layout(
             if back_site[start] != k - 1 {
               gc_run_loop_unbounded(instrs[start].offset)
             }
-            loop_trips[start] = gc_run_loop_trip(instrs, start, k, local_kinds)
+            loop_trips[start] = gc_run_loop_trip(
+              instrs, start, k, local_kinds, allow_indirect,
+            )
           }
         }
       }
@@ -1027,9 +1039,10 @@ fn gc_run_body_max(
   instrs : Array[@wasm.Instr],
   costs : Array[Int64],
   local_kinds : Array[Int],
+  allow_indirect : Bool,
 ) -> GcRunBodyMax raise @wasm.LfError {
   let (open_end, open_else, loop_trips) =
-    gc_run_branch_layout(instrs, local_kinds)
+    gc_run_branch_layout(instrs, local_kinds, allow_indirect)
   gc_run_branch_max(
     instrs, costs, open_end, open_else, loop_trips, 0, instrs.length(),
   )
@@ -1268,9 +1281,9 @@ pub fn gc_run_shape(
       if gc_run_branch_opcode(ins.opcode) {
         branch_body[b] = true
       }
-      if gc_run_indirect_opcode(ins.opcode) {
+      if ins.opcode != 0x12 && gc_run_indirect_opcode(ins.opcode) {
         let mut enumerated = false
-        if ins.opcode == 0x11 {
+        if ins.opcode == 0x11 || ins.opcode == 0x13 {
           match indirect_targets {
             Some(targets) =>
               match ins.imm {
@@ -1306,7 +1319,7 @@ pub fn gc_run_shape(
       if gc_run_unsupported_control_opcode(ins.opcode) {
         unsupported_body[b] = true
       }
-      if ins.opcode == 0x10 {
+      if ins.opcode == 0x10 || ins.opcode == 0x12 {
         let target = match ins.imm {
           @wasm.Imm::Idx(value) => value
           _ => -1
@@ -1391,9 +1404,14 @@ pub fn gc_run_shape(
         let mut bounded_loop = false
         let mut branch_failure = ""
         let mut counts : Array[Int64] = []
+        let allow_indirect = match indirect_targets {
+          Some(_) => true
+          None => false
+        }
         let _ = try {
           gc_run_apply_edge_weights(
             m.codes, body_local_kinds, order, edges, edge_sites, edge_weights,
+            allow_indirect,
           )
           counts = gc_run_call_counts(
             body_count, edges, edge_weights, order, body_index,
@@ -1401,6 +1419,7 @@ pub fn gc_run_shape(
           for node in order {
             let own = gc_run_body_max(
               m.codes[node].instrs, costs[node], body_local_kinds[node],
+              allow_indirect,
             )
             weighted = gc_run_i64_add(
               weighted,
