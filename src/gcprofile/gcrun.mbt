@@ -1,5 +1,5 @@
 ///|
-/// Phase C C23：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C24：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -50,8 +50,11 @@
 /// 可以作为直接调用的实参；`i32.const`、`local.get` 与 `local.tee` 形式
 /// 与已知参数一样按调用点传播，全部可达调用点仍须同值。
 /// 自 C23 起，规范 i32 循环的递减初值或递增上界还可以直接由 `global.get`
-/// 读取模块的已知不可变 i32 全局常量；导入全局、可变全局、零/负值及其他
-/// 初始化形式保持 `loop-cycle`。`i64` 循环初值与上界仍只接受常量。
+/// 读取模块的已知不可变 i32 全局常量；C24 把同一位置扩展为纯 i32 表达式
+/// 窗口：`i32.const`、已知 `local.get`、已知 `global.get` 与全部 i32 二元
+/// 运算可组合成一个值，窗口内不写入局部，且不得读取循环计数器。导入全局、
+/// 可变全局、零/负值、`local.set`/`local.tee` 与其他操作码保持 `loop-cycle`；
+/// 循环步长仍只接受常量，`i64` 循环初值与上界也仍只接受常量。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -839,6 +842,124 @@ fn gc_run_argument_window_start(
 }
 
 ///|
+/// 从 `last` 向前按栈效果收集恰好一个纯 i32 值，返回该表达式的首指令
+/// 索引；只允许 `i32.const`、`local.get`、`global.get` 与 0x6A..0x78 的
+/// i32 二元运算。`local.set`/`local.tee`、其他操作码或无法闭合时返回 -1。
+fn gc_run_loop_expression_start(
+  instrs : Array[@wasm.Instr],
+  last : Int,
+) -> Int {
+  if last < 0 || last >= instrs.length() {
+    return -1
+  }
+  let mut i = last
+  let mut need = 1
+  while need > 0 {
+    if i < 0 {
+      return -1
+    }
+    let op = instrs[i].opcode
+    if op == 0x41 || op == 0x20 || op == 0x23 {
+      need = need - 1
+    } else if op >= 0x6A && op <= 0x78 {
+      need = need + 1
+    } else {
+      return -1
+    }
+    i = i - 1
+  }
+  i + 1
+}
+
+///|
+/// 规范循环初值或上界的一个纯 i32 表达式窗口：从 `last` 向前按栈效果
+/// 收集恰好一个值，只允许 `i32.const`、已知 `local.get`、已知不可变 i32
+/// 全局的 `global.get` 与 0x6A..0x78 的 i32 二元运算。窗口内出现
+/// `local.set`/`local.tee`、其他操作码、读取 `forbidden_local`、越界索引
+/// 或结果不在 1..2^31-1 时返回 -1，交由调用方按 `loop-cycle` 拒绝。
+fn gc_run_loop_expression_value(
+  instrs : Array[@wasm.Instr],
+  last : Int,
+  local_kinds : Array[Int],
+  known_values : Array[Int64],
+  global_values : Array[Int64],
+  forbidden_local : Int,
+) -> Int64 {
+  let start = gc_run_loop_expression_start(instrs, last)
+  if start < 0 {
+    return -1L
+  }
+  let stack : Array[Int64] = []
+  let mut sp = 0
+  let mut failed = false
+  let mut k = start
+  while k <= last && !failed {
+    let op = instrs[k].opcode
+    if op == 0x41 {
+      match instrs[k].imm {
+        @wasm.Imm::I32(value) => {
+          let value = gc_run_wrap_i32(value.to_int64())
+          if sp < stack.length() {
+            stack[sp] = value
+          } else {
+            stack.push(value)
+          }
+          sp = sp + 1
+        }
+        _ => failed = true
+      }
+    } else if op == 0x20 {
+      match instrs[k].imm {
+        @wasm.Imm::Idx(source) =>
+          if source == forbidden_local || source < 0 ||
+            source >= known_values.length() || source >= local_kinds.length() ||
+            local_kinds[source] != 0x7f || known_values[source] < 1L {
+            failed = true
+          } else {
+            let value = known_values[source]
+            if sp < stack.length() {
+              stack[sp] = value
+            } else {
+              stack.push(value)
+            }
+            sp = sp + 1
+          }
+        _ => failed = true
+      }
+    } else if op == 0x23 {
+      match instrs[k].imm {
+        @wasm.Imm::Idx(source) =>
+          if source < 0 || source >= global_values.length() ||
+            global_values[source] < 1L {
+            failed = true
+          } else {
+            let value = global_values[source]
+            if sp < stack.length() {
+              stack[sp] = value
+            } else {
+              stack.push(value)
+            }
+            sp = sp + 1
+          }
+        _ => failed = true
+      }
+    } else if sp < 2 {
+      failed = true
+    } else {
+      let b = stack[sp - 1]
+      let a = stack[sp - 2]
+      sp = sp - 1
+      stack[sp - 1] = gc_run_i32_binop(op, a, b)
+    }
+    k = k + 1
+  }
+  if failed || sp != 1 {
+    return -1L
+  }
+  stack[0]
+}
+
+///|
 /// 直接调用点传入的逐参数已知 i32 实参元组。先从调用指令向前按栈效果
 /// 确定实参窗口，再从窗口起点正向解释白名单指令：`i32.const`、调用方逐
 /// 局部已知值数组中的 `local.get`、已知不可变 i32 全局的 `global.get`、
@@ -1254,9 +1375,13 @@ fn gc_run_propagate_params(
 /// 读取的 i32 局部；此时 `known_values[P]` 必须来自导出调用实参、C13 的
 /// 直接调用点传播，或入口直线段中赋值一次的 i32 局部。参数或局部在函数
 /// 体内被多次写入、来源未知或赋值位于控制流之后时保持未知。
-/// i32 形状中的初值/上界也可以直接是 `global.get G`：`global_values[G]` 必须
-/// 是模块中不可变、由单个 `i32.const 1..2^31-1` 初始化的 i32 全局常量；
-/// 导入、可变、零/负值及其他初始化形式保持 `loop-cycle`。
+/// i32 形状中的初值/上界是一个纯 i32 表达式窗口：从 `local.set L` 前或
+/// `lt_u` 前的最后一条指令向前按栈效果收集一个值，只允许 `i32.const`、
+/// 已知 `local.get`、已知 `global.get` 与 0x6A..0x78 的全部 i32 二元运算
+/// （32 位环绕，结果须在 1..2^31-1）；窗口内不得写入局部，也不得读取
+/// 计数器 L。`global.get G` 的值来自 C22 的已知全局值域：只有不可变 i32、
+/// 单个 `i32.const 1..2^31-1` 初始化的定义全局才可得；导入、可变、零/负值
+/// 及其他初始化形式保持 `loop-cycle`。循环步长仍只接受常量。
 /// i64 形状仍只接受常量。
 /// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含不可枚举的
 /// 间接调用；直接调用、直接尾调用与可枚举目标集合的 `call_indirect` 按外层
@@ -1289,52 +1414,6 @@ fn gc_run_loop_trip(
   let mut init_kind = 0
   let mut init_i32 = 0
   let mut init_i64 : Int64 = 0L
-  let mut init_local = -1
-  match init_const.opcode {
-    0x41 => {
-      init_kind = 0x7f
-      match init_const.imm {
-        @wasm.Imm::I32(value) => init_i32 = value
-        _ => gc_run_loop_unbounded(init_const.offset)
-      }
-    }
-    0x42 => {
-      init_kind = 0x7e
-      match init_const.imm {
-        @wasm.Imm::I64(value) => init_i64 = value
-        _ => gc_run_loop_unbounded(init_const.offset)
-      }
-    }
-    0x20 => {
-      match init_const.imm {
-        @wasm.Imm::Idx(source) => {
-          if source < 0 || source >= known_values.length() ||
-            source >= local_kinds.length() || local_kinds[source] != 0x7f ||
-            known_values[source] < 1L {
-            gc_run_loop_unbounded(init_const.offset)
-          }
-          init_kind = 0x7f
-          init_i32 = known_values[source].to_int()
-          init_local = source
-        }
-        _ => gc_run_loop_unbounded(init_const.offset)
-      }
-    }
-    0x23 => {
-      match init_const.imm {
-        @wasm.Imm::Idx(source) => {
-          if source < 0 || source >= global_values.length() ||
-            global_values[source] < 1L {
-            gc_run_loop_unbounded(init_const.offset)
-          }
-          init_kind = 0x7f
-          init_i32 = global_values[source].to_int()
-        }
-        _ => gc_run_loop_unbounded(init_const.offset)
-      }
-    }
-    _ => gc_run_loop_unbounded(init_const.offset)
-  }
   let counter = match init_set.imm {
     @wasm.Imm::Idx(value) => value
     _ => {
@@ -1342,12 +1421,38 @@ fn gc_run_loop_trip(
       0
     }
   }
+  if init_const.opcode == 0x42 {
+    init_kind = 0x7e
+    match init_const.imm {
+      @wasm.Imm::I64(value) => init_i64 = value
+      _ => gc_run_loop_unbounded(init_const.offset)
+    }
+  } else {
+    let zero_init = if init_const.opcode == 0x41 {
+      match init_const.imm {
+        @wasm.Imm::I32(value) => value == 0
+        _ => false
+      }
+    } else {
+      false
+    }
+    if zero_init {
+      init_kind = 0x7f
+      init_i32 = 0
+    } else {
+      let value = gc_run_loop_expression_value(
+        instrs, start - 2, local_kinds, known_values, global_values, counter,
+      )
+      if value < 1L {
+        gc_run_loop_unbounded(init_const.offset)
+      }
+      init_kind = 0x7f
+      init_i32 = value.to_int()
+    }
+  }
   if counter < 0 || counter >= local_kinds.length() ||
     local_kinds[counter] != init_kind {
     gc_run_loop_unbounded(init_set.offset)
-  }
-  if init_local >= 0 && init_local == counter {
-    gc_run_loop_unbounded(init_const.offset)
   }
   let br = instrs[end - 1]
   if br.opcode != 0x0D {
@@ -1449,16 +1554,23 @@ fn gc_run_loop_trip(
     trip = init_i64 / step
     tee_index = end - 4
   } else if tail_head == 0x49 || tail_head == 0x54 {
-    // 递增：get, const 1, add, tee, const C, lt_u, br_if。
+    // 递增：get, const 1, add, tee, 初值/上界表达式, lt_u, br_if。
     if end < start + 7 {
       gc_run_loop_unbounded(loop_offset)
     }
-    let get = instrs[end - 7]
-    let one = instrs[end - 6]
-    let add = instrs[end - 5]
-    let tee = instrs[end - 4]
     let bound = instrs[end - 3]
     let lt = instrs[end - 2]
+    let mut bound_start = end - 3
+    if bound.opcode != 0x42 {
+      bound_start = gc_run_loop_expression_start(instrs, end - 3)
+    }
+    if bound_start < start + 5 {
+      gc_run_loop_unbounded(bound.offset)
+    }
+    let get = instrs[bound_start - 4]
+    let one = instrs[bound_start - 3]
+    let add = instrs[bound_start - 2]
+    let tee = instrs[bound_start - 1]
     if get.opcode != 0x20 || tee.opcode != 0x22 {
       gc_run_loop_unbounded(br.offset)
     }
@@ -1498,39 +1610,9 @@ fn gc_run_loop_trip(
       if init_i32 != 0 || add.opcode != 0x6A || lt.opcode != 0x49 {
         gc_run_loop_unbounded(br.offset)
       }
-      let mut bound_value = -1L
-      if bound.opcode == 0x41 {
-        match bound.imm {
-          @wasm.Imm::I32(value) => bound_value = value.to_int64()
-          _ => gc_run_loop_unbounded(bound.offset)
-        }
-      } else if bound.opcode == 0x20 {
-        match bound.imm {
-          @wasm.Imm::Idx(source) => {
-            if source < 0 || source >= known_values.length() ||
-              source >= local_kinds.length() ||
-              local_kinds[source] != 0x7f ||
-              known_values[source] < 1L {
-              gc_run_loop_unbounded(bound.offset)
-            }
-            bound_value = known_values[source]
-          }
-          _ => gc_run_loop_unbounded(bound.offset)
-        }
-      } else if bound.opcode == 0x23 {
-        match bound.imm {
-          @wasm.Imm::Idx(source) => {
-            if source < 0 || source >= global_values.length() ||
-              global_values[source] < 1L {
-              gc_run_loop_unbounded(bound.offset)
-            }
-            bound_value = global_values[source]
-          }
-          _ => gc_run_loop_unbounded(bound.offset)
-        }
-      } else {
-        gc_run_loop_unbounded(bound.offset)
-      }
+      let bound_value = gc_run_loop_expression_value(
+        instrs, end - 3, local_kinds, known_values, global_values, counter,
+      )
       if bound_value < 1L {
         gc_run_loop_unbounded(bound.offset)
       }
@@ -1559,7 +1641,7 @@ fn gc_run_loop_trip(
         trip = trip + 1L
       }
     }
-    tee_index = end - 4
+    tee_index = bound_start - 1
   } else {
     gc_run_loop_unbounded(br.offset)
   }

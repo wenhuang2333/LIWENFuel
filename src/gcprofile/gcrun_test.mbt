@@ -3375,6 +3375,79 @@ test "gc c23: an imported global init stays unbounded" {
 }
 
 ///|
+test "gc c24: global plus constant bounds a countdown init" {
+  let root = b"\x01\x01\x7f" + b"\x23\x00\x41\x02\x6a\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root, gc23_test_leaf_body(), b"\x01\x7f\x00\x41\x04\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c24: global plus constant bounds an ascending loop" {
+  let root = b"\x01\x01\x7f" + b"\x41\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6a\x22\x00\x23\x00\x41\x03\x6a\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root, gc23_test_leaf_body(), b"\x01\x7f\x00\x41\x02\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c24: a known local plus constant bounds an ascending loop" {
+  let body = b"\x01\x02\x7f" + b"\x41\x05\x21\x01" + b"\x41\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6a\x22\x00" + b"\x20\x01\x41\x01\x6a" +
+    b"\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c24: a bound expression reading the counter stays unbounded" {
+  let body = b"\x01\x01\x7f" + b"\x41\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6a\x22\x00" + b"\x20\x00\x41\x02\x6a" +
+    b"\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c24: a tee in the init window stays unbounded" {
+  let body = b"\x01\x01\x7f" + b"\x41\x06\x22\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
 test "gc c19: a two-parameter callee forwards one value to a leaf" {
   let leaf = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
