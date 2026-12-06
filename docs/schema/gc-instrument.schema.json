@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/gc-instrument.schema.json",
+  "title": "gc-instrument-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_version",
+    "cost_model",
+    "cost_model_sha256",
+    "layout_id",
+    "layout_sha256",
+    "status",
+    "original_sha256",
+    "instrumented_sha256",
+    "erased_sha256",
+    "start_fuel",
+    "body_count",
+    "instruction_count",
+    "site_count",
+    "charge_points",
+    "static_cost_total",
+    "receipt_ready",
+    "sites",
+    "report_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "gc-instrument-v1" },
+    "profile_version": { "const": "gc-restricted-1" },
+    "cost_model": { "const": "gc-cost-v1" },
+    "cost_model_sha256": { "$ref": "#/$defs/hex" },
+    "layout_id": { "const": "gc-metering-layout-v1" },
+    "layout_sha256": { "$ref": "#/$defs/hex" },
+    "status": { "const": "instrumented-static" },
+    "original_sha256": { "$ref": "#/$defs/hex" },
+    "instrumented_sha256": { "$ref": "#/$defs/hex" },
+    "erased_sha256": { "$ref": "#/$defs/hex" },
+    "start_fuel": { "const": 100000000 },
+    "body_count": { "type": "integer", "minimum": 1 },
+    "instruction_count": { "type": "integer", "minimum": 0, "maximum": 1048576 },
+    "site_count": { "type": "integer", "minimum": 1, "maximum": 1048576 },
+    "charge_points": { "type": "integer", "minimum": 1, "maximum": 1048576 },
+    "static_cost_total": { "type": "integer", "minimum": 0 },
+    "receipt_ready": { "const": false },
+    "sites": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1048576,
+      "items": { "$ref": "#/$defs/site" }
+    },
+    "report_sha256": { "$ref": "#/$defs/hex" }
+  },
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["body_index", "offset", "subopcode", "name", "cost"],
+      "properties": {
+        "body_index": { "type": "integer", "minimum": 0 },
+        "offset": { "type": "integer", "minimum": 0 },
+        "subopcode": { "type": "integer", "minimum": 20, "maximum": 23 },
+        "name": {
+          "enum": ["ref.test", "ref.test null", "ref.cast", "ref.cast null"]
+        },
+        "cost": { "const": 2 }
+      }
+    }
+  }
+}

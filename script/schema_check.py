@@ -615,6 +615,18 @@ def main():
     gc_type_ok.write_bytes(gc_type_check_valid_module())
     gc_type_bad = work / "gc-type-check-invalid.wasm"
     gc_type_bad.write_bytes(gc_type_check_invalid_module())
+    gc_metered = work / "gc-cast.metered.wasm"
+    gc_instrument_report = work / "gc-cast.instrument.json"
+    rc, _, err = run(cli, ["gc-instrument", str(gc_cast), "-o", str(gc_metered),
+                           "--report", str(gc_instrument_report)], root)
+    if rc != 0:
+        print(f"schema: FAIL could not prepare the gc-instrument fixture: {err.strip()[:120]}")
+        return 1
+    gc_erased = work / "gc-cast.erased.wasm"
+    rc, _, err = run(cli, ["gc-erase", str(gc_metered), "-o", str(gc_erased)], root)
+    if rc != 0:
+        print(f"schema: FAIL could not prepare the gc-erase fixture: {err.strip()[:120]}")
+        return 1
 
     cases = []
     def add(case, argv, schema, expected_rc=0):
@@ -707,6 +719,15 @@ def main():
         "gc-inventory-check.schema.json")
     add("gc-inventory-check-v1", ["gc-check-inventory", str(gc_cast), "--profile",
         "gc-restricted-1", "--json"], "gc-inventory-check.schema.json")
+    add("gc-instrument", ["gc-instrument", str(gc_cast), "-o", str(gc_metered),
+        "--report", str(gc_instrument_report), "--json"],
+        "gc-instrument.schema.json")
+    add("gc-instrument-check", ["gc-check-instrument", str(gc_cast), str(gc_metered),
+        "--report", str(gc_instrument_report), "--json"],
+        "gc-instrument-check.schema.json")
+    add("gc-instrument-check-mismatch", ["gc-check-instrument", str(gc_cast),
+        str(gc_erased), "--json"], "gc-instrument-check.schema.json",
+        expected_rc=3)
     add("gc-graph-check", ["gc-check-graph", "examples/moonbit_gc/probe.wasm", "--json"],
         "gc-graph-check.schema.json")
     add("gc-admit-core", ["gc-admit", "examples/add.wasm", "--json"],

@@ -54,6 +54,9 @@ async fn run_cli(argv : Array[String]) -> Int32 {
     "gc-cost" => cmd_gc_cost(argv)
     "gc-check-cost" => cmd_gc_check_cost(argv)
     "gc-metering-plan" => cmd_gc_metering_plan(argv)
+    "gc-instrument" => cmd_gc_instrument(argv)
+    "gc-erase" => cmd_gc_erase(argv)
+    "gc-check-instrument" => cmd_gc_check_instrument(argv)
     "gc-check-plan" => cmd_gc_check_plan(argv)
     "gc-check-inventory" => cmd_gc_check_inventory(argv)
     "gc-check-graph" => cmd_gc_check_graph(argv)
@@ -167,6 +170,15 @@ fn print_usage() -> Unit {
   )
   println(
     "  gc-metering-plan <module.wasm> [--profile VERSION]  bind GC instructions to cost rules",
+  )
+  println(
+    "  gc-instrument <module.wasm> [--profile gc-restricted-1] -o FILE [--report FILE]  insert static precharge and gc-metering-layout-v1",
+  )
+  println(
+    "  gc-erase <metered.wasm> -o FILE        erase the append layout and charge fragments",
+  )
+  println(
+    "  gc-check-instrument <original.wasm> <metered.wasm> [--report FILE]  independently verify sites, layout and byte-exact erasure",
   )
   println(
     "  gc-check-plan <module.wasm> [--profile VERSION] [--plan FILE]  independently rebuild and compare the plan",
