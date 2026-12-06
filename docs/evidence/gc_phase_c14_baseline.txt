@@ -1,0 +1,38 @@
+gc-phase-c14-baseline: gc-phase-c14-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 135
+source-digest-sha256: f7c737b13537c2ab083dff22546d766371edf52f574671789ef8d9673812d548
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-root-local-countdown-original-sha256: a89310f5400ee99d34c6bf27aba7b6af736a55195897a7d6970efce5aded9e6f
+fixture-root-local-countdown-instrumented-sha256: 4de939a7b3612741fd0be7a3a4dba5ed2859243bb95494b25b42a4fc84d5e92f
+fixture-root-local-ascending-original-sha256: c9a38466812b82f6183b9384d3445b7b95d8d7463102b23e981847a4d444aa8b
+fixture-root-local-ascending-instrumented-sha256: 2e9a5d7ecc2cd4eba4bda75ba926c376e3b21cf272e985114abe42e1a1b53087
+fixture-root-param-local-countdown-original-sha256: 33016a867e04630386bc75aff6e5bc62c49c0f65b65abbd4c36926cb5a9c93a4
+fixture-root-param-local-countdown-instrumented-sha256: 8349922dae4fb95d8e80ca7f2a78b164fb14cdb39e7e3448eea8ef56b7b0fad2
+fixture-root-param-local-ascending-original-sha256: 560f27db437d27aa413bcfa69084eb99c67571cb73144245e66663d72a7f1740
+fixture-root-param-local-ascending-instrumented-sha256: 64af80ed8b4b75cdcbd7239acf9661b5021fca7ac3b22f1bb804f2f5e480c5e1
+fixture-callee-local-countdown-original-sha256: fcc1f2e877ed67d13dd2b24880f7a4d4b707ff3d7c892af7f9fd3183a1a44788
+fixture-callee-local-countdown-instrumented-sha256: 955ef8596b11b60be1499853a0abd141bc55ed0462621de2430c172bf20c1624
+fixture-callee-local-ascending-original-sha256: ce570db9c518438e35f1fb9440c76389e019579d2003391949868ab863ff3e00
+fixture-callee-local-ascending-instrumented-sha256: a2f1abf6d386d3ea86030ee75bcf3daecd3652a4cdb15230b34247ef52d07c72
+fixture-local-two-writes-original-sha256: cd95a8fcf3e60f9fe40222f8000ebde3c936ade3fb05e614fb635da34a143fbf
+fixture-local-two-writes-instrumented-sha256: 1e0ca118ac2c6c36bb697e2fb2a3c004b2723b84d0693deca0df8c52b9363d6e
+fixture-local-after-block-original-sha256: eedd65d21b0766ab06bd82970a7bf1c1d4c77f4960df25812fc1521eae668652
+fixture-local-after-block-instrumented-sha256: 55eb503753a8e4e4a82f6776e8b29e96577ffa20358734b4edcb2fe387091bb2
+fixture-param-written-local-copy-original-sha256: 6ada232e231ba90b7ffc9d0f96703872381edac6ce43985602554739a2234861
+fixture-param-written-local-copy-instrumented-sha256: c26fa6d49201a7381fbc73b8d9d53589ee27b8a82f7124ca27be077534bba14f
+fixture-call-argument-local-original-sha256: 88286a3ea20eb0e903818599d0af07f69e5624f63a4910f4c75bd8c777bb5637
+fixture-call-argument-local-instrumented-sha256: 50aec5bd0d8cdd3373a72bc248a442bb78985b07b4a6cc5e7938420a2187d608
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: root-local-countdown bound 6 charge 6; root-local-ascending bound 6 charge 6; root-param-local-countdown arguments 6 bound 6 charge 6; root-param-local-ascending arguments 6 bound 6 charge 6; callee-local-countdown bound 8 charge 8; callee-local-ascending bound 8 charge 8; local-two-writes control-flow loop-cycle bound none expected 2 charge 14; local-after-block control-flow loop-cycle bound none expected 2 charge 12; param-written-local-copy arguments 4 control-flow loop-cycle bound none expected 2 charge 14; call-argument-local control-flow loop-cycle bound none expected 2 charge 8; budget 1 below static 2 charge 2
+contract: gc_phase_c14_test 184/184 cases passed
+external: wasm-tools validate 20/20 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 393/393 on each of wasm, wasm-gc, js, native; native full suite 999/999
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 6ff43318f854634cbed6446cf1b65aa383522efe (core gate all green; 115 evidence files and 94 release artifacts; dirty=false)
