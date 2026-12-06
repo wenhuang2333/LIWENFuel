@@ -31,7 +31,8 @@
 - [GC-PHASE-C13-BASELINE.md](GC-PHASE-C13-BASELINE.md) — Phase C C13 被调函数参数传播基线：直接调用点常量或已知参数传入单 i32 参数函数、同值约束、导出/元素段/`ref.func` 目标的 fail-closed 判定（历史，自 2026-12-07 起由 C14 取代）
 - [GC-PHASE-C14-BASELINE.md](GC-PHASE-C14-BASELINE.md) — Phase C C14 已知局部循环上界基线：入口直线段单次赋值的 i32 局部作为递减初值/递增上界、参数写入与多次写入的 fail-closed 判定（历史，自 2026-12-07 起由 C15 取代）
 - [GC-PHASE-C15-BASELINE.md](GC-PHASE-C15-BASELINE.md) — Phase C C15 已知局部调用实参基线：入口直线段单次赋值的 i32 局部经直接调用点传入单 i32 参数函数、同值约束与异值/未知局部的 fail-closed 判定（历史，自 2026-12-07 起由 C16 取代）
-- [GC-PHASE-C16-BASELINE.md](GC-PHASE-C16-BASELINE.md) — Phase C C16 `local.tee` 基线：tee 写入的入口直线段局部作为循环初值/上界、tee 表达式作为直接调用实参、链式 tee 与双写/控制流后写入的 fail-closed 判定
+- [GC-PHASE-C16-BASELINE.md](GC-PHASE-C16-BASELINE.md) — Phase C C16 `local.tee` 基线：tee 写入的入口直线段局部作为循环初值/上界、tee 表达式作为直接调用实参、链式 tee 与双写/控制流后写入的 fail-closed 判定（历史，自 2026-12-07 起由 C17 取代）
+- [GC-PHASE-C17-BASELINE.md](GC-PHASE-C17-BASELINE.md) — Phase C C17 多值调用点基线：不同已知实参按被调叶函数逐个求最大成本、同值保持精确权重、未知实参/含调用被调/非规范循环的 fail-closed 判定
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

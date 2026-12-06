@@ -2003,7 +2003,7 @@ test "gc c13: two call sites with the same constant are bounded" {
 }
 
 ///|
-test "gc c13: differing call-site constants stay unbounded" {
+test "gc c17: differing call-site constants use the maximum body cost" {
   let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
@@ -2013,9 +2013,12 @@ test "gc c13: differing call-site constants stay unbounded" {
   let shape = @gcprofile.gc_run_shape(
     gc13_test_module(root, helper, false, false), "run",
   )
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
-  assert_eq(shape.bound_kind, "none")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 14L)
+  assert_eq(shape.bound, 14L)
+  assert_eq(shape.call_edge_count, 2)
+  assert_eq(shape.max_body_executions, 2L)
 }
 
 ///|
@@ -2297,7 +2300,7 @@ test "gc c15: two call sites with the same local value are bounded" {
 }
 
 ///|
-test "gc c15: two local values that differ stay unbounded" {
+test "gc c17: differing local values use the maximum body cost" {
   let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
@@ -2308,9 +2311,11 @@ test "gc c15: two local values that differ stay unbounded" {
   let shape = @gcprofile.gc_run_shape(
     gc13_test_module(root, helper, false, false), "run",
   )
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
-  assert_eq(shape.bound_kind, "none")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 14L)
+  assert_eq(shape.bound, 14L)
+  assert_eq(shape.call_edge_count, 2)
 }
 
 ///|
@@ -2529,7 +2534,7 @@ test "gc c16: two tee call sites with the same constant are bounded" {
 }
 
 ///|
-test "gc c16: two tee call sites with different constants stay unbounded" {
+test "gc c17: differing tee call-site constants use the maximum body cost" {
   let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
@@ -2540,8 +2545,11 @@ test "gc c16: two tee call sites with different constants stay unbounded" {
   let shape = @gcprofile.gc_run_shape(
     gc13_test_module(root, helper, false, false), "run",
   )
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 14L)
+  assert_eq(shape.bound, 14L)
+  assert_eq(shape.call_edge_count, 2)
 }
 
 ///|
@@ -2559,4 +2567,76 @@ test "gc c16: tail call through a tee is bounded" {
   assert_eq(shape.expected_charge, 6L)
   assert_eq(shape.bound, 6L)
   assert_eq(shape.call_edge_count, 1)
+}
+
+///|
+test "gc c17: three call-site values use the largest body cost" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x10\x01\x1a" + b"\x41\x06\x10\x01\x1a" +
+    b"\x41\x08\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 26L)
+  assert_eq(shape.bound, 26L)
+  assert_eq(shape.call_edge_count, 3)
+  assert_eq(shape.max_body_executions, 3L)
+}
+
+///|
+test "gc c17: differing values on an ascending callee use the largest body cost" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x10\x01\x1a" + b"\x41\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 14L)
+  assert_eq(shape.bound, 14L)
+  assert_eq(shape.call_edge_count, 2)
+}
+
+///|
+test "gc c17: differing values stay unbounded when the callee still calls" {
+  let second = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let first = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x20\x01\x10\x02\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x10\x01\x1a" + b"\x41\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc15_test_three_module(root, first, second), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c17: one invalid candidate value keeps the callee unbounded" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x10\x01\x1a" + b"\x41\x05\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, helper, false, false), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
 }

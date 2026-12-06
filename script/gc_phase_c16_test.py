@@ -18,7 +18,8 @@ known; `local.get T` after two tee writes stays unknown unless every call site
 passes a known expression directly.
 
 Fixtures cover a tee argument, a tee-written prologue local used as an
-argument, a chained tee, two equal and two differing tee call sites, a zero tee
+argument, a chained tee, two equal tee call sites and two differing tee call
+sites that use the maximum leaf body cost, a zero tee
 value, a tee-written loop init, a tee copy of a root parameter, a tail call
 through a tee, a twice-written tee local and an exported callee. They also
 cover budget exhaustion, both engines, determinism, output files, schema
@@ -387,7 +388,7 @@ def main():
 
     # 2. Two tee call sites with the same value and with differing values.
     bounded("two-same-tee", 14, 14, 2, 2, 4, 2, 2)
-    unbounded("two-diff-tee", 12)
+    bounded("two-diff-tee", 14, 12, 2, 2, 4, 2, 2)
 
     # 3. Zero stays outside the known domain.
     unbounded("zero-tee-ascending", 4)

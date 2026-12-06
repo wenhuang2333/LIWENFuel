@@ -15,7 +15,8 @@ direct call sites must supply the same 1..2^31-1 value. Callers propagate
 transitively from the exported invocation's `--arg`.
 
 Fixtures cover a constant callee countdown, an ascending callee bound, two
-call sites with the same constant, differing constants, a root parameter
+call sites with the same constant, differing constants that use the maximum
+leaf body cost, a root parameter
 forwarded to a callee, an exported callee, a tail call, a two-parameter callee
 and a local argument that C15 now bounds. They also cover budget exhaustion, both
 engines, determinism, output files, schema validation and fail-closed
@@ -329,8 +330,8 @@ def main():
     # 2. Two call sites with the same constant; the helper runs twice.
     bounded("callee-two-same", 14, 14, 2, 2)
 
-    # 3. Two differing constants leave the helper unbounded.
-    unbounded("callee-two-diff", 12)
+    # 3. Two differing constants use the maximum leaf body cost.
+    bounded("callee-two-diff", 14, 12, 2, 2)
 
     # 4. A root parameter is forwarded to the callee.
     doc, _ = bounded("callee-root-param", 8, 8, 1, 1, argument="6")

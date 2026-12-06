@@ -1,5 +1,5 @@
 ///|
-/// Phase C C16：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C17：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -29,8 +29,11 @@
 /// i64 参数、缺失实参、被写入的参数与非整除递减循环都不声明上界。
 /// 直接调用点还可以把 `i32.const` 实参或调用方已知的 i32 参数传播给恰有
 /// 一个 i32 参数、且不能经函数导出、元素段或常量 `ref.func` 间接进入的
-/// 被调函数体；全部可达直接调用点必须给出同一个值。被调函数体的规范循环
-/// 因此也能使用该参数；调用点实参未知或互相不一致时仍保持 `loop-cycle`。
+/// 被调函数体。若全部可达直接调用点给出同一个值，被调函数体的规范循环
+/// 因此也能使用该参数；若调用点给出多个已知值，且被调函数体不含任何调用
+/// 指令，则逐个值计算该函数体的最大成本并取其中最大者，调用次数与这个
+/// 最大值相乘得到保守上界。调用点实参未知、值不一致且被调函数体仍含调用，
+/// 或任一所测值的规范循环不成立时保持 `loop-cycle`。
 /// 规范循环的初值/上界还可以是入口直线段中赋值一次的 i32 局部：该局部在
 /// 首个控制流指令之前由 `i32.const` 或已知参数/局部经 `local.set` 或
 /// `local.tee` 写入，且函数体内没有其他写入。参数一旦被写入即失效；局部
@@ -776,11 +779,27 @@ fn gc_run_param_propagation_allowed(
 }
 
 ///|
+/// 函数体是否不含任何调用指令：直接/尾调用与全部间接调用形式。
+fn gc_run_body_is_leaf(instrs : Array[@wasm.Instr]) -> Bool {
+  for ins in instrs {
+    let op = ins.opcode
+    if op == 0x10 || op == 0x11 || op == 0x12 || op == 0x13 || op == 0x14 ||
+      op == 0x15 {
+      return false
+    }
+  }
+  true
+}
+
+///|
 /// 把直接调用点的已知实参传播到被调函数体。只处理恰有一个 i32 参数且
-/// 不可被导出、元素段或常量 `ref.func` 间接进入的函数体；一个函数体的全部
-/// 可达直接调用点必须给出同一个 1..2^31-1 的值，否则保持未知。实参可以是
-/// `i32.const`，也可以是调用方逐局部已知值数组中的 `local.get`，因此参数
-/// 复制到入口直线段局部后仍可继续传播。
+/// 不可被导出、元素段或常量 `ref.func` 间接进入的函数体。全部可达直接
+/// 调用点给出同一个 1..2^31-1 的值时，按该值传播；给出多个已知值时，仅当
+/// 函数体不含调用指令才把全部值写入 `body_candidates`，由调用方逐个计算
+/// 函数体最大成本并取最大值，`body_params` 仍记录其中最大的数值供布局与
+/// 边权重使用。实参可以是 `i32.const`、调用方逐局部已知值数组中的
+/// `local.get`，或透传已知值的 `local.tee`，因此参数复制到入口直线段局部
+/// 后仍可继续传播。
 ///
 /// `order` 是 DFS 后序，反转后即为调用图的拓扑序：先处理根，再处理被调
 /// 函数，因此轮到某个函数体时，它的全部可达直接调用点都已累加完毕；本轮
@@ -794,6 +813,7 @@ fn gc_run_propagate_params(
   body_params : Array[Array[Int64]],
   body_local_kinds : Array[Array[Int]],
   body_values : Array[Array[Int64]],
+  body_candidates : Array[Array[Int64]],
   declared : Array[Int],
   const_uses : Array[@wasm.GcRefFuncUse],
 ) -> Unit {
@@ -801,6 +821,8 @@ fn gc_run_propagate_params(
   let seen : Array[Int64] = []
   let calls : Array[Int] = []
   let unknown : Array[Bool] = []
+  let varied : Array[Bool] = []
+  let observed : Array[Array[Int64]] = []
   let mut init = 0
   while init < body_count {
     allowed.push(
@@ -811,17 +833,26 @@ fn gc_run_propagate_params(
     seen.push(-1L)
     calls.push(0)
     unknown.push(false)
+    varied.push(false)
+    observed.push([])
     init = init + 1
   }
   let mut cursor = order.length()
   while cursor > 0 {
     cursor = cursor - 1
     let node = order[cursor]
+    let instrs = m.codes[node].instrs
     if body_params[node].length() == 0 && allowed[node] && calls[node] > 0 &&
       !unknown[node] && seen[node] >= 1L {
-      body_params[node].push(seen[node])
+      if !varied[node] {
+        body_params[node].push(seen[node])
+      } else if gc_run_body_is_leaf(instrs) {
+        body_params[node].push(seen[node])
+        for value in observed[node] {
+          body_candidates[node].push(value)
+        }
+      }
     }
-    let instrs = m.codes[node].instrs
     body_values[node] = gc_run_known_local_values(
       instrs, body_local_kinds[node],
       gc_run_param_kinds(graph, m, node), body_params[node],
@@ -842,10 +873,18 @@ fn gc_run_propagate_params(
           let value = gc_run_call_argument(instrs, k, caller_values)
           if value < 1L {
             unknown[callee] = true
-          } else if seen[callee] < 0L {
-            seen[callee] = value
-          } else if seen[callee] != value {
-            unknown[callee] = true
+          } else {
+            observed[callee].push(value)
+            if seen[callee] < 0L {
+              seen[callee] = value
+            } else {
+              if seen[callee] != value {
+                varied[callee] = true
+              }
+              if value > seen[callee] {
+                seen[callee] = value
+              }
+            }
           }
         }
       }
@@ -1772,15 +1811,17 @@ pub fn gc_run_shape_with_args(
           body_params[body_index] = root_params
         }
         let body_values : Array[Array[Int64]] = []
+        let body_candidates : Array[Array[Int64]] = []
         let mut values_body = 0
         while values_body < body_count {
           body_values.push([])
+          body_candidates.push([])
           values_body = values_body + 1
         }
         let ref_scope = @wasm.scan_ref_func_scope(original)
         gc_run_propagate_params(
           graph, m, imported, body_count, order, body_params,
-          body_local_kinds, body_values,
+          body_local_kinds, body_values, body_candidates,
           ref_scope.declared, ref_scope.const_uses,
         )
         let costs = gc_run_site_costs(inventory, m.codes)
@@ -1801,15 +1842,42 @@ pub fn gc_run_shape_with_args(
             body_count, edges, edge_weights, order, body_index,
           )
           for node in order {
-            let own = gc_run_body_max(
-              m.codes[node].instrs, costs[node], body_local_kinds[node],
-              allow_indirect, body_values[node],
-            )
+            let instrs = m.codes[node].instrs
+            let candidates = body_candidates[node]
+            let mut node_cost : Int64 = 0L
+            let mut node_bounded = false
+            if candidates.length() > 1 {
+              for cand in candidates {
+                let cand_params : Array[Int64] = []
+                cand_params.push(cand)
+                let cand_values = gc_run_known_local_values(
+                  instrs, body_local_kinds[node],
+                  gc_run_param_kinds(graph, m, node), cand_params,
+                )
+                let cand_max = gc_run_body_max(
+                  instrs, costs[node], body_local_kinds[node], allow_indirect,
+                  cand_values,
+                )
+                if cand_max.cost > node_cost {
+                  node_cost = cand_max.cost
+                }
+                if cand_max.bounded_loop {
+                  node_bounded = true
+                }
+              }
+            } else {
+              let own = gc_run_body_max(
+                instrs, costs[node], body_local_kinds[node], allow_indirect,
+                body_values[node],
+              )
+              node_cost = own.cost
+              node_bounded = own.bounded_loop
+            }
             weighted = gc_run_i64_add(
               weighted,
-              gc_run_i64_mul(counts[node], own.cost),
+              gc_run_i64_mul(counts[node], node_cost),
             )
-            if own.bounded_loop {
+            if node_bounded {
               bounded_loop = true
             }
           }

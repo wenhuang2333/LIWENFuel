@@ -16,8 +16,9 @@ propagated parameter can carry the value to the next callee, because known
 values are rebuilt after each body's parameter is finalized.
 
 Fixtures cover a local countdown argument, a parameter copied to a local, two
-equal local call sites, two differing locals, a twice-written local, a local
-assigned after control flow, a zero local bound, a tail call through a local,
+equal local call sites, two differing locals that use the maximum leaf body
+cost, a twice-written local, a local assigned after control flow, a zero local
+bound, a tail call through a local,
 a two-hop callee local copy and an exported callee. They also cover budget
 exhaustion, both engines, determinism, output files, schema validation and
 fail-closed rejections.
@@ -395,8 +396,8 @@ def main():
     # 3. Two call sites with the same local value.
     bounded("two-same-local", 14, 14, 2, 2, 4, 2, 2)
 
-    # 4. Differing local values leave the callee unbounded.
-    unbounded("two-diff-locals", 12)
+    # 4. Differing local values use the maximum leaf body cost.
+    bounded("two-diff-locals", 14, 12, 2, 2, 4, 2, 2)
 
     # 5. Negative local forms.
     unbounded("local-twice", 16)
