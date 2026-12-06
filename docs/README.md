@@ -24,7 +24,8 @@
 - [GC-PHASE-C6-BASELINE.md](GC-PHASE-C6-BASELINE.md) — Phase C C6 分支上界基线：`branch-graph` 形状、`branch-upper-bound`、回边/间接调用/调用环的无上界判定（历史，自 2026-12-06 起由 C7 取代）
 - [GC-PHASE-C7-BASELINE.md](GC-PHASE-C7-BASELINE.md) — Phase C C7 有界循环基线：规范递减循环的迭代次数与每轮成本相乘、嵌套相乘、不可界回边的 fail-closed 判定（历史，自 2026-12-07 起由 C8 取代）
 - [GC-PHASE-C8-BASELINE.md](GC-PHASE-C8-BASELINE.md) — Phase C C8 循环族基线：i32/i64 递减与 i32/i64 常量上界递增循环、混合嵌套相乘与不可界形态的 fail-closed 判定（历史，自 2026-12-07 起由 C9 取代）
-- [GC-PHASE-C9-BASELINE.md](GC-PHASE-C9-BASELINE.md) — Phase C C9 间接调用基线：可枚举 funcref 表的元素段目标加入无环调用图、`reachable-call-upper-bound`、不可枚举形态的 fail-closed 判定
+- [GC-PHASE-C9-BASELINE.md](GC-PHASE-C9-BASELINE.md) — Phase C C9 间接调用基线：可枚举 funcref 表的元素段目标加入无环调用图、`reachable-call-upper-bound`、不可枚举形态的 fail-closed 判定（历史，自 2026-12-07 起由 C10 取代）
+- [GC-PHASE-C10-BASELINE.md](GC-PHASE-C10-BASELINE.md) — Phase C C10 循环成本基线：非单位常量步长的迭代次数、循环内直接调用的边权重、嵌套与被调循环相乘、不可界形态的 fail-closed 判定
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

@@ -13,7 +13,7 @@
 | 规模性能 | 1 MiB 合成模块、RSS 与漂移测量；仅作当次环境证据 | `docs/evidence/benchmark.md` |
 | 第二执行环境 | 完成：CI 从锁定 wasm5 0.1.1 源码隔离构建测试引擎，使用项目锁定的 async 0.22.10；Gate 记录引擎二进制摘要并执行 smoke | `script/build_wasm5.sh`、`docs/evidence/wasm5-build.txt`、`docs/evidence/wasm5-engine.txt` |
 | LFS-1 / JSON Schema | `report-v1` 与严格 `audit-v1`；CLI 契约逐命令校验，缺失位置统一为 `null`，进程级 `conform` 读数显式标记 `fresh_instance` | `docs/schema/`、`docs/evidence/schema-check.txt` |
-| Wasm-GC / Component 边界 | 完成 GC Phase A、近期规划 Phase B（Canonical ABI）与 Component C0–C5 Feature Profile，以及 DOC-16 技术评审；GC Phase A 已发布关闭目录 `gc-restricted-0`、`gc-admit` fail-closed 准入、`gc-type-graph` 类型节结构图与 `gc-inventory` 指令清单，支持指令与类型均为空；GC Phase C C1–C9 依次冻结分析准入、成本模型、插桩布局、运行期差分、调用图、结构化分支、规范递减/递增循环族与可枚举间接调用目标上界，均不签发收据；Component 和 GC 均按 `LF-E002` 拒绝，不宣称支持 | `docs/GC-PROFILE.md`、`docs/FEATURE-PROFILES.md`、`docs/GC-PHASE-C9-BASELINE.md`、`docs/evidence/feature-profile.txt` |
+| Wasm-GC / Component 边界 | 完成 GC Phase A、近期规划 Phase B（Canonical ABI）与 Component C0–C5 Feature Profile，以及 DOC-16 技术评审；GC Phase A 已发布关闭目录 `gc-restricted-0`、`gc-admit` fail-closed 准入、`gc-type-graph` 类型节结构图与 `gc-inventory` 指令清单，支持指令与类型均为空；GC Phase C C1–C10 依次冻结分析准入、成本模型、插桩布局、运行期差分、调用图、结构化分支、规范递减/递增循环族、可枚举间接调用目标上界、非单位常量步长与循环内直接调用的边权重，均不签发收据；Component 和 GC 均按 `LF-E002` 拒绝，不宣称支持 | `docs/GC-PROFILE.md`、`docs/FEATURE-PROFILES.md`、`docs/GC-PHASE-C10-BASELINE.md`、`docs/evidence/feature-profile.txt` |
 | LIA 0.1 | 完成统一 Manifest、Cost Model Metadata、4 个向量族、7 个案例与 18 项回归；格式可解析、规则不同、语义未评估和燃料不可比较分别记录 | `docs/LIA-0.1.md`、`examples/lia/public-vectors.json`、`docs/evidence/lia-test.txt` |
 | MWCBS 语料 | 原始 28 条中 25 ok + 3 固定不支持，新增 10 条中 9 ok + 1 固定拒绝；合计 38 条中 34 ok、4 固定不支持、0 regression，六维与运行时矩阵排除不可比项 | `docs/MWCBS.md`、`docs/evidence/corpus.json`、`docs/evidence/corpus.md` |
 | MWCBS 历史比较 | 完成：`corpus_history.py` 按 `id` 比较两份 `mwcb-report-v1`，归档上游演进、尚未支持、验证回归、运行时差异、诊断修正与案例身份六类；`environment.differences` 另记平台、工具链、Node/V8/wasm5、CLI 与规则版本，不进入案例类别。0.2.0 到候选版 35 不变、3 变化（`unsupported=1`、`diagnostic-change=2`）及 2 项环境差异 | `docs/CORPUS-HISTORY.md`、`docs/evidence/corpus-history.json` |
@@ -30,15 +30,15 @@
 
 以 `docs/evidence/check-summary.md` 和对应原始日志为准：
 
-- 集成测试：151 total，151 executed and passed，0 not executed；未执行项不进入通过分母。
+- 集成测试：154 total，154 executed and passed，0 not executed；未执行项不进入通过分母。
 - CLI JSON Schema：17 个用例通过，0 未执行；2 个尾随换行负例被拒绝；`run-report` 覆盖 V8 同实例与 wasm5 进程级形态。
 - 消费者审计：本地 Action 契约与 `audit-v1` Schema 通过；示例 pin 指向已推送的候选提交，第三方工作流尚未验证。
 - 特性边界：5 个公开 CLI 用例通过，覆盖 Component 的 inspect/bound/instrument、GC 拒绝和 Core 未知版本负例。
-- GC 运行差分：`gc-run` 覆盖 `flat`/`call-graph`/`branch-graph`/`control-flow` 四种形状；C8 契约 153/153 项通过，i32/i64 递减与递增循环夹具扣费等于声明上界（三次迭代 6、混合嵌套 2×2 为 8），零上界与有符号比较保持 `loop-cycle` 与 `none`；C9 契约 115/115 项通过，可枚举 funcref 表的 `call_indirect` 目标集加入调用图后上界为 4 个目标成本之和（双目标 6、双站点 12），实际扣费只命中一个目标（2 与 6），被动段、表写入、循环内间接调用与导入目标保持无上界。
+- GC 运行差分：`gc-run` 覆盖 `flat`/`call-graph`/`branch-graph`/`control-flow` 四种形状；C8 契约 153/153 项通过，i32/i64 递减与递增循环夹具扣费等于声明上界（三次迭代 6、混合嵌套 2×2 为 8），零上界与有符号比较保持 `loop-cycle` 与 `none`；C9 契约 115/115 项通过，可枚举 funcref 表的 `call_indirect` 目标集加入调用图后上界为 4 个目标成本之和（双目标 6、双站点 12），实际扣费只命中一个目标（2 与 6），被动段、表写入、循环内间接调用与导入目标保持无上界；C10 契约 163/163 项通过，步长二递减与递增按 `C/S` 与 `ceil(C/S)` 得 3 次迭代、扣费 6，循环内直接调用与嵌套循环按边权重得 12 与 16、被调循环得 12，局部复制的计数、不整除步长与循环内间接调用保持 `loop-cycle` 与 `none`。
 - 工具链：6 项通过，覆盖摘要格式、精确版本、内容清单缺失、已验证复用、篡改拒绝和非破坏性安装保护。
 - LIA：18/18 回归通过，0 skipped；公开报告为 4 个向量族、7 个案例、7 个 Manifest，7 个均通过 Schema。
 - MWCBS：报告器 9 项单测通过；38 条语料中 34 ok、4 declared-unsupported、0 regression。Binary Validation 分母 34；Control Flow、Resource Metering、Differential Testing 分母各 11，Trap Semantics 分母 2，Performance 分母 9。
-- 发布资产：92 个文件摘要一致，10 项反例通过；发布身份 16 项测试通过；证据清单 12 项测试通过。
+- 发布资产：96 个文件摘要一致，10 项反例通过；发布身份 16 项测试通过；证据清单 12 项测试通过。
 - 校准观测：11 个 workload、33 项比较，22 在带内、11 项变化（7 个 workload），Fuel 11/11 稳定、0 增删；趋势契约 61 项通过。
 - 跨后端黄金摘要：wasm、wasm-gc、js、native 四个值相同。
 - 公开数字以对应原始日志和最近一次完整 Gate 为准；候选树改动后，旧数字不得当作当次结果。环境跳过、不支持、失败和未执行分别列示。

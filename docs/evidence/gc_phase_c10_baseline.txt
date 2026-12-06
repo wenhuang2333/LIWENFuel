@@ -1,0 +1,36 @@
+gc-phase-c10-baseline: gc-phase-c10-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 127
+source-digest-sha256: 2e2dd2c64bd855c3f977c8ba1d386aba15393c961727d8bfaf0fe421b810228b
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-countdown-unit-original-sha256: 19254b95c66e80a72414f7ca0fae53fbfa1b237949ec0b81dd772979453fa973
+fixture-countdown-unit-instrumented-sha256: bc7f11f395d97515676c109e838a9dc1c5bfcf2709746335e0d017b61c794ad0
+fixture-countdown-step2-original-sha256: c8e6506646ef68d0c7bcc6af73c6d3001ccc1488b1c67018bba0f6a783c3516d
+fixture-countdown-step2-instrumented-sha256: a250e10605f60d7fddf2f74b8730f5e7ea172528f5b7960bafc1a7a3a4932756
+fixture-i64-countdown-step2-original-sha256: 49e6898bcae2db1cd7be4bda81071d2ddde75861ea53365bae74e17e85aa3f9a
+fixture-i64-countdown-step2-instrumented-sha256: 48175de0d363330c015d53493705499fcc75ac8e46c0061bf7e7324a801ad423
+fixture-ascending-step2-original-sha256: e5f88c7292eb581012d336ab4b4927946f7911a6e2c1c3c4a8685f152f175270
+fixture-ascending-step2-instrumented-sha256: 762c377aa031440dfa1f89b165bc2b868722033ce77a472b6989adff905354db
+fixture-local-bound-original-sha256: c5c017949cc2128eb5746215074e8637bc8e00244f6001e60fd9418b4f9b1cfa
+fixture-local-bound-instrumented-sha256: 81ffec31c7d5b84a058afe5d3a6bd28380d923b35f90d10d5a64ca76b2bddbf5
+fixture-call-in-loop-original-sha256: 480c7250636ff1ac4bfedc8687942da5e132f1f5b72d7ba893b8666d4bbab77c
+fixture-call-in-loop-instrumented-sha256: b20b8571b030ce6f1005b18b9699886a00c16a68f439a9ae00fe58aa2f4608a2
+fixture-nested-call-loop-original-sha256: b89d15cc1d032e213e7db4b39e83e6238bb01050a3c9fb01e977e188758ea719
+fixture-nested-call-loop-instrumented-sha256: 78f02b39145b1daeae337ff18dcc63ad89403ce8ea80180c82552a2493b0248d
+fixture-callee-loop-original-sha256: b3d09493430335d202c2d47e8db7206e036b224425b7f3ce6ccb6d2a4903a45e
+fixture-callee-loop-instrumented-sha256: b4a1e967b2f8f6fd8bf09cb9ae6b278468c8c3e0f805f9e8b861192961cbb289
+fixture-indirect-loop-original-sha256: bed29c1d01958a539f2332882c7f68af79ba51c44b7551200b29a8be30dc694f
+fixture-indirect-loop-instrumented-sha256: 41f353e7d0e89e88474fa0143e6a6c2423620c3aa7e3e6b60e97f8e8aea05210
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: countdown-unit shape branch-graph reason bounded-loop bound-kind branch-upper-bound bound 6 charge 6; countdown-step2 bound 6 charge 6; i64-countdown-step2 bound 6 charge 6; ascending-step2 bound 6 charge 6; local-bound control-flow loop-cycle bound none reachable 0/0/0/0 status passed charge 10; call-in-loop branch-graph bounded-loop sites 2 static 4 expected 12 bound 12 edges 1 max-exec 3 charge 12; nested-call-loop bound 16 max-exec 4 charge 16; callee-loop bound 12 max-exec 2 charge 12; indirect-loop control-flow loop-cycle bound none reachable 0/0/0/0 status passed charge 8; budget 1 expected-difference charge 2
+contract: gc_phase_c10_test 163/163 cases passed
+external: wasm-tools validate 18/18 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 358/358 on each of wasm, wasm-gc, js, native; native integration 154/154
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: pending until the full gate runs on the source commit

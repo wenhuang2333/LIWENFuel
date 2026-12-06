@@ -891,12 +891,18 @@ test "gc c7: additional counter write is rejected" {
 }
 
 ///|
-test "gc c7: direct call inside a loop is rejected" {
+test "gc c10: direct call inside a loop is weighted by the trip count" {
   let shape = @gcprofile.gc_run_shape(gc7_test_countdown_call_module(), "run")
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
-  assert_eq(shape.bound_kind, "none")
-  assert_eq(shape.reachable_body_count, 0)
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.static_cost_total, 4L)
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound_kind, "branch-upper-bound")
+  assert_eq(shape.bound, 8L)
+  assert_eq(shape.reachable_body_count, 2)
+  assert_eq(shape.reachable_site_count, 2)
+  assert_eq(shape.call_edge_count, 1)
+  assert_eq(shape.max_body_executions, 2L)
 }
 
 ///|
@@ -1086,12 +1092,31 @@ test "gc c8: signed ascending comparison is rejected" {
 }
 
 ///|
-test "gc c8: ascending step two is rejected" {
+test "gc c10: ascending step two is bounded by ceil(C/S)" {
   let shape = @gcprofile.gc_run_shape(
     gc4_test_module(
       b"\x01\x01\x7f" + b"\x41\x00\x21\x00" +
       b"\x03\x40" + gc7_test_site() +
       b"\x20\x00\x41\x02\x6a\x22\x00\x41\x03\x49\x0d\x00" +
+      b"\x0b\x41\x00\x0b",
+      1,
+      0,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+test "gc c10: countdown step that does not divide the count stays unbounded" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(
+      b"\x01\x01\x7f" + b"\x41\x05\x21\x00" +
+      b"\x03\x40" + gc7_test_site() +
+      b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
       b"\x0b\x41\x00\x0b",
       1,
       0,
@@ -1392,5 +1417,173 @@ test "gc c9: exported table keeps indirect-call" {
   )
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "indirect-call")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c10: i32 countdown step two divides the count" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(
+      b"\x01\x01\x7f" + b"\x41\x06\x21\x00" +
+      b"\x03\x40" + gc7_test_site() +
+      b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
+      b"\x0b\x41\x00\x0b",
+      1,
+      0,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c10: i64 countdown step two divides the count" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(
+      b"\x01\x01\x7e" + b"\x42\x06\x21\x00" +
+      b"\x03\x40" + gc7_test_site() +
+      b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+      b"\x0b\x41\x00\x0b",
+      1,
+      0,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c10: i64 ascending step two rounds the trip count up" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(
+      b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+      b"\x03\x40" + gc7_test_site() +
+      b"\x20\x00\x42\x02\x7c\x22\x00\x42\x05\x54\x0d\x00" +
+      b"\x0b\x41\x00\x0b",
+      1,
+      0,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c10: zero step stays unbounded" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(
+      b"\x01\x01\x7f" + b"\x41\x04\x21\x00" +
+      b"\x03\x40" + gc7_test_site() +
+      b"\x20\x00\x41\x00\x6b\x22\x00\x0d\x00" +
+      b"\x0b\x41\x00\x0b",
+      1,
+      0,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c10: count copied from a local stays unbounded" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(
+      b"\x01\x02\x7f" + b"\x41\x05\x21\x00" + b"\x20\x00\x21\x01" +
+      b"\x03\x40" + gc7_test_site() +
+      b"\x20\x01\x41\x01\x6b\x22\x01\x0d\x00" +
+      b"\x0b\x41\x00\x0b",
+      1,
+      0,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c10: nested loops multiply the call edge weight" {
+  let shape = @gcprofile.gc_run_shape(
+    gc5_test_multi_module(
+      [
+        b"\x01\x02\x7f" + b"\x41\x02\x21\x00" +
+        b"\x03\x40" + b"\x41\x02\x21\x01" +
+        b"\x03\x40" + gc7_test_site() + b"\x10\x01\x1a" +
+        b"\x20\x01\x41\x01\x6b\x22\x01\x0d\x00" +
+        b"\x0b" +
+        b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+        b"\x0b\x41\x00\x0b",
+        b"\x00" + gc7_test_site() + b"\x0b",
+      ],
+      0,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.static_cost_total, 4L)
+  assert_eq(shape.expected_charge, 16L)
+  assert_eq(shape.bound, 16L)
+  assert_eq(shape.call_edge_count, 1)
+  assert_eq(shape.max_body_executions, 4L)
+}
+
+///|
+test "gc c10: callee loop cost is multiplied by the call weight" {
+  let shape = @gcprofile.gc_run_shape(
+    gc5_test_multi_module(
+      [
+        b"\x01\x01\x7f" + b"\x41\x02\x21\x00" +
+        b"\x03\x40" + b"\x10\x01\x1a" +
+        b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+        b"\x0b\x41\x00\x0b",
+        b"\x01\x01\x7f" + b"\x41\x03\x21\x00" +
+        b"\x03\x40" + gc7_test_site() +
+        b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+        b"\x0b\x41\x00\x0b",
+      ],
+      0,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.static_cost_total, 2L)
+  assert_eq(shape.expected_charge, 12L)
+  assert_eq(shape.bound, 12L)
+  assert_eq(shape.max_body_executions, 2L)
+}
+
+///|
+test "gc c10: indirect call inside a bounded loop stays unbounded" {
+  let shape = @gcprofile.gc_run_shape(
+    gc9_test_table_module(
+      [
+        b"\x01\x01\x7f" + b"\x41\x02\x21\x00" +
+        b"\x03\x40" + gc7_test_site() + b"\x41\x00\x11\x00\x00\x1a" +
+        b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+        b"\x0b\x41\x00\x0b",
+        gc9_test_target_one(),
+        gc9_test_target_two(),
+      ],
+      0,
+      [1, 2],
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
   assert_eq(shape.bound_kind, "none")
 }

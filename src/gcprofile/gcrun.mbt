@@ -397,6 +397,7 @@ fn gc_run_reach_dfs(
 fn gc_run_call_counts(
   body_count : Int,
   edges : Array[Array[Int]],
+  edge_weights : Array[Array[Int64]],
   order : Array[Int],
   root : Int,
 ) -> Array[Int64] raise @wasm.LfError {
@@ -413,11 +414,58 @@ fn gc_run_call_counts(
   while k > 0 {
     k = k - 1
     let node = order[k]
-    for target in edges[node] {
-      counts[target] = gc_run_i64_add(counts[target], counts[node])
+    let mut e = 0
+    while e < edges[node].length() {
+      let target = edges[node][e]
+      counts[target] = gc_run_i64_add(
+        counts[target],
+        gc_run_i64_mul(counts[node], edge_weights[node][e]),
+      )
+      e = e + 1
     }
   }
   counts
+}
+
+///|
+/// 为每个可达函数体的调用边写入执行权重：调用点外侧每层规范有界循环的
+/// 迭代次数相乘。无回边的 `loop` 单次执行，权重保持 1。布局失败（不可界
+/// 回边）与 `gc_run_body_max` 一样按 `loop-cycle` 交给调用方。
+fn gc_run_apply_edge_weights(
+  codes : Array[@wasm.FuncBody],
+  local_kinds : Array[Array[Int]],
+  order : Array[Int],
+  edges : Array[Array[Int]],
+  edge_sites : Array[Array[Int]],
+  edge_weights : Array[Array[Int64]],
+) -> Unit raise @wasm.LfError {
+  for node in order {
+    let instrs = codes[node].instrs
+    let (open_end, _, loop_trips) = gc_run_branch_layout(instrs, local_kinds[node])
+    let site_weights : Array[Int64] = []
+    let mut k = 0
+    while k < instrs.length() {
+      site_weights.push(1L)
+      k = k + 1
+    }
+    k = 0
+    while k < instrs.length() {
+      if instrs[k].opcode == 0x03 && open_end[k] >= 0 && loop_trips[k] > 0L {
+        let trip = loop_trips[k]
+        let mut inner = k + 1
+        while inner < open_end[k] {
+          site_weights[inner] = gc_run_i64_mul(site_weights[inner], trip)
+          inner = inner + 1
+        }
+      }
+      k = k + 1
+    }
+    let mut e = 0
+    while e < edges[node].length() {
+      edge_weights[node][e] = site_weights[edge_sites[node][e]]
+      e = e + 1
+    }
+  }
 }
 
 ///|
@@ -494,16 +542,19 @@ fn gc_run_local_kinds(
 /// 识别一个规范的有界递减或递增循环并返回迭代次数。
 ///
 /// i32 递减形状：
-/// `i32.const C; local.set L; loop … local.get L; i32.const 1; i32.sub;
-/// local.tee L; br_if 0; end`，C ≥ 1；
+/// `i32.const C; local.set L; loop … local.get L; i32.const S; i32.sub;
+/// local.tee L; br_if 0; end`，C ≥ 1、S ≥ 1 且 C 是 S 的整数倍，迭代
+/// 次数为 C/S；
 /// i64 递减形状：
-/// `i64.const C; local.set L; loop … local.get L; i64.const 1; i64.sub;
-/// local.tee L; i64.eqz; i32.eqz; br_if 0; end`，C ≥ 1；
+/// `i64.const C; local.set L; loop … local.get L; i64.const S; i64.sub;
+/// local.tee L; i64.eqz; i32.eqz; br_if 0; end`，条件同上；
 /// i32/i64 递增形状：
-/// `const 0; local.set L; loop … local.get L; const 1; add; local.tee L;
-/// const C; lt_u; br_if 0; end`，C ≥ 1。
-/// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含直接或
-/// 间接调用。任何不匹配都按 `loop-cycle` 拒绝。
+/// `const 0; local.set L; loop … local.get L; const S; add; local.tee L;
+/// const C; lt_u; br_if 0; end`，C ≥ 1、S ≥ 1，迭代次数为
+/// `ceil(C/S)`。
+/// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含间接调用；
+/// 直接调用按外层循环迭代次数加权计入调用边。任何不匹配都按 `loop-cycle`
+/// 拒绝。
 fn gc_run_loop_trip(
   instrs : Array[@wasm.Instr],
   start : Int,
@@ -593,32 +644,21 @@ fn gc_run_loop_trip(
     if get_local != counter || tee_local != counter {
       gc_run_loop_unbounded(br.offset)
     }
-    let mut one_ok = false
-    if init_kind == 0x7f && one.opcode == 0x41 {
+    let mut step : Int64 = 0L
+    if one.opcode == 0x41 {
       match one.imm {
-        @wasm.Imm::I32(value) => if value == 1 { one_ok = true }
-        _ => ()
-      }
-    } else if init_kind == 0x7e && one.opcode == 0x42 {
-      match one.imm {
-        @wasm.Imm::I64(value) => if value == 1L { one_ok = true }
+        @wasm.Imm::I32(value) => step = value.to_int64()
         _ => ()
       }
     }
-    if !one_ok {
+    if step < 1L {
       gc_run_loop_unbounded(one.offset)
     }
-    if init_kind == 0x7f {
-      if init_i32 < 1 {
-        gc_run_loop_unbounded(init_const.offset)
-      }
-      trip = init_i32.to_int64()
-    } else {
-      if init_i64 < 1L {
-        gc_run_loop_unbounded(init_const.offset)
-      }
-      trip = init_i64
+    let count = init_i32.to_int64()
+    if count < 1L || count % step != 0L {
+      gc_run_loop_unbounded(init_const.offset)
     }
+    trip = count / step
     tee_index = end - 2
   } else if tail_head == 0x45 {
     // i64 递减：get, i64.const 1, i64.sub, tee, i64.eqz, i32.eqz, br_if。
@@ -652,20 +692,20 @@ fn gc_run_loop_trip(
     if get_local != counter || tee_local != counter {
       gc_run_loop_unbounded(br.offset)
     }
-    let mut one_ok = false
+    let mut step : Int64 = 0L
     if one.opcode == 0x42 {
       match one.imm {
-        @wasm.Imm::I64(value) => if value == 1L { one_ok = true }
+        @wasm.Imm::I64(value) => step = value
         _ => ()
       }
     }
-    if !one_ok {
+    if step < 1L {
       gc_run_loop_unbounded(one.offset)
     }
-    if init_i64 < 1L {
+    if init_i64 < 1L || init_i64 % step != 0L {
       gc_run_loop_unbounded(init_const.offset)
     }
-    trip = init_i64
+    trip = init_i64 / step
     tee_index = end - 4
   } else if tail_head == 0x49 || tail_head == 0x54 {
     // 递增：get, const 1, add, tee, const C, lt_u, br_if。
@@ -698,19 +738,19 @@ fn gc_run_loop_trip(
     if get_local != counter || tee_local != counter {
       gc_run_loop_unbounded(br.offset)
     }
-    let mut one_ok = false
+    let mut step : Int64 = 0L
     if init_kind == 0x7f && one.opcode == 0x41 {
       match one.imm {
-        @wasm.Imm::I32(value) => if value == 1 { one_ok = true }
+        @wasm.Imm::I32(value) => step = value.to_int64()
         _ => ()
       }
     } else if init_kind == 0x7e && one.opcode == 0x42 {
       match one.imm {
-        @wasm.Imm::I64(value) => if value == 1L { one_ok = true }
+        @wasm.Imm::I64(value) => step = value
         _ => ()
       }
     }
-    if !one_ok {
+    if step < 1L {
       gc_run_loop_unbounded(one.offset)
     }
     if init_kind == 0x7f {
@@ -728,7 +768,11 @@ fn gc_run_loop_trip(
       if bound_value < 1 {
         gc_run_loop_unbounded(bound.offset)
       }
-      trip = bound_value.to_int64()
+      let b = bound_value.to_int64()
+      trip = b / step
+      if b % step != 0L {
+        trip = trip + 1L
+      }
     } else {
       if init_i64 != 0L || add.opcode != 0x7C || lt.opcode != 0x54 ||
         bound.opcode != 0x42 {
@@ -744,7 +788,10 @@ fn gc_run_loop_trip(
       if bound_value < 1L {
         gc_run_loop_unbounded(bound.offset)
       }
-      trip = bound_value
+      trip = bound_value / step
+      if bound_value % step != 0L {
+        trip = trip + 1L
+      }
     }
     tee_index = end - 4
   } else {
@@ -753,7 +800,7 @@ fn gc_run_loop_trip(
   let mut k = start + 1
   while k < end {
     let op = instrs[k].opcode
-    if op == 0x10 || gc_run_indirect_opcode(op) {
+    if gc_run_indirect_opcode(op) {
       gc_run_loop_unbounded(instrs[k].offset)
     }
     if (op == 0x21 || op == 0x22) && k != tee_index {
@@ -1165,6 +1212,8 @@ pub fn gc_run_shape(
   let unsupported_body : Array[Bool] = []
   let import_call : Array[Bool] = []
   let edges : Array[Array[Int]] = []
+  let edge_sites : Array[Array[Int]] = []
+  let edge_weights : Array[Array[Int64]] = []
   let mut i = 0
   while i < body_count {
     body_sites.push(0)
@@ -1175,6 +1224,8 @@ pub fn gc_run_shape(
     unsupported_body.push(false)
     import_call.push(false)
     edges.push([])
+    edge_sites.push([])
+    edge_weights.push([])
     i = i + 1
   }
   for item in inventory.instructions {
@@ -1207,7 +1258,10 @@ pub fn gc_run_shape(
   let flow : Array[Int] = []
   let mut b = 0
   while b < body_count {
-    for ins in m.codes[b].instrs {
+    let instrs = m.codes[b].instrs
+    let mut k = 0
+    while k < instrs.length() {
+      let ins = instrs[k]
       if gc_run_control_flow_opcode(ins.opcode) {
         gc_run_add_opcode(flow, ins.opcode)
       }
@@ -1235,6 +1289,8 @@ pub fn gc_run_shape(
                         import_call[b] = true
                       } else {
                         edges[b].push(target - imported)
+                        edge_sites[b].push(k)
+                        edge_weights[b].push(1L)
                       }
                     }
                   }
@@ -1261,6 +1317,8 @@ pub fn gc_run_shape(
           let callee = target - imported
           if callee >= 0 && callee < body_count {
             edges[b].push(callee)
+            edge_sites[b].push(k)
+            edge_weights[b].push(1L)
           } else {
             raise @wasm.LfError::Unsupported(
               "gc-run: call target out of range",
@@ -1269,6 +1327,7 @@ pub fn gc_run_shape(
           }
         }
       }
+      k = k + 1
     }
     b = b + 1
   }
@@ -1327,12 +1386,18 @@ pub fn gc_run_shape(
         }
       }
       if has_branch {
-        let counts = gc_run_call_counts(body_count, edges, order, body_index)
         let costs = gc_run_site_costs(inventory, m.codes)
         let mut weighted : Int64 = 0L
         let mut bounded_loop = false
         let mut branch_failure = ""
+        let mut counts : Array[Int64] = []
         let _ = try {
+          gc_run_apply_edge_weights(
+            m.codes, body_local_kinds, order, edges, edge_sites, edge_weights,
+          )
+          counts = gc_run_call_counts(
+            body_count, edges, edge_weights, order, body_index,
+          )
           for node in order {
             let own = gc_run_body_max(
               m.codes[node].instrs, costs[node], body_local_kinds[node],
@@ -1378,7 +1443,9 @@ pub fn gc_run_shape(
           reason = gc_run_call_failure_reason(branch_failure)
         }
       } else if edge_total > 0 {
-        let counts = gc_run_call_counts(body_count, edges, order, body_index)
+        let counts = gc_run_call_counts(
+          body_count, edges, edge_weights, order, body_index,
+        )
         let mut weighted : Int64 = 0L
         let mut enumerated = false
         for node in order {
