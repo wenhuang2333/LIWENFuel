@@ -37,7 +37,8 @@
 - [GC-PHASE-C19-BASELINE.md](GC-PHASE-C19-BASELINE.md) — Phase C C19 双参数调用基线：至少一个且全部为 i32 参数的被调函数按逐参数已知元组传播，异值元组逐候选求函数体成本与边权重并继续向下游传播，非相邻生产者/未知元组/i64 参数的 fail-closed 判定（历史，自 2026-12-07 起由 C20 取代）
 - [GC-PHASE-C20-BASELINE.md](GC-PHASE-C20-BASELINE.md) — Phase C C20 栈窗口实参基线：调用指令前的栈效果窗口解释 `i32.const`/`local.get`/`local.set`/`local.tee` 与 `i32.add`/`i32.sub`/`i32.mul` 常量算术，单参数与多参数共用，窗口外操作码/未知值/非正结果的 fail-closed 判定（历史，自 2026-12-07 起由 C21 取代）
 - [GC-PHASE-C21-BASELINE.md](GC-PHASE-C21-BASELINE.md) — Phase C C21 i32 二元算术窗口基线：窗口算术扩展到除法/取余/位运算/移位/循环移位，移位量取低 5 位、结果按 32 位环绕并只保留 1..2^31-1，零/未知操作数与非窗口操作码的 fail-closed 判定（历史，自 2026-12-07 起由 C22 取代）
-- [GC-PHASE-C22-BASELINE.md](GC-PHASE-C22-BASELINE.md) — Phase C C22 已知全局实参基线：窗口读取不可变 i32 全局的 `global.get`，仅接受 `i32.const 1..2^31-1` 初始化，导入/可变/零值全局与非常量初始化的 fail-closed 判定
+- [GC-PHASE-C22-BASELINE.md](GC-PHASE-C22-BASELINE.md) — Phase C C22 已知全局实参基线：窗口读取不可变 i32 全局的 `global.get`，仅接受 `i32.const 1..2^31-1` 初始化，导入/可变/零值全局与非常量初始化的 fail-closed 判定（历史，自 2026-12-07 起由 C23 取代）
+- [GC-PHASE-C23-BASELINE.md](GC-PHASE-C23-BASELINE.md) — Phase C C23 已知全局循环边界基线：规范 i32 循环的递减初值或递增上界直接由 `global.get` 读取不可变 i32 全局常量，导入/可变/零值全局与 i64 循环的 fail-closed 判定
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

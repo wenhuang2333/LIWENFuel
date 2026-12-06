@@ -1,5 +1,5 @@
 ///|
-/// Phase C C22：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C23：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -49,6 +49,9 @@
 /// 写入多次、来源未知或赋值位于控制流之后时不声明上界。同一个已知局部也
 /// 可以作为直接调用的实参；`i32.const`、`local.get` 与 `local.tee` 形式
 /// 与已知参数一样按调用点传播，全部可达调用点仍须同值。
+/// 自 C23 起，规范 i32 循环的递减初值或递增上界还可以直接由 `global.get`
+/// 读取模块的已知不可变 i32 全局常量；导入全局、可变全局、零/负值及其他
+/// 初始化形式保持 `loop-cycle`。`i64` 循环初值与上界仍只接受常量。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -475,6 +478,7 @@ fn gc_run_apply_edge_weights(
   allow_indirect : Bool,
   body_values : Array[Array[Int64]],
   body_candidates : Array[Array[Array[Int64]]],
+  global_values : Array[Int64],
 ) -> Unit raise @wasm.LfError {
   for node in order {
     let instrs = codes[node].instrs
@@ -499,6 +503,7 @@ fn gc_run_apply_edge_weights(
     for known_values in contexts {
       let (open_end, _, loop_trips) = gc_run_branch_layout(
         instrs, local_kinds[node], allow_indirect, known_values,
+        global_values,
       )
       let ctx_weights : Array[Int64] = []
       let mut ck = 0
@@ -1249,6 +1254,9 @@ fn gc_run_propagate_params(
 /// 读取的 i32 局部；此时 `known_values[P]` 必须来自导出调用实参、C13 的
 /// 直接调用点传播，或入口直线段中赋值一次的 i32 局部。参数或局部在函数
 /// 体内被多次写入、来源未知或赋值位于控制流之后时保持未知。
+/// i32 形状中的初值/上界也可以直接是 `global.get G`：`global_values[G]` 必须
+/// 是模块中不可变、由单个 `i32.const 1..2^31-1` 初始化的 i32 全局常量；
+/// 导入、可变、零/负值及其他初始化形式保持 `loop-cycle`。
 /// i64 形状仍只接受常量。
 /// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含不可枚举的
 /// 间接调用；直接调用、直接尾调用与可枚举目标集合的 `call_indirect` 按外层
@@ -1260,6 +1268,7 @@ fn gc_run_loop_trip(
   local_kinds : Array[Int],
   allow_indirect : Bool,
   known_values : Array[Int64],
+  global_values : Array[Int64],
 ) -> Int64 raise @wasm.LfError {
   let loop_offset = instrs[start].offset
   match instrs[start].imm {
@@ -1307,6 +1316,19 @@ fn gc_run_loop_trip(
           init_kind = 0x7f
           init_i32 = known_values[source].to_int()
           init_local = source
+        }
+        _ => gc_run_loop_unbounded(init_const.offset)
+      }
+    }
+    0x23 => {
+      match init_const.imm {
+        @wasm.Imm::Idx(source) => {
+          if source < 0 || source >= global_values.length() ||
+            global_values[source] < 1L {
+            gc_run_loop_unbounded(init_const.offset)
+          }
+          init_kind = 0x7f
+          init_i32 = global_values[source].to_int()
         }
         _ => gc_run_loop_unbounded(init_const.offset)
       }
@@ -1495,6 +1517,17 @@ fn gc_run_loop_trip(
           }
           _ => gc_run_loop_unbounded(bound.offset)
         }
+      } else if bound.opcode == 0x23 {
+        match bound.imm {
+          @wasm.Imm::Idx(source) => {
+            if source < 0 || source >= global_values.length() ||
+              global_values[source] < 1L {
+              gc_run_loop_unbounded(bound.offset)
+            }
+            bound_value = global_values[source]
+          }
+          _ => gc_run_loop_unbounded(bound.offset)
+        }
       } else {
         gc_run_loop_unbounded(bound.offset)
       }
@@ -1588,6 +1621,7 @@ fn gc_run_branch_layout(
   local_kinds : Array[Int],
   allow_indirect : Bool,
   known_values : Array[Int64],
+  global_values : Array[Int64],
 ) -> (Array[Int], Array[Int], Array[Int64]) raise @wasm.LfError {
   let n = instrs.length()
   let open_end : Array[Int] = []
@@ -1635,6 +1669,7 @@ fn gc_run_branch_layout(
             }
             loop_trips[start] = gc_run_loop_trip(
               instrs, start, k, local_kinds, allow_indirect, known_values,
+              global_values,
             )
           }
         }
@@ -1767,9 +1802,12 @@ fn gc_run_body_max(
   local_kinds : Array[Int],
   allow_indirect : Bool,
   known_values : Array[Int64],
+  global_values : Array[Int64],
 ) -> GcRunBodyMax raise @wasm.LfError {
   let (open_end, open_else, loop_trips) =
-    gc_run_branch_layout(instrs, local_kinds, allow_indirect, known_values)
+    gc_run_branch_layout(
+      instrs, local_kinds, allow_indirect, known_values, global_values,
+    )
   gc_run_branch_max(
     instrs, costs, open_end, open_else, loop_trips, 0, instrs.length(),
   )
@@ -2165,6 +2203,7 @@ pub fn gc_run_shape_with_args(
           ref_scope.declared, ref_scope.const_uses,
         )
         let costs = gc_run_site_costs(inventory, m.codes)
+        let global_values = gc_run_known_global_values(m)
         let mut weighted : Int64 = 0L
         let mut bounded_loop = false
         let mut branch_failure = ""
@@ -2177,7 +2216,7 @@ pub fn gc_run_shape_with_args(
           gc_run_apply_edge_weights(
             m.codes, body_local_kinds, body_param_kinds, order, edges,
             edge_sites, edge_weights, allow_indirect, body_values,
-            body_candidates,
+            body_candidates, global_values,
           )
           counts = gc_run_call_counts(
             body_count, edges, edge_weights, order, body_index,
@@ -2194,7 +2233,7 @@ pub fn gc_run_shape_with_args(
                 )
                 let cand_max = gc_run_body_max(
                   instrs, costs[node], body_local_kinds[node], allow_indirect,
-                  cand_values,
+                  cand_values, global_values,
                 )
                 if cand_max.cost > node_cost {
                   node_cost = cand_max.cost
@@ -2206,7 +2245,7 @@ pub fn gc_run_shape_with_args(
             } else {
               let own = gc_run_body_max(
                 instrs, costs[node], body_local_kinds[node], allow_indirect,
-                body_values[node],
+                body_values[node], global_values,
               )
               node_cost = own.cost
               node_bounded = own.bounded_loop

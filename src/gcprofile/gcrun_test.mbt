@@ -3286,6 +3286,95 @@ test "gc c22: an imported global stays unknown" {
 }
 
 ///|
+/// 无站点被调函数体：根循环夹具只让被调函数留在函数索引空间。
+fn gc23_test_leaf_body() -> Bytes {
+  b"\x00\x41\x00\x0b"
+}
+
+///|
+test "gc c23: a global constant bounds a countdown init" {
+  let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root, gc23_test_leaf_body(), b"\x01\x7f\x00\x41\x06\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+  assert_eq(shape.site_count, 1)
+}
+
+///|
+test "gc c23: a global constant bounds an ascending loop" {
+  let root = b"\x01\x01\x7f" + b"\x41\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6a\x22\x00\x23\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root, gc23_test_leaf_body(), b"\x01\x7f\x00\x41\x05\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c23: a mutable global keeps a countdown unbounded" {
+  let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root, gc23_test_leaf_body(), b"\x01\x7f\x01\x41\x06\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c23: a zero-valued global bound stays unbounded" {
+  let root = b"\x01\x01\x7f" + b"\x41\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6a\x22\x00\x23\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root, gc23_test_leaf_body(), b"\x01\x7f\x00\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c23: an imported global init stays unbounded" {
+  let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_imported_global_module(root, gc23_test_leaf_body()), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
 test "gc c19: a two-parameter callee forwards one value to a leaf" {
   let leaf = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
