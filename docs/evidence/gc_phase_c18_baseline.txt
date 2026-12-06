@@ -1,0 +1,32 @@
+gc-phase-c18-baseline: gc-phase-c18-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 143
+source-digest-sha256: d0b7ba098a0799724ff46376e92a64f2e75f9743510a5dfb120cfc8413d8e3a1
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-nonleaf-diff-original-sha256: f650de87441792c8e0c3a7d5ae824ce023fade0e9c7c86e7cea688140f4febcb
+fixture-nonleaf-diff-instrumented-sha256: 002b08a0c736c29b7e6b1b20d937694382181989c335970995d9e34577d70606
+fixture-nonleaf-chain-original-sha256: a90ed07219c18145fe1843e787d0736d34e4667e478351dc055406bbdb71a9c5
+fixture-nonleaf-chain-instrumented-sha256: 137f608809cd45c415430420653cbcf755addf3dca4f79b2dbcf136b7a4a2fa7
+fixture-nonleaf-ascending-original-sha256: 06e65a1a5ec3c890df1bb414abd8eb3e00887f38bcbf76d37f63a95af14e5973
+fixture-nonleaf-ascending-instrumented-sha256: b8b4555d071f2a868ccc8741c67ae64046cbb884fb954c1d940c628215143c81
+fixture-nonleaf-loop-call-original-sha256: 3d232ce32972286f38aed01289c412005c7d3a72d4c60f4fde6f5e6f57f4b856
+fixture-nonleaf-loop-call-instrumented-sha256: 95249d333bd66b6f7caabe0dce9d0205f4c55acc2a5658dca61ecacf3994cb1a
+fixture-nonleaf-same-original-sha256: 0d24fba9ad2c5d1c7641f4eae0f28bc69ab93ace9a55c12695f5f5cc0b93fc7f
+fixture-nonleaf-same-instrumented-sha256: 0ad7075fafa6a1193ca781200abfced253bd53e9bbfbd24b35cd5b59c951c20f
+fixture-nonleaf-mixed-unknown-original-sha256: e7d4426d01996e3b8c62f86c00cdb0c02fa2e663b3bbc13b88451c0bdc3ee9ef
+fixture-nonleaf-mixed-unknown-instrumented-sha256: 35ca42dc5d697f056829b69a11532abd0d6268ebe64e82c740febdf917cbbe42
+fixture-nonleaf-noncanonical-original-sha256: 25d5d0ea75e357e56697635f929fe52bc31c2e6e92c1824b8267187b4baa5e25
+fixture-nonleaf-noncanonical-instrumented-sha256: 956ab01c0d42d6baa00de9729c13094d222f55a64314d801c7233fac69750159
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: nonleaf-diff bound 14 charge 12; nonleaf-chain bound 14 charge 12; nonleaf-ascending bound 14 charge 12; nonleaf-loop-call bound 38 charge 32; nonleaf-same bound 14 charge 14; nonleaf-mixed-unknown control-flow loop-cycle bound none expected 2 charge 12; nonleaf-noncanonical control-flow loop-cycle bound none expected 2 charge 6; budget 1 below static 4 charge 2
+contract: gc_phase_c18_test 140/140 cases passed
+external: wasm-tools validate 14/14 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 420/420 on each of wasm, wasm-gc, js, native; native full suite 1026/1026
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 3266698364a1592b853e75876121b9bdb671f817 (core gate all green; 122 evidence files and 94 release artifacts; dirty=false)
