@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-07 02:39:23
+生成时间：2026-12-07 02:59:06
 
 ## 规则指纹
 
@@ -13,7 +13,7 @@ cost-v1  rule_id=29c4f2e4f979920a
 cli-identity: ok
 path=/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
 version=liwenfuel 0.2.0 (LFS-1)
-sha256=53edde9492520d69fe424341be6e04c1382b830a1026984b89125e89b4ea2d17
+sha256=ee012a970400d4fcc8cd9168cc06fd53c931a8f7556adc8116f7d5e614e7acf5
 self_identity_sha256=6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
 
 ## 跨后端黄金摘要（NFR-02）
@@ -81,6 +81,7 @@ gc-phase-c9: 118/118 cases passed
 gc-phase-c10: 168/168 cases passed
 gc-phase-c11: 195/195 cases passed
 gc-phase-c12: 109/109 cases passed
+gc-phase-c13: 183/183 cases passed
 gc-vector: 3605/3605 checks passed (47 cases, sha256 bound)
 gc-type-diff: 1688/1688 checks passed (324 modules, our-invalid 145)
 ref-control: 60/60 checks passed (4 modules, segment-exact fuel on V8)
@@ -135,7 +136,7 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 release-assets: ok
 release-assets: wrote 96 file(s) to docs/evidence/release-assets.json
-release-assets: 96 file(s) match sha256; source 57c243a1c2fd5e47601dbf61f9192d1d46064761
+release-assets: 96 file(s) match sha256; source f42104082d6f95a8fc203e3f0d4d870221b314ad
 
 ## 外部验证器（P0-4）
 
