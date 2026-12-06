@@ -28,7 +28,8 @@
 - [GC-PHASE-C10-BASELINE.md](GC-PHASE-C10-BASELINE.md) — Phase C C10 循环成本基线：非单位常量步长的迭代次数、循环内直接调用的边权重、嵌套与被调循环相乘、不可界形态的 fail-closed 判定（历史，自 2026-12-07 起由 C11 取代）
 - [GC-PHASE-C11-BASELINE.md](GC-PHASE-C11-BASELINE.md) — Phase C C11 尾调用与循环内间接调用基线：直接 `return_call`、可枚举 `return_call_indirect`、循环内可枚举 `call_indirect` 的边权重、不可枚举与调用环形态的 fail-closed 判定（历史，自 2026-12-07 起由 C12 取代）
 - [GC-PHASE-C12-BASELINE.md](GC-PHASE-C12-BASELINE.md) — Phase C C12 参数上界循环基线：导出函数 i32 参数作为规范递减初值或递增上界、`--arg` 实参绑定、被写入参数与无实参形态的 fail-closed 判定（历史，自 2026-12-07 起由 C13 取代）
-- [GC-PHASE-C13-BASELINE.md](GC-PHASE-C13-BASELINE.md) — Phase C C13 被调函数参数传播基线：直接调用点常量或已知参数传入单 i32 参数函数、同值约束、导出/元素段/`ref.func` 目标的 fail-closed 判定
+- [GC-PHASE-C13-BASELINE.md](GC-PHASE-C13-BASELINE.md) — Phase C C13 被调函数参数传播基线：直接调用点常量或已知参数传入单 i32 参数函数、同值约束、导出/元素段/`ref.func` 目标的 fail-closed 判定（历史，自 2026-12-07 起由 C14 取代）
+- [GC-PHASE-C14-BASELINE.md](GC-PHASE-C14-BASELINE.md) — Phase C C14 已知局部循环上界基线：入口直线段单次赋值的 i32 局部作为递减初值/递增上界、参数写入与多次写入的 fail-closed 判定
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

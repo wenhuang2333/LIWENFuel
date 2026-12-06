@@ -17,18 +17,20 @@ and direct calls inside a bounded loop:
     multiplied by its weighted invocation count, so the branch upper bound
     includes the callee cost per loop iteration.
 
-Counts that are not compile-time constants (copied from a parameter or a
-local), steps that do not divide a decrement exactly, zero steps, signed
-comparisons, indirect calls inside the loop and multiple back edges stay
-`control-flow` / `loop-cycle`. C10 keeps `gc-run-report-v2` unchanged and
+Counts copied from a parameter, from a local written more than once, or from
+a local assigned after control flow are not compile-time constants; steps that
+do not divide a decrement exactly, zero steps, signed comparisons, indirect
+calls inside the loop and multiple back edges also stay `control-flow` /
+`loop-cycle`. A local assigned once in the straight-line prologue from a
+constant is bounded since C14. C10 keeps `gc-run-report-v2` unchanged and
 still issues no receipts.
 
 Fixtures cover step-two countdowns (i32 and i64), a step-two ascending loop,
-a local-derived count that stays unbounded, direct calls inside one loop and
-inside nested loops, a callee with its own bounded loop, an enumerated
-indirect call inside a loop that stays unbounded, budget exhaustion below
-the weighted bound, both engines, determinism, schema validation and
-fail-closed rejections.
+a local-derived count that C14 bounds from its prologue assignment, direct
+calls inside one loop and inside nested loops, a callee with its own bounded
+loop, an enumerated indirect call inside a loop that stays unbounded, budget
+exhaustion below the weighted bound, both engines, determinism, schema
+validation and fail-closed rejections.
 
 Usage: python3 script/gc_phase_c10_test.py [--cli PATH] [--wasm-tools PATH]
 Exit: 0 all cases passed; 1 failure; 77 dependency missing.
@@ -207,7 +209,8 @@ FIXTURES = {
     "i64-countdown-step2": module_with_body(countdown_body(0x7E, 6, 2)),
     # i32 ascending by two to five: ceil(5/2) = 3 trips, bound 6.
     "ascending-step2": module_with_body(ascending_body(0x7F, 5, 2)),
-    # Count copied from a local: still unbounded, but terminates after five trips.
+    # Count copied from a local assigned once in the prologue: C14 bounds it at
+    # five trips; the original still terminates after five trips.
     "local-bound": module_with_body(local_bound_body()),
     # One site plus a call inside a three-trip loop: both sides charged three times.
     "call-in-loop": module_multi(
@@ -395,14 +398,14 @@ def main():
     check("callee-loop max executions", doc.get("max_body_executions") == 2,
           str(doc.get("max_body_executions")))
 
-    # 8. Local-derived count stays unbounded; the loop itself terminates.
+    # 8. C14 bounds a local copy assigned once in the straight-line prologue.
     doc = report("local-bound", "--engine", "v8")
     v8 = find_engine(doc, "v8") or {}
-    check("local-bound shape", doc.get("shape") == "control-flow")
-    check("local-bound reason", doc.get("shape_reason") == "loop-cycle")
-    check("local-bound bound kind", doc.get("bound_kind") == "none")
-    check("local-bound bound", doc.get("bound") == 0)
-    check("local-bound reachable bodies", doc.get("reachable_body_count") == 0)
+    check("local-bound shape", doc.get("shape") == "branch-graph")
+    check("local-bound reason", doc.get("shape_reason") == "bounded-loop")
+    check("local-bound bound kind", doc.get("bound_kind") == "branch-upper-bound")
+    check("local-bound bound", doc.get("bound") == 10)
+    check("local-bound reachable bodies", doc.get("reachable_body_count") == 1)
     check("local-bound status", doc.get("status") == "passed")
     check("local-bound charged",
           v8.get("metered", {}).get("charged") == "10",

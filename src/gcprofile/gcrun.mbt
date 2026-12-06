@@ -1,5 +1,5 @@
 ///|
-/// Phase C C13：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C14：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -31,6 +31,10 @@
 /// 一个 i32 参数、且不能经函数导出、元素段或常量 `ref.func` 间接进入的
 /// 被调函数体；全部可达直接调用点必须给出同一个值。被调函数体的规范循环
 /// 因此也能使用该参数；调用点实参未知或互相不一致时仍保持 `loop-cycle`。
+/// 规范循环的初值/上界还可以是入口直线段中赋值一次的 i32 局部：该局部在
+/// 首个控制流指令之前由 `i32.const` 或已知参数/局部经 `local.set` 写入，
+/// 且函数体内没有其他写入。参数一旦被写入即失效；局部写入多次、来源未知
+/// 或赋值位于控制流之后时不声明上界。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -452,12 +456,12 @@ fn gc_run_apply_edge_weights(
   edge_sites : Array[Array[Int]],
   edge_weights : Array[Array[Int64]],
   allow_indirect : Bool,
-  body_params : Array[Array[Int64]],
+  body_values : Array[Array[Int64]],
 ) -> Unit raise @wasm.LfError {
   for node in order {
     let instrs = codes[node].instrs
     let (open_end, _, loop_trips) = gc_run_branch_layout(
-      instrs, local_kinds[node], allow_indirect, body_params[node],
+      instrs, local_kinds[node], allow_indirect, body_values[node],
     )
     let site_weights : Array[Int64] = []
     let mut k = 0
@@ -674,6 +678,103 @@ fn gc_run_call_argument(
 }
 
 ///|
+/// 一条指令产生的已知 i32 值：`i32.const` 的 1..2^31-1 常量，或 `local.get`
+/// 读取的已知局部。其他形式返回 -1。
+fn gc_run_known_value(
+  instr : @wasm.Instr,
+  values : Array[Int64],
+) -> Int64 {
+  match instr.opcode {
+    0x41 =>
+      match instr.imm {
+        @wasm.Imm::I32(value) =>
+          if value >= 1 && value <= 2147483647 {
+            value.to_int64()
+          } else {
+            -1L
+          }
+        _ => -1L
+      }
+    0x20 =>
+      match instr.imm {
+        @wasm.Imm::Idx(source) =>
+          if source >= 0 && source < values.length() {
+            values[source]
+          } else {
+            -1L
+          }
+        _ => -1L
+      }
+    _ => -1L
+  }
+}
+
+///|
+/// 函数体内的已知 i32 局部值。参数值只来自 `param_values`；参数一旦被
+/// `local.set`/`local.tee` 写入即失效。非参数局部只有在其唯一写入位于入口
+/// 直线段（首个控制流指令之前）、来源为 1..2^31-1 的 `i32.const` 或另一个
+/// 已知值时才是已知；同一局部写入多次、来源未知或赋值发生在控制流之后时
+/// 保持 -1。`-1` 表示未知。
+fn gc_run_known_local_values(
+  instrs : Array[@wasm.Instr],
+  local_kinds : Array[Int],
+  param_kinds : Array[Int],
+  param_values : Array[Int64],
+) -> Array[Int64] {
+  let values : Array[Int64] = []
+  let writes : Array[Int] = []
+  let mut i = 0
+  while i < local_kinds.length() {
+    let value = if i < param_values.length() {
+      param_values[i]
+    } else {
+      -1L
+    }
+    values.push(value)
+    writes.push(0)
+    i = i + 1
+  }
+  let param_count = param_kinds.length()
+  for ins in instrs {
+    let op = ins.opcode
+    if op == 0x21 || op == 0x22 {
+      match ins.imm {
+        @wasm.Imm::Idx(target) =>
+          if target >= 0 && target < writes.length() {
+            writes[target] = writes[target] + 1
+            if target < param_count {
+              values[target] = -1L
+            }
+          }
+        _ => ()
+      }
+    }
+  }
+  let mut k = 0
+  while k < instrs.length() {
+    let op = instrs[k].opcode
+    if gc_run_control_flow_opcode(op) {
+      break
+    }
+    if op == 0x21 {
+      match instrs[k].imm {
+        @wasm.Imm::Idx(target) =>
+          if target >= param_count && target < values.length() &&
+            local_kinds[target] == 0x7f && writes[target] == 1 && k > 0 {
+            let value = gc_run_known_value(instrs[k - 1], values)
+            if value >= 1L {
+              values[target] = value
+            }
+          }
+        _ => ()
+      }
+    }
+    k = k + 1
+  }
+  values
+}
+
+///|
 /// 被调函数体是否可作为 C13 参数传播的目标：恰有一个 i32 参数，且函数索引
 /// 不在导出或元素段声明集合中，也不被常量表达式里的 `ref.func` 引用。
 /// 这样该函数只能经直接调用进入，调用点的实参才能代表全部入口。
@@ -789,8 +890,9 @@ fn gc_run_propagate_params(
 /// const C; lt_u; br_if 0; end`，C ≥ 1、S ≥ 1，迭代次数为
 /// `ceil(C/S)`。
 /// i32 形状中的初值 `C`（递减）或上界 `C`（递增）可以是指令 `local.get P`
-/// 读取的 i32 参数；此时 `known_params[P]` 必须来自导出调用实参或 C13 的
-/// 直接调用点传播，且函数体内没有 `local.set`/`local.tee` 写 P。
+/// 读取的 i32 局部；此时 `known_values[P]` 必须来自导出调用实参、C13 的
+/// 直接调用点传播，或入口直线段中赋值一次的 i32 局部。参数或局部在函数
+/// 体内被多次写入、来源未知或赋值位于控制流之后时保持未知。
 /// i64 形状仍只接受常量。
 /// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含不可枚举的
 /// 间接调用；直接调用、直接尾调用与可枚举目标集合的 `call_indirect` 按外层
@@ -801,7 +903,7 @@ fn gc_run_loop_trip(
   end : Int,
   local_kinds : Array[Int],
   allow_indirect : Bool,
-  known_params : Array[Int64],
+  known_values : Array[Int64],
 ) -> Int64 raise @wasm.LfError {
   let loop_offset = instrs[start].offset
   match instrs[start].imm {
@@ -822,7 +924,7 @@ fn gc_run_loop_trip(
   let mut init_kind = 0
   let mut init_i32 = 0
   let mut init_i64 : Int64 = 0L
-  let mut init_param = -1
+  let mut init_local = -1
   match init_const.opcode {
     0x41 => {
       init_kind = 0x7f
@@ -841,14 +943,14 @@ fn gc_run_loop_trip(
     0x20 => {
       match init_const.imm {
         @wasm.Imm::Idx(source) => {
-          if source < 0 || source >= known_params.length() ||
+          if source < 0 || source >= known_values.length() ||
             source >= local_kinds.length() || local_kinds[source] != 0x7f ||
-            known_params[source] < 1L {
+            known_values[source] < 1L {
             gc_run_loop_unbounded(init_const.offset)
           }
           init_kind = 0x7f
-          init_i32 = known_params[source].to_int()
-          init_param = source
+          init_i32 = known_values[source].to_int()
+          init_local = source
         }
         _ => gc_run_loop_unbounded(init_const.offset)
       }
@@ -866,24 +968,8 @@ fn gc_run_loop_trip(
     local_kinds[counter] != init_kind {
     gc_run_loop_unbounded(init_set.offset)
   }
-  if init_param >= 0 {
-    if init_param == counter {
-      gc_run_loop_unbounded(init_const.offset)
-    }
-    let mut scan = 0
-    while scan < instrs.length() {
-      let op = instrs[scan].opcode
-      if op == 0x21 || op == 0x22 {
-        match instrs[scan].imm {
-          @wasm.Imm::Idx(value) =>
-            if value == init_param {
-              gc_run_loop_unbounded(instrs[scan].offset)
-            }
-          _ => ()
-        }
-      }
-      scan = scan + 1
-    }
+  if init_local >= 0 && init_local == counter {
+    gc_run_loop_unbounded(init_const.offset)
   }
   let br = instrs[end - 1]
   if br.opcode != 0x0D {
@@ -1043,27 +1129,13 @@ fn gc_run_loop_trip(
       } else if bound.opcode == 0x20 {
         match bound.imm {
           @wasm.Imm::Idx(source) => {
-            if source < 0 || source >= known_params.length() ||
+            if source < 0 || source >= known_values.length() ||
               source >= local_kinds.length() ||
               local_kinds[source] != 0x7f ||
-              known_params[source] < 1L {
+              known_values[source] < 1L {
               gc_run_loop_unbounded(bound.offset)
             }
-            let mut scan = 0
-            while scan < instrs.length() {
-              let op = instrs[scan].opcode
-              if op == 0x21 || op == 0x22 {
-                match instrs[scan].imm {
-                  @wasm.Imm::Idx(value) =>
-                    if value == source {
-                      gc_run_loop_unbounded(instrs[scan].offset)
-                    }
-                  _ => ()
-                }
-              }
-              scan = scan + 1
-            }
-            bound_value = known_params[source]
+            bound_value = known_values[source]
           }
           _ => gc_run_loop_unbounded(bound.offset)
         }
@@ -1159,7 +1231,7 @@ fn gc_run_branch_layout(
   instrs : Array[@wasm.Instr],
   local_kinds : Array[Int],
   allow_indirect : Bool,
-  known_params : Array[Int64],
+  known_values : Array[Int64],
 ) -> (Array[Int], Array[Int], Array[Int64]) raise @wasm.LfError {
   let n = instrs.length()
   let open_end : Array[Int] = []
@@ -1206,7 +1278,7 @@ fn gc_run_branch_layout(
               gc_run_loop_unbounded(instrs[start].offset)
             }
             loop_trips[start] = gc_run_loop_trip(
-              instrs, start, k, local_kinds, allow_indirect, known_params,
+              instrs, start, k, local_kinds, allow_indirect, known_values,
             )
           }
         }
@@ -1338,10 +1410,10 @@ fn gc_run_body_max(
   costs : Array[Int64],
   local_kinds : Array[Int],
   allow_indirect : Bool,
-  known_params : Array[Int64],
+  known_values : Array[Int64],
 ) -> GcRunBodyMax raise @wasm.LfError {
   let (open_end, open_else, loop_trips) =
-    gc_run_branch_layout(instrs, local_kinds, allow_indirect, known_params)
+    gc_run_branch_layout(instrs, local_kinds, allow_indirect, known_values)
   gc_run_branch_max(
     instrs, costs, open_end, open_else, loop_trips, 0, instrs.length(),
   )
@@ -1725,6 +1797,18 @@ pub fn gc_run_shape_with_args(
           graph, m, imported, body_count, order, body_params,
           ref_scope.declared, ref_scope.const_uses,
         )
+        let body_values : Array[Array[Int64]] = []
+        let mut values_body = 0
+        while values_body < body_count {
+          body_values.push([])
+          values_body = values_body + 1
+        }
+        for node in order {
+          body_values[node] = gc_run_known_local_values(
+            m.codes[node].instrs, body_local_kinds[node],
+            gc_run_param_kinds(graph, m, node), body_params[node],
+          )
+        }
         let costs = gc_run_site_costs(inventory, m.codes)
         let mut weighted : Int64 = 0L
         let mut bounded_loop = false
@@ -1737,7 +1821,7 @@ pub fn gc_run_shape_with_args(
         let _ = try {
           gc_run_apply_edge_weights(
             m.codes, body_local_kinds, order, edges, edge_sites, edge_weights,
-            allow_indirect, body_params,
+            allow_indirect, body_values,
           )
           counts = gc_run_call_counts(
             body_count, edges, edge_weights, order, body_index,
@@ -1745,7 +1829,7 @@ pub fn gc_run_shape_with_args(
           for node in order {
             let own = gc_run_body_max(
               m.codes[node].instrs, costs[node], body_local_kinds[node],
-              allow_indirect, body_params[node],
+              allow_indirect, body_values[node],
             )
             weighted = gc_run_i64_add(
               weighted,
