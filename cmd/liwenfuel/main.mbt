@@ -57,6 +57,7 @@ async fn run_cli(argv : Array[String]) -> Int32 {
     "gc-instrument" => cmd_gc_instrument(argv)
     "gc-erase" => cmd_gc_erase(argv)
     "gc-check-instrument" => cmd_gc_check_instrument(argv)
+    "gc-run" => cmd_gc_run(argv)
     "gc-check-plan" => cmd_gc_check_plan(argv)
     "gc-check-inventory" => cmd_gc_check_inventory(argv)
     "gc-check-graph" => cmd_gc_check_graph(argv)
@@ -179,6 +180,9 @@ fn print_usage() -> Unit {
   )
   println(
     "  gc-check-instrument <original.wasm> <metered.wasm> [--report FILE]  independently verify sites, layout and byte-exact erasure",
+  )
+  println(
+    "  gc-run <original.wasm> <metered.wasm> --export NAME [--fuel N] [--engine v8|wasm5|both]  runtime differential and static upper bound",
   )
   println(
     "  gc-check-plan <module.wasm> [--profile VERSION] [--plan FILE]  independently rebuild and compare the plan",

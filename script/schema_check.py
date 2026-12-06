@@ -728,6 +728,13 @@ def main():
     add("gc-instrument-check-mismatch", ["gc-check-instrument", str(gc_cast),
         str(gc_erased), "--json"], "gc-instrument-check.schema.json",
         expected_rc=3)
+    add("gc-run-v8", ["gc-run", str(gc_cast), str(gc_metered), "--export", "run",
+        "--engine", "v8", "--json"], "gc-run-report.schema.json")
+    add("gc-run-v8-exhausted", ["gc-run", str(gc_cast), str(gc_metered), "--export",
+        "run", "--engine", "v8", "--fuel", "1", "--json"],
+        "gc-run-report.schema.json")
+    add("gc-run-both", ["gc-run", str(gc_cast), str(gc_metered), "--export", "run",
+        "--engine", "both", "--json"], "gc-run-report.schema.json")
     add("gc-graph-check", ["gc-check-graph", "examples/moonbit_gc/probe.wasm", "--json"],
         "gc-graph-check.schema.json")
     add("gc-admit-core", ["gc-admit", "examples/add.wasm", "--json"],
@@ -804,6 +811,12 @@ def main():
             skipped.append((case, "node unavailable"))
             continue
         if case == "run-wasm5" and not have_wasm5:
+            skipped.append((case, "LIWENFUEL_WASM5 unset"))
+            continue
+        if case.startswith("gc-run") and not have_node:
+            skipped.append((case, "node unavailable"))
+            continue
+        if case == "gc-run-both" and not have_wasm5:
             skipped.append((case, "LIWENFUEL_WASM5 unset"))
             continue
         if case == "conformance-levels" and not have_node:

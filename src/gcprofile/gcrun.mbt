@@ -1,0 +1,960 @@
+///|
+/// Phase C C4：`gc-restricted-1` 的运行期差分与上界。
+///
+/// 本文件只做纯计算：从原模块重建直线型/控制流形状与静态站点成本，
+/// 对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块观测做差分
+/// 评估，并构造 `gc-run-report-v1`。执行本身由 CLI 与两个适配器完成。
+///
+/// 上界只在直线型（函数体内没有分支或调用）时成立：
+/// - `static_cost_total` 是模块全部站点的静态成本和，是任何一次调用的上界；
+/// - `expected_charge` 是被调函数体内的站点成本，是完成路径的精确扣费。
+/// 控制流模块只报告观测，不声明上界，燃料耗尽也不归因于预算。
+///
+/// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
+
+///|
+pub const GC_RUN_SCHEMA_VERSION : String = "gc-run-report-v1"
+
+///|
+pub const GC_RUN_STATUS_PASSED : String = "passed"
+
+///|
+/// 差分观察到不一致。
+pub const GC_RUN_STATUS_FAILED : String = "failed"
+
+///|
+/// 差分与文档一致：预算低于静态扣费时的耗尽或控制流下的耗尽。
+pub const GC_RUN_STATUS_EXPECTED : String = "expected-difference"
+
+///|
+/// 请求的引擎没有产生观测。
+pub const GC_RUN_STATUS_NOT_EXECUTED : String = "not-executed"
+
+///|
+pub const GC_RUN_SHAPE_FLAT : String = "flat"
+
+///|
+pub const GC_RUN_SHAPE_CONTROL_FLOW : String = "control-flow"
+
+///|
+pub const GC_RUN_BOUND_STATIC : String = "static-cost-total"
+
+///|
+pub const GC_RUN_BOUND_NONE : String = "none"
+
+///|
+pub const GC_RUN_CLASS_COMPLETED : String = "completed"
+
+///|
+pub const GC_RUN_CLASS_FUEL_EXHAUSTED : String = "fuel_exhausted"
+
+///|
+pub const GC_RUN_CLASS_GUEST_TRAP : String = "guest_trap"
+
+///|
+pub const GC_RUN_CLASS_UNCLASSIFIED : String = "unclassified_trap"
+
+///|
+pub const GC_RUN_ENGINE_V8 : String = "v8"
+
+///|
+pub const GC_RUN_ENGINE_WASM5 : String = "wasm5"
+
+///|
+/// 原模块的形状与静态成本。
+pub(all) struct GcRunShape {
+  export_name : String
+  /// 导出的函数索引（含导入函数的索引空间）
+  func_index : Int
+  /// 定义函数体序号；导出的是导入函数时为 -1
+  body_index : Int
+  /// `flat` / `control-flow`
+  shape : String
+  body_count : Int
+  site_count : Int
+  /// 模块全部站点的静态成本之和
+  static_cost_total : Int64
+  /// 被调函数体内的站点成本；控制流下只是静态合计，不是精确扣费
+  expected_charge : Int64
+  /// `static-cost-total` / `none`
+  bound_kind : String
+  /// 直线型时为 `static_cost_total`，否则为 0
+  bound : Int64
+  /// 函数体中出现的控制流操作码，升序去重
+  control_flow_opcodes : Array[Int]
+}
+
+///|
+/// 一次模块执行观测（单侧）。
+pub(all) struct GcRunSide {
+  /// 引擎是否产生了观测
+  executed : Bool
+  /// `completed` / `fuel_exhausted` / `guest_trap` / `unclassified_trap` / `not-executed`
+  class_name : String
+  trapped : Bool
+  /// 十进制文本；不可得为 `null`
+  result : String
+  /// 十进制文本；不可得为 `null`
+  status : String
+  /// 调用前余额；不可得为 `null`
+  fuel_before : String
+  /// 调用后余额；不可得为 `null`
+  fuel_after : String
+  /// 引擎错误或 trap 文本；无则空串
+  error : String
+}
+
+///|
+/// 一个引擎上的差分可比性。
+pub(all) struct GcRunComparability {
+  /// 语义（返回结果与是否 trap）可比
+  semantics : Bool
+  /// 燃料账本可比（同实例适配器）
+  ledger : Bool
+  /// Trap 分类可比（同实例适配器）
+  trap_class : Bool
+}
+
+///|
+/// 一个引擎上的差分报告。
+pub(all) struct GcRunEngineReport {
+  engine : String
+  engine_version : String
+  original : GcRunSide
+  metered : GcRunSide
+  comparable_semantics : Bool
+  comparable_ledger : Bool
+  comparable_trap_class : Bool
+  /// Trap 前是否已有扣费；无账本或未 trap 时为 `None`
+  precharge_on_trap : Bool?
+  /// `passed` / `failed` / `expected-difference` / `not-executed`
+  assessment : String
+  mismatches : Array[String]
+  expected_differences : Array[String]
+}
+
+///|
+/// 一项不可比较的观测。
+pub(all) struct GcRunIncomparable {
+  /// `v8` / `wasm5` / `static`
+  engine : String
+  field : String
+  reason : String
+}
+
+///|
+/// 一次 `gc-run` 报告。
+pub(all) struct GcRunReport {
+  schema_version : String
+  profile_version : String
+  cost_model : String
+  cost_model_sha256 : String
+  layout_id : String
+  layout_sha256 : String
+  status : String
+  export_name : String
+  arguments : Array[String]
+  budget : Int64
+  budget_explicit : Bool
+  start_fuel : Int64
+  shape : String
+  body_count : Int
+  site_count : Int
+  static_cost_total : Int64
+  expected_charge : Int64
+  bound_kind : String
+  bound : Int64
+  original_sha256 : String
+  metered_sha256 : String
+  erased_sha256 : String
+  erased_bytes_equal : Bool
+  instrument_check : String
+  engines : Array[GcRunEngineReport]
+  incomparable : Array[GcRunIncomparable]
+  run_sha256 : String
+}
+
+///|
+/// 控制流操作码：出现即让函数体不再是直线型。
+///
+/// 分支（`block`/`loop`/`if`/`else`/`br`/`br_if`/`br_table`/`return`/
+/// `br_on_null`/`br_on_non_null`）与调用（`call`/`call_indirect` 及尾调用、
+/// 函数引用调用）都可能让一个站点执行多次或跨函数执行。
+fn gc_run_control_flow_opcode(op : Int) -> Bool {
+  if op >= 0x02 && op <= 0x05 {
+    return true
+  }
+  if op >= 0x0C && op <= 0x15 {
+    return true
+  }
+  op == 0xD5 || op == 0xD6
+}
+
+///|
+/// 把一个操作码加入升序去重数组。
+fn gc_run_add_opcode(out : Array[Int], op : Int) -> Unit {
+  for value in out {
+    if value == op {
+      return
+    }
+  }
+  out.push(op)
+  let mut i = 1
+  while i < out.length() {
+    let key = out[i]
+    let mut j = i - 1
+    while j >= 0 && out[j] > key {
+      out[j + 1] = out[j]
+      j = j - 1
+    }
+    out[j + 1] = key
+    i = i + 1
+  }
+}
+
+///|
+/// 重建原模块的形状、站点与静态成本。
+///
+/// 导出不存在、不是函数、或 GC 指令没有 `gc-cost-v1` 规则都直接报错。
+pub fn gc_run_shape(
+  original : Bytes,
+  export_name : String,
+) -> GcRunShape raise @wasm.LfError {
+  let m = @wasm.decode_module_gc_casts(original)
+  let mut found : Int? = None
+  let mut found_kind = b'\x00'
+  for e in m.exports {
+    if e.name == export_name {
+      found = Some(e.index)
+      found_kind = e.kind
+    }
+  }
+  let func_index = match found {
+    Some(value) => value
+    None =>
+      raise @wasm.LfError::Unsupported(
+        "export not found: " + export_name,
+        -1,
+      )
+  }
+  if found_kind != b'\x00' {
+    raise @wasm.LfError::Unsupported(
+      "export is not a function: " + export_name,
+      -1,
+    )
+  }
+  let imported = m.imported_func_count()
+  let body_index = if func_index >= imported {
+    func_index - imported
+  } else {
+    -1
+  }
+  let inventory = @wasm.scan_gc_instructions(original)
+  let mut site_count = 0
+  let mut total : Int64 = 0L
+  let mut expected : Int64 = 0L
+  for item in inventory.instructions {
+    let rule = match gc_cost_rule_v1(item.subopcode) {
+      Some(value) => value
+      None =>
+        raise @wasm.LfError::Unsupported(
+          "GC instruction without a gc-cost-v1 rule: " + item.name,
+          item.offset,
+        )
+    }
+    let is_static = match rule.source {
+      GcCostSource::Static => true
+      _ => false
+    }
+    if !is_static {
+      raise @wasm.LfError::Unsupported(
+        "gc-restricted-1 cast rule is not static: " + item.name,
+        item.offset,
+      )
+    }
+    site_count = site_count + 1
+    total = total + (rule.base).to_int64()
+    if body_index >= 0 && item.body_index == body_index {
+      expected = expected + (rule.base).to_int64()
+    }
+  }
+  let flow : Array[Int] = []
+  for body in m.codes {
+    for ins in body.instrs {
+      if gc_run_control_flow_opcode(ins.opcode) {
+        gc_run_add_opcode(flow, ins.opcode)
+      }
+    }
+  }
+  let flat = flow.length() == 0
+  {
+    export_name,
+    func_index,
+    body_index,
+    shape: if flat { GC_RUN_SHAPE_FLAT } else { GC_RUN_SHAPE_CONTROL_FLOW },
+    body_count: m.codes.length(),
+    site_count,
+    static_cost_total: total,
+    expected_charge: expected,
+    bound_kind: if flat { GC_RUN_BOUND_STATIC } else { GC_RUN_BOUND_NONE },
+    bound: if flat { total } else { 0L },
+    control_flow_opcodes: flow,
+  }
+}
+
+///|
+/// 解析十进制 i64（允许前导负号）。
+fn gc_run_parse_i64(text : String) -> Int64? {
+  if text.length() == 0 || text == "null" {
+    return None
+  }
+  let mut i = 0
+  let mut neg = false
+  if text[0].to_int() == 0x2D {
+    neg = true
+    i = 1
+  }
+  if i >= text.length() {
+    return None
+  }
+  let mut value : Int64 = 0L
+  while i < text.length() {
+    let c = text[i].to_int()
+    if c < 0x30 || c > 0x39 {
+      return None
+    }
+    let digit = (c - 0x30).to_int64()
+    if value > (9223372036854775807L - digit) / 10L {
+      return None
+    }
+    value = value * 10L + digit
+    i = i + 1
+  }
+  if neg {
+    Some(-value)
+  } else {
+    Some(value)
+  }
+}
+
+///|
+/// 一次观测的扣费文本；余额不可得时为 `null`。
+pub fn GcRunSide::charged_text(self : GcRunSide) -> String {
+  match (gc_run_parse_i64(self.fuel_before), gc_run_parse_i64(self.fuel_after)) {
+    (Some(before), Some(after)) => (before - after).to_string()
+    _ => "null"
+  }
+}
+
+///|
+/// 成功完成的观测（无账本）。
+pub fn gc_run_side_completed(result : String) -> GcRunSide {
+  {
+    executed: true,
+    class_name: GC_RUN_CLASS_COMPLETED,
+    trapped: false,
+    result,
+    status: "null",
+    fuel_before: "null",
+    fuel_after: "null",
+    error: "",
+  }
+}
+
+///|
+/// 带账本的成功完成观测。
+pub fn gc_run_side_completed_with_ledger(
+  result : String,
+  fuel_before : String,
+  fuel_after : String,
+) -> GcRunSide {
+  {
+    executed: true,
+    class_name: GC_RUN_CLASS_COMPLETED,
+    trapped: false,
+    result,
+    status: "0",
+    fuel_before,
+    fuel_after,
+    error: "",
+  }
+}
+
+///|
+/// Trap 观测。
+pub fn gc_run_side_trap(
+  class_name : String,
+  status : String,
+  fuel_before : String,
+  fuel_after : String,
+) -> GcRunSide {
+  {
+    executed: true,
+    class_name,
+    trapped: true,
+    result: "null",
+    status,
+    fuel_before,
+    fuel_after,
+    error: "",
+  }
+}
+
+///|
+/// 由引擎输出构造观测。
+pub fn gc_run_side_observed(
+  class_name : String,
+  trapped : Bool,
+  result : String,
+  status : String,
+  fuel_before : String,
+  fuel_after : String,
+  error : String,
+) -> GcRunSide {
+  {
+    executed: true,
+    class_name,
+    trapped,
+    result,
+    status,
+    fuel_before,
+    fuel_after,
+    error,
+  }
+}
+
+///|
+/// 引擎没有执行的观测。
+pub fn gc_run_side_not_executed(error : String) -> GcRunSide {
+  {
+    executed: false,
+    class_name: GC_RUN_STATUS_NOT_EXECUTED,
+    trapped: false,
+    result: "null",
+    status: "null",
+    fuel_before: "null",
+    fuel_after: "null",
+    error,
+  }
+}
+
+///|
+/// 观测的简短描述，用于差分不一致文本。
+fn gc_run_side_brief(side : GcRunSide) -> String {
+  let trapped = if side.trapped { "trapped" } else { "completed" }
+  side.class_name + "(" + trapped + ", result=" + side.result + ")"
+}
+
+///|
+fn gc_run_error_suffix(error : String) -> String {
+  if error == "" {
+    ""
+  } else {
+    ": " + error
+  }
+}
+
+///|
+/// 对一对观测做差分评估。
+///
+/// 语义不一致一律失败。燃料账本只在同实例适配器上可比；直线型模块的
+/// 完成扣费必须等于被调函数体的静态成本，Trap 扣费必须落在静态成本内。
+/// 预算低于直线型静态扣费时的 `fuel_exhausted`、以及控制流模块的耗尽，
+/// 记为 `expected-difference`；其余耗尽按失败处理。
+pub fn gc_run_assess(
+  shape : GcRunShape,
+  budget : Int64,
+  engine : String,
+  engine_version : String,
+  original : GcRunSide,
+  metered : GcRunSide,
+  comparability : GcRunComparability,
+) -> GcRunEngineReport {
+  let mismatches : Array[String] = []
+  let expected_differences : Array[String] = []
+  let mut assessment = GC_RUN_STATUS_PASSED
+  if !original.executed || !metered.executed {
+    assessment = GC_RUN_STATUS_NOT_EXECUTED
+    if !original.executed {
+      mismatches.push(
+        "original module was not executed" + gc_run_error_suffix(original.error),
+      )
+    }
+    if !metered.executed {
+      mismatches.push(
+        "metered module was not executed" + gc_run_error_suffix(metered.error),
+      )
+    }
+  } else {
+    let charged = gc_run_parse_i64(metered.charged_text())
+    let sem_match = original.trapped == metered.trapped &&
+      (original.trapped || original.result == metered.result)
+    if metered.class_name == GC_RUN_CLASS_FUEL_EXHAUSTED {
+      if shape.shape == GC_RUN_SHAPE_FLAT && budget < shape.expected_charge {
+        match charged {
+          Some(value) =>
+            if value < 2L {
+              assessment = GC_RUN_STATUS_FAILED
+              mismatches.push(
+                "metered run exhausted fuel without charging the exhausting site",
+              )
+            } else if value > shape.expected_charge {
+              assessment = GC_RUN_STATUS_FAILED
+              mismatches.push(
+                "exhausted run charged " +
+                value.to_string() +
+                ", above the straight-line static charge " +
+                shape.expected_charge.to_string(),
+              )
+            } else {
+              assessment = GC_RUN_STATUS_EXPECTED
+              expected_differences.push(
+                "budget " +
+                budget.to_string() +
+                " is below the straight-line static charge " +
+                shape.expected_charge.to_string() +
+                "; the metered run exhausted after charging " +
+                value.to_string(),
+              )
+            }
+          None => {
+            assessment = GC_RUN_STATUS_FAILED
+            mismatches.push("metered fuel_exhausted has no comparable ledger")
+          }
+        }
+      } else if shape.shape == GC_RUN_SHAPE_CONTROL_FLOW {
+        match charged {
+          Some(value) =>
+            if value < 2L {
+              assessment = GC_RUN_STATUS_FAILED
+              mismatches.push(
+                "metered run exhausted fuel without charging the exhausting site",
+              )
+            } else {
+              assessment = GC_RUN_STATUS_EXPECTED
+              expected_differences.push(
+                "control-flow module: fuel exhaustion is not attributable to the budget " +
+                "(charged " +
+                value.to_string() +
+                "); no upper bound is claimed",
+              )
+            }
+          None => {
+            assessment = GC_RUN_STATUS_FAILED
+            mismatches.push("metered fuel_exhausted has no comparable ledger")
+          }
+        }
+      } else {
+        assessment = GC_RUN_STATUS_FAILED
+        mismatches.push(
+          "metered run exhausted fuel although budget " +
+          budget.to_string() +
+          " covers the straight-line static charge " +
+          shape.expected_charge.to_string(),
+        )
+      }
+    } else if !sem_match {
+      assessment = GC_RUN_STATUS_FAILED
+      mismatches.push(
+        "semantics mismatch: original " +
+        gc_run_side_brief(original) +
+        " vs metered " +
+        gc_run_side_brief(metered),
+      )
+    } else if metered.class_name == GC_RUN_CLASS_UNCLASSIFIED &&
+      comparability.trap_class {
+      assessment = GC_RUN_STATUS_FAILED
+      mismatches.push("metered trap could not be classified")
+    } else if comparability.ledger {
+      match charged {
+        None => {
+          assessment = GC_RUN_STATUS_FAILED
+          mismatches.push(
+            "metered ledger is not comparable although the module exports the metering ABI",
+          )
+        }
+        Some(value) =>
+          if value < 0L {
+            assessment = GC_RUN_STATUS_FAILED
+            mismatches.push("metered charge is negative")
+          } else if value > budget {
+            assessment = GC_RUN_STATUS_FAILED
+            mismatches.push(
+              "charged fuel " +
+              value.to_string() +
+              " exceeds budget " +
+              budget.to_string() +
+              " on a non-exhausted run",
+            )
+          } else if shape.shape == GC_RUN_SHAPE_FLAT {
+            if metered.class_name == GC_RUN_CLASS_GUEST_TRAP {
+              if value > shape.expected_charge {
+                assessment = GC_RUN_STATUS_FAILED
+                mismatches.push(
+                  "guest trap charged " +
+                  value.to_string() +
+                  ", above the straight-line static charge " +
+                  shape.expected_charge.to_string(),
+                )
+              }
+            } else if value != shape.expected_charge {
+              assessment = GC_RUN_STATUS_FAILED
+              mismatches.push(
+                "completed run charged " +
+                value.to_string() +
+                ", straight-line static charge is " +
+                shape.expected_charge.to_string(),
+              )
+            }
+          }
+      }
+    }
+  }
+  let precharge = if metered.executed && metered.trapped && comparability.ledger {
+    match (
+      gc_run_parse_i64(metered.fuel_before),
+      gc_run_parse_i64(metered.fuel_after),
+    ) {
+      (Some(before), Some(after)) => Some(before - after > 0L)
+      _ => None
+    }
+  } else {
+    None
+  }
+  {
+    engine,
+    engine_version,
+    original,
+    metered,
+    comparable_semantics: comparability.semantics,
+    comparable_ledger: comparability.ledger,
+    comparable_trap_class: comparability.trap_class,
+    precharge_on_trap: precharge,
+    assessment,
+    mismatches,
+    expected_differences,
+  }
+}
+
+///|
+/// 由各引擎评估汇总整体状态。
+fn gc_run_overall_status(engines : Array[GcRunEngineReport]) -> String {
+  let mut failed = false
+  let mut not_executed = false
+  let mut passed = false
+  let mut expected = false
+  for engine in engines {
+    if engine.assessment == GC_RUN_STATUS_FAILED {
+      failed = true
+    } else if engine.assessment == GC_RUN_STATUS_NOT_EXECUTED {
+      not_executed = true
+    } else if engine.assessment == GC_RUN_STATUS_PASSED {
+      passed = true
+    } else if engine.assessment == GC_RUN_STATUS_EXPECTED {
+      expected = true
+    }
+  }
+  if failed {
+    GC_RUN_STATUS_FAILED
+  } else if not_executed {
+    GC_RUN_STATUS_NOT_EXECUTED
+  } else if passed {
+    GC_RUN_STATUS_PASSED
+  } else if expected {
+    GC_RUN_STATUS_EXPECTED
+  } else {
+    GC_RUN_STATUS_PASSED
+  }
+}
+
+///|
+/// 构造报告并计算摘要。
+pub fn gc_run_report_build(
+  shape : GcRunShape,
+  arguments : Array[String],
+  budget : Int64,
+  budget_explicit : Bool,
+  original_sha256 : String,
+  metered_sha256 : String,
+  erased_sha256 : String,
+  erased_bytes_equal : Bool,
+  instrument_check : String,
+  engines : Array[GcRunEngineReport],
+  incomparable : Array[GcRunIncomparable],
+) -> GcRunReport {
+  let cost_model = gc_cost_model_report_v1()
+  let draft : GcRunReport = {
+    schema_version: GC_RUN_SCHEMA_VERSION,
+    profile_version: GC_PROFILE_V1_VERSION,
+    cost_model: GC_COST_V1_MODEL_ID,
+    cost_model_sha256: cost_model.model_sha256,
+    layout_id: GC_METERING_LAYOUT_V1_ID,
+    layout_sha256: gc_metering_layout_v1_sha256(),
+    status: gc_run_overall_status(engines),
+    export_name: shape.export_name,
+    arguments,
+    budget,
+    budget_explicit,
+    start_fuel: GC_INSTRUMENT_START_FUEL,
+    shape: shape.shape,
+    body_count: shape.body_count,
+    site_count: shape.site_count,
+    static_cost_total: shape.static_cost_total,
+    expected_charge: shape.expected_charge,
+    bound_kind: shape.bound_kind,
+    bound: shape.bound,
+    original_sha256,
+    metered_sha256,
+    erased_sha256,
+    erased_bytes_equal,
+    instrument_check,
+    engines,
+    incomparable,
+    run_sha256: "",
+  }
+  { ..draft, run_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())) }
+}
+
+///|
+/// 观测的规范文本片段。
+fn gc_run_side_canonical(side : GcRunSide) -> String {
+  let trapped = if side.trapped { "true" } else { "false" }
+  side.class_name +
+  "|" +
+  trapped +
+  "|" +
+  side.result +
+  "|" +
+  side.status +
+  "|" +
+  side.fuel_before +
+  "|" +
+  side.fuel_after
+}
+
+///|
+/// 报告的规范文本。
+pub fn GcRunReport::canonical(self : GcRunReport) -> String {
+  let b = StringBuilder()
+  b.write_string("gc-run-report-v1\n")
+  b.write_string("profile|" + self.profile_version + "\n")
+  b.write_string(
+    "cost_model|" + self.cost_model + "|" + self.cost_model_sha256 + "\n",
+  )
+  b.write_string("layout|" + self.layout_id + "|" + self.layout_sha256 + "\n")
+  b.write_string("status|" + self.status + "\n")
+  b.write_string("export|" + self.export_name + "\n")
+  b.write_string(
+    "arguments|" +
+    (if self.arguments.length() == 0 {
+      "-"
+    } else {
+      self.arguments.join(",")
+    }) +
+    "\n",
+  )
+  b.write_string("budget|" + self.budget.to_string() + "\n")
+  b.write_string(
+    "budget_explicit|" + (if self.budget_explicit { "true" } else { "false" }) + "\n",
+  )
+  b.write_string("start_fuel|" + self.start_fuel.to_string() + "\n")
+  b.write_string("shape|" + self.shape + "\n")
+  b.write_string("bodies|" + self.body_count.to_string() + "\n")
+  b.write_string("sites|" + self.site_count.to_string() + "\n")
+  b.write_string(
+    "static_cost_total|" + self.static_cost_total.to_string() + "\n",
+  )
+  b.write_string("expected_charge|" + self.expected_charge.to_string() + "\n")
+  b.write_string(
+    "bound|" + self.bound_kind + "|" + self.bound.to_string() + "\n",
+  )
+  b.write_string("original|" + self.original_sha256 + "\n")
+  b.write_string("metered|" + self.metered_sha256 + "\n")
+  b.write_string("erased|" + self.erased_sha256 + "\n")
+  b.write_string(
+    "erased_bytes_equal|" +
+    (if self.erased_bytes_equal { "true" } else { "false" }) +
+    "\n",
+  )
+  b.write_string("instrument_check|" + self.instrument_check + "\n")
+  for engine in self.engines {
+    let precharge = match engine.precharge_on_trap {
+      Some(value) => if value { "true" } else { "false" }
+      None => "null"
+    }
+    b.write_string(
+      "engine|" +
+      engine.engine +
+      "|" +
+      engine.engine_version +
+      "|original|" +
+      gc_run_side_canonical(engine.original) +
+      "|metered|" +
+      gc_run_side_canonical(engine.metered) +
+      "|precharge|" +
+      precharge +
+      "|assessment|" +
+      engine.assessment +
+      "\n",
+    )
+  }
+  for engine in self.engines {
+    for mismatch in engine.mismatches {
+      b.write_string("mismatch|" + engine.engine + "|" + mismatch + "\n")
+    }
+    for difference in engine.expected_differences {
+      b.write_string(
+        "expected_difference|" + engine.engine + "|" + difference + "\n",
+      )
+    }
+  }
+  for item in self.incomparable {
+    b.write_string(
+      "incomparable|" +
+      item.engine +
+      "|" +
+      item.field +
+      "|" +
+      item.reason +
+      "\n",
+    )
+  }
+  b.to_string()
+}
+
+///|
+/// 观测的规范 JSON。
+fn gc_run_side_json(b : StringBuilder, indent : String, side : GcRunSide) -> Unit {
+  let trapped = if side.trapped { "true" } else { "false" }
+  b.write_string("{\n")
+  b.write_string(indent + "  \"executed\": " + (if side.executed { "true" } else { "false" }) + ",\n")
+  b.write_string(indent + "  \"class\": " + json_q(side.class_name) + ",\n")
+  b.write_string(indent + "  \"trapped\": " + trapped + ",\n")
+  b.write_string(indent + "  \"result\": " + json_q(side.result) + ",\n")
+  b.write_string(indent + "  \"status\": " + json_q(side.status) + ",\n")
+  b.write_string(indent + "  \"fuel_before\": " + json_q(side.fuel_before) + ",\n")
+  b.write_string(indent + "  \"fuel_after\": " + json_q(side.fuel_after) + ",\n")
+  b.write_string(indent + "  \"charged\": " + json_q(side.charged_text()) + ",\n")
+  b.write_string(indent + "  \"error\": " + json_q(side.error) + "\n")
+  b.write_string(indent + "}")
+}
+
+///|
+/// 报告的规范 JSON。
+pub fn GcRunReport::to_json(self : GcRunReport) -> String {
+  let b = StringBuilder()
+  b.write_string("{\n")
+  b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
+  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string("  \"cost_model\": " + json_q(self.cost_model) + ",\n")
+  b.write_string(
+    "  \"cost_model_sha256\": " + json_q(self.cost_model_sha256) + ",\n",
+  )
+  b.write_string("  \"layout_id\": " + json_q(self.layout_id) + ",\n")
+  b.write_string("  \"layout_sha256\": " + json_q(self.layout_sha256) + ",\n")
+  b.write_string("  \"status\": " + json_q(self.status) + ",\n")
+  b.write_string("  \"export\": " + json_q(self.export_name) + ",\n")
+  b.write_string("  \"arguments\": [")
+  let mut i = 0
+  for argument in self.arguments {
+    if i > 0 {
+      b.write_string(", ")
+    }
+    b.write_string(json_q(argument))
+    i = i + 1
+  }
+  b.write_string("],\n")
+  b.write_string("  \"budget\": " + self.budget.to_string() + ",\n")
+  b.write_string(
+    "  \"budget_explicit\": " +
+    (if self.budget_explicit { "true" } else { "false" }) +
+    ",\n",
+  )
+  b.write_string("  \"start_fuel\": " + self.start_fuel.to_string() + ",\n")
+  b.write_string("  \"shape\": " + json_q(self.shape) + ",\n")
+  b.write_string("  \"body_count\": " + self.body_count.to_string() + ",\n")
+  b.write_string("  \"site_count\": " + self.site_count.to_string() + ",\n")
+  b.write_string(
+    "  \"static_cost_total\": " + self.static_cost_total.to_string() + ",\n",
+  )
+  b.write_string("  \"expected_charge\": " + self.expected_charge.to_string() + ",\n")
+  b.write_string("  \"bound_kind\": " + json_q(self.bound_kind) + ",\n")
+  b.write_string("  \"bound\": " + self.bound.to_string() + ",\n")
+  b.write_string("  \"original_sha256\": " + json_q(self.original_sha256) + ",\n")
+  b.write_string("  \"metered_sha256\": " + json_q(self.metered_sha256) + ",\n")
+  b.write_string("  \"erased_sha256\": " + json_q(self.erased_sha256) + ",\n")
+  b.write_string(
+    "  \"erased_bytes_equal\": " +
+    (if self.erased_bytes_equal { "true" } else { "false" }) +
+    ",\n",
+  )
+  b.write_string("  \"instrument_check\": " + json_q(self.instrument_check) + ",\n")
+  b.write_string("  \"engines\": [")
+  let mut e = 0
+  for engine in self.engines {
+    if e > 0 {
+      b.write_string(",")
+    }
+    b.write_string("\n    {\n")
+    b.write_string("      \"engine\": " + json_q(engine.engine) + ",\n")
+    b.write_string(
+      "      \"engine_version\": " + json_q(engine.engine_version) + ",\n",
+    )
+    b.write_string("      \"comparable\": {")
+    b.write_string(" \"semantics\": " + (if engine.comparable_semantics { "true" } else { "false" }))
+    b.write_string(", \"ledger\": " + (if engine.comparable_ledger { "true" } else { "false" }))
+    b.write_string(", \"trap_class\": " + (if engine.comparable_trap_class { "true" } else { "false" }) + " },\n")
+    b.write_string("      \"original\": ")
+    gc_run_side_json(b, "      ", engine.original)
+    b.write_string(",\n")
+    b.write_string("      \"metered\": ")
+    gc_run_side_json(b, "      ", engine.metered)
+    b.write_string(",\n")
+    let precharge = match engine.precharge_on_trap {
+      Some(value) => if value { "true" } else { "false" }
+      None => "null"
+    }
+    b.write_string("      \"precharge_on_trap\": " + precharge + ",\n")
+    b.write_string("      \"assessment\": " + json_q(engine.assessment) + ",\n")
+    b.write_string("      \"mismatches\": [")
+    let mut m = 0
+    for mismatch in engine.mismatches {
+      if m > 0 {
+        b.write_string(",")
+      }
+      b.write_string("\n        " + json_q(mismatch))
+      m = m + 1
+    }
+    b.write_string("\n      ],\n")
+    b.write_string("      \"expected_differences\": [")
+    let mut d = 0
+    for difference in engine.expected_differences {
+      if d > 0 {
+        b.write_string(",")
+      }
+      b.write_string("\n        " + json_q(difference))
+      d = d + 1
+    }
+    b.write_string("\n      ]\n")
+    b.write_string("    }")
+    e = e + 1
+  }
+  b.write_string("\n  ],\n")
+  b.write_string("  \"incomparable\": [")
+  let mut k = 0
+  for item in self.incomparable {
+    if k > 0 {
+      b.write_string(",")
+    }
+    b.write_string("\n    { ")
+    b.write_string("\"engine\": " + json_q(item.engine))
+    b.write_string(", \"field\": " + json_q(item.field))
+    b.write_string(", \"reason\": " + json_q(item.reason))
+    b.write_string(" }")
+    k = k + 1
+  }
+  b.write_string("\n  ],\n")
+  b.write_string("  \"run_sha256\": " + json_q(self.run_sha256) + "\n")
+  b.write_string("}\n")
+  b.to_string()
+}

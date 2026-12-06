@@ -80,6 +80,36 @@ pub const GC_PROFILE_V1_VERSION : String = "gc-restricted-1"
 
 pub const GC_PROFILE_VERSION : String = "gc-restricted-0"
 
+pub const GC_RUN_BOUND_NONE : String = "none"
+
+pub const GC_RUN_BOUND_STATIC : String = "static-cost-total"
+
+pub const GC_RUN_CLASS_COMPLETED : String = "completed"
+
+pub const GC_RUN_CLASS_FUEL_EXHAUSTED : String = "fuel_exhausted"
+
+pub const GC_RUN_CLASS_GUEST_TRAP : String = "guest_trap"
+
+pub const GC_RUN_CLASS_UNCLASSIFIED : String = "unclassified_trap"
+
+pub const GC_RUN_ENGINE_V8 : String = "v8"
+
+pub const GC_RUN_ENGINE_WASM5 : String = "wasm5"
+
+pub const GC_RUN_SCHEMA_VERSION : String = "gc-run-report-v1"
+
+pub const GC_RUN_SHAPE_CONTROL_FLOW : String = "control-flow"
+
+pub const GC_RUN_SHAPE_FLAT : String = "flat"
+
+pub const GC_RUN_STATUS_EXPECTED : String = "expected-difference"
+
+pub const GC_RUN_STATUS_FAILED : String = "failed"
+
+pub const GC_RUN_STATUS_NOT_EXECUTED : String = "not-executed"
+
+pub const GC_RUN_STATUS_PASSED : String = "passed"
+
 pub const GC_TYPE_CHECK_SCHEMA_VERSION : String = "gc-type-check-v1"
 
 pub const GC_TYPE_GRAPH_SCHEMA_VERSION : String = "gc-type-graph-v1"
@@ -183,6 +213,22 @@ pub fn gc_profile_sha256() -> String
 pub fn gc_profile_v1() -> GcProfile
 
 pub fn gc_profile_v1_sha256() -> String
+
+pub fn gc_run_assess(GcRunShape, Int64, String, String, GcRunSide, GcRunSide, GcRunComparability) -> GcRunEngineReport
+
+pub fn gc_run_report_build(GcRunShape, Array[String], Int64, Bool, String, String, String, Bool, String, Array[GcRunEngineReport], Array[GcRunIncomparable]) -> GcRunReport
+
+pub fn gc_run_shape(Bytes, String) -> GcRunShape raise @wasm.LfError
+
+pub fn gc_run_side_completed(String) -> GcRunSide
+
+pub fn gc_run_side_completed_with_ledger(String, String, String) -> GcRunSide
+
+pub fn gc_run_side_not_executed(String) -> GcRunSide
+
+pub fn gc_run_side_observed(String, Bool, String, String, String, String, String) -> GcRunSide
+
+pub fn gc_run_side_trap(String, String, String, String) -> GcRunSide
 
 pub fn gc_type_check_report(Bytes) -> GcTypeCheckReport raise @wasm.LfError
 
@@ -455,6 +501,90 @@ pub(all) struct GcProfile {
   profile_sha256 : String
 }
 pub fn GcProfile::to_json(Self) -> String
+
+pub(all) struct GcRunComparability {
+  semantics : Bool
+  ledger : Bool
+  trap_class : Bool
+}
+
+pub(all) struct GcRunEngineReport {
+  engine : String
+  engine_version : String
+  original : GcRunSide
+  metered : GcRunSide
+  comparable_semantics : Bool
+  comparable_ledger : Bool
+  comparable_trap_class : Bool
+  precharge_on_trap : Bool?
+  assessment : String
+  mismatches : Array[String]
+  expected_differences : Array[String]
+}
+
+pub(all) struct GcRunIncomparable {
+  engine : String
+  field : String
+  reason : String
+}
+
+pub(all) struct GcRunReport {
+  schema_version : String
+  profile_version : String
+  cost_model : String
+  cost_model_sha256 : String
+  layout_id : String
+  layout_sha256 : String
+  status : String
+  export_name : String
+  arguments : Array[String]
+  budget : Int64
+  budget_explicit : Bool
+  start_fuel : Int64
+  shape : String
+  body_count : Int32
+  site_count : Int32
+  static_cost_total : Int64
+  expected_charge : Int64
+  bound_kind : String
+  bound : Int64
+  original_sha256 : String
+  metered_sha256 : String
+  erased_sha256 : String
+  erased_bytes_equal : Bool
+  instrument_check : String
+  engines : Array[GcRunEngineReport]
+  incomparable : Array[GcRunIncomparable]
+  run_sha256 : String
+}
+pub fn GcRunReport::canonical(Self) -> String
+pub fn GcRunReport::to_json(Self) -> String
+
+pub(all) struct GcRunShape {
+  export_name : String
+  func_index : Int32
+  body_index : Int32
+  shape : String
+  body_count : Int32
+  site_count : Int32
+  static_cost_total : Int64
+  expected_charge : Int64
+  bound_kind : String
+  bound : Int64
+  control_flow_opcodes : Array[Int32]
+}
+
+pub(all) struct GcRunSide {
+  executed : Bool
+  class_name : String
+  trapped : Bool
+  result : String
+  status : String
+  fuel_before : String
+  fuel_after : String
+  error : String
+}
+pub fn GcRunSide::charged_text(Self) -> String
 
 pub(all) struct GcTypeCheckReport {
   schema_version : String

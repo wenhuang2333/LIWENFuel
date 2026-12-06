@@ -1,0 +1,444 @@
+///|
+/// `gc-run`：`gc-restricted-1` 的运行期差分。
+///
+/// 先要求插桩模块通过 `gc-check-instrument` 的完整复核（站点、布局、
+/// `gc-cost-v1` 绑定与逐字节擦除等价），再在请求的引擎上执行原模块与
+/// 插桩模块，分别报告语义、燃料账本、Trap 分类与不可比较项。
+///
+/// - `--engine v8`：同实例 `set → call → get`，账本与 Trap 分类可比；
+/// - `--engine wasm5`：进程级，只能比较语义；
+/// - `--engine both`（默认）：两个运行时都执行。
+///
+/// 上界只在直线型模块上声明。退出码：0 通过或文档化的预期差异、
+/// 1 差分失败、2 输入或用法错误、3 引擎没有执行。
+
+///|
+async fn cmd_gc_run(argv : Array[String]) -> Int32 {
+  let opts = parse_opts(argv, 2) catch {
+    e => {
+      eprintln(describe_usage(e))
+      return 1
+    }
+  }
+  if opts.positional.length() != 2 {
+    eprintln(
+      "usage: liwenfuel gc-run <original.wasm> <metered.wasm> --export NAME [--fuel N] [--arg V]... [--engine v8|wasm5|both] [--json] [-o FILE]",
+    )
+    return 1
+  }
+  let original_path = opts.positional[0]
+  let metered_path = opts.positional[1]
+  if original_path == "-" && metered_path == "-" {
+    eprintln("original and metered modules cannot both read standard input")
+    return 1
+  }
+  let export_name = match opts.export_name {
+    Some(value) => value
+    None => {
+      eprintln("missing --export NAME")
+      return 1
+    }
+  }
+  let engine = opts.engine.unwrap_or("both")
+  if engine != "v8" && engine != "wasm5" && engine != "both" {
+    eprintln("unknown --engine '" + engine + "'; supported: v8, wasm5, both")
+    return 1
+  }
+  let mut budget_explicit = false
+  match opts.fuel {
+    Some(value) =>
+      if value < 0L {
+        eprintln("--fuel must be non-negative")
+        return 1
+      } else if value > 4611686018427387903L {
+        eprintln(
+          "--fuel exceeds the gc-metering-layout-v1 maximum 4611686018427387903",
+        )
+        return 1
+      } else {
+        budget_explicit = true
+      }
+    None => ()
+  }
+  let budget = match opts.fuel {
+    Some(value) => value
+    None => @gcprofile.GC_INSTRUMENT_START_FUEL
+  }
+  let original = match read_input_or_stdin(original_path) {
+    Some(value) => value
+    None => return 2
+  }
+  let metered = match read_input_or_stdin(metered_path) {
+    Some(value) => value
+    None => return 2
+  }
+  let check = try
+    @gcprofile.gc_instrument_check_v1(original, metered, None)
+  catch {
+    error => {
+      eprintln("gc-run: " + error.describe())
+      return 2
+    }
+  } noraise {
+    value => value
+  }
+  if check.status != "verified" || !check.erased_bytes_equal {
+    eprintln(
+      "gc-run: the metered module is not the verified instrumented form of the original",
+    )
+    for mismatch in check.mismatches {
+      eprintln("  " + mismatch)
+    }
+    return 2
+  }
+  let shape = try @gcprofile.gc_run_shape(original, export_name) catch {
+    error => {
+      eprintln("gc-run: " + error.describe())
+      return 2
+    }
+  } noraise {
+    value => value
+  }
+  let engines : Array[@gcprofile.GcRunEngineReport] = []
+  let incomparable : Array[@gcprofile.GcRunIncomparable] = []
+  if engine == "v8" || engine == "both" {
+    let (original_side, original_version) = gc_run_v8_side(
+      original, export_name, opts.args, -1L, false,
+    )
+    let (metered_side, metered_version) = gc_run_v8_side(
+      metered,
+      export_name,
+      opts.args,
+      (if budget_explicit { budget } else { -1L }),
+      budget_explicit,
+    )
+    let version = if original_version != "unknown" {
+      original_version
+    } else {
+      metered_version
+    }
+    let ledger = metered_side.executed && metered_side.fuel_before != "null" &&
+      metered_side.fuel_after != "null"
+    let trap_class = metered_side.executed && metered_side.status != "null"
+    engines.push(
+      @gcprofile.gc_run_assess(
+        shape,
+        budget,
+        "v8",
+        version,
+        original_side,
+        metered_side,
+        @gcprofile.GcRunComparability::{
+          semantics: true,
+          ledger,
+          trap_class,
+        },
+      ),
+    )
+    if original_side.executed && original_side.status == "null" {
+      incomparable.push(
+        @gcprofile.GcRunIncomparable::{
+          engine: "v8",
+          field: "original.trap_class",
+          reason: "original module does not export the metering ABI; the trap class is compared on the metered side only",
+        },
+      )
+    }
+  }
+  if engine == "wasm5" || engine == "both" {
+    let (original_side, original_version) = gc_run_wasm5_side(
+      original, export_name, opts.args,
+    )
+    let (metered_side, metered_version) = gc_run_wasm5_side(
+      metered, export_name, opts.args,
+    )
+    let version = if original_version != "unknown" {
+      original_version
+    } else {
+      metered_version
+    }
+    engines.push(
+      @gcprofile.gc_run_assess(
+        shape,
+        budget,
+        "wasm5",
+        version,
+        original_side,
+        metered_side,
+        @gcprofile.GcRunComparability::{
+          semantics: true,
+          ledger: false,
+          trap_class: false,
+        },
+      ),
+    )
+    incomparable.push(
+      @gcprofile.GcRunIncomparable::{
+        engine: "wasm5",
+        field: "fuel",
+        reason: "process-per-call adapter cannot observe the ledger",
+      },
+    )
+    incomparable.push(
+      @gcprofile.GcRunIncomparable::{
+        engine: "wasm5",
+        field: "status",
+        reason: "process-per-call adapter reads a fresh instance after a trap",
+      },
+    )
+    incomparable.push(
+      @gcprofile.GcRunIncomparable::{
+        engine: "wasm5",
+        field: "trap_class",
+        reason: "process-per-call adapter cannot classify the trapping instance",
+      },
+    )
+  }
+  if shape.shape == @gcprofile.GC_RUN_SHAPE_CONTROL_FLOW {
+    incomparable.push(
+      @gcprofile.GcRunIncomparable::{
+        engine: "static",
+        field: "bound",
+        reason: "control-flow body: static_cost_total is not an upper bound",
+      },
+    )
+  }
+  let report = @gcprofile.gc_run_report_build(
+    shape,
+    opts.args,
+    budget,
+    budget_explicit,
+    @cert.sha256_hex(original),
+    @cert.sha256_hex(metered),
+    check.erased_sha256,
+    check.erased_bytes_equal,
+    check.status,
+    engines,
+    incomparable,
+  )
+  let text = report.to_json()
+  let to_stdout = match opts.output {
+    Some("-") => true
+    _ => false
+  }
+  match opts.output {
+    Some(path) if path != "-" => {
+      if !write_text_atomic(path, text) {
+        eprintln("cannot write the GC run report")
+        return 2
+      }
+      if opts.json {
+        println(text)
+      } else {
+        print_gc_run_summary(report)
+      }
+    }
+    _ =>
+      if opts.json || to_stdout {
+        println(text)
+      } else {
+        print_gc_run_summary(report)
+      }
+  }
+  match report.status {
+    "failed" => 1
+    "not-executed" => 3
+    _ => 0
+  }
+}
+
+///|
+/// 在 V8 上执行一次并构造观测。`budget < 0` 表示不设置预算，
+/// 使用模块自带的 `G_FUEL` 初值。
+async fn gc_run_v8_side(
+  bytes : Bytes,
+  export_name : String,
+  args : Array[String],
+  budget : Int64,
+  require_budget : Bool,
+) -> (@gcprofile.GcRunSide, String) {
+  let (code, text) = run_v8_exec(bytes, export_name, args, budget)
+  if code != 0 {
+    return (
+      @gcprofile.gc_run_side_not_executed("node exited " + code.to_string()),
+      "unknown",
+    )
+  }
+  let version = extract_scalar(text, "engineVersion")
+  let ok = json_get_bool(text, "ok").unwrap_or(false)
+  if !ok {
+    let error = match json_get_string(text, "error") {
+      Some(value) => value
+      None => "v8 executor error"
+    }
+    return (@gcprofile.gc_run_side_not_executed(error), version)
+  }
+  if require_budget && !json_get_bool(text, "budgetSet").unwrap_or(false) {
+    return (
+      @gcprofile.gc_run_side_not_executed(
+        "budget was requested but the executor did not set it",
+      ),
+      version,
+    )
+  }
+  let trapped = json_get_bool(text, "trapped").unwrap_or(false)
+  let error = match json_get_string(text, "error") {
+    Some(value) => value
+    None => ""
+  }
+  let side = @gcprofile.gc_run_side_observed(
+    extract_scalar(text, "class"),
+    trapped,
+    extract_scalar(text, "result"),
+    extract_scalar(text, "status"),
+    extract_scalar(text, "fuelBefore"),
+    extract_scalar(text, "fuel"),
+    error,
+  )
+  (side, version)
+}
+
+///|
+/// 在 wasm5（进程级）上执行一次并构造观测。账本与状态不可得。
+async fn gc_run_wasm5_side(
+  bytes : Bytes,
+  export_name : String,
+  args : Array[String],
+) -> (@gcprofile.GcRunSide, String) {
+  let exe = match @env.get_env_var("LIWENFUEL_WASM5") {
+    Some(value) => value
+    None =>
+      return (
+        @gcprofile.gc_run_side_not_executed(
+          "engine not configured: set LIWENFUEL_WASM5",
+        ),
+        "unknown",
+      )
+  }
+  let stage_dir = make_stage_dir("liwenfuel-gcrun")
+  if stage_dir == "" {
+    return (
+      @gcprofile.gc_run_side_not_executed(
+        "cannot stage the module for wasm5: no unique temporary directory",
+      ),
+      "unknown",
+    )
+  }
+  let staged = stage_dir + "/module.wasm"
+  if !write_output_atomic(staged, bytes, permission=0o600) {
+    drop_file(staged)
+    drop_stage_dir(stage_dir)
+    return (
+      @gcprofile.gc_run_side_not_executed(
+        "cannot write the staged module for wasm5",
+      ),
+      "unknown",
+    )
+  }
+  let eng = @engine.ProcessEngine::new(exe)
+  let obs = eng.invoke_classified(staged, export_name, args)
+  drop_file(staged)
+  drop_stage_dir(stage_dir)
+  let version = eng.info().version
+  let class_name = obs.class.name()
+  let trimmed = gc_run_trim(obs.stdout)
+  let completed = class_name == "completed"
+  let result = if completed && trimmed != "" { trimmed } else { "null" }
+  let side = @gcprofile.gc_run_side_observed(
+    class_name, !completed, result, "null", "null", "null", "",
+  )
+  (side, version)
+}
+
+///|
+/// 去掉首尾空白。
+fn gc_run_trim(s : String) -> String {
+  let mut start = 0
+  let mut end = s.length()
+  while start < end && gc_run_ws(s[start].to_int()) {
+    start = start + 1
+  }
+  while end > start && gc_run_ws(s[end - 1].to_int()) {
+    end = end - 1
+  }
+  s[start:end].to_owned()
+}
+
+///|
+fn gc_run_ws(c : Int) -> Bool {
+  c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D
+}
+
+///|
+/// 人类可读摘要。
+fn print_gc_run_summary(report : @gcprofile.GcRunReport) -> Unit {
+  println("gc-run: " + report.status + " (" + report.profile_version + ")")
+  println(
+    "  export=" +
+    report.export_name +
+    " shape=" +
+    report.shape +
+    " sites=" +
+    report.site_count.to_string() +
+    " static_cost_total=" +
+    report.static_cost_total.to_string() +
+    " expected_charge=" +
+    report.expected_charge.to_string(),
+  )
+  println(
+    "  budget=" +
+    report.budget.to_string() +
+    (if report.budget_explicit {
+      " (explicit)"
+    } else {
+      " (instrument start_fuel)"
+    }),
+  )
+  if report.bound_kind == @gcprofile.GC_RUN_BOUND_NONE {
+    println("  bound: none")
+  } else {
+    println(
+      "  bound: " + report.bound_kind + " = " + report.bound.to_string(),
+    )
+  }
+  for engine in report.engines {
+    println(
+      "  " +
+      engine.engine +
+      " " +
+      engine.engine_version +
+      ": original " +
+      gc_run_side_text(engine.original) +
+      "; metered " +
+      gc_run_side_text(engine.metered) +
+      "; charged=" +
+      engine.metered.charged_text() +
+      " -> " +
+      engine.assessment,
+    )
+    for mismatch in engine.mismatches {
+      println("    mismatch: " + mismatch)
+    }
+    for difference in engine.expected_differences {
+      println("    expected: " + difference)
+    }
+  }
+  for item in report.incomparable {
+    println(
+      "  not comparable: " +
+      item.engine +
+      "." +
+      item.field +
+      " (" +
+      item.reason +
+      ")",
+    )
+  }
+  println("  run_sha256=" + report.run_sha256)
+}
+
+///|
+fn gc_run_side_text(side : @gcprofile.GcRunSide) -> String {
+  let trapped = if side.trapped { "/trapped" } else { "" }
+  side.class_name + trapped + " result=" + side.result
+}

@@ -59,6 +59,7 @@ options(
     "gc_instrument.mbt": [ "native" ],
     "gc_erase.mbt": [ "native" ],
     "gc_check_instrument.mbt": [ "native" ],
+    "gc_run.mbt": [ "native" ],
     "gc_check_plan.mbt": [ "native" ],
     "gc_check_inventory.mbt": [ "native" ],
     "gc_check_graph.mbt": [ "native" ],

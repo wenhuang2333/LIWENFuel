@@ -67,6 +67,7 @@
 | `gc-graph-check.schema.json` | `gc-check-graph --json` / `-o` | 独立结构图检查：两侧结构图摘要、首个 GC 偏移、类型/字段计数、`verified`/`mismatch` 与差异列表；`--graph` 时重算已发布结构图摘要并核对绑定 |
 | `gc-instrument.schema.json` | `gc-instrument --json` / `-o`；`gc-check-instrument --report` 的输入 | GC 插桩报告：绑定 `gc-restricted-1`、`gc-cost-v1`、`gc-metering-layout-v1`、原模块/插桩模块/擦除摘要与 `start_fuel=100000000`；站点只接受四条转换指令且 `cost=2`，`receipt_ready=false` |
 | `gc-instrument-check.schema.json` | `gc-check-instrument --json` / `-o` | GC 插桩独立复核：两侧模块摘要、`erased_bytes_equal`、`report_bound`、期望/实际站点数与差异列表；`verified` 要求逐字节擦除相等且差异为空，`mismatch` 至少一条差异 |
+| `gc-run-report.schema.json` | `gc-run --json` / `-o` | GC 运行期差分：绑定 `gc-restricted-1`、`gc-cost-v1`、`gc-metering-layout-v1`、原模块/插桩模块/擦除摘要与 `instrument_check=verified`；按 `bound_kind` 约束直线型上界（`none` 时 `bound=0` 且 `shape=control-flow`）；每个引擎记录两侧观测、可比性、`precharge_on_trap`、评估与差异列表，整体状态与引擎评估一致 |
 | `identity-manifest.schema.json` | `identity-manifest --json` / `-o` | 统一身份清单：9 个独立身份的摘要与状态、17 个身份绑定格式、V1–V4、Coverage/Bound 证据、适配器六位能力、观测阶段与不可比较类别 |
 | `identity-compat.schema.json` | `check-identity --json` / `-o` | 身份兼容性：参考/当前清单摘要、逐身份变化码、格式存续、适配器能力位变化、不兼容计数与 `compatible`/`incompatible` 判定；新增侧与删除侧的字段组合 |
 

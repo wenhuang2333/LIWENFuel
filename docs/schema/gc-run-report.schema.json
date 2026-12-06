@@ -1,0 +1,303 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/gc-run-report.schema.json",
+  "title": "gc-run-report-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_version",
+    "cost_model",
+    "cost_model_sha256",
+    "layout_id",
+    "layout_sha256",
+    "status",
+    "export",
+    "arguments",
+    "budget",
+    "budget_explicit",
+    "start_fuel",
+    "shape",
+    "body_count",
+    "site_count",
+    "static_cost_total",
+    "expected_charge",
+    "bound_kind",
+    "bound",
+    "original_sha256",
+    "metered_sha256",
+    "erased_sha256",
+    "erased_bytes_equal",
+    "instrument_check",
+    "engines",
+    "incomparable",
+    "run_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "gc-run-report-v1" },
+    "profile_version": { "const": "gc-restricted-1" },
+    "cost_model": { "const": "gc-cost-v1" },
+    "cost_model_sha256": { "$ref": "#/$defs/hex" },
+    "layout_id": { "const": "gc-metering-layout-v1" },
+    "layout_sha256": { "$ref": "#/$defs/hex" },
+    "status": {
+      "enum": ["passed", "failed", "expected-difference", "not-executed"]
+    },
+    "export": { "type": "string", "minLength": 1 },
+    "arguments": {
+      "type": "array",
+      "maxItems": 64,
+      "items": { "type": "string" }
+    },
+    "budget": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4611686018427387903
+    },
+    "budget_explicit": { "type": "boolean" },
+    "start_fuel": { "const": 100000000 },
+    "shape": { "enum": ["flat", "control-flow"] },
+    "body_count": { "type": "integer", "minimum": 1 },
+    "site_count": { "type": "integer", "minimum": 1, "maximum": 1048576 },
+    "static_cost_total": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 2097152,
+      "multipleOf": 2
+    },
+    "expected_charge": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2097152,
+      "multipleOf": 2
+    },
+    "bound_kind": { "enum": ["static-cost-total", "none"] },
+    "bound": { "type": "integer", "minimum": 0 },
+    "original_sha256": { "$ref": "#/$defs/hex" },
+    "metered_sha256": { "$ref": "#/$defs/hex" },
+    "erased_sha256": { "$ref": "#/$defs/hex" },
+    "erased_bytes_equal": { "const": true },
+    "instrument_check": { "const": "verified" },
+    "engines": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": { "$ref": "#/$defs/engine" }
+    },
+    "incomparable": {
+      "type": "array",
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/incomparable" }
+    },
+    "run_sha256": { "$ref": "#/$defs/hex" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "bound_kind": { "const": "static-cost-total" } } },
+      "then": { "properties": { "bound": { "minimum": 2 } } }
+    },
+    {
+      "if": { "properties": { "bound_kind": { "const": "none" } } },
+      "then": {
+        "properties": {
+          "bound": { "const": 0 },
+          "shape": { "const": "control-flow" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "failed" } } },
+      "then": {
+        "properties": {
+          "engines": {
+            "contains": {
+              "properties": { "assessment": { "const": "failed" } },
+              "required": ["assessment"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "not-executed" } } },
+      "then": {
+        "properties": {
+          "engines": {
+            "contains": {
+              "properties": { "assessment": { "const": "not-executed" } },
+              "required": ["assessment"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "passed" } } },
+      "then": {
+        "properties": {
+          "engines": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "assessment": { "enum": ["failed", "not-executed"] }
+                },
+                "required": ["assessment"]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "decimal_or_null": {
+      "type": "string",
+      "pattern": "^(-?[0-9]+|null)(?![\\s\\S])"
+    },
+    "side": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "executed",
+        "class",
+        "trapped",
+        "result",
+        "status",
+        "fuel_before",
+        "fuel_after",
+        "charged",
+        "error"
+      ],
+      "properties": {
+        "executed": { "type": "boolean" },
+        "class": {
+          "enum": [
+            "completed",
+            "fuel_exhausted",
+            "guest_trap",
+            "unclassified_trap",
+            "not-executed"
+          ]
+        },
+        "trapped": { "type": "boolean" },
+        "result": { "$ref": "#/$defs/decimal_or_null" },
+        "status": { "$ref": "#/$defs/decimal_or_null" },
+        "fuel_before": { "$ref": "#/$defs/decimal_or_null" },
+        "fuel_after": { "$ref": "#/$defs/decimal_or_null" },
+        "charged": { "$ref": "#/$defs/decimal_or_null" },
+        "error": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "executed": { "const": false } } },
+          "then": {
+            "properties": {
+              "class": { "const": "not-executed" },
+              "trapped": { "const": false }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "executed": { "const": true } } },
+          "then": {
+            "properties": {
+              "class": {
+                "enum": [
+                  "completed",
+                  "fuel_exhausted",
+                  "guest_trap",
+                  "unclassified_trap"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engine",
+        "engine_version",
+        "comparable",
+        "original",
+        "metered",
+        "precharge_on_trap",
+        "assessment",
+        "mismatches",
+        "expected_differences"
+      ],
+      "properties": {
+        "engine": { "enum": ["v8", "wasm5"] },
+        "engine_version": { "type": "string" },
+        "comparable": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["semantics", "ledger", "trap_class"],
+          "properties": {
+            "semantics": { "type": "boolean" },
+            "ledger": { "type": "boolean" },
+            "trap_class": { "type": "boolean" }
+          }
+        },
+        "original": { "$ref": "#/$defs/side" },
+        "metered": { "$ref": "#/$defs/side" },
+        "precharge_on_trap": { "type": ["boolean", "null"] },
+        "assessment": {
+          "enum": ["passed", "failed", "expected-difference", "not-executed"]
+        },
+        "mismatches": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "expected_differences": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "assessment": { "const": "passed" } } },
+          "then": {
+            "properties": { "mismatches": { "maxItems": 0 } }
+          }
+        },
+        {
+          "if": { "properties": { "assessment": { "const": "failed" } } },
+          "then": {
+            "properties": { "mismatches": { "minItems": 1 } }
+          }
+        },
+        {
+          "if": { "properties": { "assessment": { "const": "not-executed" } } },
+          "then": {
+            "properties": { "mismatches": { "minItems": 1 } }
+          }
+        },
+        {
+          "if": { "properties": { "assessment": { "const": "expected-difference" } } },
+          "then": {
+            "properties": {
+              "mismatches": { "maxItems": 0 },
+              "expected_differences": { "minItems": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "incomparable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine", "field", "reason"],
+      "properties": {
+        "engine": { "enum": ["v8", "wasm5", "static"] },
+        "field": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}
