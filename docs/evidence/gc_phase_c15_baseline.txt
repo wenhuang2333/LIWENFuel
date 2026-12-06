@@ -1,0 +1,38 @@
+gc-phase-c15-baseline: gc-phase-c15-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 137
+source-digest-sha256: 4a2d96c327b7673f330b415a7d3d85ec310f9559d927adea73e17b22bb3a99a0
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-local-countdown-original-sha256: 88286a3ea20eb0e903818599d0af07f69e5624f63a4910f4c75bd8c777bb5637
+fixture-local-countdown-instrumented-sha256: 50aec5bd0d8cdd3373a72bc248a442bb78985b07b4a6cc5e7938420a2187d608
+fixture-param-local-original-sha256: cf0d0f1a6ed9ce138adbf84c5413cb59362585e1647f4e31669cd59385aecc68
+fixture-param-local-instrumented-sha256: d24d54bded347907795d032730f8517727639d178ff0099dd0aa9ad7ea8a094d
+fixture-two-same-local-original-sha256: 5fb6a588b634e49e14869c7e77cc5109b3f635a7ba5f8023f6ade4640af2581b
+fixture-two-same-local-instrumented-sha256: f2c54ca5223dbef1e3b8bc18e5c1c5d020093b18d68aa99521189f74de11a68a
+fixture-two-diff-locals-original-sha256: bb0f4fdc364c97ea1bf4bacc2be98f7f220b1bf7e9484f47acd647f35c695906
+fixture-two-diff-locals-instrumented-sha256: 7505def233cf39939dbc4abba9927cfe1d84dcbdc0771e28aaada15f8d7f7127
+fixture-local-twice-original-sha256: 162fd300e5e0d146b0d7e4e18995d7556f3ec3cc5db3d7cc500446cc9aa0486c
+fixture-local-twice-instrumented-sha256: 33394ffe5f3baf0335df3ac7b6b2f70a468f574702d7c749cedb72800cfa9ada
+fixture-local-after-block-original-sha256: 60218d3eac5689df7adcd40f883fa77192bc66609e6d8bb2ade3df001f1ee4e5
+fixture-local-after-block-instrumented-sha256: ae59737de8f3b4eab91716b159c4b1aff6e6ae97aa13f0c941b7944f8e3f75b2
+fixture-zero-local-ascending-original-sha256: ef7a59af300ff7bd83bf41ddf3049ce55be78fb5b55601a9b5475839690b95ff
+fixture-zero-local-ascending-instrumented-sha256: ca444e4e3710652b9b77aa62b0e56b788c3b84af7b401b9d10f0dde9e925fca4
+fixture-tail-local-original-sha256: 2450dcbe7d4990cfd8a1677566859bc7a3eb6035a9f7ca0c3e37c971b5607950
+fixture-tail-local-instrumented-sha256: df84d55a1c3bc30655bb3beae547563b4a46e211fcabd213147a832f4c692efa
+fixture-callee-copy-chain-original-sha256: 6a21ed6c85a96927c987f62f88c0168d9b3e2a9a97e8bb80fa48632a1e9cf0de
+fixture-callee-copy-chain-instrumented-sha256: 7bbff14c9d4d2ed07415839d928986f2a8a453cc9d8d98cd7043f4e2848c9ed3
+fixture-exported-callee-original-sha256: 1a2bab4e35bce2f11f8116e98b097471fb08297565c53cb66ef7612fa9e236c8
+fixture-exported-callee-instrumented-sha256: 6b18e39a2d4638d24ac7ac29f48980e705c3a009b729b5b4fb254a8f636ab122
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: local-countdown bound 8 charge 8; param-local arguments 6 bound 8 charge 8; two-same-local bound 14 charge 14; two-diff-locals control-flow loop-cycle bound none expected 2 charge 12; local-twice control-flow loop-cycle bound none expected 2 charge 16; local-after-block control-flow loop-cycle bound none expected 2 charge 14; zero-local-ascending control-flow loop-cycle bound none expected 2 charge 4; tail-local bound 6 charge 6; callee-copy-chain bound 8 charge 8; exported-callee control-flow loop-cycle bound none expected 2 charge 8; budget 1 below static 4 charge 2
+contract: gc_phase_c15_test 178/178 cases passed
+external: wasm-tools validate 20/20 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 402/402 on each of wasm, wasm-gc, js, native; native full suite 1008/1008
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 6e1a30c9be1606210ca29f8e60878a06e2eff56c (core gate all green; 117 evidence files and 94 release artifacts; dirty=false)
