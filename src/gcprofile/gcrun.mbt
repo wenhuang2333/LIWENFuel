@@ -1,5 +1,5 @@
 ///|
-/// Phase C C17：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C18：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -30,9 +30,11 @@
 /// 直接调用点还可以把 `i32.const` 实参或调用方已知的 i32 参数传播给恰有
 /// 一个 i32 参数、且不能经函数导出、元素段或常量 `ref.func` 间接进入的
 /// 被调函数体。若全部可达直接调用点给出同一个值，被调函数体的规范循环
-/// 因此也能使用该参数；若调用点给出多个已知值，且被调函数体不含任何调用
-/// 指令，则逐个值计算该函数体的最大成本并取其中最大者，调用次数与这个
-/// 最大值相乘得到保守上界。调用点实参未知、值不一致且被调函数体仍含调用，
+/// 因此也能使用该参数；若调用点给出多个已知值，则对每个观测到的不同值
+/// 分别重建被调函数体的已知局部、逐个验证规范循环并计算函数体最大成本，
+/// 取其中最大者与调用总次数相乘得到保守上界；被调函数体可以继续包含
+/// 直接/尾调用。函数体内调用点的执行权重按外侧规范循环在每个候选值下的
+/// 迭代次数取最大，并继续把每个候选值传给下游被调函数。调用点实参未知、
 /// 或任一所测值的规范循环不成立时保持 `loop-cycle`。
 /// 规范循环的初值/上界还可以是入口直线段中赋值一次的 i32 局部：该局部在
 /// 首个控制流指令之前由 `i32.const` 或已知参数/局部经 `local.set` 或
@@ -451,40 +453,74 @@ fn gc_run_call_counts(
 
 ///|
 /// 为每个可达函数体的调用边写入执行权重：调用点外侧每层规范有界循环的
-/// 迭代次数相乘。无回边的 `loop` 单次执行，权重保持 1。布局失败（不可界
-/// 回边）与 `gc_run_body_max` 一样按 `loop-cycle` 交给调用方。
+/// 迭代次数相乘。无回边的 `loop` 单次执行，权重保持 1。多值函数体按每个
+/// 候选值分别计算迭代次数，对每个调用点取最大值，因此允许不同上下文下
+/// 循环次数不同。布局失败（不可界回边）与 `gc_run_body_max` 一样按
+/// `loop-cycle` 交给调用方。`param_kinds` 是每个函数体的参数类型数组。
 fn gc_run_apply_edge_weights(
   codes : Array[@wasm.FuncBody],
   local_kinds : Array[Array[Int]],
+  param_kinds : Array[Array[Int]],
   order : Array[Int],
   edges : Array[Array[Int]],
   edge_sites : Array[Array[Int]],
   edge_weights : Array[Array[Int64]],
   allow_indirect : Bool,
   body_values : Array[Array[Int64]],
+  body_candidates : Array[Array[Int64]],
 ) -> Unit raise @wasm.LfError {
   for node in order {
     let instrs = codes[node].instrs
-    let (open_end, _, loop_trips) = gc_run_branch_layout(
-      instrs, local_kinds[node], allow_indirect, body_values[node],
-    )
     let site_weights : Array[Int64] = []
     let mut k = 0
     while k < instrs.length() {
       site_weights.push(1L)
       k = k + 1
     }
-    k = 0
-    while k < instrs.length() {
-      if instrs[k].opcode == 0x03 && open_end[k] >= 0 && loop_trips[k] > 0L {
-        let trip = loop_trips[k]
-        let mut inner = k + 1
-        while inner < open_end[k] {
-          site_weights[inner] = gc_run_i64_mul(site_weights[inner], trip)
-          inner = inner + 1
-        }
+    let contexts : Array[Array[Int64]] = []
+    if body_candidates[node].length() > 0 {
+      for cand in body_candidates[node] {
+        let cand_params : Array[Int64] = []
+        cand_params.push(cand)
+        contexts.push(
+          gc_run_known_local_values(
+            instrs, local_kinds[node], param_kinds[node], cand_params,
+          ),
+        )
       }
-      k = k + 1
+    } else {
+      contexts.push(body_values[node])
+    }
+    for known_values in contexts {
+      let (open_end, _, loop_trips) = gc_run_branch_layout(
+        instrs, local_kinds[node], allow_indirect, known_values,
+      )
+      let ctx_weights : Array[Int64] = []
+      let mut ck = 0
+      while ck < instrs.length() {
+        ctx_weights.push(1L)
+        ck = ck + 1
+      }
+      ck = 0
+      while ck < instrs.length() {
+        if instrs[ck].opcode == 0x03 && open_end[ck] >= 0 &&
+          loop_trips[ck] > 0L {
+          let trip = loop_trips[ck]
+          let mut inner = ck + 1
+          while inner < open_end[ck] {
+            ctx_weights[inner] = gc_run_i64_mul(ctx_weights[inner], trip)
+            inner = inner + 1
+          }
+        }
+        ck = ck + 1
+      }
+      k = 0
+      while k < instrs.length() {
+        if site_weights[k] < ctx_weights[k] {
+          site_weights[k] = ctx_weights[k]
+        }
+        k = k + 1
+      }
     }
     let mut e = 0
     while e < edges[node].length() {
@@ -779,27 +815,15 @@ fn gc_run_param_propagation_allowed(
 }
 
 ///|
-/// 函数体是否不含任何调用指令：直接/尾调用与全部间接调用形式。
-fn gc_run_body_is_leaf(instrs : Array[@wasm.Instr]) -> Bool {
-  for ins in instrs {
-    let op = ins.opcode
-    if op == 0x10 || op == 0x11 || op == 0x12 || op == 0x13 || op == 0x14 ||
-      op == 0x15 {
-      return false
-    }
-  }
-  true
-}
-
-///|
 /// 把直接调用点的已知实参传播到被调函数体。只处理恰有一个 i32 参数且
 /// 不可被导出、元素段或常量 `ref.func` 间接进入的函数体。全部可达直接
-/// 调用点给出同一个 1..2^31-1 的值时，按该值传播；给出多个已知值时，仅当
-/// 函数体不含调用指令才把全部值写入 `body_candidates`，由调用方逐个计算
-/// 函数体最大成本并取最大值，`body_params` 仍记录其中最大的数值供布局与
-/// 边权重使用。实参可以是 `i32.const`、调用方逐局部已知值数组中的
-/// `local.get`，或透传已知值的 `local.tee`，因此参数复制到入口直线段局部
-/// 后仍可继续传播。
+/// 调用点给出同一个 1..2^31-1 的值时，按该值传播；给出多个已知值时，把
+/// 去重后的全部值写入 `body_candidates`，由调用方逐个计算函数体最大成本
+/// 并取最大值，`body_params` 仍记录其中最大的数值供布局使用。函数体可以
+/// 继续包含调用：本轮按每个候选值重建已知局部，逐候选值求调用点实参并
+/// 把它作为下游被调函数的观测值，同时按候选值枚举其调用边。实参可以是
+/// `i32.const`、调用方逐局部已知值数组中的 `local.get`，或透传已知值的
+/// `local.tee`，因此参数复制到入口直线段局部后仍可继续传播。
 ///
 /// `order` 是 DFS 后序，反转后即为调用图的拓扑序：先处理根，再处理被调
 /// 函数，因此轮到某个函数体时，它的全部可达直接调用点都已累加完毕；本轮
@@ -846,49 +870,72 @@ fn gc_run_propagate_params(
       !unknown[node] && seen[node] >= 1L {
       if !varied[node] {
         body_params[node].push(seen[node])
-      } else if gc_run_body_is_leaf(instrs) {
+      } else {
         body_params[node].push(seen[node])
         for value in observed[node] {
-          body_candidates[node].push(value)
+          let mut present = false
+          for cand in body_candidates[node] {
+            if cand == value {
+              present = true
+            }
+          }
+          if !present {
+            body_candidates[node].push(value)
+          }
         }
       }
     }
+    let param_kinds = gc_run_param_kinds(graph, m, node)
     body_values[node] = gc_run_known_local_values(
-      instrs, body_local_kinds[node],
-      gc_run_param_kinds(graph, m, node), body_params[node],
+      instrs, body_local_kinds[node], param_kinds, body_params[node],
     )
-    let caller_values = body_values[node]
-    let mut k = 0
-    while k < instrs.length() {
-      let op = instrs[k].opcode
-      if op == 0x10 || op == 0x12 {
-        let target = match instrs[k].imm {
-          @wasm.Imm::Idx(value) => value
-          _ => -1
-        }
-        let callee = target - imported
-        if callee >= 0 && callee < body_count && callee != node &&
-          allowed[callee] {
-          calls[callee] = calls[callee] + 1
-          let value = gc_run_call_argument(instrs, k, caller_values)
-          if value < 1L {
-            unknown[callee] = true
-          } else {
-            observed[callee].push(value)
-            if seen[callee] < 0L {
-              seen[callee] = value
+    let contexts : Array[Array[Int64]] = []
+    if body_candidates[node].length() > 0 {
+      for cand in body_candidates[node] {
+        let cand_params : Array[Int64] = []
+        cand_params.push(cand)
+        contexts.push(
+          gc_run_known_local_values(
+            instrs, body_local_kinds[node], param_kinds, cand_params,
+          ),
+        )
+      }
+    } else {
+      contexts.push(body_values[node])
+    }
+    for caller_values in contexts {
+      let mut k = 0
+      while k < instrs.length() {
+        let op = instrs[k].opcode
+        if op == 0x10 || op == 0x12 {
+          let target = match instrs[k].imm {
+            @wasm.Imm::Idx(value) => value
+            _ => -1
+          }
+          let callee = target - imported
+          if callee >= 0 && callee < body_count && callee != node &&
+            allowed[callee] {
+            calls[callee] = calls[callee] + 1
+            let value = gc_run_call_argument(instrs, k, caller_values)
+            if value < 1L {
+              unknown[callee] = true
             } else {
-              if seen[callee] != value {
-                varied[callee] = true
-              }
-              if value > seen[callee] {
+              observed[callee].push(value)
+              if seen[callee] < 0L {
                 seen[callee] = value
+              } else {
+                if seen[callee] != value {
+                  varied[callee] = true
+                }
+                if value > seen[callee] {
+                  seen[callee] = value
+                }
               }
             }
           }
         }
+        k = k + 1
       }
-      k = k + 1
     }
   }
 }
@@ -1609,9 +1656,11 @@ pub fn gc_run_shape_with_args(
   }
   let graph = @wasm.parse_gc_type_graph(original)
   let body_local_kinds : Array[Array[Int]] = []
+  let body_param_kinds : Array[Array[Int]] = []
   let mut locals_body = 0
   while locals_body < body_count {
     body_local_kinds.push(gc_run_local_kinds(graph, m, locals_body))
+    body_param_kinds.push(gc_run_param_kinds(graph, m, locals_body))
     locals_body = locals_body + 1
   }
   let root_params = gc_run_known_params(graph, m, body_index, arguments)
@@ -1835,8 +1884,9 @@ pub fn gc_run_shape_with_args(
         }
         let _ = try {
           gc_run_apply_edge_weights(
-            m.codes, body_local_kinds, order, edges, edge_sites, edge_weights,
-            allow_indirect, body_values,
+            m.codes, body_local_kinds, body_param_kinds, order, edges,
+            edge_sites, edge_weights, allow_indirect, body_values,
+            body_candidates,
           )
           counts = gc_run_call_counts(
             body_count, edges, edge_weights, order, body_index,

@@ -3,10 +3,12 @@
 
 C17 removes the C13/C15/C16 requirement that every reachable direct call site
 of a single-i32-parameter callee pass the same known value. When the call
-sites pass different known values and the callee body contains no call
-instruction at all, the analyzer evaluates the callee's maximum body cost once
-per distinct value and uses the largest cost. Call counts are still summed, so
-the report is a conservative upper bound:
+sites pass different known values, the analyzer evaluates the callee's maximum
+body cost once per distinct value and uses the largest cost. C18 later lifts
+the original no-call restriction and lets such a callee keep calling; this
+script records the C17 fixture set against the shared analyzer, so the
+non-leaf fixture now reports the C18 extension. Call counts are still summed,
+so the report is a conservative upper bound:
 
     sum over call edges of (edge executions * body cost at that edge's value)
       <= total call executions * max over observed values of body cost
@@ -205,7 +207,8 @@ FIXTURES = {
     "diff-tee": two_func_module(two_tee_calls(4, 6), HELPER2),
     # One known site and one unknown local site keep the callee unbounded.
     "diff-mixed-unknown": two_func_module(mixed_known_unknown(), HELPER2),
-    # A non-leaf callee cannot use the maximum-body rule.
+    # A non-leaf callee uses the maximum-body rule once C18 lifts the
+    # no-call restriction; its single call site forwards param 4 or 6.
     "diff-nonleaf": three_func_module(
         b"\x00" + SITE + b"\x41\x04\x10\x01\x1a" + b"\x41\x06\x10\x01\x0b",
         b"\x01\x01\x7f" + b"\x20\x00\x21\x01" + b"\x20\x01\x10\x02\x0b",
@@ -376,9 +379,9 @@ def main():
     bounded("diff-local", 14, 12, 2, 2, 4, 2, 2)
     bounded("diff-tee", 14, 12, 2, 2, 4, 2, 2)
 
-    # 3. Fail-closed forms.
+    # 3. Fail-closed forms and the C18 non-leaf extension.
     unbounded("diff-mixed-unknown", 12)
-    unbounded("diff-nonleaf", 12)
+    bounded("diff-nonleaf", 14, 12, 3, 2, 4, 2, 3)
     unbounded("diff-noncanonical", 6)
 
     # 4. Same-value calls keep the exact weight.

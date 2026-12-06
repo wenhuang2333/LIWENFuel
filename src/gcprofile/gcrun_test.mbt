@@ -2608,7 +2608,7 @@ test "gc c17: differing values on an ascending callee use the largest body cost"
 }
 
 ///|
-test "gc c17: differing values stay unbounded when the callee still calls" {
+test "gc c18: differing values use the maximum cost through a non-leaf callee" {
   let second = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
@@ -2620,9 +2620,13 @@ test "gc c17: differing values stay unbounded when the callee still calls" {
   let shape = @gcprofile.gc_run_shape(
     gc15_test_three_module(root, first, second), "run",
   )
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
-  assert_eq(shape.bound_kind, "none")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 14L)
+  assert_eq(shape.bound, 14L)
+  assert_eq(shape.call_edge_count, 3)
+  assert_eq(shape.max_body_executions, 2L)
+  assert_eq(shape.reachable_body_count, 3)
 }
 
 ///|
@@ -2639,4 +2643,136 @@ test "gc c17: one invalid candidate value keeps the callee unbounded" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
   assert_eq(shape.bound_kind, "none")
+}
+
+///|
+/// 四个函数体的测试模块：`run` 经两个单 i32 参数的中转函数调用叶函数。
+fn gc18_test_chain_module(
+  root_body : Bytes,
+  first_body : Bytes,
+  second_body : Bytes,
+  third_body : Bytes,
+) -> Bytes {
+  let types = b"\x02\x60\x00\x01\x7f\x60\x01\x7f\x01\x7f"
+  let funcs = b"\x04\x00\x01\x01\x01"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x04" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(first_body.length()) + first_body +
+    gc4_test_uleb(second_body.length()) + second_body +
+    gc4_test_uleb(third_body.length()) + third_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+test "gc c18: differing values propagate through two non-leaf levels" {
+  let leaf = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let second = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x20\x01\x10\x03\x0b"
+  let first = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x20\x01\x10\x02\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x10\x01\x1a" + b"\x41\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc18_test_chain_module(root, first, second, leaf), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 14L)
+  assert_eq(shape.bound, 14L)
+  assert_eq(shape.call_edge_count, 4)
+  assert_eq(shape.max_body_executions, 2L)
+  assert_eq(shape.reachable_body_count, 4)
+}
+
+///|
+test "gc c18: loop edge weight uses the largest candidate trip count" {
+  let leaf = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let mid = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x41\x04\x10\x02\x1a" +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x10\x01\x1a" + b"\x41\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc15_test_three_module(root, mid, leaf), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 38L)
+  assert_eq(shape.bound, 38L)
+  assert_eq(shape.call_edge_count, 3)
+  assert_eq(shape.max_body_executions, 6L)
+}
+
+///|
+test "gc c18: unknown argument keeps the non-leaf chain unbounded" {
+  let leaf = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let mid = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x20\x01\x10\x02\x0b"
+  let root = b"\x01\x01\x7f" + gc7_test_site() +
+    b"\x41\x04\x10\x01\x1a" +
+    b"\x41\x06\x21\x00\x41\x06\x21\x00\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc15_test_three_module(root, mid, leaf), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c18: non-canonical candidate in a non-leaf callee stays unbounded" {
+  let leaf = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let mid = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x41\x04\x10\x02\x1a" +
+    b"\x20\x01\x41\x03\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x10\x01\x1a" + b"\x41\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc15_test_three_module(root, mid, leaf), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c18: same value through a non-leaf callee keeps the exact weight" {
+  let leaf = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let mid = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+    b"\x20\x01\x10\x02\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x06\x10\x01\x1a" + b"\x41\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc15_test_three_module(root, mid, leaf), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 14L)
+  assert_eq(shape.bound, 14L)
+  assert_eq(shape.call_edge_count, 3)
+  assert_eq(shape.max_body_executions, 2L)
 }
