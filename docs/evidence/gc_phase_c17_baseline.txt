@@ -1,0 +1,36 @@
+gc-phase-c17-baseline: gc-phase-c17-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 141
+source-digest-sha256: bb61e8afcb9d1978d9b5b5ff61e2c4c5c2a178c30f73058a458bf2750b5407e4
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-two-diff-constants-original-sha256: bdd14888006b8ca52702e6441e59409ef1188ade42741dc7091fcb78f01c9a6b
+fixture-two-diff-constants-instrumented-sha256: f1e419a003fb488872f84f6e93a1f9995af221568dda513f95150d05b535e96f
+fixture-three-diff-constants-original-sha256: 832ddf05dcd4ef14da160a56b5797bf2db32b8939c6ae9d087fb9bff2538e40a
+fixture-three-diff-constants-instrumented-sha256: 4ff2f735598e4329b26151290b4eef21e3a88354d659344e7c6d946f7013ac99
+fixture-diff-ascending-original-sha256: bd7437d830fab13937628b5cd13ea25d93386aa62828ff3bbb930ff1b3087d1a
+fixture-diff-ascending-instrumented-sha256: 93585fe25486c6919ff74df966451095cf859b72a7bfc95c9da040cb6f315240
+fixture-diff-local-original-sha256: bb0f4fdc364c97ea1bf4bacc2be98f7f220b1bf7e9484f47acd647f35c695906
+fixture-diff-local-instrumented-sha256: 7505def233cf39939dbc4abba9927cfe1d84dcbdc0771e28aaada15f8d7f7127
+fixture-diff-tee-original-sha256: 128a0da9e9ee4425203192bb8c222349771f5c1d9ecfd3a022da5225f607a451
+fixture-diff-tee-instrumented-sha256: b4625c6a20f32aceafa5d7f8f23f30826d0798edd70ef072a6cfbc9c5a03606e
+fixture-diff-mixed-unknown-original-sha256: 68d6a64b1ff94182ab61b8d443c389a81f529b1c84f75de66eafaf96b8b6f581
+fixture-diff-mixed-unknown-instrumented-sha256: 336d5d1acd0aad6fb76d28d382c8e666f27dcdd4864e7dd2ae30fa434d699994
+fixture-diff-nonleaf-original-sha256: f650de87441792c8e0c3a7d5ae824ce023fade0e9c7c86e7cea688140f4febcb
+fixture-diff-nonleaf-instrumented-sha256: 002b08a0c736c29b7e6b1b20d937694382181989c335970995d9e34577d70606
+fixture-diff-noncanonical-original-sha256: 7f6017617f29041479021d7b0b13c364d28486856a0d8353a7bcdd81995aeaff
+fixture-diff-noncanonical-instrumented-sha256: 0352c4526690341df178bdf74547fdbc9921347124e92dba9852b9da9d54516f
+fixture-same-two-constants-original-sha256: e499e893574e30f6458d98046714623e51046d9333c217cc181e42460ac0c75b
+fixture-same-two-constants-instrumented-sha256: 9e252bdadb5063711fc1418a8843fdc45d8df5d0c6a75f1878bfd335c4ab1888
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: two-diff-constants bound 14 charge 12; three-diff-constants bound 26 charge 20; diff-ascending bound 14 charge 12; diff-local bound 14 charge 12; diff-tee bound 14 charge 12; diff-mixed-unknown control-flow loop-cycle bound none expected 2 charge 12; diff-nonleaf control-flow loop-cycle bound none expected 2 charge 12; diff-noncanonical control-flow loop-cycle bound none expected 2 charge 6; same-two-constants bound 14 charge 14; budget 1 below static 4 charge 2
+contract: gc_phase_c17_test 169/169 cases passed
+external: wasm-tools validate 18/18 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 415/415 on each of wasm, wasm-gc, js, native; native full suite 1021/1021
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit f521280bf640dc3f41e10e6fadccce2c0bc1128a (core gate all green; 120 evidence files and 94 release artifacts; dirty=false)
