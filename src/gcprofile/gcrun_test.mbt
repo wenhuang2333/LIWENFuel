@@ -2798,6 +2798,22 @@ fn gc19_test_two_param_module(root_body : Bytes, helper_body : Bytes) -> Bytes {
 }
 
 ///|
+/// 一个单 i32 参数被调函数的双函数模块。
+fn gc20_test_one_param_module(root_body : Bytes, helper_body : Bytes) -> Bytes {
+  let types = b"\x02" + b"\x60\x00\x01\x7f" + b"\x60\x01\x7f\x01\x7f"
+  let funcs = b"\x02\x00\x01"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x02" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(helper_body.length()) + helper_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
 /// 一个双 i32 参数中转函数与一个单 i32 参数叶函数的三函数模块。
 fn gc19_test_chain_module(
   root_body : Bytes,
@@ -2873,7 +2889,7 @@ test "gc c19: unknown tuple slot keeps the two-parameter callee unbounded" {
 }
 
 ///|
-test "gc c19: non-adjacent producers keep the two-parameter callee unbounded" {
+test "gc c20: local.set between producers keeps the tuple bounded" {
   let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x02" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x02\x41\x02\x6a\x22\x02\x20\x01\x49\x0d\x00" +
@@ -2883,9 +2899,91 @@ test "gc c19: non-adjacent producers keep the two-parameter callee unbounded" {
   let shape = @gcprofile.gc_run_shape(
     gc19_test_two_param_module(root, helper), "run",
   )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c20: i32.add folds a single-parameter argument" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x41\x02\x6a\x10\x01\x1a\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c20: i32.sub and i32.mul fold a two-parameter slot" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x02" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x02\x41\x02\x6a\x22\x02\x20\x01\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x41\x08\x41\x04\x6b\x41\x02\x6c\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc19_test_two_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 10L)
+  assert_eq(shape.bound, 10L)
+}
+
+///|
+test "gc c20: local.tee passes a known slot through a two-parameter window" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x02" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x02\x41\x02\x6a\x22\x02\x20\x01\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x01\x01\x7f" + gc7_test_site() +
+    b"\x41\x04\x41\x06\x22\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc19_test_two_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c20: i32.sub yielding zero keeps the tuple unknown" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x41\x04\x6b\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(root, helper), "run",
+  )
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
-  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c20: i32.div_u is outside the argument window" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x08\x41\x04\x6e\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
 }
 
 ///|

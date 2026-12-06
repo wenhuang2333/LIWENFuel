@@ -1,5 +1,5 @@
 ///|
-/// Phase C C19：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C20：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -27,10 +27,13 @@
 /// 函数体内从未被写入。上界只对该次调用成立，报告已在 `arguments` 中记录
 /// 实参；被调函数体没有已知参数值，其中的循环仍按 `loop-cycle` 拒绝。
 /// i64 参数、缺失实参、被写入的参数与非整除递减循环都不声明上界。
-/// 直接调用点还可以把 `i32.const` 实参或调用方已知的 i32 参数传播给至少
+/// 直接调用点还可以把调用指令前实参窗口内可静态求值的 i32 值传播给至少
 /// 一个且全部为 i32 参数、不能经函数导出、元素段或常量 `ref.func` 间接
-/// 进入的被调函数体。两个及以上参数时，调用点前紧邻的每个槽位必须是
-/// `i32.const` 或 `local.get` 生产者；单参数调用仍接受 `local.tee`。若全部
+/// 进入的被调函数体。实参窗口从调用指令向前按栈效果累计实参个数，只解释
+/// `i32.const`、调用方已知的 `local.get`、`local.set`/`local.tee`（弹出后
+/// 丢弃或压回同一个值）与 `i32.add`/`i32.sub`/`i32.mul`（按 32 位环绕）；
+/// 窗口内的其他操作码、栈下溢或未知值使该调用点不记录观测，0、负值或
+/// 大于 2^31-1 的结果也不传播。单参数与多参数共用这一窗口规则。若全部
 /// 可达直接调用点给出同一个实参元组，被调函数体的规范循环因此也能使用
 /// 这些参数；若调用点给出多个已知元组，则对每个观测到的不同元组分别重建
 /// 被调函数体的已知局部、逐个验证规范循环并计算函数体最大成本，取其中
@@ -658,34 +661,75 @@ fn gc_run_known_params(
 }
 
 ///|
-/// 直接调用点传入的已知 i32 实参：取 `call`/`return_call` 前一条指令。
-/// 接受 `i32.const` 的 1..2^31-1 常量、调用方逐局部已知值数组中值为
-/// 1..2^31-1 的 `local.get`，以及透传前一条指令值的 `local.tee`。参数已由
-/// C14 的写入失效规则处理，非参数局部已由入口直线段单次赋值规则处理。其他
-/// 形式返回 -1，调用方据此不传播该参数值。
-fn gc_run_call_argument(
-  instrs : Array[@wasm.Instr],
-  call_index : Int,
-  caller_values : Array[Int64],
-) -> Int64 {
-  if call_index <= 0 {
-    return -1L
+/// 实参窗口内一条指令的栈效果：(弹出, 压入)。`i32.const` 与 `local.get`
+/// 净压入一个值；`local.set` 净弹出一个值；`local.tee` 弹出并压回同一个
+/// 值；`i32.add`/`i32.sub`/`i32.mul` 弹两个压一个。其他操作码返回
+/// (-1, -1)，表示不能作为实参窗口的一部分。
+fn gc_run_arg_window_effect(op : Int) -> (Int, Int) {
+  if op == 0x41 || op == 0x20 {
+    (0, 1)
+  } else if op == 0x21 {
+    (1, 0)
+  } else if op == 0x22 {
+    (1, 1)
+  } else if op == 0x6A || op == 0x6B || op == 0x6C {
+    (2, 1)
+  } else {
+    (-1, -1)
   }
-  let value = gc_run_value_at(instrs, call_index - 1, caller_values)
-  if value >= 1L {
-    value
+}
+
+///|
+/// i32 运算结果按 32 位环绕后只保留 1..2^31-1 的已知值；0、负值或
+/// 大于 2^31-1 的结果记为未知（-1），与常量和参数的已知值域一致。
+fn gc_run_wrap_i32(value : Int64) -> Int64 {
+  let wrapped = value & 0xFFFFFFFFL
+  if wrapped >= 1L && wrapped <= 2147483647L {
+    wrapped
   } else {
     -1L
   }
 }
 
 ///|
-/// 直接调用点传入的逐参数已知 i32 实参元组。单参数调用沿用
-/// `gc_run_call_argument`，保留 `local.tee` 作为栈顶实参。两个及以上参数
-/// 时，只看调用指令前紧邻的 `arity` 条指令；每条必须是净压入一个值的
-/// `i32.const` 或 `local.get`，否则该槽位记为 -1。`local.tee`/`local.set`
-/// 会消费栈顶值，不能作为多参数窗口中的独立生产者；任何 -1 都使调用方
-/// 不记录该调用点的观测。
+/// 从 `call_index` 向前按栈效果累计 `arity` 个待产生值，确定实参窗口的
+/// 起点；窗口内的指令必须全部是白名单操作码，遇到其他操作码或控制流即
+/// 停止。`local.set`/`local.tee` 净效果为负或零，会把待产生计数推高或保持不变，
+/// 因此窗口可以穿过它们继续向前找生产者；起点之前留在栈底的值不属于任何
+/// 实参槽位。
+fn gc_run_argument_window_start(
+  instrs : Array[@wasm.Instr],
+  call_index : Int,
+  arity : Int,
+) -> Int {
+  let mut need = arity
+  let mut start = -1
+  let mut i = call_index - 1
+  while i >= 0 {
+    let (pops, pushes) = gc_run_arg_window_effect(instrs[i].opcode)
+    if pops < 0 {
+      break
+    }
+    need = need - pushes + pops
+    if need <= 0 {
+      if need == 0 {
+        start = i
+      }
+      break
+    }
+    i = i - 1
+  }
+  start
+}
+
+///|
+/// 直接调用点传入的逐参数已知 i32 实参元组。先从调用指令向前按栈效果
+/// 确定实参窗口，再从窗口起点正向解释白名单指令：`i32.const`、调用方逐
+/// 局部已知值数组中的 `local.get`、`local.set`/`local.tee` 的弹出与压回，
+/// 以及 `i32.add`/`i32.sub`/`i32.mul` 的 32 位环绕结果。窗口内的任何其他
+/// 操作码、栈下溢或未知值都使整个元组保持未观测；全部 `arity` 个槽位必须
+/// 落在 1..2^31-1。C20 起单参数与多参数共用这一窗口规则，因此多槽位调用
+/// 也可以穿过 `local.tee`/`local.set` 与常量算术。
 fn gc_run_call_arguments(
   instrs : Array[@wasm.Instr],
   call_index : Int,
@@ -693,23 +737,68 @@ fn gc_run_call_arguments(
   caller_values : Array[Int64],
 ) -> Array[Int64] {
   let arguments : Array[Int64] = []
-  if arity <= 0 || call_index < arity {
+  if arity <= 0 || call_index <= 0 {
     return arguments
   }
-  if arity == 1 {
-    arguments.push(gc_run_call_argument(instrs, call_index, caller_values))
+  let start = gc_run_argument_window_start(instrs, call_index, arity)
+  if start < 0 {
     return arguments
   }
-  let mut i = 0
-  while i < arity {
-    let index = call_index - arity + i
-    let op = instrs[index].opcode
+  let stack : Array[Int64] = []
+  let mut sp = 0
+  let mut failed = false
+  let mut i = start
+  while i < call_index && !failed {
+    let op = instrs[i].opcode
     if op == 0x41 || op == 0x20 {
-      arguments.push(gc_run_value_at(instrs, index, caller_values))
+      let value = gc_run_value_at(instrs, i, caller_values)
+      if sp < stack.length() {
+        stack[sp] = value
+      } else {
+        stack.push(value)
+      }
+      sp = sp + 1
+    } else if op == 0x22 {
+      if sp == 0 {
+        failed = true
+      }
+    } else if op == 0x21 {
+      if sp == 0 {
+        failed = true
+      } else {
+        sp = sp - 1
+      }
+    } else if op == 0x6A || op == 0x6B || op == 0x6C {
+      if sp < 2 {
+        failed = true
+      } else {
+        let b = stack[sp - 1]
+        let a = stack[sp - 2]
+        sp = sp - 1
+        let result = if a < 1L || b < 1L {
+          -1L
+        } else if op == 0x6A {
+          gc_run_wrap_i32(a + b)
+        } else if op == 0x6B {
+          gc_run_wrap_i32(a - b)
+        } else {
+          gc_run_wrap_i32(a * b)
+        }
+        stack[sp - 1] = result
+      }
     } else {
-      arguments.push(-1L)
+      failed = true
     }
     i = i + 1
+  }
+  if failed || sp < arity {
+    return arguments
+  }
+  let base = sp - arity
+  let mut k = 0
+  while k < arity {
+    arguments.push(stack[base + k])
+    k = k + 1
   }
   arguments
 }
@@ -841,7 +930,8 @@ fn gc_run_known_local_values(
 /// 被调函数体是否可作为 C13–C19 参数传播的目标：至少一个参数且全部为
 /// i32，函数索引不在导出或元素段声明集合中，也不被常量表达式里的
 /// `ref.func` 引用。这样该函数只能经直接调用进入，调用点的实参才能代表
-/// 全部入口。C19 起两个及以上 i32 参数的函数体也可逐参数传播。
+/// 全部入口。C19 起两个及以上 i32 参数的函数体也可逐参数传播；C20 起实参
+/// 由调用指令前的栈窗口求值，算术与 `local.set`/`local.tee` 不再要求紧邻。
 fn gc_run_param_propagation_allowed(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,

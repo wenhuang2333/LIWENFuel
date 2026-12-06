@@ -14,9 +14,10 @@ tuple the callee keeps the exact single-value cost. When tuples differ, the
 analyzer reconstructs known locals and validates canonical loops once per
 distinct tuple, then uses the largest body cost multiplied by the summed call
 counts. Each candidate tuple is also forwarded to downstream callees. An
-unknown slot, a non-adjacent producer, any candidate whose canonical loop
-fails, or a callee with a non-i32 parameter keeps the shape
-`control-flow` / `loop-cycle`.
+unknown slot, any candidate whose canonical loop fails, or a callee with a
+non-i32 parameter keeps the shape `control-flow` / `loop-cycle`. A slot whose
+producers are separated by `local.set` was unbounded in the C19 baseline and
+becomes bounded under the C20 stack-window rule.
 
 Fixtures cover differing and same tuples, tuples from prologue locals, a
 two-parameter callee forwarding one value to a single-parameter leaf, a
@@ -189,6 +190,7 @@ FIXTURES = {
         ascending_param1(),
     ),
     # Valid module, but a local.set sits between the producers and the call.
+    # C19 rejected it; C20's stack window accepts the (8,6) tuple.
     "two-param-nonadjacent": two_func_module(
         b"\x01\x01\x7f" + SITE +
         b"\x41\x08\x41\x04\x21\x00\x41\x06\x10\x01\x0B",
@@ -361,9 +363,9 @@ def main():
     # 3. A two-constant tail call keeps only the helper site.
     bounded("two-param-tail", 6, 6, 1, 1, 2, 1, 2)
 
-    # 4. Fail-closed forms.
+    # 4. Fail-closed forms; the non-adjacent producer tuple is bounded since C20.
     unbounded("two-param-mixed-unknown", 14)
-    unbounded("two-param-nonadjacent", 8)
+    bounded("two-param-nonadjacent", 8, 8, 1, 1, 4, 2, 2)
     unbounded("two-param-i64", 8)
 
     # 5. Budget below the tuple upper bound is an expected difference.
