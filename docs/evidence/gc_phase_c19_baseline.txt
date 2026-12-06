@@ -1,0 +1,34 @@
+gc-phase-c19-baseline: gc-phase-c19-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 145
+source-digest-sha256: abc4d7d5a7f2aa9ef4744616c1c679a36df4b09a5def089e75f6de0409e29463
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-two-param-diff-original-sha256: 7167409c67a7293d5684785a8a7546b516f2e0f75d9d7aaaa65e9bd8fb73b587
+fixture-two-param-diff-instrumented-sha256: 23cbfb36cd1082e2d734b13266ddde645ba34672ea0fa51d5abcb02e22d0dcac
+fixture-two-param-same-original-sha256: 00b3402d51ead67784f75a1b3ead994e4505ae3393a5b64fa16c3b85b602a3f9
+fixture-two-param-same-instrumented-sha256: 2995aae24afa650b4a2fef261ee9ee65f979c577476650c0865970956ba22346
+fixture-two-param-local-original-sha256: 817cdf54b1c232ee91b4d5da39f80ecaee311479c0a2d99c9ced847d9ff93195
+fixture-two-param-local-instrumented-sha256: 977de43491deb591f5b2e11e89d66fc40a660693a9361ceaeba32e60436b85ec
+fixture-two-param-chain-original-sha256: 2d474982476f27b611c7235c2597d1e7ef1ef19895bfb8b107684a1972b99c53
+fixture-two-param-chain-instrumented-sha256: a1963d1564eaa062de69f75b251cd1b64606f7e9722441bea015a73e7a8a1b6c
+fixture-two-param-tail-original-sha256: db8468d47c143d816700ed9d1f996e1a59821cbe0d0bef8e0175c7c05b446867
+fixture-two-param-tail-instrumented-sha256: 7224015921739b9d2db53224c695ddcdfdc47d50b8bfa5fdf55955f3bae0f613
+fixture-two-param-mixed-unknown-original-sha256: 4be50b872a17b851045394637c232032337a943909596e4cc2a51a6fa4e5c185
+fixture-two-param-mixed-unknown-instrumented-sha256: 58cba026414919c06129a48e5e85fd0170342564eabb50aec77316e42578de32
+fixture-two-param-nonadjacent-original-sha256: 6ef74db30f21c96b6ba78f3962788306114b02287b437a49ed63630f6c66501f
+fixture-two-param-nonadjacent-instrumented-sha256: 353a9810f180c5485e1ab5ec7b64f85e10a62c0d6844a2eaeb7b02b0286cc5e6
+fixture-two-param-i64-original-sha256: cc554b694dea34530cd8c10e8acc03aabc3b58161b65a96dacaaf8acba1679ba
+fixture-two-param-i64-instrumented-sha256: bbe5ed7920ac8dde682eec01596c77c917c48a7c2b2541f66798a2f858c9b309
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: two-param-diff bound 18 charge 16; two-param-same bound 14 charge 14; two-param-local bound 18 charge 16; two-param-chain bound 14 charge 12; two-param-tail bound 6 charge 6; two-param-mixed-unknown control-flow loop-cycle bound none expected 2 charge 14; two-param-nonadjacent control-flow loop-cycle bound none expected 2 charge 8; two-param-i64 control-flow loop-cycle bound none expected 2 charge 8; budget 1 below static 4 charge 2
+contract: gc_phase_c19_test 152/152 cases passed
+external: wasm-tools validate 16/16 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 426/426 on each of wasm, wasm-gc, js, native; native full suite 1032/1032
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 00bc4d77f40e35d3d4652951e0c0902daa21b77d (core gate all green; 124 evidence files and 94 release artifacts; dirty=false)
