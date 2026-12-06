@@ -47,6 +47,9 @@
   gc-plan-check-v1: ok (gc-plan-check.schema.json)
   gc-inventory-check: ok (gc-inventory-check.schema.json)
   gc-inventory-check-v1: ok (gc-inventory-check.schema.json)
+  gc-instrument: ok (gc-instrument.schema.json)
+  gc-instrument-check: ok (gc-instrument-check.schema.json)
+  gc-instrument-check-mismatch: ok (gc-instrument-check.schema.json)
   gc-graph-check: ok (gc-graph-check.schema.json)
   gc-admit-core: ok (gc-admission.schema.json)
   gc-admit-rejected: ok (gc-admission.schema.json)
@@ -76,4 +79,4 @@
   stream-context-job: ok (stream-context-job.schema.json)
   verify-erased_sha256-trailing-newline: ok (rejected)
   verify-rejected-violation_code-trailing-newline: ok (rejected)
-schema: 76 case(s) validated, 2 strict-pattern negative control(s), 0 not executed
+schema: 79 case(s) validated, 2 strict-pattern negative control(s), 0 not executed
