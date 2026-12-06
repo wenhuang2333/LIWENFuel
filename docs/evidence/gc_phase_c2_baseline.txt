@@ -11,5 +11,6 @@ cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61
 toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
 contract: gc_phase_c2_test 201/201 checks passed
 external: wasm-tools validate 8/8 modules agreed
-moon-tests: src/wasm 98/98; src/gcprofile 278/278 (native)
-schema: 76 cases validated, 2 strict-pattern negative controls, 0 skipped
+moon-tests: src/wasm 98/98 and src/gcprofile 278/278 on each of wasm, wasm-gc, js, native; native integration 154/154
+schema: 76 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 3ce2105aec0bf861343391bf34437e6fac909cd6 (core gate all green; 91 evidence files and 90 release artifacts; dirty=false)

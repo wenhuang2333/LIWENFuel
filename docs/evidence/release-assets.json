@@ -1,16 +1,16 @@
 {
   "schema_version": "release-assets-v1",
-  "generated_at": "2026-12-05T10:40:53.288171+00:00",
+  "generated_at": "2026-12-06T08:57:15.517044+00:00",
   "source": {
-    "git_sha": "990f59b1d5ef7cc9ef69b397e0fe4a2c5a51545e",
+    "git_sha": "3ce2105aec0bf861343391bf34437e6fac909cd6",
     "dirty": false
   },
   "assets": [
     {
       "path": "docs/FEATURE-PROFILES.md",
       "role": "feature-profile",
-      "bytes": 25101,
-      "sha256": "ec7a9a37c9c51d51994b68b1d5d9be91a15a47b9ec563e93f4a4db2570a48875"
+      "bytes": 25245,
+      "sha256": "3d233d5b07466d68341476c4ebd012093aee9b8f0f02c4c2e54517ba5a99db27"
     },
     {
       "path": "docs/LFS-1.md",
@@ -33,14 +33,14 @@
     {
       "path": "docs/evidence/corpus.json",
       "role": "corpus-results",
-      "bytes": 469282,
-      "sha256": "a34dec5762ef1cbdf7e0d9d601f50fb1d2fd7c7df3715dfe489b32704d509ab7"
+      "bytes": 469371,
+      "sha256": "693f68b0609afacb19aaa53ee8f57d11ad017c27d1f0e18fe39a1e85cec517e9"
     },
     {
       "path": "docs/evidence/corpus.md",
       "role": "corpus-summary",
       "bytes": 50812,
-      "sha256": "82500364409122d2e28a6bc8b5181ddc37e1b21acafb7faf16b1fab1105fa9e5"
+      "sha256": "5ced91fc40dfe4fe0953a095098c03a2c121b7bf6f8e44093c097294dfff5787"
     },
     {
       "path": "docs/schema/audit-summary.schema.json",
@@ -213,14 +213,14 @@
     {
       "path": "docs/schema/gc-cost-model.schema.json",
       "role": "cli-json-schema",
-      "bytes": 3586,
-      "sha256": "f2ffe580f86d75100ce181a0e57ca33b5be5e670f9c864c553559a96da1eb37d"
+      "bytes": 5007,
+      "sha256": "3d9590105aee3b09f94fe68ba21258d96e4246170abd893a621ba7e4fadb6e91"
     },
     {
       "path": "docs/schema/gc-cost-recheck.schema.json",
       "role": "cli-json-schema",
-      "bytes": 1848,
-      "sha256": "7d028d94715f391107420e5183a2bfcfb2b2d1a720bf09474b49fbd9faafd528"
+      "bytes": 2314,
+      "sha256": "b7a520408d1f0cecdab0e418b8915ee20175199b86b38055c86ad3511655c61b"
     },
     {
       "path": "docs/schema/gc-graph-check.schema.json",
@@ -231,32 +231,32 @@
     {
       "path": "docs/schema/gc-instruction-inventory.schema.json",
       "role": "cli-json-schema",
-      "bytes": 2634,
-      "sha256": "f1642aeb53bb3303827a0fa2209625452994db157660f425f6353ec9cf29bf25"
+      "bytes": 3208,
+      "sha256": "0ac6dcc94d728751b0bf417844412706163f50f6a7f9ccd16f7902c42bbee07c"
     },
     {
       "path": "docs/schema/gc-inventory-check.schema.json",
       "role": "cli-json-schema",
-      "bytes": 2317,
-      "sha256": "cde503e6c206b868c995e3835a719653e826ba49ca1371e4ee69c038832d34b2"
+      "bytes": 2337,
+      "sha256": "9b59b43788e07e874a957fe0f2df8df85775e319abfd407ab6ab4f38d7c2be41"
     },
     {
       "path": "docs/schema/gc-metering-plan.schema.json",
       "role": "cli-json-schema",
-      "bytes": 5844,
-      "sha256": "5e01f5f9b0fa2f89e67e81db6a1d2cc1bd712f8fc2cd253dffd2db44138f385e"
+      "bytes": 6456,
+      "sha256": "62718fff261e6d9b16e2e40174658f5fa71ec9f4039e45a891115c384bebfbf2"
     },
     {
       "path": "docs/schema/gc-plan-check.schema.json",
       "role": "cli-json-schema",
-      "bytes": 1844,
-      "sha256": "3cc826e9dadf72244535db6222b34f5cf8b86731636d64304304546f4b039adf"
+      "bytes": 1864,
+      "sha256": "b17a9a7fe28cbba4f59297b4716dd9199f5c92d838998bcca70a94eb3117c367"
     },
     {
       "path": "docs/schema/gc-profile.schema.json",
       "role": "cli-json-schema",
-      "bytes": 3187,
-      "sha256": "68ea1b19bb5fdbefb5ac8eced03bbc96aba60ade97c4459cb8f64790268fac19"
+      "bytes": 3438,
+      "sha256": "95e44c69d46160d5a05405ace98065bed29e76358845ec1a01bfa1af3c4e713f"
     },
     {
       "path": "docs/schema/gc-type-check.schema.json",
