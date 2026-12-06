@@ -1,22 +1,21 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-12-06T22:33:13.651000+00:00",
+  "generated_at": "2026-12-06T22:33:59.167442+00:00",
   "release": {
     "status": "candidate",
     "blockers": [
-      "release tag not provided",
-      "evidence commit not provided"
+      "release tag not provided"
     ],
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
     "tested_commit": "324d9f425a0f032731637b46a7ab2c3f049a0113",
-    "current_commit": "324d9f425a0f032731637b46a7ab2c3f049a0113",
+    "current_commit": "32fba576d9ae47f5094e4976e18ba4d0de4ba2ec",
     "dirty": false
   },
   "evidence": {
-    "commit": null,
-    "status": "not provided",
+    "commit": "32fba576d9ae47f5094e4976e18ba4d0de4ba2ec",
+    "status": "verified",
     "manifest": "docs/evidence/evidence-manifest.json",
     "manifest_sha256": "1496f73119aba96343037b3e35d92b07a60c3bf848c280bbf79864c321251d74",
     "asset_inventory": "docs/evidence/release-assets.json",
