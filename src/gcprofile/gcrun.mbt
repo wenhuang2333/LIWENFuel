@@ -1,5 +1,5 @@
 ///|
-/// Phase C C24：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C25：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -31,11 +31,12 @@
 /// 一个且全部为 i32 参数、不能经函数导出、元素段或常量 `ref.func` 间接
 /// 进入的被调函数体。实参窗口从调用指令向前按栈效果累计实参个数，只解释
 /// `i32.const`、调用方已知的 `local.get`、已知不可变 i32 全局的
-/// `global.get`、`local.set`/`local.tee`（弹出后丢弃或压回同一个值）与
+/// `global.get`、`local.set`/`local.tee`（弹出后丢弃或压回同一个值）、
 /// 全部 i32 二元运算（`i32.add` 到 `i32.rotr`，含除法、取余、位运算、
-/// 移位与循环移位，按 32 位环绕）；窗口内的其他操作码、栈下溢或未知值
-/// 使该调用点不记录观测，0、负值或大于 2^31-1 的结果也不传播。单参数与
-/// 多参数共用这一窗口规则。若全部
+/// 移位与循环移位，按 32 位环绕）与 i32 比较运算（`i32.eq` 到
+/// `i32.ge_u`，已知操作数比较为真得 1，为假或 `i32.eqz` 记为未知）；
+/// 窗口内的其他操作码、栈下溢或未知值使该调用点不记录观测，0、负值或
+/// 大于 2^31-1 的结果也不传播。单参数与多参数共用这一窗口规则。若全部
 /// 可达直接调用点给出同一个实参元组，被调函数体的规范循环因此也能使用
 /// 这些参数；若调用点给出多个已知元组，则对每个观测到的不同元组分别重建
 /// 被调函数体的已知局部、逐个验证规范循环并计算函数体最大成本，取其中
@@ -52,9 +53,11 @@
 /// 自 C23 起，规范 i32 循环的递减初值或递增上界还可以直接由 `global.get`
 /// 读取模块的已知不可变 i32 全局常量；C24 把同一位置扩展为纯 i32 表达式
 /// 窗口：`i32.const`、已知 `local.get`、已知 `global.get` 与全部 i32 二元
-/// 运算可组合成一个值，窗口内不写入局部，且不得读取循环计数器。导入全局、
-/// 可变全局、零/负值、`local.set`/`local.tee` 与其他操作码保持 `loop-cycle`；
-/// 循环步长仍只接受常量，`i64` 循环初值与上界也仍只接受常量。
+/// 运算可组合成一个值，窗口内不写入局部，且不得读取循环计数器。C25 起
+/// 窗口与直接调用实参窗口还接受 i32 比较：已知操作数比较为真时结果恰为 1，
+/// 为假时结果为零，仍按未知处理。导入全局、可变全局、零/负值、
+/// `local.set`/`local.tee` 与其他操作码保持 `loop-cycle`；循环步长仍只接受
+/// 常量，`i64` 循环初值与上界也仍只接受常量。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -674,16 +677,16 @@ fn gc_run_known_params(
 /// 实参窗口内一条指令的栈效果：(弹出, 压入)。`i32.const`、`local.get`
 /// 与 `global.get` 净压入一个值；`local.set` 净弹出一个值；`local.tee`
 /// 弹出并压回同一个值；`i32.add` 到 `i32.rotr`（0x6A..0x78）的全部 i32
-/// 二元运算弹两个压一个。其他操作码返回 (-1, -1)，表示不能作为实参窗口
-/// 的一部分。
+/// 二元运算与 0x46..0x4F 的比较运算弹两个压一个；`i32.eqz`（0x45）弹一个
+/// 压一个。其他操作码返回 (-1, -1)，表示不能作为实参窗口的一部分。
 fn gc_run_arg_window_effect(op : Int) -> (Int, Int) {
   if op == 0x41 || op == 0x20 || op == 0x23 {
     (0, 1)
   } else if op == 0x21 {
     (1, 0)
-  } else if op == 0x22 {
+  } else if op == 0x22 || op == 0x45 {
     (1, 1)
-  } else if op >= 0x6A && op <= 0x78 {
+  } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x6A && op <= 0x78) {
     (2, 1)
   } else {
     (-1, -1)
@@ -811,6 +814,35 @@ fn gc_run_i32_binop(op : Int, a : Int64, b : Int64) -> Int64 {
 }
 
 ///|
+/// i32 比较运算的窗口求值：0x46..0x4F 覆盖相等/不等、有符号与无符号的
+/// 小于/大于/小于等于/大于等于。两个操作数都必须是已知值（1..2^31-1），
+/// 此时有符号与无符号比较结果相同；比较为真返回 1，为假返回未知（-1），
+/// 因为窗口的已知值域不表示零。任一操作数未知时同样返回 -1。
+fn gc_run_i32_compare(op : Int, a : Int64, b : Int64) -> Int64 {
+  if a < 1L || b < 1L {
+    return -1L
+  }
+  let result = if op == 0x46 {
+    a == b
+  } else if op == 0x47 {
+    a != b
+  } else if op == 0x48 || op == 0x49 {
+    a < b
+  } else if op == 0x4A || op == 0x4B {
+    a > b
+  } else if op == 0x4C || op == 0x4D {
+    a <= b
+  } else {
+    a >= b
+  }
+  if result {
+    1L
+  } else {
+    -1L
+  }
+}
+
+///|
 /// 从 `call_index` 向前按栈效果累计 `arity` 个待产生值，确定实参窗口的
 /// 起点；窗口内的指令必须全部是白名单操作码，遇到其他操作码或控制流即
 /// 停止。`local.set`/`local.tee` 净效果为负或零，会把待产生计数推高或保持不变，
@@ -843,8 +875,9 @@ fn gc_run_argument_window_start(
 
 ///|
 /// 从 `last` 向前按栈效果收集恰好一个纯 i32 值，返回该表达式的首指令
-/// 索引；只允许 `i32.const`、`local.get`、`global.get` 与 0x6A..0x78 的
-/// i32 二元运算。`local.set`/`local.tee`、其他操作码或无法闭合时返回 -1。
+/// 索引；只允许 `i32.const`、`local.get`、`global.get`、0x6A..0x78 的
+/// i32 二元运算与 0x45..0x4F 的 i32 比较运算。`local.set`/`local.tee`、
+/// 其他操作码或无法闭合时返回 -1。
 fn gc_run_loop_expression_start(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -861,7 +894,9 @@ fn gc_run_loop_expression_start(
     let op = instrs[i].opcode
     if op == 0x41 || op == 0x20 || op == 0x23 {
       need = need - 1
-    } else if op >= 0x6A && op <= 0x78 {
+    } else if op == 0x45 {
+      ()
+    } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x6A && op <= 0x78) {
       need = need + 1
     } else {
       return -1
@@ -874,9 +909,11 @@ fn gc_run_loop_expression_start(
 ///|
 /// 规范循环初值或上界的一个纯 i32 表达式窗口：从 `last` 向前按栈效果
 /// 收集恰好一个值，只允许 `i32.const`、已知 `local.get`、已知不可变 i32
-/// 全局的 `global.get` 与 0x6A..0x78 的 i32 二元运算。窗口内出现
-/// `local.set`/`local.tee`、其他操作码、读取 `forbidden_local`、越界索引
-/// 或结果不在 1..2^31-1 时返回 -1，交由调用方按 `loop-cycle` 拒绝。
+/// 全局的 `global.get`、0x6A..0x78 的 i32 二元运算与 0x45..0x4F 的 i32
+/// 比较运算。比较为假或 `i32.eqz` 的结果为零，不在已知值域内，整窗按
+/// 未知处理。窗口内出现 `local.set`/`local.tee`、其他操作码、读取
+/// `forbidden_local`、越界索引或结果不在 1..2^31-1 时返回 -1，交由调用方
+/// 按 `loop-cycle` 拒绝。
 fn gc_run_loop_expression_value(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -943,6 +980,21 @@ fn gc_run_loop_expression_value(
           }
         _ => failed = true
       }
+    } else if op == 0x45 {
+      if sp < 1 {
+        failed = true
+      } else {
+        stack[sp - 1] = -1L
+      }
+    } else if op >= 0x46 && op <= 0x4F {
+      if sp < 2 {
+        failed = true
+      } else {
+        let b = stack[sp - 1]
+        let a = stack[sp - 2]
+        sp = sp - 1
+        stack[sp - 1] = gc_run_i32_compare(op, a, b)
+      }
     } else if sp < 2 {
       failed = true
     } else {
@@ -963,12 +1015,14 @@ fn gc_run_loop_expression_value(
 /// 直接调用点传入的逐参数已知 i32 实参元组。先从调用指令向前按栈效果
 /// 确定实参窗口，再从窗口起点正向解释白名单指令：`i32.const`、调用方逐
 /// 局部已知值数组中的 `local.get`、已知不可变 i32 全局的 `global.get`、
-/// `local.set`/`local.tee` 的弹出与压回，以及 `i32.add` 到 `i32.rotr`
-/// （0x6A..0x78）全部 i32 二元运算的 32 位环绕结果。窗口内的任何其他
-/// 操作码、栈下溢或未知值都使整个元组保持未观测；全部 `arity` 个槽位必须
-/// 落在 1..2^31-1。C20 起单参数与多参数共用这一窗口规则，因此多槽位调用
-/// 也可以穿过 `local.tee`/`local.set` 与常量算术；C21 起算术白名单覆盖
-/// 除法、取余、位运算、移位与循环移位；C22 起窗口可以读取已知全局常量。
+/// `local.set`/`local.tee` 的弹出与压回，`i32.add` 到 `i32.rotr`
+/// （0x6A..0x78）全部 i32 二元运算的 32 位环绕结果，以及 0x45..0x4F 的
+/// i32 比较（已知操作数比较为真得 1，为假或 `i32.eqz` 得未知）。窗口内的
+/// 任何其他操作码、栈下溢或未知值都使整个元组保持未观测；全部 `arity`
+/// 个槽位必须落在 1..2^31-1。C20 起单参数与多参数共用这一窗口规则，因此
+/// 多槽位调用也可以穿过 `local.tee`/`local.set` 与常量算术；C21 起算术
+/// 白名单覆盖除法、取余、位运算、移位与循环移位；C22 起窗口可以读取
+/// 已知全局常量；C25 起比较结果可作为已知 1 实参。
 fn gc_run_call_arguments(
   instrs : Array[@wasm.Instr],
   call_index : Int,
@@ -1023,6 +1077,21 @@ fn gc_run_call_arguments(
         failed = true
       } else {
         sp = sp - 1
+      }
+    } else if op == 0x45 {
+      if sp == 0 {
+        failed = true
+      } else {
+        stack[sp - 1] = -1L
+      }
+    } else if op >= 0x46 && op <= 0x4F {
+      if sp < 2 {
+        failed = true
+      } else {
+        let b = stack[sp - 1]
+        let a = stack[sp - 2]
+        sp = sp - 1
+        stack[sp - 1] = gc_run_i32_compare(op, a, b)
       }
     } else if op >= 0x6A && op <= 0x78 {
       if sp < 2 {

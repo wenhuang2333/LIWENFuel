@@ -3448,6 +3448,103 @@ test "gc c24: a tee in the init window stays unbounded" {
 }
 
 ///|
+test "gc c25: a true comparison folds a single-parameter argument" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x41\x04\x46\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+test "gc c25: an unsigned comparison folds the same known one" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x03\x41\x04\x49\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+test "gc c25: a false comparison keeps the callee unbounded" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x41\x04\x41\x05\x46\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c25: a true comparison bounds an ascending loop" {
+  let body = b"\x01\x01\x7f" + b"\x41\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x01\x6a\x22\x00" + b"\x41\x04\x41\x03\x4a" +
+    b"\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 2L)
+  assert_eq(shape.bound, 2L)
+}
+
+///|
+test "gc c25: a comparison against a global bounds an ascending loop" {
+  let body = b"\x01\x01\x7f" + b"\x41\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x01\x6a\x22\x00" + b"\x23\x00\x41\x04\x46" +
+    b"\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      body, gc23_test_leaf_body(), b"\x01\x7f\x00\x41\x04\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 2L)
+  assert_eq(shape.bound, 2L)
+}
+
+///|
+test "gc c25: i32.eqz stays unknown" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x41\x04\x45\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc20_test_one_param_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
 test "gc c19: a two-parameter callee forwards one value to a leaf" {
   let leaf = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
