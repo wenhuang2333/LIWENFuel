@@ -3126,6 +3126,166 @@ test "gc c21: shl overflowing 31 bits stays unknown" {
 }
 
 ///|
+/// 带全局节的单 i32 参数被调函数模块：`global_payload` 是完整的全局节载荷
+/// （条目数 + 每个 globaltype 与初始化表达式）。
+fn gc22_test_global_module(
+  root_body : Bytes,
+  helper_body : Bytes,
+  global_payload : Bytes,
+) -> Bytes {
+  let types = b"\x02" + b"\x60\x00\x01\x7f" + b"\x60\x01\x7f\x01\x7f"
+  let funcs = b"\x02\x00\x01"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x02" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(helper_body.length()) + helper_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x06" + gc4_test_uleb(global_payload.length()) + global_payload +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+/// 带全局节的双 i32 参数被调函数模块。
+fn gc22_test_global_two_param_module(
+  root_body : Bytes,
+  helper_body : Bytes,
+  global_payload : Bytes,
+) -> Bytes {
+  let types = b"\x02" + b"\x60\x00\x01\x7f" + b"\x60\x02\x7f\x7f\x01\x7f"
+  let funcs = b"\x02\x00\x01"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x02" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(helper_body.length()) + helper_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x06" + gc4_test_uleb(global_payload.length()) + global_payload +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+/// 带一个导入全局（`env.g`，不可变 i32）的单 i32 参数被调函数模块。
+fn gc22_test_imported_global_module(
+  root_body : Bytes,
+  helper_body : Bytes,
+) -> Bytes {
+  let types = b"\x02" + b"\x60\x00\x01\x7f" + b"\x60\x01\x7f\x01\x7f"
+  let imports = b"\x01" + b"\x03\x65\x6e\x76" + b"\x01\x67" + b"\x03" +
+    b"\x7f\x00"
+  let funcs = b"\x02\x00\x01"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x02" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(helper_body.length()) + helper_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x02" + gc4_test_uleb(imports.length()) + imports +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+test "gc c22: an immutable i32 global folds a single-parameter argument" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7f\x00\x41\x06\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c22: two global constants fold a tuple" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x02" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x02\x41\x02\x6a\x22\x02\x20\x01\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x23\x00\x23\x01\x10\x01\x0b"
+  let payload = b"\x02\x7f\x00\x41\x04\x0b\x7f\x00\x41\x06\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_two_param_module(root, helper, payload), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c22: global.get composes with i32.add" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() +
+    b"\x23\x00\x41\x02\x6a\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7f\x00\x41\x04\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+}
+
+///|
+test "gc c22: a mutable global stays unknown" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7f\x01\x41\x06\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c22: a zero global stays unknown" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7f\x00\x41\x00\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c22: an imported global stays unknown" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_imported_global_module(root, helper), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
 test "gc c19: a two-parameter callee forwards one value to a leaf" {
   let leaf = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
