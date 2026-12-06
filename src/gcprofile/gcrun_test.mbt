@@ -1120,3 +1120,277 @@ test "gc c8: counter type mismatch is rejected" {
   assert_eq(shape.shape_reason, "loop-cycle")
   assert_eq(shape.bound_kind, "none")
 }
+
+///|
+/// C9 模块：`() -> i32`，`bodies` 个函数体，表 0 为 min 2 的 funcref，
+/// 元素节使用给定的原始负载（用于活动/被动等形态）。
+fn gc9_test_table_module_payload(
+  bodies : Array[Bytes],
+  export_index : Int,
+  elem_payload : Bytes,
+) -> Bytes {
+  let mut funcs = Bytes::from_array([bodies.length().to_byte()])
+  for _ in bodies {
+    funcs = funcs + b"\x00"
+  }
+  let exports = b"\x01\x03\x72\x75\x6e\x00" + gc4_test_uleb(export_index)
+  let mut code_payload = Bytes::from_array([bodies.length().to_byte()])
+  for body in bodies {
+    code_payload = code_payload + gc4_test_uleb(body.length()) + body
+  }
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01\x05\x01\x60\x00\x01\x7f" +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x04\x04\x01\x70\x00\x02" +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x09" + gc4_test_uleb(elem_payload.length()) + elem_payload +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+/// C9 模块：活动索引式元素段把 `element_funcs` 放在表 0 的偏移 0。
+fn gc9_test_table_module(
+  bodies : Array[Bytes],
+  export_index : Int,
+  element_funcs : Array[Int],
+) -> Bytes {
+  let mut elem_payload = b"\x01\x00\x41\x00\x0b" +
+    gc4_test_uleb(element_funcs.length())
+  for f in element_funcs {
+    elem_payload = elem_payload + gc4_test_uleb(f)
+  }
+  gc9_test_table_module_payload(bodies, export_index, elem_payload)
+}
+
+///|
+/// 根函数体：`i32.const 0; call_indirect type 0 table 0; end`。
+fn gc9_test_indirect_root() -> Bytes {
+  b"\x00\x41\x00\x11\x00\x00\x0b"
+}
+
+///|
+/// 单个站点，返回 1。
+fn gc9_test_target_one() -> Bytes {
+  b"\x00" + gc7_test_site() + b"\x41\x01\x0b"
+}
+
+///|
+/// 两个站点，返回 2。
+fn gc9_test_target_two() -> Bytes {
+  b"\x00" + gc7_test_site() + gc7_test_site() + b"\x41\x02\x0b"
+}
+
+///|
+test "gc c9: enumerable indirect targets join the call graph" {
+  let shape = @gcprofile.gc_run_shape(
+    gc9_test_table_module(
+      [gc9_test_indirect_root(), gc9_test_target_one(), gc9_test_target_two()],
+      0, [1, 2],
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "call-graph")
+  assert_eq(shape.shape_reason, "acyclic-calls")
+  assert_eq(shape.site_count, 3)
+  assert_eq(shape.static_cost_total, 6L)
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound_kind, "reachable-call-upper-bound")
+  assert_eq(shape.bound, 6L)
+  assert_eq(shape.reachable_body_count, 3)
+  assert_eq(shape.reachable_site_count, 3)
+  assert_eq(shape.call_edge_count, 2)
+  assert_eq(shape.max_body_executions, 1L)
+}
+
+///|
+test "gc c9: charge below the indirect call upper bound passes" {
+  let shape = @gcprofile.gc_run_shape(
+    gc9_test_table_module(
+      [gc9_test_indirect_root(), gc9_test_target_one(), gc9_test_target_two()],
+      0, [1, 2],
+    ),
+    "run",
+  )
+  let original = @gcprofile.gc_run_side_completed("1")
+  let metered = @gcprofile.gc_run_side_completed_with_ledger(
+    "1", "100000000", "99999998",
+  )
+  let report = @gcprofile.gc_run_assess(
+    shape, 100000000L, "v8", "test", original, metered, gc4_test_v8(),
+  )
+  assert_eq(report.assessment, "passed")
+  assert_eq(report.mismatches.length(), 0)
+}
+
+///|
+test "gc c9: charge above the indirect call upper bound fails" {
+  let shape = @gcprofile.gc_run_shape(
+    gc9_test_table_module(
+      [gc9_test_indirect_root(), gc9_test_target_one(), gc9_test_target_two()],
+      0, [1, 2],
+    ),
+    "run",
+  )
+  let original = @gcprofile.gc_run_side_completed("1")
+  let metered = @gcprofile.gc_run_side_completed_with_ledger(
+    "1", "100000000", "99999992",
+  )
+  let report = @gcprofile.gc_run_assess(
+    shape, 100000000L, "v8", "test", original, metered, gc4_test_v8(),
+  )
+  assert_eq(report.assessment, "failed")
+  assert_true(report.mismatches[0].contains("call upper bound"))
+}
+
+///|
+test "gc c9: enumerated targets that close a cycle stay unbound" {
+  let shape = @gcprofile.gc_run_shape(
+    gc9_test_table_module(
+      [gc9_test_indirect_root(), gc9_test_indirect_root(), gc9_test_target_two()],
+      0, [1, 2],
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "call-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c9: passive element segment keeps indirect-call" {
+  let shape = @gcprofile.gc_run_shape(
+    gc9_test_table_module_payload(
+      [gc9_test_indirect_root(), gc9_test_target_one()],
+      0,
+      b"\x01\x01\x00\x02\x01\x02",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "indirect-call")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c9: imported table keeps indirect-call" {
+  let body = b"\x00\x41\x00\x11\x00\x00\x0b"
+  let import_payload = b"\x01\x01\x6d\x01\x74\x01\x70\x00\x02"
+  let code_payload = b"\x01" + gc4_test_uleb(body.length()) + body
+  let shape = @gcprofile.gc_run_shape(
+    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x05\x01\x60\x00\x01\x7f" +
+    b"\x02" + gc4_test_uleb(import_payload.length()) + import_payload +
+    b"\x03\x02\x01\x00" +
+    b"\x07\x07\x01\x03\x72\x75\x6e\x00\x00" +
+    b"\x09\x07\x01\x00\x41\x00\x0b\x01\x00" +
+    b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload,
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "indirect-call")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c9: imported element target keeps import-call" {
+  let body = b"\x00\x41\x00\x11\x00\x00\x0b"
+  let import_payload = b"\x01\x01\x6d\x01\x66\x00\x00"
+  let code_payload = b"\x01" + gc4_test_uleb(body.length()) + body
+  let shape = @gcprofile.gc_run_shape(
+    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x05\x01\x60\x00\x01\x7f" +
+    b"\x02" + gc4_test_uleb(import_payload.length()) + import_payload +
+    b"\x03\x02\x01\x00" +
+    b"\x04\x04\x01\x70\x00\x02" +
+    b"\x07\x07\x01\x03\x72\x75\x6e\x00\x01" +
+    b"\x09\x08\x01\x00\x41\x00\x0b\x02\x00\x01" +
+    b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload,
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "import-call")
+  assert_eq(shape.bound_kind, "none")
+  assert_eq(shape.reachable_body_count, 0)
+}
+
+///|
+test "gc c9: table write in any body keeps indirect-call" {
+  let grow_root = b"\x00\xd0\x70\x41\x01\xfc\x0f\x00\x1a\x41\x00\x11\x00\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc9_test_table_module([grow_root, gc9_test_target_one()], 0, [1]),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "indirect-call")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c9: indirect call inside a canonical loop stays loop-cycle" {
+  let loop_root = b"\x01\x01\x7f" +
+    b"\x41\x03\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x41\x00\x11\x00\x00\x1a" +
+    b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc9_test_table_module([loop_root, gc9_test_target_one()], 0, [1]),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c9: start section keeps indirect-call" {
+  let body = b"\x00\x41\x00\x11\x00\x00\x0b"
+  let start_body = b"\x00\x0b"
+  let code_payload = b"\x03" +
+    gc4_test_uleb(body.length()) + body +
+    gc4_test_uleb(gc9_test_target_one().length()) + gc9_test_target_one() +
+    gc4_test_uleb(start_body.length()) + start_body
+  let shape = @gcprofile.gc_run_shape(
+    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x08\x02\x60\x00\x01\x7f\x60\x00\x00" +
+    b"\x03\x04\x03\x00\x00\x01" +
+    b"\x04\x04\x01\x70\x00\x02" +
+    b"\x07\x07\x01\x03\x72\x75\x6e\x00\x00" +
+    b"\x08\x01\x02" +
+    b"\x09\x08\x01\x00\x41\x00\x0b\x02\x01\x01" +
+    b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload,
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "indirect-call")
+  assert_eq(shape.bound_kind, "none")
+}
+
+///|
+test "gc c9: exported table keeps indirect-call" {
+  let export_payload = b"\x02\x03\x72\x75\x6e\x00\x00" +
+    b"\x03\x74\x62\x6c\x01\x00"
+  let elem_payload = b"\x01\x00\x41\x00\x0b\x02\x01\x02"
+  let bodies = [
+    gc9_test_indirect_root(),
+    gc9_test_target_one(),
+    gc9_test_target_two(),
+  ]
+  let mut code_payload = Bytes::from_array([b"\x03"[0]])
+  for body in bodies {
+    code_payload = code_payload + gc4_test_uleb(body.length()) + body
+  }
+  let shape = @gcprofile.gc_run_shape(
+    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x05\x01\x60\x00\x01\x7f" +
+    b"\x03\x04\x03\x00\x00\x00" +
+    b"\x04\x04\x01\x70\x00\x02" +
+    b"\x07" + gc4_test_uleb(export_payload.length()) + export_payload +
+    b"\x09" + gc4_test_uleb(elem_payload.length()) + elem_payload +
+    b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload,
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "indirect-call")
+  assert_eq(shape.bound_kind, "none")
+}

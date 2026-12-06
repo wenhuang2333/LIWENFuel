@@ -94,6 +94,7 @@
       "enum": [
         "static-cost-total",
         "reachable-call-cost",
+        "reachable-call-upper-bound",
         "branch-upper-bound",
         "none"
       ]
@@ -159,7 +160,7 @@
       "then": {
         "properties": {
           "shape_reason": { "const": "acyclic-calls" },
-          "bound_kind": { "const": "reachable-call-cost" },
+          "bound_kind": { "enum": ["reachable-call-cost", "reachable-call-upper-bound"] },
           "reachable_body_count": { "minimum": 2 },
           "call_edge_count": { "minimum": 1 },
           "max_body_executions": { "minimum": 1 },
@@ -203,6 +204,17 @@
     },
     {
       "if": { "properties": { "bound_kind": { "const": "reachable-call-cost" } } },
+      "then": {
+        "properties": {
+          "shape": { "const": "call-graph" },
+          "bound": { "minimum": 2 }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "bound_kind": { "const": "reachable-call-upper-bound" } }
+      },
       "then": {
         "properties": {
           "shape": { "const": "call-graph" },

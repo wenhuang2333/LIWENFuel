@@ -11,6 +11,8 @@
 
 这里的 “Phase C” 是承接 `gc-phase-c7-baseline-1` 的代码基线编号，不是远期规划 §3.3 的 Component Model Phase C。
 
+本文件记录 C8 冻结时的测量，自 2026-12-07 起由 `gc-phase-c9-baseline-1` 取代：C9 新增可枚举目标的间接调用上界与 `reachable-call-upper-bound`，C8 的循环族身份与源码摘要不再表示当前行为。
+
 ## 1 冻结状态
 
 | 字段 | 内容 |

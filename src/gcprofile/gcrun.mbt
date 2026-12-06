@@ -1,5 +1,5 @@
 ///|
-/// Phase C C8：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C9：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -9,13 +9,16 @@
 /// 上界在三种形状下成立：
 /// - 直线型（全部函数体内没有分支或调用）：`static_cost_total` 是上界，
 ///   `expected_charge` 是被调函数体内的精确扣费；
-/// - 无环直接调用图（可达函数体内没有分支、间接调用或导入调用，且调用图
-///   无环）：按每个函数体的执行次数加权求和，`expected_charge` 等于上界；
+/// - 无环调用图（可达函数体内没有分支、不可枚举的间接调用或导入调用，
+///   且调用图无环；`call_indirect` 的目标取自静态可枚举的元素段时按全部
+///   目标加入调用边）：按每个函数体的执行次数加权求和，`expected_charge`
+///   等于上界；含可枚举间接目标时全部目标集是保守上界，`bound_kind` 记为
+///   `reachable-call-upper-bound`；
 /// - 结构化分支图（可达函数体内的 `block`/`if`/`else`/`br`/`br_if`/
-///   `br_table`/`return` 不构成回边，或回边是规范递减/递增循环，且直接
-///   调用图无环、不调用导入函数）：逐函数体取分支路径的最大站点成本，
-///   有界循环按迭代次数乘以其循环体最大值，再按执行次数加权；
-///   `expected_charge` 是该上界，完成扣费只要求不超过它。
+///   `br_table`/`return` 不构成回边，或回边是规范递减/递增循环，且调用图
+///   无环、不调用导入函数）：逐函数体取分支路径的最大站点成本，有界循环
+///   按迭代次数乘以其循环体最大值，再按执行次数加权；`expected_charge`
+///   是该上界，完成扣费只要求不超过它。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -55,6 +58,9 @@ pub const GC_RUN_BOUND_STATIC : String = "static-cost-total"
 
 ///|
 pub const GC_RUN_BOUND_CALL_GRAPH : String = "reachable-call-cost"
+
+///|
+pub const GC_RUN_BOUND_CALL_GRAPH_UPPER : String = "reachable-call-upper-bound"
 
 ///|
 pub const GC_RUN_BOUND_BRANCH_GRAPH : String = "branch-upper-bound"
@@ -128,11 +134,14 @@ pub(all) struct GcRunShape {
   site_count : Int
   /// 模块全部站点的静态成本之和
   static_cost_total : Int64
-  /// 完成路径的精确扣费；分支图为上界；不可声明时为被调函数体内的静态合计
+  /// 完成路径的精确扣费；分支图与含可枚举间接目标的调用图为上界；
+  /// 不可声明时为被调函数体内的静态合计
   expected_charge : Int64
-  /// `static-cost-total` / `reachable-call-cost` / `branch-upper-bound` / `none`
+  /// `static-cost-total` / `reachable-call-cost` /
+  /// `reachable-call-upper-bound` / `branch-upper-bound` / `none`
   bound_kind : String
-  /// 直线型时为 `static_cost_total`；调用图/分支图为加权可达成本；否则为 0
+  /// 直线型时为 `static_cost_total`；调用图为加权可达成本（含可枚举间接
+  /// 目标时按全部目标集计为上界）；分支图为分支上界；否则为 0
   bound : Int64
   /// 可达函数体数量
   reachable_body_count : Int
@@ -493,8 +502,8 @@ fn gc_run_local_kinds(
 /// i32/i64 递增形状：
 /// `const 0; local.set L; loop … local.get L; const 1; add; local.tee L;
 /// const C; lt_u; br_if 0; end`，C ≥ 1。
-/// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含直接调用。
-/// 任何不匹配都按 `loop-cycle` 拒绝。
+/// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含直接或
+/// 间接调用。任何不匹配都按 `loop-cycle` 拒绝。
 fn gc_run_loop_trip(
   instrs : Array[@wasm.Instr],
   start : Int,
@@ -744,7 +753,7 @@ fn gc_run_loop_trip(
   let mut k = start + 1
   while k < end {
     let op = instrs[k].opcode
-    if op == 0x10 {
+    if op == 0x10 || gc_run_indirect_opcode(op) {
       gc_run_loop_unbounded(instrs[k].offset)
     }
     if (op == 0x21 || op == 0x22) && k != tee_index {
@@ -1032,6 +1041,74 @@ fn gc_run_site_costs(
 }
 
 ///|
+/// 表写入或元素段操作：`table.set`（0x26）、`table.init`（0xFC0C）、
+/// `elem.drop`（0xFC0D）、`table.copy`（0xFC0E）、`table.grow`（0xFC0F）、
+/// `table.fill`（0xFC11）。`table.get`/`table.size` 只读，不计入。
+fn gc_run_table_write_opcode(op : Int) -> Bool {
+  op == 0x26 ||
+  op == 0xFC0C ||
+  op == 0xFC0D ||
+  op == 0xFC0E ||
+  op == 0xFC0F ||
+  op == 0xFC11
+}
+
+///|
+/// 枚举 `call_indirect` 的静态可能目标（完整函数索引空间）。
+///
+/// 返回非空 `Some` 需同时满足：模块恰有一张本地定义、`(ref null func)`、
+/// 无初始化表达式的表；元素段全部为活动索引式段并指向表 0；没有被动、
+/// 声明或表达式段；没有 start 节；表未导出；任一函数体都不含表写入或
+/// 元素段操作。满足时表内容只由这些元素段决定，任一 `call_indirect` 只能
+/// 命中该函数集合；集合按目标类型再过滤也只会更小，因此全集合是保守上界。
+fn gc_run_indirect_targets(
+  original : Bytes,
+  m : @wasm.Module,
+) -> Array[Int]? raise @wasm.LfError {
+  let tables = @wasm.scan_table_decls(original)
+  if tables.length() != 1 {
+    return None
+  }
+  let table = tables[0]
+  if table.imported || table.has_init ||
+    table.element_type != "(ref null func)" {
+    return None
+  }
+  let counts = @wasm.scan_segment_counts(original)
+  let elements = @wasm.scan_element_decls(original)
+  if elements.length() != counts.element_count || elements.length() == 0 {
+    return None
+  }
+  for element in elements {
+    if element.table_index != 0 || element.element_type != "(ref func)" {
+      return None
+    }
+  }
+  let scope = @wasm.scan_ref_func_scope(original)
+  match scope.start_index {
+    Some(_) => return None
+    None => ()
+  }
+  for export_use in scope.export_uses {
+    if export_use.kind == "table" {
+      return None
+    }
+  }
+  for code in m.codes {
+    for ins in code.instrs {
+      if gc_run_table_write_opcode(ins.opcode) {
+        return None
+      }
+    }
+  }
+  let targets : Array[Int] = []
+  for entry in scope.elem_func_uses {
+    targets.push(entry.value)
+  }
+  Some(targets)
+}
+
+///|
 /// 重建原模块的形状、站点与静态成本。
 ///
 /// 导出不存在、不是函数、或 GC 指令没有 `gc-cost-v1` 规则都直接报错。
@@ -1077,12 +1154,14 @@ pub fn gc_run_shape(
     locals_body = locals_body + 1
   }
   let inventory = @wasm.scan_gc_instructions(original)
+  let indirect_targets = gc_run_indirect_targets(original, m)
   let mut site_count = 0
   let mut total : Int64 = 0L
   let body_sites : Array[Int] = []
   let body_cost : Array[Int64] = []
   let branch_body : Array[Bool] = []
   let indirect_body : Array[Bool] = []
+  let enumerated_body : Array[Bool] = []
   let unsupported_body : Array[Bool] = []
   let import_call : Array[Bool] = []
   let edges : Array[Array[Int]] = []
@@ -1092,6 +1171,7 @@ pub fn gc_run_shape(
     body_cost.push(0L)
     branch_body.push(false)
     indirect_body.push(false)
+    enumerated_body.push(false)
     unsupported_body.push(false)
     import_call.push(false)
     edges.push([])
@@ -1135,7 +1215,37 @@ pub fn gc_run_shape(
         branch_body[b] = true
       }
       if gc_run_indirect_opcode(ins.opcode) {
-        indirect_body[b] = true
+        let mut enumerated = false
+        if ins.opcode == 0x11 {
+          match indirect_targets {
+            Some(targets) =>
+              match ins.imm {
+                @wasm.Imm::CallIndirect(_, table) =>
+                  if table == 0 {
+                    enumerated = true
+                    enumerated_body[b] = true
+                    for target in targets {
+                      if target < 0 || target >= imported + body_count {
+                        raise @wasm.LfError::Unsupported(
+                          "gc-run: indirect call target out of range",
+                          ins.offset,
+                        )
+                      }
+                      if target < imported {
+                        import_call[b] = true
+                      } else {
+                        edges[b].push(target - imported)
+                      }
+                    }
+                  }
+                _ => ()
+              }
+            None => ()
+          }
+        }
+        if !enumerated {
+          indirect_body[b] = true
+        }
       }
       if gc_run_unsupported_control_opcode(ins.opcode) {
         unsupported_body[b] = true
@@ -1270,6 +1380,7 @@ pub fn gc_run_shape(
       } else if edge_total > 0 {
         let counts = gc_run_call_counts(body_count, edges, order, body_index)
         let mut weighted : Int64 = 0L
+        let mut enumerated = false
         for node in order {
           weighted = gc_run_i64_add(
             weighted,
@@ -1279,11 +1390,18 @@ pub fn gc_run_shape(
           if counts[node] > max_exec {
             max_exec = counts[node]
           }
+          if enumerated_body[node] {
+            enumerated = true
+          }
         }
         shape = GC_RUN_SHAPE_CALL_GRAPH
         reason = GC_RUN_REASON_ACYCLIC_CALLS
         expected = weighted
-        bound_kind = GC_RUN_BOUND_CALL_GRAPH
+        bound_kind = if enumerated {
+          GC_RUN_BOUND_CALL_GRAPH_UPPER
+        } else {
+          GC_RUN_BOUND_CALL_GRAPH
+        }
         bound = weighted
         reachable_bodies = order.length()
         call_edges = edge_total
@@ -1477,6 +1595,7 @@ fn gc_run_exact_bound(shape : GcRunShape) -> Bool {
 /// 形状是否声明了扣费上界（精确或分支上界）。
 fn gc_run_upper_bound(shape : GcRunShape) -> Bool {
   gc_run_exact_bound(shape) ||
+  shape.bound_kind == GC_RUN_BOUND_CALL_GRAPH_UPPER ||
   shape.bound_kind == GC_RUN_BOUND_BRANCH_GRAPH
 }
 
@@ -1618,8 +1737,10 @@ pub fn gc_run_assess(
                 assessment = GC_RUN_STATUS_FAILED
                 let label = if gc_run_exact_bound(shape) {
                   "the static charge"
-                } else {
+                } else if shape.bound_kind == GC_RUN_BOUND_BRANCH_GRAPH {
                   "the branch upper bound"
+                } else {
+                  "the call upper bound"
                 }
                 mismatches.push(
                   "guest trap charged " +
@@ -1642,10 +1763,17 @@ pub fn gc_run_assess(
               }
             } else if value > shape.expected_charge {
               assessment = GC_RUN_STATUS_FAILED
+              let label = if shape.bound_kind == GC_RUN_BOUND_BRANCH_GRAPH {
+                "the branch upper bound"
+              } else {
+                "the call upper bound"
+              }
               mismatches.push(
                 "completed run charged " +
                 value.to_string() +
-                ", above the branch upper bound " +
+                ", above " +
+                label +
+                " " +
                 shape.expected_charge.to_string(),
               )
             }

@@ -1,0 +1,34 @@
+gc-phase-c9-baseline: gc-phase-c9-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 125
+source-digest-sha256: dfecda1307e7b1d9301b18ceb2c6c45a0c0d650acd9d19e846aedc44734239aa
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-two-targets-original-sha256: cab887a0f7feee91ed3297cd11231e72e73be3ac19130efef394eb1f6299a056
+fixture-two-targets-instrumented-sha256: b326212ed33e214659e84420ec7aa0401d0580dfec56f6a95887bd726022659f
+fixture-second-target-original-sha256: 10c69f8e858c0c192a9489ac1a2b4f3fe8a4c1e1ee0457937d8bf048492f4603
+fixture-second-target-instrumented-sha256: 212e46c6cea8b017cab6a36fe28556f7243052dc314469cf8ed300f60f318f9c
+fixture-branch-target-original-sha256: 279d7a08c670e1c991547a3208aac1223598af10ef73540231e75e32e34dcd87
+fixture-branch-target-instrumented-sha256: ba815a0f8fcb20526ee5d2282a0850420a16e02dcf9ce4628b17cc26481d7190
+fixture-two-sites-original-sha256: e49661c6ae72c580c555a4c3c340e93960a38c963737a9130efb66fb66de639d
+fixture-two-sites-instrumented-sha256: aa777a37e8e325bf46149d6e4b967ff5cd660a552474d0e60c5a014484b39c9b
+fixture-passive-original-sha256: 2904e9d4a48601401b6ae00a923d96795908dad7cc55ad5ea09e51ab598e31a2
+fixture-passive-instrumented-sha256: 0f931f604f83cf333d6140712b6bcc0899fb140d45a475acbbd48ba6497343a5
+fixture-grow-original-sha256: e36b3b8c9fe8f285e6da6023d0edbdaedac0fe5b23a10d007b4a80ab196005c2
+fixture-grow-instrumented-sha256: f55a134a3d2aed38a3bee84ed82565d063dacd25faff87b318a75c2fcac24091
+fixture-loop-original-sha256: cfb5a02bc77c8d8761c71e6d28b2ae43923c82acdecfc77b69cb019e23edfbca
+fixture-loop-instrumented-sha256: 5d3bc77626684a44b8a189e999d34de97769f75e2201d43486c87c57db7a1413
+fixture-imported-original-sha256: c53c17ec3c47438abdac39cd4782f36c3eb748c82743f9a96ae58390a9775f74
+fixture-imported-instrumented-sha256: d90bfd5d56f6201c98c4dc73a9779da69bc6549246ff0bddaa25a4113d0bda15
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: two-targets shape call-graph reason acyclic-calls reachable 3/3/2/1 sites 3 static 6 expected 6 bound-kind reachable-call-upper-bound bound 6 charge 2; second-target bound 6 charge 4; branch-target shape branch-graph reason acyclic-branches bound-kind branch-upper-bound bound 6 edges 2 charge 2; two-sites call-graph edges 4 max-exec 2 bound 12 charge 6; passive control-flow indirect-call bound none reachable 0/0/0/0 status passed trapped charge 0; grow control-flow indirect-call bound none charge 2; loop control-flow loop-cycle bound none reachable 0 charge 12; imported control-flow import-call status not-executed exit 3; budget 1 expected-difference charge 2
+contract: gc_phase_c9_test 115/115 cases passed
+external: wasm-tools validate 16/16 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 349/349 on each of wasm, wasm-gc, js, native; native integration 154/154
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: pending until the full gate runs on the source commit
