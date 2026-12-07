@@ -1,5 +1,5 @@
 ///|
-/// Phase C C30：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C31：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -68,8 +68,10 @@
 /// i64 后才可继续参与运算；已知操作数比较为真扩展为 1，为假与 `i64.eqz`
 /// 保持未知。C30 起窗口的叶子还可以是 `i32.const`、入口直线段中恰好写入
 /// 一次的已知 i32 局部与已知不可变 i32 全局，它们以 i32 入栈，必须经同一
-/// 扩展回到 i64；i32 叶子须在 1..2^31-1，零值保持未知。循环步长仍只接受
-/// 常量。
+/// 扩展回到 i64；i32 叶子须在 1..2^31-1，零值保持未知。C31 起这些 i32
+/// 叶子可先经 `i32.eqz`（0x45）与 `i32.eq` 到 `i32.ge_u`（0x46..0x4F）
+/// 折叠为已知 1，再经扩展回到 i64；假比较与 `i32.eqz` 保持未知。循环步长
+/// 仍只接受常量。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -1097,9 +1099,9 @@ fn gc_run_i64_expression_start(
     let op = instrs[i].opcode
     if op == 0x41 || op == 0x42 || op == 0x20 || op == 0x23 {
       need = need - 1
-    } else if op == 0x50 || op == 0xAC || op == 0xAD {
+    } else if op == 0x45 || op == 0x50 || op == 0xAC || op == 0xAD {
       ()
-    } else if (op >= 0x7C && op <= 0x8A) || (op >= 0x51 && op <= 0x5A) {
+    } else if (op >= 0x7C && op <= 0x8A) || (op >= 0x46 && op <= 0x5A) {
       need = need + 1
     } else {
       return -1
@@ -1214,11 +1216,12 @@ fn gc_run_i64_compare(op : Int, a : Int64, b : Int64) -> Int64 {
 /// 规范 i64 循环初值或上界的一个纯 i64 表达式窗口：从 `last` 向前收集
 /// 恰好一个 i64 值，允许 `i64.const`、`i32.const`、已知 i64/i32 局部的
 /// `local.get`、已知不可变 i64/i32 全局的 `global.get`、0x7C..0x88 的
-/// i64 二元运算、0x50..0x5A 的 i64 比较与 0xAC/0xAD 的 i32-to-i64 扩展。
-/// 求值维护 i32/i64 两种栈类型：i32 叶子以 i32 入栈，比较产生 i32，
-/// 扩展把 i32 转回 i64，二元运算只取 i64。窗口内出现其他操作码、越界
-/// 索引、类型不符或结果不在 1..2^63-1 时返回 -1，交由调用方按
-/// `loop-cycle` 拒绝。
+/// i64 二元运算、0x45..0x5A 的 i32/i64 比较与 0xAC/0xAD 的 i32-to-i64
+/// 扩展。求值维护 i32/i64 两种栈类型：i32 叶子以 i32 入栈，i32 比较与
+/// i64 比较都产生 i32，扩展把 i32 转回 i64，二元运算只取 i64。i32 比较
+/// 只在两个已知正操作数上折叠为真值 1，`i32.eqz` 与假比较保持未知。
+/// 窗口内出现其他操作码、越界索引、类型不符或结果不在 1..2^63-1 时
+/// 返回 -1，交由调用方按 `loop-cycle` 拒绝。
 fn gc_run_i64_expression_value(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -1361,6 +1364,23 @@ fn gc_run_i64_expression_value(
             failed = true
           }
         _ => failed = true
+      }
+    } else if op == 0x45 {
+      if sp < 1 || kinds[sp - 1] != 1 {
+        failed = true
+      } else {
+        stack[sp - 1] = -1L
+        kinds[sp - 1] = 1
+      }
+    } else if op >= 0x46 && op <= 0x4F {
+      if sp < 2 || kinds[sp - 1] != 1 || kinds[sp - 2] != 1 {
+        failed = true
+      } else {
+        let b = stack[sp - 1]
+        let a = stack[sp - 2]
+        sp = sp - 1
+        stack[sp - 1] = gc_run_i32_compare(op, a, b)
+        kinds[sp - 1] = 1
       }
     } else if op == 0x50 {
       if sp < 1 || kinds[sp - 1] != 0 {
