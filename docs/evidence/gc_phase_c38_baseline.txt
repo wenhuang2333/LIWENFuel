@@ -1,0 +1,52 @@
+gc-phase-c38-baseline: gc-phase-c38-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 183
+source-digest-sha256: fd647ce352f6e46b105ee652c2205776363f26a946bea99aa9e5b6e11a396a04
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-zero-arg-countdown-arith-original-sha256: 0b1666051017d545afcd1356b8d140a0579c4b0d1cf8e203199b283f7e2db640
+fixture-zero-arg-countdown-arith-instrumented-sha256: ea0924a34f78f10f79b2168f042b5919a114076d29d655fe209b4d1f7a4c2b66
+fixture-zero-arg-ascending-original-sha256: 60e4874c78c1ff502e1072fb7bdce06176602a34a33f7db97f1561d069cc582b
+fixture-zero-arg-ascending-instrumented-sha256: 17572acf7edfbdd3f33d6744e31be28db11cafb45fcbb26157582d0aa597a3c7
+fixture-false-compare-ascending-original-sha256: 2eeb87afe5f7170a159cf6e11ca4c0625b541911b8c2f5ebdfc46eed150cbc63
+fixture-false-compare-ascending-instrumented-sha256: 6323cca515869d565361fe9b366085a6720e227eeadad196c8872c0f23719e80
+fixture-eqz-zero-ascending-original-sha256: 28733fd05f936150aa41e05ea391d63206e55163881d8e23fe22c223acc6df05
+fixture-eqz-zero-ascending-instrumented-sha256: f7ac8171620346cd853877b56f6147de8edce09245ad6325000db5e504348890
+fixture-eqz-nonzero-ascending-original-sha256: 18055ed9b929ee85c71191ffa5b71fcb7d24b28f3fe1c00bf8d7af84c122162c
+fixture-eqz-nonzero-ascending-instrumented-sha256: b2970b553ac8acbee9986b1df4a57bb54607d9e15b1f29286a9e1696d1c806dd
+fixture-zero-second-slot-original-sha256: 0ef040004f73e4c4fc50531ac95e1bcc232f9f9c7ac9698cafb53e3a0a813818
+fixture-zero-second-slot-instrumented-sha256: b11908629cc31551273ed3a05fa15e834a1c4d4d6f210e67f6bb3c08a95882f2
+fixture-zero-local-arith-original-sha256: 9bf5428e91e0ebeccf6bcd430d29934f21369dbcea2f7e349fe71be5e5cc82da
+fixture-zero-local-arith-instrumented-sha256: 8aaa5a9d1829d2b79e6567739f72fec7e4e677adead56db0bfee20b858ba18b9
+fixture-zero-root-arg-arith-original-sha256: 51435d775fc789b027a1b7e23b4eb50e5a9f44a02d1d951b2f0ace19c5be17d6
+fixture-zero-root-arg-arith-instrumented-sha256: 76d9a522b59cf0f70eddbd1421f35c316f5fcbd621b16f5f205428e5483ad27a
+fixture-zero-global-arith-original-sha256: 51cf33138b2d2597c57693ae8aef05dad731fc90758ca3a8be07e3593c3dc474
+fixture-zero-global-arith-instrumented-sha256: a8343113d5625db0317b0b978917415df2578c22386de717749bfbc1634851ad
+fixture-i64-zero-ascending-original-sha256: 2dfb5bd9db577ac3f45f85bc2ad6afaf83fa8288847c85f25ab068fe3ff9a455
+fixture-i64-zero-ascending-instrumented-sha256: c197e204aa94db401d627994a2a5a02bcb99950b4e757448c9a2edbf818a5bee
+fixture-i64-zero-arith-original-sha256: 1a505e5da88e3bc0928bfbffccbfa7feaf77ab10827f70eab0976fb10068772b
+fixture-i64-zero-arith-instrumented-sha256: 31c1250bc5035304cecb2227c4440e71aeee4ef0223b31418091253c286f12a0
+fixture-i64-eqz-nonzero-original-sha256: 7e9516fa334022a0f051250e89e909fb865d92c82118d4fca968a79da4610b67
+fixture-i64-eqz-nonzero-instrumented-sha256: e7b5b86f5efc40a708c5f093168b8691994d9c55f07f49f8fedede5e3b8e8c35
+fixture-i64-zero-local-arith-original-sha256: 6598967141011dd1f0a62b14e7162594fb8242e970b705271a8dd95dd1965871
+fixture-i64-zero-local-arith-instrumented-sha256: 0dfd985018418caa6ef8f8f27a3df1ce63717f91c0fccffe34efac274e1bd1d3
+fixture-zero-direct-bound-original-sha256: 10b393805c3710b64b2c7017bcf7660cf43fa30b199d8b233b795e79e67367d6
+fixture-zero-direct-bound-instrumented-sha256: 9e698f6a24e275126502bc9df05d083484a86ab4cb648c997dfae3dcbb46964d
+fixture-false-compare-direct-bound-original-sha256: cdd634d7911730c85ec900ffaaaad75c4b2ebfa4e3ef6d283bd3a70200292d90
+fixture-false-compare-direct-bound-instrumented-sha256: 7833e0134b443753e72b8e628d92427463144f704b296b4e21a22063eef4bd1f
+fixture-zero-global-direct-bound-original-sha256: 6560686e80078087fbbc538faf039c00b3e76d513d9b60e5f3554a9a1333a2b3
+fixture-zero-global-direct-bound-instrumented-sha256: 36b3460a73cb0d522017399fecfce2fffae1df812fae6fefe8dce19ebda966f6
+fixture-zero-written-param-original-sha256: 1688be358e37b6052253262e89accccefd249ce19cb32cddb6104218ac4c48e3
+fixture-zero-written-param-instrumented-sha256: a090a1ddf41546d99ef9f119f4b510664716170d9eb3fb947ca809574992c21a
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: zero-arg-countdown-arith bound 6 charge 6; zero-arg-ascending bound 4 charge 4; false-compare-ascending bound 4 charge 4; eqz-zero-ascending bound 4 charge 4; eqz-nonzero-ascending bound 4 charge 4; zero-second-slot bound 6 charge 6; zero-local-arith bound 6 charge 6; zero-root-arg-arith bound 6 charge 6; zero-global-arith bound 6 charge 6; i64-zero-ascending bound 4 charge 4; i64-zero-arith bound 6 charge 6; i64-eqz-nonzero bound 4 charge 4; i64-zero-local-arith bound 6 charge 6; zero-direct-bound control-flow loop-cycle bound none expected 2 charge 4; false-compare-direct-bound control-flow loop-cycle bound none expected 2 charge 4; zero-global-direct-bound control-flow loop-cycle bound none expected 2 charge 4; zero-written-param control-flow loop-cycle bound none expected 2 charge 8; budget 1 below static 4 charge 2
+contract: gc_phase_c38_test 304/304 cases passed
+external: wasm-tools validate 34/34 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 545/545 on each of wasm, wasm-gc, js, native; native full suite 1151/1151
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit e1b7d883f1cb8fbae529d66293ebc987bc84bf97 (core gate all green; 163 evidence files and 94 release artifacts; dirty=false)

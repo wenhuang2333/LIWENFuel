@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-07 12:43:06
+生成时间：2026-12-07 13:39:46
 
 ## 规则指纹
 
@@ -13,7 +13,7 @@ cost-v1  rule_id=29c4f2e4f979920a
 cli-identity: ok
 path=/Users/zhanshishan/Desktop/LIWEN/LIWENFUEL/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
 version=liwenfuel 0.2.0 (LFS-1)
-sha256=635126881783b29aa8ab95929289fae19ba55c95a7049eac871614d2fa87211d
+sha256=e59010892af17a55acdc295ddcec922350bc0674c3a860bb9a6a2f3653a90745
 self_identity_sha256=6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
 
 ## 跨后端黄金摘要（NFR-02）
@@ -92,20 +92,21 @@ gc-phase-c20: 174/174 cases passed
 gc-phase-c21: 191/191 cases passed
 gc-phase-c22: 106/106 cases passed
 gc-phase-c23: 89/89 cases passed
-gc-phase-c24: 118/118 cases passed
+gc-phase-c24: 123/123 cases passed
 gc-phase-c25: 118/118 cases passed
 gc-phase-c26: 89/89 cases passed
 gc-phase-c27: 111/111 cases passed
 gc-phase-c28: 106/106 cases passed
-gc-phase-c29: 106/106 cases passed
-gc-phase-c30: 111/111 cases passed
-gc-phase-c31: 106/106 cases passed
-gc-phase-c32: 106/106 cases passed
-gc-phase-c33: 132/132 cases passed
+gc-phase-c29: 116/116 cases passed
+gc-phase-c30: 116/116 cases passed
+gc-phase-c31: 116/116 cases passed
+gc-phase-c32: 116/116 cases passed
+gc-phase-c33: 136/136 cases passed
 gc-phase-c34: 106/106 cases passed
-gc-phase-c35: 123/123 cases passed
+gc-phase-c35: 128/128 cases passed
 gc-phase-c36: 118/118 cases passed
-gc-phase-c37: 142/142 cases passed
+gc-phase-c37: 146/146 cases passed
+gc-phase-c38: 304/304 cases passed
 gc-vector: 3605/3605 checks passed (47 cases, sha256 bound)
 gc-type-diff: 1688/1688 checks passed (324 modules, our-invalid 145)
 ref-control: 60/60 checks passed (4 modules, segment-exact fuel on V8)
@@ -160,7 +161,7 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 release-assets: ok
 release-assets: wrote 96 file(s) to docs/evidence/release-assets.json
-release-assets: 96 file(s) match sha256; source 2c80086e109786f6e82fcd24f7fb067639da6322
+release-assets: 96 file(s) match sha256; source e1b7d883f1cb8fbae529d66293ebc987bc84bf97
 
 ## 外部验证器（P0-4）
 
