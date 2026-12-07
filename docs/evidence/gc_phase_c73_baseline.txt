@@ -1,0 +1,39 @@
+gc-phase-c73-baseline: gc-phase-c73-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 253
+source-digest-sha256: e71017ea536136f5de76e6fb30eeec7fc26406e8bb7e2d051b861d5be89e2627
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-expression-arithmetic-zero-original-sha256: e939fdd9209cb8de4811e0205ccd8ca1d0bdedb318cf10ccb033b338247f58cd
+fixture-expression-arithmetic-zero-instrumented-sha256: 998e05562b7e8f8ac93b076ee0b0e0b04bfbcdd965aa1a548bf11ab729000e5d
+fixture-expression-tee-zero-original-sha256: 4be973664db7eee6c516738d333c6ae1ca3faebf1fd4ccdcdc46f6c28cf3b4a1
+fixture-expression-tee-zero-instrumented-sha256: 704d4c7e37e7a41c509b1562219b9c95ca017f016608931f0f762785a894e3be
+fixture-expression-i64-eq-zero-original-sha256: e2f51b52011e12c735b9da7e03cc92dcd32ee86e4d11b3088f534abcfb3810aa
+fixture-expression-i64-eq-zero-instrumented-sha256: e9e10072fe080898aee7ddb4da3b5572fca7f3de63ad9fb7733a8a1e7c279bf6
+fixture-expression-i64-add-eqz-original-sha256: d57ae388b8fa2f7347a3f4609b17dca55db6e047ea32748dc23c2f4f1f6c4e09
+fixture-expression-i64-add-eqz-instrumented-sha256: 1d7813776d5487156211887abe1d9f3b29181cb26217563f4823546147e6878c
+fixture-expression-immutable-global-zero-original-sha256: 047f1f6a585417beda4c0c33ecc4982cd952e2e2fe1d20a6c9f6b5e5a60b5f1d
+fixture-expression-immutable-global-zero-instrumented-sha256: c24c95ed6bf3b8a67fe5aba9e3b3420ddf0d1b5e4a121502c7b8977d7ce557b5
+fixture-expression-nonzero-original-sha256: 4c43c40562b8a106f65b02a5182791f268210d41eedf7c6f0b5333cc1d883d17
+fixture-expression-nonzero-instrumented-sha256: 2f13d66b3d2091e23b0048e67a6f804b204bcb885089ff0538e72bcde9962988
+fixture-expression-negative-original-sha256: f5995f0466c3b2f00719263b9b44883e3ab9149b03623d1a54f3ad087a17f501
+fixture-expression-negative-instrumented-sha256: d8b68789a2bf474295a22cc0b26b7a892a7b0477e12e22f42b46cec391456caa
+fixture-expression-parameter-leaf-original-sha256: e2d1015628e475679c941fe29f606aab7b495e3be921fd772175f50228e7bf61
+fixture-expression-parameter-leaf-instrumented-sha256: 30091843e4beb6d1067322921b64053c88e554794907ae5ff3632805da454d60
+fixture-expression-entry-local-leaf-original-sha256: 906d5c6ae53ebbe03cd45641cd983fa153e59f88249c7869f1c96d9f2f8a8ec8
+fixture-expression-entry-local-leaf-instrumented-sha256: 0ded6f21b71a579b418069f7b4075fca01b7aa12c9034d4888d719dab9aea75b
+fixture-expression-rewritten-original-sha256: c29ce0280cd1922b0bf659673199b94f3a0ec0ea582f173eab4d0a964fabf158
+fixture-expression-rewritten-instrumented-sha256: d5ad8394e5842a5eceb87b9b429ea54cbd5f9d37c12fdfeaed69b1826afb7bef
+fixture-expression-written-global-leaf-original-sha256: 51bbbb28a79aa5d1ff17881316584133e764eb10a1ad23b7a9bfed568e7ee5ca
+fixture-expression-written-global-leaf-instrumented-sha256: 5628fb4b827c3047bbcb78965a01a6702f3acd91dae7130adea0ffaaf3e0fe4d
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: expression-arithmetic-zero bound 8 charge 8; expression-tee-zero bound 8 charge 8; expression-i64-eq-zero bound 8 charge 8; expression-i64-add-eqz bound 8 charge 8; expression-immutable-global-zero bound 8 charge 8; expression-nonzero control-flow loop-cycle bound none expected 2 charge 8; expression-negative control-flow loop-cycle bound none expected 2 charge 8; expression-parameter-leaf control-flow loop-cycle bound none expected 2 charge 8; expression-entry-local-leaf control-flow loop-cycle bound none expected 2 charge 8; expression-rewritten control-flow loop-cycle bound none expected 2 charge 8; expression-written-global-leaf control-flow loop-cycle bound none expected 2 charge 8; pre-C73 (source e2a7d9e): four more fixtures control-flow loop-cycle bound none expected 2 charge 8, expression-tee-zero branch-graph bound 8 charge 8; budget 1 below expected 8 charge 2
+contract: gc_phase_c73_test 194/194 cases passed
+external: wasm-tools validate 22/22 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 730/730 on each of wasm, wasm-gc, js, native; native full suite 1336/1336
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed

@@ -855,58 +855,38 @@ fn gc_run_open_ends(instrs : Array[@wasm.Instr]) -> Array[Int] {
 }
 
 ///|
-/// C62：判定 `if`（0x04）或 `br_if`（0x0D）的条件是否为已知字面值。
-/// 当前一条指令是 `i32.const` 时直接返回 0 或 1（非 0 都算真，与 C61 的
-/// 字面条件一致）；否则从条件前一条指令向前按栈效果收集恰好一个自闭合
-/// 的纯字面表达式，窗口内只允许字面常量与纯数值运算：`i32.const`、
+/// 纯字面表达式窗口的类型化求值：从 `k - 1` 向前按栈效果收集恰好一个
+/// 自闭合的纯表达式，窗口内只允许字面常量与纯数值运算：`i32.const`、
 /// `i64.const`、`i32.eqz`（0x45）、`i64.eqz`（0x50）、0x46..0x4F 的 i32
 /// 比较、0x51..0x5A 的 i64 比较、0x6A..0x78 的 i32 二元运算、0x7C..0x8A
 /// 的 i64 二元运算、0xAC/0xAD 的 i32/i64 扩展与 0xC2..0xC4 的 i64 有符号
-/// 扩展，除取值叶子外不含局部、调用或控制流。C63 起窗口按类型化栈求值：
+/// 扩展，除取值叶子外不含调用或控制流。C63 起窗口按类型化栈求值：
 /// i32 操作数与结果须在 0..2^31-1，i64 操作数与结果须在 0..2^63-1，比较与
-/// `eqz` 产生 i32，扩展改变类型；最终结果须为 i32。C64 起窗口中的
+/// `eqz` 产生 i32，扩展改变类型。C64 起窗口中的
 /// `global.get`（0x23）也是取值叶子：按 `condition_i32`/`condition_i64`
 /// 给出的不可变、字面初始化定义全局的已知值压栈，类型由已知值所在数组
 /// 决定；可变定义全局与导入全局在这两个数组中为 -1，读取它们仍使窗口
 /// 未知。C72 起窗口中的 `local.get`（0x20）在 `stable_i32`/`stable_i64`
 /// 给出的入口常量局部上同样是取值叶子，压栈类型由已知值所在数组决定；
-/// 其他局部读取仍使窗口未知。闭合成功时返回 0 或 1。遇到其他操作码、
-/// 无法闭合、栈类型不符或求值失败（除零、溢出或值超出对应范围）时返回
-/// -1，调用方按未知条件处理。
-fn gc_run_literal_condition(
+/// 其他局部读取仍使窗口未知。成功时返回栈顶的非负值与类型（1 为 i32、
+/// 0 为 i64）。遇到其他操作码、无法闭合、栈类型不符或求值失败（除零、
+/// 溢出或值超出对应范围）时返回 (-1, -1)。
+fn gc_run_literal_window_value(
   instrs : Array[@wasm.Instr],
   k : Int,
   stable_i32 : Array[Int64],
   stable_i64 : Array[Int64],
   condition_i32 : Array[Int64],
   condition_i64 : Array[Int64],
-) -> Int64 {
+) -> (Int64, Int) {
   if k <= 0 || k > instrs.length() {
-    return -1L
-  }
-  if instrs[k - 1].opcode == 0x41 {
-    let mut literal_known = false
-    let mut literal_truth = false
-    match instrs[k - 1].imm {
-      @wasm.Imm::I32(value) => {
-        literal_known = true
-        literal_truth = value.to_int64() != 0L
-      }
-      _ => ()
-    }
-    if literal_known {
-      if literal_truth {
-        return 1L
-      }
-      return 0L
-    }
-    return -1L
+    return (-1L, -1)
   }
   let mut i = k - 1
   let mut need = 1
   while need > 0 {
     if i < 0 {
-      return -1L
+      return (-1L, -1)
     }
     let op = instrs[i].opcode
     if op == 0x41 || op == 0x42 || op == 0x23 || op == 0x20 {
@@ -918,7 +898,7 @@ fn gc_run_literal_condition(
       (op >= 0x6A && op <= 0x78) || (op >= 0x7C && op <= 0x8A) {
       need = need + 1
     } else {
-      return -1L
+      return (-1L, -1)
     }
     i = i - 1
   }
@@ -1138,13 +1118,58 @@ fn gc_run_literal_condition(
     }
     j = j + 1
   }
-  if failed || sp != 1 || kinds[0] != 1 {
-    return -1L
+  if failed || sp != 1 {
+    return (-1L, -1)
   }
   let value = stack[0]
   if value < 0L {
-    -1L
-  } else if value == 0L {
+    return (-1L, -1)
+  }
+  (value, kinds[0])
+}
+
+///|
+/// C62：判定 `if`（0x04）或 `br_if`（0x0D）的条件是否为已知字面值。
+/// 当前一条指令是 `i32.const` 时直接返回 0 或 1（非 0 都算真，与 C61 的
+/// 字面条件一致）；否则用 `gc_run_literal_window_value` 求值条件窗口，
+/// 只有窗口成功且结果类型为 i32 时才返回 0 或 1，否则返回 -1 表示未知。
+/// C64/C72 的取值叶子与窗口规则见 `gc_run_literal_window_value`。
+fn gc_run_literal_condition(
+  instrs : Array[@wasm.Instr],
+  k : Int,
+  stable_i32 : Array[Int64],
+  stable_i64 : Array[Int64],
+  condition_i32 : Array[Int64],
+  condition_i64 : Array[Int64],
+) -> Int64 {
+  if k <= 0 || k > instrs.length() {
+    return -1L
+  }
+  if instrs[k - 1].opcode == 0x41 {
+    let mut literal_known = false
+    let mut literal_truth = false
+    match instrs[k - 1].imm {
+      @wasm.Imm::I32(value) => {
+        literal_known = true
+        literal_truth = value.to_int64() != 0L
+      }
+      _ => ()
+    }
+    if literal_known {
+      if literal_truth {
+        return 1L
+      }
+      return 0L
+    }
+    return -1L
+  }
+  let (value, kind) = gc_run_literal_window_value(
+    instrs, k, stable_i32, stable_i64, condition_i32, condition_i64,
+  )
+  if kind != 1 {
+    return -1L
+  }
+  if value == 0L {
     0L
   } else {
     1L
@@ -1154,14 +1179,18 @@ fn gc_run_literal_condition(
 ///|
 /// C72：函数体内的入口常量局部。入口直线段是首个控制流指令（0x00、
 /// 0x02..0x0F、0x12..0x15）之前的前缀；局部在整个函数体内恰有一次
-/// `local.set`/`local.tee`，该写入位于入口直线段内，紧邻的前一条指令是
-/// 非负 `i32.const` 或 `i64.const`，且函数体内没有其他写入时，该局部在
-/// 任何到达控制流条件处的值都等于该字面常量：入口前缀没有分支，每条
-/// 执行路径都先经过该写入，之后也不再有写入。不可达指令中的写入同样
-/// 计入“全部写入”，因此只可能少判常量，不会多判。返回按局部索引对齐的
-/// i32/i64 已知值数组，未知为 -1。
+/// `local.set`/`local.tee`，该写入位于入口直线段内，且函数体内没有其他
+/// 写入时，该局部在任何到达控制流条件处的值都等于写入时的值：入口前缀
+/// 没有分支，每条执行路径都先经过该写入，之后也不再有写入。C73 起写入
+/// 的值由紧邻写入的纯字面表达式窗口求值（见
+/// `gc_run_literal_window_value`）：窗口可含字面常量、纯数值运算与
+/// `condition_i32`/`condition_i64` 给出的已知全局，但不读取其他局部。
+/// 不可达指令中的写入同样计入“全部写入”，因此只可能少判常量，不会多判。
+/// 返回按局部索引对齐的 i32/i64 已知值数组，未知为 -1。
 fn gc_run_stable_local_values(
   instrs : Array[@wasm.Instr],
+  condition_i32 : Array[Int64],
+  condition_i64 : Array[Int64],
 ) -> (Array[Int64], Array[Int64]) {
   let n = instrs.length()
   let mut entry_end = n
@@ -1201,6 +1230,8 @@ fn gc_run_stable_local_values(
     stable_i64.push(-1L)
     l = l + 1
   }
+  let no_stable_i32 : Array[Int64] = []
+  let no_stable_i64 : Array[Int64] = []
   let mut w = 1
   while w < entry_end {
     let op = instrs[w].opcode
@@ -1209,24 +1240,15 @@ fn gc_run_stable_local_values(
         @wasm.Imm::Idx(target) =>
           if target >= 0 && target < writes.length() &&
             writes[target] == 1 {
-            let prev = instrs[w - 1]
-            if prev.opcode == 0x41 {
-              match prev.imm {
-                @wasm.Imm::I32(value) => {
-                  let value = gc_run_wrap_i32(value.to_int64())
-                  if value >= 0L {
-                    stable_i32[target] = value
-                  }
-                }
-                _ => ()
-              }
-            } else if prev.opcode == 0x42 {
-              match prev.imm {
-                @wasm.Imm::I64(value) =>
-                  if value >= 0L {
-                    stable_i64[target] = value
-                  }
-                _ => ()
+            let (value, kind) = gc_run_literal_window_value(
+              instrs, w, no_stable_i32, no_stable_i64, condition_i32,
+              condition_i64,
+            )
+            if value >= 0L {
+              if kind == 1 {
+                stable_i32[target] = value
+              } else if kind == 0 {
+                stable_i64[target] = value
               }
             }
           }
@@ -2330,7 +2352,7 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
   let mut r = 0
   while r < m.codes.length() {
     let (stable_i32, stable_i64) = gc_run_stable_local_values(
-      m.codes[r].instrs,
+      m.codes[r].instrs, condition_i32, condition_i64,
     )
     reachable_codes.push(
       gc_run_reachable_instrs(

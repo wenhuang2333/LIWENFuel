@@ -8865,3 +8865,190 @@ test "gc c72: an entry i64 local with eqz leaves the then write unreachable" {
   assert_eq(shape.expected_charge, 8L)
   assert_eq(shape.bound, 8L)
 }
+
+///|
+/// C73 夹具用的不可变 i32 0 第三全局，与 `gc72_test_globals` 仅可变标志不同。
+fn gc73_test_immutable_globals() -> Bytes {
+  b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x00\x41\x00\x0b"
+}
+
+///|
+test "gc c73: a constant expression zero local condition leaves the then write unreachable" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc72_test_local_helper(b"\x41\x02\x41\x02\x6a\x41\x04\x6b\x21\x02",
+        b"\x20\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c73: a constant expression nonzero local condition keeps the write reachable" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc72_test_local_helper(b"\x41\x01\x41\x02\x6a\x21\x02",
+        b"\x20\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c73: a negative constant expression keeps the local unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc72_test_local_helper(b"\x41\x02\x41\x05\x6b\x21\x02",
+        b"\x20\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c73: a parameter in the write expression keeps the local unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc72_test_local_helper(b"\x20\x00\x21\x02", b"\x20\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c73: a constant expression through local.tee leaves the then write unreachable" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc72_test_local_helper(b"\x41\x00\x22\x02\x1a", b"\x20\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c73: two constant expression writes keep the local unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc72_test_local_helper(
+        b"\x41\x00\x21\x02\x41\x01\x21\x02", b"\x20\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c73: an i64 comparison expression yields an i32 zero condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc72_test_local_helper(b"\x42\x04\x42\x03\x51\x21\x02",
+        b"\x20\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c73: an i64 local from an i64 add expression leaves the then write unreachable" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      b"\x02\x01\x7f\x01\x7e" + b"\x42\x06\x42\x06\x7c\x21\x02" +
+      b"\x23\x01\x24\x00" +
+      b"\x41\x00\x21\x01" +
+      b"\x03\x40" + gc7_test_site() +
+      b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+      b"\x0b\x20\x02\x50\x04\x40\x41\x04\x24\x01\x0b" +
+      b"\x41\x00\x0b",
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c73: an immutable global leaf in the write expression leaves the then write unreachable" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc72_test_local_helper(b"\x23\x02\x21\x02", b"\x20\x02", b""),
+      gc73_test_immutable_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c73: a written mutable global leaf in the write expression keeps the local unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc72_test_local_helper(b"\x23\x00\x21\x02", b"\x20\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c73: a write expression reading another entry local keeps the local unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      b"\x01\x03\x7f" + b"\x41\x00\x21\x03" + b"\x20\x03\x21\x02" +
+      b"\x23\x01\x24\x00" +
+      b"\x41\x00\x21\x01" +
+      b"\x03\x40" + gc7_test_site() +
+      b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+      b"\x0b\x20\x02\x04\x40\x41\x04\x24\x01\x0b" +
+      b"\x41\x00\x0b",
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}

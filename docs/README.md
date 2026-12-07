@@ -87,7 +87,8 @@
 - [GC-PHASE-C69-BASELINE.md](GC-PHASE-C69-BASELINE.md) — Phase C C69 私有表读取入口基线：元素段存在、没有可访问表但函数体执行 `table.get` 时，元素段中的函数索引成为入口，`table.get` 不再回退；没有 `table.get` 时元素段保持惰性，无法解析的元素段仍回退全函数体扫描（历史，自 2026-12-08 起由 C70 取代）
 - [GC-PHASE-C70-BASELINE.md](GC-PHASE-C70-BASELINE.md) — Phase C C70 全局函数引用入口基线：定义全局初始化中的 `ref.func` 目标成为入口，元素表达式段中的 `global.get` 不再回退；全局初始化或元素段无法解析时仍回退全函数体扫描（历史，自 2026-12-08 起由 C71 取代）
 - [GC-PHASE-C71-BASELINE.md](GC-PHASE-C71-BASELINE.md) — Phase C C71 字面索引 `br_table` 基线：`br_table` 的选择子为紧邻的非负 `i32.const` 字面值时只采用被选中的标签（索引小于目标向量长度取对应项，否则取默认标签），未命中的标签不再构成回边；选择子未知或为负字面值时仍记录全部目标，命中循环标签的 `br_table` 仍按非规范回边拒绝（历史，自 2026-12-08 起由 C72 取代）
-- [GC-PHASE-C72-BASELINE.md](GC-PHASE-C72-BASELINE.md) — Phase C C72 只读来源条件基线：未被导出且在任何可达函数体内都没有 `global.set` 目标的可变定义全局进入条件数组，入口直线段内恰有一次非负字面写入的局部作为 `local.get` 条件叶子；写入或导出的可变全局、二次写入与非字面来源的局部保持未知
+- [GC-PHASE-C72-BASELINE.md](GC-PHASE-C72-BASELINE.md) — Phase C C72 只读来源条件基线：未被导出且在任何可达函数体内都没有 `global.set` 目标的可变定义全局进入条件数组，入口直线段内恰有一次非负字面写入的局部作为 `local.get` 条件叶子；写入或导出的可变全局、二次写入与非字面来源的局部保持未知（历史，自 2026-12-08 起由 C73 取代）
+- [GC-PHASE-C73-BASELINE.md](GC-PHASE-C73-BASELINE.md) — Phase C C73 常量表达式入口局部基线：入口常量局部的写入值由紧邻写入的纯常量表达式窗口求出，窗口可含字面常量、纯数值运算与已知全局，但不读其他局部；非零、负值、参数或其他局部叶子、二次写入与已写可变全局叶子保持未知
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态
