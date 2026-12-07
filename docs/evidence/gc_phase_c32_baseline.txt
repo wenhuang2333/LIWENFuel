@@ -1,0 +1,28 @@
+gc-phase-c32-baseline: gc-phase-c32-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 171
+source-digest-sha256: 09e843d07da5217e8bb83124a313070a6ed98de6c8c211100580835b77f1affa
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-i32-arith-add-original-sha256: c20d8ae331b237eddd7cece0cb77cf1c38f2fd9dd0763adf243841557bad8bd9
+fixture-i32-arith-add-instrumented-sha256: 87173cd2e112c6b91f096650a149d22bb5b7e12462a1a7c7ce010c759c9bfbbe
+fixture-i32-arith-div-original-sha256: d5a949e549de84ce31dfe2ccae2e7fd77573eb192318c60bb7b5558986e90838
+fixture-i32-arith-div-instrumented-sha256: 5d80ae73114aed3621ebe709ee6de7a6579495b94e84fb3e4efddac2857074d3
+fixture-i32-arith-shl-original-sha256: 26ed97773365160c87693d2bb254062537c2881ac360468765485f0588eee1cd
+fixture-i32-arith-shl-instrumented-sha256: ca016303a55c1850f966ad679a310ec70e3683224f5a456beaa4fb021ccd78d0
+fixture-i32-arith-zero-original-sha256: a6d66f30b4df81044c9d47d3b74deb356ee1f4fd580566ae5621215c11eae7f7
+fixture-i32-arith-zero-instrumented-sha256: a0d6f49098fe1a64f4e1a2cd9af7dbdc50bb426399ae5a6092367714a32a2a17
+fixture-i32-arith-rem-original-sha256: 3d0238d7d869592fe39d0d57dd8e3d15e0cd6b80379618ec44411c1810c74580
+fixture-i32-arith-rem-instrumented-sha256: a93b1b326a78dc78b473f5d014ff80b85824568c1a4847217fc2e9a7fce745c6
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: i32-arith-add bound 6 charge 6; i32-arith-div bound 6 charge 6; i32-arith-shl bound 6 charge 6; i32-arith-zero control-flow loop-cycle bound none expected 2 charge 6; i32-arith-rem control-flow loop-cycle bound none expected 2 charge 6; budget 1 below static 2 charge 2
+contract: gc_phase_c32_test 106/106 cases passed
+external: wasm-tools validate 10/10 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 506/506 on each of wasm, wasm-gc, js, native; native full suite 1112/1112
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 696c063681c89b509d0086188a19bd27ad5076c9 (core gate all green; 151 evidence files and 94 release artifacts; dirty=false)
