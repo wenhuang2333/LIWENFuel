@@ -83,6 +83,7 @@ def one_param_module(root_body, helper_body, global_payload):
 SITE = bytes([0xD0, 0x70, 0xFB, 0x14, 0x70, 0x1A])
 
 LEAF = b"\x00\x41\x00\x0b"
+LEAF_WRITING = b"\x00\x41\x00\x24\x00\x41\x00\x0b"
 
 
 def countdown_global_init():
@@ -114,9 +115,10 @@ FIXTURES = {
     "global-bound": one_param_module(
         ascending_global_bound(), LEAF, b"\x01\x7f\x00\x41\x05\x0b",
     ),
-    # A mutable global is unknown even when initialized to 6.
+    # A mutable global that a body writes is unknown even when initialized
+    # to 6.
     "global-mutable-init": one_param_module(
-        countdown_global_init(), LEAF, b"\x01\x7f\x01\x41\x06\x0b",
+        countdown_global_init(), LEAF_WRITING, b"\x01\x7f\x01\x41\x06\x0b",
     ),
     # A zero-valued global is outside the known-value domain.
     "global-zero-bound": one_param_module(

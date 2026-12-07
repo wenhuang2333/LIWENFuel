@@ -87,6 +87,7 @@ def one_param_module(root_body, helper_body, global_payload):
 SITE = bytes([0xD0, 0x70, 0xFB, 0x14, 0x70, 0x1A])
 
 LEAF = b"\x00\x41\x00\x0b"
+LEAF_WRITING = b"\x00\x41\x00\x24\x00\x41\x00\x0b"
 
 
 def expr_countdown_init():
@@ -169,9 +170,9 @@ FIXTURES = {
     "expr-local-bound": one_param_module(
         local_ascending_bound(), LEAF, b"",
     ),
-    # A mutable global operand stays unknown.
+    # A mutable global operand that a body writes stays unknown.
     "expr-mutable-bound": one_param_module(
-        mutable_ascending_bound(), LEAF, b"\x01\x7f\x01\x41\x06\x0b",
+        mutable_ascending_bound(), LEAF_WRITING, b"\x01\x7f\x01\x41\x06\x0b",
     ),
     # C38: a zero-valued global is known; 0 + 1 = 1 is a one-trip bound.
     "expr-zero-bound": one_param_module(

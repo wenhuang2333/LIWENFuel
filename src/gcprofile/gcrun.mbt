@@ -1278,22 +1278,69 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
     values.push(-1L)
     i = i + 1
   }
+  let blocked = gc_run_blocked_globals(m)
+  let imported = m.imported_global_count()
+  let mut defined = 0
   for entry in m.globals {
-    values.push(gc_run_global_entry_value(entry))
+    let index = imported + defined
+    let allow_mutable = index >= 0 && index < blocked.length() &&
+      !blocked[index]
+    values.push(gc_run_global_entry_value(entry, allow_mutable))
+    defined = defined + 1
   }
   values
 }
 
 ///|
-/// 定义全局条目（globaltype + 初始化表达式）的已知值。只接受 `0x7F 0x00`
-/// 的不可变 i32 类型与 `0x41 <sleb32> 0x0B` 的常量初始化；其他值类型、
-/// 可变全局、`global.get` 等导入引用、尾随字节或负值都记为未知。C38 起
-/// `i32.const 0` 初始化的不可变全局是已知 0。
-fn gc_run_global_entry_value(entry : Bytes) -> Int64 {
+/// 全局索引空间中不能按常量初始值使用的定义全局。C51 起，可变全局只要
+/// 没有被任何函数体的 `global.set`（0x24）写入、也没有以全局导出
+/// （kind 0x03）暴露给宿主，就仍是常量。这里只收集两类阻塞来源：整份
+/// 代码节的 `global.set` 目标（不看可达性，保守处理）与全局导出项；导入
+/// 全局没有初始化表达式，由调用方直接记为未知。
+fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
+  let total = m.imported_global_count() + m.globals.length()
+  let blocked : Array[Bool] = []
+  let mut i = 0
+  while i < total {
+    blocked.push(false)
+    i = i + 1
+  }
+  for e in m.exports {
+    if e.kind == b'\x03' && e.index >= 0 && e.index < total {
+      blocked[e.index] = true
+    }
+  }
+  for code in m.codes {
+    for ins in code.instrs {
+      if ins.opcode == 0x24 {
+        match ins.imm {
+          @wasm.Imm::Idx(value) =>
+            if value >= 0 && value < total {
+              blocked[value] = true
+            }
+          _ => ()
+        }
+      }
+    }
+  }
+  blocked
+}
+
+///|
+/// 定义全局条目（globaltype + 初始化表达式）的已知值。接受 `0x7F 0x00`
+/// 的不可变 i32 类型与 `0x41 <sleb32> 0x0B` 的常量初始化；C51 起
+/// `0x7F 0x01` 的可变 i32 在 `allow_mutable` 为真时同样接受。其他值类型、
+/// 被阻塞的可变全局、`global.get` 等导入引用、尾随字节或负值都记为未知。
+/// C38 起 `i32.const 0` 初始化的不可变全局是已知 0。
+fn gc_run_global_entry_value(entry : Bytes, allow_mutable : Bool) -> Int64 {
   if entry.length() < 5 {
     return -1L
   }
-  if entry[0].to_int() != 0x7F || entry[1].to_int() != 0x00 {
+  if entry[0].to_int() != 0x7F {
+    return -1L
+  }
+  let mutable = entry[1].to_int() == 0x01
+  if entry[1].to_int() != 0x00 && !(mutable && allow_mutable) {
     return -1L
   }
   if entry[2].to_int() != 0x41 {
@@ -1327,22 +1374,34 @@ fn gc_run_known_i64_global_values(m : @wasm.Module) -> Array[Int64] {
     values.push(-1L)
     i = i + 1
   }
+  let blocked = gc_run_blocked_globals(m)
+  let imported = m.imported_global_count()
+  let mut defined = 0
   for entry in m.globals {
-    values.push(gc_run_i64_global_entry_value(entry))
+    let index = imported + defined
+    let allow_mutable = index >= 0 && index < blocked.length() &&
+      !blocked[index]
+    values.push(gc_run_i64_global_entry_value(entry, allow_mutable))
+    defined = defined + 1
   }
   values
 }
 
 ///|
-/// 定义 i64 全局条目的已知值。只接受 `0x7E 0x00` 的不可变 i64 类型与
-/// `0x42 <sleb64> 0x0B` 的常量初始化；其他值类型、可变全局、`global.get`
-/// 等导入引用、尾随字节或负值都记为未知。C38 起 `i64.const 0` 初始化的
-/// 不可变全局是已知 0。
-fn gc_run_i64_global_entry_value(entry : Bytes) -> Int64 {
+/// 定义 i64 全局条目的已知值。接受 `0x7E 0x00` 的不可变 i64 类型与
+/// `0x42 <sleb64> 0x0B` 的常量初始化；C51 起 `0x7E 0x01` 的可变 i64 在
+/// `allow_mutable` 为真时同样接受。其他值类型、被阻塞的可变全局、
+/// `global.get` 等导入引用、尾随字节或负值都记为未知。C38 起
+/// `i64.const 0` 初始化的不可变全局是已知 0。
+fn gc_run_i64_global_entry_value(entry : Bytes, allow_mutable : Bool) -> Int64 {
   if entry.length() < 5 {
     return -1L
   }
-  if entry[0].to_int() != 0x7E || entry[1].to_int() != 0x00 {
+  if entry[0].to_int() != 0x7E {
+    return -1L
+  }
+  let mutable = entry[1].to_int() == 0x01
+  if entry[1].to_int() != 0x00 && !(mutable && allow_mutable) {
     return -1L
   }
   if entry[2].to_int() != 0x42 {

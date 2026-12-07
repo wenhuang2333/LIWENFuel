@@ -111,6 +111,17 @@ def ascending_one_param():
     )
 
 
+def ascending_one_param_writing():
+    # Same loop, but the helper body writes global 0 first, so the value is
+    # not known anywhere.
+    return (
+        b"\x01\x01\x7f" + b"\x41\x00\x24\x00" + b"\x41\x00\x21\x01" +
+        b"\x03\x40" + SITE +
+        b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+        b"\x0b\x41\x00\x0b"
+    )
+
+
 def ascending_param1():
     # Two params; local 2 counts 0..param 1 by 2.
     return (
@@ -143,10 +154,11 @@ FIXTURES = {
         ascending_one_param(),
         b"\x01\x7f\x00\x41\x04\x0b",
     ),
-    # A mutable global is unknown even when initialized to 6.
+    # A mutable global that a body writes is unknown even when initialized
+    # to 6.
     "global-mutable": one_param_module(
         b"\x00" + SITE + b"\x23\x00\x10\x01\x0b",
-        ascending_one_param(),
+        ascending_one_param_writing(),
         b"\x01\x7f\x01\x41\x06\x0b",
     ),
     # A zero-valued global is outside the known-value domain.

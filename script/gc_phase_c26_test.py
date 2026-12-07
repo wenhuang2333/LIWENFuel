@@ -84,6 +84,7 @@ def one_param_module(root_body, helper_body, global_payload):
 SITE = bytes([0xD0, 0x70, 0xFB, 0x14, 0x70, 0x1A])
 
 LEAF = b"\x00\x41\x00\x0b"
+LEAF_I64_WRITING = b"\x00\x42\x00\x24\x00\x41\x00\x0b"
 
 
 def i64_countdown_init():
@@ -115,9 +116,9 @@ FIXTURES = {
     "i64-global-bound": one_param_module(
         i64_ascending_bound(), LEAF, b"\x01\x7e\x00\x42\x05\x0b",
     ),
-    # A mutable i64 global stays unknown.
+    # A mutable i64 global that a body writes stays unknown.
     "i64-mutable-init": one_param_module(
-        i64_countdown_init(), LEAF, b"\x01\x7e\x01\x42\x06\x0b",
+        i64_countdown_init(), LEAF_I64_WRITING, b"\x01\x7e\x01\x42\x06\x0b",
     ),
     # A zero-valued i64 global is outside the known-value domain.
     "i64-zero-bound": one_param_module(

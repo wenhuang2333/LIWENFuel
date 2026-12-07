@@ -81,6 +81,17 @@ def helper_i64(step=2):
     )
 
 
+def helper_i64_writing(step=2):
+    # Same countdown helper, but it writes global 0 first so the i64 global
+    # value is not known anywhere.
+    return (
+        b"\x01\x01\x7e" + b"\x42\x00\x24\x00" + b"\x20\x00\x21\x01" +
+        b"\x03\x40" + SITE +
+        b"\x20\x01\x42" + bytes([step]) + b"\x7d\x22\x01\x50\x45\x0d\x00" +
+        b"\x0b\x41\x00\x0b"
+    )
+
+
 def three_func_module(root_body, expr_type, expr_body, helper_body,
                       global_entries=()):
     """`run` is function 0; function 1 returns i64; function 2 counts down."""
@@ -179,7 +190,7 @@ FIXTURES = {
     ),
     "i64-expr-mutable-global": (
         three_func_module(
-            LOCAL_ROOT, CONST0, GLOBAL_BODY, helper_i64(2),
+            LOCAL_ROOT, CONST0, GLOBAL_BODY, helper_i64_writing(2),
             [GLOBAL_I64_MUTABLE_4],
         ), [], 4
     ),
