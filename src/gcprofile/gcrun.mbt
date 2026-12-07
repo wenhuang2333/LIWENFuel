@@ -355,6 +355,14 @@ fn gc_run_control_flow_opcode(op : Int) -> Bool {
 }
 
 ///|
+/// 局部状态扫描的控制流屏障。直接 `call`（0x10）只可能不返回或 Traps，
+/// 不会改写调用方局部，因此按直线型处理；尾调用、间接调用、函数引用调用、
+/// 分支与跳转仍是屏障。C43 用它在调用点之前保留 C41/C42 的汇合状态。
+fn gc_run_local_state_barrier(op : Int) -> Bool {
+  gc_run_control_flow_opcode(op) && op != 0x10
+}
+
+///|
 /// 可进入结构化分支分析的操作码：`block`/`loop`/`if`/`else`/`br`/`br_if`/
 /// `br_table`/`return`。`end`（0x0B）是结构配对符，不计入形状判定。
 fn gc_run_branch_opcode(op : Int) -> Bool {
@@ -1730,8 +1738,10 @@ fn gc_run_slot_push(
 /// 假比较与 `i32.eqz`/`i64.eqz` 得到已知 0，零值实参按已知元组传播。
 /// 每个槽位类型必须与参数类型一致，值须落在各自的已知值域（i32 取
 /// 0..2^31-1，i64 取 0..2^63-1）；窗口内的任何其他操作码、栈下溢或未知值
-/// 都使整个元组保持未观测。非参数局部的 `local.get` 只在其唯一写入位于
-/// 读取之前时才取用已知值，避免窗口内先读后写的顺序。
+/// 都使整个元组保持未观测。C43 起非参数局部的 `local.get` 只要求该局部的
+/// 最后一次写入位于读取之前，因此入口直线段多次写入与 C41/C42 汇合得到的
+/// 已知值都可以作为实参；读取之后仍有写入（包括循环体内写入）时保持
+/// 未观测，避免把晚写入的值用在更早的读取上。
 fn gc_run_call_arguments(
   instrs : Array[@wasm.Instr],
   call_index : Int,
@@ -1766,11 +1776,7 @@ fn gc_run_call_arguments(
       match instrs[wi].imm {
         @wasm.Imm::Idx(target) =>
           if target >= 0 && target < write_at.length() {
-            if target < caller_params || write_at[target] != -1 {
-              write_at[target] = -2
-            } else {
-              write_at[target] = wi
-            }
+            write_at[target] = wi
           }
         _ => ()
       }
@@ -1815,13 +1821,15 @@ fn gc_run_call_arguments(
                 value = caller_values[source]
               }
               usable = source < caller_params ||
-                (write_at[source] >= 0 && write_at[source] < i)
+                ((write_at[source] >= 0 && write_at[source] < i) &&
+                value >= 0L)
             } else if kind == 0x7e {
               if source < caller_i64_values.length() {
                 value = caller_i64_values[source]
               }
               usable = source < caller_params ||
-                (write_at[source] >= 0 && write_at[source] < i)
+                ((write_at[source] >= 0 && write_at[source] < i) &&
+                value >= 0L)
             } else {
               failed = true
             }
@@ -2125,8 +2133,10 @@ fn gc_run_merge_arm_i32(
 /// 臂末对同一局部的值相同则在汇合点取该已知值；汇合后到首个循环之前的直线段
 /// 继续按写入更新。C42 起无 `else` 的 void `if` 在条件为假时保留汇合前的值，
 /// 只有 then 臂写入该相同已知值才合并；首个循环前连续的 void `if`/`else`
-/// 汇合可以链式生效。首个循环及其之后的任一写入仍使该局部保持未知，因为该写入
-/// 可能不支配循环内的读取。`-1` 表示未知，C38 起 0 是已知值。
+/// 汇合可以链式生效。C43 起直接 `call`（0x10）不改变调用方局部，入口与
+/// 级间扫描按直线型穿过它；链在函数末尾结束且其后没有控制流时返回链末
+/// 状态供调用实参分析使用。首个循环及其之后的任一写入仍使该局部保持未知，
+/// 因为该写入可能不支配循环内的读取。`-1` 表示未知，C38 起 0 是已知值。
 fn gc_run_known_local_values(
   instrs : Array[@wasm.Instr],
   local_kinds : Array[Int],
@@ -2149,7 +2159,7 @@ fn gc_run_known_local_values(
   let mut prefix_end = instrs.length()
   let mut scan = 0
   while scan < instrs.length() {
-    if gc_run_control_flow_opcode(instrs[scan].opcode) {
+    if gc_run_local_state_barrier(instrs[scan].opcode) {
       prefix_end = scan
       break
     }
@@ -2188,12 +2198,12 @@ fn gc_run_known_local_values(
       }
       let mut next = end_pos + 1
       while next < instrs.length() &&
-        !gc_run_control_flow_opcode(instrs[next].opcode) {
+        !gc_run_local_state_barrier(instrs[next].opcode) {
         gc_run_merge_write_i32(instrs, next, state, local_kinds, param_count)
         next = next + 1
       }
       if next >= instrs.length() {
-        break
+        return state
       }
       if instrs[next].opcode == 0x03 {
         let mut w = next
@@ -2317,9 +2327,11 @@ fn gc_run_merge_arm_i64(
 /// 臂末对同一局部的值相同则在汇合点取该已知值；汇合后到首个循环之前的
 /// 直线段继续按写入更新。C42 起无 `else` 的 void `if` 在条件为假时保留
 /// 汇合前的值，只有 then 臂写入该相同已知值才合并；首个循环前连续的
-/// void `if`/`else` 汇合可以链式生效。首个循环及其之后的任一写入仍使该
-/// 局部保持未知；来源未知或结果不在 0..2^63-1 时保持未知；C38 起零值
-/// 写入是已知 0。
+/// void `if`/`else` 汇合可以链式生效。C43 起直接 `call`（0x10）不改变
+/// 调用方局部，入口与级间扫描按直线型穿过它；链在函数末尾结束且其后没有
+/// 控制流时返回链末状态供调用实参分析使用。首个循环及其之后的任一写入
+/// 仍使该局部保持未知；来源未知或结果不在 0..2^63-1 时保持未知；C38 起
+/// 零值写入是已知 0。
 fn gc_run_known_i64_local_values(
   instrs : Array[@wasm.Instr],
   local_kinds : Array[Int],
@@ -2345,7 +2357,7 @@ fn gc_run_known_i64_local_values(
   let mut prefix_end = instrs.length()
   let mut scan = 0
   while scan < instrs.length() {
-    if gc_run_control_flow_opcode(instrs[scan].opcode) {
+    if gc_run_local_state_barrier(instrs[scan].opcode) {
       prefix_end = scan
       break
     }
@@ -2407,7 +2419,7 @@ fn gc_run_known_i64_local_values(
       }
       let mut next = end_pos + 1
       while next < instrs.length() &&
-        !gc_run_control_flow_opcode(instrs[next].opcode) {
+        !gc_run_local_state_barrier(instrs[next].opcode) {
         gc_run_merge_write_i64(
           instrs, next, state_i32, state_i64, local_kinds, param_count,
           global_values, i64_global_values,
@@ -2415,7 +2427,7 @@ fn gc_run_known_i64_local_values(
         next = next + 1
       }
       if next >= instrs.length() {
-        break
+        return state_i64
       }
       if instrs[next].opcode == 0x03 {
         let mut w = next

@@ -19,8 +19,8 @@ observed value whose canonical loop fails keep the shape `control-flow` /
 `loop-cycle`. Same-value call sites keep the earlier exact weight.
 
 Fixtures cover two and three differing constants, differing local and tee
-arguments, an ascending callee, a mixed known/unknown pair, a non-leaf callee
-and a non-canonical signed loop. They also cover budget exhaustion, both
+arguments, an ascending callee, a pair whose second site is twice-written and
+known since C43, a non-leaf callee and a non-canonical signed loop. They also cover budget exhaustion, both
 engines, determinism, output files, schema validation and fail-closed
 rejections.
 
@@ -205,7 +205,8 @@ FIXTURES = {
     "diff-local": two_func_module(two_local_calls(4, 6), HELPER2),
     # Differing tee arguments use the same maximum-body rule.
     "diff-tee": two_func_module(two_tee_calls(4, 6), HELPER2),
-    # One known site and one unknown local site keep the callee unbounded.
+    # The second site is a twice-written local whose final value is known
+    # since C43; the pair uses the maximum leaf body cost.
     "diff-mixed-unknown": two_func_module(mixed_known_unknown(), HELPER2),
     # A non-leaf callee uses the maximum-body rule once C18 lifts the
     # no-call restriction; its single call site forwards param 4 or 6.
@@ -379,8 +380,9 @@ def main():
     bounded("diff-local", 14, 12, 2, 2, 4, 2, 2)
     bounded("diff-tee", 14, 12, 2, 2, 4, 2, 2)
 
-    # 3. Fail-closed forms and the C18 non-leaf extension.
-    unbounded("diff-mixed-unknown", 12)
+    # 3. Fail-closed forms and the C18 non-leaf extension. C43 keeps the
+    # twice-written local's final value, so the mixed pair is bounded.
+    bounded("diff-mixed-unknown", 14, 12, 2, 2, 4, 2, 2)
     bounded("diff-nonleaf", 14, 12, 3, 2, 4, 2, 3)
     unbounded("diff-noncanonical", 6)
 

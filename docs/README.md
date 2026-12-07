@@ -57,7 +57,8 @@
 - [GC-PHASE-C39-BASELINE.md](GC-PHASE-C39-BASELINE.md) — Phase C C39 局部写入窗口基线：i32 与 i64 表达式窗口可以包含对非计数器局部的 `local.set`/`local.tee`，窗口按栈效果穿过写入并在窗口内按局部类型重建已知值，后续同窗口的 `local.get` 优先读取窗口内写入值；写入循环计数器、局部类型不符或读取窗口内写入的未知值时窗口保持 `loop-cycle`（历史，自 2026-12-07 起由 C40 取代）
 - [GC-PHASE-C40-BASELINE.md](GC-PHASE-C40-BASELINE.md) — Phase C C40 直线多次写入基线：入口直线段的已知局部可以多次写入，未知写入可被后续已知写入恢复，最后一个控制流之前的已知写入生效；控制流之后的写入、未被恢复的未知写入与参数写入仍使该局部未知，分支汇合与循环体内写入后的支配关系仍不声明（历史，自 2026-12-07 起由 C41 取代）
 - [GC-PHASE-C41-BASELINE.md](GC-PHASE-C41-BASELINE.md) — Phase C C41 直线分支同值汇合基线：首个控制流为 void `if`/`else`、两臂均直线型且臂末写入同一局部相同已知值时，汇合值作为循环初值/上界；两臂异值、首个循环及其之后的写入与嵌套分支仍使该局部未知（历史，自 2026-12-07 起由 C42 取代）
-- [GC-PHASE-C42-BASELINE.md](GC-PHASE-C42-BASELINE.md) — Phase C C42 无 `else` 分支与链式汇合基线：无 `else` 的 void `if` 在条件为假时保留分支前的值，只有 then 臂写入该相同已知值才合并；首个循环前连续的 void `if`/`else` 汇合可以链式生效，链终止于首个循环后该循环及其之后的写入仍使局部未知
+- [GC-PHASE-C42-BASELINE.md](GC-PHASE-C42-BASELINE.md) — Phase C C42 无 `else` 分支与链式汇合基线：无 `else` 的 void `if` 在条件为假时保留分支前的值，只有 then 臂写入该相同已知值才合并；首个循环前连续的 void `if`/`else` 汇合可以链式生效，链终止于首个循环后该循环及其之后的写入仍使局部未知（历史，自 2026-12-07 起由 C43 取代）
+- [GC-PHASE-C43-BASELINE.md](GC-PHASE-C43-BASELINE.md) — Phase C C43 调用实参复用入口写入与分支汇合基线：非参数局部的 `local.get` 只要求最后一次写入位于读取之前，入口直线段多次写入与 C41/C42 汇合值可作为直接调用实参，直接 `call` 按直线型穿过入口扫描；读取之后的写入、异值汇合、尾调用/间接调用/函数引用调用与其他控制流仍保持未观测
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

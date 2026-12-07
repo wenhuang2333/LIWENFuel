@@ -2438,6 +2438,30 @@ fn gc15_test_three_module(
 }
 
 ///|
+/// 带一个可变 i32 全局（初值 6）的三函数模块：`run` 调用中转函数，
+/// 中转函数再调用叶函数。可变全局用于构造已知值域外的实参。
+fn gc15_test_three_global_module(
+  root_body : Bytes,
+  first_body : Bytes,
+  second_body : Bytes,
+) -> Bytes {
+  let types = b"\x02\x60\x00\x01\x7f\x60\x01\x7f\x01\x7f"
+  let funcs = b"\x03\x00\x01\x01"
+  let globals = b"\x01\x7f\x01\x41\x06\x0b"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x03" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(first_body.length()) + first_body +
+    gc4_test_uleb(second_body.length()) + second_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x06" + gc4_test_uleb(globals.length()) + globals +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
 test "gc c15: root parameter copied to a local is propagated as an argument" {
   let helper = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
@@ -2899,11 +2923,11 @@ test "gc c18: unknown argument keeps the non-leaf chain unbounded" {
     b"\x0b\x41\x00\x0b"
   let mid = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
     b"\x20\x01\x10\x02\x0b"
-  let root = b"\x01\x01\x7f" + gc7_test_site() +
+  let root = b"\x00" + gc7_test_site() +
     b"\x41\x04\x10\x01\x1a" +
-    b"\x41\x06\x21\x00\x41\x06\x21\x00\x20\x00\x10\x01\x0b"
+    b"\x23\x00\x10\x01\x0b"
   let shape = @gcprofile.gc_run_shape(
-    gc15_test_three_module(root, mid, leaf), "run",
+    gc15_test_three_global_module(root, mid, leaf), "run",
   )
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
@@ -2969,6 +2993,28 @@ fn gc19_test_two_param_module(root_body : Bytes, helper_body : Bytes) -> Bytes {
 }
 
 ///|
+/// 带一个可变 i32 全局（初值 6）的双函数模块：`run` 调用一个双 i32 参数
+/// 函数体。可变全局用于构造已知值域外的实参槽位。
+fn gc19_test_two_param_global_module(
+  root_body : Bytes,
+  helper_body : Bytes,
+) -> Bytes {
+  let types = b"\x02" + b"\x60\x00\x01\x7f" + b"\x60\x02\x7f\x7f\x01\x7f"
+  let funcs = b"\x02\x00\x01"
+  let globals = b"\x01\x7f\x01\x41\x06\x0b"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x02" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(helper_body.length()) + helper_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x06" + gc4_test_uleb(globals.length()) + globals +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
 /// 一个单 i32 参数被调函数的双函数模块。
 fn gc20_test_one_param_module(root_body : Bytes, helper_body : Bytes) -> Bytes {
   let types = b"\x02" + b"\x60\x00\x01\x7f" + b"\x60\x01\x7f\x01\x7f"
@@ -2980,6 +3026,28 @@ fn gc20_test_one_param_module(root_body : Bytes, helper_body : Bytes) -> Bytes {
   b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
   b"\x01" + gc4_test_uleb(types.length()) + types +
   b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+/// 带一个可变 i32 全局（初值 5）的双函数模块：`run` 调用一个单 i32 参数
+/// 函数体。可变全局的值不能被静态求值，用于构造已知值域外的除数。
+fn gc20_test_one_param_global_module(
+  root_body : Bytes,
+  helper_body : Bytes,
+) -> Bytes {
+  let types = b"\x02" + b"\x60\x00\x01\x7f" + b"\x60\x01\x7f\x01\x7f"
+  let funcs = b"\x02\x00\x01"
+  let globals = b"\x01\x7f\x01\x41\x05\x0b"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x02" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(helper_body.length()) + helper_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x06" + gc4_test_uleb(globals.length()) + globals +
   b"\x07" + gc4_test_uleb(exports.length()) + exports +
   b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
 }
@@ -3048,11 +3116,11 @@ test "gc c19: unknown tuple slot keeps the two-parameter callee unbounded" {
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x02\x41\x02\x6a\x22\x02\x20\x01\x49\x0d\x00" +
     b"\x0b\x41\x00\x0b"
-  let root = b"\x01\x01\x7f" + gc7_test_site() +
+  let root = b"\x00" + gc7_test_site() +
     b"\x41\x04\x41\x06\x10\x01\x1a" +
-    b"\x41\x06\x21\x00\x41\x06\x21\x00\x41\x04\x20\x00\x10\x01\x0b"
+    b"\x41\x04\x23\x00\x10\x01\x0b"
   let shape = @gcprofile.gc_run_shape(
-    gc19_test_two_param_module(root, helper), "run",
+    gc19_test_two_param_global_module(root, helper), "run",
   )
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
@@ -3271,11 +3339,10 @@ test "gc c21: an unknown divisor keeps the argument unknown" {
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
     b"\x0b\x41\x00\x0b"
-  let root = b"\x01\x01\x7f" + gc7_test_site() +
-    b"\x41\x05\x21\x00\x41\x05\x21\x00" +
+  let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" + gc7_test_site() +
     b"\x41\x0a\x20\x00\x6e\x10\x01\x0b"
   let shape = @gcprofile.gc_run_shape(
-    gc20_test_one_param_module(root, helper), "run",
+    gc20_test_one_param_global_module(root, helper), "run",
   )
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
@@ -5628,4 +5695,133 @@ test "gc c42: two i64 branch merges chain before the loop" {
   assert_eq(shape.shape_reason, "bounded-loop")
   assert_eq(shape.expected_charge, 4L)
   assert_eq(shape.bound, 4L)
+}
+
+///|
+/// C43：单 i32 参数、步长 2 的规范递减被调函数体。
+fn gc43_test_i32_helper() -> Bytes {
+  b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c43: a same-value branch merge becomes a known call argument" {
+  let root = b"\x01\x01\x7f" +
+    b"\x41\x00\x04\x40\x41\x04\x21\x00\x05\x41\x04\x21\x00\x0b" +
+    b"\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, gc43_test_i32_helper(), false, false), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+  assert_eq(shape.call_edge_count, 1)
+}
+
+///|
+test "gc c43: a no-else merge becomes a known call argument" {
+  let root = b"\x01\x01\x7f" +
+    b"\x41\x04\x21\x00" +
+    b"\x41\x00\x04\x40\x41\x04\x21\x00\x0b" +
+    b"\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, gc43_test_i32_helper(), false, false), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+test "gc c43: two entry writes become a known call argument" {
+  let root = b"\x01\x01\x7f" +
+    b"\x41\x06\x21\x00\x41\x06\x21\x00" +
+    b"\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, gc43_test_i32_helper(), false, false), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c43: a differing branch merge keeps the call argument unknown" {
+  let root = b"\x01\x01\x7f" +
+    b"\x41\x00\x04\x40\x41\x02\x21\x00\x05\x41\x04\x21\x00\x0b" +
+    b"\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, gc43_test_i32_helper(), false, false), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c43: a write after the read keeps the call argument unknown" {
+  let root = b"\x01\x01\x7f" +
+    b"\x41\x00\x04\x40\x41\x04\x21\x00\x05\x41\x04\x21\x00\x0b" +
+    b"\x20\x00\x10\x01" + b"\x21\x00\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(root, gc43_test_i32_helper(), false, false), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c43: an i64 branch merge becomes a known call argument" {
+  let root = b"\x01\x01\x7e" +
+    b"\x41\x00\x04\x40\x42\x04\x21\x00\x05\x42\x04\x21\x00\x0b" +
+    b"\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      root, gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+test "gc c43: two i64 entry writes become a known call argument" {
+  let root = b"\x01\x01\x7e" +
+    b"\x42\x06\x21\x00\x42\x06\x21\x00" +
+    b"\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      root, gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c43: a differing i64 branch merge keeps the call argument unknown" {
+  let root = b"\x01\x01\x7e" +
+    b"\x41\x00\x04\x40\x42\x02\x21\x00\x05\x42\x04\x21\x00\x0b" +
+    b"\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      root, gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
 }

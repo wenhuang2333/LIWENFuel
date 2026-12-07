@@ -21,7 +21,8 @@ becomes bounded under the C20 stack-window rule.
 
 Fixtures cover differing and same tuples, tuples from prologue locals, a
 two-parameter callee forwarding one value to a single-parameter leaf, a
-two-parameter tail call, a mixed known/unknown tuple, a valid module whose
+two-parameter tail call, a mixed tuple whose twice-written slot is known since
+C43, a valid module whose
 producers are not adjacent, and a callee with an i64 parameter. They also
 cover budget exhaustion, both engines, determinism, output files, schema
 validation and fail-closed rejections.
@@ -182,7 +183,8 @@ FIXTURES = {
     "two-param-tail": two_func_module(
         b"\x00\x41\x04\x41\x06\x12\x01\x0B", ascending_param1()
     ),
-    # One known tuple and one tuple with an unknown second slot.
+    # One known tuple and one tuple whose second slot is twice-written; C43
+    # keeps that final value.
     "two-param-mixed-unknown": two_func_module(
         b"\x01\x01\x7f" + SITE +
         b"\x41\x04\x41\x06\x10\x01\x1A" +
@@ -363,9 +365,10 @@ def main():
     # 3. A two-constant tail call keeps only the helper site.
     bounded("two-param-tail", 6, 6, 1, 1, 2, 1, 2)
 
-    # 4. Fail-closed forms; the non-adjacent producer tuple is bounded since C20,
-    # and the mixed i32/i64 tuple is bounded since C37.
-    unbounded("two-param-mixed-unknown", 14)
+    # 4. Fail-closed forms; C43 keeps the twice-written second slot's final
+    # value, the non-adjacent producer tuple is bounded since C20, and the
+    # mixed i32/i64 tuple is bounded since C37.
+    bounded("two-param-mixed-unknown", 14, 14, 2, 2, 4, 2, 2)
     bounded("two-param-nonadjacent", 8, 8, 1, 1, 4, 2, 2)
     bounded("two-param-i64", 8, 8, 1, 1, 4, 2, 2)
 

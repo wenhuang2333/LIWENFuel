@@ -17,8 +17,8 @@ values are rebuilt after each body's parameter is finalized.
 
 Fixtures cover a local countdown argument, a parameter copied to a local, two
 equal local call sites, two differing locals that use the maximum leaf body
-cost, a twice-written local, a local assigned after control flow, a zero local
-bound, a tail call through a local,
+cost, a twice-written local whose final value is known since C43, a local
+assigned after control flow, a zero local bound, a tail call through a local,
 a two-hop callee local copy and an exported callee. They also cover budget
 exhaustion, both engines, determinism, output files, schema validation and
 fail-closed rejections.
@@ -212,7 +212,8 @@ FIXTURES = {
     "two-same-local": two_func_module(two_local_calls(6, 6), HELPER2),
     # Differing locals 4 and 6: unbounded; actual 2+4+6 = 12.
     "two-diff-locals": two_func_module(two_local_calls(4, 6), HELPER2),
-    # A local written twice is unknown; step-1 helper runs seven times.
+    # C43 keeps the final value of a twice-written local; step-1 helper runs
+    # seven times.
     "local-twice": two_func_module(local_twice(), HELPER1),
     # Assignment after a block is not in the prologue; six trips.
     "local-after-block": two_func_module(local_after_block(), HELPER1),
@@ -399,8 +400,9 @@ def main():
     # 4. Differing local values use the maximum leaf body cost.
     bounded("two-diff-locals", 14, 12, 2, 2, 4, 2, 2)
 
-    # 5. Negative local forms.
-    unbounded("local-twice", 16)
+    # 5. C43 keeps the final value of a twice-written local; post-control-flow
+    # and zero local forms stay unbounded.
+    bounded("local-twice", 16, 16, 1, 1, 4, 2, 2)
     unbounded("local-after-block", 14)
     unbounded("zero-local-ascending", 4)
 

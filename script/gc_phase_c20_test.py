@@ -19,7 +19,7 @@ overflowing argument can make the runtime loop non-terminating or enormous.
 Fixtures cover single- and two-parameter arithmetic slots, a `local.set` between
 producers, a `local.tee` slot, an expression tuple forwarded through a
 two-parameter callee to a leaf, a constant-expression tail call, a twice-written
-local and a zero result. `i32.div_u` was outside the C20 window; C21 folds it,
+local whose final value is known since C43, and a zero result. `i32.div_u` was outside the C20 window; C21 folds it,
 so the division fixture is bounded here. The contract also covers budget
 exhaustion, both engines, determinism, output files, schema validation and
 fail-closed rejections.
@@ -197,7 +197,7 @@ FIXTURES = {
         b"\x00\x41\x06\x41\x02\x6c\x12\x01\x0b",
         ascending_one_param(),
     ),
-    # A twice-written local is unknown even inside a window.
+    # C43 keeps the final value of a twice-written local inside a window.
     "expr-unknown-local": two_func_module(
         b"\x01\x01\x7f" + SITE +
         b"\x41\x05\x21\x00\x41\x05\x21\x00" +
@@ -376,8 +376,9 @@ def main():
     # 3. A constant-expression tail call.
     bounded("expr-tail", 12, 12, 1, 1, 2, 1, 2)
 
-    # 4. Fail-closed forms; the division slot becomes bounded at C21.
-    unbounded("expr-unknown-local", 8)
+    # 4. Fail-closed forms; C43 keeps the twice-written local's final value,
+    # and the division slot becomes bounded at C21.
+    bounded("expr-unknown-local", 8, 8, 1, 1, 4, 2, 2)
     unbounded("expr-zero", 4)
     bounded("expr-div", 4, 4, 1, 1, 4, 2, 2)
 

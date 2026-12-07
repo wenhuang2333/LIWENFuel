@@ -16,7 +16,7 @@ loop would become enormous or non-terminating.
 
 Fixtures cover bitwise and/or/xor, a left shift, a masked shift count, a right
 shift, a rotation, a signed-division/unsigned-remainder tuple, a twice-written
-divisor and a zero xor result. They also cover budget exhaustion, both
+divisor whose final value is known since C43, and a zero xor result. They also cover budget exhaustion, both
 engines, determinism, output files, schema validation and fail-closed
 rejections.
 
@@ -169,7 +169,8 @@ FIXTURES = {
         b"\x10\x01\x0b",
         ascending_param1(),
     ),
-    # A twice-written local divisor is unknown; at runtime 10 / 5 = 2.
+    # C43 keeps the twice-written local divisor's final value 5; at runtime
+    # 10 / 5 = 2.
     "div-unknown": one_param_module(
         b"\x01\x01\x7f" + SITE +
         b"\x41\x05\x21\x00\x41\x05\x21\x00" +
@@ -345,8 +346,9 @@ def main():
     # 3. Division and remainder across a two-parameter tuple.
     bounded("div-rem-pair", 4, 4, 1, 1, 4, 2, 2)
 
-    # 4. Fail-closed forms.
-    unbounded("div-unknown", 4)
+    # 4. Fail-closed forms. C43 keeps the twice-written divisor's final value,
+    # so the division is bounded; the zero xor result stays unbounded.
+    bounded("div-unknown", 4, 4, 1, 1, 4, 2, 2)
     unbounded("xor-zero", 4)
 
     # 5. Budget below the arithmetic upper bound is an expected difference.

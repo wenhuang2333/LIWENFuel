@@ -13,9 +13,9 @@ already recognized for `local.set` and `local.get`:
 
 The callee rules stay as in C13/C15: exactly one i32 parameter, no export,
 element-segment entry or const-expression `ref.func`, and all reachable direct
-call sites must agree on one value. A tee does not make a twice-written local
-known; `local.get T` after two tee writes stays unknown unless every call site
-passes a known expression directly.
+call sites must agree on one value. Since C43 a tee-written local's final known
+value is accepted even after two writes; a write after the read still keeps
+`local.get T` unknown.
 
 Fixtures cover a tee argument, a tee-written prologue local used as an
 argument, a chained tee, two equal tee call sites and two differing tee call
@@ -219,7 +219,8 @@ FIXTURES = {
     "tee-param-copy": one_func_module(tee_param_copy(), root_param=True),
     # Tail call through a tee: helper bound 6, no root site.
     "tail-tee": two_func_module(tail_tee(), HELPER2),
-    # Two tee writes make the local unknown; read back through local.get.
+    # C43 keeps the final value of a twice-written tee local; read back
+    # through local.get.
     "tee-written-twice": two_func_module(tee_written_twice(), HELPER1),
     # A tee after a block is not in the prologue; six trips.
     "tee-after-block": two_func_module(tee_after_block(), HELPER1),
@@ -402,8 +403,9 @@ def main():
     # 5. Tail call through a tee.
     bounded("tail-tee", 6, 6, 1, 1, 2, 1, 2)
 
-    # 6. Twice-written and post-control-flow tee locals stay unknown.
-    unbounded("tee-written-twice", 14)
+    # 6. C43 keeps the final value of a twice-written tee local;
+    # post-control-flow tee locals stay unknown.
+    bounded("tee-written-twice", 14, 14, 1, 1, 4, 2, 2)
     unbounded("tee-after-block", 14)
 
     # 7. Exporting the callee still blocks propagation.

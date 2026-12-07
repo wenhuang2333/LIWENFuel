@@ -22,8 +22,8 @@ weight.
 
 Fixtures cover a non-leaf callee, a two-level non-leaf chain, an ascending
 leaf behind a non-leaf callee, a loop in a multi-value callee whose trip count
-depends on the parameter, a same-value regression, a mixed known/unknown pair
-and a non-canonical signed leaf. They also cover budget exhaustion, both
+depends on the parameter, a same-value regression, a pair whose second site is
+twice-written and known since C43, and a non-canonical signed leaf. They also cover budget exhaustion, both
 engines, determinism, output files, schema validation and fail-closed
 rejections. A candidate whose decreasing loop never terminates stays in the
 unit tests only.
@@ -214,7 +214,7 @@ FIXTURES = {
     "nonleaf-same": three_func_module(
         two_const_calls(6, 6), passthrough_mid(), HELPER2
     ),
-    # One known and one unknown site keep the chain unbounded.
+    # Two writes at the second site keep its final value known since C43.
     "nonleaf-mixed-unknown": three_func_module(
         mixed_known_unknown(), passthrough_mid(), HELPER2
     ),
@@ -383,8 +383,10 @@ def main():
     # 3. Same-value calls keep the exact weight through a non-leaf callee.
     bounded("nonleaf-same", 14, 14, 3, 2, 4, 2, 3)
 
-    # 4. Fail-closed forms.
-    unbounded("nonleaf-mixed-unknown", 12)
+    # 4. Fail-closed forms. C43 accepts the final value of the twice-written
+    # second site, so the mixed chain is now bounded; the non-canonical loop
+    # stays unbounded.
+    bounded("nonleaf-mixed-unknown", 14, 12, 3, 2, 4, 2, 3)
     unbounded("nonleaf-noncanonical", 6)
 
     # 5. Budget below the non-leaf upper bound is an expected difference.
