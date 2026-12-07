@@ -1,6 +1,6 @@
 # MWCBS 语料实测
 
-生成时间：`2026-12-07T11:11:05Z`。本文件由 `script/corpus_report.py` 从同次 JSON 观测生成。
+生成时间：`2026-12-07T11:42:46Z`。本文件由 `script/corpus_report.py` 从同次 JSON 观测生成。
 
 ## 摘要
 
@@ -258,82 +258,82 @@ python3 script/corpus_report.py --out docs/evidence/corpus.json
 
 | Runtime | 制品 | 规模 | 工作负载 | 模块字节数 | 耗时样本 | p50 (ms) | p95 (ms) | RSS 样本 | 峰值 RSS (B) |
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| v8 | metered | <1 KiB | moonbit:example:add3 | 610 | 5 | 22.15 | 23.18 | 0 | — |
-| v8 | metered | <1 KiB | wasm5:bench:bulk-ops | 492 | 5 | 22.95 | 23.46 | 0 | — |
-| v8 | metered | <1 KiB | wasm5:bench:counter | 407 | 5 | 24.56 | 26.33 | 0 | — |
-| v8 | metered | <1 KiB | wasm5:bench:fib.iterative | 474 | 5 | 22.82 | 24.56 | 0 | — |
-| v8 | metered | <1 KiB | wasm5:bench:fib.recursive | 386 | 5 | 22.84 | 24.19 | 0 | — |
-| v8 | metered | <1 KiB | wasm5:bench:matmul | 702 | 5 | 22.66 | 23.20 | 0 | — |
-| v8 | metered | <1 KiB | wasm5:bench:primes | 667 | 5 | 21.96 | 23.62 | 0 | — |
-| v8 | metered | <1 KiB | wasm5:smith:global_counter | 356 | 5 | 22.71 | 23.75 | 0 | — |
-| v8 | metered | <1 KiB | wasm5:smith:simple_add | 347 | 5 | 22.39 | 23.90 | 0 | — |
-| v8 | original | <1 KiB | moonbit:example:add3 | 325 | 5 | 23.31 | 24.42 | 0 | — |
-| v8 | original | <1 KiB | wasm5:bench:bulk-ops | 114 | 5 | 22.26 | 24.71 | 0 | — |
-| v8 | original | <1 KiB | wasm5:bench:counter | 65 | 5 | 23.63 | 24.03 | 0 | — |
-| v8 | original | <1 KiB | wasm5:bench:fib.iterative | 97 | 5 | 23.44 | 25.62 | 0 | — |
-| v8 | original | <1 KiB | wasm5:bench:fib.recursive | 61 | 5 | 22.71 | 24.69 | 0 | — |
-| v8 | original | <1 KiB | wasm5:bench:matmul | 228 | 5 | 23.17 | 24.11 | 0 | — |
-| v8 | original | <1 KiB | wasm5:bench:primes | 188 | 5 | 23.37 | 23.76 | 0 | — |
-| v8 | original | <1 KiB | wasm5:smith:global_counter | 68 | 5 | 22.11 | 23.42 | 0 | — |
-| v8 | original | <1 KiB | wasm5:smith:simple_add | 56 | 5 | 22.24 | 23.83 | 0 | — |
-| wasm5 | metered | <1 KiB | moonbit:example:add3 | 610 | 5 | 2.45 | 2.67 | 0 | — |
-| wasm5 | metered | <1 KiB | wasm5:bench:bulk-ops | 492 | 5 | 2.53 | 2.69 | 0 | — |
-| wasm5 | metered | <1 KiB | wasm5:bench:counter | 407 | 5 | 2.56 | 2.79 | 0 | — |
-| wasm5 | metered | <1 KiB | wasm5:bench:fib.iterative | 474 | 5 | 2.59 | 2.72 | 0 | — |
-| wasm5 | metered | <1 KiB | wasm5:bench:fib.recursive | 386 | 5 | 2.53 | 2.65 | 0 | — |
-| wasm5 | metered | <1 KiB | wasm5:bench:matmul | 702 | 5 | 2.52 | 2.63 | 0 | — |
-| wasm5 | metered | <1 KiB | wasm5:bench:primes | 667 | 5 | 2.51 | 2.70 | 0 | — |
-| wasm5 | metered | <1 KiB | wasm5:smith:global_counter | 356 | 5 | 2.51 | 2.68 | 0 | — |
-| wasm5 | metered | <1 KiB | wasm5:smith:simple_add | 347 | 5 | 2.62 | 2.75 | 0 | — |
-| wasm5 | original | <1 KiB | moonbit:example:add3 | 325 | 5 | 2.57 | 2.58 | 0 | — |
-| wasm5 | original | <1 KiB | wasm5:bench:bulk-ops | 114 | 5 | 2.57 | 2.61 | 0 | — |
-| wasm5 | original | <1 KiB | wasm5:bench:counter | 65 | 5 | 2.55 | 2.69 | 0 | — |
-| wasm5 | original | <1 KiB | wasm5:bench:fib.iterative | 97 | 5 | 2.45 | 2.57 | 0 | — |
-| wasm5 | original | <1 KiB | wasm5:bench:fib.recursive | 61 | 5 | 2.50 | 2.56 | 0 | — |
-| wasm5 | original | <1 KiB | wasm5:bench:matmul | 228 | 5 | 2.56 | 2.67 | 0 | — |
-| wasm5 | original | <1 KiB | wasm5:bench:primes | 188 | 5 | 2.51 | 2.65 | 0 | — |
-| wasm5 | original | <1 KiB | wasm5:smith:global_counter | 68 | 5 | 2.50 | 2.69 | 0 | — |
-| wasm5 | original | <1 KiB | wasm5:smith:simple_add | 56 | 5 | 2.56 | 2.79 | 0 | — |
+| v8 | metered | <1 KiB | moonbit:example:add3 | 610 | 5 | 55.65 | 67.23 | 0 | — |
+| v8 | metered | <1 KiB | wasm5:bench:bulk-ops | 492 | 5 | 53.99 | 59.11 | 0 | — |
+| v8 | metered | <1 KiB | wasm5:bench:counter | 407 | 5 | 55.04 | 89.61 | 0 | — |
+| v8 | metered | <1 KiB | wasm5:bench:fib.iterative | 474 | 5 | 42.57 | 43.47 | 0 | — |
+| v8 | metered | <1 KiB | wasm5:bench:fib.recursive | 386 | 5 | 38.32 | 41.49 | 0 | — |
+| v8 | metered | <1 KiB | wasm5:bench:matmul | 702 | 5 | 42.02 | 44.22 | 0 | — |
+| v8 | metered | <1 KiB | wasm5:bench:primes | 667 | 5 | 50.62 | 60.49 | 0 | — |
+| v8 | metered | <1 KiB | wasm5:smith:global_counter | 356 | 5 | 29.38 | 29.66 | 0 | — |
+| v8 | metered | <1 KiB | wasm5:smith:simple_add | 347 | 5 | 56.77 | 66.60 | 0 | — |
+| v8 | original | <1 KiB | moonbit:example:add3 | 325 | 5 | 54.07 | 58.57 | 0 | — |
+| v8 | original | <1 KiB | wasm5:bench:bulk-ops | 114 | 5 | 53.42 | 59.31 | 0 | — |
+| v8 | original | <1 KiB | wasm5:bench:counter | 65 | 5 | 53.90 | 76.69 | 0 | — |
+| v8 | original | <1 KiB | wasm5:bench:fib.iterative | 97 | 5 | 41.19 | 43.50 | 0 | — |
+| v8 | original | <1 KiB | wasm5:bench:fib.recursive | 61 | 5 | 40.80 | 42.15 | 0 | — |
+| v8 | original | <1 KiB | wasm5:bench:matmul | 228 | 5 | 40.24 | 43.73 | 0 | — |
+| v8 | original | <1 KiB | wasm5:bench:primes | 188 | 5 | 48.56 | 52.28 | 0 | — |
+| v8 | original | <1 KiB | wasm5:smith:global_counter | 68 | 5 | 29.03 | 29.53 | 0 | — |
+| v8 | original | <1 KiB | wasm5:smith:simple_add | 56 | 5 | 59.16 | 60.40 | 0 | — |
+| wasm5 | metered | <1 KiB | moonbit:example:add3 | 610 | 5 | 7.38 | 7.55 | 0 | — |
+| wasm5 | metered | <1 KiB | wasm5:bench:bulk-ops | 492 | 5 | 7.09 | 7.41 | 0 | — |
+| wasm5 | metered | <1 KiB | wasm5:bench:counter | 407 | 5 | 5.85 | 7.09 | 0 | — |
+| wasm5 | metered | <1 KiB | wasm5:bench:fib.iterative | 474 | 5 | 4.46 | 5.05 | 0 | — |
+| wasm5 | metered | <1 KiB | wasm5:bench:fib.recursive | 386 | 5 | 4.43 | 4.98 | 0 | — |
+| wasm5 | metered | <1 KiB | wasm5:bench:matmul | 702 | 5 | 5.59 | 6.45 | 0 | — |
+| wasm5 | metered | <1 KiB | wasm5:bench:primes | 667 | 5 | 7.12 | 7.25 | 0 | — |
+| wasm5 | metered | <1 KiB | wasm5:smith:global_counter | 356 | 5 | 6.82 | 39.67 | 0 | — |
+| wasm5 | metered | <1 KiB | wasm5:smith:simple_add | 347 | 5 | 7.81 | 8.38 | 0 | — |
+| wasm5 | original | <1 KiB | moonbit:example:add3 | 325 | 5 | 7.39 | 7.74 | 0 | — |
+| wasm5 | original | <1 KiB | wasm5:bench:bulk-ops | 114 | 5 | 7.08 | 7.42 | 0 | — |
+| wasm5 | original | <1 KiB | wasm5:bench:counter | 65 | 5 | 6.46 | 6.98 | 0 | — |
+| wasm5 | original | <1 KiB | wasm5:bench:fib.iterative | 97 | 5 | 4.69 | 4.84 | 0 | — |
+| wasm5 | original | <1 KiB | wasm5:bench:fib.recursive | 61 | 5 | 4.46 | 5.04 | 0 | — |
+| wasm5 | original | <1 KiB | wasm5:bench:matmul | 228 | 5 | 5.69 | 5.75 | 0 | — |
+| wasm5 | original | <1 KiB | wasm5:bench:primes | 188 | 5 | 7.15 | 7.31 | 0 | — |
+| wasm5 | original | <1 KiB | wasm5:smith:global_counter | 68 | 5 | 10.24 | 46.38 | 0 | — |
+| wasm5 | original | <1 KiB | wasm5:smith:simple_add | 56 | 5 | 8.05 | 9.90 | 0 | — |
 
 | CLI 阶段 | 原始模块规模 | 工作负载 | 耗时样本 | p50 (ms) | p95 (ms) |
 | --- | --- | --- | ---: | ---: | ---: |
-| bound | 1–<64 KiB | wasm5:spec:unreachable:first-module | 1 | 2.81 | 2.81 |
-| bound | <1 KiB | moonbit:example:add3 | 1 | 2.73 | 2.73 |
-| bound | <1 KiB | wasm5:bench:bulk-ops | 1 | 2.66 | 2.66 |
-| bound | <1 KiB | wasm5:bench:counter | 1 | 2.79 | 2.79 |
-| bound | <1 KiB | wasm5:bench:fib.iterative | 1 | 2.71 | 2.71 |
-| bound | <1 KiB | wasm5:bench:fib.recursive | 1 | 2.61 | 2.61 |
-| bound | <1 KiB | wasm5:bench:matmul | 1 | 2.65 | 2.65 |
-| bound | <1 KiB | wasm5:bench:matmul.boundary | 1 | 2.68 | 2.68 |
-| bound | <1 KiB | wasm5:bench:primes | 1 | 2.73 | 2.73 |
-| bound | <1 KiB | wasm5:smith:global_counter | 1 | 2.59 | 2.59 |
-| bound | <1 KiB | wasm5:smith:simple_add | 1 | 2.71 | 2.71 |
-| instrument | 1–<64 KiB | structural-only | 4 | 6.18 | 17.09 |
-| instrument | 1–<64 KiB | wasm5:spec:unreachable:first-module | 1 | 6.72 | 6.72 |
-| instrument | <1 KiB | moonbit:example:add3 | 1 | 4.32 | 4.32 |
-| instrument | <1 KiB | structural-only | 19 | 4.10 | 4.61 |
-| instrument | <1 KiB | wasm5:bench:bulk-ops | 1 | 4.36 | 4.36 |
-| instrument | <1 KiB | wasm5:bench:counter | 1 | 4.28 | 4.28 |
-| instrument | <1 KiB | wasm5:bench:fib.iterative | 1 | 4.29 | 4.29 |
-| instrument | <1 KiB | wasm5:bench:fib.recursive | 1 | 4.23 | 4.23 |
-| instrument | <1 KiB | wasm5:bench:matmul | 1 | 4.72 | 4.72 |
-| instrument | <1 KiB | wasm5:bench:matmul.boundary | 1 | 4.65 | 4.65 |
-| instrument | <1 KiB | wasm5:bench:primes | 1 | 4.62 | 4.62 |
-| instrument | <1 KiB | wasm5:smith:global_counter | 1 | 3.93 | 3.93 |
-| instrument | <1 KiB | wasm5:smith:simple_add | 1 | 4.08 | 4.08 |
-| verify | 1–<64 KiB | structural-only | 4 | 3.22 | 5.11 |
-| verify | 1–<64 KiB | wasm5:spec:unreachable:first-module | 1 | 3.30 | 3.30 |
-| verify | <1 KiB | moonbit:example:add3 | 1 | 2.99 | 2.99 |
-| verify | <1 KiB | structural-only | 19 | 2.85 | 3.06 |
-| verify | <1 KiB | wasm5:bench:bulk-ops | 1 | 2.92 | 2.92 |
-| verify | <1 KiB | wasm5:bench:counter | 1 | 2.87 | 2.87 |
-| verify | <1 KiB | wasm5:bench:fib.iterative | 1 | 2.85 | 2.85 |
-| verify | <1 KiB | wasm5:bench:fib.recursive | 1 | 2.84 | 2.84 |
-| verify | <1 KiB | wasm5:bench:matmul | 1 | 2.97 | 2.97 |
-| verify | <1 KiB | wasm5:bench:matmul.boundary | 1 | 3.01 | 3.01 |
-| verify | <1 KiB | wasm5:bench:primes | 1 | 3.05 | 3.05 |
-| verify | <1 KiB | wasm5:smith:global_counter | 1 | 2.84 | 2.84 |
-| verify | <1 KiB | wasm5:smith:simple_add | 1 | 2.78 | 2.78 |
+| bound | 1–<64 KiB | wasm5:spec:unreachable:first-module | 1 | 7.82 | 7.82 |
+| bound | <1 KiB | moonbit:example:add3 | 1 | 7.66 | 7.66 |
+| bound | <1 KiB | wasm5:bench:bulk-ops | 1 | 7.57 | 7.57 |
+| bound | <1 KiB | wasm5:bench:counter | 1 | 7.93 | 7.93 |
+| bound | <1 KiB | wasm5:bench:fib.iterative | 1 | 5.49 | 5.49 |
+| bound | <1 KiB | wasm5:bench:fib.recursive | 1 | 4.57 | 4.57 |
+| bound | <1 KiB | wasm5:bench:matmul | 1 | 4.73 | 4.73 |
+| bound | <1 KiB | wasm5:bench:matmul.boundary | 1 | 7.57 | 7.57 |
+| bound | <1 KiB | wasm5:bench:primes | 1 | 5.43 | 5.43 |
+| bound | <1 KiB | wasm5:smith:global_counter | 1 | 3.66 | 3.66 |
+| bound | <1 KiB | wasm5:smith:simple_add | 1 | 8.01 | 8.01 |
+| instrument | 1–<64 KiB | structural-only | 4 | 14.51 | 42.87 |
+| instrument | 1–<64 KiB | wasm5:spec:unreachable:first-module | 1 | 15.83 | 15.83 |
+| instrument | <1 KiB | moonbit:example:add3 | 1 | 12.21 | 12.21 |
+| instrument | <1 KiB | structural-only | 19 | 10.54 | 11.66 |
+| instrument | <1 KiB | wasm5:bench:bulk-ops | 1 | 11.89 | 11.89 |
+| instrument | <1 KiB | wasm5:bench:counter | 1 | 11.08 | 11.08 |
+| instrument | <1 KiB | wasm5:bench:fib.iterative | 1 | 8.54 | 8.54 |
+| instrument | <1 KiB | wasm5:bench:fib.recursive | 1 | 7.18 | 7.18 |
+| instrument | <1 KiB | wasm5:bench:matmul | 1 | 8.11 | 8.11 |
+| instrument | <1 KiB | wasm5:bench:matmul.boundary | 1 | 11.26 | 11.26 |
+| instrument | <1 KiB | wasm5:bench:primes | 1 | 9.15 | 9.15 |
+| instrument | <1 KiB | wasm5:smith:global_counter | 1 | 5.20 | 5.20 |
+| instrument | <1 KiB | wasm5:smith:simple_add | 1 | 9.35 | 9.35 |
+| verify | 1–<64 KiB | structural-only | 4 | 8.91 | 12.65 |
+| verify | 1–<64 KiB | wasm5:spec:unreachable:first-module | 1 | 9.32 | 9.32 |
+| verify | <1 KiB | moonbit:example:add3 | 1 | 9.54 | 9.54 |
+| verify | <1 KiB | structural-only | 19 | 8.05 | 11.03 |
+| verify | <1 KiB | wasm5:bench:bulk-ops | 1 | 8.45 | 8.45 |
+| verify | <1 KiB | wasm5:bench:counter | 1 | 8.72 | 8.72 |
+| verify | <1 KiB | wasm5:bench:fib.iterative | 1 | 5.98 | 5.98 |
+| verify | <1 KiB | wasm5:bench:fib.recursive | 1 | 4.93 | 4.93 |
+| verify | <1 KiB | wasm5:bench:matmul | 1 | 6.24 | 6.24 |
+| verify | <1 KiB | wasm5:bench:matmul.boundary | 1 | 8.06 | 8.06 |
+| verify | <1 KiB | wasm5:bench:primes | 1 | 6.96 | 6.96 |
+| verify | <1 KiB | wasm5:smith:global_counter | 1 | 3.49 | 3.49 |
+| verify | <1 KiB | wasm5:smith:simple_add | 1 | 9.03 | 9.03 |
 
 `pass`/`fail` 是实测并进入分母；`not_executed`、`not_applicable`、`unsupported`、`not_comparable` 都不进入通过分母。案例级聚合先保留任一 `fail`，否则保留可比运行时的 `pass`；矩阵逐单元格保留 `not_comparable`。Performance 的 pass 只表示采样完成且语义不变，不表示达到性能目标。
 
@@ -511,7 +511,7 @@ python3 script/corpus_report.py --out docs/evidence/corpus.json
 
 ## 工具链与身份
 
-- CLI：`liwenfuel 0.2.0 (LFS-1)`，SHA256 `1d971e9c8fed2373d8f3962a6d0954b8c30f898b4b9f21e94d42261eeb03fed5`。
+- CLI：`liwenfuel 0.2.0 (LFS-1)`，SHA256 `3b6314be84a1146203ecf5f964f966cfa1bb0613d4af8a6c83dede4435247fe4`。
 - 成本模型：`cost-v1`，rule_id `29c4f2e4f979920a`。
 - MoonBit：`moon 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFUEL/code/temp/gate_moon/bin/moon moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonc moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonrun`。
 - WABT：`1.0.42`；wasm-tools：`wasm-tools 1.263.0`。
