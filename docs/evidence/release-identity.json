@@ -1,25 +1,26 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-12-07T23:15:15.784255+00:00",
+  "generated_at": "2026-12-07T23:36:48.239408+00:00",
   "release": {
     "status": "candidate",
     "blockers": [
-      "release tag not provided"
+      "release tag not provided",
+      "evidence commit not provided"
     ],
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
-    "tested_commit": "bd8c72af8c7c4baba44158d6f288888bb801ea9a",
-    "current_commit": "6d8039e5746023addd665a1c23994519780a6f65",
+    "tested_commit": "f9d20b7db32be238f424ab228c08b4efd1a6ae7d",
+    "current_commit": "f9d20b7db32be238f424ab228c08b4efd1a6ae7d",
     "dirty": false
   },
   "evidence": {
-    "commit": "6d8039e5746023addd665a1c23994519780a6f65",
-    "status": "verified",
+    "commit": null,
+    "status": "not provided",
     "manifest": "docs/evidence/evidence-manifest.json",
-    "manifest_sha256": "061b59d04a8cac61e95c496faa6bdd37163a759dc1196ca987d34cb68e2b4e5f",
+    "manifest_sha256": "4730facc13f2b4f5277ec9a36abe4291981f28a61ef47093e89260c44429472f",
     "asset_inventory": "docs/evidence/release-assets.json",
-    "asset_inventory_sha256": "3533ff9fd45194f6c081af0c76ab75047c7e72328b1a930c3f1e91e884d89197"
+    "asset_inventory_sha256": "e4d4918afce7656e0bdb927b30e78aad9c5f4149b4b3ce48938380b2161ba3df"
   },
   "tag": {
     "name": null,
@@ -32,7 +33,7 @@
   "cli": {
     "evidence": "docs/evidence/cli-identity.txt",
     "version": "liwenfuel 0.2.0 (LFS-1)",
-    "sha256": "10d09c88279e67b58eb67573a08efa02a6f70b2f4b02e0249504ea1941e65ef0",
+    "sha256": "e326d350911c48c7092974767d14a6146830914045b6e9f16edf535a89ed29fe",
     "binary_matches_evidence": true,
     "self_identity_sha256": "6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9"
   },
@@ -56,9 +57,9 @@
   },
   "toolchain": {
     "raw": [
-      "moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon",
-      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/.moon/bin/moonc",
-      "moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moonrun"
+      "moon 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFUEL/code/temp/gate_moon/bin/moon",
+      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonc",
+      "moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonrun"
     ],
     "moon": "0.1.20261126",
     "moonc": "v1.0.0-rc1+3c0520448",
