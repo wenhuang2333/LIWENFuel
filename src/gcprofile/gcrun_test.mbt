@@ -5453,3 +5453,179 @@ test "gc c41: an i64 write inside the loop clears the merge" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+/// C42：无 `else` 的 void `if`，then 臂写入与汇合前相同的已知值。
+fn gc42_test_i32_no_else_same_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x04\x21\x01" +
+  b"\x41\x00\x04\x40" +
+  b"\x41\x04\x21\x01" +
+  b"\x0b" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c42: a no-else i32 branch keeps the same-value merge" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc42_test_i32_no_else_same_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C42：无 `else` 的 void `if`，then 臂写入与汇合前不同的值。
+fn gc42_test_i32_no_else_differ_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x02\x21\x01" +
+  b"\x41\x00\x04\x40" +
+  b"\x41\x04\x21\x01" +
+  b"\x0b" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c42: a no-else i32 branch with a different value stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc42_test_i32_no_else_differ_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C42：连续两个 void `if` 汇合，第一个带 `else`、第二个不带。
+fn gc42_test_i32_chain_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x00\x04\x40" +
+  b"\x41\x04\x21\x01\x05\x41\x04\x21\x01\x0b" +
+  b"\x41\x00\x04\x40" +
+  b"\x41\x04\x21\x01\x0b" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c42: two i32 branch merges chain before the loop" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc42_test_i32_chain_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C42：连续两个 if/else，第二个写入不同值，链在第二个汇合点失败。
+fn gc42_test_i32_chain_differ_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x00\x04\x40" +
+  b"\x41\x04\x21\x01\x05\x41\x04\x21\x01\x0b" +
+  b"\x41\x00\x04\x40" +
+  b"\x41\x02\x21\x01\x05\x41\x04\x21\x01\x0b" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c42: a different second i32 merge clears the chain" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc42_test_i32_chain_differ_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C42：无 `else` 的 i64 汇合，then 臂写入与汇合前相同的值。
+fn gc42_test_i64_no_else_same_body() -> Bytes {
+  b"\x01\x02\x7e" +
+  b"\x42\x04\x21\x01" +
+  b"\x41\x00\x04\x40" +
+  b"\x42\x04\x21\x01" +
+  b"\x0b" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c42: a no-else i64 branch keeps the same-value merge" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc42_test_i64_no_else_same_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+/// C42：无 `else` 的 i64 汇合，then 臂写入不同值。
+fn gc42_test_i64_no_else_differ_body() -> Bytes {
+  b"\x01\x02\x7e" +
+  b"\x42\x02\x21\x01" +
+  b"\x41\x00\x04\x40" +
+  b"\x42\x04\x21\x01" +
+  b"\x0b" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c42: a no-else i64 branch with a different value stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc42_test_i64_no_else_differ_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C42：连续两个 i64 if/else 汇合同值。
+fn gc42_test_i64_chain_body() -> Bytes {
+  b"\x01\x02\x7e" +
+  b"\x41\x00\x04\x40" +
+  b"\x42\x04\x21\x01\x05\x42\x04\x21\x01\x0b" +
+  b"\x41\x00\x04\x40" +
+  b"\x42\x04\x21\x01\x05\x42\x04\x21\x01\x0b" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c42: two i64 branch merges chain before the loop" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc42_test_i64_chain_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}

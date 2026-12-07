@@ -2012,9 +2012,9 @@ fn gc_run_value_at(
 }
 
 ///|
-/// 首个控制流指令若为 void `if`，两臂均为直线型且各有一个匹配的 `else` 与
-/// `end`，返回 `(else 索引, end 索引)`；否则返回 `(-1, -1)`。嵌套结构、调用、
-/// 跳转与带结果值的块都拒绝。
+/// 控制流指令若为 void `if`，其臂均为直线型，返回 `(else 索引, end 索引)`；
+/// 无 `else` 时 else 索引为 -1。嵌套结构、调用、跳转与带结果值的块都拒绝，
+/// 无法找到匹配 `end` 时返回 `(-1, -1)`。
 fn gc_run_if_merge_layout(
   instrs : Array[@wasm.Instr],
   start : Int,
@@ -2046,7 +2046,7 @@ fn gc_run_if_merge_layout(
     }
     j = j + 1
   }
-  if else_pos < 0 || end_pos < 0 {
+  if end_pos < 0 {
     return (-1, -1)
   }
   (else_pos, end_pos)
@@ -2077,6 +2077,18 @@ fn gc_run_merge_write_i32(
       _ => ()
     }
   }
+}
+
+///|
+/// 复制一份局部状态数组。
+fn gc_run_copy_values(base : Array[Int64]) -> Array[Int64] {
+  let out : Array[Int64] = []
+  let mut i = 0
+  while i < base.length() {
+    out.push(base[i])
+    i = i + 1
+  }
+  out
 }
 
 ///|
@@ -2111,7 +2123,9 @@ fn gc_run_merge_arm_i32(
 /// 未知的写入把值置为未知，其后仍可被已知写入恢复，最后一次写入的值在控制
 /// 流之前生效。C41 起，若首个控制流指令是 void `if`/`else` 且两臂均为直线型，
 /// 臂末对同一局部的值相同则在汇合点取该已知值；汇合后到首个循环之前的直线段
-/// 继续按写入更新。首个循环及其之后的任一写入仍使该局部保持未知，因为该写入
+/// 继续按写入更新。C42 起无 `else` 的 void `if` 在条件为假时保留汇合前的值，
+/// 只有 then 臂写入该相同已知值才合并；首个循环前连续的 void `if`/`else`
+/// 汇合可以链式生效。首个循环及其之后的任一写入仍使该局部保持未知，因为该写入
 /// 可能不支配循环内的读取。`-1` 表示未知，C38 起 0 是已知值。
 fn gc_run_known_local_values(
   instrs : Array[@wasm.Instr],
@@ -2147,53 +2161,61 @@ fn gc_run_known_local_values(
     k = k + 1
   }
   if prefix_end < instrs.length() && instrs[prefix_end].opcode == 0x04 {
-    let (else_pos, end_pos) = gc_run_if_merge_layout(instrs, prefix_end)
-    if else_pos >= 0 && end_pos >= 0 {
+    let state = gc_run_copy_values(values)
+    let mut cursor = prefix_end
+    while cursor < instrs.length() && instrs[cursor].opcode == 0x04 {
+      let (else_pos, end_pos) = gc_run_if_merge_layout(instrs, cursor)
+      if end_pos < 0 {
+        break
+      }
+      let then_hi = if else_pos >= 0 { else_pos } else { end_pos }
       let then_arm = gc_run_merge_arm_i32(
-        instrs, prefix_end + 1, else_pos, values, local_kinds, param_count,
+        instrs, cursor + 1, then_hi, state, local_kinds, param_count,
       )
-      let else_arm = gc_run_merge_arm_i32(
-        instrs, else_pos + 1, end_pos, values, local_kinds, param_count,
-      )
-      let merged : Array[Int64] = []
+      let else_arm = if else_pos >= 0 {
+        gc_run_merge_arm_i32(
+          instrs, else_pos + 1, end_pos, state, local_kinds, param_count,
+        )
+      } else {
+        gc_run_copy_values(state)
+      }
       let mut m = 0
-      while m < values.length() {
+      while m < state.length() {
         let a = then_arm[m]
         let b = else_arm[m]
-        if a >= 0L && b == a {
-          merged.push(a)
-        } else {
-          merged.push(-1L)
-        }
+        state[m] = if a >= 0L && b == a { a } else { -1L }
         m = m + 1
       }
-      let mut stop = end_pos + 1
-      while stop < instrs.length() &&
-        !gc_run_control_flow_opcode(instrs[stop].opcode) {
-        stop = stop + 1
+      let mut next = end_pos + 1
+      while next < instrs.length() &&
+        !gc_run_control_flow_opcode(instrs[next].opcode) {
+        gc_run_merge_write_i32(instrs, next, state, local_kinds, param_count)
+        next = next + 1
       }
-      if stop < instrs.length() && instrs[stop].opcode == 0x03 {
-        let mut g = end_pos + 1
-        while g < stop {
-          gc_run_merge_write_i32(instrs, g, merged, local_kinds, param_count)
-          g = g + 1
-        }
-        let mut w = stop
+      if next >= instrs.length() {
+        break
+      }
+      if instrs[next].opcode == 0x03 {
+        let mut w = next
         while w < instrs.length() {
           let op = instrs[w].opcode
           if op == 0x21 || op == 0x22 {
             match instrs[w].imm {
               @wasm.Imm::Idx(target) =>
-                if target >= 0 && target < merged.length() {
-                  merged[target] = -1L
+                if target >= 0 && target < state.length() {
+                  state[target] = -1L
                 }
               _ => ()
             }
           }
           w = w + 1
         }
-        return merged
+        return state
       }
+      if instrs[next].opcode != 0x04 {
+        break
+      }
+      cursor = next
     }
   }
   let mut w = prefix_end
@@ -2293,8 +2315,11 @@ fn gc_run_merge_arm_i64(
 /// 把值置为未知，其后仍可被已知写入恢复，最后一次写入的值在控制流之前
 /// 生效。C41 起，若首个控制流指令是 void `if`/`else` 且两臂均为直线型，
 /// 臂末对同一局部的值相同则在汇合点取该已知值；汇合后到首个循环之前的
-/// 直线段继续按写入更新。首个循环及其之后的任一写入仍使该局部保持未知；
-/// 来源未知或结果不在 0..2^63-1 时保持未知；C38 起零值写入是已知 0。
+/// 直线段继续按写入更新。C42 起无 `else` 的 void `if` 在条件为假时保留
+/// 汇合前的值，只有 then 臂写入该相同已知值才合并；首个循环前连续的
+/// void `if`/`else` 汇合可以链式生效。首个循环及其之后的任一写入仍使该
+/// 局部保持未知；来源未知或结果不在 0..2^63-1 时保持未知；C38 起零值
+/// 写入是已知 0。
 fn gc_run_known_i64_local_values(
   instrs : Array[@wasm.Instr],
   local_kinds : Array[Int],
@@ -2349,67 +2374,71 @@ fn gc_run_known_i64_local_values(
     k = k + 1
   }
   if prefix_end < instrs.length() && instrs[prefix_end].opcode == 0x04 {
-    let (else_pos, end_pos) = gc_run_if_merge_layout(instrs, prefix_end)
-    if else_pos >= 0 && end_pos >= 0 {
+    let state_i32 = gc_run_copy_values(i32_local_values)
+    let state_i64 = gc_run_copy_values(values)
+    let mut cursor = prefix_end
+    while cursor < instrs.length() && instrs[cursor].opcode == 0x04 {
+      let (else_pos, end_pos) = gc_run_if_merge_layout(instrs, cursor)
+      if end_pos < 0 {
+        break
+      }
+      let then_hi = if else_pos >= 0 { else_pos } else { end_pos }
       let (then_i32, then_i64) = gc_run_merge_arm_i64(
-        instrs, prefix_end + 1, else_pos, i32_local_values, values, local_kinds,
+        instrs, cursor + 1, then_hi, state_i32, state_i64, local_kinds,
         param_count, global_values, i64_global_values,
       )
-      let (else_i32, else_i64) = gc_run_merge_arm_i64(
-        instrs, else_pos + 1, end_pos, i32_local_values, values, local_kinds,
-        param_count, global_values, i64_global_values,
-      )
-      let merged_i32 : Array[Int64] = []
-      let merged_i64 : Array[Int64] = []
+      let (else_i32, else_i64) = if else_pos >= 0 {
+        gc_run_merge_arm_i64(
+          instrs, else_pos + 1, end_pos, state_i32, state_i64, local_kinds,
+          param_count, global_values, i64_global_values,
+        )
+      } else {
+        (gc_run_copy_values(state_i32), gc_run_copy_values(state_i64))
+      }
       let mut m = 0
-      while m < values.length() {
+      while m < state_i64.length() {
         let a32 = then_i32[m]
         let b32 = else_i32[m]
-        if a32 >= 0L && b32 == a32 {
-          merged_i32.push(a32)
-        } else {
-          merged_i32.push(-1L)
-        }
+        state_i32[m] = if a32 >= 0L && b32 == a32 { a32 } else { -1L }
         let a64 = then_i64[m]
         let b64 = else_i64[m]
-        if a64 >= 0L && b64 == a64 {
-          merged_i64.push(a64)
-        } else {
-          merged_i64.push(-1L)
-        }
+        state_i64[m] = if a64 >= 0L && b64 == a64 { a64 } else { -1L }
         m = m + 1
       }
-      let mut stop = end_pos + 1
-      while stop < instrs.length() &&
-        !gc_run_control_flow_opcode(instrs[stop].opcode) {
-        stop = stop + 1
+      let mut next = end_pos + 1
+      while next < instrs.length() &&
+        !gc_run_control_flow_opcode(instrs[next].opcode) {
+        gc_run_merge_write_i64(
+          instrs, next, state_i32, state_i64, local_kinds, param_count,
+          global_values, i64_global_values,
+        )
+        next = next + 1
       }
-      if stop < instrs.length() && instrs[stop].opcode == 0x03 {
-        let mut g = end_pos + 1
-        while g < stop {
-          gc_run_merge_write_i64(
-            instrs, g, merged_i32, merged_i64, local_kinds, param_count,
-            global_values, i64_global_values,
-          )
-          g = g + 1
-        }
-        let mut w = stop
+      if next >= instrs.length() {
+        break
+      }
+      if instrs[next].opcode == 0x03 {
+        let mut w = next
         while w < instrs.length() {
           let op = instrs[w].opcode
           if op == 0x21 || op == 0x22 {
             match instrs[w].imm {
               @wasm.Imm::Idx(target) =>
-                if target >= 0 && target < merged_i64.length() {
-                  merged_i32[target] = -1L
-                  merged_i64[target] = -1L
+                if target >= 0 && target < state_i64.length() {
+                  state_i32[target] = -1L
+                  state_i64[target] = -1L
                 }
               _ => ()
             }
           }
           w = w + 1
         }
-        return merged_i64
+        return state_i64
       }
+      if instrs[next].opcode != 0x04 {
+        break
+      }
+      cursor = next
     }
   }
   let mut w = prefix_end
