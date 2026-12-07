@@ -46,7 +46,8 @@
 - [GC-PHASE-C28-BASELINE.md](GC-PHASE-C28-BASELINE.md) — Phase C C28 i64 已知局部循环边界基线：i64 表达式窗口读取入口直线段中恰好写入一次的已知 i64 局部，参数、多次写入、控制流之后的赋值与跨类型局部保持 `loop-cycle`，旋转与零/负/溢出结果仍未知，循环步长仍只接受常量（历史，自 2026-12-07 起由 C29 取代）
 - [GC-PHASE-C29-BASELINE.md](GC-PHASE-C29-BASELINE.md) — Phase C C29 i64 比较窗口基线：i64 表达式窗口接受 `i64.eqz` 与 `i64.eq` 到 `i64.ge_u` 的比较以及 `i64.extend_i32_s`/`i64.extend_i32_u` 扩展，比较为真扩展为 1，为假与 `i64.eqz` 保持 `loop-cycle`，循环步长仍只接受常量（历史，自 2026-12-07 起由 C30 取代）
 - [GC-PHASE-C30-BASELINE.md](GC-PHASE-C30-BASELINE.md) — Phase C C30 i32 叶子 i64 窗口基线：i64 表达式窗口的叶子接受 `i32.const`、入口直线段中恰好写入一次的已知 i32 局部与已知不可变 i32 全局，三者以 i32 入栈并须经 `i64.extend_i32_s`/`i64.extend_i32_u` 回到 i64，零值叶子保持 `loop-cycle`，循环步长仍只接受常量（历史，自 2026-12-07 起由 C31 取代）
-- [GC-PHASE-C31-BASELINE.md](GC-PHASE-C31-BASELINE.md) — Phase C C31 i32 比较窗口基线：i32 叶子可先经 `i32.eqz` 与 `i32.eq` 到 `i32.ge_u` 比较折叠为已知 1，再经 `i64.extend_i32_s`/`i64.extend_i32_u` 回到 i64，假比较与 `i32.eqz` 保持 `loop-cycle`，循环步长仍只接受常量
+- [GC-PHASE-C31-BASELINE.md](GC-PHASE-C31-BASELINE.md) — Phase C C31 i32 比较窗口基线：i32 叶子可先经 `i32.eqz` 与 `i32.eq` 到 `i32.ge_u` 比较折叠为已知 1，再经 `i64.extend_i32_s`/`i64.extend_i32_u` 回到 i64，假比较与 `i32.eqz` 保持 `loop-cycle`，循环步长仍只接受常量（历史，自 2026-12-07 起由 C32 取代）
+- [GC-PHASE-C32-BASELINE.md](GC-PHASE-C32-BASELINE.md) — Phase C C32 i32 二元算术窗口基线：i32 叶子可先经 `i32.add` 到 `i32.rotr` 的 i32 二元运算（32 位环绕，只保留 1..2^31-1）再比较或扩展，零/负/溢出结果保持 `loop-cycle`，运算结果仍须经 i32 比较或 `i64.extend_i32_s`/`i64.extend_i32_u` 回到 i64
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态
