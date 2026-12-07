@@ -1,0 +1,28 @@
+gc-phase-c34-baseline: gc-phase-c34-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 175
+source-digest-sha256: 49fd011c42f284569a664cff2c569989a368175c7ff72797e5760c2f684cbc44
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-i64-rotl-add-original-sha256: 448519c6bdbc270a74f67ddf27f592b0e01ec0d482e56f7917f0e12091963418
+fixture-i64-rotl-add-instrumented-sha256: 4b17b0f431bae90b49a44626abe343383e136e35259f097469ee261d90beca69
+fixture-i64-rotr-add-original-sha256: 02c07f7650621c179aa52ce4133cbc13f727dac8342518a85efcec6fcd70ea02
+fixture-i64-rotr-add-instrumented-sha256: 4992df2ccf33033f188354fa69edcd57a5b1b342ad793003c9e7f2c34ef61f50
+fixture-i64-rotl-shift-original-sha256: 422fe983d18ba31caaca0a7f597548ab2d74db46286a3e2b07ee2a7bed6420db
+fixture-i64-rotl-shift-instrumented-sha256: a279fb580993db6999092165148555708603cfdb8bee5f99d1f66df78609ee5d
+fixture-i64-rotl-sign-original-sha256: 82bc4506b42c6a0eaebd0c6d477b24556c310b7aa8eebd9f19c014b9f92a2fef
+fixture-i64-rotl-sign-instrumented-sha256: d8fbf728e8ac51be30e3d9771826815dfc8867972a263f840f430571a16f5b21
+fixture-i64-rotr-sign-original-sha256: 7c2849d2494f2b4e080c61e360c1d82c009f2c63c32b7d72f0e95081ffb1e9da
+fixture-i64-rotr-sign-instrumented-sha256: be8676458f274d5551ff41e5616422923e4f794c844ce9a960d6769b4a7ae8d0
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: i64-rotl-add bound 6 charge 6; i64-rotr-add bound 6 charge 6; i64-rotl-shift bound 6 charge 6; i64-rotl-sign control-flow loop-cycle bound none expected 2 charge 6; i64-rotr-sign control-flow loop-cycle bound none expected 2 charge 6; budget 1 below static 2 charge 2
+contract: gc_phase_c34_test 106/106 cases passed
+external: wasm-tools validate 10/10 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 518/518 on each of wasm, wasm-gc, js, native; native full suite 1124/1124
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit ddfd9843a054b1f98c65e2e19bd4a5b5937c0e8a (core gate all green; 155 evidence files and 94 release artifacts; dirty=false)
