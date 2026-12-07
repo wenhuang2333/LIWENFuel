@@ -537,6 +537,7 @@ fn gc_run_apply_edge_weights(
   body_candidates : Array[Array[Array[Int64]]],
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
+  i64_results : Array[Int64],
 ) -> Unit raise @wasm.LfError {
   for node in order {
     let instrs = codes[node].instrs
@@ -565,7 +566,7 @@ fn gc_run_apply_edge_weights(
       let (known_values, param_values) = context
       let i64_values = gc_run_known_i64_local_values(
         instrs, local_kinds[node], param_kinds[node], param_values,
-        global_values, i64_global_values, known_values,
+        global_values, i64_global_values, known_values, i64_results,
       )
       let (open_end, _, loop_trips) = gc_run_branch_layout(
         instrs, local_kinds[node], allow_indirect, known_values,
@@ -702,6 +703,65 @@ fn gc_run_param_kinds(
     }
   }
   kinds
+}
+
+///|
+/// 零参数、恰以 `i64.const C` 返回的函数体摘要。数组按绝对函数索引
+/// （导入函数各占一个 -1 占位）排列，-1 表示该函数不是零参数 i64 常量
+/// 返回。C44 只用它让直接 `call`（0x10）的结果作为 i64 表达式窗口与直接
+/// 调用实参的已知生产者；带参数、多个结果、非 i64 结果或函数体含其他
+/// 指令时保持未观测。
+fn gc_run_direct_i64_results(
+  graph : @wasm.GcTypeGraph,
+  m : @wasm.Module,
+  imported : Int,
+  body_count : Int,
+) -> Array[Int64] {
+  let results : Array[Int64] = []
+  let mut i = 0
+  while i < imported {
+    results.push(-1L)
+    i = i + 1
+  }
+  let mut b = 0
+  while b < body_count {
+    let mut value = -1L
+    if b < m.codes.length() && b < m.funcs.length() {
+      let type_index = m.funcs[b]
+      let mut is_i64 = false
+      for def in graph.types {
+        if def.index == type_index {
+          is_i64 = def.params.length() == 0 && def.results.length() == 1 &&
+            def.results[0] == "i64"
+        }
+      }
+      let instrs = m.codes[b].instrs
+      if is_i64 && instrs.length() == 2 && instrs[0].opcode == 0x42 &&
+        instrs[1].opcode == 0x0B {
+        match instrs[0].imm {
+          @wasm.Imm::I64(constant) => if constant >= 0L { value = constant }
+          _ => ()
+        }
+      }
+    }
+    results.push(value)
+    b = b + 1
+  }
+  results
+}
+
+///|
+/// 按绝对函数索引读取 C44 的 i64 常量返回摘要；越界或非零参数常量返回
+/// 都返回 -1。
+fn gc_run_direct_i64_result_at(
+  i64_results : Array[Int64],
+  target : Int,
+) -> Int64 {
+  if target >= 0 && target < i64_results.length() {
+    i64_results[target]
+  } else {
+    -1L
+  }
 }
 
 ///|
@@ -1012,14 +1072,31 @@ fn gc_run_argument_window_start(
   instrs : Array[@wasm.Instr],
   call_index : Int,
   arity : Int,
+  i64_results : Array[Int64],
 ) -> Int {
   let mut need = arity
   let mut start = -1
   let mut i = call_index - 1
   while i >= 0 {
-    let (pops, pushes) = gc_run_arg_window_effect(instrs[i].opcode)
-    if pops < 0 {
-      break
+    let op = instrs[i].opcode
+    let mut pops = 0
+    let mut pushes = 0
+    if op == 0x10 {
+      let target = match instrs[i].imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      if gc_run_direct_i64_result_at(i64_results, target) < 0L {
+        break
+      }
+      pushes = 1
+    } else {
+      let (p, q) = gc_run_arg_window_effect(op)
+      if p < 0 {
+        break
+      }
+      pops = p
+      pushes = q
     }
     need = need - pushes + pops
     if need <= 0 {
@@ -1233,6 +1310,7 @@ fn gc_run_loop_expression_value(
 fn gc_run_i64_expression_start(
   instrs : Array[@wasm.Instr],
   last : Int,
+  i64_results : Array[Int64],
 ) -> Int {
   if last < 0 || last >= instrs.length() {
     return -1
@@ -1246,6 +1324,16 @@ fn gc_run_i64_expression_start(
     let op = instrs[i].opcode
     if op == 0x41 || op == 0x42 || op == 0x20 || op == 0x23 {
       need = need - 1
+    } else if op == 0x10 {
+      let target = match instrs[i].imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      if gc_run_direct_i64_result_at(i64_results, target) >= 0L {
+        need = need - 1
+      } else {
+        return -1
+      }
     } else if op == 0x21 {
       need = need + 1
     } else if op == 0x45 || op == 0x50 || op == 0xAC || op == 0xAD ||
@@ -1421,8 +1509,9 @@ fn gc_run_i64_expression_value(
   i32_local_values : Array[Int64],
   i64_local_values : Array[Int64],
   forbidden_local : Int,
+  i64_results : Array[Int64],
 ) -> Int64 {
-  let start = gc_run_i64_expression_start(instrs, last)
+  let start = gc_run_i64_expression_start(instrs, last, i64_results)
   if start < 0 {
     return -1L
   }
@@ -1441,7 +1530,28 @@ fn gc_run_i64_expression_value(
   let mut k = start
   while k <= last && !failed {
     let op = instrs[k].opcode
-    if op == 0x42 {
+    if op == 0x10 {
+      let target = match instrs[k].imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      let value = gc_run_direct_i64_result_at(i64_results, target)
+      if value < 0L {
+        failed = true
+      } else {
+        if sp < stack.length() {
+          stack[sp] = value
+        } else {
+          stack.push(value)
+        }
+        if sp < kinds.length() {
+          kinds[sp] = 0
+        } else {
+          kinds.push(0)
+        }
+        sp = sp + 1
+      }
+    } else if op == 0x42 {
       match instrs[k].imm {
         @wasm.Imm::I64(value) => {
           if sp < stack.length() {
@@ -1752,13 +1862,14 @@ fn gc_run_call_arguments(
   caller_i64_values : Array[Int64],
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
+  i64_results : Array[Int64],
 ) -> Array[Int64] {
   let arity = param_kinds.length()
   let arguments : Array[Int64] = []
   if arity <= 0 || call_index <= 0 {
     return arguments
   }
-  let start = gc_run_argument_window_start(instrs, call_index, arity)
+  let start = gc_run_argument_window_start(instrs, call_index, arity, i64_results)
   if start < 0 {
     return arguments
   }
@@ -1790,7 +1901,18 @@ fn gc_run_call_arguments(
   let mut i = start
   while i < call_index && !failed {
     let op = instrs[i].opcode
-    if op == 0x41 {
+    if op == 0x10 {
+      let target = match instrs[i].imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      let value = gc_run_direct_i64_result_at(i64_results, target)
+      if value < 0L {
+        failed = true
+      } else {
+        sp = gc_run_slot_push(stack, kinds, sp, 0, value)
+      }
+    } else if op == 0x41 {
       let value = match instrs[i].imm {
         @wasm.Imm::I32(value) =>
           if value >= 0 && value <= 2147483647 {
@@ -2258,6 +2380,7 @@ fn gc_run_merge_write_i64(
   param_count : Int,
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
+  i64_results : Array[Int64],
 ) -> Unit {
   let op = instrs[k].opcode
   if (op == 0x21 || op == 0x22) && k > 0 {
@@ -2273,7 +2396,7 @@ fn gc_run_merge_write_i64(
           } else if local_kinds[target] == 0x7e {
             let value = gc_run_i64_expression_value(
               instrs, k - 1, local_kinds, global_values, i64_global_values,
-              i32_values, i64_values, -1,
+              i32_values, i64_values, -1, i64_results,
             )
             i64_values[target] = if value >= 0L { value } else { -1L }
           }
@@ -2296,6 +2419,7 @@ fn gc_run_merge_arm_i64(
   param_count : Int,
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
+  i64_results : Array[Int64],
 ) -> (Array[Int64], Array[Int64]) {
   let i32_arm : Array[Int64] = []
   let i64_arm : Array[Int64] = []
@@ -2309,7 +2433,7 @@ fn gc_run_merge_arm_i64(
   while k < hi {
     gc_run_merge_write_i64(
       instrs, k, i32_arm, i64_arm, local_kinds, param_count, global_values,
-      i64_global_values,
+      i64_global_values, i64_results,
     )
     k = k + 1
   }
@@ -2340,6 +2464,7 @@ fn gc_run_known_i64_local_values(
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
   i32_local_values : Array[Int64],
+  i64_results : Array[Int64],
 ) -> Array[Int64] {
   let values : Array[Int64] = []
   let mut i = 0
@@ -2375,7 +2500,7 @@ fn gc_run_known_i64_local_values(
             } else if local_kinds[target] == 0x7e {
               let value = gc_run_i64_expression_value(
                 instrs, k - 1, local_kinds, global_values, i64_global_values,
-                i32_local_values, values, -1,
+                i32_local_values, values, -1, i64_results,
               )
               values[target] = if value >= 0L { value } else { -1L }
             }
@@ -2397,12 +2522,12 @@ fn gc_run_known_i64_local_values(
       let then_hi = if else_pos >= 0 { else_pos } else { end_pos }
       let (then_i32, then_i64) = gc_run_merge_arm_i64(
         instrs, cursor + 1, then_hi, state_i32, state_i64, local_kinds,
-        param_count, global_values, i64_global_values,
+        param_count, global_values, i64_global_values, i64_results,
       )
       let (else_i32, else_i64) = if else_pos >= 0 {
         gc_run_merge_arm_i64(
           instrs, else_pos + 1, end_pos, state_i32, state_i64, local_kinds,
-          param_count, global_values, i64_global_values,
+          param_count, global_values, i64_global_values, i64_results,
         )
       } else {
         (gc_run_copy_values(state_i32), gc_run_copy_values(state_i64))
@@ -2422,7 +2547,7 @@ fn gc_run_known_i64_local_values(
         !gc_run_local_state_barrier(instrs[next].opcode) {
         gc_run_merge_write_i64(
           instrs, next, state_i32, state_i64, local_kinds, param_count,
-          global_values, i64_global_values,
+          global_values, i64_global_values, i64_results,
         )
         next = next + 1
       }
@@ -2562,6 +2687,7 @@ fn gc_run_propagate_params(
   }
   let global_values = gc_run_known_global_values(m)
   let i64_global_values = gc_run_known_i64_global_values(m)
+  let i64_results = gc_run_direct_i64_results(graph, m, imported, body_count)
   let mut cursor = order.length()
   while cursor > 0 {
     cursor = cursor - 1
@@ -2614,7 +2740,7 @@ fn gc_run_propagate_params(
     )
     let i64_values = gc_run_known_i64_local_values(
       instrs, body_local_kinds[node], param_kinds, body_params[node],
-      global_values, i64_global_values, body_values[node],
+      global_values, i64_global_values, body_values[node], i64_results,
     )
     let contexts : Array[(Array[Int64], Array[Int64])] = []
     if body_candidates[node].length() > 0 {
@@ -2627,7 +2753,7 @@ fn gc_run_propagate_params(
             cand_values,
             gc_run_known_i64_local_values(
               instrs, body_local_kinds[node], param_kinds, cand,
-              global_values, i64_global_values, cand_values,
+              global_values, i64_global_values, cand_values, i64_results,
             ),
           ),
         )
@@ -2653,7 +2779,7 @@ fn gc_run_propagate_params(
             let arguments = gc_run_call_arguments(
               instrs, k, param_kinds_all[callee], param_kinds,
               body_local_kinds[node], caller_values, caller_i64_values,
-              global_values, i64_global_values,
+              global_values, i64_global_values, i64_results,
             )
             let mut known = arguments.length() == arity
             for value in arguments {
@@ -2756,7 +2882,7 @@ fn gc_run_loop_trip(
   } else if counter_kind == 0x7e {
     let value = gc_run_i64_expression_value(
       instrs, start - 2, local_kinds, global_values, i64_global_values,
-      known_values, i64_local_values, counter,
+      known_values, i64_local_values, counter, [],
     )
     if value < 1L {
       gc_run_loop_unbounded(init_const.offset)
@@ -2900,7 +3026,7 @@ fn gc_run_loop_trip(
     if bound.opcode == 0x42 {
       bound_start = end - 3
     } else if init_kind == 0x7e {
-      bound_start = gc_run_i64_expression_start(instrs, end - 3)
+      bound_start = gc_run_i64_expression_start(instrs, end - 3, [])
     } else {
       bound_start = gc_run_loop_expression_start(instrs, end - 3)
     }
@@ -2967,7 +3093,7 @@ fn gc_run_loop_trip(
       }
       let bound_value = gc_run_i64_expression_value(
         instrs, end - 3, local_kinds, global_values, i64_global_values,
-        known_values, i64_local_values, counter,
+        known_values, i64_local_values, counter, [],
       )
       if bound_value < 1L {
         gc_run_loop_unbounded(bound.offset)
@@ -3660,6 +3786,7 @@ pub fn gc_run_shape_with_args(
         let costs = gc_run_site_costs(inventory, m.codes)
         let global_values = gc_run_known_global_values(m)
         let i64_global_values = gc_run_known_i64_global_values(m)
+        let i64_results = gc_run_direct_i64_results(graph, m, imported, body_count)
         let mut weighted : Int64 = 0L
         let mut bounded_loop = false
         let mut branch_failure = ""
@@ -3672,7 +3799,7 @@ pub fn gc_run_shape_with_args(
           gc_run_apply_edge_weights(
             m.codes, body_local_kinds, body_param_kinds, order, edges,
             edge_sites, edge_weights, allow_indirect, body_values, body_params,
-            body_candidates, global_values, i64_global_values,
+            body_candidates, global_values, i64_global_values, i64_results,
           )
           counts = gc_run_call_counts(
             body_count, edges, edge_weights, order, body_index,
@@ -3689,7 +3816,7 @@ pub fn gc_run_shape_with_args(
                 )
                 let cand_i64_values = gc_run_known_i64_local_values(
                   instrs, body_local_kinds[node], body_param_kinds[node], cand,
-                  global_values, i64_global_values, cand_values,
+                  global_values, i64_global_values, cand_values, i64_results,
                 )
                 let cand_max = gc_run_body_max(
                   instrs, costs[node], body_local_kinds[node], allow_indirect,
@@ -3707,7 +3834,7 @@ pub fn gc_run_shape_with_args(
               let body_i64_values = gc_run_known_i64_local_values(
                 instrs, body_local_kinds[node], body_param_kinds[node],
                 body_params[node], global_values, i64_global_values,
-                body_values[node],
+                body_values[node], i64_results,
               )
               let own = gc_run_body_max(
                 instrs, costs[node], body_local_kinds[node], allow_indirect,

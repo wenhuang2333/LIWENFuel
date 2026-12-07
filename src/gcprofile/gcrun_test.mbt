@@ -5825,3 +5825,136 @@ test "gc c43: a differing i64 branch merge keeps the call argument unknown" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+/// C44：三函数测试模块。`run` 导出为函数 0，零参数常量辅助函数为 1，
+/// 计数循环辅助函数为 2。
+fn gc44_test_module(
+  root_type : Bytes,
+  root_body : Bytes,
+  const_type : Bytes,
+  const_body : Bytes,
+  helper_type : Bytes,
+  helper_body : Bytes,
+) -> Bytes {
+  let types = b"\x03" + root_type + const_type + helper_type
+  let funcs = b"\x03\x00\x01\x02"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x03" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(const_body.length()) + const_body +
+    gc4_test_uleb(helper_body.length()) + helper_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+/// C44：入口直线段内 `call` 零参数常量函数体，结果写入 i64 局部，再作为
+/// 计数循环函数的 i64 实参读取。
+fn gc44_test_local_root() -> Bytes {
+  b"\x01\x01\x7e" +
+  b"\x10\x01\x21\x00" +
+  b"\x20\x00\x10\x02\x0b"
+}
+
+///|
+/// C44：`call` 零参数常量函数体后，结果直接作为计数循环函数的 i64 实参。
+fn gc44_test_nested_arg_root() -> Bytes {
+  b"\x00\x10\x01\x10\x02\x0b"
+}
+
+///|
+test "gc c44: a constant call result writes a known i64 local argument" {
+  let shape = @gcprofile.gc_run_shape(
+    gc44_test_module(
+      b"\x60\x00\x01\x7f", gc44_test_local_root(),
+      b"\x60\x00\x01\x7e", b"\x00\x42\x04\x0b",
+      b"\x60\x01\x7e\x01\x7f", gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+  assert_eq(shape.call_edge_count, 2)
+}
+
+///|
+test "gc c44: a constant call result becomes a known call argument" {
+  let shape = @gcprofile.gc_run_shape(
+    gc44_test_module(
+      b"\x60\x00\x01\x7f", gc44_test_nested_arg_root(),
+      b"\x60\x00\x01\x7e", b"\x00\x42\x04\x0b",
+      b"\x60\x01\x7e\x01\x7f", gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+  assert_eq(shape.call_edge_count, 2)
+}
+
+///|
+test "gc c44: a parameterized constant helper keeps the result unknown" {
+  let root = b"\x01\x01\x7e" +
+    b"\x42\x04\x10\x01\x21\x00" +
+    b"\x20\x00\x10\x02\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc44_test_module(
+      b"\x60\x00\x01\x7f", root,
+      b"\x60\x01\x7e\x01\x7e", b"\x00\x42\x04\x0b",
+      b"\x60\x01\x7e\x01\x7f", gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c44: a non-constant helper body keeps the result unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc44_test_module(
+      b"\x60\x00\x01\x7f", gc44_test_local_root(),
+      b"\x60\x00\x01\x7e", b"\x00\x42\x04\x42\x00\x7c\x0b",
+      b"\x60\x01\x7e\x01\x7f", gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c44: a zero constant call result stays outside the loop domain" {
+  let shape = @gcprofile.gc_run_shape(
+    gc44_test_module(
+      b"\x60\x00\x01\x7f", gc44_test_local_root(),
+      b"\x60\x00\x01\x7e", b"\x00\x42\x00\x0b",
+      b"\x60\x01\x7e\x01\x7f", gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c44: a negative constant helper keeps the result unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc44_test_module(
+      b"\x60\x00\x01\x7f", gc44_test_local_root(),
+      b"\x60\x00\x01\x7e", b"\x00\x42\x7f\x0b",
+      b"\x60\x01\x7e\x01\x7f", gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
