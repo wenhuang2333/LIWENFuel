@@ -707,19 +707,24 @@ fn gc_run_known_params(
 }
 
 ///|
-/// 实参窗口内一条指令的栈效果：(弹出, 压入)。`i32.const`、`local.get`
-/// 与 `global.get` 净压入一个值；`local.set` 净弹出一个值；`local.tee`
-/// 弹出并压回同一个值；`i32.add` 到 `i32.rotr`（0x6A..0x78）的全部 i32
-/// 二元运算与 0x46..0x4F 的比较运算弹两个压一个；`i32.eqz`（0x45）弹一个
-/// 压一个。其他操作码返回 (-1, -1)，表示不能作为实参窗口的一部分。
+/// 实参窗口内一条指令的栈效果：(弹出, 压入)。`i32.const`、`i64.const`、
+/// `local.get` 与 `global.get` 净压入一个值；`local.set` 净弹出一个值；
+/// `local.tee` 弹出并压回同一个值；`i32.add` 到 `i32.rotr`（0x6A..0x78）
+/// 的全部 i32 二元运算与 0x46..0x4F 的 i32 比较、`i64.add` 到 `i64.rotr`
+/// （0x7C..0x8A）的全部 i64 二元运算与 0x51..0x5A 的 i64 比较弹两个压一个；
+/// `i32.eqz`（0x45）、`i64.eqz`（0x50）、`i64.extend_i32_s/u`（0xAC/0xAD）
+/// 与 `i64.extend8_s` 到 `i64.extend32_s`（0xC2..0xC4）弹一个压一个。
+/// 其他操作码返回 (-1, -1)，表示不能作为实参窗口的一部分。
 fn gc_run_arg_window_effect(op : Int) -> (Int, Int) {
-  if op == 0x41 || op == 0x20 || op == 0x23 {
+  if op == 0x41 || op == 0x42 || op == 0x20 || op == 0x23 {
     (0, 1)
   } else if op == 0x21 {
     (1, 0)
-  } else if op == 0x22 || op == 0x45 {
+  } else if op == 0x22 || op == 0x45 || op == 0x50 || op == 0xAC ||
+    op == 0xAD || (op >= 0xC2 && op <= 0xC4) {
     (1, 1)
-  } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x6A && op <= 0x78) {
+  } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x51 && op <= 0x5A) ||
+    (op >= 0x6A && op <= 0x78) || (op >= 0x7C && op <= 0x8A) {
     (2, 1)
   } else {
     (-1, -1)
@@ -1520,24 +1525,55 @@ fn gc_run_i64_expression_value(
 }
 
 ///|
-/// 直接调用点传入的逐参数已知 i32 实参元组。先从调用指令向前按栈效果
-/// 确定实参窗口，再从窗口起点正向解释白名单指令：`i32.const`、调用方逐
-/// 局部已知值数组中的 `local.get`、已知不可变 i32 全局的 `global.get`、
-/// `local.set`/`local.tee` 的弹出与压回，`i32.add` 到 `i32.rotr`
-/// （0x6A..0x78）全部 i32 二元运算的 32 位环绕结果，以及 0x45..0x4F 的
-/// i32 比较（已知操作数比较为真得 1，为假或 `i32.eqz` 得未知）。窗口内的
-/// 任何其他操作码、栈下溢或未知值都使整个元组保持未观测；全部 `arity`
-/// 个槽位必须落在 1..2^31-1。C20 起单参数与多参数共用这一窗口规则，因此
-/// 多槽位调用也可以穿过 `local.tee`/`local.set` 与常量算术；C21 起算术
-/// 白名单覆盖除法、取余、位运算、移位与循环移位；C22 起窗口可以读取
-/// 已知全局常量；C25 起比较结果可作为已知 1 实参。
+/// 实参窗口求值的类型化栈槽：在 `sp` 处压入 `kind`（0 表示 i64、1 表示
+/// i32）的 `value`，返回新的栈深。
+fn gc_run_slot_push(
+  stack : Array[Int64],
+  kinds : Array[Int],
+  sp : Int,
+  kind : Int,
+  value : Int64,
+) -> Int {
+  if sp < stack.length() {
+    stack[sp] = value
+  } else {
+    stack.push(value)
+  }
+  if sp < kinds.length() {
+    kinds[sp] = kind
+  } else {
+    kinds.push(kind)
+  }
+  sp + 1
+}
+
+///|
+/// 直接调用点传入的逐参数已知实参元组。先从调用指令向前按栈效果确定
+/// 实参窗口，再从窗口起点正向解释白名单指令，按槽位类型分别求值：
+/// i32 槽位接受 `i32.const`（1..2^31-1）、调用方已知 i32 局部的
+/// `local.get`、已知不可变 i32 全局的 `global.get`、0x6A..0x78 的 i32
+/// 二元运算与 0x45..0x4F 的 i32 比较；i64 槽位接受 `i64.const`
+/// （1..2^63-1）、已知 i64 局部的 `local.get`、已知不可变 i64 全局、
+/// 0x7C..0x8A 的 i64 二元运算、0x51..0x5A 的 i64 比较、0xAC/0xAD 的
+/// i32-to-i64 扩展与 0xC2..0xC4 的有符号扩展。`local.tee` 压回同类型
+/// 槽位，`local.set` 弹出。C20 起单参数与多参数共用这一窗口规则；C21、
+/// C22 与 C25 扩展了 i32 运算、全局与比较；C37 起窗口按被调函数参数类型
+/// 求值 i64 槽位，允许 i32 与 i64 混合的实参元组。每个槽位类型必须与
+/// 参数类型一致，值须落在各自的已知值域；窗口内的任何其他操作码、
+/// 栈下溢或未知值都使整个元组保持未观测。非参数局部的 `local.get` 只在
+/// 其唯一写入位于读取之前时才取用已知值，避免窗口内先读后写的顺序。
 fn gc_run_call_arguments(
   instrs : Array[@wasm.Instr],
   call_index : Int,
-  arity : Int,
+  param_kinds : Array[Int],
+  caller_param_kinds : Array[Int],
+  local_kinds : Array[Int],
   caller_values : Array[Int64],
+  caller_i64_values : Array[Int64],
   global_values : Array[Int64],
+  i64_global_values : Array[Int64],
 ) -> Array[Int64] {
+  let arity = param_kinds.length()
   let arguments : Array[Int64] = []
   if arity <= 0 || call_index <= 0 {
     return arguments
@@ -1546,36 +1582,103 @@ fn gc_run_call_arguments(
   if start < 0 {
     return arguments
   }
+  let caller_params = caller_param_kinds.length()
+  let write_at : Array[Int] = []
+  let mut w = 0
+  while w < local_kinds.length() {
+    write_at.push(-1)
+    w = w + 1
+  }
+  let mut wi = 0
+  while wi < instrs.length() {
+    let op = instrs[wi].opcode
+    if op == 0x21 || op == 0x22 {
+      match instrs[wi].imm {
+        @wasm.Imm::Idx(target) =>
+          if target >= 0 && target < write_at.length() {
+            if target < caller_params || write_at[target] != -1 {
+              write_at[target] = -2
+            } else {
+              write_at[target] = wi
+            }
+          }
+        _ => ()
+      }
+    }
+    wi = wi + 1
+  }
   let stack : Array[Int64] = []
+  let kinds : Array[Int] = []
   let mut sp = 0
   let mut failed = false
   let mut i = start
   while i < call_index && !failed {
     let op = instrs[i].opcode
-    if op == 0x41 || op == 0x20 {
-      let value = gc_run_value_at(instrs, i, caller_values)
-      if sp < stack.length() {
-        stack[sp] = value
-      } else {
-        stack.push(value)
+    if op == 0x41 {
+      let value = match instrs[i].imm {
+        @wasm.Imm::I32(value) =>
+          if value >= 1 && value <= 2147483647 {
+            value.to_int64()
+          } else {
+            -1L
+          }
+        _ => -1L
       }
-      sp = sp + 1
+      sp = gc_run_slot_push(stack, kinds, sp, 1, value)
+    } else if op == 0x42 {
+      let value = match instrs[i].imm {
+        @wasm.Imm::I64(value) => value
+        _ => -1L
+      }
+      sp = gc_run_slot_push(stack, kinds, sp, 0, value)
+    } else if op == 0x20 {
+      match instrs[i].imm {
+        @wasm.Imm::Idx(source) =>
+          if source < 0 || source >= local_kinds.length() {
+            failed = true
+          } else {
+            let kind = local_kinds[source]
+            let mut value = -1L
+            let mut usable = false
+            if kind == 0x7f {
+              if source < caller_values.length() {
+                value = caller_values[source]
+              }
+              usable = source < caller_params ||
+                (write_at[source] >= 0 && write_at[source] < i)
+            } else if kind == 0x7e {
+              if source < caller_i64_values.length() {
+                value = caller_i64_values[source]
+              }
+              usable = source < caller_params ||
+                (write_at[source] >= 0 && write_at[source] < i)
+            } else {
+              failed = true
+            }
+            if !failed {
+              if !usable {
+                value = -1L
+              }
+              let slot_kind = if kind == 0x7e { 0 } else { 1 }
+              sp = gc_run_slot_push(stack, kinds, sp, slot_kind, value)
+            }
+          }
+        _ => failed = true
+      }
     } else if op == 0x23 {
-      let index = match instrs[i].imm {
-        @wasm.Imm::Idx(value) => value
-        _ => -1
+      match instrs[i].imm {
+        @wasm.Imm::Idx(source) =>
+          if source >= 0 && source < i64_global_values.length() &&
+            i64_global_values[source] >= 1L {
+            sp = gc_run_slot_push(stack, kinds, sp, 0, i64_global_values[source])
+          } else if source >= 0 && source < global_values.length() &&
+            global_values[source] >= 1L {
+            sp = gc_run_slot_push(stack, kinds, sp, 1, global_values[source])
+          } else {
+            sp = gc_run_slot_push(stack, kinds, sp, 1, -1L)
+          }
+        _ => failed = true
       }
-      let value = if index >= 0 && index < global_values.length() {
-        global_values[index]
-      } else {
-        -1L
-      }
-      if sp < stack.length() {
-        stack[sp] = value
-      } else {
-        stack.push(value)
-      }
-      sp = sp + 1
     } else if op == 0x22 {
       if sp == 0 {
         failed = true
@@ -1587,13 +1690,14 @@ fn gc_run_call_arguments(
         sp = sp - 1
       }
     } else if op == 0x45 {
-      if sp == 0 {
+      if sp < 1 || kinds[sp - 1] != 1 {
         failed = true
       } else {
         stack[sp - 1] = -1L
+        kinds[sp - 1] = 1
       }
     } else if op >= 0x46 && op <= 0x4F {
-      if sp < 2 {
+      if sp < 2 || kinds[sp - 1] != 1 || kinds[sp - 2] != 1 {
         failed = true
       } else {
         let b = stack[sp - 1]
@@ -1602,13 +1706,52 @@ fn gc_run_call_arguments(
         stack[sp - 1] = gc_run_i32_compare(op, a, b)
       }
     } else if op >= 0x6A && op <= 0x78 {
-      if sp < 2 {
+      if sp < 2 || kinds[sp - 1] != 1 || kinds[sp - 2] != 1 {
         failed = true
       } else {
         let b = stack[sp - 1]
         let a = stack[sp - 2]
         sp = sp - 1
         stack[sp - 1] = gc_run_i32_binop(op, a, b)
+      }
+    } else if op == 0x50 {
+      if sp < 1 || kinds[sp - 1] != 0 {
+        failed = true
+      } else {
+        let value = stack[sp - 1]
+        stack[sp - 1] = if value == 0L { 1L } else { -1L }
+        kinds[sp - 1] = 1
+      }
+    } else if op >= 0x51 && op <= 0x5A {
+      if sp < 2 || kinds[sp - 1] != 0 || kinds[sp - 2] != 0 {
+        failed = true
+      } else {
+        let b = stack[sp - 1]
+        let a = stack[sp - 2]
+        sp = sp - 1
+        stack[sp - 1] = gc_run_i64_compare(op, a, b)
+        kinds[sp - 1] = 1
+      }
+    } else if op >= 0x7C && op <= 0x8A {
+      if sp < 2 || kinds[sp - 1] != 0 || kinds[sp - 2] != 0 {
+        failed = true
+      } else {
+        let b = stack[sp - 1]
+        let a = stack[sp - 2]
+        sp = sp - 1
+        stack[sp - 1] = gc_run_i64_binop(op, a, b)
+      }
+    } else if op == 0xAC || op == 0xAD {
+      if sp < 1 || kinds[sp - 1] != 1 {
+        failed = true
+      } else {
+        kinds[sp - 1] = 0
+      }
+    } else if op >= 0xC2 && op <= 0xC4 {
+      if sp < 1 || kinds[sp - 1] != 0 {
+        failed = true
+      } else {
+        stack[sp - 1] = gc_run_i64_sign_extend(op, stack[sp - 1])
       }
     } else {
       failed = true
@@ -1621,7 +1764,19 @@ fn gc_run_call_arguments(
   let base = sp - arity
   let mut k = 0
   while k < arity {
-    arguments.push(stack[base + k])
+    let slot = base + k
+    let expected = param_kinds[k]
+    let kind_ok = if expected == 0x7f {
+      kinds[slot] == 1
+    } else if expected == 0x7e {
+      kinds[slot] == 0
+    } else {
+      false
+    }
+    if !kind_ok || stack[slot] < 1L {
+      return arguments
+    }
+    arguments.push(stack[slot])
     k = k + 1
   }
   arguments
@@ -1753,8 +1908,8 @@ fn gc_run_known_local_values(
 
 ///|
 /// 入口直线段（首个控制流指令之前）中恰好写入一次的 i64 局部已知值。
-/// 导出函数的已知 i64 参数来自 `param_values`，参数一旦被写入即失效；
-/// 被调函数传播仍只覆盖 i32 参数，其他函数的 i64 参数保持未知。非参数
+/// 已知 i64 参数来自 `param_values`：导出函数由 `--arg` 绑定，C37 起
+/// 被调函数由直接调用点的已知元组传播；参数一旦被写入即失效。非参数
 /// 局部的写入值由同一位置之前的纯 i64 表达式窗口求值，窗口可读取更早的
 /// 已知 i64 局部、已知 i32 局部与已知 i32 全局常量。局部被多次写入、
 /// 写入位于控制流之后、来源未知或结果不在 1..2^63-1 时保持未知。
@@ -1826,10 +1981,11 @@ fn gc_run_known_i64_local_values(
 
 ///|
 /// 被调函数体是否可作为 C13–C19 参数传播的目标：至少一个参数且全部为
-/// i32，函数索引不在导出或元素段声明集合中，也不被常量表达式里的
-/// `ref.func` 引用。这样该函数只能经直接调用进入，调用点的实参才能代表
-/// 全部入口。C19 起两个及以上 i32 参数的函数体也可逐参数传播；C20 起实参
-/// 由调用指令前的栈窗口求值，算术与 `local.set`/`local.tee` 不再要求紧邻。
+/// 整型（i32 或 i64），函数索引不在导出或元素段声明集合中，也不被常量
+/// 表达式里的 `ref.func` 引用。这样该函数只能经直接调用进入，调用点的
+/// 实参才能代表全部入口。C19 起两个及以上 i32 参数的函数体也可逐参数
+/// 传播；C20 起实参由调用指令前的栈窗口求值，算术与 `local.set`/`local.tee`
+/// 不再要求紧邻；C37 起 i64 参数与 i32/i64 混合参数也按逐参数元组传播。
 fn gc_run_param_propagation_allowed(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
@@ -1843,7 +1999,7 @@ fn gc_run_param_propagation_allowed(
     return false
   }
   for kind in kinds {
-    if kind != 0x7f {
+    if kind != 0x7f && kind != 0x7e {
       return false
     }
   }
@@ -1864,16 +2020,18 @@ fn gc_run_param_propagation_allowed(
 
 ///|
 /// 把直接调用点的已知实参传播到被调函数体。只处理至少一个参数且全部为
-/// i32、不可被导出、元素段或常量 `ref.func` 间接进入的函数体。全部可达
-/// 直接调用点给出同一个 1..2^31-1 的实参元组时，按该元组逐参数传播；
+/// 整型（i32 或 i64）、不可被导出、元素段或常量 `ref.func` 间接进入的
+/// 函数体。全部可达直接调用点给出同一个实参元组时，按该元组逐参数传播；
 /// 给出多个已知元组时，把去重后的全部元组写入 `body_candidates`，由调用
 /// 方逐个计算函数体最大成本并取最大值，`body_params` 仍记录逐分量最大的
-/// 数值供布局使用。函数体可以继续包含调用：本轮按每个候选元组重建已知
-/// 局部，逐候选元组求调用点实参并把它作为下游被调函数的观测值，同时按
-/// 候选元组枚举其调用边。实参统一由调用指令前的栈窗口求值：`i32.const`、
-/// 调用方逐局部已知值数组中的 `local.get`、已知不可变 i32 全局的
-/// `global.get`、`local.set`/`local.tee` 与全部 i32 二元运算；单参数与
-/// 多参数共用同一窗口规则。
+/// 数值供布局使用。i32 值取 1..2^31-1，i64 值取 1..2^63-1。函数体可以
+/// 继续包含调用：本轮按每个候选元组重建已知 i32 与 i64 局部，逐候选元组
+/// 求调用点实参并把它作为下游被调函数的观测值，同时按候选元组枚举其调用
+/// 边。实参统一由调用指令前的类型化栈窗口求值：`i32.const`/`i64.const`、
+/// 调用方逐局部已知值数组中的 `local.get`、已知不可变 i32/i64 全局的
+/// `global.get`、`local.set`/`local.tee`、全部 i32/i64 二元运算与比较，
+/// 以及 0xAC/0xAD 与 0xC2..0xC4 的扩展；单参数与多参数共用同一窗口规则，
+/// 槽位类型须与被调函数的参数类型一致。
 ///
 /// `order` 是 DFS 后序，反转后即为调用图的拓扑序：先处理根，再处理被调
 /// 函数，因此轮到某个函数体时，它的全部可达直接调用点都已累加完毕；本轮
@@ -1910,6 +2068,7 @@ fn gc_run_propagate_params(
     init = init + 1
   }
   let global_values = gc_run_known_global_values(m)
+  let i64_global_values = gc_run_known_i64_global_values(m)
   let mut cursor = order.length()
   while cursor > 0 {
     cursor = cursor - 1
@@ -1960,19 +2119,31 @@ fn gc_run_propagate_params(
     body_values[node] = gc_run_known_local_values(
       instrs, body_local_kinds[node], param_kinds, body_params[node],
     )
-    let contexts : Array[Array[Int64]] = []
+    let i64_values = gc_run_known_i64_local_values(
+      instrs, body_local_kinds[node], param_kinds, body_params[node],
+      global_values, i64_global_values, body_values[node],
+    )
+    let contexts : Array[(Array[Int64], Array[Int64])] = []
     if body_candidates[node].length() > 0 {
       for cand in body_candidates[node] {
+        let cand_values = gc_run_known_local_values(
+          instrs, body_local_kinds[node], param_kinds, cand,
+        )
         contexts.push(
-          gc_run_known_local_values(
-            instrs, body_local_kinds[node], param_kinds, cand,
+          (
+            cand_values,
+            gc_run_known_i64_local_values(
+              instrs, body_local_kinds[node], param_kinds, cand,
+              global_values, i64_global_values, cand_values,
+            ),
           ),
         )
       }
     } else {
-      contexts.push(body_values[node])
+      contexts.push((body_values[node], i64_values))
     }
-    for caller_values in contexts {
+    for context in contexts {
+      let (caller_values, caller_i64_values) = context
       let mut k = 0
       while k < instrs.length() {
         let op = instrs[k].opcode
@@ -1987,7 +2158,9 @@ fn gc_run_propagate_params(
             calls[callee] = calls[callee] + 1
             let arity = param_kinds_all[callee].length()
             let arguments = gc_run_call_arguments(
-              instrs, k, arity, caller_values, global_values,
+              instrs, k, param_kinds_all[callee], param_kinds,
+              body_local_kinds[node], caller_values, caller_i64_values,
+              global_values, i64_global_values,
             )
             let mut known = arguments.length() == arity
             for value in arguments {

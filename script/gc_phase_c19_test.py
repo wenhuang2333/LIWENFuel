@@ -196,7 +196,7 @@ FIXTURES = {
         b"\x41\x08\x41\x04\x21\x00\x41\x06\x10\x01\x0B",
         ascending_param1(),
     ),
-    # A helper with an i64 second parameter is not a propagation target.
+    # A helper with an i64 second parameter; a mixed tuple since C37.
     "two-param-i64": two_func_module(
         b"\x00" + SITE + b"\x41\x06\x42\x07\x10\x01\x0B",
         countdown_param0(),
@@ -363,10 +363,11 @@ def main():
     # 3. A two-constant tail call keeps only the helper site.
     bounded("two-param-tail", 6, 6, 1, 1, 2, 1, 2)
 
-    # 4. Fail-closed forms; the non-adjacent producer tuple is bounded since C20.
+    # 4. Fail-closed forms; the non-adjacent producer tuple is bounded since C20,
+    # and the mixed i32/i64 tuple is bounded since C37.
     unbounded("two-param-mixed-unknown", 14)
     bounded("two-param-nonadjacent", 8, 8, 1, 1, 4, 2, 2)
-    unbounded("two-param-i64", 8)
+    bounded("two-param-i64", 8, 8, 1, 1, 4, 2, 2)
 
     # 5. Budget below the tuple upper bound is an expected difference.
     doc = report("two-param-diff", "--engine", "v8", "--fuel", "1")

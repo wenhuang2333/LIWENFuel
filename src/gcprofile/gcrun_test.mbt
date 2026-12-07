@@ -3736,7 +3736,7 @@ test "gc c19: a two-parameter callee forwards one value to a leaf" {
 }
 
 ///|
-test "gc c19: a non-i32 parameter keeps the callee unbounded" {
+test "gc c37: a mixed i32/i64 tuple feeds the callee" {
   let types = b"\x02" + b"\x60\x00\x01\x7f" + b"\x60\x02\x7f\x7e\x01\x7f"
   let funcs = b"\x02\x00\x01"
   let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
@@ -3754,9 +3754,12 @@ test "gc c19: a non-i32 parameter keeps the callee unbounded" {
     b"\x07" + gc4_test_uleb(exports.length()) + exports +
     b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
   let shape = @gcprofile.gc_run_shape(wasm, "run")
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
-  assert_eq(shape.bound_kind, "none")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+  assert_eq(shape.call_edge_count, 1)
+  assert_eq(shape.reachable_body_count, 2)
 }
 
 ///|
@@ -4582,4 +4585,217 @@ test "gc c34: an i64 rotl feeds a countdown init" {
   assert_eq(shape.shape_reason, "bounded-loop")
   assert_eq(shape.expected_charge, 4L)
   assert_eq(shape.bound, 4L)
+}
+
+///|
+/// 两个函数体的测试模块：`run` 导出为函数 0，`run` 与辅助函数体的类型由
+/// 调用方给出。
+fn gc37_test_module(
+  root_type : Bytes,
+  helper_type : Bytes,
+  root_body : Bytes,
+  helper_body : Bytes,
+) -> Bytes {
+  let types = b"\x02" + root_type + helper_type
+  let funcs = b"\x02\x00\x01"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x02" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(helper_body.length()) + helper_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+/// i64 参数的规范递减被调函数体：局部 1 从参数递减，步长 2。
+fn gc37_test_i64_countdown_body() -> Bytes {
+  b"\x01\x01\x7e" + b"\x20\x00\x21\x01" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x01\x42\x02\x7d\x22\x01\x50\x45\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+/// i64 参数的规范递增被调函数体：上界为参数加一，步长 2。
+fn gc37_test_i64_ascending_body() -> Bytes {
+  b"\x01\x01\x7e" + b"\x42\x00\x21\x01" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x01\x42\x02\x7c\x22\x01" + b"\x20\x00\x42\x01\x7c" +
+  b"\x54\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+/// 混合 `(i32, i64)` 参数的递减被调函数体：局部 2 从第二个参数递减。
+fn gc37_test_mixed_countdown_body() -> Bytes {
+  b"\x01\x01\x7e" + b"\x20\x01\x21\x02" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x02\x42\x02\x7d\x22\x02\x50\x45\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c37: a constant i64 argument bounds an i64 callee" {
+  let root = b"\x00" + gc7_test_site() + b"\x42\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      root, gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.site_count, 2)
+  assert_eq(shape.static_cost_total, 4L)
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+  assert_eq(shape.reachable_body_count, 2)
+  assert_eq(shape.reachable_site_count, 2)
+  assert_eq(shape.call_edge_count, 1)
+  assert_eq(shape.max_body_executions, 1L)
+}
+
+///|
+test "gc c37: an i64 callee ascending bound follows the argument" {
+  let root = b"\x00" + gc7_test_site() + b"\x42\x05\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      root, gc37_test_i64_ascending_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c37: i64 arithmetic at the call site bounds the callee" {
+  let root = b"\x00" + gc7_test_site() + b"\x42\x03\x42\x02\x7c\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      root, gc37_test_i64_ascending_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c37: a mixed i32/i64 tuple bounds the callee" {
+  let root = b"\x00" + gc7_test_site() + b"\x41\x07\x42\x06\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x02\x7f\x7e\x01\x7f",
+      root, gc37_test_mixed_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+  assert_eq(shape.reachable_body_count, 2)
+  assert_eq(shape.call_edge_count, 1)
+}
+
+///|
+test "gc c37: a root i64 parameter forwards to the callee" {
+  let root = b"\x00" + gc7_test_site() + b"\x20\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc37_test_module(
+      b"\x60\x01\x7e\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      root, gc37_test_i64_ascending_body(),
+    ),
+    "run",
+    ["5"],
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c37: a zero i64 argument stays unknown" {
+  let root = b"\x00" + gc7_test_site() + b"\x42\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      root, gc37_test_i64_ascending_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c37: a written i64 callee parameter stays unknown" {
+  let root = b"\x00" + gc7_test_site() + b"\x42\x06\x10\x01\x0b"
+  let helper = b"\x01\x01\x7e" + b"\x42\x06\x21\x00" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x42\x02\x7d\x22\x01\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      root, helper,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// i32 参数的规范递增被调函数体：上界为参数加一，步长 2。
+fn gc37_test_i32_ascending_body() -> Bytes {
+  b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x01\x41\x02\x6a\x22\x01" + b"\x20\x00\x41\x01\x6a" +
+  b"\x49\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c37: a true i64 comparison at the call site feeds an i32 slot" {
+  let root = b"\x00" + gc7_test_site() +
+    b"\x42\x06\x42\x07\x54\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7f\x01\x7f",
+      root, gc37_test_i32_ascending_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+test "gc c37: a false i64 comparison stays unknown" {
+  let root = b"\x00" + gc7_test_site() +
+    b"\x42\x06\x42\x05\x54\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7f\x01\x7f",
+      root, gc37_test_i32_ascending_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
 }
