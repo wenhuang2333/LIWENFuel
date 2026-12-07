@@ -861,7 +861,9 @@ fn gc_run_open_ends(instrs : Array[@wasm.Instr]) -> Array[Int] {
 /// `return_call_indirect` 与 `return_call_ref` 之后的同层指令不可达。
 /// C60 起，`if`（0x04）前一条指令恰为 `i32.const` 时按常量条件收窄两臂：
 /// 条件为 0 时 then 臂不可达，条件非 0 时 else 臂不可达；条件未知时两臂
-/// 仍按进入状态可达。未识别的操作码保持当前状态，因此只会多算可达，
+/// 仍按进入状态可达。C61 起 `br_if`（0x0D）前一条指令恰为非 0 的
+/// `i32.const` 时，同层后续指令不可达（分支必然发生）；条件为 0 或未知时
+/// 后续指令仍可达。未识别的操作码保持当前状态，因此只会多算可达，
 /// 不会漏算可达指令。
 fn gc_run_reachable_instrs(instrs : Array[@wasm.Instr]) -> Array[Bool] {
   let n = instrs.length()
@@ -922,6 +924,17 @@ fn gc_run_reachable_instrs(instrs : Array[@wasm.Instr]) -> Array[Bool] {
         live = was_live
       } else {
         live = false
+      }
+    } else if op == 0x0D {
+      if k > 0 && instrs[k - 1].opcode == 0x41 {
+        match instrs[k - 1].imm {
+          @wasm.Imm::I32(value) => {
+            if value.to_int64() != 0L {
+              live = false
+            }
+          }
+          _ => ()
+        }
       }
     } else if op == 0x00 || op == 0x0C || op == 0x0E || op == 0x0F ||
       op == 0x12 || op == 0x13 || op == 0x15 {
@@ -1383,9 +1396,9 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 /// 继续成立，自引用与同值互引用在每一处写入都写回初始化值时保持常量；
 /// 被移除的条目立即变为未知，后续轮次的写入判定据此失效。写入值不同或
 /// 无法确认时仍阻止。C59 起写入扫描跳过函数体内确定不可达的指令（见
-/// `gc_run_reachable_instrs`），C60 起字面常量条件的未执行 `if` 臂同样跳过；
-/// 其余写入仍全部覆盖；导出项一律阻止；导入全局没有初始化表达式，由调用方
-/// 直接记为未知。
+/// `gc_run_reachable_instrs`），C60 起字面常量条件的未执行 `if` 臂同样跳过，
+/// C61 起字面非 0 条件的 `br_if` 之后的同层指令也跳过；其余写入仍全部覆盖；
+/// 导出项一律阻止；导入全局没有初始化表达式，由调用方直接记为未知。
 fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
   let total = m.imported_global_count() + m.globals.length()
   let blocked : Array[Bool] = []
@@ -1749,7 +1762,7 @@ fn gc_run_local_value_before(
 /// 写入晚于读取，或任一次写入折叠值不同/未知时返回未知。C59 起
 /// `gc_run_reachable_instrs` 判定为不可达的写入不计入“全部写入”，
 /// 因为它们在任何执行路径上都不会发生；C60 起字面常量条件的未执行
-/// `if` 臂也由该函数标记为不可达。
+/// `if` 臂、C61 起字面非 0 条件的 `br_if` 之后指令也由该函数标记为不可达。
 fn gc_run_entry_local_value(
   instrs : Array[@wasm.Instr],
   read : Int,
