@@ -858,11 +858,15 @@ fn gc_run_open_ends(instrs : Array[@wasm.Instr]) -> Array[Int] {
 /// C62：判定 `if`（0x04）或 `br_if`（0x0D）的条件是否为已知字面值。
 /// 当前一条指令是 `i32.const` 时直接返回 0 或 1（非 0 都算真，与 C61 的
 /// 字面条件一致）；否则从条件前一条指令向前按栈效果收集恰好一个自闭合
-/// 的纯 i32 表达式，窗口内只允许 `i32.const`、`i32.eqz`（0x45）、
-/// 0x46..0x4F 的 i32 比较与 0x6A..0x78 的 i32 二元运算，不含局部、全局、
-/// 调用或控制流。窗口求值沿指令顺序模拟栈，操作数与结果须在 0..2^31-1；
-/// 闭合成功时返回 0 或 1。遇到其他操作码、无法闭合、求值失败（除零、
-/// 溢出或值超出该范围）时返回 -1，调用方按未知条件处理。
+/// 的纯字面表达式，窗口内只允许字面常量与纯数值运算：`i32.const`、
+/// `i64.const`、`i32.eqz`（0x45）、`i64.eqz`（0x50）、0x46..0x4F 的 i32
+/// 比较、0x51..0x5A 的 i64 比较、0x6A..0x78 的 i32 二元运算、0x7C..0x8A
+/// 的 i64 二元运算、0xAC/0xAD 的 i32/i64 扩展与 0xC2..0xC4 的 i64 有符号
+/// 扩展，不含局部、全局、调用或控制流。C63 起窗口按类型化栈求值：i32
+/// 操作数与结果须在 0..2^31-1，i64 操作数与结果须在 0..2^63-1，比较与
+/// `eqz` 产生 i32，扩展改变类型；最终结果须为 i32。闭合成功时返回 0 或 1。
+/// 遇到其他操作码、无法闭合、栈类型不符或求值失败（除零、溢出或值超出
+/// 对应范围）时返回 -1，调用方按未知条件处理。
 fn gc_run_literal_condition(
   instrs : Array[@wasm.Instr],
   k : Int,
@@ -895,11 +899,13 @@ fn gc_run_literal_condition(
       return -1L
     }
     let op = instrs[i].opcode
-    if op == 0x41 {
+    if op == 0x41 || op == 0x42 {
       need = need - 1
-    } else if op == 0x45 {
+    } else if op == 0x45 || op == 0x50 || op == 0xAC || op == 0xAD ||
+      (op >= 0xC2 && op <= 0xC4) {
       ()
-    } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x6A && op <= 0x78) {
+    } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x51 && op <= 0x5A) ||
+      (op >= 0x6A && op <= 0x78) || (op >= 0x7C && op <= 0x8A) {
       need = need + 1
     } else {
       return -1L
@@ -908,6 +914,7 @@ fn gc_run_literal_condition(
   }
   let start = i + 1
   let stack : Array[Int64] = []
+  let kinds : Array[Int] = []
   let mut sp = 0
   let mut failed = false
   let mut j = start
@@ -925,13 +932,39 @@ fn gc_run_literal_condition(
             } else {
               stack.push(value)
             }
+            if sp < kinds.length() {
+              kinds[sp] = 1
+            } else {
+              kinds.push(1)
+            }
+            sp = sp + 1
+          }
+        }
+        _ => failed = true
+      }
+    } else if op == 0x42 {
+      match instrs[j].imm {
+        @wasm.Imm::I64(value) => {
+          if value < 0L {
+            failed = true
+          } else {
+            if sp < stack.length() {
+              stack[sp] = value
+            } else {
+              stack.push(value)
+            }
+            if sp < kinds.length() {
+              kinds[sp] = 0
+            } else {
+              kinds.push(0)
+            }
             sp = sp + 1
           }
         }
         _ => failed = true
       }
     } else if op == 0x45 {
-      if sp < 1 {
+      if sp < 1 || kinds[sp - 1] != 1 {
         failed = true
       } else {
         let value = stack[sp - 1]
@@ -943,8 +976,22 @@ fn gc_run_literal_condition(
           0L
         }
       }
+    } else if op == 0x50 {
+      if sp < 1 || kinds[sp - 1] != 0 {
+        failed = true
+      } else {
+        let value = stack[sp - 1]
+        stack[sp - 1] = if value < 0L {
+          -1L
+        } else if value == 0L {
+          1L
+        } else {
+          0L
+        }
+        kinds[sp - 1] = 1
+      }
     } else if op >= 0x46 && op <= 0x4F {
-      if sp < 2 {
+      if sp < 2 || kinds[sp - 1] != 1 || kinds[sp - 2] != 1 {
         failed = true
       } else {
         let b = stack[sp - 1]
@@ -952,17 +999,64 @@ fn gc_run_literal_condition(
         sp = sp - 1
         stack[sp - 1] = gc_run_i32_compare(op, a, b)
       }
-    } else if sp < 2 {
-      failed = true
+    } else if op >= 0x51 && op <= 0x5A {
+      if sp < 2 || kinds[sp - 1] != 0 || kinds[sp - 2] != 0 {
+        failed = true
+      } else {
+        let b = stack[sp - 1]
+        let a = stack[sp - 2]
+        sp = sp - 1
+        stack[sp - 1] = gc_run_i64_compare(op, a, b)
+        kinds[sp - 1] = 1
+      }
+    } else if op >= 0x6A && op <= 0x78 {
+      if sp < 2 || kinds[sp - 1] != 1 || kinds[sp - 2] != 1 {
+        failed = true
+      } else {
+        let b = stack[sp - 1]
+        let a = stack[sp - 2]
+        sp = sp - 1
+        stack[sp - 1] = gc_run_i32_binop(op, a, b)
+      }
+    } else if op >= 0x7C && op <= 0x8A {
+      if sp < 2 || kinds[sp - 1] != 0 || kinds[sp - 2] != 0 {
+        failed = true
+      } else {
+        let b = stack[sp - 1]
+        let a = stack[sp - 2]
+        sp = sp - 1
+        stack[sp - 1] = gc_run_i64_binop(op, a, b)
+      }
+    } else if op == 0xAC {
+      if sp < 1 || kinds[sp - 1] != 1 {
+        failed = true
+      } else {
+        kinds[sp - 1] = 0
+      }
+    } else if op == 0xAD {
+      if sp < 1 || kinds[sp - 1] != 0 {
+        failed = true
+      } else {
+        let value = gc_run_wrap_i32(stack[sp - 1])
+        if value < 0L {
+          failed = true
+        } else {
+          stack[sp - 1] = value
+          kinds[sp - 1] = 1
+        }
+      }
+    } else if op >= 0xC2 && op <= 0xC4 {
+      if sp < 1 || kinds[sp - 1] != 0 {
+        failed = true
+      } else {
+        stack[sp - 1] = gc_run_i64_sign_extend(op, stack[sp - 1])
+      }
     } else {
-      let b = stack[sp - 1]
-      let a = stack[sp - 2]
-      sp = sp - 1
-      stack[sp - 1] = gc_run_i32_binop(op, a, b)
+      failed = true
     }
     j = j + 1
   }
-  if failed || sp != 1 {
+  if failed || sp != 1 || kinds[0] != 1 {
     return -1L
   }
   let value = stack[0]
@@ -984,7 +1078,10 @@ fn gc_run_literal_condition(
 /// 条件非 0 时 else 臂不可达；C61 起 `br_if`（0x0D）条件已知非 0 时，
 /// 同层后续指令不可达（分支必然发生）。C62 起条件不再限于紧邻的
 /// `i32.const`，还可以是 `i32.eqz`、0x46..0x4F 的 i32 比较与 0x6A..0x78
-/// 的 i32 二元运算组成的自闭合字面窗口。条件为 0 或未知时两臂/后续指令
+/// 的 i32 二元运算组成的自闭合字面窗口；C63 起窗口还接受 `i64.const`、
+/// `i64.eqz`、0x51..0x5A 的 i64 比较、0x7C..0x8A 的 i64 二元运算、
+/// 0xAC/0xAD 的类型扩展与 0xC2..0xC4 的 i64 有符号扩展组成的 i64
+/// 子表达式，最终条件仍须为 i32。条件为 0 或未知时两臂/后续指令
 /// 仍按进入状态可达。未识别的操作码保持当前状态，因此只会多算可达，
 /// 不会漏算可达指令。
 fn gc_run_reachable_instrs(instrs : Array[@wasm.Instr]) -> Array[Bool] {
