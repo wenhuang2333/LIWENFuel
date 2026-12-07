@@ -1,0 +1,28 @@
+gc-phase-c31-baseline: gc-phase-c31-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 169
+source-digest-sha256: 36e6a1a200d015547f9a979c0be6f20a75735ec20ef8fc776217b5575f49cf2a
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-i32-cmp-eq-original-sha256: 3f87ea6c7f688d7c8bc01a504e562935a4cc65d73cfbb7591413f92e94378d59
+fixture-i32-cmp-eq-instrumented-sha256: 33f71009ef7158f9acdbd3b42d6379d5b31e518ec771f8b8337742b7fa241634
+fixture-i32-cmp-gt-original-sha256: f2cb52522500ea2920205bd94cc3025db9174553e282354e28ae4d13fe1c4e4a
+fixture-i32-cmp-gt-instrumented-sha256: 9107b0dfa2fe33bd5a1a5d6683b7a6400681f1ca37bcf8f4d925c040095a626c
+fixture-i32-cmp-ne-original-sha256: d5e1f6cf6cc03cc61d53299cfaedbaba5d50c03557fd3e87b54e1030ce7c664a
+fixture-i32-cmp-ne-instrumented-sha256: 237547cbab2a54193904001b31f12b39c12311f420c924b6a58d4307386c3ed0
+fixture-i32-cmp-false-original-sha256: f1305490ce3f86fc533af9fd332b690a7c9f2ba6b4846f99c249a7064fbac87a
+fixture-i32-cmp-false-instrumented-sha256: 040f1034a7828d1c1e54fa6e9d84e8cd957afc09dbb4947e17af1692801a97ad
+fixture-i32-cmp-eqz-original-sha256: 187f5da6d92eb82755721c4b454e4f28c1acff20b75890d7b488495337da82d3
+fixture-i32-cmp-eqz-instrumented-sha256: 33c17a866aaa85fe6a9aadbace0ecd1e6b371bea7a09b55709f59a04dcdaa115
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: i32-cmp-eq bound 6 charge 6; i32-cmp-gt bound 6 charge 6; i32-cmp-ne bound 2 charge 2; i32-cmp-false control-flow loop-cycle bound none expected 2 charge 6; i32-cmp-eqz control-flow loop-cycle bound none expected 2 charge 6; budget 1 below static 2 charge 2
+contract: gc_phase_c31_test 106/106 cases passed
+external: wasm-tools validate 10/10 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 500/500 on each of wasm, wasm-gc, js, native; native full suite 1106/1106
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 7b6d319ad0e43726292de3ba305db5211f9a3f73 (core gate all green; 149 evidence files and 94 release artifacts; dirty=false)
