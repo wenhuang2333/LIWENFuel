@@ -7,8 +7,9 @@ ascending loop bound may be a pure i64 expression window built from
 0x7C..0x88 (add/sub/mul, signed and unsigned div/rem, bitwise and/or/xor,
 shl, shr_s and shr_u). The window must produce exactly one value in
 1..2^63-1; zero, negative or overflowing results stay unknown. `local.get`
-is not part of the i64 window because known i64 locals are not propagated,
-and the rotation opcodes 0x89/0x8A are outside the known-value domain. i64
+was outside the i64 window until C28 folded entry straight-line
+single-assignment i64 locals, so the local fixture is bounded from C28 on.
+The rotation opcodes 0x89/0x8A remain outside the known-value domain. i64
 steps stay constants and the i32 window rules are unchanged.
 
 Fixtures cover a global-plus-constant countdown init, a division ascending
@@ -158,7 +159,7 @@ FIXTURES = {
     "i64-expr-zero": one_param_module(
         i64_zero_ascending_bound(), LEAF, b"",
     ),
-    # local.get is not part of the i64 expression window.
+    # local.get feeds the window from C28 on: local 1 = 6.
     "i64-expr-local": one_param_module(
         i64_local_get_init(), LEAF, b"",
     ),
@@ -316,7 +317,7 @@ def main():
 
     # 2. Fail-closed forms.
     unbounded("i64-expr-zero", 2)
-    unbounded("i64-expr-local", 6)
+    bounded("i64-expr-local", 6, 6, 0, 1, 2, 1, 1)
 
     # 3. Budget below the i64-expression upper bound is an expected difference.
     doc = report("i64-expr-init", "--engine", "v8", "--fuel", "1")

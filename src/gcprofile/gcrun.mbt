@@ -1,5 +1,5 @@
 ///|
-/// Phase C C27：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C28：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -59,9 +59,11 @@
 /// 上界可以直接由 `global.get` 读取模块的已知不可变 i64 全局常量；C27 把
 /// 同一位置扩展为纯 i64 表达式窗口：`i64.const`、已知不可变 i64 全局的
 /// `global.get` 与 `i64.add` 到 `i64.shr_u` 的 i64 二元运算可折叠成一个
-/// 1..2^63-1 的值。i64 窗口不含 `local.get`，`i64.rotl`/`i64.rotr` 与
-/// 零/负/溢出结果保持未知；导入全局、可变全局、其他操作码与
-/// `local.set`/`local.tee` 保持 `loop-cycle`；循环步长仍只接受常量。
+/// 1..2^63-1 的值；C28 起窗口还可读取入口直线段中恰好写入一次的已知 i64
+/// 局部，参数、多次写入、控制流之后的赋值与跨类型局部不折叠。i64 窗口仍
+/// 不含 `local.set`/`local.tee`，`i64.rotl`/`i64.rotr` 与零/负/溢出结果
+/// 保持未知；导入全局、可变全局与其他操作码保持 `loop-cycle`；循环步长
+/// 仍只接受常量。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -511,10 +513,13 @@ fn gc_run_apply_edge_weights(
     } else {
       contexts.push(body_values[node])
     }
+    let i64_values = gc_run_known_i64_local_values(
+      instrs, local_kinds[node], param_kinds[node], i64_global_values,
+    )
     for known_values in contexts {
       let (open_end, _, loop_trips) = gc_run_branch_layout(
         instrs, local_kinds[node], allow_indirect, known_values,
-        global_values, i64_global_values,
+        global_values, i64_global_values, i64_values,
       )
       let ctx_weights : Array[Int64] = []
       let mut ck = 0
@@ -1083,7 +1088,7 @@ fn gc_run_i64_expression_start(
       return -1
     }
     let op = instrs[i].opcode
-    if op == 0x42 || op == 0x23 {
+    if op == 0x42 || op == 0x20 || op == 0x23 {
       need = need - 1
     } else if op >= 0x7C && op <= 0x8A {
       need = need + 1
@@ -1189,7 +1194,10 @@ fn gc_run_i64_binop(op : Int, a : Int64, b : Int64) -> Int64 {
 fn gc_run_i64_expression_value(
   instrs : Array[@wasm.Instr],
   last : Int,
+  local_kinds : Array[Int],
   i64_global_values : Array[Int64],
+  i64_local_values : Array[Int64],
+  forbidden_local : Int,
 ) -> Int64 {
   let start = gc_run_i64_expression_start(instrs, last)
   if start < 0 {
@@ -1211,6 +1219,25 @@ fn gc_run_i64_expression_value(
           }
           sp = sp + 1
         }
+        _ => failed = true
+      }
+    } else if op == 0x20 {
+      match instrs[k].imm {
+        @wasm.Imm::Idx(source) =>
+          if source == forbidden_local || source < 0 ||
+            source >= i64_local_values.length() ||
+            source >= local_kinds.length() || local_kinds[source] != 0x7e ||
+            i64_local_values[source] < 1L {
+            failed = true
+          } else {
+            let value = i64_local_values[source]
+            if sp < stack.length() {
+              stack[sp] = value
+            } else {
+              stack.push(value)
+            }
+            sp = sp + 1
+          }
         _ => failed = true
       }
     } else if op == 0x23 {
@@ -1477,6 +1504,64 @@ fn gc_run_known_local_values(
 }
 
 ///|
+/// 入口直线段（首个控制流指令之前）中恰好写入一次的 i64 局部已知值。
+/// 参数不出现在值域中；写入值由同一位置之前的纯 i64 表达式窗口求值，
+/// 窗口可读取更早的已知 i64 局部。局部被多次写入、写入位于控制流之后、
+/// 来源未知或结果不在 1..2^63-1 时保持未知。
+fn gc_run_known_i64_local_values(
+  instrs : Array[@wasm.Instr],
+  local_kinds : Array[Int],
+  param_kinds : Array[Int],
+  i64_global_values : Array[Int64],
+) -> Array[Int64] {
+  let values : Array[Int64] = []
+  let writes : Array[Int] = []
+  let mut i = 0
+  while i < local_kinds.length() {
+    values.push(-1L)
+    writes.push(0)
+    i = i + 1
+  }
+  let param_count = param_kinds.length()
+  for ins in instrs {
+    let op = ins.opcode
+    if op == 0x21 || op == 0x22 {
+      match ins.imm {
+        @wasm.Imm::Idx(target) =>
+          if target >= 0 && target < writes.length() {
+            writes[target] = writes[target] + 1
+          }
+        _ => ()
+      }
+    }
+  }
+  let mut k = 0
+  while k < instrs.length() {
+    let op = instrs[k].opcode
+    if gc_run_control_flow_opcode(op) {
+      break
+    }
+    if op == 0x21 || op == 0x22 {
+      match instrs[k].imm {
+        @wasm.Imm::Idx(target) =>
+          if target >= param_count && target < values.length() &&
+            local_kinds[target] == 0x7e && writes[target] == 1 && k > 0 {
+            let value = gc_run_i64_expression_value(
+              instrs, k - 1, local_kinds, i64_global_values, values, -1,
+            )
+            if value >= 1L {
+              values[target] = value
+            }
+          }
+        _ => ()
+      }
+    }
+    k = k + 1
+  }
+  values
+}
+
+///|
 /// 被调函数体是否可作为 C13–C19 参数传播的目标：至少一个参数且全部为
 /// i32，函数索引不在导出或元素段声明集合中，也不被常量表达式里的
 /// `ref.func` 引用。这样该函数只能经直接调用进入，调用点的实参才能代表
@@ -1698,6 +1783,7 @@ fn gc_run_loop_trip(
   known_values : Array[Int64],
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
+  i64_local_values : Array[Int64],
 ) -> Int64 raise @wasm.LfError {
   let loop_offset = instrs[start].offset
   match instrs[start].imm {
@@ -1738,7 +1824,8 @@ fn gc_run_loop_trip(
     }
   } else if counter_kind == 0x7e {
     let value = gc_run_i64_expression_value(
-      instrs, start - 2, i64_global_values,
+      instrs, start - 2, local_kinds, i64_global_values, i64_local_values,
+      counter,
     )
     if value < 1L {
       gc_run_loop_unbounded(init_const.offset)
@@ -1948,7 +2035,8 @@ fn gc_run_loop_trip(
         gc_run_loop_unbounded(br.offset)
       }
       let bound_value = gc_run_i64_expression_value(
-        instrs, end - 3, i64_global_values,
+        instrs, end - 3, local_kinds, i64_global_values, i64_local_values,
+        counter,
       )
       if bound_value < 1L {
         gc_run_loop_unbounded(bound.offset)
@@ -2022,6 +2110,7 @@ fn gc_run_branch_layout(
   known_values : Array[Int64],
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
+  i64_local_values : Array[Int64],
 ) -> (Array[Int], Array[Int], Array[Int64]) raise @wasm.LfError {
   let n = instrs.length()
   let open_end : Array[Int] = []
@@ -2069,7 +2158,7 @@ fn gc_run_branch_layout(
             }
             loop_trips[start] = gc_run_loop_trip(
               instrs, start, k, local_kinds, allow_indirect, known_values,
-              global_values, i64_global_values,
+              global_values, i64_global_values, i64_local_values,
             )
           }
         }
@@ -2204,11 +2293,12 @@ fn gc_run_body_max(
   known_values : Array[Int64],
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
+  i64_local_values : Array[Int64],
 ) -> GcRunBodyMax raise @wasm.LfError {
   let (open_end, open_else, loop_trips) =
     gc_run_branch_layout(
       instrs, local_kinds, allow_indirect, known_values, global_values,
-      i64_global_values,
+      i64_global_values, i64_local_values,
     )
   gc_run_branch_max(
     instrs, costs, open_end, open_else, loop_trips, 0, instrs.length(),
@@ -2627,6 +2717,10 @@ pub fn gc_run_shape_with_args(
           for node in order {
             let instrs = m.codes[node].instrs
             let candidates = body_candidates[node]
+            let i64_values = gc_run_known_i64_local_values(
+              instrs, body_local_kinds[node], body_param_kinds[node],
+              i64_global_values,
+            )
             let mut node_cost : Int64 = 0L
             let mut node_bounded = false
             if candidates.length() > 1 {
@@ -2636,7 +2730,7 @@ pub fn gc_run_shape_with_args(
                 )
                 let cand_max = gc_run_body_max(
                   instrs, costs[node], body_local_kinds[node], allow_indirect,
-                  cand_values, global_values, i64_global_values,
+                  cand_values, global_values, i64_global_values, i64_values,
                 )
                 if cand_max.cost > node_cost {
                   node_cost = cand_max.cost
@@ -2649,6 +2743,7 @@ pub fn gc_run_shape_with_args(
               let own = gc_run_body_max(
                 instrs, costs[node], body_local_kinds[node], allow_indirect,
                 body_values[node], global_values, i64_global_values,
+                i64_values,
               )
               node_cost = own.cost
               node_bounded = own.bounded_loop
