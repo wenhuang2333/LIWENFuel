@@ -1,0 +1,30 @@
+gc-phase-c50-baseline: gc-phase-c50-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 207
+source-digest-sha256: f9bf822f4e2eed7709f1a7bd84361a2316dde06f1d67395ab2af478477bbc652
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-i64-bound-call-init-original-sha256: 86ae2830e47eb4414fc078e14c13f23ef011845a295b4572a04c32158a91e316
+fixture-i64-bound-call-init-instrumented-sha256: 745fd10475dd4e97486318d0bc886baad4366ee542e4b7f122938017330f4795
+fixture-i64-bound-call-ascend-original-sha256: 35b5371bd7aff5c861aa436ebbdf565ae2f67015128baa8eafafaa8a29aafc03
+fixture-i64-bound-call-ascend-instrumented-sha256: 521d7a5cdc7bab89e1f653cbcc02f2d2cdd0d8bc0b98ee8ba1c2a8edbb391f1c
+fixture-i64-bound-call-expr-original-sha256: f91020e317647c62bd08ccf83b7dbfe59213bb0d37f4481ca928c19f85b109db
+fixture-i64-bound-call-expr-instrumented-sha256: b146cced1d40465a551bafc94aec280848e0954b9616c570fc4960058e23c293
+fixture-i64-bound-call-unknown-original-sha256: fc78a7e71866dacd002808723e6a446e228f16b2c4cc266da1563e205c46dfac
+fixture-i64-bound-call-unknown-instrumented-sha256: 5dbf14e821afa9f22474d90153eb3d696c5a54303fd270816e840eb7ea1bf3af
+fixture-i64-bound-call-zero-original-sha256: 8c5914e25fa82e4c27a7fb56ceb810167e8d06a297929eedc2143679e0d7165c
+fixture-i64-bound-call-zero-instrumented-sha256: 4df6572e51a40af3736f6cea4aa6d13012cc4372c8bdb6687c7f90af4fe9bb6e
+fixture-i64-bound-call-i32-original-sha256: 64a868516608320d91116dbc1b27ed9f1677f613bad66c239a36d4cc51fe3d30
+fixture-i64-bound-call-i32-instrumented-sha256: 33e51dc148fa1bbde16097bd268405964d1f0946dbb6e312440877a3a611cd1c
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: i64-bound-call-init bound 4 charge 4; i64-bound-call-ascend bound 6 charge 6; i64-bound-call-expr bound 6 charge 6; i64-bound-call-unknown control-flow loop-cycle bound none expected 2 charge 2; i64-bound-call-zero control-flow loop-cycle bound none expected 2 charge 2; i64-bound-call-i32 control-flow loop-cycle bound none expected 2 charge 4; budget 1 below static 2 charge 2
+contract: gc_phase_c50_test 121/121 cases passed
+external: wasm-tools validate 12/12 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 618/618 on each of wasm, wasm-gc, js, native; native full suite 1224/1224
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 06a9236497a28d00ecfd896fd3b1a911eec6dfe2 (core gate all green; 187 evidence files and 94 release artifacts; dirty=false)
