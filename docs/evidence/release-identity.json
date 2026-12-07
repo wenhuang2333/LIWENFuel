@@ -1,24 +1,23 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-12-07T19:30:55.203665+00:00",
+  "generated_at": "2026-12-07T19:31:19.355898+00:00",
   "release": {
     "status": "candidate",
     "blockers": [
-      "release tag not provided",
-      "evidence commit not provided"
+      "release tag not provided"
     ],
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
     "tested_commit": "bfbe435925b912249a389f65c201129965090252",
-    "current_commit": "bfbe435925b912249a389f65c201129965090252",
+    "current_commit": "8b75fd77e272198a6e0ef0c85da0cf659e7a873d",
     "dirty": false
   },
   "evidence": {
-    "commit": null,
-    "status": "not provided",
+    "commit": "8b75fd77e272198a6e0ef0c85da0cf659e7a873d",
+    "status": "verified",
     "manifest": "docs/evidence/evidence-manifest.json",
-    "manifest_sha256": "da9a422bc5c2e7856fc4d8db16ea56e9bff6c9ee58e42b6331765256195c1271",
+    "manifest_sha256": "831ab25e5f07afa10e8b5dd72181763e0700229bd0b8108696565ab44e35a7a4",
     "asset_inventory": "docs/evidence/release-assets.json",
     "asset_inventory_sha256": "94f4cee34da709589e55a8feac2d683c27afdf9e367542c4197108b537314bdf"
   },
@@ -57,9 +56,9 @@
   },
   "toolchain": {
     "raw": [
-      "moon 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFUEL/code/temp/gate_moon/bin/moon",
-      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonc",
-      "moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonrun"
+      "moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon",
+      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/.moon/bin/moonc",
+      "moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moonrun"
     ],
     "moon": "0.1.20261126",
     "moonc": "v1.0.0-rc1+3c0520448",
