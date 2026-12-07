@@ -44,10 +44,12 @@
 /// 调用。函数体内调用点的执行权重按外侧规范循环在每个候选元组下的迭代
 /// 次数取最大，并继续把每个候选元组传给下游被调函数。调用点实参未知、
 /// 或任一所测值的规范循环不成立时保持 `loop-cycle`。
-/// 规范循环的初值/上界还可以是入口直线段中赋值一次的 i32 局部：该局部在
+/// 规范循环的初值/上界还可以是入口直线段中的已知 i32 局部：该局部在
 /// 首个控制流指令之前由 `i32.const` 或已知参数/局部经 `local.set` 或
-/// `local.tee` 写入，且函数体内没有其他写入。参数一旦被写入即失效；局部
-/// 写入多次、来源未知或赋值位于控制流之后时不声明上界。同一个已知局部也
+/// `local.tee` 写入；C40 起同一局部可以在控制流之前多次写入，最后一次
+/// 已知写入的值生效，来源未知的写入可被其后的已知写入恢复。参数一旦被
+/// 写入即失效；未被恢复的未知写入或控制流之后的任何写入使该局部不声明
+/// 上界。同一个已知局部也
 /// 可以作为直接调用的实参；`i32.const`、`local.get` 与 `local.tee` 形式
 /// 与已知参数一样按调用点传播，全部可达调用点仍须同值。
 /// 自 C23 起，规范 i32 循环的递减初值或递增上界还可以直接由 `global.get`
@@ -60,8 +62,9 @@
 /// 上界可以直接由 `global.get` 读取模块的已知不可变 i64 全局常量；C27 把
 /// 同一位置扩展为纯 i64 表达式窗口：`i64.const`、已知不可变 i64 全局的
 /// `global.get` 与 `i64.add` 到 `i64.shr_u` 的 i64 二元运算可折叠成一个
-/// 1..2^63-1 的值；C28 起窗口还可读取入口直线段中恰好写入一次的已知 i64
-/// 局部，参数、多次写入与控制流之后的赋值不折叠。i64 窗口在 C28 时不含
+/// 1..2^63-1 的值；C28 起窗口还可读取入口直线段中的已知 i64
+/// 局部；C40 起同一局部可以在控制流之前多次写入，最后一次已知写入生效，
+/// 参数写入、未被恢复的未知写入与控制流之后的赋值不折叠。i64 窗口在 C28 时不含
 /// `local.set`/`local.tee`（C39 起允许对非计数器局部的写入）；零/负/溢出
 /// 结果保持未知；
 /// 导入全局、可变全局与其他操作码保持 `loop-cycle`。C29 起 i64 窗口还接受
@@ -91,6 +94,12 @@
 /// 类型重建，后续同窗口的 `local.get` 优先读取窗口内写入值；写入循环
 /// 计数器、类型不符或写入未知值时窗口保持未知，循环初值/上界位置与
 /// 之前一样拒绝 0。
+/// C40 起入口直线段的已知局部可以多次写入：i32 局部按 `gc_run_value_at`
+/// （`i32.const`、已知 `local.get` 与 `local.tee` 透传）求值，i64 局部按
+/// C27–C39 的纯 i64 窗口求值；未知写入把值置为未知，其后仍可被已知写入
+/// 恢复，最后一个控制流之前的已知写入值生效。控制流之后的任何写入、未被
+/// 恢复的未知写入与参数写入仍使该局部保持未知；分支汇合、循环体内写入后
+/// 的支配关系仍不声明。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -2004,10 +2013,12 @@ fn gc_run_value_at(
 
 ///|
 /// 函数体内的已知 i32 局部值。参数值只来自 `param_values`；参数一旦被
-/// `local.set`/`local.tee` 写入即失效。非参数局部只有在其唯一写入位于入口
-/// 直线段（首个控制流指令之前）、来源为 0..2^31-1 的 `i32.const`、另一个
-/// 已知值或透传已知值的 `local.tee` 时才是已知；同一局部写入多次、来源未知
-/// 或赋值发生在控制流之后时保持 -1。`-1` 表示未知，C38 起 0 是已知值。
+/// `local.set`/`local.tee` 写入即失效。非参数局部的已知值来自入口直线段
+/// （首个控制流指令之前）的写入：同一局部可以多次写入，每次写入的来源须为
+/// 0..2^31-1 的 `i32.const`、另一个已知值或透传已知值的 `local.tee`；来源
+/// 未知的写入把值置为未知，其后仍可被已知写入恢复，最后一次写入的值在控制
+/// 流之前生效。首个控制流指令之后任一写入该局部都使其保持未知，因为该写入
+/// 可能不支配循环内的读取。`-1` 表示未知，C38 起 0 是已知值。
 fn gc_run_known_local_values(
   instrs : Array[@wasm.Instr],
   local_kinds : Array[Int],
@@ -2015,7 +2026,6 @@ fn gc_run_known_local_values(
   param_values : Array[Int64],
 ) -> Array[Int64] {
   let values : Array[Int64] = []
-  let writes : Array[Int] = []
   let mut i = 0
   while i < local_kinds.length() {
     let value = if i < param_values.length() && i < param_kinds.length() &&
@@ -2025,40 +2035,53 @@ fn gc_run_known_local_values(
       -1L
     }
     values.push(value)
-    writes.push(0)
     i = i + 1
   }
   let param_count = param_kinds.length()
-  for ins in instrs {
-    let op = ins.opcode
+  let mut prefix_end = instrs.length()
+  let mut scan = 0
+  while scan < instrs.length() {
+    if gc_run_control_flow_opcode(instrs[scan].opcode) {
+      prefix_end = scan
+      break
+    }
+    scan = scan + 1
+  }
+  let late : Array[Bool] = []
+  let mut li = 0
+  while li < local_kinds.length() {
+    late.push(false)
+    li = li + 1
+  }
+  let mut w = 0
+  while w < instrs.length() {
+    let op = instrs[w].opcode
     if op == 0x21 || op == 0x22 {
-      match ins.imm {
+      match instrs[w].imm {
         @wasm.Imm::Idx(target) =>
-          if target >= 0 && target < writes.length() {
-            writes[target] = writes[target] + 1
+          if target >= 0 && target < values.length() {
             if target < param_count {
               values[target] = -1L
+            }
+            if w >= prefix_end && target < late.length() {
+              late[target] = true
             }
           }
         _ => ()
       }
     }
+    w = w + 1
   }
   let mut k = 0
-  while k < instrs.length() {
+  while k < prefix_end {
     let op = instrs[k].opcode
-    if gc_run_control_flow_opcode(op) {
-      break
-    }
     if op == 0x21 || op == 0x22 {
       match instrs[k].imm {
         @wasm.Imm::Idx(target) =>
           if target >= param_count && target < values.length() &&
-            local_kinds[target] == 0x7f && writes[target] == 1 && k > 0 {
+            local_kinds[target] == 0x7f && !late[target] && k > 0 {
             let value = gc_run_value_at(instrs, k - 1, values)
-            if value >= 0L {
-              values[target] = value
-            }
+            values[target] = if value >= 0L { value } else { -1L }
           }
         _ => ()
       }
@@ -2069,13 +2092,14 @@ fn gc_run_known_local_values(
 }
 
 ///|
-/// 入口直线段（首个控制流指令之前）中恰好写入一次的 i64 局部已知值。
-/// 已知 i64 参数来自 `param_values`：导出函数由 `--arg` 绑定，C37 起
-/// 被调函数由直接调用点的已知元组传播；参数一旦被写入即失效。非参数
-/// 局部的写入值由同一位置之前的纯 i64 表达式窗口求值，窗口可读取更早的
-/// 已知 i64 局部、已知 i32 局部与已知 i32 全局常量。局部被多次写入、
-/// 写入位于控制流之后、来源未知或结果不在 0..2^63-1 时保持未知；C38 起
-/// 零值写入是已知 0。
+/// 入口直线段（首个控制流指令之前）的 i64 局部已知值。已知 i64 参数来自
+/// `param_values`：导出函数由 `--arg` 绑定，C37 起被调函数由直接调用点的
+/// 已知元组传播；参数一旦被写入即失效。非参数局部的写入值由同一位置之前
+/// 的纯 i64 表达式窗口求值，窗口可读取更早的已知 i64 局部、已知 i32 局部
+/// 与已知 i32 全局常量。同一局部可以在控制流之前多次写入：来源未知的写入
+/// 把值置为未知，其后仍可被已知写入恢复，最后一次写入的值在控制流之前
+/// 生效；写入位于控制流之后、来源未知或结果不在 0..2^63-1 时保持未知，
+/// 控制流之后的写入使该局部保持未知；C38 起零值写入是已知 0。
 fn gc_run_known_i64_local_values(
   instrs : Array[@wasm.Instr],
   local_kinds : Array[Int],
@@ -2086,7 +2110,6 @@ fn gc_run_known_i64_local_values(
   i32_local_values : Array[Int64],
 ) -> Array[Int64] {
   let values : Array[Int64] = []
-  let writes : Array[Int] = []
   let mut i = 0
   while i < local_kinds.length() {
     let seeded = if i < param_kinds.length() && param_kinds[i] == 0x7e &&
@@ -2096,43 +2119,56 @@ fn gc_run_known_i64_local_values(
       -1L
     }
     values.push(seeded)
-    writes.push(0)
     i = i + 1
   }
   let param_count = param_kinds.length()
-  for ins in instrs {
-    let op = ins.opcode
+  let mut prefix_end = instrs.length()
+  let mut scan = 0
+  while scan < instrs.length() {
+    if gc_run_control_flow_opcode(instrs[scan].opcode) {
+      prefix_end = scan
+      break
+    }
+    scan = scan + 1
+  }
+  let late : Array[Bool] = []
+  let mut li = 0
+  while li < local_kinds.length() {
+    late.push(false)
+    li = li + 1
+  }
+  let mut w = 0
+  while w < instrs.length() {
+    let op = instrs[w].opcode
     if op == 0x21 || op == 0x22 {
-      match ins.imm {
+      match instrs[w].imm {
         @wasm.Imm::Idx(target) =>
-          if target >= 0 && target < writes.length() {
-            writes[target] = writes[target] + 1
+          if target >= 0 && target < values.length() {
             if target < param_count {
               values[target] = -1L
+            }
+            if w >= prefix_end && target < late.length() {
+              late[target] = true
             }
           }
         _ => ()
       }
     }
+    w = w + 1
   }
   let mut k = 0
-  while k < instrs.length() {
+  while k < prefix_end {
     let op = instrs[k].opcode
-    if gc_run_control_flow_opcode(op) {
-      break
-    }
     if op == 0x21 || op == 0x22 {
       match instrs[k].imm {
         @wasm.Imm::Idx(target) =>
           if target >= param_count && target < values.length() &&
-            local_kinds[target] == 0x7e && writes[target] == 1 && k > 0 {
+            local_kinds[target] == 0x7e && !late[target] && k > 0 {
             let value = gc_run_i64_expression_value(
               instrs, k - 1, local_kinds, global_values, i64_global_values,
               i32_local_values, values, -1,
             )
-            if value >= 0L {
-              values[target] = value
-            }
+            values[target] = if value >= 0L { value } else { -1L }
           }
         _ => ()
       }

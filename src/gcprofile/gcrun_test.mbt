@@ -2357,16 +2357,17 @@ test "gc c14: callee prologue local copy of a propagated parameter is bounded" {
 }
 
 ///|
-test "gc c14: local written twice stays unbounded" {
+test "gc c40: a twice-written i32 local uses the last known write" {
   let body = b"\x01\x02\x7f" + b"\x41\x06\x21\x01" + b"\x41\x07\x21\x01" +
     b"\x20\x01\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
     b"\x0b\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
-  assert_eq(shape.bound_kind, "none")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 14L)
+  assert_eq(shape.bound, 14L)
 }
 
 ///|
@@ -4001,15 +4002,17 @@ test "gc c28: a chained i64 local feeds a countdown init" {
 }
 
 ///|
-test "gc c28: a twice-written i64 local stays unknown" {
+test "gc c40: a twice-written i64 local uses the last known write" {
   let body = b"\x01\x02\x7e" + b"\x42\x06\x21\x01" + b"\x42\x06\x21\x01" +
     b"\x20\x01\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
     b"\x0b\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
 }
 
 ///|
@@ -5078,4 +5081,190 @@ test "gc c39: reading back a window-written unknown keeps the loop unbounded" {
   )
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C40：入口直线段的后一次已知写入覆盖前一次未知写入。
+fn gc40_test_restore_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x02\x21\x01" +
+  b"\x41\x7f\x21\x01" +
+  b"\x41\x04\x21\x01" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c40: a later known i32 write restores an unknown write" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc40_test_restore_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C40：入口直线段最后一次写入未知，初值保持未知。
+fn gc40_test_final_unknown_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x04\x21\x01" +
+  b"\x41\x7f\x21\x01" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c40: an unknown final i32 write stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc40_test_final_unknown_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C40：控制流之后的写入使同一直线段内的多次写入失效。
+fn gc40_test_late_write_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x04\x21\x01" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() + b"\x41\x02\x21\x01" +
+  b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c40: an i32 write after control flow stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc40_test_late_write_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C40：i64 入口直线段的未知写入同样可被后一次已知写入恢复。
+fn gc40_test_i64_restore_body() -> Bytes {
+  b"\x01\x02\x7e" +
+  b"\x42\x02\x21\x01" +
+  b"\x42\x7f\x21\x01" +
+  b"\x42\x04\x21\x01" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c40: a later known i64 write restores an unknown write" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc40_test_i64_restore_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+/// C40：i64 最后一次写入未知时初值保持未知。
+fn gc40_test_i64_final_unknown_body() -> Bytes {
+  b"\x01\x02\x7e" +
+  b"\x42\x04\x21\x01" +
+  b"\x42\x7f\x21\x01" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c40: an unknown final i64 write stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc40_test_i64_final_unknown_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C40：i64 局部在控制流之后的写入同样使该局部未知。
+fn gc40_test_i64_late_write_body() -> Bytes {
+  b"\x01\x02\x7e" +
+  b"\x42\x04\x21\x01" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() + b"\x42\x02\x21\x01" +
+  b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c40: an i64 write after control flow stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc40_test_i64_late_write_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C40：i32 递增上界来自入口直线段中两次写入的局部，取最后一次已知值。
+fn gc40_test_double_bound_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x02\x21\x01" +
+  b"\x41\x04\x21\x01" +
+  b"\x41\x00\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x02\x6a\x22\x00" + b"\x20\x01" +
+  b"\x49\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c40: a twice-written i32 local bounds an ascending loop" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc40_test_double_bound_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+/// C40：i64 递增上界来自入口直线段中两次写入的局部，取最后一次已知值。
+fn gc40_test_i64_double_bound_body() -> Bytes {
+  b"\x01\x02\x7e" +
+  b"\x42\x02\x21\x01" +
+  b"\x42\x04\x21\x01" +
+  b"\x42\x00\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x20\x01" +
+  b"\x54\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c40: a twice-written i64 local bounds an ascending loop" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc40_test_i64_double_bound_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
 }
