@@ -1920,13 +1920,86 @@ test "gc c12: written ascending bound stays unbounded" {
 }
 
 ///|
-test "gc c12: i64 parameter countdown stays unbounded" {
+test "gc c35: an i64 parameter feeds a countdown init" {
   let body = b"\x01\x01\x7e" + b"\x20\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x01\x42\x02\x7d\x22\x01\x50\x45\x0d\x00" +
     b"\x0b\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape_with_args(
     gc12_test_i64_param_module(body), "run", ["6"],
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c35: an i64 parameter folds an ascending bound" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x42\x02\x7c\x22\x01" + b"\x20\x00\x42\x01\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i64_param_module(body), "run", ["5"],
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c35: i64 arithmetic on a parameter folds an ascending bound" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x42\x02\x7c\x22\x01" + b"\x20\x00\x42\x03\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i64_param_module(body), "run", ["5"],
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c35: a written i64 parameter stays unknown" {
+  let body = b"\x01\x01\x7e" + b"\x42\x07\x21\x00" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x42\x02\x7d\x22\x01\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i64_param_module(body), "run", ["6"],
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c35: an i64 parameter without an argument stays unknown" {
+  let body = b"\x01\x01\x7e" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x42\x02\x7d\x22\x01\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc12_test_i64_param_module(body), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c35: a zero i64 argument stays unknown" {
+  let body = b"\x01\x01\x7e" + b"\x20\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x42\x02\x7d\x22\x01\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i64_param_module(body), "run", ["0"],
   )
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")

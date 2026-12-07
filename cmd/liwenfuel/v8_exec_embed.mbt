@@ -128,7 +128,8 @@ const V8_EXEC_SOURCE : String =
   "    console.log(JSON.stringify(out));\n" +
   "    process.exit(0);\n" +
   "  }\n" +
-  "  result = fn(...argStrs.map((a) => Number(a)));\n" +
+  "  result = fn(...argStrs.map((a) =>\n" +
+  "    a.startsWith(\"i64:\") ? BigInt(a.slice(4)) : Number(a)));\n" +
   "} catch (e) {\n" +
   "  trapped = true;\n" +
   "  out.error = String(e);\n" +

@@ -49,7 +49,8 @@
 - [GC-PHASE-C31-BASELINE.md](GC-PHASE-C31-BASELINE.md) — Phase C C31 i32 比较窗口基线：i32 叶子可先经 `i32.eqz` 与 `i32.eq` 到 `i32.ge_u` 比较折叠为已知 1，再经 `i64.extend_i32_s`/`i64.extend_i32_u` 回到 i64，假比较与 `i32.eqz` 保持 `loop-cycle`，循环步长仍只接受常量（历史，自 2026-12-07 起由 C32 取代）
 - [GC-PHASE-C32-BASELINE.md](GC-PHASE-C32-BASELINE.md) — Phase C C32 i32 二元算术窗口基线：i32 叶子可先经 `i32.add` 到 `i32.rotr` 的 i32 二元运算（32 位环绕，只保留 1..2^31-1）再比较或扩展，零/负/溢出结果保持 `loop-cycle`，运算结果仍须经 i32 比较或 `i64.extend_i32_s`/`i64.extend_i32_u` 回到 i64（历史，自 2026-12-07 起由 C33 取代）
 - [GC-PHASE-C33-BASELINE.md](GC-PHASE-C33-BASELINE.md) — Phase C C33 i32 参数叶子窗口基线：i64 表达式窗口的 i32 叶子还包括已知 i32 参数（导出函数经 `--arg` 绑定、被调函数经 C13–C19 的已知元组传播，函数体不写该参数），参数以 i32 入栈并须经 i32 比较或 `i64.extend_i32_s`/`i64.extend_i32_u` 回到 i64，缺失、零值与写入参数保持 `loop-cycle`（历史，自 2026-12-07 起由 C34 取代）
-- [GC-PHASE-C34-BASELINE.md](GC-PHASE-C34-BASELINE.md) — Phase C C34 i64 循环移位窗口基线：i64 二元运算还包括 `i64.rotl` 与 `i64.rotr`（0x89/0x8A，移位量取低 6 位，结果在 64 位内环绕，只保留 1..2^63-1），移入符号位的结果保持 `loop-cycle`，零操作数仍不在已知值域内
+- [GC-PHASE-C34-BASELINE.md](GC-PHASE-C34-BASELINE.md) — Phase C C34 i64 循环移位窗口基线：i64 二元运算还包括 `i64.rotl` 与 `i64.rotr`（0x89/0x8A，移位量取低 6 位，结果在 64 位内环绕，只保留 1..2^63-1），移入符号位的结果保持 `loop-cycle`，零操作数仍不在已知值域内（历史，自 2026-12-07 起由 C35 取代）
+- [GC-PHASE-C35-BASELINE.md](GC-PHASE-C35-BASELINE.md) — Phase C C35 i64 参数基线：i64 表达式窗口的 i64 叶子还包括已知 i64 参数（导出函数经 `--arg` 绑定，1..2^63-1，函数体不写该参数），`gc-run` 按导出签名给 i64 位置的实参加 `i64:` 前缀供 V8 转换为 `BigInt`，wasm5 接收十进制文本，缺失、零值与写入参数保持 `loop-cycle`
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

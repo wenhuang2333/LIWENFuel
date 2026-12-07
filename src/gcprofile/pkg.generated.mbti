@@ -246,6 +246,8 @@ pub fn gc_profile_v1_sha256() -> String
 
 pub fn gc_run_assess(GcRunShape, Int64, String, String, GcRunSide, GcRunSide, GcRunComparability) -> GcRunEngineReport
 
+pub fn gc_run_export_param_kinds(Bytes, String) -> Array[Int32] raise @wasm.LfError
+
 pub fn gc_run_report_build(GcRunShape, Array[String], Int64, Bool, String, String, String, Bool, String, Array[GcRunEngineReport], Array[GcRunIncomparable]) -> GcRunReport
 
 pub fn gc_run_shape(Bytes, String) -> GcRunShape raise @wasm.LfError

@@ -23,8 +23,9 @@
 /// 结果须在 1..2^31-1）；此时上界只对这次调用成立。规范 i64 循环的初值或
 /// 递增上界可取自 `i64.const` 常量、已知不可变 i64 全局的 `global.get`，
 /// 或由 `i64.const`、`i32.const`、已知 i64/i32 全局、入口直线段中恰好写入
-/// 一次的已知 i64/i32 局部、已知 i32 参数（`--arg` 或调用点传播，函数体
-/// 不写）与 `i64.add` 到 `i64.rotr` 的 i64 二元运算组成
+/// 一次的已知 i64/i32 局部、已知 i32/i64 参数（i32 取 1..2^31-1、i64 取
+/// 1..2^63-1；`--arg` 或调用点传播，函数体不写）与 `i64.add` 到
+/// `i64.rotr` 的 i64 二元运算组成
 /// 的纯 i64 表达式窗口，并接受 i64 比较（`i64.eqz` 与 `i64.eq` 到
 /// `i64.ge_u`）、i32 比较（`i32.eqz` 与 `i32.eq` 到 `i32.ge_u`）与
 /// `i64.extend_i32_s`/`i64.extend_i32_u`：i32 叶子可先经 `i32.add` 到
@@ -138,16 +139,38 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
   } noraise {
     value => value
   }
+  let export_param_kinds = try
+    @gcprofile.gc_run_export_param_kinds(original, export_name)
+  catch {
+    error => {
+      eprintln("gc-run: " + error.describe())
+      return 2
+    }
+  } noraise {
+    value => value
+  }
+  let v8_args : Array[String] = []
+  let mut v8_arg_index = 0
+  while v8_arg_index < opts.args.length() {
+    let argument = opts.args[v8_arg_index]
+    if v8_arg_index < export_param_kinds.length() &&
+      export_param_kinds[v8_arg_index] == 0x7e {
+      v8_args.push("i64:" + argument)
+    } else {
+      v8_args.push(argument)
+    }
+    v8_arg_index = v8_arg_index + 1
+  }
   let engines : Array[@gcprofile.GcRunEngineReport] = []
   let incomparable : Array[@gcprofile.GcRunIncomparable] = []
   if engine == "v8" || engine == "both" {
     let (original_side, original_version) = gc_run_v8_side(
-      original, export_name, opts.args, -1L, false,
+      original, export_name, v8_args, -1L, false,
     )
     let (metered_side, metered_version) = gc_run_v8_side(
       metered,
       export_name,
-      opts.args,
+      v8_args,
       (if budget_explicit { budget } else { -1L }),
       budget_explicit,
     )

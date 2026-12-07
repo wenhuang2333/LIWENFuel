@@ -502,6 +502,7 @@ fn gc_run_apply_edge_weights(
   edge_weights : Array[Array[Int64]],
   allow_indirect : Bool,
   body_values : Array[Array[Int64]],
+  body_params : Array[Array[Int64]],
   body_candidates : Array[Array[Array[Int64]]],
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
@@ -514,22 +515,26 @@ fn gc_run_apply_edge_weights(
       site_weights.push(1L)
       k = k + 1
     }
-    let contexts : Array[Array[Int64]] = []
+    let contexts : Array[(Array[Int64], Array[Int64])] = []
     if body_candidates[node].length() > 0 {
       for cand in body_candidates[node] {
         contexts.push(
-          gc_run_known_local_values(
-            instrs, local_kinds[node], param_kinds[node], cand,
+          (
+            gc_run_known_local_values(
+              instrs, local_kinds[node], param_kinds[node], cand,
+            ),
+            cand,
           ),
         )
       }
     } else {
-      contexts.push(body_values[node])
+      contexts.push((body_values[node], body_params[node]))
     }
-    for known_values in contexts {
+    for context in contexts {
+      let (known_values, param_values) = context
       let i64_values = gc_run_known_i64_local_values(
-        instrs, local_kinds[node], param_kinds[node], global_values,
-        i64_global_values, known_values,
+        instrs, local_kinds[node], param_kinds[node], param_values,
+        global_values, i64_global_values, known_values,
       )
       let (open_end, _, loop_trips) = gc_run_branch_layout(
         instrs, local_kinds[node], allow_indirect, known_values,
@@ -669,8 +674,9 @@ fn gc_run_param_kinds(
 }
 
 ///|
-/// 导出函数在该次调用中的已知 i32 参数值。数组按参数索引排列，-1 表示
-/// 未知或不在 C12 支持域内（非 i32、缺失、非十进制或超出 1..2^31-1）。
+/// 导出函数在该次调用中的已知参数值：i32 参数取 1..2^31-1，i64 参数取
+/// 1..2^63-1。数组按参数索引排列，-1 表示未知或不在支持域内（非整数、
+/// 缺失、非十进制或越界）。
 fn gc_run_known_params(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
@@ -682,10 +688,13 @@ fn gc_run_known_params(
   let mut i = 0
   while i < kinds.length() {
     let mut value = -1L
-    if kinds[i] == 0x7f && i < arguments.length() {
+    if i < arguments.length() {
       match gc_run_parse_i64(arguments[i]) {
         Some(parsed) =>
-          if parsed >= 1L && parsed <= 2147483647L {
+          if kinds[i] == 0x7f && parsed >= 1L && parsed <= 2147483647L {
+            value = parsed
+          } else if kinds[i] == 0x7e && parsed >= 1L &&
+            parsed <= 9223372036854775807L {
             value = parsed
           }
         None => ()
@@ -1663,7 +1672,8 @@ fn gc_run_known_local_values(
   let writes : Array[Int] = []
   let mut i = 0
   while i < local_kinds.length() {
-    let value = if i < param_values.length() {
+    let value = if i < param_values.length() && i < param_kinds.length() &&
+      param_kinds[i] == 0x7f {
       param_values[i]
     } else {
       -1L
@@ -1714,14 +1724,16 @@ fn gc_run_known_local_values(
 
 ///|
 /// 入口直线段（首个控制流指令之前）中恰好写入一次的 i64 局部已知值。
-/// 参数不出现在值域中；写入值由同一位置之前的纯 i64 表达式窗口求值，
-/// 窗口可读取更早的已知 i64 局部、已知 i32 局部与已知 i32 全局常量。
-/// 局部被多次写入、写入位于控制流之后、来源未知或结果不在 1..2^63-1
-/// 时保持未知。
+/// 导出函数的已知 i64 参数来自 `param_values`，参数一旦被写入即失效；
+/// 被调函数传播仍只覆盖 i32 参数，其他函数的 i64 参数保持未知。非参数
+/// 局部的写入值由同一位置之前的纯 i64 表达式窗口求值，窗口可读取更早的
+/// 已知 i64 局部、已知 i32 局部与已知 i32 全局常量。局部被多次写入、
+/// 写入位于控制流之后、来源未知或结果不在 1..2^63-1 时保持未知。
 fn gc_run_known_i64_local_values(
   instrs : Array[@wasm.Instr],
   local_kinds : Array[Int],
   param_kinds : Array[Int],
+  param_values : Array[Int64],
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
   i32_local_values : Array[Int64],
@@ -1730,7 +1742,13 @@ fn gc_run_known_i64_local_values(
   let writes : Array[Int] = []
   let mut i = 0
   while i < local_kinds.length() {
-    values.push(-1L)
+    let seeded = if i < param_kinds.length() && param_kinds[i] == 0x7e &&
+      i < param_values.length() {
+      param_values[i]
+    } else {
+      -1L
+    }
+    values.push(seeded)
     writes.push(0)
     i = i + 1
   }
@@ -1742,6 +1760,9 @@ fn gc_run_known_i64_local_values(
         @wasm.Imm::Idx(target) =>
           if target >= 0 && target < writes.length() {
             writes[target] = writes[target] + 1
+            if target < param_count {
+              values[target] = -1L
+            }
           }
         _ => ()
       }
@@ -2650,15 +2671,12 @@ pub fn gc_run_shape(
 }
 
 ///|
-/// 与 `gc_run_shape` 相同，但把该次调用的 `--arg` 字符串纳入分析：导出函数
-/// 的 i32 参数在 1..2^31-1 的十进制取值可作为规范循环的迭代初值或递增上界。
-/// 被调函数体没有已知参数，仍保持 `loop-cycle`。
-pub fn gc_run_shape_with_args(
-  original : Bytes,
+/// 导出函数的函数索引与函数体索引：按名字找到导出项；缺失导出或非函数
+/// 导出抛出，导入函数的导出体索引为 -1。
+fn gc_run_export_indices(
+  m : @wasm.Module,
   export_name : String,
-  arguments : Array[String],
-) -> GcRunShape raise @wasm.LfError {
-  let m = @wasm.decode_module_gc_casts(original)
+) -> (Int, Int) raise @wasm.LfError {
   let mut found : Int? = None
   let mut found_kind = b'\x00'
   for e in m.exports {
@@ -2682,12 +2700,47 @@ pub fn gc_run_shape_with_args(
     )
   }
   let imported = m.imported_func_count()
-  let body_count = m.codes.length()
   let body_index = if func_index >= imported {
     func_index - imported
   } else {
     -1
   }
+  (func_index, body_index)
+}
+
+///|
+/// 导出函数的参数类型：0x7F 为 i32、0x7E 为 i64，其他类型为 0。执行器
+/// 据此按参数类型传入 `--arg` 值（V8 对 i64 参数要求 BigInt）。导出缺失、
+/// 非函数导出或导入函数体返回空数组。
+pub fn gc_run_export_param_kinds(
+  original : Bytes,
+  export_name : String,
+) -> Array[Int] raise @wasm.LfError {
+  let m = @wasm.decode_module_gc_casts(original)
+  let (_, body_index) = gc_run_export_indices(m, export_name)
+  if body_index < 0 {
+    []
+  } else {
+    let graph = @wasm.parse_gc_type_graph(original)
+    gc_run_param_kinds(graph, m, body_index)
+  }
+}
+
+///|
+/// 与 `gc_run_shape` 相同，但把该次调用的 `--arg` 字符串纳入分析：导出函数
+/// 的 i32 参数在 1..2^31-1 的十进制取值可作为规范循环的迭代初值或递增上界，
+/// 也可经扩展进入 i64 表达式窗口；i64 参数在 1..2^63-1 的十进制取值可作为
+/// i64 表达式窗口的叶子、初值或上界。被调函数体没有已知参数，仍保持
+/// `loop-cycle`。
+pub fn gc_run_shape_with_args(
+  original : Bytes,
+  export_name : String,
+  arguments : Array[String],
+) -> GcRunShape raise @wasm.LfError {
+  let m = @wasm.decode_module_gc_casts(original)
+  let imported = m.imported_func_count()
+  let body_count = m.codes.length()
+  let (func_index, body_index) = gc_run_export_indices(m, export_name)
   let graph = @wasm.parse_gc_type_graph(original)
   let body_local_kinds : Array[Array[Int]] = []
   let body_param_kinds : Array[Array[Int]] = []
@@ -2921,7 +2974,7 @@ pub fn gc_run_shape_with_args(
         let _ = try {
           gc_run_apply_edge_weights(
             m.codes, body_local_kinds, body_param_kinds, order, edges,
-            edge_sites, edge_weights, allow_indirect, body_values,
+            edge_sites, edge_weights, allow_indirect, body_values, body_params,
             body_candidates, global_values, i64_global_values,
           )
           counts = gc_run_call_counts(
@@ -2938,7 +2991,7 @@ pub fn gc_run_shape_with_args(
                   instrs, body_local_kinds[node], body_param_kinds[node], cand,
                 )
                 let cand_i64_values = gc_run_known_i64_local_values(
-                  instrs, body_local_kinds[node], body_param_kinds[node],
+                  instrs, body_local_kinds[node], body_param_kinds[node], cand,
                   global_values, i64_global_values, cand_values,
                 )
                 let cand_max = gc_run_body_max(
@@ -2956,7 +3009,8 @@ pub fn gc_run_shape_with_args(
             } else {
               let body_i64_values = gc_run_known_i64_local_values(
                 instrs, body_local_kinds[node], body_param_kinds[node],
-                global_values, i64_global_values, body_values[node],
+                body_params[node], global_values, i64_global_values,
+                body_values[node],
               )
               let own = gc_run_body_max(
                 instrs, costs[node], body_local_kinds[node], allow_indirect,

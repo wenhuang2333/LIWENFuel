@@ -124,7 +124,8 @@ try {
     console.log(JSON.stringify(out));
     process.exit(0);
   }
-  result = fn(...argStrs.map((a) => Number(a)));
+  result = fn(...argStrs.map((a) =>
+    a.startsWith("i64:") ? BigInt(a.slice(4)) : Number(a)));
 } catch (e) {
   trapped = true;
   out.error = String(e);
