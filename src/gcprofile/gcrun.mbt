@@ -1636,28 +1636,29 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 }
 
 ///|
-/// C65：模块的函数体入口闭包前提。只有在表与元素段都不存在、没有导入表、
-/// 函数体没有间接调用操作码（0x11、0x13、0x14、0x15）与 `ref.func`
-/// （0xD2）、全局初始化也没有 `ref.func` 字节时才成立。该条件下定义函数
-/// 只能由函数导出、start 或可达函数体的直接调用进入；宿主无法取得未导出
-/// 或未由 `ref.func` 声明的函数引用。全局初始化按原始字节扫描，字面常量
-/// 中偶然出现的 0xD2 只会让前提更保守地失败。
+/// C65/C66：模块的函数体入口闭包前提。没有导入表；没有表导出（kind 0x01），
+/// 因为宿主可经导出表读取并调用表项；函数体没有间接调用操作码（0x11、0x13、
+/// 0x14、0x15）、`ref.func`（0xD2）与 `table.get`（0x25），间接调用可执行
+/// 表项，后两者可从表或声明中取得未导出函数的引用。C66 起允许定义表与元素
+/// 段存在：表既不导入也不导出、模块内又不读取表项时，元素段中的函数索引
+/// 不会被调用，也不构成入口。全局初始化按原始字节扫描，字面常量中偶然出现
+/// 的 0xD2 只会让前提更保守地失败。
 fn gc_run_function_entries_are_closed(m : @wasm.Module) -> Bool {
   for imp in m.imports {
     if imp.kind == b'\x01' {
       return false
     }
   }
-  for (id, payload) in m.passthrough {
-    let _ = payload
-    if id == 4 || id == 9 {
+  for e in m.exports {
+    if e.kind == b'\x01' {
       return false
     }
   }
   for body in m.codes {
     for ins in body.instrs {
       let op = ins.opcode
-      if op == 0x11 || op == 0x13 || op == 0x14 || op == 0x15 || op == 0xD2 {
+      if op == 0x11 || op == 0x13 || op == 0x14 || op == 0x15 ||
+        op == 0xD2 || op == 0x25 {
         return false
       }
     }

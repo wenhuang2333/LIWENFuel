@@ -8002,7 +8002,7 @@ test "gc c65: a directly called writer still blocks the global" {
 }
 
 ///|
-test "gc c65: a table and element section keep the whole-module scan" {
+test "gc c66: an unexported table and element segment leave the uncalled writer unreachable" {
   let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
     b"\x41\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
@@ -8020,6 +8020,111 @@ test "gc c65: a table and element section keep the whole-module scan" {
       false,
       true,
     ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C66 表与元素段模块：导出的 `run`、由 `run` 直接调用的 `helper`、未被调用
+/// 的 `writer`，一张 funcref 表与引用 `writer` 的活动元素段。表可以导出
+/// （`export_table`）或导入（`import_table`），两者都使入口前提失败；不导出、
+/// 不导入时表项只有模块内 `table.get` 能读取。
+fn gc66_test_module(
+  root_body : Bytes,
+  helper_body : Bytes,
+  writer_body : Bytes,
+  export_table : Bool,
+  import_table : Bool,
+) -> Bytes {
+  let types = b"\x03\x60\x00\x01\x7f\x60\x01\x7f\x01\x7f\x60\x00\x00"
+  let funcs = b"\x03\x00\x01\x02"
+  let imports = if import_table {
+    b"\x02\x09\x01\x01\x6d\x01\x74\x01\x70\x00\x01"
+  } else {
+    b""
+  }
+  let table = if import_table {
+    b""
+  } else {
+    b"\x04\x04\x01\x70\x00\x01"
+  }
+  let globals = b"\x06\x0b\x02\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b"
+  let export_items : Array[Bytes] = [b"\x03\x72\x75\x6e\x00\x00"]
+  if export_table {
+    export_items.push(b"\x03\x74\x61\x62\x01\x00")
+  }
+  let mut export_body = b""
+  let mut e = 0
+  while e < export_items.length() {
+    export_body = export_body + export_items[e]
+    e = e + 1
+  }
+  let export_payload = gc4_test_uleb(export_items.length()) + export_body
+  let exports = b"\x07" + gc4_test_uleb(export_payload.length()) +
+    export_payload
+  let elem = b"\x09\x07\x01\x00\x41\x00\x0b\x01\x02"
+  let code_payload = b"\x03" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(helper_body.length()) + helper_body +
+    gc4_test_uleb(writer_body.length()) + writer_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  imports +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  table + globals + exports + elem +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+test "gc c66: an exported table keeps the whole-module scan" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let writer = b"\x00\x41\x04\x24\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc66_test_module(root, helper, writer, true, false),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c66: a table.get keeps the whole-module scan" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x41\x00\x25\x00\x1a" +
+    b"\x23\x00\x10\x01\x0b"
+  let writer = b"\x00\x41\x04\x24\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc66_test_module(root, helper, writer, false, false),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c66: an imported table keeps the whole-module scan" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let writer = b"\x00\x41\x04\x24\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc66_test_module(root, helper, writer, false, true),
     "run",
   )
   assert_eq(shape.shape, "control-flow")

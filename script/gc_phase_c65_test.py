@@ -96,6 +96,7 @@ def module65(
     export_writer=False,
     start_writer=False,
     table_element=False,
+    export_table=False,
 ):
     types = section(
         1,
@@ -111,6 +112,8 @@ def module65(
     items = [name("run") + bytes([0x00]) + uleb(0)]
     if export_writer:
         items.append(name("write") + bytes([0x00]) + uleb(2))
+    if export_table:
+        items.append(name("tab") + bytes([0x01]) + uleb(0))
     exports = section(7, vec(items))
     start = section(8, b"\x02") if start_writer else b""
     elem = section(9, b"\x01\x00\x41\x00\x0b\x01\x02") if table_element else b""
@@ -161,8 +164,11 @@ FIXTURES = {
         "kind": "control", "expected": 2, "charge": 6,
     },
     "table-element-gate": {
+        # C66 起未导出、未导入的表不再触发闸门；导出表保持宿主可访问，
+        # 继续触发全函数体扫描。
         "payload": module65(
-            ASCEND_ARG_CALL, HELPER_BODY, WRITER_ONE_WRITE, table_element=True
+            ASCEND_ARG_CALL, HELPER_BODY, WRITER_ONE_WRITE,
+            table_element=True, export_table=True,
         ),
         "kind": "control", "expected": 2, "charge": 8,
     },
