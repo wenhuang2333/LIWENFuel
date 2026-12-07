@@ -2,7 +2,7 @@ toolchain: moon 0.1.20261126
 toolchain: moonc v1.0.0-rc1+3c0520448
 toolchain: moonrun 0.1.20261126
 toolchain: exact locked versions matched
-install: verified locked content and versions in /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon
+install: verified locked content and versions in /Users/zhanshishan/Desktop/LIWEN/LIWENFUEL/code/temp/gate_moon
 toolchain: moon 0.1.20261126
 toolchain: moonc v1.0.0-rc1+3c0520448
 toolchain: moonrun 0.1.20261126
