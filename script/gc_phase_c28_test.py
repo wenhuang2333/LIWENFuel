@@ -5,8 +5,9 @@ C28 extends the i64 expression window from C27: `local.get` may now read an
 i64 local that is written exactly once in the function's entry straight-line
 segment (before the first control-flow instruction), with a source that is
 itself a closed i64 expression window over constants, known immutable i64
-globals and earlier known i64 locals. Parameters never contribute; a local
-written twice, assigned after control flow, fed from an i32 local, or
+globals and earlier known i64 locals. Parameters never contribute; C40 supersedes
+the C28 twice-write boundary and a repeated straight-line write uses the last
+known value. A local assigned after control flow, fed from an i32 local, or
 producing zero, negative or overflowing values stays unknown and the loop
 remains `loop-cycle`. The window still forbids reading the loop counter, and
 i64 steps stay constants.
@@ -120,7 +121,7 @@ def i64_local_chain():
 
 
 def i64_local_double_write():
-    # local 1 is written twice, so no value reaches the window.
+    # local 1 is written twice; C40 uses the last write (6).
     return (
         b"\x01\x02\x7e" + b"\x42\x06\x21\x01" + b"\x42\x06\x21\x01" +
         b"\x20\x01\x21\x00" +
@@ -294,13 +295,14 @@ def main():
               str(v8.get("metered", {}).get("charged")))
         return doc, v8
 
-    # 1. Entry straight-line i64 locals feed the canonical i64 loops.
+    # 1. Entry straight-line i64 locals feed the canonical i64 loops; C40
+    #    takes the last of two straight-line writes.
     bounded("i64-local-init", 6, 6, 0, 1, 2, 1, 1)
     bounded("i64-local-bound", 6, 6, 0, 1, 2, 1, 1)
     bounded("i64-local-chain", 6, 6, 0, 1, 2, 1, 1)
+    bounded("i64-local-double", 6, 6, 0, 1, 2, 1, 1)
 
     # 2. Fail-closed forms.
-    unbounded("i64-local-double", 6)
     unbounded("i64-local-block", 6)
 
     # 3. Budget below the local upper bound is an expected difference.

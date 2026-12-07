@@ -10,10 +10,11 @@ from the function entry:
     local.get T as the countdown initial value or the ascending bound.
 
 Parameters written anywhere in the body stay unknown, including writes inside
-the prologue. A local written more than once or assigned after control flow
-stays unknown. Known locals bound the function's own loops; C15 also accepts
-them as direct-call arguments, so the call-argument fixture records that later
-extension rather than a C14 boundary.
+the prologue. A local assigned after control flow stays unknown; C40 supersedes
+the C14 twice-write boundary and accepts repeated straight-line writes when the
+last write is known. Known locals bound the function's own loops; C15 also
+accepts them as direct-call arguments, so the call-argument fixture records
+that later extension rather than a C14 boundary.
 
 Fixtures cover a root local countdown and ascending bound, a root parameter
 copied to a local, a callee local copy of a propagated parameter, two negative
@@ -220,7 +221,7 @@ FIXTURES = {
     "callee-local-ascending": two_func_module(
         b"\x00" + SITE + b"\x41\x06\x10\x01\x0b", callee_local_ascending()
     ),
-    # Two prologue writes: unknown; original runs seven trips, charges 14.
+    # Two prologue writes: C40 takes the last write; seven trips, 2*7 = 14.
     "local-two-writes": one_func_module(local_two_writes()),
     # Assignment after the first control-flow opcode: unknown; six trips.
     "local-after-block": one_func_module(local_after_block()),
@@ -404,9 +405,10 @@ def main():
     bounded("callee-local-countdown", 8, 8, 1, 1, 4, 2, 2)
     bounded("callee-local-ascending", 8, 8, 1, 1, 4, 2, 2)
 
-    # 4. Multiple writes, post-control-flow assignment and a written parameter
-    #    copied to a local all stay unknown.
-    unbounded("local-two-writes", 14)
+    # 4. C40 accepts two straight-line writes with the last write known; a
+    #    post-control-flow assignment and a written parameter copied to a local
+    #    stay unknown.
+    bounded("local-two-writes", 14, 14, 0, 1, 2, 1, 1)
     unbounded("local-after-block", 12)
     unbounded("param-written-local-copy", 14, argument="4")
 
