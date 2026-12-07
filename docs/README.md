@@ -66,7 +66,8 @@
 - [GC-PHASE-C48-BASELINE.md](GC-PHASE-C48-BASELINE.md) — Phase C C48 纯 i64 表达式调用结果基线：零参数单 i64 结果的函数体由单条覆盖全体的纯 i64 表达式折叠为非负已知值，常量、已知不可变全局、窗口内写入、二元运算、比较与扩展可用；函数体内直接调用、表达式之外指令、未知局部、参数、多结果与非 i64 结果保持未观测（历史，自 2026-12-07 起由 C49 取代）
 - [GC-PHASE-C49-BASELINE.md](GC-PHASE-C49-BASELINE.md) — Phase C C49 组合 i64 调用结果基线：函数体内的直接调用引用其他函数体的已知 i64 结果，按最小不动点逐轮解析，翻转轮次不超过函数体数量；自递归、互相调用、未知被调、表达式之外指令与参数/多结果/非 i64 结果保持未观测（历史，自 2026-12-07 起由 C50 取代）
 - [GC-PHASE-C50-BASELINE.md](GC-PHASE-C50-BASELINE.md) — Phase C C50 循环界调用结果基线：已知 i64 直接调用结果作为规范循环的 i64 递减初值或 i64 递增上界表达式，递减形状调用一次、递增形状每轮调用但结果为常量；未知/零值结果、i32 窗口与循环步长仍保持未观测（历史，自 2026-12-07 起由 C51 取代）
-- [GC-PHASE-C51-BASELINE.md](GC-PHASE-C51-BASELINE.md) — Phase C C51 未写可变全局基线：定义的可变全局在初始化为常量、未被全局导出且任何函数体都不执行 `global.set` 时作为已知常量，可用于直接调用实参、规范循环初值/上界与表达式窗口；写入扫描覆盖不可达函数体，导入全局保持未知
+- [GC-PHASE-C51-BASELINE.md](GC-PHASE-C51-BASELINE.md) — Phase C C51 未写可变全局基线：定义的可变全局在初始化为常量、未被全局导出且任何函数体都不执行 `global.set` 时作为已知常量，可用于直接调用实参、规范循环初值/上界与表达式窗口；写入扫描覆盖不可达函数体，导入全局保持未知（历史，自 2026-12-07 起由 C52 取代）
+- [GC-PHASE-C52-BASELINE.md](GC-PHASE-C52-BASELINE.md) — Phase C C52 同值可变全局写入基线：紧邻 `global.set` 的同类型同值常量写入不阻止全局，可变定义全局保持已知常量；异值、非常量与导出写入保持未知
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

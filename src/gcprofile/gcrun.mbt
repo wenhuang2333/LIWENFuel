@@ -1294,9 +1294,10 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 ///|
 /// 全局索引空间中不能按常量初始值使用的定义全局。C51 起，可变全局只要
 /// 没有被任何函数体的 `global.set`（0x24）写入、也没有以全局导出
-/// （kind 0x03）暴露给宿主，就仍是常量。这里只收集两类阻塞来源：整份
-/// 代码节的 `global.set` 目标（不看可达性，保守处理）与全局导出项；导入
-/// 全局没有初始化表达式，由调用方直接记为未知。
+/// （kind 0x03）暴露给宿主，就仍是常量。C52 起，紧邻 `global.set` 之前的
+/// 常量写入者若与初始化常量同值同类型，该写入不阻止全局；写入值不同或
+/// 无法确认时仍阻止。写入扫描不看可达性，保守覆盖全部函数体；导出项一律
+/// 阻止；导入全局没有初始化表达式，由调用方直接记为未知。
 fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
   let total = m.imported_global_count() + m.globals.length()
   let blocked : Array[Bool] = []
@@ -1310,20 +1311,66 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
       blocked[e.index] = true
     }
   }
+  let imported = m.imported_global_count()
   for code in m.codes {
-    for ins in code.instrs {
+    let instrs = code.instrs
+    let mut j = 0
+    while j < instrs.length() {
+      let ins = instrs[j]
       if ins.opcode == 0x24 {
         match ins.imm {
           @wasm.Imm::Idx(value) =>
-            if value >= 0 && value < total {
-              blocked[value] = true
+            if value >= imported && value < total {
+              let entry = m.globals[value - imported]
+              let same = j > 0 &&
+                gc_run_global_write_keeps_constant(entry, instrs[j - 1])
+              if !same {
+                blocked[value] = true
+              }
             }
           _ => ()
         }
       }
+      j = j + 1
     }
   }
   blocked
+}
+
+///|
+/// 定义的可变全局条目在一次 `global.set` 之下是否仍等于初始化常量。只有
+/// 紧邻的前一条指令是匹配值类型的 `i32.const`/`i64.const`，且常量与初始化
+/// 值逐值相等时才成立。非常量写入、异值写入、不可变条目、未知初始化与
+/// 其他写前指令都返回假，由调用方将全局记为未知。
+fn gc_run_global_write_keeps_constant(
+  entry : Bytes,
+  prev : @wasm.Instr,
+) -> Bool {
+  if entry.length() < 5 || entry[1].to_int() != 0x01 {
+    return false
+  }
+  if entry[0].to_int() == 0x7F {
+    let known = gc_run_global_entry_value(entry, true)
+    if known < 0L || prev.opcode != 0x41 {
+      return false
+    }
+    match prev.imm {
+      @wasm.Imm::I32(value) =>
+        known == gc_run_wrap_i32(value.to_int64())
+      _ => false
+    }
+  } else if entry[0].to_int() == 0x7E {
+    let known = gc_run_i64_global_entry_value(entry, true)
+    if known < 0L || prev.opcode != 0x42 {
+      return false
+    }
+    match prev.imm {
+      @wasm.Imm::I64(value) => known == value
+      _ => false
+    }
+  } else {
+    false
+  }
 }
 
 ///|
