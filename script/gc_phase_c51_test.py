@@ -117,7 +117,7 @@ MUTABLE_I64_6 = b"\x01\x7e\x01\x42\x06\x0b"
 MUTABLE_I64_5 = b"\x01\x7e\x01\x42\x05\x0b"
 
 
-def one_param_module(root_body, helper_body, global_payload):
+def one_param_module(root_body, helper_body, global_payload, export_helper=False):
     types = section(
         1,
         vec([
@@ -127,7 +127,10 @@ def one_param_module(root_body, helper_body, global_payload):
     )
     funcs = section(3, vec([bytes([0x00]), bytes([0x01])]))
     globals_ = section(6, global_payload)
-    exports = section(7, vec([name("run") + bytes([0x00]) + uleb(0)]))
+    items = [name("run") + bytes([0x00]) + uleb(0)]
+    if export_helper:
+        items.append(name("write") + bytes([0x00]) + uleb(1))
+    exports = section(7, vec(items))
     code = section(
         10,
         vec([uleb(len(root_body)) + root_body, uleb(len(helper_body)) + helper_body]),
@@ -185,7 +188,11 @@ FIXTURES = {
         "edges": 0, "executions": 1,
     },
     "mutable-written": {
-        "payload": one_param_module(COUNTDOWN_GLOBAL_INIT, LEAF_WRITING, MUTABLE_I32_6),
+        # C65 起未导出的写入函数体不再计入写入扫描；把写入函数导出为入口，
+        # 保持“可达的 global.set 阻止全局常量”的原意。
+        "payload": one_param_module(
+            COUNTDOWN_GLOBAL_INIT, LEAF_WRITING, MUTABLE_I32_6, export_helper=True
+        ),
         "kind": "control", "expected": 2, "charge": 6,
     },
     "mutable-exported": {

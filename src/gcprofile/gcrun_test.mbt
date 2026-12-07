@@ -3527,7 +3527,7 @@ test "gc c23: a written mutable global keeps a countdown unbounded" {
   let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
-    b"\x0b\x41\x00\x0b"
+    b"\x0b\x41\x06\x10\x01\x1a\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(
     gc22_test_global_module(
       root, b"\x00\x41\x00\x24\x00\x41\x00\x0b", b"\x01\x7f\x01\x41\x06\x0b",
@@ -3828,7 +3828,7 @@ test "gc c26: a written mutable i64 global keeps a countdown unbounded" {
   let root = b"\x01\x01\x7e" + b"\x23\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
-    b"\x0b\x41\x00\x0b"
+    b"\x0b\x41\x06\x10\x01\x1a\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(
     gc22_test_global_module(
       root, b"\x00\x42\x00\x24\x00\x41\x00\x0b", b"\x01\x7e\x01\x42\x06\x0b",
@@ -6690,7 +6690,7 @@ test "gc c52: a different-value i64 write blocks the global" {
   let root = b"\x01\x01\x7e" + b"\x23\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
-    b"\x0b\x41\x00\x0b"
+    b"\x0b\x41\x06\x10\x01\x1a\x41\x00\x0b"
   let helper = b"\x00\x42\x05\x24\x00\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(
     gc22_test_global_module(root, helper, b"\x01\x7e\x01\x42\x06\x0b"),
@@ -6880,7 +6880,7 @@ test "gc c55: a write inside a block is not an entry write" {
   let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
-    b"\x0b\x41\x00\x0b"
+    b"\x0b\x41\x06\x10\x01\x1a\x41\x00\x0b"
   let helper = b"\x01\x01\x7f" + b"\x02\x40\x41\x06\x21\x01\x0b\x20\x01\x24\x00" +
     b"\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(
@@ -6971,7 +6971,7 @@ test "gc c56: two entry writes with different values block" {
   let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
-    b"\x0b\x41\x00\x0b"
+    b"\x0b\x41\x06\x10\x01\x1a\x41\x00\x0b"
   let helper = b"\x01\x01\x7f" +
     b"\x41\x06\x21\x01\x41\x04\x21\x01\x02\x40\x20\x01\x24\x00\x0b" +
     b"\x41\x00\x0b"
@@ -6988,7 +6988,7 @@ test "gc c56: a later block write with a different value blocks" {
   let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
-    b"\x0b\x41\x00\x0b"
+    b"\x0b\x41\x06\x10\x01\x1a\x41\x00\x0b"
   let helper = b"\x01\x01\x7f" +
     b"\x41\x06\x21\x01\x02\x40\x41\x04\x21\x01\x0b\x20\x01\x24\x00" +
     b"\x41\x00\x0b"
@@ -7024,7 +7024,7 @@ test "gc c55: a different sole entry write blocks the global" {
   let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
-    b"\x0b\x41\x00\x0b"
+    b"\x0b\x41\x06\x10\x01\x1a\x41\x00\x0b"
   let helper = b"\x01\x01\x7f" + b"\x41\x04\x21\x01\x02\x40\x20\x01\x24\x00\x0b" +
     b"\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(
@@ -7040,7 +7040,7 @@ test "gc c55: a sole write after the read is not used" {
   let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
-    b"\x0b\x41\x00\x0b"
+    b"\x0b\x41\x06\x10\x01\x1a\x41\x00\x0b"
   let helper = b"\x01\x01\x7f" +
     b"\x02\x40\x20\x01\x24\x00\x0b\x41\x06\x21\x01" +
     b"\x41\x00\x0b"
@@ -7057,7 +7057,7 @@ test "gc c54: the nearest same-run local write wins" {
   let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
-    b"\x0b\x41\x00\x0b"
+    b"\x0b\x41\x06\x10\x01\x1a\x41\x00\x0b"
   let helper = b"\x01\x01\x7f" + b"\x41\x06\x21\x01\x41\x07\x21\x01\x20\x01\x24\x00" +
     b"\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(
@@ -7786,6 +7786,239 @@ test "gc c57: a different immutable source blocks the global" {
       root,
       helper,
       b"\x02\x7f\x01\x41\x06\x0b\x7f\x00\x41\x04\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C65 三函数模块：导出的 `run`、由 `run` 直接调用的 `helper`，以及可选的
+/// `writer` 入口。`writer` 未进入入口时其函数体不执行；`writer_exported`
+/// 把 `writer` 作为函数导出，`writer_start` 把它设为 start，`table_element`
+/// 增加一张 funcref 表与引用 `writer` 的活动元素段（无间接调用）。全局节
+/// 由调用方给出。
+fn gc65_test_module(
+  root_body : Bytes,
+  helper_body : Bytes,
+  writer_body : Bytes,
+  global_payload : Bytes,
+  writer_exported : Bool,
+  writer_start : Bool,
+  table_element : Bool,
+) -> Bytes {
+  let types = b"\x03\x60\x00\x01\x7f\x60\x01\x7f\x01\x7f\x60\x00\x00"
+  let funcs = b"\x03\x00\x01\x02"
+  let exports = if writer_exported {
+    b"\x02\x03\x72\x75\x6e\x00\x00\x05\x77\x72\x69\x74\x65\x00\x02"
+  } else {
+    b"\x01\x03\x72\x75\x6e\x00\x00"
+  }
+  let table = if table_element {
+    b"\x04\x04\x01\x70\x00\x01"
+  } else {
+    b""
+  }
+  let start = if writer_start {
+    b"\x08\x01\x02"
+  } else {
+    b""
+  }
+  let elem = if table_element {
+    b"\x09\x07\x01\x00\x41\x00\x0b\x01\x02"
+  } else {
+    b""
+  }
+  let code_payload = b"\x03" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(helper_body.length()) + helper_body +
+    gc4_test_uleb(writer_body.length()) + writer_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  table +
+  b"\x06" + gc4_test_uleb(global_payload.length()) + global_payload +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  start + elem +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+test "gc c65: an uncalled writer body does not block the global" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let writer = b"\x00\x41\x04\x24\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc65_test_module(
+      root,
+      helper,
+      writer,
+      b"\x02\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b",
+      false,
+      false,
+      false,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c65: an uncalled writer with two writes does not block the global" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let writer = b"\x00\x41\x04\x24\x00\x41\x05\x24\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc65_test_module(
+      root,
+      helper,
+      writer,
+      b"\x02\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b",
+      false,
+      false,
+      false,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c65: an uncalled writer with branch writes does not block the global" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let writer = b"\x00\x41\x00\x04\x40\x41\x04\x24\x00\x0b" +
+    b"\x41\x01\x04\x40\x41\x05\x24\x00\x0b\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc65_test_module(
+      root,
+      helper,
+      writer,
+      b"\x02\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b",
+      false,
+      false,
+      false,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c65: an exported writer still blocks the global" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let writer = b"\x00\x41\x04\x24\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc65_test_module(
+      root,
+      helper,
+      writer,
+      b"\x02\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b",
+      true,
+      false,
+      false,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c65: a start writer still blocks the global" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let writer = b"\x00\x41\x04\x24\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc65_test_module(
+      root,
+      helper,
+      writer,
+      b"\x02\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b",
+      false,
+      true,
+      false,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c65: a directly called writer still blocks the global" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x10\x02\x23\x00\x10\x01\x0b"
+  let writer = b"\x00\x41\x04\x24\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc65_test_module(
+      root,
+      helper,
+      writer,
+      b"\x02\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b",
+      false,
+      false,
+      false,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c65: a table and element section keep the whole-module scan" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let writer = b"\x00\x41\x04\x24\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc65_test_module(
+      root,
+      helper,
+      writer,
+      b"\x02\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b",
+      false,
+      false,
+      true,
     ),
     "run",
   )

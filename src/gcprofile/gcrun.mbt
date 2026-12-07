@@ -1636,6 +1636,103 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 }
 
 ///|
+/// C65：模块的函数体入口闭包前提。只有在表与元素段都不存在、没有导入表、
+/// 函数体没有间接调用操作码（0x11、0x13、0x14、0x15）与 `ref.func`
+/// （0xD2）、全局初始化也没有 `ref.func` 字节时才成立。该条件下定义函数
+/// 只能由函数导出、start 或可达函数体的直接调用进入；宿主无法取得未导出
+/// 或未由 `ref.func` 声明的函数引用。全局初始化按原始字节扫描，字面常量
+/// 中偶然出现的 0xD2 只会让前提更保守地失败。
+fn gc_run_function_entries_are_closed(m : @wasm.Module) -> Bool {
+  for imp in m.imports {
+    if imp.kind == b'\x01' {
+      return false
+    }
+  }
+  for (id, payload) in m.passthrough {
+    let _ = payload
+    if id == 4 || id == 9 {
+      return false
+    }
+  }
+  for body in m.codes {
+    for ins in body.instrs {
+      let op = ins.opcode
+      if op == 0x11 || op == 0x13 || op == 0x14 || op == 0x15 || op == 0xD2 {
+        return false
+      }
+    }
+  }
+  for entry in m.globals {
+    let mut i = 0
+    while i < entry.length() {
+      if entry[i].to_int() == 0xD2 {
+        return false
+      }
+      i = i + 1
+    }
+  }
+  true
+}
+
+///|
+/// C65：定义函数体是否可能执行的闭包。入口是全部函数导出（kind 0x00）与
+/// start；从入口沿直接 `call`（0x10）与直接 `return_call`（0x12）的目标
+/// 继续扩展。返回值按代码节下标（即定义函数下标减去导入函数数）排列；
+/// `gc_run_function_entries_are_closed` 不成立时全部为 true，保持全函数
+/// 扫描。未进入闭包的定义函数体不会执行，其 `global.set` 不阻止全局。
+fn gc_run_reachable_functions(m : @wasm.Module) -> Array[Bool] {
+  let imported = m.imported_func_count()
+  let bodies = m.codes.length()
+  let closed = gc_run_function_entries_are_closed(m)
+  let reachable : Array[Bool] = []
+  let mut i = 0
+  while i < bodies {
+    reachable.push(!closed)
+    i = i + 1
+  }
+  if !closed {
+    return reachable
+  }
+  let total = imported + bodies
+  for e in m.exports {
+    if e.kind == b'\x00' && e.index >= imported && e.index < total {
+      reachable[e.index - imported] = true
+    }
+  }
+  match m.start {
+    Some(index) =>
+      if index >= imported && index < total {
+        reachable[index - imported] = true
+      }
+    None => ()
+  }
+  let mut changed = true
+  while changed {
+    changed = false
+    let mut c = 0
+    while c < bodies {
+      if reachable[c] {
+        for ins in m.codes[c].instrs {
+          if ins.opcode == 0x10 || ins.opcode == 0x12 {
+            match ins.imm {
+              @wasm.Imm::Idx(target) =>
+                if target >= imported && target < total &&
+                  !reachable[target - imported] {
+                  reachable[target - imported] = true
+                  changed = true
+                }
+              _ => ()
+            }
+          }
+        }
+      }
+      c = c + 1
+    }
+  }
+  reachable
+}
+
+///|
 /// 全局索引空间中不能按常量初始值使用的定义全局。C51 起，可变全局只要
 /// 没有被任何函数体的 `global.set`（0x24）写入、也没有以全局导出
 /// （kind 0x03）暴露给宿主，就仍是常量。C52 起，紧邻 `global.set` 之前的
@@ -1652,8 +1749,11 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 /// `gc_run_reachable_instrs`），C60 起字面常量条件的未执行 `if` 臂同样跳过，
 /// C61 起字面非 0 条件的 `br_if` 之后的同层指令也跳过；C64 起条件窗口的
 /// `global.get` 叶子可读取不可变、字面初始化定义全局的已知值（条件数组在
-/// 不动点之前固定，不随可变全局的假定常量变化）；其余写入仍全部覆盖；
-/// 导出项一律阻止；导入全局没有初始化表达式，由调用方直接记为未知。
+/// 不动点之前固定，不随可变全局的假定常量变化）；C65 起，入口闭包（全部
+/// 函数导出、start 与直接调用闭包）之外的定义函数体的写入也不计入扫描，
+/// 表、元素段、导入表、间接调用或 `ref.func` 存在时仍按全函数扫描；其余
+/// 写入仍全部覆盖；导出项一律阻止；导入全局没有初始化表达式，由调用方
+/// 直接记为未知。
 fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
   let total = m.imported_global_count() + m.globals.length()
   let blocked : Array[Bool] = []
@@ -1706,6 +1806,7 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
     )
     r = r + 1
   }
+  let reachable_functions = gc_run_reachable_functions(m)
   let mut changed = true
   while changed {
     changed = false
@@ -1713,10 +1814,12 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
     while c < m.codes.length() {
       let instrs = m.codes[c].instrs
       let reachable = reachable_codes[c]
+      let body_reachable = c >= 0 && c < reachable_functions.length() &&
+        reachable_functions[c]
       let mut j = 0
       while j < instrs.length() {
         let ins = instrs[j]
-        if ins.opcode == 0x24 && reachable[j] {
+        if body_reachable && ins.opcode == 0x24 && reachable[j] {
           match ins.imm {
             @wasm.Imm::Idx(value) =>
               if value >= imported && value < total && !blocked[value] {

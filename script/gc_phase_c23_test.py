@@ -62,7 +62,7 @@ def name(s):
     return uleb(len(raw)) + raw
 
 
-def one_param_module(root_body, helper_body, global_payload):
+def one_param_module(root_body, helper_body, global_payload, export_helper=False):
     types = section(
         1,
         vec([
@@ -72,7 +72,10 @@ def one_param_module(root_body, helper_body, global_payload):
     )
     funcs = section(3, vec([bytes([0x00]), bytes([0x01])]))
     globals_ = section(6, global_payload)
-    exports = section(7, vec([name("run") + bytes([0x00]) + uleb(0)]))
+    items = [name("run") + bytes([0x00]) + uleb(0)]
+    if export_helper:
+        items.append(name("write") + bytes([0x00]) + uleb(1))
+    exports = section(7, vec(items))
     code = section(
         10,
         vec([uleb(len(root_body)) + root_body, uleb(len(helper_body)) + helper_body]),
@@ -116,9 +119,11 @@ FIXTURES = {
         ascending_global_bound(), LEAF, b"\x01\x7f\x00\x41\x05\x0b",
     ),
     # A mutable global that a body writes is unknown even when initialized
-    # to 6.
+    # to 6. C65 起未导出的写入函数体不再计入写入扫描；把写入函数导出为入口，
+    # 保持“可达的 global.set 阻止全局常量”的原意。
     "global-mutable-init": one_param_module(
         countdown_global_init(), LEAF_WRITING, b"\x01\x7f\x01\x41\x06\x0b",
+        export_helper=True,
     ),
     # A zero-valued global is outside the known-value domain.
     "global-zero-bound": one_param_module(

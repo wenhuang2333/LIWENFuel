@@ -1,0 +1,31 @@
+gc-phase-c65-baseline: gc-phase-c65-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 237
+source-digest-sha256: fc8518552d5710a1bb97f72b8f5ed9b025dda152b8bf8db8ae47f2cce1692afe
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-uncalled-writer-one-write-original-sha256: 5d0d51c9bd73a5e252c3401b4086f0377f2be598357deface6fc69fabc432481
+fixture-uncalled-writer-one-write-instrumented-sha256: f165aa6fcbbbefea0da26b2cbfab14a0bdc06fa42baa697eef45c6fd3ae87d46
+fixture-uncalled-writer-two-writes-original-sha256: 9f075516a061f5a7e2e65288959afb9fcf405bef99f8ed4c657fa8f43ed71287
+fixture-uncalled-writer-two-writes-instrumented-sha256: 2bd17dc4323bbb5f5ed95a51afc74f7b992cc6bada2b90ffadb7ee079537bca2
+fixture-uncalled-writer-branch-writes-original-sha256: 47b8a7c7bcfc5b7bd735e2363039bf8aed0f9d1c83eb4cc639c53f85f926067f
+fixture-uncalled-writer-branch-writes-instrumented-sha256: f1e2495f244e5f75de4dcbc7e8015f9196ec9f02ebfdc320e99db78dd7dcc002
+fixture-exported-writer-original-sha256: 6329e0155106837e1137db01740390243d1f13477c37720912958a57d145bd49
+fixture-exported-writer-instrumented-sha256: 092b2d3fce0bb290337b42c2410327c4b8c9cd0d723eb8885244df9ce304509f
+fixture-start-writer-original-sha256: 663f2f8531d2a07dfa72623d8d7d3b049d36a7bfaa622ae16f3dd21012e1456b
+fixture-start-writer-instrumented-sha256: 64b53222e65c7da9a3ac842871d005a7678a56d0250a94defd6f7ca5932046d9
+fixture-called-writer-original-sha256: 5208a20cc1208f3ab747f2fe03b1f7e1a90e5862543a9ebcce1ec3c64871bcbc
+fixture-called-writer-instrumented-sha256: b2e6cfbc9a224a6cb84513c706a89496befc2d90598867424b5af70f06a740b4
+fixture-table-element-gate-original-sha256: 2e5cd9492e142786ee1f024279a6a181cd90d61ff2a28d757d8c3276d5f9e156
+fixture-table-element-gate-instrumented-sha256: c92ac21e39d35d8eca50c7229789c612ab4b2ccf73058cc9f63ee663884a9eed
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: uncalled-writer-one-write bound 8 charge 8; uncalled-writer-two-writes bound 8 charge 8; uncalled-writer-branch-writes bound 8 charge 8; exported-writer control-flow loop-cycle bound none expected 2 charge 8; start-writer control-flow loop-cycle bound none expected 2 charge 6; called-writer control-flow loop-cycle bound none expected 2 charge 6; table-element-gate control-flow loop-cycle bound none expected 2 charge 8; budget 1 below static 4 charge 2
+contract: gc_phase_c65_test 134/134 cases passed
+external: wasm-tools validate 14/14 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 689/689 on each of wasm, wasm-gc, js, native; native full suite 1295/1295
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed

@@ -63,7 +63,7 @@ def name(s):
     return uleb(len(raw)) + raw
 
 
-def one_param_module(root_body, helper_body, global_payload):
+def one_param_module(root_body, helper_body, global_payload, export_helper=False):
     types = section(
         1,
         vec([
@@ -73,7 +73,10 @@ def one_param_module(root_body, helper_body, global_payload):
     )
     funcs = section(3, vec([bytes([0x00]), bytes([0x01])]))
     globals_ = section(6, global_payload) if global_payload else b""
-    exports = section(7, vec([name("run") + bytes([0x00]) + uleb(0)]))
+    items = [name("run") + bytes([0x00]) + uleb(0)]
+    if export_helper:
+        items.append(name("write") + bytes([0x00]) + uleb(1))
+    exports = section(7, vec(items))
     code = section(
         10,
         vec([uleb(len(root_body)) + root_body, uleb(len(helper_body)) + helper_body]),
@@ -116,9 +119,11 @@ FIXTURES = {
     "i64-global-bound": one_param_module(
         i64_ascending_bound(), LEAF, b"\x01\x7e\x00\x42\x05\x0b",
     ),
-    # A mutable i64 global that a body writes stays unknown.
+    # A mutable i64 global that a body writes stays unknown. C65 起未导出的
+    # 写入函数体不再计入写入扫描；把写入函数导出为入口，保持原意。
     "i64-mutable-init": one_param_module(
         i64_countdown_init(), LEAF_I64_WRITING, b"\x01\x7e\x01\x42\x06\x0b",
+        export_helper=True,
     ),
     # A zero-valued i64 global is outside the known-value domain.
     "i64-zero-bound": one_param_module(

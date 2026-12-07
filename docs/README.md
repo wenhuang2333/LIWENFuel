@@ -79,7 +79,8 @@
 - [GC-PHASE-C61-BASELINE.md](GC-PHASE-C61-BASELINE.md) — Phase C C61 常量条件 br_if 基线：`br_if` 条件恰为非 0 字面 `i32.const` 时分支必然发生，分支之后的同层写入不计入来源扫描；条件为 0 或未知时后续写入仍全部计入（历史，自 2026-12-08 起由 C62 取代）
 - [GC-PHASE-C62-BASELINE.md](GC-PHASE-C62-BASELINE.md) — Phase C C62 常量条件表达式基线：`if`/`br_if` 条件可由 `i32.eqz`、i32 比较与 i32 二元运算折叠出的自闭合字面表达式给出，假比较/假 `eqz` 跳过 then 臂、真比较跳过 else 臂、非 0 算术条件跳过分支之后的同层写入；求值失败、折叠值超出 0..2^31-1 或条件含局部/全局/调用时两臂与后续写入仍全部计入（历史，自 2026-12-08 起由 C63 取代）
 - [GC-PHASE-C63-BASELINE.md](GC-PHASE-C63-BASELINE.md) — Phase C C63 字面 i64 条件基线：`if`/`br_if` 条件可由 `i64.const`、`i64.eqz`、i64 比较、i64 二元运算与 i32/i64 类型扩展组成的 i64 子表达式折叠，最终折叠为 0..2^31-1 的 i32；真/假与非 0 结果按 C60–C62 规则收窄，负 i64 常量、i64 结果越界与求值失败保持两臂与后续写入全部计入（历史，自 2026-12-08 起由 C64 取代）
-- [GC-PHASE-C64-BASELINE.md](GC-PHASE-C64-BASELINE.md) — Phase C C64 不可变全局条件基线：`if`/`br_if` 条件窗口可读取不可变、字面初始化定义全局的 `global.get` 值并折叠为 0..2^31-1 的 i32，按 C60–C63 规则收窄；可变定义全局、导入全局、负字面初始化与求值失败保持两臂与后续写入全部计入
+- [GC-PHASE-C64-BASELINE.md](GC-PHASE-C64-BASELINE.md) — Phase C C64 不可变全局条件基线：`if`/`br_if` 条件窗口可读取不可变、字面初始化定义全局的 `global.get` 值并折叠为 0..2^31-1 的 i32，按 C60–C63 规则收窄；可变定义全局、导入全局、负字面初始化与求值失败保持两臂与后续写入全部计入（历史，自 2026-12-08 起由 C65 取代）
+- [GC-PHASE-C65-BASELINE.md](GC-PHASE-C65-BASELINE.md) — Phase C C65 不可达函数体基线：从函数导出与 `start` 出发沿直接 `call`/`return_call` 求定义函数体的入口闭包，闭包外函数体的 `global.set` 不再阻止可变全局；模块含表、元素段、`ref.func` 或间接/函数引用调用时回退全函数体扫描
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态
