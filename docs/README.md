@@ -64,7 +64,8 @@
 - [GC-PHASE-C46-BASELINE.md](GC-PHASE-C46-BASELINE.md) — Phase C C46 循环体内汇合基线：循环体直线前缀可包含 void `if`/`else`，两臂直线型且臂末写入相同已知值时汇合点采用该值；无 `else` 的 void `if` 只有 then 臂写入汇合前相同值才合并；臂内嵌套控制、异值汇合与读取前分支保持未知，汇合后的直线写入继续更新到调用点（历史，自 2026-12-07 起由 C47 取代）
 - [GC-PHASE-C47-BASELINE.md](GC-PHASE-C47-BASELINE.md) — Phase C C47 循环体内嵌套汇合基线：循环体前缀的 void `if`/`else` 汇合可以嵌套，臂内继续出现 void `if`/`else` 时按同值规则逐层合并，多层同值汇合把已知值带到调用点；嵌套深度超过 64 层、臂内其他结构控制与任一层异值汇合保持未知（历史，自 2026-12-07 起由 C48 取代）
 - [GC-PHASE-C48-BASELINE.md](GC-PHASE-C48-BASELINE.md) — Phase C C48 纯 i64 表达式调用结果基线：零参数单 i64 结果的函数体由单条覆盖全体的纯 i64 表达式折叠为非负已知值，常量、已知不可变全局、窗口内写入、二元运算、比较与扩展可用；函数体内直接调用、表达式之外指令、未知局部、参数、多结果与非 i64 结果保持未观测（历史，自 2026-12-07 起由 C49 取代）
-- [GC-PHASE-C49-BASELINE.md](GC-PHASE-C49-BASELINE.md) — Phase C C49 组合 i64 调用结果基线：函数体内的直接调用引用其他函数体的已知 i64 结果，按最小不动点逐轮解析，翻转轮次不超过函数体数量；自递归、互相调用、未知被调、表达式之外指令与参数/多结果/非 i64 结果保持未观测
+- [GC-PHASE-C49-BASELINE.md](GC-PHASE-C49-BASELINE.md) — Phase C C49 组合 i64 调用结果基线：函数体内的直接调用引用其他函数体的已知 i64 结果，按最小不动点逐轮解析，翻转轮次不超过函数体数量；自递归、互相调用、未知被调、表达式之外指令与参数/多结果/非 i64 结果保持未观测（历史，自 2026-12-07 起由 C50 取代）
+- [GC-PHASE-C50-BASELINE.md](GC-PHASE-C50-BASELINE.md) — Phase C C50 循环界调用结果基线：已知 i64 直接调用结果作为规范循环的 i64 递减初值或 i64 递增上界表达式，递减形状调用一次、递增形状每轮调用但结果为常量；未知/零值结果、i32 窗口与循环步长仍保持未观测
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

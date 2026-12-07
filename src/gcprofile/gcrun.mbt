@@ -570,7 +570,7 @@ fn gc_run_apply_edge_weights(
       )
       let (open_end, _, loop_trips) = gc_run_branch_layout(
         instrs, local_kinds[node], allow_indirect, known_values,
-        global_values, i64_global_values, i64_values,
+        global_values, i64_global_values, i64_values, i64_results,
       )
       let ctx_weights : Array[Int64] = []
       let mut ck = 0
@@ -3316,7 +3316,10 @@ fn gc_run_propagate_params(
 /// 的值来自已知全局值域：只有不可变 i32、单个 `i32.const 0..2^31-1`
 /// 初始化的定义全局才可得；导入、可变、负值及其他初始化形式保持
 /// `loop-cycle`，C38 起零值全局是已知 0 但作为循环界仍保持 `loop-cycle`。
-/// 循环步长仍只接受常量。
+/// C50 起 i64 初值与上界窗口还可以包含结果为已知的非负 `i64` 的直接调用
+/// （0x10）：被调函数按 C48/C49 的纯表达式规则求值，调用点在递减形状的
+/// 初值处只执行一次，在递增形状的上界处每轮执行一次但结果是常量；i32
+/// 窗口与循环步长仍只接受原有操作码，直接调用保持 `loop-cycle`。
 /// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含不可枚举的
 /// 间接调用；直接调用、直接尾调用与可枚举目标集合的 `call_indirect` 按外层
 /// 循环迭代次数加权计入调用边。任何不匹配都按 `loop-cycle` 拒绝。
@@ -3330,6 +3333,7 @@ fn gc_run_loop_trip(
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
   i64_local_values : Array[Int64],
+  i64_results : Array[Int64],
 ) -> Int64 raise @wasm.LfError {
   let loop_offset = instrs[start].offset
   match instrs[start].imm {
@@ -3371,7 +3375,7 @@ fn gc_run_loop_trip(
   } else if counter_kind == 0x7e {
     let value = gc_run_i64_expression_value(
       instrs, start - 2, local_kinds, global_values, i64_global_values,
-      known_values, i64_local_values, counter, [],
+      known_values, i64_local_values, counter, i64_results,
     )
     if value < 1L {
       gc_run_loop_unbounded(init_const.offset)
@@ -3515,7 +3519,7 @@ fn gc_run_loop_trip(
     if bound.opcode == 0x42 {
       bound_start = end - 3
     } else if init_kind == 0x7e {
-      bound_start = gc_run_i64_expression_start(instrs, end - 3, [])
+      bound_start = gc_run_i64_expression_start(instrs, end - 3, i64_results)
     } else {
       bound_start = gc_run_loop_expression_start(instrs, end - 3)
     }
@@ -3582,7 +3586,7 @@ fn gc_run_loop_trip(
       }
       let bound_value = gc_run_i64_expression_value(
         instrs, end - 3, local_kinds, global_values, i64_global_values,
-        known_values, i64_local_values, counter, [],
+        known_values, i64_local_values, counter, i64_results,
       )
       if bound_value < 1L {
         gc_run_loop_unbounded(bound.offset)
@@ -3657,6 +3661,7 @@ fn gc_run_branch_layout(
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
   i64_local_values : Array[Int64],
+  i64_results : Array[Int64],
 ) -> (Array[Int], Array[Int], Array[Int64]) raise @wasm.LfError {
   let n = instrs.length()
   let open_end : Array[Int] = []
@@ -3704,7 +3709,7 @@ fn gc_run_branch_layout(
             }
             loop_trips[start] = gc_run_loop_trip(
               instrs, start, k, local_kinds, allow_indirect, known_values,
-              global_values, i64_global_values, i64_local_values,
+              global_values, i64_global_values, i64_local_values, i64_results,
             )
           }
         }
@@ -3840,11 +3845,12 @@ fn gc_run_body_max(
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
   i64_local_values : Array[Int64],
+  i64_results : Array[Int64],
 ) -> GcRunBodyMax raise @wasm.LfError {
   let (open_end, open_else, loop_trips) =
     gc_run_branch_layout(
       instrs, local_kinds, allow_indirect, known_values, global_values,
-      i64_global_values, i64_local_values,
+      i64_global_values, i64_local_values, i64_results,
     )
   gc_run_branch_max(
     instrs, costs, open_end, open_else, loop_trips, 0, instrs.length(),
@@ -4312,7 +4318,7 @@ pub fn gc_run_shape_with_args(
                 let cand_max = gc_run_body_max(
                   instrs, costs[node], body_local_kinds[node], allow_indirect,
                   cand_values, global_values, i64_global_values,
-                  cand_i64_values,
+                  cand_i64_values, i64_results,
                 )
                 if cand_max.cost > node_cost {
                   node_cost = cand_max.cost
@@ -4330,7 +4336,7 @@ pub fn gc_run_shape_with_args(
               let own = gc_run_body_max(
                 instrs, costs[node], body_local_kinds[node], allow_indirect,
                 body_values[node], global_values, i64_global_values,
-                body_i64_values,
+                body_i64_values, i64_results,
               )
               node_cost = own.cost
               node_bounded = own.bounded_loop
