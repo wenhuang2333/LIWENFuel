@@ -1636,40 +1636,258 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 }
 
 ///|
-/// C65–C67：模块的函数体入口闭包前提。函数体出现间接调用（0x11、0x13）、
+/// C65–C68：模块的函数体入口闭包前提。函数体出现间接调用（0x11、0x13）、
 /// 函数引用调用（0x14、0x15）或 `ref.func`（0xD2），或全局初始化原始字节
-/// 出现 0xD2 时，前提失败。元素段存在时还要求没有导入表、没有表导出
-/// （kind 0x01）且没有 `table.get`（0x25）：元素段把模块函数写入表，导出或
-/// 导入的表让宿主可读，`table.get` 可把表项读回模块，三者都可能让未导出
-/// 函数成为入口。C66 起表既不导入也不导出且不读取表项时元素段保持惰性；
-/// C67 起没有元素段时表本身是惰性的：表项只能是空引用或宿主提供的函数，
-/// 模块又无法用 `ref.func` 或 `table.get` 取得本模块函数引用，因此表的
-/// 导入、导出与 `table.get` 都不再使前提失败。
-fn gc_run_function_entries_are_closed(m : @wasm.Module) -> Bool {
-  let mut has_elements = false
+/// 出现 0xD2 时，前提失败。C66 起表既不导入也不导出且没有 `table.get`
+/// （0x25）时元素段保持惰性；C67 起没有元素段时表本身是惰性的，导入、导出
+/// 与 `table.get` 都不再使前提失败；C68 起元素段存在且至少一张表被导出或
+/// 导入时，元素段中的函数索引成为入口：宿主可经导出/导入的表读取并调用
+/// 它们，模块也可用 `table.copy`/`table.init` 把私有表项搬进可访问表；
+/// 此时 `table.get` 只读回这些元素函数或空引用，因此同样放行。没有可访问表
+/// 时元素段保持 C66 的惰性，`table.get` 仍使前提失败。元素段无法解析时按
+/// 前提失败处理，保持全函数体扫描。
+fn gc_run_has_element_section(m : @wasm.Module) -> Bool {
   for (id, payload) in m.passthrough {
     let _ = payload
     if id == 9 {
-      has_elements = true
+      return true
     }
   }
-  if has_elements {
-    for imp in m.imports {
-      if imp.kind == b'\x01' {
+  false
+}
+
+///|
+/// C68：至少一张表被导出（kind 0x01）或导入（kind 0x01）时，宿主持有该表，
+/// 元素段写入其中的函数引用可由宿主读取并调用。
+fn gc_run_table_is_host_accessible(m : @wasm.Module) -> Bool {
+  for imp in m.imports {
+    if imp.kind == b'\x01' {
+      return true
+    }
+  }
+  for e in m.exports {
+    if e.kind == b'\x01' {
+      return true
+    }
+  }
+  false
+}
+
+///|
+/// C68：元素段解析结果。`ok=false` 表示段结构不在支持下，调用方按前提
+/// 失败处理；`values` 是段中出现的函数索引（含被动、声明与表达式段），
+/// 重复项不合并。
+priv struct GcRunElementTargets {
+  ok : Bool
+  values : Array[Int]
+}
+
+///|
+fn gc_run_element_uleb32(r : @wasm.Reader) -> Int {
+  let value = @wasm.read_uleb32(r) catch {
+    _ => return -1
+  }
+  value.reinterpret_as_int()
+}
+
+///|
+fn gc_run_skip_element_s33(r : @wasm.Reader) -> Bool {
+  let mut i = 0
+  while i < 5 {
+    let byte = r.read_byte() catch {
+      _ => return false
+    }
+    if (byte.to_int() & 0x80) == 0 {
+      return true
+    }
+    i = i + 1
+  }
+  false
+}
+
+///|
+fn gc_run_skip_element_offset(r : @wasm.Reader) -> Bool {
+  let op = r.read_byte() catch {
+    _ => return false
+  }
+  let opcode = op.to_int()
+  if opcode == 0x41 {
+    let _ = @wasm.read_sleb32(r) catch {
+      _ => return false
+    }
+  } else if opcode == 0x23 {
+    let _ = @wasm.read_uleb32(r) catch {
+      _ => return false
+    }
+  } else {
+    return false
+  }
+  let end = r.read_byte() catch {
+    _ => return false
+  }
+  end.to_int() == 0x0B
+}
+
+///|
+fn gc_run_skip_element_kind(r : @wasm.Reader) -> Bool {
+  let kind = r.read_byte() catch {
+    _ => return false
+  }
+  kind.to_int() == 0x00
+}
+
+///|
+fn gc_run_skip_element_reftype(r : @wasm.Reader) -> Bool {
+  let byte = r.read_byte() catch {
+    _ => return false
+  }
+  let value = byte.to_int()
+  if value == 0x70 || value == 0x6F {
+    true
+  } else if value == 0x63 || value == 0x64 {
+    gc_run_skip_element_s33(r)
+  } else {
+    false
+  }
+}
+
+///|
+fn gc_run_element_funcs(
+  r : @wasm.Reader,
+  values : Array[Int],
+  expressions : Bool,
+) -> Bool {
+  let count = gc_run_element_uleb32(r)
+  if count < 0 {
+    return false
+  }
+  let mut i = 0
+  while i < count {
+    if expressions {
+      let op = r.read_byte() catch {
+        _ => return false
+      }
+      let opcode = op.to_int()
+      if opcode == 0xD2 {
+        let index = gc_run_element_uleb32(r)
+        if index < 0 {
+          return false
+        }
+        values.push(index)
+      } else if opcode == 0xD0 {
+        if !gc_run_skip_element_s33(r) {
+          return false
+        }
+      } else {
         return false
       }
-    }
-    for e in m.exports {
-      if e.kind == b'\x01' {
+      let end = r.read_byte() catch {
+        _ => return false
+      }
+      if end.to_int() != 0x0B {
         return false
+      }
+    } else {
+      let index = gc_run_element_uleb32(r)
+      if index < 0 {
+        return false
+      }
+      values.push(index)
+    }
+    i = i + 1
+  }
+  true
+}
+
+///|
+/// C68：扫描元素节载荷，收集全部段中的函数索引。索引式段（flags 0–3）
+/// 直接读取函数索引向量；表达式段（flags 4–7）读取 `ref.func` 索引并跳过
+/// `ref.null`。偏移表达式只接受 `i32.const` 与 `global.get`，元素类型接受
+/// `funcref`、`externref` 与 `ref null`/`ref` 加堆类型；其他结构按解析失败
+/// 返回。
+fn gc_run_element_targets(m : @wasm.Module) -> GcRunElementTargets {
+  let values : Array[Int] = []
+  let mut payload = b""
+  let mut found = false
+  for (id, bytes) in m.passthrough {
+    if id == 9 {
+      payload = bytes
+      found = true
+    }
+  }
+  if !found {
+    return { ok: true, values: values }
+  }
+  let r = @wasm.Reader::new(payload)
+  let count = gc_run_element_uleb32(r)
+  if count < 0 {
+    return { ok: false, values: values }
+  }
+  let mut i = 0
+  while i < count {
+    let flags = gc_run_element_uleb32(r)
+    if flags < 0 {
+      return { ok: false, values: values }
+    }
+    let mut ok = true
+    if flags == 0 {
+      ok = gc_run_skip_element_offset(r) &&
+        gc_run_element_funcs(r, values, false)
+    } else if flags == 1 {
+      ok = gc_run_skip_element_kind(r) &&
+        gc_run_element_funcs(r, values, false)
+    } else if flags == 2 {
+      let table_index = gc_run_element_uleb32(r)
+      ok = table_index >= 0 && gc_run_skip_element_offset(r) &&
+        gc_run_skip_element_kind(r) && gc_run_element_funcs(r, values, false)
+    } else if flags == 3 {
+      ok = gc_run_skip_element_kind(r) &&
+        gc_run_element_funcs(r, values, false)
+    } else if flags == 4 {
+      ok = gc_run_skip_element_offset(r) &&
+        gc_run_element_funcs(r, values, true)
+    } else if flags == 5 {
+      ok = gc_run_skip_element_reftype(r) &&
+        gc_run_element_funcs(r, values, true)
+    } else if flags == 6 {
+      let table_index = gc_run_element_uleb32(r)
+      ok = table_index >= 0 && gc_run_skip_element_offset(r) &&
+        gc_run_skip_element_reftype(r) &&
+        gc_run_element_funcs(r, values, true)
+    } else if flags == 7 {
+      ok = gc_run_skip_element_reftype(r) &&
+        gc_run_element_funcs(r, values, true)
+    } else {
+      ok = false
+    }
+    if !ok {
+      return { ok: false, values: values }
+    }
+    i = i + 1
+  }
+  if !r.at_end() {
+    return { ok: false, values: values }
+  }
+  { ok: true, values: values }
+}
+
+///|
+fn gc_run_function_entries_are_closed(m : @wasm.Module) -> Bool {
+  let has_elements = gc_run_has_element_section(m)
+  let accessible = gc_run_table_is_host_accessible(m)
+  if has_elements && !accessible {
+    for body in m.codes {
+      for ins in body.instrs {
+        if ins.opcode == 0x25 {
+          return false
+        }
       }
     }
   }
   for body in m.codes {
     for ins in body.instrs {
       let op = ins.opcode
-      if op == 0x11 || op == 0x13 || op == 0x14 || op == 0x15 ||
-        op == 0xD2 || (has_elements && op == 0x25) {
+      if op == 0x11 || op == 0x13 || op == 0x14 || op == 0x15 || op == 0xD2 {
         return false
       }
     }
@@ -1683,15 +1901,19 @@ fn gc_run_function_entries_are_closed(m : @wasm.Module) -> Bool {
       i = i + 1
     }
   }
+  if has_elements && accessible && !gc_run_element_targets(m).ok {
+    return false
+  }
   true
 }
 
 ///|
 /// C65：定义函数体是否可能执行的闭包。入口是全部函数导出（kind 0x00）与
-/// start；从入口沿直接 `call`（0x10）与直接 `return_call`（0x12）的目标
-/// 继续扩展。返回值按代码节下标（即定义函数下标减去导入函数数）排列；
-/// `gc_run_function_entries_are_closed` 不成立时全部为 true，保持全函数
-/// 扫描。未进入闭包的定义函数体不会执行，其 `global.set` 不阻止全局。
+/// start；C68 起，元素段存在且至少一张表被导出或导入时，元素段中的函数
+/// 索引也是入口。从入口沿直接 `call`（0x10）与直接 `return_call`（0x12）
+/// 的目标继续扩展。返回值按代码节下标（即定义函数下标减去导入函数数）
+/// 排列；`gc_run_function_entries_are_closed` 不成立时全部为 true，保持
+/// 全函数扫描。未进入闭包的定义函数体不会执行，其 `global.set` 不阻止全局。
 fn gc_run_reachable_functions(m : @wasm.Module) -> Array[Bool] {
   let imported = m.imported_func_count()
   let bodies = m.codes.length()
@@ -1717,6 +1939,14 @@ fn gc_run_reachable_functions(m : @wasm.Module) -> Array[Bool] {
         reachable[index - imported] = true
       }
     None => ()
+  }
+  if gc_run_has_element_section(m) && gc_run_table_is_host_accessible(m) {
+    let targets = gc_run_element_targets(m)
+    for target in targets.values {
+      if target >= imported && target < total {
+        reachable[target - imported] = true
+      }
+    }
   }
   let mut changed = true
   while changed {
