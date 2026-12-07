@@ -5,10 +5,14 @@
 
 ///|
 fn gc4_test_uleb(n : Int) -> Bytes {
-  if n >= 128 {
-    abort("gc4_test_uleb only supports small values")
+  let out : Array[Byte] = []
+  let mut value = n
+  while value >= 128 {
+    out.push(((value % 128) + 128).to_byte())
+    value = value / 128
   }
-  Bytes::from_array([n.to_byte()])
+  out.push(value.to_byte())
+  Bytes::from_array(out)
 }
 
 ///|
@@ -6181,6 +6185,101 @@ test "gc c46: a loop-body i32 if/else merge feeds a call argument" {
     b"\x41\x04\x21\x01" + b"\x05" + b"\x41\x04\x21\x01" + b"\x0b"
   let shape = @gcprofile.gc_run_shape(
     gc13_test_module(gc46_test_i32_loop_root(middle), b"\x01\x01\x7f" + b"\x20\x00\x21\x01" + b"\x03\x40" + gc7_test_site() + b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" + b"\x0b\x41\x00\x0b", false, false),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c47: a nested loop-body if/else merge of the same i64 value feeds a call" {
+  let inner = b"\x41\x01\x04\x40" +
+    b"\x42\x04\x21\x01" + b"\x05" + b"\x42\x04\x21\x01" + b"\x0b"
+  let middle = b"\x41\x01\x04\x40" +
+    inner + b"\x05" + inner + b"\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      gc46_test_i64_loop_root(middle), gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c47: differing nested loop-body values keep the argument unknown" {
+  let inner = b"\x41\x01\x04\x40" +
+    b"\x42\x04\x21\x01" + b"\x05" + b"\x42\x06\x21\x01" + b"\x0b"
+  let middle = b"\x41\x01\x04\x40" +
+    inner + b"\x05" + inner + b"\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      gc46_test_i64_loop_root(middle), gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c47: a nested no-else merge inside a loop-body arm keeps the value" {
+  let then_arm = b"\x42\x04\x21\x01" +
+    b"\x41\x01\x04\x40\x42\x04\x21\x01\x0b"
+  let middle = b"\x41\x01\x04\x40" +
+    then_arm + b"\x05" + b"\x42\x04\x21\x01" + b"\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      gc46_test_i64_loop_root(middle), gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c47: three nested loop-body if/else levels keep the same i64 value" {
+  let inner = b"\x41\x01\x04\x40" +
+    b"\x42\x04\x21\x01" + b"\x05" + b"\x42\x04\x21\x01" + b"\x0b"
+  let level = b"\x41\x01\x04\x40" +
+    inner + b"\x05" + inner + b"\x0b"
+  let middle = b"\x41\x01\x04\x40" +
+    level + b"\x05" + level + b"\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      gc46_test_i64_loop_root(middle), gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c47: a nested merge in a no-else loop-body arm feeds a call argument" {
+  let inner = b"\x41\x01\x04\x40" +
+    b"\x42\x04\x21\x01" + b"\x05" + b"\x42\x04\x21\x01" + b"\x0b"
+  let middle = b"\x42\x04\x21\x01" +
+    b"\x41\x01\x04\x40" + inner + b"\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      gc46_test_i64_loop_root(middle), gc37_test_i64_countdown_body(),
+    ),
     "run",
   )
   assert_eq(shape.shape, "branch-graph")
