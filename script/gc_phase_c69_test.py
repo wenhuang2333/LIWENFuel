@@ -12,11 +12,10 @@ forcing the whole-module scan, and an element section that cannot be parsed
 still fails the gate closed.
 
 Fixtures cover index-style, expression-style and passive segments targeting a
-harmless uncalled function, plus the controls where the segment targets the
-function that writes global 0 (it becomes an entry and blocks the global) and
-where the element expression is unsupported. They cover budget exhaustion, both
-engines, determinism, output files, schema validation and fail-closed
-rejections.
+harmless uncalled function, plus the controls where an active or passive
+segment targets the function that writes global 0 (it becomes an entry and
+blocks the global). They cover budget exhaustion, both engines, determinism,
+output files, schema validation and fail-closed rejections.
 
 Usage: python3 script/gc_phase_c69_test.py [--cli PATH] [--wasm-tools PATH]
 Exit: 0 all cases passed; 1 failure; 77 dependency missing.
@@ -89,7 +88,7 @@ ELEM_INDEX_EXTRA = b"\x09\x07\x01\x00\x41\x00\x0b\x01\x03"
 ELEM_EXPR_EXTRA = b"\x09\x09\x01\x04\x41\x00\x0b\x01\xd2\x03\x0b"
 ELEM_PASSIVE_EXTRA = b"\x09\x05\x01\x01\x00\x01\x03"
 ELEM_INDEX_POISON = b"\x09\x07\x01\x00\x41\x00\x0b\x01\x02"
-ELEM_UNSUPPORTED = b"\x09\x09\x01\x04\x41\x00\x0b\x01\x23\x02\x0b"
+ELEM_PASSIVE_POISON = b"\x09\x05\x01\x01\x00\x01\x02"
 
 
 def module69(root_body, helper_body, poison_body, extra_body, elem):
@@ -154,10 +153,10 @@ FIXTURES = {
         ),
         "kind": "control", "expected": 2, "charge": 8,
     },
-    "private-element-unsupported": {
+    "private-passive-element-writer": {
         "payload": module69(
             TABLE_GET_ROOT, HELPER_BODY, EXTRA_WRITE, EXTRA_EMPTY,
-            ELEM_UNSUPPORTED,
+            ELEM_PASSIVE_POISON,
         ),
         "kind": "control", "expected": 2, "charge": 8,
     },
@@ -318,8 +317,8 @@ def main():
         if spec["kind"] == "bounded":
             bounded(fixture)
 
-    # 2. A seeded writing target blocks its global; an unsupported element
-    #    expression keeps the whole-module scan.
+    # 2. A seeded writing target blocks its global, including when the
+    #    passive segment targets it.
     for fixture, spec in FIXTURES.items():
         if spec["kind"] == "control":
             control(fixture)

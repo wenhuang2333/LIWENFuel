@@ -84,7 +84,8 @@
 - [GC-PHASE-C66-BASELINE.md](GC-PHASE-C66-BASELINE.md) — Phase C C66 惰性表与元素段基线：既不导入也不导出且模块内不执行 `table.get` 的定义表与元素段不再使入口前提失败，元素段中的函数索引保持非入口；表导出、表导入、`table.get` 与间接/函数引用调用仍回退全函数体扫描（历史，自 2026-12-08 起由 C67 取代）
 - [GC-PHASE-C67-BASELINE.md](GC-PHASE-C67-BASELINE.md) — Phase C C67 空表惰性基线：模块没有元素段时，表导出、表导入与 `table.get` 不再使入口前提失败，空表只能存放空引用或宿主提供的函数引用；含元素段的模块保持 C66 的表约束，间接/函数引用调用与 `ref.func` 仍回退全函数体扫描（历史，自 2026-12-08 起由 C68 取代）
 - [GC-PHASE-C68-BASELINE.md](GC-PHASE-C68-BASELINE.md) — Phase C C68 可调用表入口基线：元素段存在且至少一张表被导出或导入时，元素段中的函数索引成为入口，表导出、表导入与 `table.get` 不再回退；没有可访问表时 `table.get` 与无法解析的元素段仍回退全函数体扫描（历史，自 2026-12-08 起由 C69 取代）
-- [GC-PHASE-C69-BASELINE.md](GC-PHASE-C69-BASELINE.md) — Phase C C69 私有表读取入口基线：元素段存在、没有可访问表但函数体执行 `table.get` 时，元素段中的函数索引成为入口，`table.get` 不再回退；没有 `table.get` 时元素段保持惰性，无法解析的元素段仍回退全函数体扫描
+- [GC-PHASE-C69-BASELINE.md](GC-PHASE-C69-BASELINE.md) — Phase C C69 私有表读取入口基线：元素段存在、没有可访问表但函数体执行 `table.get` 时，元素段中的函数索引成为入口，`table.get` 不再回退；没有 `table.get` 时元素段保持惰性，无法解析的元素段仍回退全函数体扫描（历史，自 2026-12-08 起由 C70 取代）
+- [GC-PHASE-C70-BASELINE.md](GC-PHASE-C70-BASELINE.md) — Phase C C70 全局函数引用入口基线：定义全局初始化中的 `ref.func` 目标成为入口，元素表达式段中的 `global.get` 不再回退；全局初始化或元素段无法解析时仍回退全函数体扫描
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态
