@@ -855,15 +855,137 @@ fn gc_run_open_ends(instrs : Array[@wasm.Instr]) -> Array[Int] {
 }
 
 ///|
+/// C62：判定 `if`（0x04）或 `br_if`（0x0D）的条件是否为已知字面值。
+/// 当前一条指令是 `i32.const` 时直接返回 0 或 1（非 0 都算真，与 C61 的
+/// 字面条件一致）；否则从条件前一条指令向前按栈效果收集恰好一个自闭合
+/// 的纯 i32 表达式，窗口内只允许 `i32.const`、`i32.eqz`（0x45）、
+/// 0x46..0x4F 的 i32 比较与 0x6A..0x78 的 i32 二元运算，不含局部、全局、
+/// 调用或控制流。窗口求值沿指令顺序模拟栈，操作数与结果须在 0..2^31-1；
+/// 闭合成功时返回 0 或 1。遇到其他操作码、无法闭合、求值失败（除零、
+/// 溢出或值超出该范围）时返回 -1，调用方按未知条件处理。
+fn gc_run_literal_condition(
+  instrs : Array[@wasm.Instr],
+  k : Int,
+) -> Int64 {
+  if k <= 0 || k > instrs.length() {
+    return -1L
+  }
+  if instrs[k - 1].opcode == 0x41 {
+    let mut literal_known = false
+    let mut literal_truth = false
+    match instrs[k - 1].imm {
+      @wasm.Imm::I32(value) => {
+        literal_known = true
+        literal_truth = value.to_int64() != 0L
+      }
+      _ => ()
+    }
+    if literal_known {
+      if literal_truth {
+        return 1L
+      }
+      return 0L
+    }
+    return -1L
+  }
+  let mut i = k - 1
+  let mut need = 1
+  while need > 0 {
+    if i < 0 {
+      return -1L
+    }
+    let op = instrs[i].opcode
+    if op == 0x41 {
+      need = need - 1
+    } else if op == 0x45 {
+      ()
+    } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x6A && op <= 0x78) {
+      need = need + 1
+    } else {
+      return -1L
+    }
+    i = i - 1
+  }
+  let start = i + 1
+  let stack : Array[Int64] = []
+  let mut sp = 0
+  let mut failed = false
+  let mut j = start
+  while j < k && !failed {
+    let op = instrs[j].opcode
+    if op == 0x41 {
+      match instrs[j].imm {
+        @wasm.Imm::I32(value) => {
+          let value = gc_run_wrap_i32(value.to_int64())
+          if value < 0L {
+            failed = true
+          } else {
+            if sp < stack.length() {
+              stack[sp] = value
+            } else {
+              stack.push(value)
+            }
+            sp = sp + 1
+          }
+        }
+        _ => failed = true
+      }
+    } else if op == 0x45 {
+      if sp < 1 {
+        failed = true
+      } else {
+        let value = stack[sp - 1]
+        stack[sp - 1] = if value < 0L {
+          -1L
+        } else if value == 0L {
+          1L
+        } else {
+          0L
+        }
+      }
+    } else if op >= 0x46 && op <= 0x4F {
+      if sp < 2 {
+        failed = true
+      } else {
+        let b = stack[sp - 1]
+        let a = stack[sp - 2]
+        sp = sp - 1
+        stack[sp - 1] = gc_run_i32_compare(op, a, b)
+      }
+    } else if sp < 2 {
+      failed = true
+    } else {
+      let b = stack[sp - 1]
+      let a = stack[sp - 2]
+      sp = sp - 1
+      stack[sp - 1] = gc_run_i32_binop(op, a, b)
+    }
+    j = j + 1
+  }
+  if failed || sp != 1 {
+    return -1L
+  }
+  let value = stack[0]
+  if value < 0L {
+    -1L
+  } else if value == 0L {
+    0L
+  } else {
+    1L
+  }
+}
+
+///|
 /// C59：按结构化控制边界标记每条指令是否可能执行计算。函数入口视为可达；
 /// `block`/`loop`/`if` 记录进入时的可达性，`else` 与 `end` 恢复到该层进入
 /// 时的可达性。`unreachable`、`br`、`br_table`、`return`、`return_call`、
 /// `return_call_indirect` 与 `return_call_ref` 之后的同层指令不可达。
-/// C60 起，`if`（0x04）前一条指令恰为 `i32.const` 时按常量条件收窄两臂：
-/// 条件为 0 时 then 臂不可达，条件非 0 时 else 臂不可达；条件未知时两臂
-/// 仍按进入状态可达。C61 起 `br_if`（0x0D）前一条指令恰为非 0 的
-/// `i32.const` 时，同层后续指令不可达（分支必然发生）；条件为 0 或未知时
-/// 后续指令仍可达。未识别的操作码保持当前状态，因此只会多算可达，
+/// C60 起，`if`（0x04）按已知条件收窄两臂：条件为 0 时 then 臂不可达，
+/// 条件非 0 时 else 臂不可达；C61 起 `br_if`（0x0D）条件已知非 0 时，
+/// 同层后续指令不可达（分支必然发生）。C62 起条件不再限于紧邻的
+/// `i32.const`，还可以是 `i32.eqz`、0x46..0x4F 的 i32 比较与 0x6A..0x78
+/// 的 i32 二元运算组成的自闭合字面窗口。条件为 0 或未知时两臂/后续指令
+/// 仍按进入状态可达。未识别的操作码保持当前状态，因此只会多算可达，
 /// 不会漏算可达指令。
 fn gc_run_reachable_instrs(instrs : Array[@wasm.Instr]) -> Array[Bool] {
   let n = instrs.length()
@@ -887,22 +1009,12 @@ fn gc_run_reachable_instrs(instrs : Array[@wasm.Instr]) -> Array[Bool] {
       else_live.push(live)
     } else if op == 0x04 {
       entry.push(live)
-      let mut known = false
-      let mut truth = false
-      if k > 0 && instrs[k - 1].opcode == 0x41 {
-        match instrs[k - 1].imm {
-          @wasm.Imm::I32(value) => {
-            known = true
-            truth = value.to_int64() != 0L
-          }
-          _ => ()
-        }
-      }
-      if known && !truth {
+      let condition = gc_run_literal_condition(instrs, k)
+      if condition == 0L {
         then_live.push(false)
         else_live.push(live)
         live = false
-      } else if known && truth {
+      } else if condition == 1L {
         then_live.push(live)
         else_live.push(false)
       } else {
@@ -926,15 +1038,8 @@ fn gc_run_reachable_instrs(instrs : Array[@wasm.Instr]) -> Array[Bool] {
         live = false
       }
     } else if op == 0x0D {
-      if k > 0 && instrs[k - 1].opcode == 0x41 {
-        match instrs[k - 1].imm {
-          @wasm.Imm::I32(value) => {
-            if value.to_int64() != 0L {
-              live = false
-            }
-          }
-          _ => ()
-        }
+      if gc_run_literal_condition(instrs, k) == 1L {
+        live = false
       }
     } else if op == 0x00 || op == 0x0C || op == 0x0E || op == 0x0F ||
       op == 0x12 || op == 0x13 || op == 0x15 {
