@@ -1,0 +1,36 @@
+gc-phase-c43-baseline: gc-phase-c43-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 193
+source-digest-sha256: 85ea8c1e5f0802ba9d6d2058a3c0209a72ce2ef83416a6e071a1525474417a13
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-i32-arg-merge-original-sha256: 5c5c331b01bedeb071de4a25bd1cbd610937387c5b11e13bb4bc2607873b935a
+fixture-i32-arg-merge-instrumented-sha256: 17c4717b51d568c84d5b4113ef42b1d3722b5280ef333e2d74ef98197292624e
+fixture-i32-arg-noelse-original-sha256: a3d2342c54c907d332e6b1c83e438b3349b87c181b5a83e7bfb62a6281ed2e92
+fixture-i32-arg-noelse-instrumented-sha256: 303e9afbd61bfbf586edcc288184552a86046c7cb9ffd1becd3f98e350d80a90
+fixture-i32-arg-multi-original-sha256: 351914c4cec33e250079f6987c863c1271438014385c7011b89a37a05a5a4d18
+fixture-i32-arg-multi-instrumented-sha256: f51cc65a4c53f0e4bb8933cd4cef267e340cce15ee52b4450832ed3469a2c364
+fixture-i32-arg-chain-original-sha256: 8c0ba2f956332b0cc59834539e875c0b834964f574db7e26d38104232cd5862a
+fixture-i32-arg-chain-instrumented-sha256: e552b3155cd98273d3c3c0b55c8d416d0b3abbe14b63af1828d64f988c6d83f6
+fixture-i32-arg-differ-original-sha256: 732d1ffb794a476cf0bb6ee747b7c94a932221ac149a5cd1de13fe186c0e67b5
+fixture-i32-arg-differ-instrumented-sha256: 0aeac020f2b93667050c8ee6a5153ed9f13cd8ae2e0cc4c9fdc38ed2f040b1d6
+fixture-i32-arg-write-after-original-sha256: a36aae9fc5c9ab2ecbb14472d8955185f2390aa40a26b714b67314636809b1fe
+fixture-i32-arg-write-after-instrumented-sha256: 79303ad28eb36b56a0390ae7b51b33953aadd472dbdc7e05eb1d432691328d61
+fixture-i64-arg-merge-original-sha256: 13fca46a3cb7e79ebd7541ce871d0ce222849d7f83b59191f5d3f99e1c452a83
+fixture-i64-arg-merge-instrumented-sha256: 25dcdd094a889e2edcd3b46128f79da893bca530b66554b2d0f240e7b6bc4cf9
+fixture-i64-arg-multi-original-sha256: 3550129bbf0f4deaee55d9af3458b97fc4ced3835b94407221fcf49439709dfe
+fixture-i64-arg-multi-instrumented-sha256: f7a3bd43e2b34017b27c31f1b082c5a0a66ee324d2410b28d3367bf5e66c4f85
+fixture-i64-arg-differ-original-sha256: 4e3777f1e9578c26e4eb71c497471595dab4c3e432ff5cbf52579d5d98ae77db
+fixture-i64-arg-differ-instrumented-sha256: db7ca48cefdece7fd81f7b2bb9b84d5ce05c138b329fc7fc01a4dc307fc39009
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: i32-arg-merge bound 4 charge 4; i32-arg-noelse bound 4 charge 4; i32-arg-multi bound 6 charge 6; i32-arg-chain bound 4 charge 4; i64-arg-merge bound 4 charge 4; i64-arg-multi bound 6 charge 6; i32-arg-differ control-flow loop-cycle bound none expected 0 charge 4; i32-arg-write-after control-flow loop-cycle bound none expected 0 charge 4; i64-arg-differ control-flow loop-cycle bound none expected 0 charge 4; budget 1 below static 2 charge 2
+contract: gc_phase_c43_test 172/172 cases passed
+external: wasm-tools validate 18/18 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 582/582 on each of wasm, wasm-gc, js, native; native full suite 1188/1188
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 6e61482c7b2feb70aed398ab45da26e20c1d98e9 (core gate all green; 173 evidence files and 94 release artifacts; dirty=false)

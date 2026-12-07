@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-07 16:11:37
+生成时间：2026-12-07 17:19:29
 
 ## 规则指纹
 
@@ -13,7 +13,7 @@ cost-v1  rule_id=29c4f2e4f979920a
 cli-identity: ok
 path=/Users/zhanshishan/Desktop/LIWEN/LIWENFUEL/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
 version=liwenfuel 0.2.0 (LFS-1)
-sha256=07e8d7b024468ed27f0cdaafcfa24a22c7a4c26daa2f913919826157960f48ff
+sha256=6f48d08ba5d86bbafbd7ec86c1f5a66f1143a59b53de53d0e6b09282ecd32515
 self_identity_sha256=6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
 
 ## 跨后端黄金摘要（NFR-02）
@@ -83,13 +83,13 @@ gc-phase-c11: 195/195 cases passed
 gc-phase-c12: 109/109 cases passed
 gc-phase-c13: 195/195 cases passed
 gc-phase-c14: 194/194 cases passed
-gc-phase-c15: 183/183 cases passed
-gc-phase-c16: 217/217 cases passed
-gc-phase-c17: 174/174 cases passed
-gc-phase-c18: 140/140 cases passed
-gc-phase-c19: 162/162 cases passed
-gc-phase-c20: 174/174 cases passed
-gc-phase-c21: 191/191 cases passed
+gc-phase-c15: 188/188 cases passed
+gc-phase-c16: 222/222 cases passed
+gc-phase-c17: 179/179 cases passed
+gc-phase-c18: 145/145 cases passed
+gc-phase-c19: 167/167 cases passed
+gc-phase-c20: 179/179 cases passed
+gc-phase-c21: 196/196 cases passed
 gc-phase-c22: 106/106 cases passed
 gc-phase-c23: 89/89 cases passed
 gc-phase-c24: 123/123 cases passed
@@ -111,6 +111,7 @@ gc-phase-c39: 142/142 cases passed
 gc-phase-c40: 151/151 cases passed
 gc-phase-c41: 151/151 cases passed
 gc-phase-c42: 151/151 cases passed
+gc-phase-c43: 172/172 cases passed
 gc-vector: 3605/3605 checks passed (47 cases, sha256 bound)
 gc-type-diff: 1688/1688 checks passed (324 modules, our-invalid 145)
 ref-control: 60/60 checks passed (4 modules, segment-exact fuel on V8)
@@ -165,7 +166,7 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 release-assets: ok
 release-assets: wrote 96 file(s) to docs/evidence/release-assets.json
-release-assets: 96 file(s) match sha256; source 4537ae02c3d06a251c33fd43df2c15d085eb982b
+release-assets: 96 file(s) match sha256; source 6e61482c7b2feb70aed398ab45da26e20c1d98e9
 
 ## 外部验证器（P0-4）
 
