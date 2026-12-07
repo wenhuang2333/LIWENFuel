@@ -71,7 +71,8 @@
 - [GC-PHASE-C53-BASELINE.md](GC-PHASE-C53-BASELINE.md) — Phase C C53 常量折叠全局写入基线：`global.set` 之前的纯常量表达式窗口按 i32/i64 算术与比较折叠，与初始化值相同的非负结果不阻止全局；局部/全局读取、调用、转换、异值与未知折叠仍保持未知（历史，自 2026-12-07 起由 C54 取代）
 - [GC-PHASE-C54-BASELINE.md](GC-PHASE-C54-BASELINE.md) — Phase C C54 同段局部来源写入基线：`global.set` 写入窗口中的 `local.get` 读取同一直线段内最近一次 `local.set`/`local.tee` 写入的折叠值，与初始化值相同的非负结果不阻止全局；跨控制流读取、参数与入口局部、异值与未知折叠仍保持未知（历史，自 2026-12-07 起由 C55 取代）
 - [GC-PHASE-C55-BASELINE.md](GC-PHASE-C55-BASELINE.md) — Phase C C55 入口单写入局部来源基线：同一段没有写入时，`local.get` 回退到入口直线段内唯一一次、早于读取的局部写入，其折叠值可跨块/跨循环保持全局已知；块内写入、多次写入、写入晚于读取、异值与未知折叠仍保持未知（历史，自 2026-12-07 起由 C56 取代）
-- [GC-PHASE-C56-BASELINE.md](GC-PHASE-C56-BASELINE.md) — Phase C C56 同值入口多写入局部来源基线：目标局部的每一次写入都折叠出同一值、入口最早写入早于读取时，跨块/跨循环保持全局已知；异值写入、块内写入、没有入口写入与写入晚于读取仍保持未知
+- [GC-PHASE-C56-BASELINE.md](GC-PHASE-C56-BASELINE.md) — Phase C C56 同值入口多写入局部来源基线：目标局部的每一次写入都折叠出同一值、入口最早写入早于读取时，跨块/跨循环保持全局已知；异值写入、块内写入、没有入口写入与写入晚于读取仍保持未知（历史，自 2026-12-07 起由 C57 取代）
+- [GC-PHASE-C57-BASELINE.md](GC-PHASE-C57-BASELINE.md) — Phase C C57 不可变全局来源基线：`global.set` 写入窗口中的 `global.get` 可读取常量初始化的不可变定义全局，其值不随写入扫描变化，与目标初始化值相同的非负结果不阻止全局；可变、导入、非常量初始化来源与导出目标仍保持未知
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

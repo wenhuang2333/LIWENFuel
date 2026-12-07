@@ -1298,7 +1298,8 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 /// 常量写入者若与初始化常量同值同类型，该写入不阻止全局；C53 起该写入者
 /// 可以是折叠出同值的纯常量算术表达式；C54 起写入窗口的 `local.get` 叶子
 /// 还可以读取同一直线段内最近一次 `local.set`/`local.tee` 写入的折叠值，
-/// 或入口直线段内最早一次且全部写入同值的同类写入。
+/// 或入口直线段内最早一次且全部写入同值的同类写入，C57 起写入窗口的
+/// `global.get` 还可读取常量初始化的不可变定义全局。
 /// 写入值不同或无法确认时仍阻止。写入扫描不看可达性，保守覆盖全部函数体；
 /// 导出项一律阻止；导入全局没有初始化表达式，由调用方直接记为未知。
 fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
@@ -1315,6 +1316,23 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
     }
   }
   let imported = m.imported_global_count()
+  let known_i32 : Array[Int64] = []
+  let known_i64 : Array[Int64] = []
+  let mut g = 0
+  while g < total {
+    known_i32.push(-1L)
+    known_i64.push(-1L)
+    g = g + 1
+  }
+  let mut d = 0
+  while d < m.globals.length() {
+    let entry = m.globals[d]
+    if entry.length() >= 2 && entry[1].to_int() == 0x00 {
+      known_i32[imported + d] = gc_run_global_entry_value(entry, false)
+      known_i64[imported + d] = gc_run_i64_global_entry_value(entry, false)
+    }
+    d = d + 1
+  }
   for code in m.codes {
     let instrs = code.instrs
     let mut j = 0
@@ -1326,7 +1344,9 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
             if value >= imported && value < total {
               let entry = m.globals[value - imported]
               let same = j > 0 &&
-                gc_run_global_write_keeps_constant(instrs, j - 1, entry)
+                gc_run_global_write_keeps_constant(
+                  instrs, j - 1, entry, known_i32, known_i64,
+                )
               if !same {
                 blocked[value] = true
               }
@@ -1346,8 +1366,9 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
 /// 0x46..0x4F 与 0x51..0x5A 的 i32/i64 比较、0x6A..0x78 与 0x7C..0x8A 的
 /// i32/i64 二元运算；C54 起 `local.get`（0x20）也是取值叶子，其值由同一直线
 /// 段内最近一次 `local.set`/`local.tee` 的窗口提供，C55 起还可由入口直线段内
-/// 最早一次同值写入的窗口提供。其他操作码（局部/全局写入、调用、转换、
-/// 控制流）都返回 -1。
+/// 最早一次同值写入的窗口提供；C57 起常量初始化的不可变定义全局的
+/// `global.get`（0x23）也是取值叶子。其他操作码（局部/全局写入、调用、
+/// 转换、控制流）都返回 -1。
 fn gc_run_write_expression_start(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -1362,7 +1383,7 @@ fn gc_run_write_expression_start(
       return -1
     }
     let op = instrs[i].opcode
-    if op == 0x41 || op == 0x42 || op == 0x20 {
+    if op == 0x41 || op == 0x42 || op == 0x20 || op == 0x23 {
       need = need - 1
     } else if op == 0x45 || op == 0x50 {
       ()
@@ -1382,12 +1403,15 @@ fn gc_run_write_expression_start(
 /// 窗口内每个常量与中间值都必须在非负已知值域（i32 为 0..2^31-1，i64 为
 /// 0..2^63-1）；二元运算与比较沿用 `gc_run_i32_binop`/`gc_run_i64_binop` 与
 /// 两个比较函数的折叠规则；`local.get` 读取 `gc_run_local_value_before`
-/// 给出的同段写入值或入口全部同值写入的折叠值。任一中间值未知、栈效果
-/// 不符或 `depth` 超过 64 时返回 `(-1, -1)`。
+/// 给出的同段写入值或入口全部同值写入的折叠值；C57 起 `global.get` 读取
+/// 常量初始化的不可变定义全局。任一中间值未知、栈效果不符或 `depth`
+/// 超过 64 时返回 `(-1, -1)`。
 fn gc_run_write_expression_value(
   instrs : Array[@wasm.Instr],
   last : Int,
   depth : Int,
+  known_i32 : Array[Int64],
+  known_i64 : Array[Int64],
 ) -> (Int64, Int) {
   if depth > 64 {
     return (-1L, -1)
@@ -1449,7 +1473,7 @@ fn gc_run_write_expression_value(
       match instrs[k].imm {
         @wasm.Imm::Idx(source) => {
           let (value, kind) = gc_run_local_value_before(
-            instrs, k - 1, source, depth + 1,
+            instrs, k - 1, source, depth + 1, known_i32, known_i64,
           )
           if value < 0L || (kind != 0 && kind != 1) {
             failed = true
@@ -1467,6 +1491,42 @@ fn gc_run_write_expression_value(
             sp = sp + 1
           }
         }
+        _ => failed = true
+      }
+    } else if op == 0x23 {
+      match instrs[k].imm {
+        @wasm.Imm::Idx(source) =>
+          if source >= 0 && source < known_i32.length() &&
+            known_i32[source] >= 0L {
+            let value = known_i32[source]
+            if sp < stack.length() {
+              stack[sp] = value
+            } else {
+              stack.push(value)
+            }
+            if sp < kinds.length() {
+              kinds[sp] = 1
+            } else {
+              kinds.push(1)
+            }
+            sp = sp + 1
+          } else if source >= 0 && source < known_i64.length() &&
+            known_i64[source] >= 0L {
+            let value = known_i64[source]
+            if sp < stack.length() {
+              stack[sp] = value
+            } else {
+              stack.push(value)
+            }
+            if sp < kinds.length() {
+              kinds[sp] = 0
+            } else {
+              kinds.push(0)
+            }
+            sp = sp + 1
+          } else {
+            failed = true
+          }
         _ => failed = true
       }
     } else if op == 0x45 {
@@ -1540,6 +1600,8 @@ fn gc_run_local_value_before(
   last : Int,
   source : Int,
   depth : Int,
+  known_i32 : Array[Int64],
+  known_i64 : Array[Int64],
 ) -> (Int64, Int) {
   if depth > 64 {
     return (-1L, -1)
@@ -1551,7 +1613,9 @@ fn gc_run_local_value_before(
       match instrs[i].imm {
         @wasm.Imm::Idx(target) =>
           if target == source {
-            return gc_run_write_expression_value(instrs, i - 1, depth + 1)
+            return gc_run_write_expression_value(
+              instrs, i - 1, depth + 1, known_i32, known_i64,
+            )
           }
         _ => ()
       }
@@ -1561,7 +1625,9 @@ fn gc_run_local_value_before(
     }
     i = i - 1
   }
-  gc_run_entry_local_value(instrs, last + 1, source, depth)
+  gc_run_entry_local_value(
+    instrs, last + 1, source, depth, known_i32, known_i64,
+  )
 }
 
 ///|
@@ -1577,6 +1643,8 @@ fn gc_run_entry_local_value(
   read : Int,
   source : Int,
   depth : Int,
+  known_i32 : Array[Int64],
+  known_i64 : Array[Int64],
 ) -> (Int64, Int) {
   if depth > 64 {
     return (-1L, -1)
@@ -1612,7 +1680,7 @@ fn gc_run_entry_local_value(
     return (-1L, -1)
   }
   let (value, kind) = gc_run_write_expression_value(
-    instrs, entry_write - 1, depth + 1,
+    instrs, entry_write - 1, depth + 1, known_i32, known_i64,
   )
   if value < 0 {
     return (-1L, -1)
@@ -1625,7 +1693,7 @@ fn gc_run_entry_local_value(
         @wasm.Imm::Idx(target) =>
           if target == source && k != entry_write {
             let (other, other_kind) = gc_run_write_expression_value(
-              instrs, k - 1, depth + 1,
+              instrs, k - 1, depth + 1, known_i32, known_i64,
             )
             if other < 0 || other != value || other_kind != kind {
               return (-1L, -1)
@@ -1644,17 +1712,22 @@ fn gc_run_entry_local_value(
 /// 起，紧邻写入之前的单个同类型同值常量不阻止；C53 起写入者可折叠纯常量
 /// 表达式；C54 起窗口的 `local.get` 叶子还可以读取同一直线段内最近一次
 /// `local.set`/`local.tee` 的折叠值，C55 起还可读取入口直线段内最早一次、
-/// 全部写入同值的写入。全局读取、调用、异值写入、不可变条目与未知初始化
-/// 都返回假，由调用方将全局记为未知。
+/// 全部写入同值的写入，C57 起还可读取常量初始化的不可变定义全局。可变全局
+/// 读取、调用、异值写入、不可变条目与未知初始化都返回假，由调用方将全局
+/// 记为未知。
 fn gc_run_global_write_keeps_constant(
   instrs : Array[@wasm.Instr],
   last : Int,
   entry : Bytes,
+  known_i32 : Array[Int64],
+  known_i64 : Array[Int64],
 ) -> Bool {
   if entry.length() < 5 || entry[1].to_int() != 0x01 {
     return false
   }
-  let (value, kind) = gc_run_write_expression_value(instrs, last, 0)
+  let (value, kind) = gc_run_write_expression_value(
+    instrs, last, 0, known_i32, known_i64,
+  )
   if value < 0L {
     return false
   }
