@@ -1,0 +1,28 @@
+gc-phase-c45-baseline: gc-phase-c45-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 197
+source-digest-sha256: 7003cdcb888a24b92fbc45ad9306410a8097c96d154d32f6016d24adcdcdfe92
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-i64-loop-arg-original-sha256: 9fa58f59b7b6937ce60c43972f3905ae2700fead0ea2471c8011192eb530b514
+fixture-i64-loop-arg-instrumented-sha256: c47e5ba8df9e3b5e5b0d0fda7268a8143c5b2ff58b23d40a8c2df705c8c2e1dd
+fixture-i64-loop-after-original-sha256: f0658a883deb1cc4676fa4080ffb2bc4a5546c5085e088017b6b6d16e35ab6ee
+fixture-i64-loop-after-instrumented-sha256: 141c8e42ee7a1dd081360e41cf06ea9d9418736c32817eb94de30dafccfffbe7
+fixture-i32-loop-arg-original-sha256: aab6428268ca2598cfdb44e190e112194191156ae90e85c7b300d2258e913ee6
+fixture-i32-loop-arg-instrumented-sha256: 0c992dcc7af9a2297c3f8fa6e384f51bffd8aaf4f420f9faee3a8fdde45b5f76
+fixture-i64-loop-multi-original-sha256: 3c3637c6b3a71c00c9b6656a8d43bf886e4259f72aacac7b61144c5b9e41ab5a
+fixture-i64-loop-multi-instrumented-sha256: 9faf0173a0b80aea90c2a3f0c61b20557a3f9cb5fae82b151dee2f9b3794708d
+fixture-i64-loop-branch-original-sha256: 66ea2f3774dbd19aeadc5ab3d02e400b52fdd31a6acd854a3b6420f3ba6048eb
+fixture-i64-loop-branch-instrumented-sha256: 62241582025c1e3cbd6000d78d3c4f874062db257143407f79f2871a85b25f88
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: i64-loop-arg bound 8 charge 8; i64-loop-after bound 8 charge 8; i32-loop-arg bound 8 charge 8; i64-loop-multi bound 12 charge 12; i64-loop-branch control-flow loop-cycle bound none expected 0 charge 8; budget 1 below static 2 charge 2
+contract: gc_phase_c45_test 112/112 cases passed
+external: wasm-tools validate 10/10 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 593/593 on each of wasm, wasm-gc, js, native; native full suite 1199/1199
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit c5e7255707dbda0b5cff89a49bae6ac28fea0daf (core gate all green; 177 evidence files and 94 release artifacts; dirty=false)
