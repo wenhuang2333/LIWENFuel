@@ -10,7 +10,8 @@ leaf of the i64 window. C33 exercises the composition: `local.get P`
 followed by `i64.extend_i32_s`/`i64.extend_i32_u` enters the i64 window as
 an i32 leaf, may pass through 0x6A..0x78 i32 binary arithmetic first, and
 must still be extended before it can close the window. A parameter without
-an argument, a zero/negative argument or a written parameter stays unknown.
+an argument or a written parameter stays unknown; since C38 a zero argument
+is known, so the bound p+1 = 1 is one trip.
 
 Fixtures cover a root parameter bound, root parameter arithmetic, a root
 parameter countdown init, a zero argument, a written parameter and a
@@ -320,7 +321,7 @@ def main():
     bounded("i32-param-callee", None, 6, 6, 1, 1, 2, 1, 2)
 
     # 3. Zero and written parameters stay unknown.
-    unbounded("i32-param-zero", "0", 2)
+    bounded("i32-param-zero", "0", 2, 2, 0, 1, 2, 1, 1)
     unbounded("i32-param-written", "5", 8)
 
     # 4. Budget below the parameter upper bound is an expected difference.

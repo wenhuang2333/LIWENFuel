@@ -8,8 +8,9 @@ leaves (i32 constants, known i32 locals and known i32 globals, or results
 of earlier comparisons) and produce an i32 result; only
 `i64.extend_i32_s` (0xAC) or `i64.extend_i32_u` (0xAD) turns that result
 back into an i64 value. Results wrap at 32 bits and only values in
-1..2^31-1 stay known; zero, negative or out-of-range results make the
-whole window unknown. An arithmetic result without the extension is i32
+1..2^31-1 stay known; negative or out-of-range results make the whole window
+unknown. Before C38 a zero difference, remainder or bit result made the window
+unknown; since C38 0 is known and 0 + 5 = 5 is the bound. An arithmetic result without the extension is i32
 and cannot close an i64 window.
 
 Fixtures cover an add bound, an unsigned division bound, a shift bound, a
@@ -122,7 +123,7 @@ def i32_arith_shl_bound():
 
 
 def i32_arith_zero_bound():
-    # (5 - 5) is zero, so the window stays unknown; runtime bound is 5.
+    # C38: (5 - 5) is a known 0; 0 + 5 = 5 is the bound.
     return (
         b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
         b"\x03\x40" + SITE +
@@ -133,7 +134,7 @@ def i32_arith_zero_bound():
 
 
 def i32_arith_rem_bound():
-    # (6 %_u 3) is zero, so the window stays unknown; runtime bound is 5.
+    # C38: (6 %_u 3) is a known 0; 0 + 5 = 5 is the bound.
     return (
         b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
         b"\x03\x40" + SITE +
@@ -302,8 +303,8 @@ def main():
     bounded("i32-arith-shl", 6, 6, 0, 1, 2, 1, 1)
 
     # 2. Zero results stay unknown.
-    unbounded("i32-arith-zero", 6)
-    unbounded("i32-arith-rem", 6)
+    bounded("i32-arith-zero", 6, 6, 0, 1, 2, 1, 1)
+    bounded("i32-arith-rem", 6, 6, 0, 1, 2, 1, 1)
 
     # 3. Budget below the arithmetic upper bound is an expected difference.
     doc = report("i32-arith-add", "--engine", "v8", "--fuel", "1")

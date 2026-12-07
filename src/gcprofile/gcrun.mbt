@@ -77,6 +77,13 @@
 /// 元组传播，函数体不得写入该参数；缺失、零值与写入参数保持未知。C34 起
 /// i64 二元运算还包括 `i64.rotl`/`i64.rotr`（0x89/0x8A，64 位环绕，只保留
 /// 1..2^63-1）。循环步长仍只接受常量。
+/// C38 起已知值域包含 0：`i32.const 0`/`i64.const 0`、零值实参、零值初始化
+/// 的不可变全局、入口直线段中写入 0 的局部，以及假比较与 `i32.eqz`/
+/// `i64.eqz` 折叠出的 0 都是已知值；两个操作数非负时比较为真得 1、为假得
+/// 0，`eqz` 对已知 0 得 1、对已知正数得 0。除数为 0、负值与溢出结果仍保持
+/// 未知。0 可以参与比较、算术与直接调用点的元组传播，但规范循环的初值或
+/// 上界仍须落在 1..2^31-1（i32）或 1..2^63-1（i64），0 落在这些位置时按
+/// `loop-cycle` 拒绝。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -674,9 +681,10 @@ fn gc_run_param_kinds(
 }
 
 ///|
-/// 导出函数在该次调用中的已知参数值：i32 参数取 1..2^31-1，i64 参数取
-/// 1..2^63-1。数组按参数索引排列，-1 表示未知或不在支持域内（非整数、
-/// 缺失、非十进制或越界）。
+/// 导出函数在该次调用中的已知参数值：C38 起 i32 参数取 0..2^31-1，i64
+/// 参数取 0..2^63-1。数组按参数索引排列，-1 表示未知或不在支持域内
+/// （非整数、缺失、非十进制或越界）。0 可以参与比较、算术与调用点传播，
+/// 但用作循环初值或上界的位置仍由循环分析按未知拒绝。
 fn gc_run_known_params(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
@@ -691,9 +699,9 @@ fn gc_run_known_params(
     if i < arguments.length() {
       match gc_run_parse_i64(arguments[i]) {
         Some(parsed) =>
-          if kinds[i] == 0x7f && parsed >= 1L && parsed <= 2147483647L {
+          if kinds[i] == 0x7f && parsed >= 0L && parsed <= 2147483647L {
             value = parsed
-          } else if kinds[i] == 0x7e && parsed >= 1L &&
+          } else if kinds[i] == 0x7e && parsed >= 0L &&
             parsed <= 9223372036854775807L {
             value = parsed
           }
@@ -732,11 +740,12 @@ fn gc_run_arg_window_effect(op : Int) -> (Int, Int) {
 }
 
 ///|
-/// i32 运算结果按 32 位环绕后只保留 1..2^31-1 的已知值；0、负值或
-/// 大于 2^31-1 的结果记为未知（-1），与常量和参数的已知值域一致。
+/// i32 运算结果按 32 位环绕后只保留 0..2^31-1 的已知值；负值或大于
+/// 2^31-1 的结果记为未知（-1）。C38 起已知值域包含 0：0 可以参与比较与
+/// 算术并作为实参，但用作循环初值或上界的位置仍由循环分析按未知拒绝。
 fn gc_run_wrap_i32(value : Int64) -> Int64 {
   let wrapped = value & 0xFFFFFFFFL
-  if wrapped >= 1L && wrapped <= 2147483647L {
+  if wrapped >= 0L && wrapped <= 2147483647L {
     wrapped
   } else {
     -1L
@@ -746,7 +755,7 @@ fn gc_run_wrap_i32(value : Int64) -> Int64 {
 ///|
 /// 模块全局索引空间的逐项已知 i32 值。导入全局没有初始化表达式，记为未知；
 /// 定义全局按原始条目解析，只有不可变且初始化表达式恰为
-/// `i32.const 1..2^31-1` 时才是已知值。索引顺序与 wasm 的全局索引空间
+/// `i32.const 0..2^31-1` 时才是已知值。索引顺序与 wasm 的全局索引空间
 /// 一致：先导入，后定义。
 fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
   let values : Array[Int64] = []
@@ -764,7 +773,8 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 ///|
 /// 定义全局条目（globaltype + 初始化表达式）的已知值。只接受 `0x7F 0x00`
 /// 的不可变 i32 类型与 `0x41 <sleb32> 0x0B` 的常量初始化；其他值类型、
-/// 可变全局、`global.get` 等导入引用、尾随字节或 0/负值都记为未知。
+/// 可变全局、`global.get` 等导入引用、尾随字节或负值都记为未知。C38 起
+/// `i32.const 0` 初始化的不可变全局是已知 0。
 fn gc_run_global_entry_value(entry : Bytes) -> Int64 {
   if entry.length() < 5 {
     return -1L
@@ -794,7 +804,7 @@ fn gc_run_global_entry_value(entry : Bytes) -> Int64 {
 ///|
 /// 模块全局索引空间的逐项已知 i64 值。导入全局没有初始化表达式，记为未知；
 /// 定义全局按原始条目解析，只有不可变且初始化表达式恰为
-/// `i64.const 1..2^63-1` 时才是已知值。索引顺序与 wasm 的全局索引空间
+/// `i64.const 0..2^63-1` 时才是已知值。索引顺序与 wasm 的全局索引空间
 /// 一致：先导入，后定义。
 fn gc_run_known_i64_global_values(m : @wasm.Module) -> Array[Int64] {
   let values : Array[Int64] = []
@@ -812,7 +822,8 @@ fn gc_run_known_i64_global_values(m : @wasm.Module) -> Array[Int64] {
 ///|
 /// 定义 i64 全局条目的已知值。只接受 `0x7E 0x00` 的不可变 i64 类型与
 /// `0x42 <sleb64> 0x0B` 的常量初始化；其他值类型、可变全局、`global.get`
-/// 等导入引用、尾随字节或非正值都记为未知。
+/// 等导入引用、尾随字节或负值都记为未知。C38 起 `i64.const 0` 初始化的
+/// 不可变全局是已知 0。
 fn gc_run_i64_global_entry_value(entry : Bytes) -> Int64 {
   if entry.length() < 5 {
     return -1L
@@ -833,7 +844,7 @@ fn gc_run_i64_global_entry_value(entry : Bytes) -> Int64 {
   let end = r.read_byte() catch {
     _ => return -1L
   }
-  if end.to_int() != 0x0B || !r.at_end() || value < 1L {
+  if end.to_int() != 0x0B || !r.at_end() || value < 0L {
     return -1L
   }
   value
@@ -864,15 +875,15 @@ fn gc_run_rotr_i32(a : Int64, b : Int64) -> Int64 {
 
 ///|
 /// 64 位循环左移。移位量按 wasm 语义取低 6 位；结果在 64 位内环绕，
-/// 移入符号位时为负值，只有仍落在 1..2^63-1 时才是已知值，否则返回
-/// 未知（-1）。
+/// 移入符号位时为负值，只有仍落在 0..2^63-1 时才是已知值，否则返回
+/// 未知（-1）。C38 起 0 操作数旋转仍为已知 0。
 fn gc_run_rotl_i64(a : Int64, b : Int64) -> Int64 {
   let n = (b & 63L).to_int()
   if n == 0 {
     a
   } else {
     let rotated = (a << n) | (a >> (64 - n))
-    if rotated < 1L {
+    if rotated < 0L {
       -1L
     } else {
       rotated
@@ -882,15 +893,15 @@ fn gc_run_rotl_i64(a : Int64, b : Int64) -> Int64 {
 
 ///|
 /// 64 位循环右移。移位量按 wasm 语义取低 6 位；结果在 64 位内环绕，
-/// 移入符号位时为负值，只有仍落在 1..2^63-1 时才是已知值，否则返回
-/// 未知（-1）。
+/// 移入符号位时为负值，只有仍落在 0..2^63-1 时才是已知值，否则返回
+/// 未知（-1）。C38 起 0 操作数旋转仍为已知 0。
 fn gc_run_rotr_i64(a : Int64, b : Int64) -> Int64 {
   let n = (b & 63L).to_int()
   if n == 0 {
     a
   } else {
     let rotated = (a >> n) | (a << (64 - n))
-    if rotated < 1L {
+    if rotated < 0L {
       -1L
     } else {
       rotated
@@ -901,11 +912,14 @@ fn gc_run_rotr_i64(a : Int64, b : Int64) -> Int64 {
 ///|
 /// i32 二元运算的窗口求值：操作码 0x6A..0x78 覆盖加减乘、有符号/无符号
 /// 除法与取余、位与/或/异或、左右移位与循环移位。任一操作数未知（-1）
-/// 时结果为未知；已知操作数都在 1..2^31-1，所以除数与取余数不会为零，
-/// 除法不会陷入。移位量取低 5 位；结果统一按 32 位环绕并只保留
-/// 1..2^31-1 的已知值。
+/// 时结果为未知；C38 起已知操作数可以是 0..2^31-1，但除数或取余数为 0
+/// 时按运行期 Trap 记为未知。移位量取低 5 位；结果统一按 32 位环绕并只
+/// 保留 0..2^31-1 的已知值。
 fn gc_run_i32_binop(op : Int, a : Int64, b : Int64) -> Int64 {
-  if a < 1L || b < 1L {
+  if a < 0L || b < 0L {
+    return -1L
+  }
+  if b == 0L && (op == 0x6D || op == 0x6E || op == 0x6F || op == 0x70) {
     return -1L
   }
   if op == 0x6A {
@@ -937,11 +951,11 @@ fn gc_run_i32_binop(op : Int, a : Int64, b : Int64) -> Int64 {
 
 ///|
 /// i32 比较运算的窗口求值：0x46..0x4F 覆盖相等/不等、有符号与无符号的
-/// 小于/大于/小于等于/大于等于。两个操作数都必须是已知值（1..2^31-1），
-/// 此时有符号与无符号比较结果相同；比较为真返回 1，为假返回未知（-1），
-/// 因为窗口的已知值域不表示零。任一操作数未知时同样返回 -1。
+/// 小于/大于/小于等于/大于等于。两个操作数都必须是已知值（0..2^31-1），
+/// 此时有符号与无符号比较结果相同；C38 起比较为真返回 1，为假返回 0。
+/// 任一操作数未知时返回 -1。
 fn gc_run_i32_compare(op : Int, a : Int64, b : Int64) -> Int64 {
-  if a < 1L || b < 1L {
+  if a < 0L || b < 0L {
     return -1L
   }
   let result = if op == 0x46 {
@@ -960,7 +974,7 @@ fn gc_run_i32_compare(op : Int, a : Int64, b : Int64) -> Int64 {
   if result {
     1L
   } else {
-    -1L
+    0L
   }
 }
 
@@ -1032,10 +1046,10 @@ fn gc_run_loop_expression_start(
 /// 规范循环初值或上界的一个纯 i32 表达式窗口：从 `last` 向前按栈效果
 /// 收集恰好一个值，只允许 `i32.const`、已知 `local.get`、已知不可变 i32
 /// 全局的 `global.get`、0x6A..0x78 的 i32 二元运算与 0x45..0x4F 的 i32
-/// 比较运算。比较为假或 `i32.eqz` 的结果为零，不在已知值域内，整窗按
-/// 未知处理。窗口内出现 `local.set`/`local.tee`、其他操作码、读取
-/// `forbidden_local`、越界索引或结果不在 1..2^31-1 时返回 -1，交由调用方
-/// 按 `loop-cycle` 拒绝。
+/// 比较运算。C38 起窗口内的已知值域是 0..2^31-1：假比较与 `i32.eqz`
+/// 可以得到已知 0 作为中间值，但最终结果仍须在 1..2^31-1，0 交给调用方
+/// 按 `loop-cycle` 拒绝。窗口内出现 `local.set`/`local.tee`、其他操作码、
+/// 读取 `forbidden_local` 或越界索引时返回 -1。
 fn gc_run_loop_expression_value(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -1072,7 +1086,7 @@ fn gc_run_loop_expression_value(
         @wasm.Imm::Idx(source) =>
           if source == forbidden_local || source < 0 ||
             source >= known_values.length() || source >= local_kinds.length() ||
-            local_kinds[source] != 0x7f || known_values[source] < 1L {
+            local_kinds[source] != 0x7f || known_values[source] < 0L {
             failed = true
           } else {
             let value = known_values[source]
@@ -1089,7 +1103,7 @@ fn gc_run_loop_expression_value(
       match instrs[k].imm {
         @wasm.Imm::Idx(source) =>
           if source < 0 || source >= global_values.length() ||
-            global_values[source] < 1L {
+            global_values[source] < 0L {
             failed = true
           } else {
             let value = global_values[source]
@@ -1106,7 +1120,8 @@ fn gc_run_loop_expression_value(
       if sp < 1 {
         failed = true
       } else {
-        stack[sp - 1] = -1L
+        let value = stack[sp - 1]
+        stack[sp - 1] = if value < 0L { -1L } else if value == 0L { 1L } else { 0L }
       }
     } else if op >= 0x46 && op <= 0x4F {
       if sp < 2 {
@@ -1171,12 +1186,16 @@ fn gc_run_i64_expression_start(
 
 ///|
 /// i64 二元运算的窗口求值：0x7C..0x8A 覆盖加减乘、有符号/无符号除法与
-/// 取余、位与/或/异或、左移、右移与循环移位。两个操作数都须在 1..2^63-1；
-/// 加法与乘法先检查溢出，减法、取余、位运算、移位、循环移位与除法结果
-/// 不在 1..2^63-1 时记为未知。移位量取低 6 位；循环移位在 64 位内环绕，
-/// 移入符号位的结果为未知。
+/// 取余、位与/或/异或、左移、右移与循环移位。C38 起两个操作数都可在
+/// 0..2^63-1；除数或取余数为 0 时按运行期 Trap 记为未知。加法与乘法先
+/// 检查溢出，减法、取余、位运算、移位、循环移位与除法结果不在 0..2^63-1
+/// 时记为未知。移位量取低 6 位；循环移位在 64 位内环绕，移入符号位的
+/// 结果为未知。
 fn gc_run_i64_binop(op : Int, a : Int64, b : Int64) -> Int64 {
-  if a < 1L || b < 1L {
+  if a < 0L || b < 0L {
+    return -1L
+  }
+  if b == 0L && (op == 0x7F || op == 0x80 || op == 0x81 || op == 0x82) {
     return -1L
   }
   if op == 0x7C {
@@ -1184,52 +1203,55 @@ fn gc_run_i64_binop(op : Int, a : Int64, b : Int64) -> Int64 {
       return -1L
     }
     let result = a + b
-    if result < 1L {
+    if result < 0L {
       -1L
     } else {
       result
     }
   } else if op == 0x7D {
     let result = a - b
-    if result < 1L {
+    if result < 0L {
       -1L
     } else {
       result
     }
   } else if op == 0x7E {
+    if a == 0L || b == 0L {
+      return 0L
+    }
     if a > 9223372036854775807L / b {
       return -1L
     }
     let result = a * b
-    if result < 1L {
+    if result < 0L {
       -1L
     } else {
       result
     }
   } else if op == 0x7F || op == 0x80 {
     let result = a / b
-    if result < 1L {
+    if result < 0L {
       -1L
     } else {
       result
     }
   } else if op == 0x81 || op == 0x82 {
     let result = a % b
-    if result < 1L {
+    if result < 0L {
       -1L
     } else {
       result
     }
   } else if op == 0x83 {
     let result = a & b
-    if result < 1L {
+    if result < 0L {
       -1L
     } else {
       result
     }
   } else if op == 0x84 || op == 0x85 {
     let result = if op == 0x84 { a | b } else { a ^ b }
-    if result < 1L {
+    if result < 0L {
       -1L
     } else {
       result
@@ -1245,7 +1267,7 @@ fn gc_run_i64_binop(op : Int, a : Int64, b : Int64) -> Int64 {
     }
   } else if op == 0x87 || op == 0x88 {
     let result = a >> (b & 63L).to_int()
-    if result < 1L {
+    if result < 0L {
       -1L
     } else {
       result
@@ -1262,11 +1284,11 @@ fn gc_run_i64_binop(op : Int, a : Int64, b : Int64) -> Int64 {
 ///|
 /// i64 有符号扩展的窗口折叠：`i64.extend8_s`（0xC2）、`i64.extend16_s`
 /// （0xC3）与 `i64.extend32_s`（0xC4）把操作数的低 8/16/32 位按符号扩展
-/// 到 64 位。已知操作数须在 1..2^63-1；只有扩展结果仍为正且在
-/// 1..2^63-1 时才是已知值，低 8/16/32 位的高位为 1（扩展后为负）时
+/// 到 64 位。C38 起已知操作数可在 0..2^63-1；只在扩展结果仍为非负且在
+/// 0..2^63-1 时才是已知值，低 8/16/32 位的高位为 1（扩展后为负）时
 /// 返回未知。
 fn gc_run_i64_sign_extend(op : Int, a : Int64) -> Int64 {
-  if a < 1L {
+  if a < 0L {
     return -1L
   }
   let limit = if op == 0xC2 { 127L } else if op == 0xC3 { 32767L } else {
@@ -1280,10 +1302,11 @@ fn gc_run_i64_sign_extend(op : Int, a : Int64) -> Int64 {
 }
 
 ///|
-/// i64 比较的窗口折叠：两个操作数都须在 1..2^63-1，比较为真得 1，为假
-/// 返回未知。有符号与无符号比较在正操作数上结果相同。
+/// i64 比较的窗口折叠：两个操作数都须在 0..2^63-1，C38 起比较为真得 1，
+/// 为假得 0。有符号与无符号比较在非负操作数上结果相同；任一操作数未知
+/// 时返回 -1。
 fn gc_run_i64_compare(op : Int, a : Int64, b : Int64) -> Int64 {
-  if a < 1L || b < 1L {
+  if a < 0L || b < 0L {
     return -1L
   }
   let result = if op == 0x51 { a == b }
@@ -1292,22 +1315,22 @@ fn gc_run_i64_compare(op : Int, a : Int64, b : Int64) -> Int64 {
     else if op == 0x55 || op == 0x56 { a > b }
     else if op == 0x57 || op == 0x58 { a <= b }
     else { a >= b }
-  if result { 1L } else { -1L }
+  if result { 1L } else { 0L }
 }
 
 ///|
-/// 规范 i64 循环初值或上界的一个纯 i64 表达式窗口：从 `last` 向前收集
-/// 恰好一个 i64 值，允许 `i64.const`、`i32.const`、已知 i64 局部与已知
-/// i32/i64 局部/i32/i64 参数（C12/C35 的 `--arg` 绑定或 C13–C19 的已知
-/// 元组传播）的 `local.get`、已知不可变 i64/i32 全局的 `global.get`、
-/// 0x7C..0x8A 的 i64 二元运算、0x6A..0x78 的 i32 二元运算、0x45..0x5A
-/// 的 i32/i64 比较、0xAC/0xAD 的 i32-to-i64 扩展与 0xC2..0xC4 的 i64
-/// 有符号扩展。求值维护 i32/i64 两种栈类型：i32 叶子以 i32 入栈，i32
-/// 二元运算按 32 位环绕并只保留 1..2^31-1，i32 比较与 i64 比较都产生
-/// i32，扩展把 i32 转回 i64，i64 二元运算只取 i64。i32 比较只在两个
-/// 已知正操作数上折叠为真值 1，`i32.eqz` 与假比较保持未知。窗口内出现
-/// 其他操作码、越界索引、类型不符或结果不在 1..2^63-1 时返回 -1，交由
-/// 调用方按 `loop-cycle` 拒绝。
+/// 规范 i64 循环初值/上界与入口直线段 i64 局部初值的一个纯 i64 表达式
+/// 窗口：从 `last` 向前收集恰好一个 i64 值，允许 `i64.const`、`i32.const`、
+/// 已知 i64 局部与已知 i32/i64 局部/i32/i64 参数（C12/C35 的 `--arg` 绑定
+/// 或 C13–C19 的已知元组传播）的 `local.get`、已知不可变 i64/i32 全局的
+/// `global.get`、0x7C..0x8A 的 i64 二元运算、0x6A..0x78 的 i32 二元运算、
+/// 0x45..0x5A 的 i32/i64 比较、0xAC/0xAD 的 i32-to-i64 扩展与
+/// 0xC2..0xC4 的 i64 有符号扩展。求值维护 i32/i64 两种栈类型：i32 叶子以
+/// i32 入栈，i32 二元运算按 32 位环绕并只保留 0..2^31-1，i32 比较与 i64
+/// 比较都产生 i32，扩展把 i32 转回 i64，i64 二元运算只取 i64。C38 起
+/// 比较为真折叠为 1、为假为 0，`i32.eqz`/`i64.eqz` 对已知 0 给 1、对已知
+/// 正数给 0。窗口内出现其他操作码、越界索引、类型不符或负值结果时返回
+/// -1；循环位置由调用方再拒绝 0，入口直线段的 i64 局部初值接受 0。
 fn gc_run_i64_expression_value(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -1349,7 +1372,7 @@ fn gc_run_i64_expression_value(
     } else if op == 0x41 {
       match instrs[k].imm {
         @wasm.Imm::I32(value) =>
-          if value < 1 || value > 2147483647 {
+          if value < 0 || value > 2147483647 {
             failed = true
           } else {
             let value64 = value.to_int64()
@@ -1375,7 +1398,7 @@ fn gc_run_i64_expression_value(
             failed = true
           } else if local_kinds[source] == 0x7e {
             if source >= i64_local_values.length() ||
-              i64_local_values[source] < 1L {
+              i64_local_values[source] < 0L {
               failed = true
             } else {
               let value = i64_local_values[source]
@@ -1393,7 +1416,7 @@ fn gc_run_i64_expression_value(
             }
           } else if local_kinds[source] == 0x7f {
             if source >= i32_local_values.length() ||
-              i32_local_values[source] < 1L {
+              i32_local_values[source] < 0L {
               failed = true
             } else {
               let value = i32_local_values[source]
@@ -1420,7 +1443,7 @@ fn gc_run_i64_expression_value(
           if source < 0 || source >= i64_global_values.length() ||
             source >= global_values.length() {
             failed = true
-          } else if i64_global_values[source] >= 1L {
+          } else if i64_global_values[source] >= 0L {
             let value = i64_global_values[source]
             if sp < stack.length() {
               stack[sp] = value
@@ -1433,7 +1456,7 @@ fn gc_run_i64_expression_value(
               kinds.push(0)
             }
             sp = sp + 1
-          } else if global_values[source] >= 1L {
+          } else if global_values[source] >= 0L {
             let value = global_values[source]
             if sp < stack.length() {
               stack[sp] = value
@@ -1455,7 +1478,8 @@ fn gc_run_i64_expression_value(
       if sp < 1 || kinds[sp - 1] != 1 {
         failed = true
       } else {
-        stack[sp - 1] = -1L
+        let value = stack[sp - 1]
+        stack[sp - 1] = if value < 0L { -1L } else if value == 0L { 1L } else { 0L }
         kinds[sp - 1] = 1
       }
     } else if op >= 0x46 && op <= 0x4F {
@@ -1483,7 +1507,7 @@ fn gc_run_i64_expression_value(
         failed = true
       } else {
         let value = stack[sp - 1]
-        stack[sp - 1] = if value == 0L { 1L } else { -1L }
+        stack[sp - 1] = if value < 0L { -1L } else if value == 0L { 1L } else { 0L }
         kinds[sp - 1] = 1
       }
     } else if op >= 0x51 && op <= 0x5A {
@@ -1550,18 +1574,20 @@ fn gc_run_slot_push(
 ///|
 /// 直接调用点传入的逐参数已知实参元组。先从调用指令向前按栈效果确定
 /// 实参窗口，再从窗口起点正向解释白名单指令，按槽位类型分别求值：
-/// i32 槽位接受 `i32.const`（1..2^31-1）、调用方已知 i32 局部的
+/// i32 槽位接受 `i32.const`（0..2^31-1）、调用方已知 i32 局部的
 /// `local.get`、已知不可变 i32 全局的 `global.get`、0x6A..0x78 的 i32
 /// 二元运算与 0x45..0x4F 的 i32 比较；i64 槽位接受 `i64.const`
-/// （1..2^63-1）、已知 i64 局部的 `local.get`、已知不可变 i64 全局、
+/// （0..2^63-1）、已知 i64 局部的 `local.get`、已知不可变 i64 全局、
 /// 0x7C..0x8A 的 i64 二元运算、0x51..0x5A 的 i64 比较、0xAC/0xAD 的
 /// i32-to-i64 扩展与 0xC2..0xC4 的有符号扩展。`local.tee` 压回同类型
 /// 槽位，`local.set` 弹出。C20 起单参数与多参数共用这一窗口规则；C21、
 /// C22 与 C25 扩展了 i32 运算、全局与比较；C37 起窗口按被调函数参数类型
-/// 求值 i64 槽位，允许 i32 与 i64 混合的实参元组。每个槽位类型必须与
-/// 参数类型一致，值须落在各自的已知值域；窗口内的任何其他操作码、
-/// 栈下溢或未知值都使整个元组保持未观测。非参数局部的 `local.get` 只在
-/// 其唯一写入位于读取之前时才取用已知值，避免窗口内先读后写的顺序。
+/// 求值 i64 槽位，允许 i32 与 i64 混合的实参元组；C38 起已知值域包含 0，
+/// 假比较与 `i32.eqz`/`i64.eqz` 得到已知 0，零值实参按已知元组传播。
+/// 每个槽位类型必须与参数类型一致，值须落在各自的已知值域（i32 取
+/// 0..2^31-1，i64 取 0..2^63-1）；窗口内的任何其他操作码、栈下溢或未知值
+/// 都使整个元组保持未观测。非参数局部的 `local.get` 只在其唯一写入位于
+/// 读取之前时才取用已知值，避免窗口内先读后写的顺序。
 fn gc_run_call_arguments(
   instrs : Array[@wasm.Instr],
   call_index : Int,
@@ -1617,7 +1643,7 @@ fn gc_run_call_arguments(
     if op == 0x41 {
       let value = match instrs[i].imm {
         @wasm.Imm::I32(value) =>
-          if value >= 1 && value <= 2147483647 {
+          if value >= 0 && value <= 2147483647 {
             value.to_int64()
           } else {
             -1L
@@ -1669,10 +1695,10 @@ fn gc_run_call_arguments(
       match instrs[i].imm {
         @wasm.Imm::Idx(source) =>
           if source >= 0 && source < i64_global_values.length() &&
-            i64_global_values[source] >= 1L {
+            i64_global_values[source] >= 0L {
             sp = gc_run_slot_push(stack, kinds, sp, 0, i64_global_values[source])
           } else if source >= 0 && source < global_values.length() &&
-            global_values[source] >= 1L {
+            global_values[source] >= 0L {
             sp = gc_run_slot_push(stack, kinds, sp, 1, global_values[source])
           } else {
             sp = gc_run_slot_push(stack, kinds, sp, 1, -1L)
@@ -1693,7 +1719,8 @@ fn gc_run_call_arguments(
       if sp < 1 || kinds[sp - 1] != 1 {
         failed = true
       } else {
-        stack[sp - 1] = -1L
+        let value = stack[sp - 1]
+        stack[sp - 1] = if value < 0L { -1L } else if value == 0L { 1L } else { 0L }
         kinds[sp - 1] = 1
       }
     } else if op >= 0x46 && op <= 0x4F {
@@ -1719,7 +1746,7 @@ fn gc_run_call_arguments(
         failed = true
       } else {
         let value = stack[sp - 1]
-        stack[sp - 1] = if value == 0L { 1L } else { -1L }
+        stack[sp - 1] = if value < 0L { -1L } else if value == 0L { 1L } else { 0L }
         kinds[sp - 1] = 1
       }
     } else if op >= 0x51 && op <= 0x5A {
@@ -1773,7 +1800,7 @@ fn gc_run_call_arguments(
     } else {
       false
     }
-    if !kind_ok || stack[slot] < 1L {
+    if !kind_ok || stack[slot] < 0L {
       return arguments
     }
     arguments.push(stack[slot])
@@ -1802,7 +1829,7 @@ fn gc_run_param_tuple_equal(
 }
 
 ///|
-/// 第 `index` 条指令留在栈顶的已知 i32 值：`i32.const` 的 1..2^31-1 常量、
+/// 第 `index` 条指令留在栈顶的已知 i32 值：`i32.const` 的 0..2^31-1 常量、
 /// `local.get` 读取的已知局部，或 `local.tee` 透传其前一条指令的值。其他形式
 /// 返回 -1。`local.tee` 向前递归，链式写入不会绕过检查。
 fn gc_run_value_at(
@@ -1818,7 +1845,7 @@ fn gc_run_value_at(
     0x41 =>
       match instr.imm {
         @wasm.Imm::I32(value) =>
-          if value >= 1 && value <= 2147483647 {
+          if value >= 0 && value <= 2147483647 {
             value.to_int64()
           } else {
             -1L
@@ -1843,9 +1870,9 @@ fn gc_run_value_at(
 ///|
 /// 函数体内的已知 i32 局部值。参数值只来自 `param_values`；参数一旦被
 /// `local.set`/`local.tee` 写入即失效。非参数局部只有在其唯一写入位于入口
-/// 直线段（首个控制流指令之前）、来源为 1..2^31-1 的 `i32.const`、另一个
+/// 直线段（首个控制流指令之前）、来源为 0..2^31-1 的 `i32.const`、另一个
 /// 已知值或透传已知值的 `local.tee` 时才是已知；同一局部写入多次、来源未知
-/// 或赋值发生在控制流之后时保持 -1。`-1` 表示未知。
+/// 或赋值发生在控制流之后时保持 -1。`-1` 表示未知，C38 起 0 是已知值。
 fn gc_run_known_local_values(
   instrs : Array[@wasm.Instr],
   local_kinds : Array[Int],
@@ -1894,7 +1921,7 @@ fn gc_run_known_local_values(
           if target >= param_count && target < values.length() &&
             local_kinds[target] == 0x7f && writes[target] == 1 && k > 0 {
             let value = gc_run_value_at(instrs, k - 1, values)
-            if value >= 1L {
+            if value >= 0L {
               values[target] = value
             }
           }
@@ -1912,7 +1939,8 @@ fn gc_run_known_local_values(
 /// 被调函数由直接调用点的已知元组传播；参数一旦被写入即失效。非参数
 /// 局部的写入值由同一位置之前的纯 i64 表达式窗口求值，窗口可读取更早的
 /// 已知 i64 局部、已知 i32 局部与已知 i32 全局常量。局部被多次写入、
-/// 写入位于控制流之后、来源未知或结果不在 1..2^63-1 时保持未知。
+/// 写入位于控制流之后、来源未知或结果不在 0..2^63-1 时保持未知；C38 起
+/// 零值写入是已知 0。
 fn gc_run_known_i64_local_values(
   instrs : Array[@wasm.Instr],
   local_kinds : Array[Int],
@@ -1967,7 +1995,7 @@ fn gc_run_known_i64_local_values(
               instrs, k - 1, local_kinds, global_values, i64_global_values,
               i32_local_values, values, -1,
             )
-            if value >= 1L {
+            if value >= 0L {
               values[target] = value
             }
           }
@@ -2024,7 +2052,9 @@ fn gc_run_param_propagation_allowed(
 /// 函数体。全部可达直接调用点给出同一个实参元组时，按该元组逐参数传播；
 /// 给出多个已知元组时，把去重后的全部元组写入 `body_candidates`，由调用
 /// 方逐个计算函数体最大成本并取最大值，`body_params` 仍记录逐分量最大的
-/// 数值供布局使用。i32 值取 1..2^31-1，i64 值取 1..2^63-1。函数体可以
+/// 数值供布局使用。C38 起 i32 值取 0..2^31-1，i64 值取 0..2^63-1，零值
+/// 元组按已知元组传播；0 落在被调函数的循环初值或上界位置时仍按
+/// `loop-cycle` 拒绝。函数体可以
 /// 继续包含调用：本轮按每个候选元组重建已知 i32 与 i64 局部，逐候选元组
 /// 求调用点实参并把它作为下游被调函数的观测值，同时按候选元组枚举其调用
 /// 边。实参统一由调用指令前的类型化栈窗口求值：`i32.const`/`i64.const`、
@@ -2164,7 +2194,7 @@ fn gc_run_propagate_params(
             )
             let mut known = arguments.length() == arity
             for value in arguments {
-              if value < 1L {
+              if value < 0L {
                 known = false
               }
             }
@@ -2202,11 +2232,12 @@ fn gc_run_propagate_params(
 /// i32 形状中的初值/上界是一个纯 i32 表达式窗口：从 `local.set L` 前或
 /// `lt_u` 前的最后一条指令向前按栈效果收集一个值，只允许 `i32.const`、
 /// 已知 `local.get`、已知 `global.get` 与 0x6A..0x78 的全部 i32 二元运算
-/// （32 位环绕，结果须在 1..2^31-1）；窗口内不得写入局部，也不得读取
-/// 计数器 L。`global.get G` 的值来自 C22 的已知全局值域：只有不可变 i32、
-/// 单个 `i32.const 1..2^31-1` 初始化的定义全局才可得；导入、可变、零/负值
-/// 及其他初始化形式保持 `loop-cycle`。循环步长仍只接受常量。
-/// i64 形状仍只接受常量。
+/// （32 位环绕；C38 起窗口内的中间值可以是 0，但最终结果仍须在
+/// 1..2^31-1）；窗口内不得写入局部，也不得读取计数器 L。`global.get G`
+/// 的值来自已知全局值域：只有不可变 i32、单个 `i32.const 0..2^31-1`
+/// 初始化的定义全局才可得；导入、可变、负值及其他初始化形式保持
+/// `loop-cycle`，C38 起零值全局是已知 0 但作为循环界仍保持 `loop-cycle`。
+/// 循环步长仍只接受常量。
 /// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含不可枚举的
 /// 间接调用；直接调用、直接尾调用与可枚举目标集合的 `call_indirect` 按外层
 /// 循环迭代次数加权计入调用边。任何不匹配都按 `loop-cycle` 拒绝。
@@ -2930,10 +2961,10 @@ pub fn gc_run_export_param_kinds(
 
 ///|
 /// 与 `gc_run_shape` 相同，但把该次调用的 `--arg` 字符串纳入分析：导出函数
-/// 的 i32 参数在 1..2^31-1 的十进制取值可作为规范循环的迭代初值或递增上界，
-/// 也可经扩展进入 i64 表达式窗口；i64 参数在 1..2^63-1 的十进制取值可作为
-/// i64 表达式窗口的叶子、初值或上界。被调函数体没有已知参数，仍保持
-/// `loop-cycle`。
+/// 的 i32 参数在 0..2^31-1 的十进制取值可作为规范循环的迭代初值或递增上界
+/// （C38 起 0 是已知值，但不是循环界），也可经扩展进入 i64 表达式窗口；
+/// i64 参数在 0..2^63-1 的十进制取值可作为 i64 表达式窗口的叶子、初值或
+/// 上界。已知参数还会经直接调用点继续传播给被调函数体。
 pub fn gc_run_shape_with_args(
   original : Bytes,
   export_name : String,

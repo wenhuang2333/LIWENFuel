@@ -6,8 +6,10 @@ opcodes: `i64.eqz` (0x50) and `i64.eq` to `i64.ge_u` (0x51..0x5A), plus the
 i32-to-i64 extensions `i64.extend_i32_s` (0xAC) and `i64.extend_i32_u`
 (0xAD), because comparisons produce i32. Both operands must be known values
 in 1..2^63-1; a true comparison folds to 1 after the extension, while false
-comparisons and `i64.eqz` produce zero, which the known-value domain cannot
-represent, so the whole window stays unknown. Signed and unsigned
+comparisons and `i64.eqz` produce zero. Before C38 the known-value domain
+could not represent it and the whole window stayed unknown; since C38 a false
+comparison folds to a known 0 that can continue through the window, so 0 + 5
+= 5 is the bound. Signed and unsigned
 comparisons agree on positive operands. A comparison result without the
 extension is an i32 and cannot close an i64 window. i64 steps stay constants
 and the i32 comparison window is unchanged.
@@ -121,7 +123,7 @@ def i64_cmp_ne_init():
 
 
 def i64_cmp_false_bound():
-    # (4 <_s 3) is false, so the window stays unknown; runtime bound is 5.
+    # C38: (4 <_s 3) is false, i.e. a known 0; 0 + 5 = 5 is the bound.
     return (
         b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
         b"\x03\x40" + SITE +
@@ -132,7 +134,7 @@ def i64_cmp_false_bound():
 
 
 def i64_cmp_eqz_bound():
-    # eqz(6) is zero, so the window stays unknown; runtime bound is 5.
+    # C38: eqz(6) is a known 0; 0 + 5 = 5 is the bound.
     return (
         b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
         b"\x03\x40" + SITE +
@@ -301,8 +303,8 @@ def main():
     bounded("i64-cmp-ne", 2, 2, 0, 1, 2, 1, 1)
 
     # 2. False comparisons and eqz stay unknown.
-    unbounded("i64-cmp-false", 6)
-    unbounded("i64-cmp-eqz", 6)
+    bounded("i64-cmp-false", 6, 6, 0, 1, 2, 1, 1)
+    bounded("i64-cmp-eqz", 6, 6, 0, 1, 2, 1, 1)
 
     # 3. Budget below the comparison upper bound is an expected difference.
     doc = report("i64-cmp-eq", "--engine", "v8", "--fuel", "1")

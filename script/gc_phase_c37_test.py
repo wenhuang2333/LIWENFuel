@@ -11,9 +11,10 @@ known domain (1..2^31-1 for i32, 1..2^63-1 for i64).
 
 Fixtures cover a constant i64 argument, an i64 ascending bound, i64 arithmetic
 at the call site, a mixed i32/i64 tuple, a root i64 parameter forwarded to the
-callee, a written callee parameter and a zero i64 argument. They also cover
-budget exhaustion, both engines, determinism, output files, schema validation
-and fail-closed rejections.
+callee, a written callee parameter and a zero i64 argument. Since C38 the zero
+argument is a known value: the ascending bound `p+1` evaluates to 1 and the
+fixture is bounded at 4. They also cover budget exhaustion, both engines,
+determinism, output files, schema validation and fail-closed rejections.
 
 Usage: python3 script/gc_phase_c37_test.py [--cli PATH] [--wasm-tools PATH]
 Exit: 0 all cases passed; 1 failure; 77 dependency missing.
@@ -325,9 +326,10 @@ def main():
     bounded("mixed-tuple", 8, 8, 1, 1, 4, 2, 2)
     bounded("i64-param-forwarded", 8, 8, 1, 1, 4, 2, 2)
 
-    # 2. A written callee parameter and a zero i64 argument stay unknown.
+    # 2. A written callee parameter stays unknown; since C38 a zero i64
+    #    argument is known, so the ascending bound p+1 = 1 is bounded.
     unbounded("i64-arg-written", 8)
-    unbounded("i64-arg-zero", 4)
+    bounded("i64-arg-zero", 4, 4, 1, 1, 4, 2, 2)
 
     # 3. Budget below the tuple upper bound is an expected difference.
     doc = report("i64-callee-countdown", "--engine", "v8", "--fuel", "1")

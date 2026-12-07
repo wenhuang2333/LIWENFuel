@@ -4104,27 +4104,31 @@ test "gc c29: a true signed i64 less-than folds to 1" {
 }
 
 ///|
-test "gc c29: a false i64 comparison stays unbounded" {
+test "gc c38: a false i64 comparison folds to zero in the bound window" {
   let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x04\x42\x03\x53\xad\x42\x05\x7c" +
     b"\x54\x0d\x00" +
     b"\x0b\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
 }
 
 ///|
-test "gc c29: an i64 eqz stays unbounded" {
+test "gc c38: an i64 eqz of a nonzero folds to zero in the bound window" {
   let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x06\x50\xad\x42\x05\x7c" +
     b"\x54\x0d\x00" +
     b"\x0b\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
 }
 
 ///|
@@ -4229,15 +4233,17 @@ test "gc c30: extended i32 comparison operands fold an i64 equality" {
 }
 
 ///|
-test "gc c30: a zero i32 const extended to i64 stays unknown" {
+test "gc c38: a zero i32 const extends into a known i64 bound" {
   let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x41\x00\xad\x42\x05\x7c" +
     b"\x54\x0d\x00" +
     b"\x0b\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
 }
 
 ///|
@@ -4285,7 +4291,7 @@ test "gc c31: a true i32 inequality feeds a countdown init" {
 }
 
 ///|
-test "gc c31: a false i32 comparison stays unbounded" {
+test "gc c38: a false i32 comparison folds to zero via extend" {
   let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x42\x02\x7c\x22\x00" +
@@ -4293,12 +4299,14 @@ test "gc c31: a false i32 comparison stays unbounded" {
     b"\x54\x0d\x00" +
     b"\x0b\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
 }
 
 ///|
-test "gc c31: an i32 eqz stays unbounded" {
+test "gc c38: an i32 eqz of a nonzero folds to zero via extend" {
   let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x42\x02\x7c\x22\x00" +
@@ -4306,8 +4314,10 @@ test "gc c31: an i32 eqz stays unbounded" {
     b"\x54\x0d\x00" +
     b"\x0b\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
 }
 
 ///|
@@ -4369,7 +4379,7 @@ test "gc c32: an i32 shift folds via extend" {
 }
 
 ///|
-test "gc c32: an i32 zero difference stays unbounded" {
+test "gc c38: an i32 zero difference extends into a known bound" {
   let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x42\x02\x7c\x22\x00" +
@@ -4377,8 +4387,10 @@ test "gc c32: an i32 zero difference stays unbounded" {
     b"\x54\x0d\x00" +
     b"\x0b\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
 }
 
 ///|
@@ -4727,7 +4739,7 @@ test "gc c37: a root i64 parameter forwards to the callee" {
 }
 
 ///|
-test "gc c37: a zero i64 argument stays unknown" {
+test "gc c38: a zero i64 argument feeds the ascending bound" {
   let root = b"\x00" + gc7_test_site() + b"\x42\x00\x10\x01\x0b"
   let shape = @gcprofile.gc_run_shape(
     gc37_test_module(
@@ -4736,8 +4748,12 @@ test "gc c37: a zero i64 argument stays unknown" {
     ),
     "run",
   )
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+  assert_eq(shape.reachable_body_count, 2)
+  assert_eq(shape.call_edge_count, 1)
 }
 
 ///|
@@ -4786,13 +4802,142 @@ test "gc c37: a true i64 comparison at the call site feeds an i32 slot" {
 }
 
 ///|
-test "gc c37: a false i64 comparison stays unknown" {
+test "gc c38: a false i64 comparison at the call site feeds a zero i32 slot" {
   let root = b"\x00" + gc7_test_site() +
     b"\x42\x06\x42\x05\x54\x10\x01\x0b"
   let shape = @gcprofile.gc_run_shape(
     gc37_test_module(
       b"\x60\x00\x01\x7f", b"\x60\x01\x7f\x01\x7f",
       root, gc37_test_i32_ascending_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+/// i32 参数的规范递减被调函数体：初值为参数，步长 2。
+fn gc38_test_i32_countdown_body() -> Bytes {
+  b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+/// 双 i32 参数的规范递减被调函数体：初值为第一个参数，第二个参数不参与循环。
+fn gc38_test_two_param_countdown_body() -> Bytes {
+  b"\x01\x01\x7f" + b"\x20\x00\x21\x02" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x02\x41\x02\x6b\x22\x02\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+/// i32 参数的规范递增被调函数体：上界恰为参数，步长 2。
+fn gc38_test_i32_direct_ascending_body() -> Bytes {
+  b"\x01\x01\x7f" + b"\x41\x00\x21\x01" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x01\x41\x02\x6a\x22\x01" + b"\x20\x00" +
+  b"\x49\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c38: a zero second slot keeps the tuple known" {
+  let root = b"\x00" + gc7_test_site() + b"\x41\x04\x41\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x02\x7f\x7f\x01\x7f",
+      root, gc38_test_two_param_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+  assert_eq(shape.reachable_body_count, 2)
+  assert_eq(shape.call_edge_count, 1)
+}
+
+///|
+test "gc c38: a zero-valued local plus a constant feeds the callee" {
+  let root = b"\x01\x01\x7f" + gc7_test_site() +
+    b"\x41\x00\x21\x00" + b"\x20\x00\x41\x04\x6a\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7f\x01\x7f",
+      root, gc38_test_i32_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c38: a zero root argument plus a constant feeds the callee" {
+  let root = b"\x00" + gc7_test_site() + b"\x20\x00\x41\x04\x6a\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc37_test_module(
+      b"\x60\x01\x7f\x01\x7f", b"\x60\x01\x7f\x01\x7f",
+      root, gc38_test_i32_countdown_body(),
+    ),
+    "run",
+    ["0"],
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c38: a zero i64 eqz folds to one at the call site" {
+  let root = b"\x00" + gc7_test_site() + b"\x42\x00\x50\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7f\x01\x7f",
+      root, gc37_test_i32_ascending_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+test "gc c38: a zero-valued i64 local plus a constant feeds the callee" {
+  let root = b"\x01\x01\x7e" + gc7_test_site() +
+    b"\x42\x00\x21\x00" + b"\x20\x00\x42\x03\x7c\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      root, gc37_test_i64_ascending_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c38: a zero ascending bound stays loop-cycle" {
+  let root = b"\x00" + gc7_test_site() + b"\x41\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7f\x01\x7f",
+      root, gc38_test_i32_direct_ascending_body(),
     ),
     "run",
   )

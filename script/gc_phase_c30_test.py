@@ -5,8 +5,10 @@ C30 extends the C29 typed i64 expression window with i32 leaves: `i32.const`
 (0x41), known single-assignment i32 locals and known immutable i32 globals.
 These enter the window as i32 stack values and only become i64 through
 `i64.extend_i32_s` (0xAC) or `i64.extend_i32_u` (0xAD). Values stay in
-1..2^31-1 at the i32 leaf; zero, negative or out-of-range leaves and an
-i32 result that never reaches the extension stay unknown. The i64 value
+1..2^31-1 at the i32 leaf; negative or out-of-range leaves and an i32 result
+that never reaches the extension stay unknown. Before C38 a zero i32 leaf was
+outside the domain; since C38 it extends to a known i64 0, so 0 + 5 = 5 is the
+bound. The i64 value
 domain and the extend semantics are unchanged: positive i32 values survive
 both signed and unsigned extension.
 
@@ -137,7 +139,7 @@ def i64_cmp_i32_init():
 
 
 def i64_cmp_i32_zero():
-    # extend_u(0) is zero, outside the known domain; runtime bound is 5.
+    # C38: extend_u(0) is a known 0; 0 + 5 = 5 is the bound.
     return (
         b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
         b"\x03\x40" + SITE +
@@ -309,7 +311,7 @@ def main():
     bounded("i64-cmp-i32-init", 6, 6, 0, 1, 2, 1, 1)
 
     # 2. A zero i32 leaf stays outside the known domain.
-    unbounded("i64-cmp-i32-zero", 6)
+    bounded("i64-cmp-i32-zero", 6, 6, 0, 1, 2, 1, 1)
 
     # 3. Budget below the comparison upper bound is an expected difference.
     doc = report("i64-cmp-i32-const", "--engine", "v8", "--fuel", "1")

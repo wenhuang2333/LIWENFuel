@@ -4,8 +4,9 @@
 C35 binds exported i64 parameters from `--arg` values in 1..2^63-1 and seeds
 them into the C33 typed i64 expression window as known i64 leaves. A root
 `run(i64)` whose countdown init or ascending bound reads the parameter is
-bounded for that call; a parameter that is written, missing, zero or outside
-the known domain stays unknown. Positional arguments follow the export
+bounded for that call; a parameter that is written, missing or outside the
+known domain stays unknown. Since C38 a zero argument is known, so the bound
+p+1 = 1 is one trip. Positional arguments follow the export
 signature: the CLI prefixes `i64:` on i64 positions for the V8 executor,
 which converts them to BigInt, while wasm5 receives the raw decimal value.
 
@@ -314,7 +315,7 @@ def main():
 
     # 2. A written parameter and a zero argument stay unknown.
     unbounded("i64-param-written", 6)
-    unbounded("i64-param-zero", 2)
+    bounded("i64-param-zero", 2, 2, 0, 1, 2, 1, 1)
 
     # 3. Mixed i32/i64 signatures follow the positional kinds.
     bounded("mixed-i32-i64-params", 6, 6, 0, 1, 2, 1, 1)

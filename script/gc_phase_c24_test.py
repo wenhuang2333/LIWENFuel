@@ -7,8 +7,10 @@ the ascending loop bound may be a pure i32 expression window built from
 0x6A..0x78 binary arithmetic whitelist. The window must produce exactly one
 value, may not write a local through `local.set`/`local.tee`, and may not read
 the loop counter. Results are folded with 32-bit wrap and must land in
-1..2^31-1; a zero operand or zero/negative result keeps the loop `loop-cycle`.
-The i64 shapes and loop steps still accept constants only.
+1..2^31-1; a zero or negative result keeps the loop `loop-cycle`. Since C38 a
+known 0 operand is allowed mid-window and a zero-valued immutable global is
+known, so 0 + 1 = 1 is a one-trip bound. The i64 shapes and loop steps still
+accept constants only.
 
 Fixtures cover a global-plus-constant countdown init, a global-division
 ascending bound, a known-local-plus-constant bound, a mutable global operand,
@@ -171,7 +173,7 @@ FIXTURES = {
     "expr-mutable-bound": one_param_module(
         mutable_ascending_bound(), LEAF, b"\x01\x7f\x01\x41\x06\x0b",
     ),
-    # A zero-valued global is an unknown operand in the arithmetic.
+    # C38: a zero-valued global is known; 0 + 1 = 1 is a one-trip bound.
     "expr-zero-bound": one_param_module(
         zero_ascending_bound(), LEAF, b"\x01\x7f\x00\x41\x00\x0b",
     ),
@@ -333,7 +335,7 @@ def main():
 
     # 2. Fail-closed forms.
     unbounded("expr-mutable-bound", 8)
-    unbounded("expr-zero-bound", 2)
+    bounded("expr-zero-bound", 2, 2, 0, 1, 2, 1, 1)
     unbounded("expr-tee-init", 6)
 
     # 3. Budget below the expression upper bound is an expected difference.

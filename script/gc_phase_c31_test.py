@@ -7,8 +7,9 @@ consume i32 leaves (i32 constants, known i32 locals and known i32 globals)
 and produce an i32 result; only `i64.extend_i32_s` (0xAC) or
 `i64.extend_i32_u` (0xAD) turns that result back into an i64 value. A
 comparison of two known positive i32 values folds to 1 when true; false
-comparisons and `i32.eqz` produce zero, which the known domain cannot
-represent, so the whole window stays unknown. A comparison result without
+comparisons and `i32.eqz` produce zero. Before C38 the known domain could not
+represent it and the whole window stayed unknown; since C38 a false comparison
+folds to a known 0 that extends into the window, so 0 + 5 = 5 is the bound. A comparison result without
 the extension is i32 and cannot close an i64 window.
 
 Fixtures cover a true equality bound, a true unsigned greater-than bound,
@@ -120,7 +121,7 @@ def i32_cmp_ne_init():
 
 
 def i32_cmp_false_bound():
-    # (4 <_u 3) is false, so the window stays unknown; runtime bound is 5.
+    # C38: (4 <_u 3) is false, i.e. a known 0; 0 + 5 = 5 is the bound.
     return (
         b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
         b"\x03\x40" + SITE +
@@ -131,7 +132,7 @@ def i32_cmp_false_bound():
 
 
 def i32_cmp_eqz_bound():
-    # eqz(6) is zero, so the window stays unknown; runtime bound is 5.
+    # C38: eqz(6) is a known 0; 0 + 5 = 5 is the bound.
     return (
         b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
         b"\x03\x40" + SITE +
@@ -300,8 +301,8 @@ def main():
     bounded("i32-cmp-ne", 2, 2, 0, 1, 2, 1, 1)
 
     # 2. False comparisons and eqz stay unknown.
-    unbounded("i32-cmp-false", 6)
-    unbounded("i32-cmp-eqz", 6)
+    bounded("i32-cmp-false", 6, 6, 0, 1, 2, 1, 1)
+    bounded("i32-cmp-eqz", 6, 6, 0, 1, 2, 1, 1)
 
     # 3. Budget below the comparison upper bound is an expected difference.
     doc = report("i32-cmp-eq", "--engine", "v8", "--fuel", "1")
