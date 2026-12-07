@@ -1636,16 +1636,19 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 }
 
 ///|
-/// C65–C68：模块的函数体入口闭包前提。函数体出现间接调用（0x11、0x13）、
+/// C65–C69：模块的函数体入口闭包前提。函数体出现间接调用（0x11、0x13）、
 /// 函数引用调用（0x14、0x15）或 `ref.func`（0xD2），或全局初始化原始字节
 /// 出现 0xD2 时，前提失败。C66 起表既不导入也不导出且没有 `table.get`
 /// （0x25）时元素段保持惰性；C67 起没有元素段时表本身是惰性的，导入、导出
 /// 与 `table.get` 都不再使前提失败；C68 起元素段存在且至少一张表被导出或
 /// 导入时，元素段中的函数索引成为入口：宿主可经导出/导入的表读取并调用
 /// 它们，模块也可用 `table.copy`/`table.init` 把私有表项搬进可访问表；
-/// 此时 `table.get` 只读回这些元素函数或空引用，因此同样放行。没有可访问表
-/// 时元素段保持 C66 的惰性，`table.get` 仍使前提失败。元素段无法解析时按
-/// 前提失败处理，保持全函数体扫描。
+/// 此时 `table.get` 只读回这些元素函数或空引用，因此同样放行。C69 起元素段
+/// 存在、没有可访问表但函数体执行 `table.get` 时，元素段函数索引同样成为
+/// 入口：模块能读到的本模块函数引用只能是元素段目标，把全部目标设为入口
+/// 即可覆盖它们经 funcref 返回值或 funcref 全局的逃逸；`table.get` 读出的
+/// 其余引用只能是空引用或宿主提供的引用。元素段无法解析时按前提失败处理，
+/// 保持全函数体扫描。
 fn gc_run_has_element_section(m : @wasm.Module) -> Bool {
   for (id, payload) in m.passthrough {
     let _ = payload
@@ -1668,6 +1671,21 @@ fn gc_run_table_is_host_accessible(m : @wasm.Module) -> Bool {
   for e in m.exports {
     if e.kind == b'\x01' {
       return true
+    }
+  }
+  false
+}
+
+///|
+/// C69：任一函数体执行 `table.get`（0x25）时，模块可以读取私有表的元素
+/// 函数引用。没有可访问表时，这些引用只能被丢弃、写回私有表，或经
+/// funcref 返回值/全局逃逸；把元素段目标全部设为入口即可覆盖最后一种。
+fn gc_run_table_reads(m : @wasm.Module) -> Bool {
+  for body in m.codes {
+    for ins in body.instrs {
+      if ins.opcode == 0x25 {
+        return true
+      }
     }
   }
   false
@@ -1875,15 +1893,8 @@ fn gc_run_element_targets(m : @wasm.Module) -> GcRunElementTargets {
 fn gc_run_function_entries_are_closed(m : @wasm.Module) -> Bool {
   let has_elements = gc_run_has_element_section(m)
   let accessible = gc_run_table_is_host_accessible(m)
-  if has_elements && !accessible {
-    for body in m.codes {
-      for ins in body.instrs {
-        if ins.opcode == 0x25 {
-          return false
-        }
-      }
-    }
-  }
+  let element_entries = has_elements &&
+    (accessible || gc_run_table_reads(m))
   for body in m.codes {
     for ins in body.instrs {
       let op = ins.opcode
@@ -1901,7 +1912,7 @@ fn gc_run_function_entries_are_closed(m : @wasm.Module) -> Bool {
       i = i + 1
     }
   }
-  if has_elements && accessible && !gc_run_element_targets(m).ok {
+  if element_entries && !gc_run_element_targets(m).ok {
     return false
   }
   true
@@ -1910,10 +1921,12 @@ fn gc_run_function_entries_are_closed(m : @wasm.Module) -> Bool {
 ///|
 /// C65：定义函数体是否可能执行的闭包。入口是全部函数导出（kind 0x00）与
 /// start；C68 起，元素段存在且至少一张表被导出或导入时，元素段中的函数
-/// 索引也是入口。从入口沿直接 `call`（0x10）与直接 `return_call`（0x12）
-/// 的目标继续扩展。返回值按代码节下标（即定义函数下标减去导入函数数）
-/// 排列；`gc_run_function_entries_are_closed` 不成立时全部为 true，保持
-/// 全函数扫描。未进入闭包的定义函数体不会执行，其 `global.set` 不阻止全局。
+/// 索引也是入口；C69 起，没有可访问表但函数体执行 `table.get` 时，元素段
+/// 函数索引同样是入口。从入口沿直接 `call`（0x10）与直接 `return_call`
+/// （0x12）的目标继续扩展。返回值按代码节下标（即定义函数下标减去导入
+/// 函数数）排列；`gc_run_function_entries_are_closed` 不成立时全部为 true，
+/// 保持全函数扫描。未进入闭包的定义函数体不会执行，其 `global.set` 不阻止
+/// 全局。
 fn gc_run_reachable_functions(m : @wasm.Module) -> Array[Bool] {
   let imported = m.imported_func_count()
   let bodies = m.codes.length()
@@ -1940,7 +1953,8 @@ fn gc_run_reachable_functions(m : @wasm.Module) -> Array[Bool] {
       }
     None => ()
   }
-  if gc_run_has_element_section(m) && gc_run_table_is_host_accessible(m) {
+  if gc_run_has_element_section(m) &&
+    (gc_run_table_is_host_accessible(m) || gc_run_table_reads(m)) {
     let targets = gc_run_element_targets(m)
     for target in targets.values {
       if target >= imported && target < total {

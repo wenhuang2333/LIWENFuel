@@ -8370,3 +8370,110 @@ test "gc c68: an unsupported element expression falls back to the whole-module s
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+/// C69 私有表模块：导出的 `run`、由 `run` 直接调用的 `helper`、未调用且写
+/// 全局 0 的 `poison`、元素段指向的无害 `extra`，一张不导出、不导入的表与
+/// 调用方给出的元素节载荷。函数 0、1、2、3 依次为 run、helper、poison、
+/// extra；表项只有 `table.get` 能读取。
+fn gc69_test_module(
+  root_body : Bytes,
+  helper_body : Bytes,
+  poison_body : Bytes,
+  extra_body : Bytes,
+  elem : Bytes,
+) -> Bytes {
+  let types = b"\x03\x60\x00\x01\x7f\x60\x01\x7f\x01\x7f\x60\x00\x00"
+  let funcs = b"\x04\x00\x01\x02\x02"
+  let table = b"\x04\x04\x01\x70\x00\x01"
+  let globals = b"\x06\x10\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b" +
+    b"\x70\x00\xd0\x70\x0b"
+  let exports = b"\x07\x07\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x04" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(helper_body.length()) + helper_body +
+    gc4_test_uleb(poison_body.length()) + poison_body +
+    gc4_test_uleb(extra_body.length()) + extra_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  table + globals + exports + elem +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+test "gc c69: table.get on a private table makes the element target an entry" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x41\x00\x25\x00\x1a" +
+    b"\x23\x00\x10\x01\x0b"
+  let poison = b"\x00\x41\x04\x24\x00\x0b"
+  let extra = b"\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc69_test_module(
+      root,
+      helper,
+      poison,
+      extra,
+      b"\x09\x07\x01\x00\x41\x00\x0b\x01\x03",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c69: an element target that writes a global still blocks it" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x41\x00\x25\x00\x1a" +
+    b"\x23\x00\x10\x01\x0b"
+  let poison = b"\x00\x41\x04\x24\x00\x0b"
+  let extra = b"\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc69_test_module(
+      root,
+      helper,
+      poison,
+      extra,
+      b"\x09\x07\x01\x00\x41\x00\x0b\x01\x02",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c69: an unsupported element expression still falls back" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x41\x00\x25\x00\x1a" +
+    b"\x23\x00\x10\x01\x0b"
+  let poison = b"\x00\x41\x04\x24\x00\x0b"
+  let extra = b"\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc69_test_module(
+      root,
+      helper,
+      poison,
+      extra,
+      b"\x09\x09\x01\x04\x41\x00\x0b\x01\x23\x02\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}

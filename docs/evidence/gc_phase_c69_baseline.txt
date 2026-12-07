@@ -1,0 +1,27 @@
+gc-phase-c69-baseline: gc-phase-c69-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 245
+source-digest-sha256: 974beaa350bbd8bd2ed7d8329128019b3b562b5c8481fabae8d3d377fb5cb65b
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-private-element-extra-original-sha256: fcdea179583db0c3ae83a62d704551a548fcc9c72661f9420cb14c5ff2d3ab43
+fixture-private-element-extra-instrumented-sha256: 69d3ae74f65935e711ee747aa46dfdaadddd86887d23b3657a0592671b32f0ab
+fixture-private-expression-element-extra-original-sha256: 8ecb8fc752bfa2420e5f05ce80c8229b9e70396099cedc767d7e043d243a5ef8
+fixture-private-expression-element-extra-instrumented-sha256: 6a129260c31fe682c5bb3f0afdd26c0b00619bc4f6317f0bb7161ae49e77f6ba
+fixture-private-passive-element-extra-original-sha256: c5257da1da8916d472f1210ebd9fe4ed311fb22a51cf60043bc4b6c27bcb0572
+fixture-private-passive-element-extra-instrumented-sha256: 13d1242018fb2ecb318cd2ce67def12436e948a05d499802fce6373a51abe21a
+fixture-private-element-writer-original-sha256: 17d395d279d14cc0e3bc9ae2d2c41dac4a0446212efde91fe87f148a0122249d
+fixture-private-element-writer-instrumented-sha256: 2f087df6bf7c1327f54108371bf35adc5f26a2cf9861740f5f160ff22ad84478
+fixture-private-element-unsupported-original-sha256: 57ef3b059986e069584e00e44d675f2dfe9c27d252f840e55da1ae9c9aceeaba
+fixture-private-element-unsupported-instrumented-sha256: 7ee8bc05c17af5c9f8c69f86fde8ea0d2d28387cb6bf7f1effdfae017338ba84
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: private-element-extra bound 8 charge 8; private-expression-element-extra bound 8 charge 8; private-passive-element-extra bound 8 charge 8; private-element-writer control-flow loop-cycle bound none expected 2 charge 8; private-element-unsupported control-flow loop-cycle bound none expected 2 charge 8; budget 1 below static 4 charge 2
+contract: gc_phase_c69_test 108/108 cases passed
+external: wasm-tools validate 10/10 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 703/703 on each of wasm, wasm-gc, js, native; native full suite 1309/1309
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
