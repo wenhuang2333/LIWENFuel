@@ -53,7 +53,8 @@
 - [GC-PHASE-C35-BASELINE.md](GC-PHASE-C35-BASELINE.md) — Phase C C35 i64 参数基线：i64 表达式窗口的 i64 叶子还包括已知 i64 参数（导出函数经 `--arg` 绑定，1..2^63-1，函数体不写该参数），`gc-run` 按导出签名给 i64 位置的实参加 `i64:` 前缀供 V8 转换为 `BigInt`，wasm5 接收十进制文本，缺失、零值与写入参数保持 `loop-cycle`（历史，自 2026-12-07 起由 C36 取代）
 - [GC-PHASE-C36-BASELINE.md](GC-PHASE-C36-BASELINE.md) — Phase C C36 i64 有符号扩展基线：i64 表达式窗口还包括 `i64.extend8_s`/`i64.extend16_s`/`i64.extend32_s`（0xC2..0xC4），操作数须为已知 i64（1..2^63-1），低 8/16/32 位为正时结果同值，最高位为 1 时扩展为负并保持 `loop-cycle`（历史，自 2026-12-07 起由 C37 取代）
 - [GC-PHASE-C37-BASELINE.md](GC-PHASE-C37-BASELINE.md) — Phase C C37 i64 参数元组传播基线：被调函数目标从全部为 i32 参数扩展到全部为整型（i32 或 i64）参数，调用点前的类型化栈窗口按参数类型求值 i32/i64 槽位，混合 `(i32, i64)` 元组、根 i64 参数转发与调用点 i64 算术都得上界，槽位类型不匹配、写入的被调参数与零值 i64 实参保持 `loop-cycle`（历史，自 2026-12-07 起由 C38 取代）
-- [GC-PHASE-C38-BASELINE.md](GC-PHASE-C38-BASELINE.md) — Phase C C38 零值与比较基线：已知值域扩展到包含 0，假比较与 `i32.eqz`/`i64.eqz` 折叠为 0/1，零值实参、局部、全局与槽位都得上界，0 仍不是循环初值或上界
+- [GC-PHASE-C38-BASELINE.md](GC-PHASE-C38-BASELINE.md) — Phase C C38 零值与比较基线：已知值域扩展到包含 0，假比较与 `i32.eqz`/`i64.eqz` 折叠为 0/1，零值实参、局部、全局与槽位都得上界，0 仍不是循环初值或上界（历史，自 2026-12-07 起由 C39 取代）
+- [GC-PHASE-C39-BASELINE.md](GC-PHASE-C39-BASELINE.md) — Phase C C39 局部写入窗口基线：i32 与 i64 表达式窗口可以包含对非计数器局部的 `local.set`/`local.tee`，窗口按栈效果穿过写入并在窗口内按局部类型重建已知值，后续同窗口的 `local.get` 优先读取窗口内写入值；写入循环计数器、局部类型不符或读取窗口内写入的未知值时窗口保持 `loop-cycle`
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

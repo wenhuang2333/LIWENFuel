@@ -53,15 +53,17 @@
 /// 自 C23 起，规范 i32 循环的递减初值或递增上界还可以直接由 `global.get`
 /// 读取模块的已知不可变 i32 全局常量；C24 把同一位置扩展为纯 i32 表达式
 /// 窗口：`i32.const`、已知 `local.get`、已知 `global.get` 与全部 i32 二元
-/// 运算可组合成一个值，窗口内不写入局部，且不得读取循环计数器。C25 起
+/// 运算可组合成一个值，窗口内不写入局部（C39 起允许对非计数器局部的
+/// 写入并在窗口内重建），且不得读取循环计数器。C25 起
 /// 窗口与直接调用实参窗口还接受 i32 比较：已知操作数比较为真时结果恰为 1，
 /// 为假时结果为零，仍按未知处理。C26 起，规范 i64 循环的递减初值或递增
 /// 上界可以直接由 `global.get` 读取模块的已知不可变 i64 全局常量；C27 把
 /// 同一位置扩展为纯 i64 表达式窗口：`i64.const`、已知不可变 i64 全局的
 /// `global.get` 与 `i64.add` 到 `i64.shr_u` 的 i64 二元运算可折叠成一个
 /// 1..2^63-1 的值；C28 起窗口还可读取入口直线段中恰好写入一次的已知 i64
-/// 局部，参数、多次写入与控制流之后的赋值不折叠。i64 窗口仍不含
-/// `local.set`/`local.tee`；零/负/溢出结果保持未知；
+/// 局部，参数、多次写入与控制流之后的赋值不折叠。i64 窗口在 C28 时不含
+/// `local.set`/`local.tee`（C39 起允许对非计数器局部的写入）；零/负/溢出
+/// 结果保持未知；
 /// 导入全局、可变全局与其他操作码保持 `loop-cycle`。C29 起 i64 窗口还接受
 /// i64 比较（`i64.eqz` 与 `i64.eq` 到 `i64.ge_u`）及
 /// `i64.extend_i32_s`/`i64.extend_i32_u`：比较结果为 i32，只有经扩展回到
@@ -84,6 +86,11 @@
 /// 未知。0 可以参与比较、算术与直接调用点的元组传播，但规范循环的初值或
 /// 上界仍须落在 1..2^31-1（i32）或 1..2^63-1（i64），0 落在这些位置时按
 /// `loop-cycle` 拒绝。
+/// C39 起 i32 与 i64 表达式窗口可以包含对非计数器局部的 `local.set`/
+/// `local.tee`：窗口按栈效果穿过这些写入，写入的已知值在窗口内按局部
+/// 类型重建，后续同窗口的 `local.get` 优先读取窗口内写入值；写入循环
+/// 计数器、类型不符或写入未知值时窗口保持未知，循环初值/上界位置与
+/// 之前一样拒绝 0。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -1012,8 +1019,10 @@ fn gc_run_argument_window_start(
 ///|
 /// 从 `last` 向前按栈效果收集恰好一个纯 i32 值，返回该表达式的首指令
 /// 索引；只允许 `i32.const`、`local.get`、`global.get`、0x6A..0x78 的
-/// i32 二元运算与 0x45..0x4F 的 i32 比较运算。`local.set`/`local.tee`、
-/// 其他操作码或无法闭合时返回 -1。
+/// i32 二元运算与 0x45..0x4F 的 i32 比较运算。C39 起 `local.set` 按其
+/// 弹出一个值的净效果计入栈分析，`local.tee` 按弹出一个值并压回同值处理，
+/// 窗口因此可以穿过对非计数器局部的写入继续向前找生产者；其他操作码或
+/// 无法闭合时返回 -1。
 fn gc_run_loop_expression_start(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -1030,7 +1039,9 @@ fn gc_run_loop_expression_start(
     let op = instrs[i].opcode
     if op == 0x41 || op == 0x20 || op == 0x23 {
       need = need - 1
-    } else if op == 0x45 {
+    } else if op == 0x21 {
+      need = need + 1
+    } else if op == 0x45 || op == 0x22 {
       ()
     } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x6A && op <= 0x78) {
       need = need + 1
@@ -1048,8 +1059,11 @@ fn gc_run_loop_expression_start(
 /// 全局的 `global.get`、0x6A..0x78 的 i32 二元运算与 0x45..0x4F 的 i32
 /// 比较运算。C38 起窗口内的已知值域是 0..2^31-1：假比较与 `i32.eqz`
 /// 可以得到已知 0 作为中间值，但最终结果仍须在 1..2^31-1，0 交给调用方
-/// 按 `loop-cycle` 拒绝。窗口内出现 `local.set`/`local.tee`、其他操作码、
-/// 读取 `forbidden_local` 或越界索引时返回 -1。
+/// 按 `loop-cycle` 拒绝。C39 起窗口可以包含对非计数器 i32 局部的
+/// `local.set`/`local.tee`：写入的已知值在窗口内重建，后续 `local.get`
+/// 读取该局部时优先取窗口内写入值；写入计数器 `forbidden_local`、类型
+/// 不符或写入未知值时失败。其他操作码、读取 `forbidden_local` 或越界
+/// 索引时返回 -1。
 fn gc_run_loop_expression_value(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -1063,6 +1077,14 @@ fn gc_run_loop_expression_value(
     return -1L
   }
   let stack : Array[Int64] = []
+  let window_values : Array[Int64] = []
+  let window_written : Array[Bool] = []
+  let mut w = 0
+  while w < local_kinds.length() {
+    window_values.push(-1L)
+    window_written.push(false)
+    w = w + 1
+  }
   let mut sp = 0
   let mut failed = false
   let mut k = start
@@ -1086,16 +1108,51 @@ fn gc_run_loop_expression_value(
         @wasm.Imm::Idx(source) =>
           if source == forbidden_local || source < 0 ||
             source >= known_values.length() || source >= local_kinds.length() ||
-            local_kinds[source] != 0x7f || known_values[source] < 0L {
+            source >= window_written.length() || local_kinds[source] != 0x7f {
             failed = true
           } else {
-            let value = known_values[source]
-            if sp < stack.length() {
-              stack[sp] = value
-            } else {
-              stack.push(value)
+            let mut value = known_values[source]
+            if window_written[source] {
+              value = window_values[source]
             }
-            sp = sp + 1
+            if value < 0L {
+              failed = true
+            } else {
+              if sp < stack.length() {
+                stack[sp] = value
+              } else {
+                stack.push(value)
+              }
+              sp = sp + 1
+            }
+          }
+        _ => failed = true
+      }
+    } else if op == 0x21 {
+      match instrs[k].imm {
+        @wasm.Imm::Idx(target) =>
+          if target < 0 || target >= local_kinds.length() ||
+            target >= window_written.length() || target == forbidden_local ||
+            local_kinds[target] != 0x7f || sp < 1 {
+            failed = true
+          } else {
+            let value = stack[sp - 1]
+            sp = sp - 1
+            window_written[target] = true
+            window_values[target] = value
+          }
+        _ => failed = true
+      }
+    } else if op == 0x22 {
+      match instrs[k].imm {
+        @wasm.Imm::Idx(target) =>
+          if target < 0 || target >= local_kinds.length() ||
+            target >= window_written.length() || target == forbidden_local ||
+            local_kinds[target] != 0x7f || sp < 1 {
+            failed = true
+          } else {
+            window_written[target] = true
+            window_values[target] = stack[sp - 1]
           }
         _ => failed = true
       }
@@ -1152,8 +1209,10 @@ fn gc_run_loop_expression_value(
 /// 从 `last` 向前按栈效果收集恰好一个纯 i64 值，返回该表达式的首指令
 /// 索引；允许 `i64.const`、已知 i64 局部的 `local.get`、`global.get`、
 /// 0x7C..0x8A 的 i64 二元运算、0x50..0x5A 的 i64 比较、0xC2..0xC4 的
-/// i64 有符号扩展与 0xAC/0xAD 的 i32-to-i64 扩展。其他操作码或无法闭合
-/// 时返回 -1。
+/// i64 有符号扩展与 0xAC/0xAD 的 i32-to-i64 扩展。C39 起 `local.set`
+/// 按其弹出一个值的净效果计入栈分析，`local.tee` 按弹出一个值并压回同值
+/// 处理，窗口因此可以穿过对非计数器局部的写入继续向前找生产者；其他
+/// 操作码或无法闭合时返回 -1。
 fn gc_run_i64_expression_start(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -1170,8 +1229,10 @@ fn gc_run_i64_expression_start(
     let op = instrs[i].opcode
     if op == 0x41 || op == 0x42 || op == 0x20 || op == 0x23 {
       need = need - 1
+    } else if op == 0x21 {
+      need = need + 1
     } else if op == 0x45 || op == 0x50 || op == 0xAC || op == 0xAD ||
-      (op >= 0xC2 && op <= 0xC4) {
+      op == 0x22 || (op >= 0xC2 && op <= 0xC4) {
       ()
     } else if (op >= 0x7C && op <= 0x8A) || (op >= 0x46 && op <= 0x5A) ||
       (op >= 0x6A && op <= 0x78) {
@@ -1329,7 +1390,10 @@ fn gc_run_i64_compare(op : Int, a : Int64, b : Int64) -> Int64 {
 /// i32 入栈，i32 二元运算按 32 位环绕并只保留 0..2^31-1，i32 比较与 i64
 /// 比较都产生 i32，扩展把 i32 转回 i64，i64 二元运算只取 i64。C38 起
 /// 比较为真折叠为 1、为假为 0，`i32.eqz`/`i64.eqz` 对已知 0 给 1、对已知
-/// 正数给 0。窗口内出现其他操作码、越界索引、类型不符或负值结果时返回
+/// 正数给 0。C39 起窗口可以包含对非计数器局部的 `local.set`/`local.tee`：
+/// 写入的已知值在窗口内按局部类型重建，后续 `local.get` 读取该局部时优先
+/// 取窗口内写入值；写入计数器 `forbidden_local`、类型不符或写入未知值时
+/// 失败。窗口内出现其他操作码、越界索引、类型不符或负值结果时返回
 /// -1；循环位置由调用方再拒绝 0，入口直线段的 i64 局部初值接受 0。
 fn gc_run_i64_expression_value(
   instrs : Array[@wasm.Instr],
@@ -1347,6 +1411,14 @@ fn gc_run_i64_expression_value(
   }
   let stack : Array[Int64] = []
   let kinds : Array[Int] = []
+  let window_values : Array[Int64] = []
+  let window_written : Array[Bool] = []
+  let mut w = 0
+  while w < local_kinds.length() {
+    window_values.push(-1L)
+    window_written.push(false)
+    w = w + 1
+  }
   let mut sp = 0
   let mut failed = false
   let mut k = start
@@ -1394,8 +1466,27 @@ fn gc_run_i64_expression_value(
       match instrs[k].imm {
         @wasm.Imm::Idx(source) =>
           if source == forbidden_local || source < 0 ||
-            source >= local_kinds.length() {
+            source >= local_kinds.length() ||
+            source >= window_written.length() {
             failed = true
+          } else if window_written[source] {
+            let value = window_values[source]
+            if value < 0L {
+              failed = true
+            } else {
+              let kind = if local_kinds[source] == 0x7e { 0 } else { 1 }
+              if sp < stack.length() {
+                stack[sp] = value
+              } else {
+                stack.push(value)
+              }
+              if sp < kinds.length() {
+                kinds[sp] = kind
+              } else {
+                kinds.push(kind)
+              }
+              sp = sp + 1
+            }
           } else if local_kinds[source] == 0x7e {
             if source >= i64_local_values.length() ||
               i64_local_values[source] < 0L {
@@ -1434,6 +1525,50 @@ fn gc_run_i64_expression_value(
             }
           } else {
             failed = true
+          }
+        _ => failed = true
+      }
+    } else if op == 0x21 {
+      match instrs[k].imm {
+        @wasm.Imm::Idx(target) =>
+          if target < 0 || target >= local_kinds.length() ||
+            target >= window_written.length() || target == forbidden_local ||
+            sp < 1 {
+            failed = true
+          } else {
+            let local_kind = local_kinds[target]
+            let value_kind = kinds[sp - 1]
+            if (local_kind == 0x7e && value_kind != 0) ||
+              (local_kind == 0x7f && value_kind != 1) ||
+              (local_kind != 0x7e && local_kind != 0x7f) {
+              failed = true
+            } else {
+              let value = stack[sp - 1]
+              sp = sp - 1
+              window_written[target] = true
+              window_values[target] = value
+            }
+          }
+        _ => failed = true
+      }
+    } else if op == 0x22 {
+      match instrs[k].imm {
+        @wasm.Imm::Idx(target) =>
+          if target < 0 || target >= local_kinds.length() ||
+            target >= window_written.length() || target == forbidden_local ||
+            sp < 1 {
+            failed = true
+          } else {
+            let local_kind = local_kinds[target]
+            let value_kind = kinds[sp - 1]
+            if (local_kind == 0x7e && value_kind != 0) ||
+              (local_kind == 0x7f && value_kind != 1) ||
+              (local_kind != 0x7e && local_kind != 0x7f) {
+              failed = true
+            } else {
+              window_written[target] = true
+              window_values[target] = stack[sp - 1]
+            }
           }
         _ => failed = true
       }
@@ -2233,7 +2368,8 @@ fn gc_run_propagate_params(
 /// `lt_u` 前的最后一条指令向前按栈效果收集一个值，只允许 `i32.const`、
 /// 已知 `local.get`、已知 `global.get` 与 0x6A..0x78 的全部 i32 二元运算
 /// （32 位环绕；C38 起窗口内的中间值可以是 0，但最终结果仍须在
-/// 1..2^31-1）；窗口内不得写入局部，也不得读取计数器 L。`global.get G`
+/// 1..2^31-1）；C39 起窗口可以写入非计数器局部并在窗口内重建其已知值，
+/// 但不得写入或读取计数器 L。`global.get G`
 /// 的值来自已知全局值域：只有不可变 i32、单个 `i32.const 0..2^31-1`
 /// 初始化的定义全局才可得；导入、可变、负值及其他初始化形式保持
 /// `loop-cycle`，C38 起零值全局是已知 0 但作为循环界仍保持 `loop-cycle`。

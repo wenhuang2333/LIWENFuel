@@ -4944,3 +4944,138 @@ test "gc c38: a zero ascending bound stays loop-cycle" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+/// C39：i32 递减初值窗口内的 `local.set`/`local.get` 在窗口内重建已知值。
+fn gc39_test_i32_set_get_init_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x02\x41\x02\x21\x01" +
+  b"\x41\x02\x20\x01\x6a\x6a\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c39: a set and get inside the i32 init window rebuilds the value" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc39_test_i32_set_get_init_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 12L)
+  assert_eq(shape.bound, 12L)
+}
+
+///|
+/// C39：i32 递增上界窗口内的 `local.tee` 写入非计数器局部后继续求值。
+fn gc39_test_i32_tee_bound_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x00\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x02\x6a\x22\x00" +
+  b"\x41\x03\x22\x01\x41\x01\x6a" +
+  b"\x49\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c39: a tee inside the i32 bound window writes a non-counter local" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc39_test_i32_tee_bound_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+/// C39：i64 递减初值窗口内的 `local.set`/`local.get` 在窗口内重建已知值。
+fn gc39_test_i64_set_get_init_body() -> Bytes {
+  b"\x01\x02\x7e" +
+  b"\x42\x02\x42\x02\x21\x01" +
+  b"\x42\x02\x20\x01\x7c\x7c\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x42\x01\x7d\x22\x00\x50\x45\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c39: a set and get inside the i64 init window rebuilds the value" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc39_test_i64_set_get_init_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 12L)
+  assert_eq(shape.bound, 12L)
+}
+
+///|
+/// C39：i64 递增上界窗口内的 `local.tee` 写入非计数器局部后继续求值。
+fn gc39_test_i64_tee_bound_body() -> Bytes {
+  b"\x01\x02\x7e" +
+  b"\x42\x00\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x42\x02\x7c\x22\x00" +
+  b"\x42\x03\x22\x01\x42\x01\x7c" +
+  b"\x54\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c39: a tee inside the i64 bound window writes a non-counter local" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc39_test_i64_tee_bound_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+/// C39：初值窗口写入循环计数器仍按 `loop-cycle` 拒绝。
+fn gc39_test_counter_write_body() -> Bytes {
+  b"\x01\x01\x7f" +
+  b"\x41\x09\x41\x05\x21\x00\x41\x01\x6a\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c39: a write to the counter inside the window stays loop-cycle" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc39_test_counter_write_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C39：窗口写入未知值后再读取该局部，窗口保持未知。
+fn gc39_test_unknown_readback_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x09\x41\x05\x41\x00\x6e\x21\x01" +
+  b"\x20\x01\x41\x01\x6a\x6a\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c39: reading back a window-written unknown keeps the loop unbounded" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc39_test_unknown_readback_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
