@@ -3864,8 +3864,8 @@ test "gc c28: a zero-valued i64 local bound stays unknown" {
 }
 
 ///|
-test "gc c28: an i32 local does not feed an i64 window" {
-  let body = b"\x01\x02\x7e\x7f" + b"\x41\x06\x21\x01" +
+test "gc c30: an i32 local without extend stays unknown" {
+  let body = b"\x02\x01\x7e\x01\x7f" + b"\x41\x06\x21\x01" +
     b"\x20\x01\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
@@ -3973,6 +3973,93 @@ test "gc c29: an i64 comparison without extend stays unbounded" {
   let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x05\x42\x05\x51" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c30: an i32 const extended to i64 bounds an ascending loop" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x41\x05\xad\x42\x01\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c30: an entry i32 local extended to i64 is a direct bound" {
+  let body = b"\x02\x01\x7e\x01\x7f" + b"\x41\x05\x21\x01" +
+    b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x20\x01\xad\x42\x01\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c30: an i32 global extended to i64 is a direct bound" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x23\x00\xad\x42\x01\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(body, gc23_test_leaf_body(), b"\x01\x7f\x00\x41\x05\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c30: an entry i32 local extended to i64 feeds a countdown init" {
+  let body = b"\x02\x01\x7e\x01\x7f" + b"\x41\x06\x21\x01" +
+    b"\x20\x01\xad\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c30: extended i32 comparison operands fold an i64 equality" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" +
+    b"\x41\x05\xad\x41\x05\xad\x51\xad\x42\x05\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c30: a zero i32 const extended to i64 stays unknown" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x41\x00\xad\x42\x05\x7c" +
     b"\x54\x0d\x00" +
     b"\x0b\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
