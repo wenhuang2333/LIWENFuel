@@ -1,0 +1,32 @@
+gc-phase-c59-baseline: gc-phase-c59-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 225
+source-digest-sha256: 308931554b5ebf873848178fbca6573ca0a7d1fbbf3e3d33de540fec19665846
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-unreachable-return-arg-original-sha256: 52c2b37b65f86dcb0d7a3411f95df7dc1ea0a59e8dc171b28c9d25f2012099ef
+fixture-unreachable-return-arg-instrumented-sha256: e8bc438dd2c932ba06f1b75659bf02555d5e6ab15be4643d65e464b600b62a9b
+fixture-unreachable-block-arg-original-sha256: 2bc7b863bee1e1057b50ea6c092a0863607dbf18e0f339e1be1280ba7f27b66c
+fixture-unreachable-block-arg-instrumented-sha256: 5b12efdae0d0bf9645999fbfec7c5c1fac3beda6b6c6a02ca968b6a9fae298a0
+fixture-unreachable-if-arg-original-sha256: 316a47ab80ee40a0c18027ed5fc3875bf07c2c7318a5e2659116319cadc5e5c8
+fixture-unreachable-if-arg-instrumented-sha256: b17d497b82fa379b4f7f772a0661bac1faefb5118dbf0e179b14e141ea928133
+fixture-unreachable-i64-source-original-sha256: 8efc7db111550d337ed7fe64a451c5b180643b79eb5d882700ea33fb5852f546
+fixture-unreachable-i64-source-instrumented-sha256: 423c4504d4f2732d1cb7ada82f7fdefe7d56b98166e031b0e65efbce2a8cbf45
+fixture-reachable-br-if-arg-original-sha256: 121d986d79b2226a5f6f2deb4f45cd41fae0605208bdd79936f7bc5e6b1453b0
+fixture-reachable-br-if-arg-instrumented-sha256: f4b246f1ec327093f1f60d4d9faced8a90869a028ecc1ce79b887d53d0c0950e
+fixture-reachable-if-arg-original-sha256: 25dec7ed8dccf0505ea1081664c5cd42b664d70a45812265c214a9e7c406bec1
+fixture-reachable-if-arg-instrumented-sha256: 1e1ec135b49f2ca372d37e8e2b9a79741018c9b48d370ebaaac9ccd18e0cf800
+fixture-reachable-else-arg-original-sha256: 495ad08feed0ae66d271ce75449acbfd91cf78294e0a02d5928241f1199a912a
+fixture-reachable-else-arg-instrumented-sha256: a1c0c20026f235197623c29c71f287636a5ab74df9489598535fbfd465871fb8
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: unreachable-return-arg bound 8 charge 8; unreachable-block-arg bound 8 charge 8; unreachable-if-arg bound 8 charge 8; unreachable-i64-source bound 6 charge 6; reachable-br-if-arg control-flow loop-cycle bound none expected 2 charge 8; reachable-if-arg control-flow loop-cycle bound none expected 2 charge 8; reachable-else-arg control-flow loop-cycle bound none expected 2 charge 8; budget 1 below static 4 charge 2
+contract: gc_phase_c59_test 138/138 cases passed
+external: wasm-tools validate 14/14 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 660/660 on each of wasm, wasm-gc, js, native; native full suite 1266/1266
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 96a9e7a043cb5bf9931fe224e71da176437e74bd (core gate all green; 205 evidence files and 94 release artifacts; dirty=false)
