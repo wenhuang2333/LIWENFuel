@@ -2012,12 +2012,106 @@ fn gc_run_value_at(
 }
 
 ///|
+/// 首个控制流指令若为 void `if`，两臂均为直线型且各有一个匹配的 `else` 与
+/// `end`，返回 `(else 索引, end 索引)`；否则返回 `(-1, -1)`。嵌套结构、调用、
+/// 跳转与带结果值的块都拒绝。
+fn gc_run_if_merge_layout(
+  instrs : Array[@wasm.Instr],
+  start : Int,
+) -> (Int, Int) {
+  match instrs[start].imm {
+    @wasm.Imm::BlockType(value) =>
+      if value.to_int() != 0x40 {
+        return (-1, -1)
+      }
+    _ => return (-1, -1)
+  }
+  let mut else_pos = -1
+  let mut end_pos = -1
+  let mut j = start + 1
+  while j < instrs.length() {
+    let op = instrs[j].opcode
+    if op == 0x02 || op == 0x03 || op == 0x04 {
+      return (-1, -1)
+    } else if op == 0x05 {
+      if else_pos >= 0 {
+        return (-1, -1)
+      }
+      else_pos = j
+    } else if op == 0x0B {
+      end_pos = j
+      break
+    } else if gc_run_control_flow_opcode(op) {
+      return (-1, -1)
+    }
+    j = j + 1
+  }
+  if else_pos < 0 || end_pos < 0 {
+    return (-1, -1)
+  }
+  (else_pos, end_pos)
+}
+
+///|
+/// 把一条 `local.set`/`local.tee` 依次写入 i32 局部状态：参数写入即失效，
+/// 非参数 i32 局部的右值按 `gc_run_value_at` 求值，未知右值置为未知。
+fn gc_run_merge_write_i32(
+  instrs : Array[@wasm.Instr],
+  k : Int,
+  values : Array[Int64],
+  local_kinds : Array[Int],
+  param_count : Int,
+) -> Unit {
+  let op = instrs[k].opcode
+  if (op == 0x21 || op == 0x22) && k > 0 {
+    match instrs[k].imm {
+      @wasm.Imm::Idx(target) =>
+        if target >= 0 && target < values.length() {
+          if target < param_count {
+            values[target] = -1L
+          } else if local_kinds[target] == 0x7f {
+            let value = gc_run_value_at(instrs, k - 1, values)
+            values[target] = if value >= 0L { value } else { -1L }
+          }
+        }
+      _ => ()
+    }
+  }
+}
+
+///|
+/// 在一条直线型分支臂上按指令顺序更新 i32 局部状态，返回臂末状态。
+fn gc_run_merge_arm_i32(
+  instrs : Array[@wasm.Instr],
+  lo : Int,
+  hi : Int,
+  base : Array[Int64],
+  local_kinds : Array[Int],
+  param_count : Int,
+) -> Array[Int64] {
+  let arm : Array[Int64] = []
+  let mut i = 0
+  while i < base.length() {
+    arm.push(base[i])
+    i = i + 1
+  }
+  let mut k = lo
+  while k < hi {
+    gc_run_merge_write_i32(instrs, k, arm, local_kinds, param_count)
+    k = k + 1
+  }
+  arm
+}
+
+///|
 /// 函数体内的已知 i32 局部值。参数值只来自 `param_values`；参数一旦被
 /// `local.set`/`local.tee` 写入即失效。非参数局部的已知值来自入口直线段
 /// （首个控制流指令之前）的写入：同一局部可以多次写入，每次写入的来源须为
 /// 0..2^31-1 的 `i32.const`、另一个已知值或透传已知值的 `local.tee`；来源
 /// 未知的写入把值置为未知，其后仍可被已知写入恢复，最后一次写入的值在控制
-/// 流之前生效。首个控制流指令之后任一写入该局部都使其保持未知，因为该写入
+/// 流之前生效。C41 起，若首个控制流指令是 void `if`/`else` 且两臂均为直线型，
+/// 臂末对同一局部的值相同则在汇合点取该已知值；汇合后到首个循环之前的直线段
+/// 继续按写入更新。首个循环及其之后的任一写入仍使该局部保持未知，因为该写入
 /// 可能不支配循环内的读取。`-1` 表示未知，C38 起 0 是已知值。
 fn gc_run_known_local_values(
   instrs : Array[@wasm.Instr],
@@ -2047,48 +2141,147 @@ fn gc_run_known_local_values(
     }
     scan = scan + 1
   }
-  let late : Array[Bool] = []
-  let mut li = 0
-  while li < local_kinds.length() {
-    late.push(false)
-    li = li + 1
+  let mut k = 0
+  while k < prefix_end {
+    gc_run_merge_write_i32(instrs, k, values, local_kinds, param_count)
+    k = k + 1
   }
-  let mut w = 0
+  if prefix_end < instrs.length() && instrs[prefix_end].opcode == 0x04 {
+    let (else_pos, end_pos) = gc_run_if_merge_layout(instrs, prefix_end)
+    if else_pos >= 0 && end_pos >= 0 {
+      let then_arm = gc_run_merge_arm_i32(
+        instrs, prefix_end + 1, else_pos, values, local_kinds, param_count,
+      )
+      let else_arm = gc_run_merge_arm_i32(
+        instrs, else_pos + 1, end_pos, values, local_kinds, param_count,
+      )
+      let merged : Array[Int64] = []
+      let mut m = 0
+      while m < values.length() {
+        let a = then_arm[m]
+        let b = else_arm[m]
+        if a >= 0L && b == a {
+          merged.push(a)
+        } else {
+          merged.push(-1L)
+        }
+        m = m + 1
+      }
+      let mut stop = end_pos + 1
+      while stop < instrs.length() &&
+        !gc_run_control_flow_opcode(instrs[stop].opcode) {
+        stop = stop + 1
+      }
+      if stop < instrs.length() && instrs[stop].opcode == 0x03 {
+        let mut g = end_pos + 1
+        while g < stop {
+          gc_run_merge_write_i32(instrs, g, merged, local_kinds, param_count)
+          g = g + 1
+        }
+        let mut w = stop
+        while w < instrs.length() {
+          let op = instrs[w].opcode
+          if op == 0x21 || op == 0x22 {
+            match instrs[w].imm {
+              @wasm.Imm::Idx(target) =>
+                if target >= 0 && target < merged.length() {
+                  merged[target] = -1L
+                }
+              _ => ()
+            }
+          }
+          w = w + 1
+        }
+        return merged
+      }
+    }
+  }
+  let mut w = prefix_end
   while w < instrs.length() {
     let op = instrs[w].opcode
     if op == 0x21 || op == 0x22 {
       match instrs[w].imm {
         @wasm.Imm::Idx(target) =>
           if target >= 0 && target < values.length() {
-            if target < param_count {
-              values[target] = -1L
-            }
-            if w >= prefix_end && target < late.length() {
-              late[target] = true
-            }
+            values[target] = -1L
           }
         _ => ()
       }
     }
     w = w + 1
   }
-  let mut k = 0
-  while k < prefix_end {
-    let op = instrs[k].opcode
-    if op == 0x21 || op == 0x22 {
-      match instrs[k].imm {
-        @wasm.Imm::Idx(target) =>
-          if target >= param_count && target < values.length() &&
-            local_kinds[target] == 0x7f && !late[target] && k > 0 {
-            let value = gc_run_value_at(instrs, k - 1, values)
-            values[target] = if value >= 0L { value } else { -1L }
+  values
+}
+
+///|
+/// 把一条 `local.set`/`local.tee` 依次写入 i32/i64 局部状态：参数写入即
+/// 失效，i32 局部的右值按 `gc_run_value_at` 求值，i64 局部的右值按纯 i64
+/// 表达式窗口求值，未知右值置为未知。
+fn gc_run_merge_write_i64(
+  instrs : Array[@wasm.Instr],
+  k : Int,
+  i32_values : Array[Int64],
+  i64_values : Array[Int64],
+  local_kinds : Array[Int],
+  param_count : Int,
+  global_values : Array[Int64],
+  i64_global_values : Array[Int64],
+) -> Unit {
+  let op = instrs[k].opcode
+  if (op == 0x21 || op == 0x22) && k > 0 {
+    match instrs[k].imm {
+      @wasm.Imm::Idx(target) =>
+        if target >= 0 && target < i64_values.length() {
+          if target < param_count {
+            i32_values[target] = -1L
+            i64_values[target] = -1L
+          } else if local_kinds[target] == 0x7f {
+            let value = gc_run_value_at(instrs, k - 1, i32_values)
+            i32_values[target] = if value >= 0L { value } else { -1L }
+          } else if local_kinds[target] == 0x7e {
+            let value = gc_run_i64_expression_value(
+              instrs, k - 1, local_kinds, global_values, i64_global_values,
+              i32_values, i64_values, -1,
+            )
+            i64_values[target] = if value >= 0L { value } else { -1L }
           }
-        _ => ()
-      }
+        }
+      _ => ()
     }
+  }
+}
+
+///|
+/// 在一条直线型分支臂上按指令顺序更新 i32/i64 局部状态，返回
+/// `(臂末 i32 状态, 臂末 i64 状态)`。
+fn gc_run_merge_arm_i64(
+  instrs : Array[@wasm.Instr],
+  lo : Int,
+  hi : Int,
+  base_i32 : Array[Int64],
+  base_i64 : Array[Int64],
+  local_kinds : Array[Int],
+  param_count : Int,
+  global_values : Array[Int64],
+  i64_global_values : Array[Int64],
+) -> (Array[Int64], Array[Int64]) {
+  let i32_arm : Array[Int64] = []
+  let i64_arm : Array[Int64] = []
+  let mut i = 0
+  while i < base_i64.length() {
+    i32_arm.push(base_i32[i])
+    i64_arm.push(base_i64[i])
+    i = i + 1
+  }
+  let mut k = lo
+  while k < hi {
+    gc_run_merge_write_i64(
+      instrs, k, i32_arm, i64_arm, local_kinds, param_count, global_values,
+      i64_global_values,
+    )
     k = k + 1
   }
-  values
+  (i32_arm, i64_arm)
 }
 
 ///|
@@ -2098,8 +2291,10 @@ fn gc_run_known_local_values(
 /// 的纯 i64 表达式窗口求值，窗口可读取更早的已知 i64 局部、已知 i32 局部
 /// 与已知 i32 全局常量。同一局部可以在控制流之前多次写入：来源未知的写入
 /// 把值置为未知，其后仍可被已知写入恢复，最后一次写入的值在控制流之前
-/// 生效；写入位于控制流之后、来源未知或结果不在 0..2^63-1 时保持未知，
-/// 控制流之后的写入使该局部保持未知；C38 起零值写入是已知 0。
+/// 生效。C41 起，若首个控制流指令是 void `if`/`else` 且两臂均为直线型，
+/// 臂末对同一局部的值相同则在汇合点取该已知值；汇合后到首个循环之前的
+/// 直线段继续按写入更新。首个循环及其之后的任一写入仍使该局部保持未知；
+/// 来源未知或结果不在 0..2^63-1 时保持未知；C38 起零值写入是已知 0。
 fn gc_run_known_i64_local_values(
   instrs : Array[@wasm.Instr],
   local_kinds : Array[Int],
@@ -2131,49 +2326,105 @@ fn gc_run_known_i64_local_values(
     }
     scan = scan + 1
   }
-  let late : Array[Bool] = []
-  let mut li = 0
-  while li < local_kinds.length() {
-    late.push(false)
-    li = li + 1
+  let mut k = 0
+  while k < prefix_end {
+    let op = instrs[k].opcode
+    if (op == 0x21 || op == 0x22) && k > 0 {
+      match instrs[k].imm {
+        @wasm.Imm::Idx(target) =>
+          if target >= 0 && target < values.length() {
+            if target < param_count {
+              values[target] = -1L
+            } else if local_kinds[target] == 0x7e {
+              let value = gc_run_i64_expression_value(
+                instrs, k - 1, local_kinds, global_values, i64_global_values,
+                i32_local_values, values, -1,
+              )
+              values[target] = if value >= 0L { value } else { -1L }
+            }
+          }
+        _ => ()
+      }
+    }
+    k = k + 1
   }
-  let mut w = 0
+  if prefix_end < instrs.length() && instrs[prefix_end].opcode == 0x04 {
+    let (else_pos, end_pos) = gc_run_if_merge_layout(instrs, prefix_end)
+    if else_pos >= 0 && end_pos >= 0 {
+      let (then_i32, then_i64) = gc_run_merge_arm_i64(
+        instrs, prefix_end + 1, else_pos, i32_local_values, values, local_kinds,
+        param_count, global_values, i64_global_values,
+      )
+      let (else_i32, else_i64) = gc_run_merge_arm_i64(
+        instrs, else_pos + 1, end_pos, i32_local_values, values, local_kinds,
+        param_count, global_values, i64_global_values,
+      )
+      let merged_i32 : Array[Int64] = []
+      let merged_i64 : Array[Int64] = []
+      let mut m = 0
+      while m < values.length() {
+        let a32 = then_i32[m]
+        let b32 = else_i32[m]
+        if a32 >= 0L && b32 == a32 {
+          merged_i32.push(a32)
+        } else {
+          merged_i32.push(-1L)
+        }
+        let a64 = then_i64[m]
+        let b64 = else_i64[m]
+        if a64 >= 0L && b64 == a64 {
+          merged_i64.push(a64)
+        } else {
+          merged_i64.push(-1L)
+        }
+        m = m + 1
+      }
+      let mut stop = end_pos + 1
+      while stop < instrs.length() &&
+        !gc_run_control_flow_opcode(instrs[stop].opcode) {
+        stop = stop + 1
+      }
+      if stop < instrs.length() && instrs[stop].opcode == 0x03 {
+        let mut g = end_pos + 1
+        while g < stop {
+          gc_run_merge_write_i64(
+            instrs, g, merged_i32, merged_i64, local_kinds, param_count,
+            global_values, i64_global_values,
+          )
+          g = g + 1
+        }
+        let mut w = stop
+        while w < instrs.length() {
+          let op = instrs[w].opcode
+          if op == 0x21 || op == 0x22 {
+            match instrs[w].imm {
+              @wasm.Imm::Idx(target) =>
+                if target >= 0 && target < merged_i64.length() {
+                  merged_i32[target] = -1L
+                  merged_i64[target] = -1L
+                }
+              _ => ()
+            }
+          }
+          w = w + 1
+        }
+        return merged_i64
+      }
+    }
+  }
+  let mut w = prefix_end
   while w < instrs.length() {
     let op = instrs[w].opcode
     if op == 0x21 || op == 0x22 {
       match instrs[w].imm {
         @wasm.Imm::Idx(target) =>
           if target >= 0 && target < values.length() {
-            if target < param_count {
-              values[target] = -1L
-            }
-            if w >= prefix_end && target < late.length() {
-              late[target] = true
-            }
+            values[target] = -1L
           }
         _ => ()
       }
     }
     w = w + 1
-  }
-  let mut k = 0
-  while k < prefix_end {
-    let op = instrs[k].opcode
-    if op == 0x21 || op == 0x22 {
-      match instrs[k].imm {
-        @wasm.Imm::Idx(target) =>
-          if target >= param_count && target < values.length() &&
-            local_kinds[target] == 0x7e && !late[target] && k > 0 {
-            let value = gc_run_i64_expression_value(
-              instrs, k - 1, local_kinds, global_values, i64_global_values,
-              i32_local_values, values, -1,
-            )
-            values[target] = if value >= 0L { value } else { -1L }
-          }
-        _ => ()
-      }
-    }
-    k = k + 1
   }
   values
 }

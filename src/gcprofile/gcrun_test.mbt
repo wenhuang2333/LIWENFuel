@@ -5268,3 +5268,188 @@ test "gc c40: a twice-written i64 local bounds an ascending loop" {
   assert_eq(shape.expected_charge, 4L)
   assert_eq(shape.bound, 4L)
 }
+
+///|
+/// C41：void `if`/`else` 两臂都把同一已知值写入同一 i32 局部，汇合后作为
+/// 递减初值。
+fn gc41_test_i32_merge_init_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x00\x04\x40" +
+  b"\x41\x04\x21\x01\x05\x41\x04\x21\x01\x0b" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c41: an i32 if/else merge bounds a countdown loop" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc41_test_i32_merge_init_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C41：void `if`/`else` 两臂写入同一已知值，汇合后作为递增上界。
+fn gc41_test_i32_merge_bound_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x00\x04\x40" +
+  b"\x41\x04\x21\x01\x05\x41\x04\x21\x01\x0b" +
+  b"\x41\x00\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x02\x6a\x22\x00\x20\x01\x49\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c41: an i32 if/else merge bounds an ascending loop" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc41_test_i32_merge_bound_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+/// C41：两臂写入不同值时汇合点保持未知。
+fn gc41_test_i32_merge_differ_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x00\x04\x40" +
+  b"\x41\x02\x21\x01\x05\x41\x04\x21\x01\x0b" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c41: different i32 arm values stay unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc41_test_i32_merge_differ_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C41：汇合后循环体内再次写入同一局部，汇合值不得穿过循环体。
+fn gc41_test_i32_merge_late_body() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x00\x04\x40" +
+  b"\x41\x04\x21\x01\x05\x41\x04\x21\x01\x0b" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() + b"\x41\x02\x21\x01" +
+  b"\x20\x00\x41\x01\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c41: an i32 write inside the loop clears the merge" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc41_test_i32_merge_late_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C41：i64 的 void `if`/`else` 汇合值作为递减初值。
+fn gc41_test_i64_merge_init_body() -> Bytes {
+  b"\x01\x02\x7e" +
+  b"\x41\x00\x04\x40" +
+  b"\x42\x04\x21\x01\x05\x42\x04\x21\x01\x0b" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c41: an i64 if/else merge bounds a countdown loop" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc41_test_i64_merge_init_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+/// C41：i64 的 void `if`/`else` 汇合值作为递增上界。
+fn gc41_test_i64_merge_bound_body() -> Bytes {
+  b"\x01\x02\x7e" +
+  b"\x41\x00\x04\x40" +
+  b"\x42\x04\x21\x01\x05\x42\x04\x21\x01\x0b" +
+  b"\x42\x00\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x42\x02\x7c\x22\x00\x20\x01\x54\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c41: an i64 if/else merge bounds an ascending loop" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc41_test_i64_merge_bound_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+/// C41：i64 两臂写入不同值时汇合点保持未知。
+fn gc41_test_i64_merge_differ_body() -> Bytes {
+  b"\x01\x02\x7e" +
+  b"\x41\x00\x04\x40" +
+  b"\x42\x02\x21\x01\x05\x42\x04\x21\x01\x0b" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c41: different i64 arm values stay unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc41_test_i64_merge_differ_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C41：i64 汇合后循环体内再次写入同一局部，汇合值不得穿过循环体。
+fn gc41_test_i64_merge_late_body() -> Bytes {
+  b"\x01\x02\x7e" +
+  b"\x41\x00\x04\x40" +
+  b"\x42\x04\x21\x01\x05\x42\x04\x21\x01\x0b" +
+  b"\x20\x01\x21\x00" +
+  b"\x03\x40" + gc7_test_site() + b"\x42\x02\x21\x01" +
+  b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c41: an i64 write inside the loop clears the merge" {
+  let shape = @gcprofile.gc_run_shape(
+    gc4_test_module(gc41_test_i64_merge_late_body(), 1, 0),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
