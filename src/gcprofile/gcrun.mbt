@@ -1131,8 +1131,9 @@ fn gc_run_loop_expression_value(
 ///|
 /// 从 `last` 向前按栈效果收集恰好一个纯 i64 值，返回该表达式的首指令
 /// 索引；允许 `i64.const`、已知 i64 局部的 `local.get`、`global.get`、
-/// 0x7C..0x8A 的 i64 二元运算、0x50..0x5A 的 i64 比较与 0xAC/0xAD 的
-/// i32-to-i64 扩展。其他操作码或无法闭合时返回 -1。
+/// 0x7C..0x8A 的 i64 二元运算、0x50..0x5A 的 i64 比较、0xC2..0xC4 的
+/// i64 有符号扩展与 0xAC/0xAD 的 i32-to-i64 扩展。其他操作码或无法闭合
+/// 时返回 -1。
 fn gc_run_i64_expression_start(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -1149,7 +1150,8 @@ fn gc_run_i64_expression_start(
     let op = instrs[i].opcode
     if op == 0x41 || op == 0x42 || op == 0x20 || op == 0x23 {
       need = need - 1
-    } else if op == 0x45 || op == 0x50 || op == 0xAC || op == 0xAD {
+    } else if op == 0x45 || op == 0x50 || op == 0xAC || op == 0xAD ||
+      (op >= 0xC2 && op <= 0xC4) {
       ()
     } else if (op >= 0x7C && op <= 0x8A) || (op >= 0x46 && op <= 0x5A) ||
       (op >= 0x6A && op <= 0x78) {
@@ -1253,6 +1255,26 @@ fn gc_run_i64_binop(op : Int, a : Int64, b : Int64) -> Int64 {
 }
 
 ///|
+/// i64 有符号扩展的窗口折叠：`i64.extend8_s`（0xC2）、`i64.extend16_s`
+/// （0xC3）与 `i64.extend32_s`（0xC4）把操作数的低 8/16/32 位按符号扩展
+/// 到 64 位。已知操作数须在 1..2^63-1；只有扩展结果仍为正且在
+/// 1..2^63-1 时才是已知值，低 8/16/32 位的高位为 1（扩展后为负）时
+/// 返回未知。
+fn gc_run_i64_sign_extend(op : Int, a : Int64) -> Int64 {
+  if a < 1L {
+    return -1L
+  }
+  let limit = if op == 0xC2 { 127L } else if op == 0xC3 { 32767L } else {
+    2147483647L
+  }
+  if a > limit {
+    -1L
+  } else {
+    a
+  }
+}
+
+///|
 /// i64 比较的窗口折叠：两个操作数都须在 1..2^63-1，比较为真得 1，为假
 /// 返回未知。有符号与无符号比较在正操作数上结果相同。
 fn gc_run_i64_compare(op : Int, a : Int64, b : Int64) -> Int64 {
@@ -1271,15 +1293,16 @@ fn gc_run_i64_compare(op : Int, a : Int64, b : Int64) -> Int64 {
 ///|
 /// 规范 i64 循环初值或上界的一个纯 i64 表达式窗口：从 `last` 向前收集
 /// 恰好一个 i64 值，允许 `i64.const`、`i32.const`、已知 i64 局部与已知
-/// i32 局部/i32 参数（C12 的 `--arg` 绑定或 C13–C19 的已知元组传播）的
-/// `local.get`、已知不可变 i64/i32 全局的 `global.get`、0x7C..0x8A 的
-/// i64 二元运算、0x6A..0x78 的 i32 二元运算、0x45..0x5A 的 i32/i64 比较
-/// 与 0xAC/0xAD 的 i32-to-i64 扩展。求值维护 i32/i64 两种栈类型：i32 叶子
-/// 以 i32 入栈，i32 二元运算按 32 位环绕并只保留 1..2^31-1，i32 比较与
-/// i64 比较都产生 i32，扩展把 i32 转回 i64，i64 二元运算只取 i64。i32
-/// 比较只在两个已知正操作数上折叠为真值 1，`i32.eqz` 与假比较保持未知。
-/// 窗口内出现其他操作码、越界索引、类型不符或结果不在 1..2^63-1 时
-/// 返回 -1，交由调用方按 `loop-cycle` 拒绝。
+/// i32/i64 局部/i32/i64 参数（C12/C35 的 `--arg` 绑定或 C13–C19 的已知
+/// 元组传播）的 `local.get`、已知不可变 i64/i32 全局的 `global.get`、
+/// 0x7C..0x8A 的 i64 二元运算、0x6A..0x78 的 i32 二元运算、0x45..0x5A
+/// 的 i32/i64 比较、0xAC/0xAD 的 i32-to-i64 扩展与 0xC2..0xC4 的 i64
+/// 有符号扩展。求值维护 i32/i64 两种栈类型：i32 叶子以 i32 入栈，i32
+/// 二元运算按 32 位环绕并只保留 1..2^31-1，i32 比较与 i64 比较都产生
+/// i32，扩展把 i32 转回 i64，i64 二元运算只取 i64。i32 比较只在两个
+/// 已知正操作数上折叠为真值 1，`i32.eqz` 与假比较保持未知。窗口内出现
+/// 其他操作码、越界索引、类型不符或结果不在 1..2^63-1 时返回 -1，交由
+/// 调用方按 `loop-cycle` 拒绝。
 fn gc_run_i64_expression_value(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -1473,6 +1496,12 @@ fn gc_run_i64_expression_value(
         failed = true
       } else {
         kinds[sp - 1] = 0
+      }
+    } else if op >= 0xC2 && op <= 0xC4 {
+      if sp < 1 || kinds[sp - 1] != 0 {
+        failed = true
+      } else {
+        stack[sp - 1] = gc_run_i64_sign_extend(op, stack[sp - 1])
       }
     } else if sp < 2 || kinds[sp - 1] != 0 || kinds[sp - 2] != 0 {
       failed = true

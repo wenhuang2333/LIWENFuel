@@ -2006,6 +2006,103 @@ test "gc c35: a zero i64 argument stays unknown" {
 }
 
 ///|
+test "gc c36: i64.extend8_s folds a small bound" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x05\xc2\x42\x01\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c36: i64.extend16_s folds a small bound" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x05\xc3\x42\x01\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c36: i64.extend32_s folds a small bound" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x05\xc4\x42\x01\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c36: an i64.extend8_s sign bit stays unknown" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" +
+    b"\x42\xc8\x01\xc2\x42\x3e\x88\x42\x03\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c36: an i64.extend16_s sign bit stays unknown" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" +
+    b"\x42\xc0\xb8\x02\xc3\x42\x3e\x88\x42\x03\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c36: an i64.extend32_s sign bit stays unknown" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" +
+    b"\x42\x80\xbc\xc1\x96\x0b\xc4\x42\x3e\x88\x42\x03\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c36: an i64 parameter extends and folds a bound" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x42\x02\x7c\x22\x01" + b"\x20\x00\xc2\x42\x01\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i64_param_module(body), "run", ["5"],
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
 test "gc c12: zero argument stays unbounded" {
   let body = b"\x01\x01\x7f" + b"\x20\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
