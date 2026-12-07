@@ -4961,8 +4961,40 @@ fn gc_run_loop_trip(
 }
 
 ///|
+/// C71：`br_table` 的选择子在紧邻前一条指令为 `i32.const` 且值为非负
+/// 字面值时是唯一索引。索引小于目标向量长度时取 `targets[selector]`，
+/// 否则取 `default`；返回该标签深度。选择子未知、为负字面值或超出数组
+/// 边界时返回 -1，调用方按全部目标处理。
+fn gc_run_literal_br_table_depth(
+  instrs : Array[@wasm.Instr],
+  k : Int,
+  targets : Array[Int],
+  default : Int,
+) -> Int {
+  if k <= 0 || k > instrs.length() {
+    return -1
+  }
+  let prev = instrs[k - 1]
+  if prev.opcode != 0x41 {
+    return -1
+  }
+  match prev.imm {
+    @wasm.Imm::I32(value) =>
+      if value < 0 {
+        -1
+      } else if value.to_int64() < targets.length().to_int64() {
+        targets[value]
+      } else {
+        default
+      }
+    _ => -1
+  }
+}
+
+///|
 /// 记录一条指向 `loop` 的分支。只有循环体末尾的单条 `br_if` 可以构成
 /// 有界循环；其余回边（`br`、`br_table` 或多条分支）一律记为不可界。
+/// C71 起 `br_table` 由字面选择子收窄到唯一标签，未命中标签不记录。
 fn gc_run_record_back_edge(
   op : Int,
   depth : Int,
@@ -4991,7 +5023,10 @@ fn gc_run_record_back_edge(
 ///|
 /// 为一个函数体配对结构化控制流，返回每个开启指令的 `end` 与 `else`
 /// 位置，以及每个 `loop` 的迭代次数（0 表示无回边、单次执行）。回边不是
-/// 规范递减或递增循环时按 `loop-cycle` 拒绝。
+/// 规范递减或递增循环时按 `loop-cycle` 拒绝。C71 起 `br_table` 的选择子
+/// 为紧邻的非负 `i32.const` 字面值时只记录被选中的标签（越界取
+/// `default`），其余标签不构成回边；选择子未知或为负字面值时仍记录全部
+/// 目标。
 fn gc_run_branch_layout(
   instrs : Array[@wasm.Instr],
   local_kinds : Array[Int],
@@ -5060,14 +5095,23 @@ fn gc_run_branch_layout(
             op, value, k, starts, kinds, back_count, back_site, back_bad,
           )
         @wasm.Imm::BrTable(targets, default) => {
-          for target in targets {
+          let selected = gc_run_literal_br_table_depth(
+            instrs, k, targets, default,
+          )
+          if selected >= 0 {
             gc_run_record_back_edge(
-              op, target, k, starts, kinds, back_count, back_site, back_bad,
+              op, selected, k, starts, kinds, back_count, back_site, back_bad,
+            )
+          } else {
+            for target in targets {
+              gc_run_record_back_edge(
+                op, target, k, starts, kinds, back_count, back_site, back_bad,
+              )
+            }
+            gc_run_record_back_edge(
+              op, default, k, starts, kinds, back_count, back_site, back_bad,
             )
           }
-          gc_run_record_back_edge(
-            op, default, k, starts, kinds, back_count, back_site, back_bad,
-          )
         }
         _ => ()
       }

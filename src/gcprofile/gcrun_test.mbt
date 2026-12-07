@@ -8581,3 +8581,69 @@ test "gc c70: a global ref.func target that writes a global blocks it" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+/// C71 夹具的公共循环体：两个 i32 局部（1 为计数器，2 为恒 0 的选择子），
+/// 循环体开头是 `block` 与给定的 `br_table` 前缀，随后是规范递增循环尾。
+fn gc71_test_body(selector : Bytes, br_table : Bytes) -> Bytes {
+  b"\x01\x02\x7f" + b"\x41\x00\x21\x02" + b"\x41\x00\x21\x01" +
+  b"\x03\x40" + b"\x02\x40" + selector + br_table + b"\x0b" +
+  gc7_test_site() + b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c71: a literal br_table index keeps only the selected block target" {
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i32_param_module(
+      gc71_test_body(b"\x41\x00", b"\x0e\x01\x00\x01"),
+    ),
+    "run",
+    ["6"],
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c71: a literal index above the target vector selects the default" {
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i32_param_module(
+      gc71_test_body(b"\x41\x01", b"\x0e\x01\x01\x00"),
+    ),
+    "run",
+    ["6"],
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c71: an unknown br_table selector keeps every target" {
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i32_param_module(
+      gc71_test_body(b"\x20\x02", b"\x0e\x01\x00\x01"),
+    ),
+    "run",
+    ["6"],
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c71: a negative literal br_table selector keeps every target" {
+  let shape = @gcprofile.gc_run_shape_with_args(
+    gc12_test_i32_param_module(
+      gc71_test_body(b"\x41\x7f", b"\x0e\x01\x01\x00"),
+    ),
+    "run",
+    ["6"],
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
