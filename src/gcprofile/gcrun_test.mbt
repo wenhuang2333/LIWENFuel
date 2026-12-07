@@ -8818,7 +8818,7 @@ test "gc c72: an entry one local.get br_if condition makes the following write u
 }
 
 ///|
-test "gc c72: a second write after the condition keeps the local unknown" {
+test "gc c74: a second same-value write after the condition keeps the entry constant" {
   let shape = @gcprofile.gc_run_shape(
     gc22_test_global_module(
       gc72_test_root(),
@@ -8827,8 +8827,10 @@ test "gc c72: a second write after the condition keeps the local unknown" {
     ),
     "run",
   )
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
 }
 
 ///|
@@ -9045,6 +9047,138 @@ test "gc c73: a write expression reading another entry local keeps the local unk
       b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
       b"\x0b\x20\x02\x04\x40\x41\x04\x24\x01\x0b" +
       b"\x41\x00\x0b",
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C74 局部条件夹具的辅助函数体：两个 i32 局部（1 为计数器，2 为条件局部），
+/// 循环体前可插入额外指令，循环后按给定条件执行写入全局 1 的 `if`。
+fn gc74_test_local_helper(
+  stable_init : Bytes,
+  condition : Bytes,
+  loop_extra : Bytes,
+  extra : Bytes,
+) -> Bytes {
+  b"\x01\x02\x7f" + stable_init + b"\x23\x01\x24\x00" +
+  b"\x41\x00\x21\x01" +
+  b"\x03\x40" + gc7_test_site() + loop_extra +
+  b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+  b"\x0b" + condition + b"\x04\x40\x41\x04\x24\x01\x0b" + extra +
+  b"\x41\x00\x0b"
+}
+
+///|
+test "gc c74: two same-value entry writes leave the then write unreachable" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc74_test_local_helper(b"\x41\x00\x21\x02\x41\x00\x21\x02",
+        b"\x20\x02", b"", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c74: same-value writes in both merge arms keep the entry constant" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc74_test_local_helper(
+        b"\x41\x00\x21\x02" +
+        b"\x41\x01\x04\x40\x41\x00\x21\x02\x05\x41\x00\x21\x02\x0b",
+        b"\x20\x02", b"", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c74: a same-value write inside the loop keeps the entry constant" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc74_test_local_helper(b"\x41\x00\x21\x02", b"\x20\x02",
+        b"\x41\x00\x21\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c74: a different-value second write keeps the local unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc74_test_local_helper(b"\x41\x00\x21\x02", b"\x20\x02", b"",
+        b"\x41\x01\x21\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c74: same-value merge arms without an entry write keep the local unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc74_test_local_helper(
+        b"\x41\x01\x04\x40\x41\x00\x21\x02\x05\x41\x00\x21\x02\x0b",
+        b"\x20\x02", b"", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c74: a same-value write from a parameter keeps the local unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc74_test_local_helper(b"\x41\x00\x21\x02", b"\x20\x02", b"",
+        b"\x20\x00\x21\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c74: an unreachable different-value write keeps the local unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc74_test_local_helper(
+        b"\x41\x00\x21\x02\x41\x00\x04\x40\x41\x01\x21\x02\x0b",
+        b"\x20\x02", b"", b""),
       gc72_test_globals(),
     ),
     "run",

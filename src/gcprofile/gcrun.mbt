@@ -1177,16 +1177,17 @@ fn gc_run_literal_condition(
 }
 
 ///|
-/// C72：函数体内的入口常量局部。入口直线段是首个控制流指令（0x00、
-/// 0x02..0x0F、0x12..0x15）之前的前缀；局部在整个函数体内恰有一次
-/// `local.set`/`local.tee`，该写入位于入口直线段内，且函数体内没有其他
-/// 写入时，该局部在任何到达控制流条件处的值都等于写入时的值：入口前缀
-/// 没有分支，每条执行路径都先经过该写入，之后也不再有写入。C73 起写入
-/// 的值由紧邻写入的纯字面表达式窗口求值（见
-/// `gc_run_literal_window_value`）：窗口可含字面常量、纯数值运算与
+/// C72：函数体内的条件常量局部。入口直线段是首个控制流指令（0x00、
+/// 0x02..0x0F、0x12..0x15）之前的前缀。C74 起判定规则为：局部在入口
+/// 直线段内至少有一次 `local.set`/`local.tee`，且函数体内每一次针对该
+/// 局部的写入，其紧邻的纯字面表达式窗口都求值出同一个非负常量与同一
+/// 类型。入口写入先于任何控制流条件执行（条件本身就是控制流指令）；此后
+/// 即使分支或循环体再次写入，值也不变，因此所有条件读取都看到该常量。
+/// 写入窗口见 `gc_run_literal_window_value`：可含字面常量、纯数值运算与
 /// `condition_i32`/`condition_i64` 给出的已知全局，但不读取其他局部。
 /// 不可达指令中的写入同样计入“全部写入”，因此只可能少判常量，不会多判。
-/// 返回按局部索引对齐的 i32/i64 已知值数组，未知为 -1。
+/// 没有入口写入的局部（例如仅在两臂中同值写入）仍保持未知。返回按局部
+/// 索引对齐的 i32/i64 已知值数组，未知为 -1。
 fn gc_run_stable_local_values(
   instrs : Array[@wasm.Instr],
   condition_i32 : Array[Int64],
@@ -1204,7 +1205,7 @@ fn gc_run_stable_local_values(
       i = i + 1
     }
   }
-  let writes : Array[Int] = []
+  let written : Array[Bool] = []
   let mut j = 0
   while j < n {
     let op = instrs[j].opcode
@@ -1212,10 +1213,10 @@ fn gc_run_stable_local_values(
       match instrs[j].imm {
         @wasm.Imm::Idx(target) =>
           if target >= 0 {
-            while writes.length() <= target {
-              writes.push(0)
+            while written.length() <= target {
+              written.push(false)
             }
-            writes[target] = writes[target] + 1
+            written[target] = true
           }
         _ => ()
       }
@@ -1224,38 +1225,63 @@ fn gc_run_stable_local_values(
   }
   let stable_i32 : Array[Int64] = []
   let stable_i64 : Array[Int64] = []
+  let conflicts : Array[Bool] = []
+  let entry_written : Array[Bool] = []
+  let kinds : Array[Int] = []
   let mut l = 0
-  while l < writes.length() {
+  while l < written.length() {
     stable_i32.push(-1L)
     stable_i64.push(-1L)
+    conflicts.push(false)
+    entry_written.push(false)
+    kinds.push(-1)
     l = l + 1
   }
   let no_stable_i32 : Array[Int64] = []
   let no_stable_i64 : Array[Int64] = []
-  let mut w = 1
-  while w < entry_end {
+  let mut w = 0
+  while w < n {
     let op = instrs[w].opcode
     if op == 0x21 || op == 0x22 {
       match instrs[w].imm {
         @wasm.Imm::Idx(target) =>
-          if target >= 0 && target < writes.length() &&
-            writes[target] == 1 {
+          if target >= 0 && target < written.length() {
+            if w < entry_end {
+              entry_written[target] = true
+            }
             let (value, kind) = gc_run_literal_window_value(
               instrs, w, no_stable_i32, no_stable_i64, condition_i32,
               condition_i64,
             )
-            if value >= 0L {
+            if value < 0L || kind < 0 || kind > 1 {
+              conflicts[target] = true
+            } else if kinds[target] < 0 {
+              kinds[target] = kind
               if kind == 1 {
                 stable_i32[target] = value
-              } else if kind == 0 {
+              } else {
                 stable_i64[target] = value
               }
+            } else if kinds[target] != kind {
+              conflicts[target] = true
+            } else if kind == 1 && stable_i32[target] != value {
+              conflicts[target] = true
+            } else if kind == 0 && stable_i64[target] != value {
+              conflicts[target] = true
             }
           }
         _ => ()
       }
     }
     w = w + 1
+  }
+  let mut q = 0
+  while q < written.length() {
+    if conflicts[q] || !entry_written[q] {
+      stable_i32[q] = -1L
+      stable_i64[q] = -1L
+    }
+    q = q + 1
   }
   (stable_i32, stable_i64)
 }

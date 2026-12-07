@@ -16,9 +16,11 @@ The observable is the C64 shape: a conditionally executed write to global 1
 either blocks the global (unknown loop argument, `loop-cycle`) or is pruned
 (the loop stays bounded at 8). Fixtures cover a never-written mutable global,
 a reachable same-value write to it, an exported mutable global, a stable
-entry local, a rewritten local, and a local copied from a parameter. They
-cover budget exhaustion, both engines, determinism, output files, schema
-validation and fail-closed rejections.
+entry local, a rewritten local, and a local copied from a parameter. C74
+later widened the local rule to every write folding to the same constant, so
+the rewritten local fixture is now bounded; the C72 bytes and the other
+boundaries are unchanged. They cover budget exhaustion, both engines,
+determinism, output files, schema validation and fail-closed rejections.
 
 Usage: python3 script/gc_phase_c72_test.py [--cli PATH] [--wasm-tools PATH]
 Exit: 0 all cases passed; 1 failure; 77 dependency missing.
@@ -121,12 +123,14 @@ FIXTURES = {
         "bound": 8, "charge": 8, "static": 4, "sites": 2, "bodies": 2,
         "edges": 1, "executions": 1,
     },
-    # a second write makes the local unstable.
+    # C74 起同一常量的第二次写入不再使局部未知，本夹具为有界。
     "stable-local-rewritten": {
         "payload": module72(
             ROOT_BODY, local_helper(b"\x41\x00\x21\x02", b"\x20\x02",
                               b"\x41\x00\x21\x02"), GLOBALS),
-        "kind": "control", "expected": 2, "charge": 8,
+        "kind": "bounded",
+        "bound": 8, "charge": 8, "static": 4, "sites": 2, "bodies": 2,
+        "edges": 1, "executions": 1,
     },
     # the entry write is not a literal, so the condition stays unknown.
     "stable-local-from-local": {
