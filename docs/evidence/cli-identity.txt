@@ -1,4 +1,4 @@
 path=/Users/zhanshishan/Desktop/LIWEN/LIWENFUEL/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
 version=liwenfuel 0.2.0 (LFS-1)
-sha256=88022702f1853ac068ca1ab59a6fae9418353119b046fede1113333b3d7b4d8b
+sha256=b63809475bf122a69bb06837f2cd8b9a7353a241627d9acc6b01fede0afe176f
 self_identity_sha256=6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
