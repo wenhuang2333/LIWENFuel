@@ -5958,3 +5958,115 @@ test "gc c44: a negative constant helper keeps the result unknown" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+/// C45：外层 i64 递减循环体内先写局部 1，再把局部 1 作为直接调用实参。
+fn gc45_test_i64_loop_root(after_call : Bytes) -> Bytes {
+  b"\x01\x02\x7e" +
+  b"\x42\x04\x21\x00" +
+  b"\x03\x40" +
+  b"\x42\x04\x21\x01" +
+  b"\x20\x01\x10\x01\x1a" + after_call +
+  b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+/// C45：外层 i32 递减循环体内先写局部 1，再把局部 1 作为直接调用实参。
+fn gc45_test_i32_loop_root() -> Bytes {
+  b"\x01\x02\x7f" +
+  b"\x41\x04\x21\x00" +
+  b"\x03\x40" +
+  b"\x41\x04\x21\x01" +
+  b"\x20\x01\x10\x01\x1a" +
+  b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
+  b"\x0b\x41\x00\x0b"
+}
+
+///|
+test "gc c45: an i64 loop-body write feeds a direct call argument" {
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      gc45_test_i64_loop_root(b""), gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+  assert_eq(shape.reachable_body_count, 2)
+  assert_eq(shape.call_edge_count, 1)
+  assert_eq(shape.max_body_executions, 2)
+}
+
+///|
+test "gc c45: a loop-body write after the call still dominates the next read" {
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      gc45_test_i64_loop_root(b"\x42\x01\x21\x01"),
+      gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c45: an i32 loop-body write feeds a direct call argument" {
+  let shape = @gcprofile.gc_run_shape(
+    gc13_test_module(gc45_test_i32_loop_root(), b"\x01\x01\x7f" + b"\x20\x00\x21\x01" + b"\x03\x40" + gc7_test_site() + b"\x20\x01\x41\x02\x6b\x22\x01\x0d\x00" + b"\x0b\x41\x00\x0b", false, false),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c45: two loop-body writes before the call use the last one" {
+  let root = b"\x01\x02\x7e" +
+    b"\x42\x04\x21\x00" +
+    b"\x03\x40" +
+    b"\x42\x04\x21\x01\x42\x06\x21\x01" +
+    b"\x20\x01\x10\x01\x1a" +
+    b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      root, gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 12L)
+  assert_eq(shape.bound, 12L)
+}
+
+///|
+test "gc c45: a branch before the loop-body read keeps the argument unknown" {
+  let root = b"\x01\x02\x7e" +
+    b"\x42\x04\x21\x00" +
+    b"\x03\x40" +
+    b"\x41\x01\x04\x40\x42\x04\x21\x01\x0b" +
+    b"\x20\x01\x10\x01\x1a" +
+    b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc37_test_module(
+      b"\x60\x00\x01\x7f", b"\x60\x01\x7e\x01\x7f",
+      root, gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}

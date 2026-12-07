@@ -765,6 +765,126 @@ fn gc_run_direct_i64_result_at(
 }
 
 ///|
+/// 配对每个结构化控制指令到其 `end` 下标。解码器已保证 `block`/`loop`/
+/// `if` 的配对，这里只重建区间，不重复校验。C45 用它判定调用点被哪些
+/// 循环包围。
+fn gc_run_open_ends(instrs : Array[@wasm.Instr]) -> Array[Int] {
+  let open_ends : Array[Int] = []
+  let mut i = 0
+  while i < instrs.length() {
+    open_ends.push(-1)
+    i = i + 1
+  }
+  let starts : Array[Int] = []
+  let mut k = 0
+  while k < instrs.length() {
+    let op = instrs[k].opcode
+    if op == 0x02 || op == 0x03 || op == 0x04 {
+      starts.push(k)
+    } else if op == 0x0B && starts.length() > 0 {
+      let start = starts[starts.length() - 1]
+      let _ = starts.pop()
+      open_ends[start] = k
+    }
+    k = k + 1
+  }
+  open_ends
+}
+
+///|
+/// C45：直接调用点被至少一层 `loop` 包围，且从最内层循环头到调用点的
+/// 指令全部为直线型（没有结构控制、分支、跳转、`end`、尾/间接/引用调用）
+/// 时，重建调用点的 i32/i64 局部已知值。循环体任意位置的写入都是循环携带
+/// 值，先在循环头处失效；随后按直线段的写入顺序恢复。参数一旦被写入即保持
+/// 未观测。返回空数组表示调用点不在可分析的循环体直线段内。
+fn gc_run_loop_prefix_values(
+  instrs : Array[@wasm.Instr],
+  call_index : Int,
+  local_kinds : Array[Int],
+  param_count : Int,
+  caller_values : Array[Int64],
+  caller_i64_values : Array[Int64],
+  global_values : Array[Int64],
+  i64_global_values : Array[Int64],
+  i64_results : Array[Int64],
+  open_ends : Array[Int],
+) -> (Array[Int64], Array[Int64]) {
+  let mut innermost = -1
+  let mut k = 0
+  while k < call_index {
+    if instrs[k].opcode == 0x03 && open_ends[k] > call_index {
+      innermost = k
+    }
+    k = k + 1
+  }
+  if innermost < 0 {
+    return ([], [])
+  }
+  let mut p = innermost + 1
+  while p < call_index {
+    let op = instrs[p].opcode
+    if (op >= 0x02 && op <= 0x05) || (op >= 0x0B && op <= 0x0F) ||
+      (op >= 0x11 && op <= 0x15) || op == 0xD5 || op == 0xD6 {
+      return ([], [])
+    }
+    p = p + 1
+  }
+  let i32_state = gc_run_copy_values(caller_values)
+  let i64_state = gc_run_copy_values(caller_i64_values)
+  let mut h = 0
+  while h < call_index {
+    if instrs[h].opcode == 0x03 && open_ends[h] > call_index {
+      let mut w = h + 1
+      while w < open_ends[h] {
+        let op = instrs[w].opcode
+        if op == 0x21 || op == 0x22 {
+          match instrs[w].imm {
+            @wasm.Imm::Idx(target) =>
+              if target >= 0 && target < local_kinds.length() {
+                i32_state[target] = -1L
+                i64_state[target] = -1L
+              }
+            _ => ()
+          }
+        }
+        w = w + 1
+      }
+    }
+    h = h + 1
+  }
+  let mut w = innermost + 1
+  while w < call_index {
+    let op = instrs[w].opcode
+    if (op == 0x21 || op == 0x22) && w > 0 {
+      match instrs[w].imm {
+        @wasm.Imm::Idx(target) =>
+          if target >= 0 && target < local_kinds.length() {
+            if target < param_count {
+              i32_state[target] = -1L
+              i64_state[target] = -1L
+            } else if local_kinds[target] == 0x7f {
+              let value = gc_run_value_at(instrs, w - 1, i32_state)
+              i32_state[target] = if value >= 0L { value } else { -1L }
+            } else if local_kinds[target] == 0x7e {
+              let value = gc_run_i64_expression_value(
+                instrs, w - 1, local_kinds, global_values, i64_global_values,
+                i32_state, i64_state, -1, i64_results,
+              )
+              i64_state[target] = if value >= 0L { value } else { -1L }
+            } else {
+              i32_state[target] = -1L
+              i64_state[target] = -1L
+            }
+          }
+        _ => ()
+      }
+    }
+    w = w + 1
+  }
+  (i32_state, i64_state)
+}
+
+///|
 /// 导出函数在该次调用中的已知参数值：C38 起 i32 参数取 0..2^31-1，i64
 /// 参数取 0..2^63-1。数组按参数索引排列，-1 表示未知或不在支持域内
 /// （非整数、缺失、非十进制或越界）。0 可以参与比较、算术与调用点传播，
@@ -1851,7 +1971,10 @@ fn gc_run_slot_push(
 /// 都使整个元组保持未观测。C43 起非参数局部的 `local.get` 只要求该局部的
 /// 最后一次写入位于读取之前，因此入口直线段多次写入与 C41/C42 汇合得到的
 /// 已知值都可以作为实参；读取之后仍有写入（包括循环体内写入）时保持
-/// 未观测，避免把晚写入的值用在更早的读取上。
+/// 未观测，避免把晚写入的值用在更早的读取上。C45 起循环体内的调用点按
+/// `dominance` 模式读取局部：循环体任意位置写入的局部先按跨迭代失效，
+/// 再由循环头到调用的直线前缀写入重新建立，前缀内读取之后仍有写入时保持
+/// 未观测。
 fn gc_run_call_arguments(
   instrs : Array[@wasm.Instr],
   call_index : Int,
@@ -1863,6 +1986,9 @@ fn gc_run_call_arguments(
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
   i64_results : Array[Int64],
+  dominance : Bool,
+  dominance_i32 : Array[Int64],
+  dominance_i64 : Array[Int64],
 ) -> Array[Int64] {
   let arity = param_kinds.length()
   let arguments : Array[Int64] = []
@@ -1893,6 +2019,26 @@ fn gc_run_call_arguments(
       }
     }
     wi = wi + 1
+  }
+  let last_write : Array[Int] = []
+  let mut lw = 0
+  while lw < local_kinds.length() {
+    last_write.push(-1)
+    lw = lw + 1
+  }
+  lw = start
+  while lw < call_index {
+    let op = instrs[lw].opcode
+    if op == 0x21 || op == 0x22 {
+      match instrs[lw].imm {
+        @wasm.Imm::Idx(target) =>
+          if target >= 0 && target < last_write.length() {
+            last_write[target] = lw
+          }
+        _ => ()
+      }
+    }
+    lw = lw + 1
   }
   let stack : Array[Int64] = []
   let kinds : Array[Int] = []
@@ -1938,7 +2084,25 @@ fn gc_run_call_arguments(
             let kind = local_kinds[source]
             let mut value = -1L
             let mut usable = false
-            if kind == 0x7f {
+            if dominance {
+              if kind == 0x7f {
+                if source < dominance_i32.length() {
+                  value = dominance_i32[source]
+                }
+              } else if kind == 0x7e {
+                if source < dominance_i64.length() {
+                  value = dominance_i64[source]
+                }
+              } else {
+                failed = true
+              }
+              let mut later_write = false
+              if source >= 0 && source < last_write.length() &&
+                last_write[source] > i {
+                later_write = true
+              }
+              usable = value >= 0L && !later_write
+            } else if kind == 0x7f {
               if source < caller_values.length() {
                 value = caller_values[source]
               }
@@ -2649,7 +2813,9 @@ fn gc_run_param_propagation_allowed(
 /// 调用方逐局部已知值数组中的 `local.get`、已知不可变 i32/i64 全局的
 /// `global.get`、`local.set`/`local.tee`、全部 i32/i64 二元运算与比较，
 /// 以及 0xAC/0xAD 与 0xC2..0xC4 的扩展；单参数与多参数共用同一窗口规则，
-/// 槽位类型须与被调函数的参数类型一致。
+/// 槽位类型须与被调函数的参数类型一致。C45 起循环体内的调用点可以读取
+/// 最内层循环头到调用的直线前缀写入：循环体任意位置的写入先按循环携带
+/// 失效，再由前缀写入恢复，前缀内读取之后的写入仍使该值未观测。
 ///
 /// `order` 是 DFS 后序，反转后即为调用图的拓扑序：先处理根，再处理被调
 /// 函数，因此轮到某个函数体时，它的全部可达直接调用点都已累加完毕；本轮
@@ -2742,6 +2908,7 @@ fn gc_run_propagate_params(
       instrs, body_local_kinds[node], param_kinds, body_params[node],
       global_values, i64_global_values, body_values[node], i64_results,
     )
+    let open_ends = gc_run_open_ends(instrs)
     let contexts : Array[(Array[Int64], Array[Int64])] = []
     if body_candidates[node].length() > 0 {
       for cand in body_candidates[node] {
@@ -2776,10 +2943,16 @@ fn gc_run_propagate_params(
             allowed[callee] {
             calls[callee] = calls[callee] + 1
             let arity = param_kinds_all[callee].length()
+            let (dominance_i32, dominance_i64) = gc_run_loop_prefix_values(
+              instrs, k, body_local_kinds[node], param_kinds.length(),
+              caller_values, caller_i64_values, global_values,
+              i64_global_values, i64_results, open_ends,
+            )
             let arguments = gc_run_call_arguments(
               instrs, k, param_kinds_all[callee], param_kinds,
               body_local_kinds[node], caller_values, caller_i64_values,
               global_values, i64_global_values, i64_results,
+              dominance_i32.length() > 0, dominance_i32, dominance_i64,
             )
             let mut known = arguments.length() == arity
             for value in arguments {
