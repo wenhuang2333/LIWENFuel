@@ -1,0 +1,32 @@
+gc-phase-c64-baseline: gc-phase-c64-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 235
+source-digest-sha256: 66e1ad96106ed06582af7c3d3d65a37824299c4cc4b9d5adb6bd9823a848d079
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-immutable-global-false-then-arg-original-sha256: 01efd804c610534997efbe1fbd648ce70fe9260b6737e7401a1dc3c6abf26806
+fixture-immutable-global-false-then-arg-instrumented-sha256: 3ee979329ea98990bff36fdbf3e3d470e1cfec21a7b3455b0b1a5221128d1ac8
+fixture-immutable-global-true-else-arg-original-sha256: 41fb23e2a7d04290f015ec974a31a1c71a0f357c56e5b735b308cd981ae794c4
+fixture-immutable-global-true-else-arg-instrumented-sha256: a50972c273a9b0db63e35e77d0dcdbbf36c049c36b5df8ab325e3f99a4dd03aa
+fixture-immutable-global-true-br-if-arg-original-sha256: 632bf360e8a289e537c821e909b4e7c736f4e97dbfa6216a40ce9b852e5a813a
+fixture-immutable-global-true-br-if-arg-instrumented-sha256: 7eaedf397bbb520e95c40c0bf0328324ec7a2b35c648c01f57fa3daf8d59ac69
+fixture-immutable-i64-global-eqz-else-arg-original-sha256: ea86b9954a2106520293998fd6b2215b155231209f5b15e0d8691be3fe1bc4e6
+fixture-immutable-i64-global-eqz-else-arg-instrumented-sha256: 732f87ca655911753c9f50813e663539180da301d326d5d6493e401ed6e2eaf7
+fixture-mutable-global-condition-arg-original-sha256: bea629d331403517c851308e2559507bd2d6bea884f776b83352f871d7e17e25
+fixture-mutable-global-condition-arg-instrumented-sha256: e0d8945cab8b74881d1846d2e250fcf170b292ab66619384d856089a3436470b
+fixture-negative-immutable-global-arg-original-sha256: 1cabd805845fde6315bd99d37b50e0ce7d6efc1ee5cc4c7756122cdba9e0102f
+fixture-negative-immutable-global-arg-instrumented-sha256: 4227b244177d9f5b12f698e8411d10e98cebb5e578bf339bf188b5a8a071ebe3
+fixture-true-immutable-global-then-arg-original-sha256: ca7437b7d56037acef09dc7507b5062b2149eae46d38e78a7026cfdd19e4de91
+fixture-true-immutable-global-then-arg-instrumented-sha256: 2ca3fe3f12311ec4d87b733efced646978d0ba6e654e632ef7c733a7390b05eb
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: immutable-global-false-then-arg bound 8 charge 8; immutable-global-true-else-arg bound 8 charge 8; immutable-global-true-br-if-arg bound 8 charge 8; immutable-i64-global-eqz-else-arg bound 8 charge 8; mutable-global-condition-arg control-flow loop-cycle bound none expected 2 charge 8; negative-immutable-global-arg control-flow loop-cycle bound none expected 2 charge 8; true-immutable-global-then-arg control-flow loop-cycle bound none expected 2 charge 8; budget 1 below static 4 charge 2
+contract: gc_phase_c64_test 138/138 cases passed
+external: wasm-tools validate 14/14 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 682/682 on each of wasm, wasm-gc, js, native; native full suite 1288/1288
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 63384cc9b9bb26ad5f85520efacc0da5bef15604 (core gate all green; 215 evidence files and 94 release artifacts; dirty=false)
