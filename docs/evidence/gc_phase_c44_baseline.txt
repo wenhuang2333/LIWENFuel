@@ -1,0 +1,28 @@
+gc-phase-c44-baseline: gc-phase-c44-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 195
+source-digest-sha256: 67f2cb87245cc1f7a999026c01704e64ce606cbbbff4b5cd9d5526b519b487bf
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-i64-const-local-original-sha256: 10eba0ad42bbf926a9dfeb2cb2b2ab45b377fca5d41d006b787e2dacbf881de2
+fixture-i64-const-local-instrumented-sha256: ea939243188d05155bf037aa4b003871a1b1b26d17c9dad254233b0236da8dbf
+fixture-i64-const-arg-original-sha256: 0d44df6282db1f9e516a576bdda62252192b05078d8191a9fd413276fb16cfea
+fixture-i64-const-arg-instrumented-sha256: af0de615e60f0a38bc4fd205365aac88a339ee488ad557b02fc08dce65eb45f0
+fixture-i64-const-param-helper-original-sha256: 2c51291bb93630f857dfc3d62b8fe3c675d9cbb520f3842ec923182b5dfa6e60
+fixture-i64-const-param-helper-instrumented-sha256: 098ace184c680fba80c3561dcab663bac3a313181bcaa4ee423424d0851e2df8
+fixture-i64-const-nonconst-body-original-sha256: c163988e1a4979c300a5bdbf68bd1169dc16aaf396f01f80e15c0bbca05c9542
+fixture-i64-const-nonconst-body-instrumented-sha256: ec497a36c3d8738040af1dc1e321088a3fadc305743c7313f47fa508f54fc193
+fixture-i64-const-write-after-original-sha256: e1a82ff8b18143c946f01ce9bdc1f5f73a9901d6b537a52ab2902885cc531ced
+fixture-i64-const-write-after-instrumented-sha256: 8944938a44e4f63da3aef1488d46e60baa99727acc3076519ccad542b3566eab
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: i64-const-local bound 4 charge 4; i64-const-arg bound 4 charge 4; i64-const-param-helper control-flow loop-cycle bound none expected 0 charge 4; i64-const-nonconst-body control-flow loop-cycle bound none expected 0 charge 8; i64-const-write-after control-flow loop-cycle bound none expected 0 charge 4; budget 1 below static 2 charge 2
+contract: gc_phase_c44_test 104/104 cases passed
+external: wasm-tools validate 10/10 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 588/588 on each of wasm, wasm-gc, js, native; native full suite 1194/1194
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit db3325a2f091de8e6fe2637a9bf42f4ce5f70ec1 (core gate all green; 175 evidence files and 94 release artifacts; dirty=false)
