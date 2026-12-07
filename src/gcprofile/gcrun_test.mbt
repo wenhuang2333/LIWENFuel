@@ -6876,12 +6876,98 @@ test "gc c54: a forwarded i64 product keeps the global known" {
 }
 
 ///|
-test "gc c54: a control-flow barrier blocks local forwarding" {
+test "gc c55: a write inside a block is not an entry write" {
+  let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let helper = b"\x01\x01\x7f" + b"\x02\x40\x41\x06\x21\x01\x0b\x20\x01\x24\x00" +
+    b"\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7f\x01\x41\x06\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c55: an entry write survives a block barrier" {
   let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
     b"\x0b\x41\x00\x0b"
   let helper = b"\x01\x01\x7f" + b"\x41\x06\x21\x01\x02\x40\x20\x01\x24\x00\x0b" +
+    b"\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7f\x01\x41\x06\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c55: an entry i64 write survives a block barrier" {
+  let root = b"\x01\x01\x7e" + b"\x23\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let helper = b"\x01\x01\x7e" + b"\x42\x06\x21\x01\x02\x40\x20\x01\x24\x00\x0b" +
+    b"\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7e\x01\x42\x06\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c55: two entry writes are not a sole write" {
+  let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let helper = b"\x01\x01\x7f" +
+    b"\x41\x06\x21\x01\x41\x06\x21\x01\x02\x40\x20\x01\x24\x00\x0b" +
+    b"\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7f\x01\x41\x06\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c55: a different sole entry write blocks the global" {
+  let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let helper = b"\x01\x01\x7f" + b"\x41\x04\x21\x01\x02\x40\x20\x01\x24\x00\x0b" +
+    b"\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7f\x01\x41\x06\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c55: a sole write after the read is not used" {
+  let root = b"\x01\x01\x7f" + b"\x23\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6b\x22\x00\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let helper = b"\x01\x01\x7f" +
+    b"\x02\x40\x20\x01\x24\x00\x0b\x41\x06\x21\x01" +
     b"\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(
     gc22_test_global_module(root, helper, b"\x01\x7f\x01\x41\x06\x0b"),

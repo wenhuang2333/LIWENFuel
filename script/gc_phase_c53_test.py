@@ -6,14 +6,16 @@ targeting a defined mutable global no longer blocks the global when the pure
 constant expression immediately before it folds, with i32/i64 arithmetic and
 comparison semantics, to the constant initializer's value. The window may
 contain `i32.const`/`i64.const`, `i32.eqz`/`i64.eqz`, comparisons and the
-0x6A..0x78 / 0x7C..0x8A integer operations; a local read across a `block`,
-global read, call, conversion or any other opcode still leaves the value
-unknown. Exported and imported globals remain unknown regardless.
+0x6A..0x78 / 0x7C..0x8A integer operations; a local write inside a `block`
+with the read after it, a global read, a call, a conversion or any other
+opcode still leaves the value unknown. Exported and imported globals remain
+unknown regardless.
 
 Fixtures cover a folded sum in a helper body feeding a direct-call argument,
 folded product/subtraction writes before i32 countdown, i32 ascending and i64
-countdown loops, and the controls where the folded value differs, the writer
-reads a local, or the global is exported. They also cover budget exhaustion,
+countdown loops, and the controls where the folded value differs, the writer's
+local write sits inside a `block`, or the global is exported. They also cover
+budget exhaustion,
 both engines, determinism, output files, schema validation and fail-closed
 rejections.
 
@@ -105,7 +107,7 @@ WRITE_I32_PRODUCT_6 = b"\x41\x02\x41\x03\x6c\x24\x00"
 WRITE_I32_SUB_6 = b"\x41\x07\x41\x01\x6b\x24\x00"
 WRITE_I32_SUB_4 = b"\x41\x08\x41\x04\x6b\x24\x00"
 WRITE_I64_PRODUCT_6 = b"\x42\x03\x42\x02\x7e\x24\x00"
-WRITE_I32_LOCAL_BARRIER_6 = b"\x41\x06\x21\x00\x02\x40\x20\x00\x24\x00\x0b"
+WRITE_I32_LOCAL_BARRIER_6 = b"\x02\x40\x41\x06\x21\x00\x0b\x20\x00\x24\x00"
 
 
 def one_param_module(root_body, helper_body, global_payload):

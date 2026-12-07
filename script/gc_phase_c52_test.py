@@ -12,7 +12,8 @@ imported global still leave the value unknown.
 Fixtures cover a same-value write in a helper body feeding a direct-call
 argument, same-value writes before i32 countdown, i32 ascending and i64
 countdown loops, and the controls where the write value differs, the writer
-reads a local across a `block`, or the global is exported. They also cover
+writes a local inside a `block` and reads it after the block, or the global
+is exported. They also cover
 budget exhaustion,
 both engines, determinism, output files, schema validation and fail-closed
 rejections.
@@ -113,7 +114,7 @@ WRITE_I32_6 = b"\x41\x06\x24\x00"
 WRITE_I32_5 = b"\x41\x05\x24\x00"
 WRITE_I32_4 = b"\x41\x04\x24\x00"
 WRITE_I64_6 = b"\x42\x06\x24\x00"
-WRITE_I32_LOCAL_BARRIER_6 = b"\x41\x06\x21\x00\x02\x40\x20\x00\x24\x00\x0b"
+WRITE_I32_LOCAL_BARRIER_6 = b"\x02\x40\x41\x06\x21\x00\x0b\x20\x00\x24\x00"
 
 
 def one_param_module(root_body, helper_body, global_payload):

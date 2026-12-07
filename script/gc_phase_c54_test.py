@@ -12,10 +12,10 @@ locals), leaves the value unknown. Exported and imported globals remain unknown.
 Fixtures cover a forwarded local in a helper body feeding a direct-call
 argument, forwarded arithmetic before i32 countdown, a tee-written local
 before i32 ascending bound and a forwarded i64 product before i64 countdown,
-and the controls where the folded value differs, the local read crosses a
-`block`, or the global is exported. They also cover budget exhaustion, both
-engines, determinism, output files, schema validation and fail-closed
-rejections.
+and the controls where the folded value differs, the local write sits inside a
+`block` with the read after it, or the global is exported. They cover budget
+exhaustion, both engines, determinism, output files, schema validation and
+fail-closed rejections.
 
 Usage: python3 script/gc_phase_c54_test.py [--cli PATH] [--wasm-tools PATH]
 Exit: 0 all cases passed; 1 failure; 77 dependency missing.
@@ -106,7 +106,7 @@ WRITE_I32_FORWARDED_6 = b"\x41\x06\x21\x00\x20\x00\x24\x00"
 WRITE_I32_FORWARDED_ARITH_6 = b"\x41\x06\x21\x00\x20\x00\x41\x00\x6a\x24\x00"
 WRITE_I32_TEE_6 = b"\x41\x06\x22\x00\x1a\x20\x00\x24\x00"
 WRITE_I64_FORWARDED_PRODUCT_6 = b"\x42\x03\x42\x02\x7e\x21\x00\x20\x00\x24\x00"
-WRITE_I32_FORWARDED_BARRIER_6 = b"\x41\x06\x21\x00\x02\x40\x20\x00\x24\x00\x0b"
+WRITE_I32_FORWARDED_BARRIER_6 = b"\x02\x40\x41\x06\x21\x00\x0b\x20\x00\x24\x00"
 
 
 def one_param_module(root_body, helper_body, global_payload):

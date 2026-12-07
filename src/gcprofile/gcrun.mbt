@@ -1297,7 +1297,8 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 /// （kind 0x03）暴露给宿主，就仍是常量。C52 起，紧邻 `global.set` 之前的
 /// 常量写入者若与初始化常量同值同类型，该写入不阻止全局；C53 起该写入者
 /// 可以是折叠出同值的纯常量算术表达式；C54 起写入窗口的 `local.get` 叶子
-/// 还可以读取同一直线段内最近一次 `local.set`/`local.tee` 写入的折叠值。
+/// 还可以读取同一直线段内最近一次 `local.set`/`local.tee` 写入的折叠值，
+/// 或入口直线段内唯一一次同类写入的值。
 /// 写入值不同或无法确认时仍阻止。写入扫描不看可达性，保守覆盖全部函数体；
 /// 导出项一律阻止；导入全局没有初始化表达式，由调用方直接记为未知。
 fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
@@ -1344,8 +1345,9 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
 /// 恰好一个值。C53 起允许 `i32.const`/`i64.const`、`i32.eqz`/`i64.eqz`、
 /// 0x46..0x4F 与 0x51..0x5A 的 i32/i64 比较、0x6A..0x78 与 0x7C..0x8A 的
 /// i32/i64 二元运算；C54 起 `local.get`（0x20）也是取值叶子，其值由同一直线
-/// 段内最近一次 `local.set`/`local.tee` 的窗口提供。其他操作码（局部/全局
-/// 写入、调用、转换、控制流）都返回 -1。
+/// 段内最近一次 `local.set`/`local.tee` 的窗口提供，C55 起还可由入口直线段内
+/// 唯一一次写入的窗口提供。其他操作码（局部/全局写入、调用、转换、控制流）
+/// 都返回 -1。
 fn gc_run_write_expression_start(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -1380,8 +1382,8 @@ fn gc_run_write_expression_start(
 /// 窗口内每个常量与中间值都必须在非负已知值域（i32 为 0..2^31-1，i64 为
 /// 0..2^63-1）；二元运算与比较沿用 `gc_run_i32_binop`/`gc_run_i64_binop` 与
 /// 两个比较函数的折叠规则；`local.get` 读取 `gc_run_local_value_before`
-/// 给出的同段写入值。任一中间值未知、栈效果不符或 `depth` 超过 64 时返回
-/// `(-1, -1)`。
+/// 给出的同段写入值或入口唯一写入值。任一中间值未知、栈效果不符或 `depth`
+/// 超过 64 时返回 `(-1, -1)`。
 fn gc_run_write_expression_value(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -1529,8 +1531,9 @@ fn gc_run_write_expression_value(
 ///|
 /// 同一直线段内 `local.get` 读取的最近一次写入值：从 `last` 向前扫描，
 /// 目标局部的 `local.set`/`local.tee` 用其写前窗口求值；0x00、0x02..0x0F
-/// 与 0x12..0x15 的控制流立即放弃；调用与其他指令不改变帧内局部，继续
-/// 向前。没有同段写入时返回未知，因此参数与入口局部不会被当作已知值。
+/// 与 0x12..0x15 的控制流停止同段扫描；调用与其他指令不改变帧内局部，继续
+/// 向前。没有同段写入时回退到 C55 的跨段规则：入口直线段内唯一一次写入
+/// （见 `gc_run_entry_local_value`）仍然生效；没有该写入时返回未知。
 fn gc_run_local_value_before(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -1553,19 +1556,72 @@ fn gc_run_local_value_before(
       }
     } else if op == 0x00 || (op >= 0x02 && op <= 0x0F) ||
       (op >= 0x12 && op <= 0x15) {
-      return (-1L, -1)
+      break
     }
     i = i - 1
   }
-  (-1L, -1)
+  gc_run_entry_local_value(instrs, last + 1, source, depth)
+}
+
+///|
+/// 跨控制流仍成立的局部来源：`read` 处的 `local.get` 读取入口直线段内唯一
+/// 一次 `local.set`/`local.tee` 的折叠值。入口直线段是该函数首个控制流指令
+/// （0x00、0x02..0x0F、0x12..0x15）之前的前缀；写入必须位于前缀内且早于
+/// `read`，整个函数体没有其他对同一局部的写入，因此任何到达 `read` 的路径
+/// 都先执行该写入，之后不会再改写它。调用不改变当前帧局部，可以穿过。
+/// 写入不唯一、位于前缀之外或位于读取之后时返回未知。
+fn gc_run_entry_local_value(
+  instrs : Array[@wasm.Instr],
+  read : Int,
+  source : Int,
+  depth : Int,
+) -> (Int64, Int) {
+  if depth > 64 {
+    return (-1L, -1)
+  }
+  let n = instrs.length()
+  let mut entry_end = n
+  let mut i = 0
+  while i < n && entry_end == n {
+    let op = instrs[i].opcode
+    if op == 0x00 || (op >= 0x02 && op <= 0x0F) ||
+      (op >= 0x12 && op <= 0x15) {
+      entry_end = i
+    } else {
+      i = i + 1
+    }
+  }
+  let mut write_index = -1
+  let mut j = 0
+  while j < n {
+    let op = instrs[j].opcode
+    if op == 0x21 || op == 0x22 {
+      match instrs[j].imm {
+        @wasm.Imm::Idx(target) =>
+          if target == source {
+            if write_index >= 0 {
+              return (-1L, -1)
+            }
+            write_index = j
+          }
+        _ => ()
+      }
+    }
+    j = j + 1
+  }
+  if write_index < 0 || write_index >= read || write_index >= entry_end {
+    return (-1L, -1)
+  }
+  gc_run_write_expression_value(instrs, write_index - 1, depth + 1)
 }
 
 ///|
 /// 定义的可变全局条目在一次 `global.set` 之下是否仍等于初始化常量。C52
 /// 起，紧邻写入之前的单个同类型同值常量不阻止；C53 起写入者可折叠纯常量
 /// 表达式；C54 起窗口的 `local.get` 叶子还可以读取同一直线段内最近一次
-/// `local.set`/`local.tee` 的折叠值。全局读取、调用、异值写入、不可变条目
-/// 与未知初始化都返回假，由调用方将全局记为未知。
+/// `local.set`/`local.tee` 的折叠值，C55 起还可读取入口直线段内唯一一次
+/// 写入的值。全局读取、调用、异值写入、不可变条目与未知初始化都返回假，
+/// 由调用方将全局记为未知。
 fn gc_run_global_write_keeps_constant(
   instrs : Array[@wasm.Instr],
   last : Int,
