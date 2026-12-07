@@ -2,7 +2,7 @@
 == 1. 静态上界 ==
 run: Bounded(3)
 == 2. 插桩 ==
-instrumented /Users/zhanshishan/Desktop/LIWEN/LIWENFUEL/code/examples/add.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//lf_demo1.47348/add.metered.wasm
+instrumented /Users/zhanshishan/Desktop/LIWEN/LIWENFUEL/code/examples/add.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//lf_demo1.31590/add.metered.wasm
   rule_id=29c4f2e4f979920a
   enforcement=strict max_overrun_fuel=0
   charge_points=1 max_segment_cost=3
@@ -20,11 +20,11 @@ ok: 1 functions, 1 charge points, max_segment_cost=3
 限制：单函数固定夹具；共享 decoder/cost 仍需外部向量与差分验证。
 
 ######## demo/02-tamper-detect.sh
-{"case": "delete-charge", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.47375/tampered/delete-charge.wasm", "bytes": 1371}
-{"case": "dynamic-helper", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.47375/tampered/dynamic-helper.wasm", "bytes": 1401}
-{"case": "business", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.47375/tampered/business.wasm", "bytes": 1387}
-{"case": "rule", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.47375/tampered/rule.wasm", "bytes": 1387}
-{"case": "fuel", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.47375/tampered/fuel.wasm", "bytes": 1387}
+{"case": "delete-charge", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.31617/tampered/delete-charge.wasm", "bytes": 1371}
+{"case": "dynamic-helper", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.31617/tampered/dynamic-helper.wasm", "bytes": 1401}
+{"case": "business", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.31617/tampered/business.wasm", "bytes": 1387}
+{"case": "rule", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.31617/tampered/rule.wasm", "bytes": 1387}
+{"case": "fuel", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.31617/tampered/fuel.wasm", "bytes": 1387}
 demo/02-tamper-detect.sh: line 22: case_name�: unbound variable
 
 ######## demo/03-conditional-bound.sh
@@ -68,7 +68,7 @@ module_sha256=0bb6960bfc5745bbe3ae61cba6846325d6beaacac4d6b28b167713e76ac52989
   "bound": 7,
   "decision": "pass",
     "bound": {
-    "bound": "runs/run-uctben3x/bound.json",
+    "bound": "runs/run-netw08ln/bound.json",
     "bound": "baa1827231ce8ac79aa7a92d9fbfe7ed6f694c078f523fae36a71eee735867a1",
 == 预算 6：应阻断 ==
   "stage": "decision",
