@@ -3874,3 +3874,108 @@ test "gc c28: an i32 local does not feed an i64 window" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+test "gc c29: a true i64 equality folds into an ascending bound" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x05\x42\x05\x51\xad\x42\x05\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c29: a true unsigned i64 greater-than folds into a bound" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x05\x42\x04\x56\xad\x42\x05\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c29: a true i64 inequality feeds a countdown init" {
+  let body = b"\x01\x01\x7e" + b"\x42\x05\x42\x04\x52\xad\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x01\x7d\x22\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 2L)
+  assert_eq(shape.bound, 2L)
+}
+
+///|
+test "gc c29: a true signed i64 less-than folds to 1" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x03\x42\x05\x53\xad" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 2L)
+  assert_eq(shape.bound, 2L)
+}
+
+///|
+test "gc c29: a false i64 comparison stays unbounded" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x04\x42\x03\x53\xad\x42\x05\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c29: an i64 eqz stays unbounded" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x06\x50\xad\x42\x05\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c29: a true i64 less-or-equal is a direct bound" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x03\x42\x05\x58\xad" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 2L)
+  assert_eq(shape.bound, 2L)
+}
+
+///|
+test "gc c29: an i64 comparison without extend stays unbounded" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x05\x42\x05\x51" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
