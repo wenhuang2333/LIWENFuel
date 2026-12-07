@@ -857,10 +857,12 @@ fn gc_run_open_ends(instrs : Array[@wasm.Instr]) -> Array[Int] {
 ///|
 /// C59：按结构化控制边界标记每条指令是否可能执行计算。函数入口视为可达；
 /// `block`/`loop`/`if` 记录进入时的可达性，`else` 与 `end` 恢复到该层进入
-/// 时的可达性（保守：即使 then 臂已经返回，`else` 臂仍可能执行）。
-/// `unreachable`、`br`、`br_table`、`return`、`return_call`、
+/// 时的可达性。`unreachable`、`br`、`br_table`、`return`、`return_call`、
 /// `return_call_indirect` 与 `return_call_ref` 之后的同层指令不可达。
-/// 未识别的操作码保持当前状态，因此只会多算可达，不会漏算可达指令。
+/// C60 起，`if`（0x04）前一条指令恰为 `i32.const` 时按常量条件收窄两臂：
+/// 条件为 0 时 then 臂不可达，条件非 0 时 else 臂不可达；条件未知时两臂
+/// 仍按进入状态可达。未识别的操作码保持当前状态，因此只会多算可达，
+/// 不会漏算可达指令。
 fn gc_run_reachable_instrs(instrs : Array[@wasm.Instr]) -> Array[Bool] {
   let n = instrs.length()
   let reachable : Array[Bool] = []
@@ -870,16 +872,44 @@ fn gc_run_reachable_instrs(instrs : Array[@wasm.Instr]) -> Array[Bool] {
     i = i + 1
   }
   let entry : Array[Bool] = []
+  let then_live : Array[Bool] = []
+  let else_live : Array[Bool] = []
   let mut live = true
   let mut k = 0
   while k < n {
     let op = instrs[k].opcode
     reachable[k] = live
-    if op == 0x02 || op == 0x03 || op == 0x04 {
+    if op == 0x02 || op == 0x03 {
       entry.push(live)
+      then_live.push(live)
+      else_live.push(live)
+    } else if op == 0x04 {
+      entry.push(live)
+      let mut known = false
+      let mut truth = false
+      if k > 0 && instrs[k - 1].opcode == 0x41 {
+        match instrs[k - 1].imm {
+          @wasm.Imm::I32(value) => {
+            known = true
+            truth = value.to_int64() != 0L
+          }
+          _ => ()
+        }
+      }
+      if known && !truth {
+        then_live.push(false)
+        else_live.push(live)
+        live = false
+      } else if known && truth {
+        then_live.push(live)
+        else_live.push(false)
+      } else {
+        then_live.push(live)
+        else_live.push(live)
+      }
     } else if op == 0x05 {
-      if entry.length() > 0 {
-        live = entry[entry.length() - 1]
+      if else_live.length() > 0 {
+        live = else_live[else_live.length() - 1]
       } else {
         live = false
       }
@@ -887,6 +917,8 @@ fn gc_run_reachable_instrs(instrs : Array[@wasm.Instr]) -> Array[Bool] {
       if entry.length() > 0 {
         let was_live = entry[entry.length() - 1]
         let _ = entry.pop()
+        let _ = then_live.pop()
+        let _ = else_live.pop()
         live = was_live
       } else {
         live = false
@@ -1351,8 +1383,9 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 /// 继续成立，自引用与同值互引用在每一处写入都写回初始化值时保持常量；
 /// 被移除的条目立即变为未知，后续轮次的写入判定据此失效。写入值不同或
 /// 无法确认时仍阻止。C59 起写入扫描跳过函数体内确定不可达的指令（见
-/// `gc_run_reachable_instrs`），其余写入仍全部覆盖；导出项一律阻止；导入
-/// 全局没有初始化表达式，由调用方直接记为未知。
+/// `gc_run_reachable_instrs`），C60 起字面常量条件的未执行 `if` 臂同样跳过；
+/// 其余写入仍全部覆盖；导出项一律阻止；导入全局没有初始化表达式，由调用方
+/// 直接记为未知。
 fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
   let total = m.imported_global_count() + m.globals.length()
   let blocked : Array[Bool] = []
@@ -1715,7 +1748,8 @@ fn gc_run_local_value_before(
 /// 都不会改变该值。调用不改变当前帧局部，可以穿过。没有入口写入、入口
 /// 写入晚于读取，或任一次写入折叠值不同/未知时返回未知。C59 起
 /// `gc_run_reachable_instrs` 判定为不可达的写入不计入“全部写入”，
-/// 因为它们在任何执行路径上都不会发生。
+/// 因为它们在任何执行路径上都不会发生；C60 起字面常量条件的未执行
+/// `if` 臂也由该函数标记为不可达。
 fn gc_run_entry_local_value(
   instrs : Array[@wasm.Instr],
   read : Int,

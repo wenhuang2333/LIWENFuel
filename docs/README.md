@@ -74,7 +74,8 @@
 - [GC-PHASE-C56-BASELINE.md](GC-PHASE-C56-BASELINE.md) — Phase C C56 同值入口多写入局部来源基线：目标局部的每一次写入都折叠出同一值、入口最早写入早于读取时，跨块/跨循环保持全局已知；异值写入、块内写入、没有入口写入与写入晚于读取仍保持未知（历史，自 2026-12-07 起由 C57 取代）
 - [GC-PHASE-C57-BASELINE.md](GC-PHASE-C57-BASELINE.md) — Phase C C57 不可变全局来源基线：`global.set` 写入窗口中的 `global.get` 可读取常量初始化的不可变定义全局，其值不随写入扫描变化，与目标初始化值相同的非负结果不阻止全局；可变、导入、非常量初始化来源与导出目标仍保持未知（历史，自 2026-12-08 起由 C58 取代）
 - [GC-PHASE-C58-BASELINE.md](GC-PHASE-C58-BASELINE.md) — Phase C C58 可变来源全局不动点基线：未导出的可变定义全局先按初始化值假定为常量，再按最大不动点移除写入不能折叠回初始化值的条目，剩余条目（含同值自引用与同值互引用）可作为写入窗口的 `global.get` 来源；导出、导入、非常量初始化与异值写入的来源仍保持未知（历史，自 2026-12-08 起由 C59 取代）
-- [GC-PHASE-C59-BASELINE.md](GC-PHASE-C59-BASELINE.md) — Phase C C59 不可达写入跳过基线：局部与全局写入扫描按结构化控制边界跳过函数体内确定不可达的指令（`return`、`br`、`br_table` 与尾调用之后的同层指令），可达路径上的写入仍全部计入；`br_if` 之后、假 `if` 之后与 `else` 臂的写入保持可达
+- [GC-PHASE-C59-BASELINE.md](GC-PHASE-C59-BASELINE.md) — Phase C C59 不可达写入跳过基线：局部与全局写入扫描按结构化控制边界跳过函数体内确定不可达的指令（`return`、`br`、`br_table` 与尾调用之后的同层指令），可达路径上的写入仍全部计入；`br_if` 之后、假 `if` 之后与 `else` 臂的写入保持可达（历史，自 2026-12-08 起由 C60 取代）
+- [GC-PHASE-C60-BASELINE.md](GC-PHASE-C60-BASELINE.md) — Phase C C60 常量条件分支臂基线：`if` 条件恰为字面 `i32.const` 时，条件为 0 跳过 then 臂的写入、条件非 0 跳过 else 臂的写入；未知条件仍使两臂写入计入，可达臂的异值写入继续阻止来源
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态
