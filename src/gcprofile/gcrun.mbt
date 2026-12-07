@@ -706,16 +706,21 @@ fn gc_run_param_kinds(
 }
 
 ///|
-/// 零参数、恰以 `i64.const C` 返回的函数体摘要。数组按绝对函数索引
-/// （导入函数各占一个 -1 占位）排列，-1 表示该函数不是零参数 i64 常量
-/// 返回。C44 只用它让直接 `call`（0x10）的结果作为 i64 表达式窗口与直接
-/// 调用实参的已知生产者；带参数、多个结果、非 i64 结果或函数体含其他
-/// 指令时保持未观测。
+/// 零参数、返回单个 i64 的函数体结果摘要。数组按绝对函数索引（导入函数
+/// 各占一个 -1 占位）排列，-1 表示未知。C44 只接受恰为 `i64.const C`
+/// 的常量函数体；C48 起函数体可以是一个覆盖全体的纯 i64 表达式：常量、
+/// 已知不可变 i32/i64 全局、窗口内 `local.set`/`local.tee` 写入的已知
+/// 局部、i32/i64 二元运算与比较、i32 到 i64 扩展与 i64 有符号扩展，按
+/// `gc_run_i64_expression_value` 求值，结果须非负。函数体内的直接调用
+/// 按未知拒绝（窗口拿到空结果表），表达式之外的指令、带参数、多个结果、
+/// 非 i64 结果与未知局部叶子都保持未观测。
 fn gc_run_direct_i64_results(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
   imported : Int,
   body_count : Int,
+  global_values : Array[Int64],
+  i64_global_values : Array[Int64],
 ) -> Array[Int64] {
   let results : Array[Int64] = []
   let mut i = 0
@@ -736,11 +741,28 @@ fn gc_run_direct_i64_results(
         }
       }
       let instrs = m.codes[b].instrs
-      if is_i64 && instrs.length() == 2 && instrs[0].opcode == 0x42 &&
-        instrs[1].opcode == 0x0B {
-        match instrs[0].imm {
-          @wasm.Imm::I64(constant) => if constant >= 0L { value = constant }
-          _ => ()
+      if is_i64 && instrs.length() >= 2 &&
+        instrs[instrs.length() - 1].opcode == 0x0B {
+        let last = instrs.length() - 2
+        // 函数体必须恰好是一个覆盖全体的纯 i64 表达式；直接调用按未知
+        // 拒绝，因为空结果表让扫描与求值都不接受 0x10。
+        if gc_run_i64_expression_start(instrs, last, []) == 0 {
+          let local_kinds = gc_run_local_kinds(graph, m, b)
+          let i32_local_values : Array[Int64] = []
+          let i64_local_values : Array[Int64] = []
+          let mut k = 0
+          while k < local_kinds.length() {
+            i32_local_values.push(-1L)
+            i64_local_values.push(-1L)
+            k = k + 1
+          }
+          let computed = gc_run_i64_expression_value(
+            instrs, last, local_kinds, global_values, i64_global_values,
+            i32_local_values, i64_local_values, -1, [],
+          )
+          if computed >= 0L {
+            value = computed
+          }
         }
       }
     }
@@ -3104,7 +3126,9 @@ fn gc_run_propagate_params(
   }
   let global_values = gc_run_known_global_values(m)
   let i64_global_values = gc_run_known_i64_global_values(m)
-  let i64_results = gc_run_direct_i64_results(graph, m, imported, body_count)
+  let i64_results = gc_run_direct_i64_results(
+    graph, m, imported, body_count, global_values, i64_global_values,
+  )
   let mut cursor = order.length()
   while cursor > 0 {
     cursor = cursor - 1
@@ -4210,7 +4234,9 @@ pub fn gc_run_shape_with_args(
         let costs = gc_run_site_costs(inventory, m.codes)
         let global_values = gc_run_known_global_values(m)
         let i64_global_values = gc_run_known_i64_global_values(m)
-        let i64_results = gc_run_direct_i64_results(graph, m, imported, body_count)
+        let i64_results = gc_run_direct_i64_results(
+          graph, m, imported, body_count, global_values, i64_global_values,
+        )
         let mut weighted : Int64 = 0L
         let mut bounded_loop = false
         let mut branch_failure = ""

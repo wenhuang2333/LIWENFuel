@@ -62,7 +62,8 @@
 - [GC-PHASE-C44-BASELINE.md](GC-PHASE-C44-BASELINE.md) — Phase C C44 直接 i64 常量调用结果基线：零参数且函数体恰为 `i64.const C` 的直接 `call` 结果可作为 i64 表达式窗口与直接调用实参槽的已知生产者；带参数、非单常量函数体、非 i64 结果与负常量保持未观测，该结果用作循环初值或上界表达式时仍是边界（历史，自 2026-12-07 起由 C45 取代）
 - [GC-PHASE-C45-BASELINE.md](GC-PHASE-C45-BASELINE.md) — Phase C C45 循环体内支配关系基线：规范循环体内的直接调用点可读取最内层循环头到调用的直线前缀写入，循环体任意位置写入的局部先按循环携带失效再由前缀写入重建；前缀含结构化控制、分支、跳转、`end` 或尾/间接/函数引用调用时保持未观测，前缀写过的参数与读取后仍有写入的局部保持未知，调用之后的写入不使读取失效（历史，自 2026-12-07 起由 C46 取代）
 - [GC-PHASE-C46-BASELINE.md](GC-PHASE-C46-BASELINE.md) — Phase C C46 循环体内汇合基线：循环体直线前缀可包含 void `if`/`else`，两臂直线型且臂末写入相同已知值时汇合点采用该值；无 `else` 的 void `if` 只有 then 臂写入汇合前相同值才合并；臂内嵌套控制、异值汇合与读取前分支保持未知，汇合后的直线写入继续更新到调用点（历史，自 2026-12-07 起由 C47 取代）
-- [GC-PHASE-C47-BASELINE.md](GC-PHASE-C47-BASELINE.md) — Phase C C47 循环体内嵌套汇合基线：循环体前缀的 void `if`/`else` 汇合可以嵌套，臂内继续出现 void `if`/`else` 时按同值规则逐层合并，多层同值汇合把已知值带到调用点；嵌套深度超过 64 层、臂内其他结构控制与任一层异值汇合保持未知
+- [GC-PHASE-C47-BASELINE.md](GC-PHASE-C47-BASELINE.md) — Phase C C47 循环体内嵌套汇合基线：循环体前缀的 void `if`/`else` 汇合可以嵌套，臂内继续出现 void `if`/`else` 时按同值规则逐层合并，多层同值汇合把已知值带到调用点；嵌套深度超过 64 层、臂内其他结构控制与任一层异值汇合保持未知（历史，自 2026-12-07 起由 C48 取代）
+- [GC-PHASE-C48-BASELINE.md](GC-PHASE-C48-BASELINE.md) — Phase C C48 纯 i64 表达式调用结果基线：零参数单 i64 结果的函数体由单条覆盖全体的纯 i64 表达式折叠为非负已知值，常量、已知不可变全局、窗口内写入、二元运算、比较与扩展可用；函数体内直接调用、表达式之外指令、未知局部、参数、多结果与非 i64 结果保持未观测
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

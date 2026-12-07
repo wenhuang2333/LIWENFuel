@@ -5922,11 +5922,129 @@ test "gc c44: a parameterized constant helper keeps the result unknown" {
 }
 
 ///|
-test "gc c44: a non-constant helper body keeps the result unknown" {
+test "gc c48: a pure i64 expression helper body becomes a known result" {
   let shape = @gcprofile.gc_run_shape(
     gc44_test_module(
       b"\x60\x00\x01\x7f", gc44_test_local_root(),
       b"\x60\x00\x01\x7e", b"\x00\x42\x04\x42\x00\x7c\x0b",
+      b"\x60\x01\x7e\x01\x7f", gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+  assert_eq(shape.call_edge_count, 2)
+}
+
+///|
+test "gc c48: an i32 leaf extended to i64 becomes a known result" {
+  let shape = @gcprofile.gc_run_shape(
+    gc44_test_module(
+      b"\x60\x00\x01\x7f", gc44_test_local_root(),
+      b"\x60\x00\x01\x7e", b"\x00\x41\x04\xad\x0b",
+      b"\x60\x01\x7e\x01\x7f", gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+test "gc c48: an expression body with local.tee becomes a known result" {
+  let shape = @gcprofile.gc_run_shape(
+    gc44_test_module(
+      b"\x60\x00\x01\x7f", gc44_test_local_root(),
+      b"\x60\x00\x01\x7e", b"\x01\x01\x7e\x42\x02\x42\x02\x7e\x22\x00\x0b",
+      b"\x60\x01\x7e\x01\x7f", gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
+
+///|
+test "gc c48: an unknown local leaf keeps the result unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc44_test_module(
+      b"\x60\x00\x01\x7f", gc44_test_local_root(),
+      b"\x60\x00\x01\x7e", b"\x01\x01\x7e\x20\x00\x42\x02\x7c\x0b",
+      b"\x60\x01\x7e\x01\x7f", gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c48: an instruction before the expression keeps the result unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc44_test_module(
+      b"\x60\x00\x01\x7f", gc44_test_local_root(),
+      b"\x60\x00\x01\x7e", b"\x00\x42\x04\x1a\x42\x04\x0b",
+      b"\x60\x01\x7e\x01\x7f", gc37_test_i64_countdown_body(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C48：四函数测试模块。`run`（函数 0）调用纯表达式函数（函数 1）与
+/// 计数循环函数（函数 2）；表达式函数体是一条指向常量函数（函数 3）的
+/// 直接调用。
+fn gc48_test_call_module(
+  root_body : Bytes,
+  expr_body : Bytes,
+  helper_body : Bytes,
+  const_body : Bytes,
+) -> Bytes {
+  let types = b"\x04" + b"\x60\x00\x01\x7f" + b"\x60\x00\x01\x7e" +
+    b"\x60\x01\x7e\x01\x7f" + b"\x60\x00\x01\x7e"
+  let funcs = b"\x04\x00\x01\x02\x03"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x04" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(expr_body.length()) + expr_body +
+    gc4_test_uleb(helper_body.length()) + helper_body +
+    gc4_test_uleb(const_body.length()) + const_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+test "gc c48: a direct call inside the expression body keeps the result unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc48_test_call_module(
+      b"\x00\x10\x01\x10\x02\x0b",
+      b"\x00\x10\x03\x0b",
+      gc37_test_i64_countdown_body(),
+      b"\x00\x42\x04\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c48: a negative expression result keeps the result unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc44_test_module(
+      b"\x60\x00\x01\x7f", gc44_test_local_root(),
+      b"\x60\x00\x01\x7e", b"\x00\x42\x02\x42\x04\x7d\x0b",
       b"\x60\x01\x7e\x01\x7f", gc37_test_i64_countdown_body(),
     ),
     "run",

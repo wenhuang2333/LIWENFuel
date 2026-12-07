@@ -13,9 +13,9 @@ a loop initial value or bound expression remains a boundary: those windows
 still pass an empty map.
 
 Fixtures cover the local and direct-argument positives, a parameterized
-helper, a non-constant helper body and a write after the read. They also cover
-budget exhaustion, both engines, determinism, output files, schema validation
-and fail-closed rejections.
+helper, a helper body that reads an unwritten local and a write after the read.
+They also cover budget exhaustion, both engines, determinism, output files,
+schema validation and fail-closed rejections.
 
 Usage: python3 script/gc_phase_c44_test.py [--cli PATH] [--wasm-tools PATH]
 Exit: 0 all cases passed; 1 failure; 77 dependency missing.
@@ -99,7 +99,7 @@ def three_func_module(root_body, const_type, const_body):
 CONST0 = bytes([0x60, 0x00, 0x01, 0x7E])
 CONST1 = bytes([0x60, 0x01, 0x7E, 0x01, 0x7E])
 CONST_BODY = b"\x00\x42\x04\x0b"
-NONCONST_BODY = b"\x00\x42\x04\x42\x04\x7c\x0b"
+NONCONST_BODY = b"\x01\x01\x7e" + b"\x20\x00\x42\x02\x7c\x0b"
 
 LOCAL_ROOT = b"\x01\x01\x7e" + b"\x10\x01\x21\x00" + b"\x20\x00\x10\x02\x0b"
 ARG_ROOT = b"\x00" + b"\x10\x01\x10\x02\x0b"
@@ -287,10 +287,10 @@ def main():
     bounded("i64-const-local", 4, 4)
     bounded("i64-const-arg", 4, 4)
 
-    # 2. A parameterized helper, a non-constant body and a write after the
-    #    read keep the result or the argument unobserved.
+    # 2. A parameterized helper, a body that reads an unwritten local and a
+    #    write after the read keep the result or the argument unobserved.
     unbounded("i64-const-param-helper", 4)
-    unbounded("i64-const-nonconst-body", 8)
+    unbounded("i64-const-nonconst-body", 2)
     unbounded("i64-const-write-after", 4)
 
     # 3. Budget below the declared upper bound is an expected difference.
