@@ -1,0 +1,4 @@
+gc-phase-c46: real MoonBit wasm-gc artifact examples/moonbit_gc/probe.wasm rejected by gc-restricted-1 (LF-E002 GC (array type)); still a blocker
+gc-phase-c46: external wasm-tools validate 12/12 modules agreed
+gc-phase-c46: 6/6 fixtures instrumented and driven
+gc-phase-c46: 125/125 cases passed

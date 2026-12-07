@@ -1,0 +1,30 @@
+gc-phase-c46-baseline: gc-phase-c46-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 199
+source-digest-sha256: 19e493536db80d04d1cc7ea7727b52989abc187248ead8ff437769b9558932af
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-i64-merge-original-sha256: 23498657607e0ba8b7b6292f8aeecf1ddcdc4b4a4056c6c8d7a07fc82cb5ad82
+fixture-i64-merge-instrumented-sha256: c4fd906f1b3d1532d246480c8c7c5e834276d01e3e41851bb191800254b99b9d
+fixture-i64-merge-diff-original-sha256: dd663009c901e63bfba24a43306b572ccc7a09ad2099c88d63e5723166672bc4
+fixture-i64-merge-diff-instrumented-sha256: ed265c3478441a1aaa8b983b6f4e3b40f9eff95b6f241b01d892e2f80c32cb20
+fixture-i64-noelse-same-original-sha256: dd791642567e354d7d4699e194f95f8bcf90216363b76e04042f1348983cb7a5
+fixture-i64-noelse-same-instrumented-sha256: 9da3af626fc2848bc8f53196b8835d99421b7039b859ad7594eec42f418f8378
+fixture-i64-noelse-diff-original-sha256: f5aeb759c88bb369988365df3ba9a243b10de8386350c4e821020a552dbf5690
+fixture-i64-noelse-diff-instrumented-sha256: 642da7d764e95b79f46e62bf4696909bfc269a94607e68e08dafa80a3cc7b145
+fixture-i64-merge-write-original-sha256: 1273995b8b77f4035b4798b3178e2b31ea1484faf4006b0e3244622510e2a66a
+fixture-i64-merge-write-instrumented-sha256: c8144374a00b26c582803e20232fdb7fb313121280f67782df11d189a30dfffe
+fixture-i32-merge-original-sha256: 2a15506edcbf112d749a500fd4c703b89e639804b98a43ba71281181b8dc2ab4
+fixture-i32-merge-instrumented-sha256: bd6e803f96783257e52d7cc14c03bb5e61fcd42658584dcaf504e70f91c7de1a
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: i64-merge bound 8 charge 8; i64-noelse-same bound 8 charge 8; i64-merge-write bound 12 charge 12; i32-merge bound 8 charge 8; i64-merge-diff control-flow loop-cycle bound none expected 0 charge 8; i64-noelse-diff control-flow loop-cycle bound none expected 0 charge 12; budget 1 below static 2 charge 2
+contract: gc_phase_c46_test 125/125 cases passed
+external: wasm-tools validate 12/12 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 599/599 on each of wasm, wasm-gc, js, native; native full suite 1205/1205
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 5bb4488b1cc47f4f985de4b4262c836a71dcefc5 (core gate all green; 179 evidence files and 94 release artifacts; dirty=false)
