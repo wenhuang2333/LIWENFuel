@@ -9,7 +9,7 @@ test_trap_classification_uses_the_metered_same_instance (__main__.CorpusReportTe
 test_wasm5_requires_a_known_trap_marker (__main__.CorpusReportTests.test_wasm5_requires_a_known_trap_marker) ... ok
 
 ----------------------------------------------------------------------
-Ran 9 tests in 0.002s
+Ran 9 tests in 0.005s
 
 OK
 corpus-report: 9 unit tests, 0 failures, 0 errors

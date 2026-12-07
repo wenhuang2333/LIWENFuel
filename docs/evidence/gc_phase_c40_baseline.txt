@@ -1,0 +1,34 @@
+gc-phase-c40-baseline: gc-phase-c40-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 187
+source-digest-sha256: 7593aea0551699cc2acb8b169315b758c8947b8d63fb6b8e13a89dffeab57085
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-i32-restore-init-original-sha256: 47b9c33e550684d7991ea2c1414970ca4f74f1437b59dbc890767a5520ea9bed
+fixture-i32-restore-init-instrumented-sha256: 7fdccbc457f6efb119635a02f0df085f2ebf0b34fe72d7d4df7809b664b055bb
+fixture-i32-double-bound-original-sha256: 0ffb86c7ca083a70bf24c9d1f4d12e8f1cd7c6ab2df8bda2867b67dc33ecc239
+fixture-i32-double-bound-instrumented-sha256: bc3ac16c0ac9181310fdb31c008cb2ace187072be1988d4dfa95bc237b73a7da
+fixture-i64-restore-init-original-sha256: afd10ed6fc27dd836fc8e4d45730fc2bf673063631ed2cf320b2f37866284f16
+fixture-i64-restore-init-instrumented-sha256: 9ed5e4fb230451badd592530ad2c0fe0b6104a13287e0faf5de6470dc11b7fce
+fixture-i64-double-bound-original-sha256: 42ed313855f329504d1f0afc0b6d9bf46b45049ba37de92858d4a65f86af0197
+fixture-i64-double-bound-instrumented-sha256: c3b7c5de14be555f2ca789620e99a54d48f36487d58bb397f31f34e9f7ba2c9e
+fixture-i32-final-unknown-original-sha256: 94601cbdbeb9334dbd28b9e3840d59ec0ad5b3c39199187db6ad14bdd28b8bf2
+fixture-i32-final-unknown-instrumented-sha256: 81c6f020a22632dc591d03139bd48d5dfd479c9440592698c7ecd37e390f6c68
+fixture-i32-late-write-original-sha256: 7c0f73f631f79a206e20f188dd0e589e3c093e39f58464779e84e6223ff36f53
+fixture-i32-late-write-instrumented-sha256: 59c916917f93f07664b14d4fb14222e6ac9f4c0feacd4f6f100ff32eddd14d34
+fixture-i64-final-unknown-original-sha256: 328cbf3703edf16e136a80ba1ca4d0eb5ef82cbf110ada0d29c873a29f43ffaa
+fixture-i64-final-unknown-instrumented-sha256: 3a0d32ceb73815c9b20aed3983fe6ec1c6e33de08b210f7e5ff620959d23e29f
+fixture-i64-late-write-original-sha256: cec327085661639d63a8fa121e13e13ebb86795d8ff5919aa09d15ecbae42e84
+fixture-i64-late-write-instrumented-sha256: bdf34a47de7f79570526c49faa60175043758a914ef193bb27d95cd75f3efb0f
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: i32-restore-init bound 8 charge 8; i32-double-bound bound 4 charge 4; i64-restore-init bound 4 charge 4; i64-double-bound bound 4 charge 4; i32-final-unknown control-flow loop-cycle bound none expected 2 charge 2; i32-late-write control-flow loop-cycle bound none expected 2 charge 8; i64-final-unknown control-flow loop-cycle bound none expected 2 charge 2; i64-late-write control-flow loop-cycle bound none expected 2 charge 4; budget 1 below static 2 charge 2
+contract: gc_phase_c40_test 151/151 cases passed
+external: wasm-tools validate 16/16 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 559/559 on each of wasm, wasm-gc, js, native; native full suite 1165/1165
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit a0ec498d6ad7c88354f559ffe9e642039b3b040c (core gate all green; 167 evidence files and 94 release artifacts; dirty=false)
