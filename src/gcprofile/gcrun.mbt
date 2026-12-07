@@ -1300,8 +1300,12 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 /// 还可以读取同一直线段内最近一次 `local.set`/`local.tee` 写入的折叠值，
 /// 或入口直线段内最早一次且全部写入同值的同类写入，C57 起写入窗口的
 /// `global.get` 还可读取常量初始化的不可变定义全局。
-/// 写入值不同或无法确认时仍阻止。写入扫描不看可达性，保守覆盖全部函数体；
-/// 导出项一律阻止；导入全局没有初始化表达式，由调用方直接记为未知。
+/// C58 起，未被导出的定义可变全局先按初始化值假定为常量，再按最大不动点
+/// 逐轮移除写入不能折叠回初始化值的条目：读取其他假定常量的可变全局可以
+/// 继续成立，自引用与同值互引用在每一处写入都写回初始化值时保持常量；
+/// 被移除的条目立即变为未知，后续轮次的写入判定据此失效。写入值不同或
+/// 无法确认时仍阻止。写入扫描不看可达性，保守覆盖全部函数体；导出项一律
+/// 阻止；导入全局没有初始化表达式，由调用方直接记为未知。
 fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
   let total = m.imported_global_count() + m.globals.length()
   let blocked : Array[Bool] = []
@@ -1327,34 +1331,49 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
   let mut d = 0
   while d < m.globals.length() {
     let entry = m.globals[d]
+    let index = imported + d
     if entry.length() >= 2 && entry[1].to_int() == 0x00 {
-      known_i32[imported + d] = gc_run_global_entry_value(entry, false)
-      known_i64[imported + d] = gc_run_i64_global_entry_value(entry, false)
+      known_i32[index] = gc_run_global_entry_value(entry, false)
+      known_i64[index] = gc_run_i64_global_entry_value(entry, false)
+    } else if entry.length() >= 2 && entry[1].to_int() == 0x01 &&
+      index >= 0 && index < blocked.length() && !blocked[index] {
+      known_i32[index] = gc_run_global_entry_value(entry, true)
+      known_i64[index] = gc_run_i64_global_entry_value(entry, true)
     }
     d = d + 1
   }
-  for code in m.codes {
-    let instrs = code.instrs
-    let mut j = 0
-    while j < instrs.length() {
-      let ins = instrs[j]
-      if ins.opcode == 0x24 {
-        match ins.imm {
-          @wasm.Imm::Idx(value) =>
-            if value >= imported && value < total {
-              let entry = m.globals[value - imported]
-              let same = j > 0 &&
-                gc_run_global_write_keeps_constant(
-                  instrs, j - 1, entry, known_i32, known_i64,
-                )
-              if !same {
-                blocked[value] = true
+  let mut changed = true
+  while changed {
+    changed = false
+    for code in m.codes {
+      let instrs = code.instrs
+      let mut j = 0
+      while j < instrs.length() {
+        let ins = instrs[j]
+        if ins.opcode == 0x24 {
+          match ins.imm {
+            @wasm.Imm::Idx(value) =>
+              if value >= imported && value < total && !blocked[value] {
+                let entry = m.globals[value - imported]
+                let mutable = entry.length() >= 2 && entry[1].to_int() == 0x01
+                if mutable {
+                  let same = j > 0 &&
+                    gc_run_global_write_keeps_constant(
+                      instrs, j - 1, entry, known_i32, known_i64,
+                    )
+                  if !same {
+                    blocked[value] = true
+                    known_i32[value] = -1L
+                    known_i64[value] = -1L
+                    changed = true
+                  }
+                }
               }
-            }
-          _ => ()
+            _ => ()
+          }
         }
+        j = j + 1
       }
-      j = j + 1
     }
   }
   blocked
@@ -1367,8 +1386,9 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
 /// i32/i64 二元运算；C54 起 `local.get`（0x20）也是取值叶子，其值由同一直线
 /// 段内最近一次 `local.set`/`local.tee` 的窗口提供，C55 起还可由入口直线段内
 /// 最早一次同值写入的窗口提供；C57 起常量初始化的不可变定义全局的
-/// `global.get`（0x23）也是取值叶子。其他操作码（局部/全局写入、调用、
-/// 转换、控制流）都返回 -1。
+/// `global.get`（0x23）也是取值叶子；C58 起已知表还包括按最大不动点证明为
+/// 常量的可变定义全局，读取它们的 `global.get` 同样是取值叶子。其他操作码
+/// （局部/全局写入、调用、转换、控制流）都返回 -1。
 fn gc_run_write_expression_start(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -1712,9 +1732,10 @@ fn gc_run_entry_local_value(
 /// 起，紧邻写入之前的单个同类型同值常量不阻止；C53 起写入者可折叠纯常量
 /// 表达式；C54 起窗口的 `local.get` 叶子还可以读取同一直线段内最近一次
 /// `local.set`/`local.tee` 的折叠值，C55 起还可读取入口直线段内最早一次、
-/// 全部写入同值的写入，C57 起还可读取常量初始化的不可变定义全局。可变全局
-/// 读取、调用、异值写入、不可变条目与未知初始化都返回假，由调用方将全局
-/// 记为未知。
+/// 全部写入同值的写入，C57 起还可读取常量初始化的不可变定义全局，C58 起
+/// 还可读取按最大不动点证明为常量的可变定义全局。未证明为常量的可变全局
+/// 读取、调用、异值写入、不可变目标条目与未知初始化都返回假，由调用方将
+/// 全局记为未知。
 fn gc_run_global_write_keeps_constant(
   instrs : Array[@wasm.Instr],
   last : Int,

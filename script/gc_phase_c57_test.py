@@ -6,8 +6,11 @@ targeting a defined mutable global no longer blocks the global when the write
 window reads a constant-initialized immutable defined global via `global.get`
 (0x23) and the folded value equals the target's initializer. Immutable globals
 cannot be written by the module or the host, so their value is independent of
-the write scan. A mutable source, an imported or non-constant source, a
-different value, or the global being exported leaves the value unknown.
+the write scan. Under C58 a mutable source is also known when every write folds
+back to its initializer; the C57 fixtures keep the mutable control unknown by
+exporting the source. An exported mutable source, an imported or non-constant
+source, a different value, or the target global being exported leaves the value
+unknown.
 
 Fixtures cover an immutable source in a helper body feeding a direct-call
 argument, an immutable source before i32 countdown, an immutable source before
@@ -124,13 +127,14 @@ def one_param_module(root_body, helper_body, global_payload):
     return MAGIC + types + funcs + globals_ + exports + code
 
 
-def single_global_module(root_body, global_payload, export_global=False):
+def single_global_module(root_body, global_payload, export_global=False,
+                         export_index=0):
     types = section(1, vec([bytes([0x60, 0x00, 0x01, 0x7F])]))
     funcs = section(3, vec([bytes([0x00])]))
     globals_ = section(6, global_payload)
     items = [name("run") + bytes([0x00]) + uleb(0)]
     if export_global:
-        items.append(name("g") + bytes([0x03]) + uleb(0))
+        items.append(name("g") + bytes([0x03]) + uleb(export_index))
     exports = section(7, vec(items))
     code = section(10, vec([uleb(len(root_body)) + root_body]))
     return MAGIC + types + funcs + globals_ + exports + code
@@ -182,7 +186,7 @@ FIXTURES = {
     "unknown-value": {
         "payload": single_global_module(
             b"\x01\x01\x7f" + WRITE_I32_GLOBAL_6 + COUNTDOWN_GLOBAL_INIT_INS,
-            GLOBALS_I32_6_MUTABLE,
+            GLOBALS_I32_6_MUTABLE, export_global=True, export_index=1,
         ),
         "kind": "control", "expected": 2, "charge": 6,
     },
@@ -350,7 +354,7 @@ def main():
         if spec["kind"] == "bounded":
             bounded(fixture)
 
-    # 2. Mutable, different-valued and exported sources stay unknown.
+    # 2. An exported mutable source, a different value and an exported target stay unknown.
     for fixture, spec in FIXTURES.items():
         if spec["kind"] == "control":
             control(fixture)
