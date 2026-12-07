@@ -1,0 +1,30 @@
+gc-phase-c47-baseline: gc-phase-c47-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 201
+source-digest-sha256: 130ce7f80decaf9b4ad146e2ba10b49e680c7089223fce579eb2ee810dbf0334
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-i64-nested-same-original-sha256: c9edd266887b88a55bcf1dbe17d251b6d76cd209854bcef8faa7c23e3d9773e6
+fixture-i64-nested-same-instrumented-sha256: b33f4e0648b96d2d9e83a0c60dc5b17c09e1b6dbfb7d5583992884a7fbb7fbf1
+fixture-i64-nested-diff-original-sha256: 4c0841afd0c88fac1ab0f80b683d042dce5653ab395f04fd6bc342736ccc80ba
+fixture-i64-nested-diff-instrumented-sha256: db643cde89b707d46450de897abc542394f9b5705a45e7c50b2f903c25e21b40
+fixture-i64-nested-noelse-original-sha256: f4a24ea82c74b731cb13b6a52db123339ff957a93e1e75c80026301565a131c1
+fixture-i64-nested-noelse-instrumented-sha256: d3c4e73abeb8c7f15436249a9d8e99b61cca50eb83c82e4aa7c1cafb1832bb71
+fixture-i64-nested-three-original-sha256: f761642f350f43ebede984a4ad61820431411b7a35e9a06002fc176a191ace4a
+fixture-i64-nested-three-instrumented-sha256: 6a0aa00f4706fbb356e98a1d72d8dc801f94a9a2ae5f585d8241d2bb26ab5619
+fixture-i64-nested-outer-noelse-original-sha256: 449876f11151c41e820d341c65eaab018ccc973d3ce354bad36a9ad301e3c3a4
+fixture-i64-nested-outer-noelse-instrumented-sha256: 97ab53276a8c77a5ab8c560f9b74d74ed67ee7b35539cdfca1d7d8f0e4fb2b5e
+fixture-i32-nested-original-sha256: 6c6f9acf3d44c91b0d2b58ce92b695d14c5fa6e4f0f43ffe303c9148c64f8140
+fixture-i32-nested-instrumented-sha256: f0eaf876fd618337bf8084ac45c05ce27558de291cf825f5444b1f9f1ad2c087
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: i64-nested-same bound 8 charge 8; i64-nested-three bound 8 charge 8; i64-nested-noelse bound 8 charge 8; i64-nested-outer-noelse bound 8 charge 8; i32-nested bound 8 charge 8; i64-nested-diff control-flow loop-cycle bound none expected 0 charge 8; budget 1 below static 2 charge 2
+contract: gc_phase_c47_test 129/129 cases passed
+external: wasm-tools validate 12/12 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 604/604 on each of wasm, wasm-gc, js, native; native full suite 1210/1210
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit fde5d952dd93e7652bd06cc4b7af9c2d2748075d (core gate all green; 181 evidence files and 94 release artifacts; dirty=false)
