@@ -1,0 +1,27 @@
+gc-phase-c67-baseline: gc-phase-c67-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 241
+source-digest-sha256: 2f91a2b9edb54a4f00e36485c4d6d7121ff4c4cfcfa14e7f22d97349f18544b5
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-empty-table-exported-original-sha256: d99e33801224266df1d993085e81dde681b434b8dd741ed0fce2d1ba6eda0e3b
+fixture-empty-table-exported-instrumented-sha256: 30401ee4d8326d4841c062e7cfdf8e12ae9202abaa62d63929b63fc57a44312c
+fixture-empty-table-get-original-sha256: 3d4cb24e9a3da2d230c7bb0092d8f472c6ea22d6eba979e157d0525e5416c77f
+fixture-empty-table-get-instrumented-sha256: 98e24816936f72006ae165904f9c1c728d70b12ee3c1c41c2d0bfa81e706d4ed
+fixture-empty-table-plain-original-sha256: 208b9bfa93e0f47cfaeab76db84ef6987db54116d8417a2072cf3fb6c66dfe4d
+fixture-empty-table-plain-instrumented-sha256: eac9d583ea0d0f7c4136a42de1f2bed6ddbf5ff9621b5361fbf68ac993a58e59
+fixture-element-table-exported-original-sha256: bdf019fcee61af05885f53855c1013b7999b590f9b7b10b108c1e41e1a44860e
+fixture-element-table-exported-instrumented-sha256: 1f495555c3c293320660233b249abe627d327cc6c59d6293c4ac5e8e3c3ab145
+fixture-element-table-get-original-sha256: e275fe9624d25071e65574a7238c8edc1068e7379ad411b8c24dd4855305d916
+fixture-element-table-get-instrumented-sha256: a57c07a36fd3fad80a45570072d5735127c0f92d602bacbe2f9bf1098f6c6c74
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: empty-table-exported bound 8 charge 8; empty-table-get bound 8 charge 8; empty-table-plain bound 8 charge 8; element-table-exported control-flow loop-cycle bound none expected 2 charge 8; element-table-get control-flow loop-cycle bound none expected 2 charge 8; budget 1 below static 4 charge 2
+contract: gc_phase_c67_test 108/108 cases passed
+external: wasm-tools validate 10/10 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 695/695 on each of wasm, wasm-gc, js, native; native full suite 1301/1301
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed

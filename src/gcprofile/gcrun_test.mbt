@@ -8039,6 +8039,7 @@ fn gc66_test_module(
   writer_body : Bytes,
   export_table : Bool,
   import_table : Bool,
+  element : Bool,
 ) -> Bytes {
   let types = b"\x03\x60\x00\x01\x7f\x60\x01\x7f\x01\x7f\x60\x00\x00"
   let funcs = b"\x03\x00\x01\x02"
@@ -8066,7 +8067,11 @@ fn gc66_test_module(
   let export_payload = gc4_test_uleb(export_items.length()) + export_body
   let exports = b"\x07" + gc4_test_uleb(export_payload.length()) +
     export_payload
-  let elem = b"\x09\x07\x01\x00\x41\x00\x0b\x01\x02"
+  let elem = if element {
+    b"\x09\x07\x01\x00\x41\x00\x0b\x01\x02"
+  } else {
+    b""
+  }
   let code_payload = b"\x03" +
     gc4_test_uleb(root_body.length()) + root_body +
     gc4_test_uleb(helper_body.length()) + helper_body +
@@ -8089,7 +8094,7 @@ test "gc c66: an exported table keeps the whole-module scan" {
   let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
   let writer = b"\x00\x41\x04\x24\x00\x0b"
   let shape = @gcprofile.gc_run_shape(
-    gc66_test_module(root, helper, writer, true, false),
+    gc66_test_module(root, helper, writer, true, false, true),
     "run",
   )
   assert_eq(shape.shape, "control-flow")
@@ -8107,7 +8112,7 @@ test "gc c66: a table.get keeps the whole-module scan" {
     b"\x23\x00\x10\x01\x0b"
   let writer = b"\x00\x41\x04\x24\x00\x0b"
   let shape = @gcprofile.gc_run_shape(
-    gc66_test_module(root, helper, writer, false, false),
+    gc66_test_module(root, helper, writer, false, false, true),
     "run",
   )
   assert_eq(shape.shape, "control-flow")
@@ -8124,9 +8129,67 @@ test "gc c66: an imported table keeps the whole-module scan" {
   let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
   let writer = b"\x00\x41\x04\x24\x00\x0b"
   let shape = @gcprofile.gc_run_shape(
-    gc66_test_module(root, helper, writer, false, true),
+    gc66_test_module(root, helper, writer, false, true, true),
     "run",
   )
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c67: an exported empty table leaves the uncalled writer unreachable" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let writer = b"\x00\x41\x04\x24\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc66_test_module(root, helper, writer, true, false, false),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c67: table.get on an empty table leaves the uncalled writer unreachable" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x41\x00\x25\x00\x1a" +
+    b"\x23\x00\x10\x01\x0b"
+  let writer = b"\x00\x41\x04\x24\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc66_test_module(root, helper, writer, false, false, false),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c67: an imported empty table leaves the uncalled writer unreachable" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let writer = b"\x00\x41\x04\x24\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc66_test_module(root, helper, writer, false, true, false),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
 }

@@ -1636,29 +1636,40 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 }
 
 ///|
-/// C65/C66：模块的函数体入口闭包前提。没有导入表；没有表导出（kind 0x01），
-/// 因为宿主可经导出表读取并调用表项；函数体没有间接调用操作码（0x11、0x13、
-/// 0x14、0x15）、`ref.func`（0xD2）与 `table.get`（0x25），间接调用可执行
-/// 表项，后两者可从表或声明中取得未导出函数的引用。C66 起允许定义表与元素
-/// 段存在：表既不导入也不导出、模块内又不读取表项时，元素段中的函数索引
-/// 不会被调用，也不构成入口。全局初始化按原始字节扫描，字面常量中偶然出现
-/// 的 0xD2 只会让前提更保守地失败。
+/// C65–C67：模块的函数体入口闭包前提。函数体出现间接调用（0x11、0x13）、
+/// 函数引用调用（0x14、0x15）或 `ref.func`（0xD2），或全局初始化原始字节
+/// 出现 0xD2 时，前提失败。元素段存在时还要求没有导入表、没有表导出
+/// （kind 0x01）且没有 `table.get`（0x25）：元素段把模块函数写入表，导出或
+/// 导入的表让宿主可读，`table.get` 可把表项读回模块，三者都可能让未导出
+/// 函数成为入口。C66 起表既不导入也不导出且不读取表项时元素段保持惰性；
+/// C67 起没有元素段时表本身是惰性的：表项只能是空引用或宿主提供的函数，
+/// 模块又无法用 `ref.func` 或 `table.get` 取得本模块函数引用，因此表的
+/// 导入、导出与 `table.get` 都不再使前提失败。
 fn gc_run_function_entries_are_closed(m : @wasm.Module) -> Bool {
-  for imp in m.imports {
-    if imp.kind == b'\x01' {
-      return false
+  let mut has_elements = false
+  for (id, payload) in m.passthrough {
+    let _ = payload
+    if id == 9 {
+      has_elements = true
     }
   }
-  for e in m.exports {
-    if e.kind == b'\x01' {
-      return false
+  if has_elements {
+    for imp in m.imports {
+      if imp.kind == b'\x01' {
+        return false
+      }
+    }
+    for e in m.exports {
+      if e.kind == b'\x01' {
+        return false
+      }
     }
   }
   for body in m.codes {
     for ins in body.instrs {
       let op = ins.opcode
       if op == 0x11 || op == 0x13 || op == 0x14 || op == 0x15 ||
-        op == 0xD2 || op == 0x25 {
+        op == 0xD2 || (has_elements && op == 0x25) {
         return false
       }
     }

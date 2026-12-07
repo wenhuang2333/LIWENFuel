@@ -81,7 +81,8 @@
 - [GC-PHASE-C63-BASELINE.md](GC-PHASE-C63-BASELINE.md) — Phase C C63 字面 i64 条件基线：`if`/`br_if` 条件可由 `i64.const`、`i64.eqz`、i64 比较、i64 二元运算与 i32/i64 类型扩展组成的 i64 子表达式折叠，最终折叠为 0..2^31-1 的 i32；真/假与非 0 结果按 C60–C62 规则收窄，负 i64 常量、i64 结果越界与求值失败保持两臂与后续写入全部计入（历史，自 2026-12-08 起由 C64 取代）
 - [GC-PHASE-C64-BASELINE.md](GC-PHASE-C64-BASELINE.md) — Phase C C64 不可变全局条件基线：`if`/`br_if` 条件窗口可读取不可变、字面初始化定义全局的 `global.get` 值并折叠为 0..2^31-1 的 i32，按 C60–C63 规则收窄；可变定义全局、导入全局、负字面初始化与求值失败保持两臂与后续写入全部计入（历史，自 2026-12-08 起由 C65 取代）
 - [GC-PHASE-C65-BASELINE.md](GC-PHASE-C65-BASELINE.md) — Phase C C65 不可达函数体基线：从函数导出与 `start` 出发沿直接 `call`/`return_call` 求定义函数体的入口闭包，闭包外函数体的 `global.set` 不再阻止可变全局；模块含表、元素段、`ref.func` 或间接/函数引用调用时回退全函数体扫描（历史，自 2026-12-08 起由 C66 取代）
-- [GC-PHASE-C66-BASELINE.md](GC-PHASE-C66-BASELINE.md) — Phase C C66 惰性表与元素段基线：既不导入也不导出且模块内不执行 `table.get` 的定义表与元素段不再使入口前提失败，元素段中的函数索引保持非入口；表导出、表导入、`table.get` 与间接/函数引用调用仍回退全函数体扫描
+- [GC-PHASE-C66-BASELINE.md](GC-PHASE-C66-BASELINE.md) — Phase C C66 惰性表与元素段基线：既不导入也不导出且模块内不执行 `table.get` 的定义表与元素段不再使入口前提失败，元素段中的函数索引保持非入口；表导出、表导入、`table.get` 与间接/函数引用调用仍回退全函数体扫描（历史，自 2026-12-08 起由 C67 取代）
+- [GC-PHASE-C67-BASELINE.md](GC-PHASE-C67-BASELINE.md) — Phase C C67 空表惰性基线：模块没有元素段时，表导出、表导入与 `table.get` 不再使入口前提失败，空表只能存放空引用或宿主提供的函数引用；含元素段的模块保持 C66 的表约束，间接/函数引用调用与 `ref.func` 仍回退全函数体扫描
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态
