@@ -16,8 +16,8 @@ Fixtures cover an i64 add expression, an i32 leaf extended to i64, an expression
 with local.tee, a known immutable i64 global, a comparison extended to i64 and
 folded to 1 with a step-1 countdown, and the controls where the result stays
 unobserved: an
-unwritten local, an instruction before the expression, a nested direct call and
-a mutable global. They also cover budget exhaustion, both engines, determinism,
+unwritten local, an instruction before the expression, a direct call to an
+unobserved callee and a mutable global. They also cover budget exhaustion, both engines, determinism,
 output files, schema validation and fail-closed rejections.
 
 Usage: python3 script/gc_phase_c48_test.py [--cli PATH] [--wasm-tools PATH]
@@ -174,8 +174,8 @@ FIXTURES = {
     "i64-expr-call-inside": (
         four_func_module(
             b"\x00\x10\x01\x10\x02\x0b", b"\x00\x10\x03\x0b",
-            helper_i64(2), b"\x00\x42\x04\x0b",
-        ), [], 4
+            helper_i64(2), b"\x01\x01\x7e\x20\x00\x42\x02\x7c\x0b",
+        ), [], 2
     ),
     "i64-expr-mutable-global": (
         three_func_module(
@@ -195,7 +195,7 @@ BOUNDED = (
 UNBOUNDED = (
     ("i64-expr-local-read", "2"),
     ("i64-expr-dead-prefix", "4"),
-    ("i64-expr-call-inside", "4"),
+    ("i64-expr-call-inside", "2"),
     ("i64-expr-mutable-global", "4"),
 )
 

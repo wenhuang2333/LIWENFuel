@@ -6025,18 +6025,97 @@ fn gc48_test_call_module(
 }
 
 ///|
-test "gc c48: a direct call inside the expression body keeps the result unknown" {
+test "gc c49: a direct call to an unknown callee keeps the result unknown" {
   let shape = @gcprofile.gc_run_shape(
     gc48_test_call_module(
       b"\x00\x10\x01\x10\x02\x0b",
       b"\x00\x10\x03\x0b",
       gc37_test_i64_countdown_body(),
-      b"\x00\x42\x04\x0b",
+      b"\x01\x01\x7e\x20\x00\x42\x02\x7c\x0b",
     ),
     "run",
   )
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c49: a direct call to a known callee composes the result" {
+  let shape = @gcprofile.gc_run_shape(
+    gc48_test_call_module(
+      b"\x00\x10\x01\x10\x02\x0b",
+      b"\x00\x42\x02\x10\x03\x7c\x0b",
+      gc37_test_i64_countdown_body(),
+      b"\x00\x42\x02\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+  assert_eq(shape.call_edge_count, 3)
+}
+
+///|
+/// C49：五函数测试模块。`run`（函数 0）调用表达式函数（函数 1）与计数
+/// 循环函数（函数 2）；函数 1 调用表达式函数 3，函数 3 调用常量函数 4。
+fn gc49_test_chain_module(
+  root_body : Bytes,
+  expr_body : Bytes,
+  helper_body : Bytes,
+  expr3_body : Bytes,
+  const_body : Bytes,
+) -> Bytes {
+  let types = b"\x05" + b"\x60\x00\x01\x7f" + b"\x60\x00\x01\x7e" +
+    b"\x60\x01\x7e\x01\x7f" + b"\x60\x00\x01\x7e" + b"\x60\x00\x01\x7e"
+  let funcs = b"\x05\x00\x01\x02\x03\x04"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x05" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(expr_body.length()) + expr_body +
+    gc4_test_uleb(helper_body.length()) + helper_body +
+    gc4_test_uleb(expr3_body.length()) + expr3_body +
+    gc4_test_uleb(const_body.length()) + const_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+test "gc c49: a two-level call chain resolves across passes" {
+  let shape = @gcprofile.gc_run_shape(
+    gc49_test_chain_module(
+      b"\x00\x10\x01\x10\x02\x0b",
+      b"\x00\x42\x01\x10\x03\x7c\x0b",
+      gc37_test_i64_countdown_body(),
+      b"\x00\x42\x01\x10\x04\x7c\x0b",
+      b"\x00\x42\x02\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+  assert_eq(shape.call_edge_count, 4)
+}
+
+///|
+test "gc c49: a mutually recursive call pair keeps the result unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc48_test_call_module(
+      b"\x00\x10\x01\x10\x02\x0b",
+      b"\x00\x10\x03\x0b",
+      gc37_test_i64_countdown_body(),
+      b"\x00\x10\x01\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "call-cycle")
 }
 
 ///|

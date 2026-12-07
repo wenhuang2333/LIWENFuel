@@ -706,14 +706,72 @@ fn gc_run_param_kinds(
 }
 
 ///|
+/// 求一个零参数、返回单个 i64 的函数体的已知结果。函数体须是一条覆盖
+/// 全体的纯 i64 表达式：常量、已知不可变 i32/i64 全局、窗口内
+/// `local.set`/`local.tee` 写入的已知局部、i32/i64 二元运算与比较、
+/// i32 到 i64 扩展与 i64 有符号扩展，按 `gc_run_i64_expression_value`
+/// 求值，结果须非负。`i64_results` 提供表达式内直接调用叶子的已知值；
+/// 未知叶子使扫描或求值失败并返回 -1。带参数、多个结果、非 i64 结果、
+/// 表达式之外的指令与未知局部叶子都返回 -1。
+fn gc_run_direct_i64_body_value(
+  graph : @wasm.GcTypeGraph,
+  m : @wasm.Module,
+  b : Int,
+  global_values : Array[Int64],
+  i64_global_values : Array[Int64],
+  i64_results : Array[Int64],
+) -> Int64 {
+  if b < 0 || b >= m.codes.length() || b >= m.funcs.length() {
+    return -1L
+  }
+  let type_index = m.funcs[b]
+  let mut is_i64 = false
+  for def in graph.types {
+    if def.index == type_index {
+      is_i64 = def.params.length() == 0 && def.results.length() == 1 &&
+        def.results[0] == "i64"
+    }
+  }
+  if !is_i64 {
+    return -1L
+  }
+  let instrs = m.codes[b].instrs
+  if instrs.length() < 2 || instrs[instrs.length() - 1].opcode != 0x0B {
+    return -1L
+  }
+  let last = instrs.length() - 2
+  if gc_run_i64_expression_start(instrs, last, i64_results) != 0 {
+    return -1L
+  }
+  let local_kinds = gc_run_local_kinds(graph, m, b)
+  let i32_local_values : Array[Int64] = []
+  let i64_local_values : Array[Int64] = []
+  let mut k = 0
+  while k < local_kinds.length() {
+    i32_local_values.push(-1L)
+    i64_local_values.push(-1L)
+    k = k + 1
+  }
+  let computed = gc_run_i64_expression_value(
+    instrs, last, local_kinds, global_values, i64_global_values,
+    i32_local_values, i64_local_values, -1, i64_results,
+  )
+  if computed >= 0L {
+    computed
+  } else {
+    -1L
+  }
+}
+
+///|
 /// 零参数、返回单个 i64 的函数体结果摘要。数组按绝对函数索引（导入函数
 /// 各占一个 -1 占位）排列，-1 表示未知。C44 只接受恰为 `i64.const C`
-/// 的常量函数体；C48 起函数体可以是一个覆盖全体的纯 i64 表达式：常量、
-/// 已知不可变 i32/i64 全局、窗口内 `local.set`/`local.tee` 写入的已知
-/// 局部、i32/i64 二元运算与比较、i32 到 i64 扩展与 i64 有符号扩展，按
-/// `gc_run_i64_expression_value` 求值，结果须非负。函数体内的直接调用
-/// 按未知拒绝（窗口拿到空结果表），表达式之外的指令、带参数、多个结果、
-/// 非 i64 结果与未知局部叶子都保持未观测。
+/// 的常量函数体；C48 起函数体可以是一个覆盖全体的纯 i64 表达式；C49 起
+/// 表达式内的直接调用可以引用其他函数体的已知结果，按最小不动点解析：
+/// 初始全部未知，每轮只对仍未知的函数体求值，一次成功求值把一个函数体
+/// 从 -1 翻成已知值，已知值不再改变；最多 body_count 轮翻转，随后一轮
+/// 无变化即停止。自递归或互相调用的函数体永远拿不到已知的被调结果，
+/// 保持未知，因此函数间结果依赖有终止证明。
 fn gc_run_direct_i64_results(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
@@ -730,44 +788,27 @@ fn gc_run_direct_i64_results(
   }
   let mut b = 0
   while b < body_count {
-    let mut value = -1L
-    if b < m.codes.length() && b < m.funcs.length() {
-      let type_index = m.funcs[b]
-      let mut is_i64 = false
-      for def in graph.types {
-        if def.index == type_index {
-          is_i64 = def.params.length() == 0 && def.results.length() == 1 &&
-            def.results[0] == "i64"
-        }
-      }
-      let instrs = m.codes[b].instrs
-      if is_i64 && instrs.length() >= 2 &&
-        instrs[instrs.length() - 1].opcode == 0x0B {
-        let last = instrs.length() - 2
-        // 函数体必须恰好是一个覆盖全体的纯 i64 表达式；直接调用按未知
-        // 拒绝，因为空结果表让扫描与求值都不接受 0x10。
-        if gc_run_i64_expression_start(instrs, last, []) == 0 {
-          let local_kinds = gc_run_local_kinds(graph, m, b)
-          let i32_local_values : Array[Int64] = []
-          let i64_local_values : Array[Int64] = []
-          let mut k = 0
-          while k < local_kinds.length() {
-            i32_local_values.push(-1L)
-            i64_local_values.push(-1L)
-            k = k + 1
-          }
-          let computed = gc_run_i64_expression_value(
-            instrs, last, local_kinds, global_values, i64_global_values,
-            i32_local_values, i64_local_values, -1, [],
-          )
-          if computed >= 0L {
-            value = computed
-          }
-        }
-      }
-    }
-    results.push(value)
+    results.push(-1L)
     b = b + 1
+  }
+  let mut changed = true
+  let mut passes = 0
+  while changed && passes <= body_count {
+    changed = false
+    let mut k = 0
+    while k < body_count {
+      if results[imported + k] < 0L {
+        let value = gc_run_direct_i64_body_value(
+          graph, m, k, global_values, i64_global_values, results,
+        )
+        if value >= 0L {
+          results[imported + k] = value
+          changed = true
+        }
+      }
+      k = k + 1
+    }
+    passes = passes + 1
   }
   results
 }
