@@ -6699,3 +6699,106 @@ test "gc c52: a different-value i64 write blocks the global" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+test "gc c53: a constant-folded i32 sum write keeps the global known" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x06\x41\x00\x6a\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7f\x01\x41\x06\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c53: a constant-folded i32 product write keeps the global known" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x02\x41\x03\x6c\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7f\x01\x41\x06\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c53: a constant-folded write of another value blocks the global" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x07\x41\x02\x6b\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7f\x01\x41\x06\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c53: a constant-folded i64 product write keeps the global known" {
+  let root = b"\x01\x01\x7e" + b"\x23\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let helper = b"\x00\x42\x03\x42\x02\x7e\x24\x00\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7e\x01\x42\x06\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c53: a local-valued write window blocks the global" {
+  let helper = b"\x01\x01\x7f" + b"\x20\x00\x41\x00\x6a\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7f\x01\x41\x06\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c53: a constant comparison write keeps the global known" {
+  let helper = b"\x01\x01\x7f" + b"\x41\x06\x41\x06\x46\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(root, helper, b"\x01\x7f\x01\x41\x01\x0b"),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}

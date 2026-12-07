@@ -1295,9 +1295,10 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 /// 全局索引空间中不能按常量初始值使用的定义全局。C51 起，可变全局只要
 /// 没有被任何函数体的 `global.set`（0x24）写入、也没有以全局导出
 /// （kind 0x03）暴露给宿主，就仍是常量。C52 起，紧邻 `global.set` 之前的
-/// 常量写入者若与初始化常量同值同类型，该写入不阻止全局；写入值不同或
-/// 无法确认时仍阻止。写入扫描不看可达性，保守覆盖全部函数体；导出项一律
-/// 阻止；导入全局没有初始化表达式，由调用方直接记为未知。
+/// 常量写入者若与初始化常量同值同类型，该写入不阻止全局；C53 起该写入者
+/// 可以是折叠出同值的纯常量算术表达式（不含局部与全局读取）。写入值不同
+/// 或无法确认时仍阻止。写入扫描不看可达性，保守覆盖全部函数体；导出项
+/// 一律阻止；导入全局没有初始化表达式，由调用方直接记为未知。
 fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
   let total = m.imported_global_count() + m.globals.length()
   let blocked : Array[Bool] = []
@@ -1323,7 +1324,7 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
             if value >= imported && value < total {
               let entry = m.globals[value - imported]
               let same = j > 0 &&
-                gc_run_global_write_keeps_constant(entry, instrs[j - 1])
+                gc_run_global_write_keeps_constant(instrs, j - 1, entry)
               if !same {
                 blocked[value] = true
               }
@@ -1338,36 +1339,195 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
 }
 
 ///|
-/// 定义的可变全局条目在一次 `global.set` 之下是否仍等于初始化常量。只有
-/// 紧邻的前一条指令是匹配值类型的 `i32.const`/`i64.const`，且常量与初始化
-/// 值逐值相等时才成立。非常量写入、异值写入、不可变条目、未知初始化与
-/// 其他写前指令都返回假，由调用方将全局记为未知。
+/// 一次 `global.set` 之前的纯常量表达式窗口起点：从 `last` 向前按栈效果
+/// 收集恰好一个值。只允许 `i32.const`/`i64.const`、`i32.eqz`/`i64.eqz`、
+/// 0x46..0x4F 与 0x51..0x5A 的 i32/i64 比较、0x6A..0x78 与 0x7C..0x8A 的
+/// i32/i64 二元运算；其他操作码（局部/全局读写、调用、转换）都返回 -1。
+fn gc_run_const_expression_start(
+  instrs : Array[@wasm.Instr],
+  last : Int,
+) -> Int {
+  if last < 0 || last >= instrs.length() {
+    return -1
+  }
+  let mut i = last
+  let mut need = 1
+  while need > 0 {
+    if i < 0 {
+      return -1
+    }
+    let op = instrs[i].opcode
+    if op == 0x41 || op == 0x42 {
+      need = need - 1
+    } else if op == 0x45 || op == 0x50 {
+      ()
+    } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x51 && op <= 0x5A) ||
+      (op >= 0x6A && op <= 0x78) || (op >= 0x7C && op <= 0x8A) {
+      need = need + 1
+    } else {
+      return -1
+    }
+    i = i - 1
+  }
+  i + 1
+}
+
+///|
+/// 纯常量表达式窗口的已知值：`want_i64` 选择结果类型。窗口内每个常量与
+/// 中间值都必须在非负已知值域（i32 为 0..2^31-1，i64 为 0..2^63-1）；
+/// 二元运算与比较沿用 `gc_run_i32_binop`/`gc_run_i64_binop` 与两个比较
+/// 函数的折叠规则。任一中间值未知、栈效果不符或最终类型不匹配时返回 -1。
+fn gc_run_const_expression_value(
+  instrs : Array[@wasm.Instr],
+  last : Int,
+  want_i64 : Bool,
+) -> Int64 {
+  let start = gc_run_const_expression_start(instrs, last)
+  if start < 0 {
+    return -1L
+  }
+  let stack : Array[Int64] = []
+  let kinds : Array[Int] = []
+  let mut sp = 0
+  let mut failed = false
+  let mut k = start
+  while k <= last && !failed {
+    let op = instrs[k].opcode
+    if op == 0x41 {
+      match instrs[k].imm {
+        @wasm.Imm::I32(value) => {
+          let value = gc_run_wrap_i32(value.to_int64())
+          if value < 0L {
+            failed = true
+          } else {
+            if sp < stack.length() {
+              stack[sp] = value
+            } else {
+              stack.push(value)
+            }
+            if sp < kinds.length() {
+              kinds[sp] = 1
+            } else {
+              kinds.push(1)
+            }
+            sp = sp + 1
+          }
+        }
+        _ => failed = true
+      }
+    } else if op == 0x42 {
+      match instrs[k].imm {
+        @wasm.Imm::I64(value) =>
+          if value < 0L {
+            failed = true
+          } else {
+            if sp < stack.length() {
+              stack[sp] = value
+            } else {
+              stack.push(value)
+            }
+            if sp < kinds.length() {
+              kinds[sp] = 0
+            } else {
+              kinds.push(0)
+            }
+            sp = sp + 1
+          }
+        _ => failed = true
+      }
+    } else if op == 0x45 {
+      if sp < 1 || kinds[sp - 1] != 1 {
+        failed = true
+      } else {
+        stack[sp - 1] = if stack[sp - 1] == 0L { 1L } else { 0L }
+      }
+    } else if op == 0x50 {
+      if sp < 1 || kinds[sp - 1] != 0 {
+        failed = true
+      } else {
+        stack[sp - 1] = if stack[sp - 1] == 0L { 1L } else { 0L }
+      }
+    } else if op >= 0x46 && op <= 0x4F {
+      if sp < 2 || kinds[sp - 1] != 1 || kinds[sp - 2] != 1 {
+        failed = true
+      } else {
+        let b = stack[sp - 1]
+        let a = stack[sp - 2]
+        sp = sp - 1
+        stack[sp - 1] = gc_run_i32_compare(op, a, b)
+      }
+    } else if op >= 0x51 && op <= 0x5A {
+      if sp < 2 || kinds[sp - 1] != 0 || kinds[sp - 2] != 0 {
+        failed = true
+      } else {
+        let b = stack[sp - 1]
+        let a = stack[sp - 2]
+        sp = sp - 1
+        stack[sp - 1] = gc_run_i64_compare(op, a, b)
+      }
+    } else if op >= 0x6A && op <= 0x78 {
+      if sp < 2 || kinds[sp - 1] != 1 || kinds[sp - 2] != 1 {
+        failed = true
+      } else {
+        let b = stack[sp - 1]
+        let a = stack[sp - 2]
+        sp = sp - 1
+        stack[sp - 1] = gc_run_i32_binop(op, a, b)
+      }
+    } else if op >= 0x7C && op <= 0x8A {
+      if sp < 2 || kinds[sp - 1] != 0 || kinds[sp - 2] != 0 {
+        failed = true
+      } else {
+        let b = stack[sp - 1]
+        let a = stack[sp - 2]
+        sp = sp - 1
+        stack[sp - 1] = gc_run_i64_binop(op, a, b)
+      }
+    } else {
+      failed = true
+    }
+    k = k + 1
+  }
+  if failed || sp != 1 || stack[0] < 0L {
+    return -1L
+  }
+  let mut result = -1L
+  if want_i64 {
+    if kinds[0] == 0 {
+      result = stack[0]
+    }
+  } else if kinds[0] == 1 {
+    result = stack[0]
+  }
+  result
+}
+
+///|
+/// 定义的可变全局条目在一次 `global.set` 之下是否仍等于初始化常量。C52
+/// 起，紧邻写入之前的单个同类型同值常量不阻止；C53 起，写入者可以是以
+/// 常量、i32/i64 加减乘、位运算、移位与比较构成的纯表达式，只要它折叠出
+/// 与初始化值相同的非负值。非常量来源（局部/全局读取、调用）、异值写入、
+/// 不可变条目与未知初始化都返回假，由调用方将全局记为未知。
 fn gc_run_global_write_keeps_constant(
+  instrs : Array[@wasm.Instr],
+  last : Int,
   entry : Bytes,
-  prev : @wasm.Instr,
 ) -> Bool {
   if entry.length() < 5 || entry[1].to_int() != 0x01 {
     return false
   }
   if entry[0].to_int() == 0x7F {
     let known = gc_run_global_entry_value(entry, true)
-    if known < 0L || prev.opcode != 0x41 {
+    if known < 0L {
       return false
     }
-    match prev.imm {
-      @wasm.Imm::I32(value) =>
-        known == gc_run_wrap_i32(value.to_int64())
-      _ => false
-    }
+    gc_run_const_expression_value(instrs, last, false) == known
   } else if entry[0].to_int() == 0x7E {
     let known = gc_run_i64_global_entry_value(entry, true)
-    if known < 0L || prev.opcode != 0x42 {
+    if known < 0L {
       return false
     }
-    match prev.imm {
-      @wasm.Imm::I64(value) => known == value
-      _ => false
-    }
+    gc_run_const_expression_value(instrs, last, true) == known
   } else {
     false
   }
