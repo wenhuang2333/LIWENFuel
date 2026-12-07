@@ -1,0 +1,199 @@
+# Wasm-GC Phase C C56 同值入口多写入局部来源基线
+
+本文件冻结 `gc-phase-c56-baseline-1`：C55 只接受入口直线段内唯一一次局部写入。C56 放宽到多次写入：只要目标局部在函数体内的每一次 `local.set`/`local.tee` 都折叠出同一个非负 `(值, 类型)`，入口直线段内最早一次写入早于 `local.get`，且该值与全局初始化值相同，`global.set` 就不阻止全局。入口写入先于所有分支与循环执行，之后的每一次写入又都写入同一常量，因此任何到达读取的路径都看到该常量；夹在读取与后续回边之间的写入也不会改变结论。
+
+C56 的可靠性依据是支配关系加全函数同值：`gc_run_entry_local_value` 先计算入口直线段（首个 0x00、0x02..0x0F、0x12..0x15 指令之前的前缀），再找前缀内最早一次目标局部写入并要求它早于读取；随后扫描整个函数体，把除该次之外的每一处目标局部写入都用同一求值器折叠，任一处未知、类型不同或值不同就放弃。入口写入支配读取，且所有写入都写入同一值，所以无论执行路径经过哪些分支或循环回边，读取看到的都是该值。文本上位于读取之后的写入也可能在后续循环迭代中先于下一次读取执行，因此一致性检查覆盖全部写入而不只覆盖读取之前的写入。调用不能改写当前帧局部，可以穿过。参数局部只有在函数自己于入口前缀写入且所有写入同值时才适用，调用方提供的初值被覆盖；没有入口写入的参数与入口局部保持未知。
+
+本次改动集中在入口来源判定：
+
+- `gc_run_entry_local_value`：把“唯一写入”改为“入口最早写入 + 全函数同值写入”；入口写入必须早于读取，其余每一处写入的折叠值须与入口写入类型一致、值相等；
+- `gc_run_local_value_before`：同段扫描仍优先于入口回退；控制流处停止同段扫描并回退；
+- `gc_run_write_expression_value`、`gc_run_write_expression_start`、`gc_run_global_write_keeps_constant` 与 `gc_run_blocked_globals` 的行为和类型比较不变。
+
+C56 不改变循环形状、步长、比较操作码、插桩布局、成本模型、Profile 或 Schema。`gc-run` 仍区分 `flat`、`call-graph`、`branch-graph` 与 `control-flow` 四种形状，报告仍为 `gc-run-report-v2` 的 32 个字段，`receipt_ready=false` 不变。
+
+`gc-phase-c56-baseline-1` 的边界规则如下：
+
+- 窗口形态：在 C53/C54 白名单上不变；窗口内出现 `local.set`/`local.tee`、`global.get`、调用、转换、控制流与其他操作码时窗口失效；
+- 同段优先：`local.get` 先找同一直线段内最近一次目标局部写入；找到时以该写入的折叠值为准，不再回退；
+- 入口回退：同段没有写入时，入口直线段内最早一次写入必须早于读取；没有入口写入或入口写入晚于读取时保持未知；
+- 全函数同值：对目标局部的每一处写入（含不可达代码与读取之后的写入）求值，任一处未知、类型不同或值不同即保持未知；
+- 入口前缀：由首个 0x00、0x02..0x0F、0x12..0x15 指令界定；调用、`drop`、`select`、内存访问与常量指令不截断前缀；
+- 值域：常量与中间值须在非负已知值域（i32 为 0..2^31-1，i64 为 0..2^63-1）；负值、环绕出域、溢出与零除数记为未知；
+- 同值写入：折叠值与初始化常量必须类型一致且逐值相等；
+- 多次写入：每一处 `global.set` 独立判定，全部写入都折叠出初始化值时全局保持已知；
+- 可达性：写入扫描覆盖全部函数体，不看可达性；不可达的异值写入仍使全函数同值失败并保持保守；
+- 导出：任一 kind 0x03 的全局导出继续阻止全局；
+- 导入与非常量初始化：保持 C51 的未知规则；
+- 直接循环位置：0 仍是已知值但作为递减初值或递增上界时保持 `loop-cycle`；0 在表达式操作数与直接调用实参中可用；
+- 报告字段、枚举、默认 Profile、插桩布局、成本模型与 Schema 不变。
+
+本环境（Node 24.15.0 / V8、wasm5 0.1.1）执行 C56 夹具。C56 契约在 V8 上核对实际扣费等于声明的上界或对照夹具的实测扣费，在 wasm5 上只比较语义；两个引擎的 `run_sha256` 仍参与既有确定性规则。
+
+- 重复入口写入实参：辅助函数体声明局部 1（i32 来源）与局部 2（i32 计数器），入口两次写 6（`i32.const 6; local.set 1` 重复），再 `block; local.get 1; global.set 0; end`，随后进入 0..6 的步长 2 递增循环；根函数读取全局 6 作为实参，条件求值 3 次，扣费 8，上界 8；可达函数体 2、调用边 1、`max_body_executions` 1；
+- 重复入口写入参与算术：根函数声明两个 i32 局部，入口两次写 6，`block; local.get 1; i32.const 0; i32.add; global.set 0; end` 后以全局 6 为递减初值（计数器为局部 0），步长 2，条件求值 3 次，扣费 6，上界 6；
+- 重复 tee 写入递增上界：根函数 `i32.const 6; local.set 1; i32.const 6; local.tee 1; drop; block; local.get 1; global.set 0; end` 后以全局 6 为递增上界，步长 2，条件求值 3 次，扣费 6，上界 6；
+- i64 重复入口写入：根函数声明两个 i64 局部，`i64.const 3; i64.const 2; i64.mul; local.set 1; i64.const 6; local.set 1; block; local.get 1; global.set 0; end` 后以 i64 全局 6 为递减初值，步长 2，条件求值 3 次，扣费 6，上界 6；
+- 异值写入对照：入口先写 6 再写 4，折叠值不一致，全局恢复未知；分析 `control-flow`/`loop-cycle`、`bound_kind=none`、`bound=0`、`expected_charge=2`，运行期全局为 4、每轮减 2、条件求值 2 次、扣费 4；
+- 块内写入对照：没有入口写入，写入者 `block; i32.const 6; local.set 1; end; local.get 1` 在块内写 6、块后读取，运行期仍写 6，但入口前缀没有写入，分析保持 `loop-cycle`、`expected_charge=2`，运行期条件求值 3 次、扣费 6；
+- 导出重复同值对照：全局以 kind 0x03 导出，入口两次写回 6；导出单独阻止全局，分析保持 `loop-cycle`、`expected_charge=2`，运行期条件求值 3 次、扣费 6。
+
+四个正例的 `static_cost_total` 为 4（重复入口写入实参）或 2（其余），`site_count` 为 2 或 1，可达函数体与调用边按夹具分别为 2/1 或 1/0。正例夹具在 `--fuel 1` 低于 `static_cost_total=4` 时报告 `expected-difference`、计量 `fuel_exhausted`、扣费 2 并记录一条预期差异。
+
+C56 只改分析器的全局阻止判定、注释与 CLI 帮助文本，不改变插桩布局、成本模型、Profile 或 Schema；C56 仍不签发收据，默认 `gc-restricted-0` 的目录、摘要与输出保持不变。
+
+这里的 “Phase C” 是承接 `gc-phase-c55-baseline-1` 的代码基线编号，不是远期规划 §3.3 的 Component Model Phase C。
+
+本文件记录 C56 冻结时的测量，自 2026-12-07 起取代 `gc-phase-c55-baseline-1`。C55 的入口单写入来源、C54 的同段局部来源、C53 的常量折叠写入、C52 的同值单常量写入、C51 的未写可变全局、C50 的循环界调用结果、C49 的最小不动点组合、C48 的纯 i64 表达式函数体、C47 的循环体嵌套汇合、C46 的循环体同值汇合、C45 的循环体直线前缀实参、C44 的零参数 i64 常量调用结果、C43 的入口写入与分支汇合实参、C42 的无 `else` 同值合并与链式汇合、C41 的带 `else` 直线同值汇合、C40 的入口直线段多次写入、C39 的局部写入窗口、C38 的零值与比较、C37 的 i64 参数元组传播、C36 的 i64 有符号扩展、C35 的 i64 参数、C34 的 i64 旋转、C33 的 i32 参数叶子、C32 的 i32 二元算术、C31 的 i32 比较、C30 的 i32 叶子、C29 的 i64 比较窗口、C28 的已知 i64 局部来源、C27 的纯 i64 表达式窗口、C26 的 i64 全局来源、C25 的比较窗口、C24 的纯 i32 表达式窗口、C23 的 i32 全局循环边界、C22 的已知全局值、C20/C21 的全部 i32 二元算术、C19 的元组传播与 C7–C18 的循环族保持不变。C55 的源码摘要不再表示当前行为，C55 文档与证据保留为历史测量。
+
+C55 单元测试的“两次入口写入阻止”在 C56 语义下改为“异值写入阻止”，并新增 4 项单测；C52–C55 契约的夹具在 C56 下复跑，C55 契约的 `unknown-value` 对照仍是块内写入、没有入口写入，因此继续保持未知；四个契约的用例数与结论保持 138/138。C52/C53/C54/C55 基线脚本与证据记录的是各自冻结时的树，不随 C56 重算。
+
+## 1 冻结状态
+
+| 字段 | 内容 |
+| --- | --- |
+| 基线 ID | `gc-phase-c56-baseline-1` |
+| 冻结日期 | 2026-12-07 |
+| 状态 | `frozen` |
+| 默认 Profile | `gc-restricted-0`，`defined-unsupported`；摘要 `e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd` |
+| 分析 Profile | `gc-restricted-1`，`defined-analysis`；摘要 `14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc` |
+| 默认成本身份 | `gc-cost-v0`，`evaluating`；摘要 `ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1` |
+| 分析成本身份 | `gc-cost-v1`，`defined-analysis`；摘要 `82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559` |
+| GC 布局身份 | `gc-metering-layout-v1`，摘要 `28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e` |
+| 运行报告 | `gc-run-report-v2`，32 个字段；状态 `passed` / `failed` / `expected-difference` / `not-executed` |
+| 形状与上界 | `flat` → `static-cost-total`；`call-graph` → `reachable-call-cost` 或 `reachable-call-upper-bound`；`branch-graph` → `branch-upper-bound`；`control-flow` → `none` |
+| 形状原因 | `straight-line`、`acyclic-calls`、`acyclic-branches`、`bounded-loop`、`control-opcode`、`loop-cycle`、`indirect-call`、`call-cycle`、`import-call`、`imported-export` |
+| 已知全局来源 | 定义全局的初值表达式恰为 `i32.const 0..2^31-1` 或 `i64.const 0..2^63-1`；不可变条目直接可用，可变条目在未被全局导出（kind 0x03）且每一处 `global.set`（0x24）的写入者都折叠出同值同类型非负常量时可用；C52 只认紧邻常量，C53 认纯常量表达式，C54 起窗口的 `local.get` 可读取同一直线段内最近一次 `local.set`/`local.tee` 的折叠值，C55 起同段无写入时还可读取入口直线段内最早一次、早于读取的写入，C56 起该局部每次写入都须折叠出同一值；跨段读取、参数与入口局部、全局读取、调用、转换、异值、未知折叠与零除数阻止；写入扫描覆盖不可达函数体；导入全局、f32/f64/引用类型与非常量初始化保持未知 |
+| 有界循环形状 | C10 的四种规范形状；i32 递减初值与 i32 递增上界可按 C12–C47 的实参、局部、i32 全局常量、表达式窗口、比较窗口、带 `else` 的同值汇合与无 `else`/链式汇合取得，已知值域 0..2^31-1，但初值与上界位置仍须 1..2^31-1；i64 递减初值与 i64 递增上界可取自 `i64.const`、`i32.const`、已知定义 i64/i32 全局（C51–C56 起含同值折叠写入且未导出的可变条目）、入口直线段多次写入或 C41/C42 汇合的已知 i64/i32 局部、已知 i32 参数（`--arg` 或调用点传播）、已知 i64 参数（`--arg` 或 C37 调用点传播，0..2^63-1）、0x7C..0x8A 的 i64 二元运算、0x6A..0x78 的 i32 二元运算、0x45..0x5A 的 i32/i64 比较、0xAC/0xAD 的扩展与 0xC2..0xC4 的 i64 有符号扩展组成的纯 i64 表达式窗口，C50 起还可包含已知非负的零参数单 i64 结果直接调用（0x10），初值与上界位置须 1..2^63-1；C45 的循环体直线前缀实参、C46 的循环体同值汇合与 C47 的嵌套汇合不进入这两个位置；多值/多参数时逐个候选元组独立计算 |
+| 参数传播 | 被调函数至少有一个参数、全部参数为整型（i32 或 i64）、不在函数导出/元素段/常量 `ref.func` 声明集合中；实参由调用指令前的类型化栈窗口求值：i32 槽位接受 `i32.const`/已知 i32 `local.get`/已知定义 i32 全局的 `global.get`/0x6A..0x78 的全部 i32 二元运算与 0x45..0x4F 的比较，32 位环绕后记录 0..2^31-1；i64 槽位接受 `i64.const`/已知 i64 `local.get`/已知定义 i64 全局的 `global.get`/0x7C..0x8A 的 i64 二元运算/0x51..0x5A 的 i64 比较/0xAC/0xAD 与 0xC2..0xC4 的扩展/C44 常量、C48 纯表达式或 C49 组合函数体的直接调用结果，记录 0..2^63-1；`local.set`/`local.tee` 按槽位弹出与压回，非参数局部的 `local.get` 只要求最后一次写入位于读取之前（C43 起入口直线段多次写入与 C41/C42 汇合值可用，直接 `call` 不重置调用方局部；C45 起循环体内直接调用点读取最内层循环头到调用的直线前缀写入，C46/C47 起该前缀中的嵌套 void `if`/`else` 按同值汇合恢复）；槽位类型须与参数类型一致；同值元组按单值传播；异值元组对每个去重后的候选元组计算函数体最大成本与循环边权重，候选元组继续传给下游 |
+| 局部传播 | 非参数 i32 局部在入口直线段（首个控制流指令之前）可以写入多次：每次来源为 0..2^31-1 常量、已知参数/局部或透传已知值的 `local.tee`；未知写入把值置为未知，其后已知写入恢复，最后一次写入生效。C41 起，首个控制流若是 void `if`/`else` 且两臂均为直线型，臂末同值写入在汇合点生效；C42 起无 `else` 的 void `if` 只有 then 臂写入分支前相同已知值才合并，首个循环前连续的 void `if`/`else` 可以链式生效；各级汇合后到下一个控制流前的直线段继续更新；首个循环及其之后的写入使该局部未知。C43 起入口扫描把直接 `call` 视为直线型，尾调用、间接调用、函数引用调用与其他控制流仍是屏障。C44/C48/C49 起零参数 i64 直接调用的已知结果可作为 i64 局部的写入值。C45 起循环体内直接调用点另有前缀状态；C46 起该前缀中的 void `if`/`else` 汇合恢复已知值，C47 起汇合可以嵌套，不改变入口直线段的上述规则。i64 局部规则相同，值域 0..2^63-1，写入右值由 i64 表达式窗口求值。0 是已知值，但不是循环初值或上界；C54 的全局写入扫描另用同段最近写入独立判定，C55/C56 再回退到入口最早写入与全函数同值，均不改变本行的入口传播 |
+| i32 表达式窗口 | 白名单 `i32.const`、已知 i32 局部与已知 i32 参数的 `local.get`、已知定义 i32 全局的 `global.get`、0x6A..0x78 的全部 i32 二元运算、0x45..0x4F 的 i32 比较；C39 起还可包含对非计数器 i32 局部的 `local.set`（0x21）与 `local.tee`（0x22）：写入值须为已知非负 i32，窗口内重建并在后续 `local.get` 读回；写入计数器 L、写入未知值后读取与该窗口外操作码保持 `loop-cycle`；循环初值与上界位置由调用方拒绝 0；C52–C56 只扩大全局来源，直接调用与 `i32.wrap_i64` 保持 `loop-cycle` |
+| i64 表达式窗口 | 白名单 `i64.const`、`i32.const`、已知 i64 局部与已知 i32/i64 局部/i32/i64 参数（i32 来自 C12 的 `--arg` 绑定或 C13–C19 的已知元组传播，i64 来自 C35 的 `--arg` 绑定或 C37 的调用点传播）的 `local.get`、已知定义 i64/i32 全局的 `global.get`、0x7C..0x8A 的 i64 二元运算、0x6A..0x78 的 i32 二元运算、0x45..0x5A 的 i32/i64 比较、0xAC/0xAD 的 i32-to-i64 扩展与 0xC2..0xC4 的 i64 有符号扩展；C44 起还包括零参数、单 i64 结果、函数体恰为 `i64.const C`（C ≥ 0）的直接 `call`，C48 起该函数体可放宽为一条覆盖全体的纯 i64 表达式，C49 起表达式内还可引用其他函数体的已知结果，C50 起该已知结果在规范循环的 i64 初值/上界位置同样可用（i32 窗口不接收）；求值维护 i32/i64 类型，i32 叶子、i32 算术与 i32/i64 比较产生 i32，扩展转回 i64，i64 二元运算只取 i64；i32 操作数与结果须在 0..2^31-1 且按 32 位环绕，i64 操作数与结果须在 0..2^63-1，加法/乘法先检查溢出，移位与旋转量取低 6 位，旋转结果按 64 位环绕，有符号扩展只折叠低 8/16/32 位为非负的结果；C39 起还可包含对非计数器 i32/i64 局部的 `local.set`/`local.tee`：窗口栈槽位携带类型，写入值与局部类型一致时重建并在后续 `local.get` 按该类型读回；写入计数器 L、局部类型不符、读取窗口内写入的未知值、参数写入、控制流之后的赋值、计数器读取、负值与溢出结果、除数为 0 的除法/取余与其他操作码保持未知；循环初值与上界位置由调用方拒绝 0；C56 不改变本行 |
+| 参数实参协议 | 位置实参与导出签名逐槽对应；i64 槽位在 V8 执行器前加 `i64:` 前缀并转换为 `BigInt`，wasm5 接收十进制文本；i32 槽位不加前缀 |
+| 调用操作码 | 直接 `call`（0x10）与直接 `return_call`（0x12）连直接边；`call_indirect`（0x11）与 `return_call_indirect`（0x13）在 C9 枚举条件成立时连全部目标边；`call_ref`（0x14）与 `return_call_ref`（0x15）为 `indirect-call` |
+| 循环内调用 | 0x10、0x12 与可枚举 0x11 按外侧迭代次数加权；多值/多参数函数体按每个候选元组的迭代次数取最大；不可枚举 0x11、0x13、0x14、0x15 使循环保持 `loop-cycle` 或 `indirect-call`；C45–C47 的前缀实参只影响直接 `call` 的实参已知性，不改变边权重；C50 的界窗口调用同样按所在位置加权（递减初值在循环外、递增上界在条件内）；C56 不改变边权重 |
+| 起始燃料 | `100000000`（`start_fuel`，i64）；未显式 `--fuel` 时预算等于起始燃料 |
+| 引擎 | `v8`（Node 进程内同实例 `__lf_fuel_set`→调用→`__lf_fuel_get`）；`wasm5`（每次调用独立进程，仅语义可比） |
+| 源码摘要 | `81d0f31c248a2355fa7faf269a5123f200ef51207a68a427a173742bf8f0017a`（219 个文件，按第 6 节方式复算） |
+| CLI | 自描述身份 sha256 `6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9`（`cost-table` 与 `spec` stdout 拼接）；原生二进制字节不作身份条件 |
+| 外部 Validator | `wasm-tools` 1.263.0 |
+| 证据文件 | `docs/evidence/gc_phase_c56_test.txt`（门禁输出）、`docs/evidence/gc_phase_c56_baseline.txt` |
+| 完整门禁 | `sh script/check.sh`；结果记录在 `docs/evidence/gc_phase_c56_baseline.txt` |
+
+源码摘要覆盖 `src/wasm/*.mbt`、`src/gcprofile/*.mbt`、`cmd/liwenfuel/gc_*.mbt`、`cmd/liwenfuel/args.mbt`、`cmd/liwenfuel/main.mbt`、`docs/schema/gc-*.schema.json`、`docs/vectors/gc/*`、`script/gc_*.py`、`script/schema_check.py` 与 `script/check.sh`。C56 在 `src/gcprofile/gcrun.mbt` 把 `gc_run_entry_local_value` 的唯一写入判定改为入口最早写入加全函数同值校验，并更新相关注释；`src/gcprofile/gcrun_test.mbt` 新增 4 项单测并改写 1 项 C55 对照；`cmd/liwenfuel/gc_run.mbt` 更新帮助文本；`script/check.sh` 在两个 4e assurance 循环中纳入 `gc_phase_c56_test`，并新增 `script/gc_phase_c56_test.py` 与 `script/gc_phase_c56_baseline_test.py`；C55 契约夹具在 C56 下复跑无改动；Schema 文件不变。文件数从 217 变为 219，摘要整体变化。复算方式与 C2–C55 基线一致：对排序后的相对路径逐个取 sha256，再按 `path\0sha256(file)\n` 拼接取 sha256；相对路径使摘要不依赖本机绝对路径。
+
+## 2 C56 验收条件与结果
+
+| 条件 | 本轮测量 | 结果 |
+| --- | --- | --- |
+| 插桩复核前置 | `gc-run` 先调用 `gc-instrument-check-v1`；未插桩、外来模块、未知导出或未知引擎均在执行前拒绝，报告只在复核 `verified` 且 `erased_bytes_equal=true` 时绑定差分 | 满足 |
+| C4–C55 契约不回归 | C55 契约 138/138、C54 契约 138/138、C53 契约 138/138、C52 契约 138/138、C51 契约 172/172、C50 契约 121/121、C49 契约 108/108、C48 契约 168/168、C47 契约 129/129、C46 契约 125/125、C45 契约 112/112、C44 契约 104/104、C43 契约 172/172、C42 契约 151/151、C41 契约 151/151、C40 契约 151/151、C39 契约 142/142、C38 契约 304/304、C37 契约 146/146、C26 契约 89/89、C24 契约 123/123、C23 契约 89/89、C22 契约 106/106、C21 契约 196/196、C20 契约 179/179、C19 契约 167/167、C18 契约 145/145、C17 契约 179/179、C16 契约 222/222、C15 契约 188/188 项通过；其余 C4–C37 契约由完整门禁复跑 | 满足 |
+| 重复入口写入实参正例 | 辅助函数体入口两次写 6（局部 1），经 `block; local.get 1; global.set 0; end` 后进入步长 2 的递增循环；根函数读取全局 6 作为实参，条件求值 3 次，`branch-graph`/`bounded-loop`/`branch-upper-bound`，上界与扣费都是 8；可达函数体 2、调用边 1、`max_body_executions` 1 | 满足 |
+| 重复入口写入参与算术正例 | 根函数入口两次写 6，`block; local.get 1; i32.const 0; i32.add; global.set 0; end` 写回 6 后以全局 6 为递减初值，步长 2，条件求值 3 次，上界与扣费都是 6；`static_cost_total=2`、`site_count=1` | 满足 |
+| 重复 tee 写入递增上界正例 | 根函数 `i32.const 6; local.set 1; i32.const 6; local.tee 1; drop; block; local.get 1; global.set 0; end` 写回 6 后以全局 6 为递增上界，步长 2，条件求值 3 次，上界与扣费都是 6 | 满足 |
+| i64 重复入口写入正例 | 根函数 `i64.const 3; i64.const 2; i64.mul; local.set 1; i64.const 6; local.set 1; block; local.get 1; global.set 0; end` 写回 i64 6 后以 i64 全局 6 为递减初值，步长 2，条件求值 3 次，上界与扣费都是 6 | 满足 |
+| 异值写入对照 | 初始化值 6、入口依次写 6 与 4；全函数同值失败，全局恢复未知；分析 `control-flow`/`loop-cycle`、`bound_kind=none`、`bound=0`、`expected_charge=2`，运行期条件求值 2 次、扣费 4 | 满足 |
+| 块内写入对照 | 写入者 `block; i32.const 6; local.set 1; end; local.get 1; global.set 0`，运行期写值仍为 6；没有入口写入，保持 `loop-cycle`、`expected_charge=2`，运行期条件求值 3 次、扣费 6 | 满足 |
+| 导出重复同值对照 | 全局以 kind 0x03 导出且入口两次写入折叠为 6；导出单独阻止全局，分析保持 `loop-cycle`、`expected_charge=2`，运行期条件求值 3 次、扣费 6 | 满足 |
+| 预算与上界的关系 | 重复入口写入实参正例 `--fuel 1` 低于 `static_cost_total=4` 时报告 `status=expected-difference`、引擎 `assessment=expected-difference`、计量 `class=fuel_exhausted`、扣费 2，并记录一条预期差异 | 满足 |
+| 双引擎与确定性 | 重复入口写入实参正例 `--engine both` 同时产出 v8 与 wasm5，两者都执行；wasm5 只比语义（`semantics=true`、`ledger=false`、`trap_class=false`），`fuel_before=null`；两次相同调用的 `run_sha256` 相同；`-o FILE` 写出同一报告 | 满足 |
+| Schema 与契约 | `gc-run-report-v2.schema.json` 保持 32 个字段与既有枚举，C56 不改变 Schema；C56 契约测试 `script/gc_phase_c56_test.py` 138/138 项通过；`script/schema_check.py` 86 项、2 个严格结尾负例、0 项未执行 | 满足 |
+| 外部 Validator 差分 | 7 个夹具的原模块与插桩模块共 14 个模块全部被 `wasm-tools validate` 接受 | 满足 |
+| 函数引用调用与真实产物 | `call_ref`/`return_call_ref` 的既有运行期阻塞不变；`examples/moonbit_gc/probe.wasm` 仍按 `LF-E002` 被 `gc-restricted-1` 拒绝 | 阻塞（运行期） |
+| 默认 Profile 输出不变 | `gc-restricted-0` 的 Profile 摘要与 `gc-cost-v0` 摘要保持 C2–C55 值；`gc-run` 不接受默认 Profile | 满足 |
+| 证据链闭合 | 完整门禁 `sh script/check.sh` 在实现提交上退出 0，结果写入 `docs/evidence/gc_phase_c56_baseline.txt`；release identity 为 candidate（未提供发布 tag） | 见第 6 节 |
+
+## 3 实现构成
+
+| 层 | 文件 | 行为 |
+| --- | --- | --- |
+| 分析器规则 | `src/gcprofile/gcrun.mbt` | `gc_run_entry_local_value` 计算入口直线段与最早入口写入，要求它早于读取；随后对目标局部的每一处写入折叠，要求全部与入口写入同值同类型；`gc_run_local_value_before` 的同段优先与回退规则不变；导出与导入规则不变 |
+| CLI | `cmd/liwenfuel/gc_run.mbt` | 命令与参数不变；帮助文本说明每次局部写入都须折叠出同一值 |
+| Schema | `docs/schema/gc-run-report-v2.schema.json` | 不改变 32 个字段与枚举 |
+| 单元测试 | `src/gcprofile/gcrun_test.mbt` | 新增 4 项：两次同值入口写入、分支同值写入、异值写入阻止、i64 重复同值写入；C55 的“两次入口写入阻止”改为异值写入阻止；`src/gcprofile` 共 648 项，在 native、wasm、wasm-gc、js 四个后端通过；native 全量 1254 项通过 |
+| 契约测试 | `script/gc_phase_c56_test.py`、`script/gc_phase_c56_baseline_test.py` | 前者复放 7 个夹具的插桩、4 个有界正例、3 个 fail-closed 对照、预算差异、双引擎、确定性、`-o`、Schema、负例与外部差分；后者复算基线身份并重放全部 7 个夹具与预算差异 |
+| 门禁 | `script/check.sh` | 4e assurance 阶段在两个循环中纳入 `gc_phase_c56_test`，输出写入 `docs/evidence/gc_phase_c56_test.txt`，失败即阻断 |
+
+## 4 边界与后续阶段
+
+C56 只证明：在 `gc-restricted-1` 的夹具上，`global.set` 之前的写入窗口可以通过入口直线段内最早一次、早于读取的局部写入，并且该局部的全部写入都折叠出与初始化值相同的非负值，从而不阻止可变定义全局；同段最近写入优先；块内写入、异值写入、没有入口写入、入口写入晚于读取与导出写入保持未知。C56 不覆盖：
+
+- 入口前缀之外、支配读取但全函数不同值的唯一写入；
+- 读取前存在多个互斥写入、各自折叠出不同值但实际执行路径只写同一值的证明；
+- 循环回边上的逐迭代局部等价；
+- 局部来源不限于常量的写入（参数值、调用结果、内存加载）；
+- 导出全局与宿主写入；
+- 导入全局与跨模块初始化；
+- f32/f64、v128 与引用类型全局；
+- 间接调用、尾调用或函数引用调用的返回值组合；
+- 调用图调用环内的返回值；
+- 非整数类型元组；
+- 逐调用边绑定权重与收据签发。
+
+后续工作各自发布新身份：
+
+| 项目 | 范围 | 出口条件 |
+| --- | --- | --- |
+| 支配汇合局部来源 | 分支/循环汇合后唯一或同值写入支配读取的证明 | 有支配关系与逐迭代证明，或明确保持未知 |
+| 非局部来源等价 | 参数值、调用结果或内存加载与初始化值相等的证明 | 有调用点值域或加载值域，或明确保持未知 |
+| 导出全局约束 | 宿主写入或导出后只读的模块链接契约 | 有宿主约束或明确拒绝 |
+| 全局跨模块 | 导入全局的初始化来源与宿主约束 | 有导入值域或模块链接契约，或明确拒绝 |
+| 非整数全局 | f32/f64/v128/引用类型全局的已知值域 | 有各类型规范化规则，或明确拒绝 |
+| i64 调用结果（扩展） | 带参数、多结果、间接/尾/函数引用调用的返回值 | 有返回值域、带参数传播与调用上下文证明，或明确保持 `loop-cycle` |
+| 间接入口 | 导出、元素段、`ref.func` 目标与 `call_ref` | 有入口实参域约束或明确拒绝 |
+| 可变边界循环 | 上界来自任意局部、非整除或零步长、多个互斥回边 | 能给出终止度量与每轮成本，或明确保持 `loop-cycle` |
+| 尾调用环 | `return_call` 互递归或自递归的终止度量 | 有终止证明或继续 `call-cycle`，并与有燃料上限的递归夹具对照 |
+| 导入调用 | 跨模块直接调用与导入函数成本 | 导入函数有成本身份或明确拒绝，并与跨模块夹具对照 |
+| 真实产物覆盖 | `probe.wasm` 等含 `struct`/`array` 构造的 MoonBit `wasm-gc` 产物 | Profile 扩展或新 Profile 身份，配套正例与负例 |
+
+`gc-run-report-v2` 的字段与枚举只增不改；默认 Profile 的关闭目录、公开向量与既有摘要保持原样。C56 不得把 C3 的插桩报告、擦除摘要或本基线中的差分观测当作运行期收据。
+
+## 5 与 C55 基线的关系
+
+`gc-phase-c55-baseline-1` 冻结的是入口唯一写入来源、217 个源文件与源码摘要 `34345669…`。C56 允许该局部在函数体内有多次同值写入，因此 C55 的源码摘要不再对应当前树；C55 文档、契约与证据保留为历史测量。当前身份以本文件与 `docs/evidence/gc_phase_c56_baseline.txt` 为准。
+
+C7–C55 的四种规范循环形状、非单位步长、循环内直接/尾调用与可枚举间接调用边权重、根参数上界、单值/元组参数传播、逐候选最大成本、`local.set`/`local.tee` 实参窗口、全部 i32 二元算术、已知 i32 全局值域、纯 i32 表达式窗口、比较窗口、已知 i64 全局来源、纯 i64 表达式窗口、已知 i64 局部、i64 比较、i32 叶子、i32 比较、i32 二元算术、i32 参数叶子、i64 旋转、i64 参数、i64 有符号扩展、已知值域 0、假比较/`eqz` 折叠、窗口内局部写入、入口直线段多次写入、带 `else` 的同值汇合、无 `else` 同值合并与链式汇合、直接调用实参复用入口写入与分支汇合、零参数 i64 常量调用结果、循环体直线前缀实参、循环体单层同值汇合、循环体嵌套同值汇合、纯 i64 表达式函数体、最小不动点组合、循环界调用结果、未写可变全局、单常量同值写入、常量折叠写入、同段局部来源与入口单写入来源保持不变。C56 不重跑 Phase B 的 3438 个变异体，也不声称扩展改变默认 Profile 的 fail-closed 结论；默认 Profile 的拒绝行为与 Phase B 测量一致。
+
+## 6 复现
+
+```sh
+export MOON_HOME="$PWD/temp/gate_moon"
+export LIWENFUEL_WASM5="$HOME/.moon/bin/wasm5"
+export WASM_TOOLS="$(command -v wasm-tools)"
+
+moon test --target native src/wasm
+moon test --target native src/gcprofile
+moon test --target wasm src/gcprofile
+moon test --target wasm-gc src/gcprofile
+moon test --target js src/gcprofile
+python3 script/gc_phase_c56_test.py \
+  --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+python3 script/gc_phase_c56_baseline_test.py
+python3 script/gc_phase_c55_test.py \
+  --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+python3 script/gc_phase_c54_test.py \
+  --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+python3 script/gc_phase_c53_test.py \
+  --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+python3 script/gc_phase_c52_test.py \
+  --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+python3 script/gc_phase_c51_test.py \
+  --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+python3 script/schema_check.py \
+  --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+sh script/check.sh
+python3 script/evidence_manifest.py --verify docs/evidence/evidence-manifest.json
+```
+
+`gc_phase_c56_test.py` 与 `gc_phase_c56_baseline_test.py` 只写临时目录；基线脚本只读源码、CLI 与证据文件。缺少 CLI、Node、`LIWENFUEL_WASM5`、`wasm-tools` 或证据文件时基线检查退出 77，由调用方记为依赖缺失。C56 契约的写入夹具在入口前缀重复写 6；异值对照先写 6 再写 4，没有入口写入的对照在 `block` 内写 6，导出对照在导出全局的同时用重复入口写入写回 6。
+
+## 7 冻结的失效条件
+
+以下任一变化使 `gc-phase-c56-baseline-1` 失效，需要发布新的基线编号并重跑第 6 节：
+
+- 第 1 节列出的源码摘要覆盖文件任一改动，包括 `script/check.sh` 与两个 C56 脚本；
+- CLI 的 `cost-table` + `spec` 自描述身份变化；
+- `gc-restricted-0`、`gc-restricted-1`、`gc-cost-v0`、`gc-cost-v1` 或 `gc-metering-layout-v1` 的规范化文本、规则集、状态或摘要变化；
+- 7 个夹具的原模块或插桩模块摘要，或差分观测（形状、原因、可达计数、上界、扣费、评估状态）变化；
+- 既有契约脚本的预期，或 `docs/schema/gc-*.schema.json`、`docs/vectors/gc/*` 与 `wasm-tools` 版本变化；
+- `run_sha256` 不使基线失效；引擎版本（Node、wasm5）参与该摘要，跨版本比较应重跑差分而不是比对摘要。
