@@ -1,0 +1,32 @@
+gc-phase-c57-baseline: gc-phase-c57-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 221
+source-digest-sha256: d59cbfb8118f01a8abbc6311dfcc413a2a90a6ef218ec2eb31818ed2a7df1cd8
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-same-value-arg-original-sha256: d449484eab064da03d61d579c0de982875ed9f1698ebb1d908741f73a9e6918f
+fixture-same-value-arg-instrumented-sha256: fadc26fa6949cf8415edc66cf3dae5f04ec007318fed9e5786a326805fad8e8a
+fixture-same-value-init-original-sha256: c26967da7a082fca099a12bda6a913cb1b33790db0e4dc0fdf4a1a5a05c33d6e
+fixture-same-value-init-instrumented-sha256: 626c1e00f9b4a178de9eafca27a22d30aaa083f0cc47ee26647f44b969389e34
+fixture-same-value-bound-original-sha256: 91d4c3d896e4562909ed6d45f21022b90d0cd2e7659036ddb82b3db33197728c
+fixture-same-value-bound-instrumented-sha256: cd54f443a184192f8651c9fb7950fbfd0bba3453c9620f2be854f582d53890fe
+fixture-same-value-i64-init-original-sha256: e77f3c3f13608276e81c3712004d46054acc76748c198c9b2734616d76c3aca1
+fixture-same-value-i64-init-instrumented-sha256: a2850f6d819e1ba05c864d060371c9644ca17149ab274fee722f8056bae2f735
+fixture-different-value-original-sha256: b2273be372d9b09947b31e2aafe2661f26da290706d7fba6d1e063f8d0017b56
+fixture-different-value-instrumented-sha256: e724a073c5a0c8e99150abe883f2c479b8ee1a2be21228e23d88b0bc9bf48d1b
+fixture-unknown-value-original-sha256: 3e1bd0ad28d2881383e8cfafee8c637784b98765b76facb2d7c8faefa624ec3e
+fixture-unknown-value-instrumented-sha256: 5a4fe79b3fb07aa3e99fe3e38bb4156bdb9b9c74266c02764ee0c4fb822a7b80
+fixture-exported-same-value-original-sha256: 6e6f30dd05fd0af96902c52c07a20f8098fa6161e740c88eefe8b1d347590e53
+fixture-exported-same-value-instrumented-sha256: 681946d880ff59ca9e93fd92f3a064cb2385288350ad8efb96e8534c8a4612ec
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: same-value-arg bound 8 charge 8; same-value-init bound 6 charge 6; same-value-bound bound 6 charge 6; same-value-i64-init bound 6 charge 6; different-value control-flow loop-cycle bound none expected 2 charge 4; unknown-value control-flow loop-cycle bound none expected 2 charge 6; exported-same-value control-flow loop-cycle bound none expected 2 charge 6; budget 1 below static 4 charge 2
+contract: gc_phase_c57_test 138/138 cases passed
+external: wasm-tools validate 14/14 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 652/652 on each of wasm, wasm-gc, js, native; native full suite 1258/1258
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 00ed5f40a6181b8863823165f1bf985b0c4037dc (core gate all green; 201 evidence files and 94 release artifacts; dirty=false)
