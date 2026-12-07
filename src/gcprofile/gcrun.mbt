@@ -792,11 +792,92 @@ fn gc_run_open_ends(instrs : Array[@wasm.Instr]) -> Array[Int] {
 }
 
 ///|
-/// C45：直接调用点被至少一层 `loop` 包围，且从最内层循环头到调用点的
-/// 指令全部为直线型（没有结构控制、分支、跳转、`end`、尾/间接/引用调用）
-/// 时，重建调用点的 i32/i64 局部已知值。循环体任意位置的写入都是循环携带
-/// 值，先在循环头处失效；随后按直线段的写入顺序恢复。参数一旦被写入即保持
-/// 未观测。返回空数组表示调用点不在可分析的循环体直线段内。
+/// C46：在循环体前缀的一个直线型 `if` 臂内重放局部写入，返回臂末状态。
+/// `written` 标记该臂写过的局部下标，供汇合判断使用。
+fn gc_run_loop_prefix_arm(
+  instrs : Array[@wasm.Instr],
+  start : Int,
+  end : Int,
+  local_kinds : Array[Int],
+  param_count : Int,
+  base_i32 : Array[Int64],
+  base_i64 : Array[Int64],
+  global_values : Array[Int64],
+  i64_global_values : Array[Int64],
+  i64_results : Array[Int64],
+  written : Array[Bool],
+) -> (Array[Int64], Array[Int64]) {
+  let i32_state = gc_run_copy_values(base_i32)
+  let i64_state = gc_run_copy_values(base_i64)
+  let mut w = start
+  while w < end {
+    gc_run_loop_prefix_write(
+      instrs, w, local_kinds, param_count, i32_state, i64_state,
+      global_values, i64_global_values, i64_results, written,
+    )
+    w = w + 1
+  }
+  (i32_state, i64_state)
+}
+
+///|
+/// C46：把循环体前缀中下标 `w` 的 `local.set`/`local.tee` 应用到状态。
+/// 参数、写过的参数与非 i32/i64 局部写入后保持未知；i32 局部按
+/// `gc_run_value_at`、i64 局部按纯 i64 窗口求值。
+fn gc_run_loop_prefix_write(
+  instrs : Array[@wasm.Instr],
+  w : Int,
+  local_kinds : Array[Int],
+  param_count : Int,
+  i32_state : Array[Int64],
+  i64_state : Array[Int64],
+  global_values : Array[Int64],
+  i64_global_values : Array[Int64],
+  i64_results : Array[Int64],
+  written : Array[Bool],
+) -> Unit {
+  if w <= 0 {
+    return
+  }
+  let op = instrs[w].opcode
+  if op != 0x21 && op != 0x22 {
+    return
+  }
+  match instrs[w].imm {
+    @wasm.Imm::Idx(target) =>
+      if target >= 0 && target < local_kinds.length() {
+        written[target] = true
+        if target < param_count {
+          i32_state[target] = -1L
+          i64_state[target] = -1L
+        } else if local_kinds[target] == 0x7f {
+          let value = gc_run_value_at(instrs, w - 1, i32_state)
+          i32_state[target] = if value >= 0L { value } else { -1L }
+          i64_state[target] = -1L
+        } else if local_kinds[target] == 0x7e {
+          let value = gc_run_i64_expression_value(
+            instrs, w - 1, local_kinds, global_values, i64_global_values,
+            i32_state, i64_state, -1, i64_results,
+          )
+          i64_state[target] = if value >= 0L { value } else { -1L }
+          i32_state[target] = -1L
+        } else {
+          i32_state[target] = -1L
+          i64_state[target] = -1L
+        }
+      }
+    _ => ()
+  }
+}
+
+///|
+/// C45/C46：直接调用点被至少一层 `loop` 包围，且从最内层循环头到调用点
+/// 的指令为直线型或由直线型 `if`/`else` 臂组成的汇合前缀时，重建调用点的
+/// i32/i64 局部已知值。循环体任意位置的写入都是循环携带值，先在循环头处
+/// 失效；随后按前缀的写入顺序恢复。C46 起 void `if`/`else` 两臂对同一局部
+/// 写入相同已知值时在汇合点采用该值；无 `else` 的 void `if` 在条件为假时
+/// 保留汇合前的值，只有 then 臂写入该相同值才合并。参数一旦被写入即保持
+/// 未观测。返回空数组表示调用点不在可分析的循环体前缀内。
 fn gc_run_loop_prefix_values(
   instrs : Array[@wasm.Instr],
   call_index : Int,
@@ -823,14 +904,36 @@ fn gc_run_loop_prefix_values(
   let mut p = innermost + 1
   while p < call_index {
     let op = instrs[p].opcode
-    if (op >= 0x02 && op <= 0x05) || (op >= 0x0B && op <= 0x0F) ||
+    if op == 0x04 {
+      let e = open_ends[p]
+      if e <= p || e >= call_index {
+        return ([], [])
+      }
+      let mut else_seen = false
+      let mut q = p + 1
+      while q < e {
+        let oq = instrs[q].opcode
+        if oq == 0x05 {
+          if else_seen {
+            return ([], [])
+          }
+          else_seen = true
+        } else if (oq >= 0x02 && oq <= 0x04) || (oq >= 0x0B && oq <= 0x0F) ||
+          (oq >= 0x11 && oq <= 0x15) || oq == 0xD5 || oq == 0xD6 {
+          return ([], [])
+        }
+        q = q + 1
+      }
+      p = e + 1
+    } else if (op >= 0x02 && op <= 0x05) || (op >= 0x0B && op <= 0x0F) ||
       (op >= 0x11 && op <= 0x15) || op == 0xD5 || op == 0xD6 {
       return ([], [])
+    } else {
+      p = p + 1
     }
-    p = p + 1
   }
-  let i32_state = gc_run_copy_values(caller_values)
-  let i64_state = gc_run_copy_values(caller_i64_values)
+  let mut i32_state = gc_run_copy_values(caller_values)
+  let mut i64_state = gc_run_copy_values(caller_i64_values)
   let mut h = 0
   while h < call_index {
     if instrs[h].opcode == 0x03 && open_ends[h] > call_index {
@@ -852,34 +955,88 @@ fn gc_run_loop_prefix_values(
     }
     h = h + 1
   }
+  let n = local_kinds.length()
+  let scratch = Array::make(n, false)
   let mut w = innermost + 1
   while w < call_index {
     let op = instrs[w].opcode
-    if (op == 0x21 || op == 0x22) && w > 0 {
-      match instrs[w].imm {
-        @wasm.Imm::Idx(target) =>
-          if target >= 0 && target < local_kinds.length() {
-            if target < param_count {
-              i32_state[target] = -1L
-              i64_state[target] = -1L
-            } else if local_kinds[target] == 0x7f {
-              let value = gc_run_value_at(instrs, w - 1, i32_state)
-              i32_state[target] = if value >= 0L { value } else { -1L }
-            } else if local_kinds[target] == 0x7e {
-              let value = gc_run_i64_expression_value(
-                instrs, w - 1, local_kinds, global_values, i64_global_values,
-                i32_state, i64_state, -1, i64_results,
-              )
-              i64_state[target] = if value >= 0L { value } else { -1L }
-            } else {
-              i32_state[target] = -1L
-              i64_state[target] = -1L
-            }
-          }
-        _ => ()
+    if op == 0x04 {
+      let e = open_ends[w]
+      let mut else_index = -1
+      let mut q = w + 1
+      while q < e {
+        if instrs[q].opcode == 0x05 {
+          else_index = q
+        }
+        q = q + 1
       }
+      let then_end = if else_index >= 0 { else_index } else { e }
+      let then_written = Array::make(n, false)
+      let (then_i32, then_i64) = gc_run_loop_prefix_arm(
+        instrs, w + 1, then_end, local_kinds, param_count, i32_state, i64_state,
+        global_values, i64_global_values, i64_results, then_written,
+      )
+      let else_written = Array::make(n, false)
+      let else_start = if else_index >= 0 { else_index + 1 } else { e }
+      let (else_i32, else_i64) = gc_run_loop_prefix_arm(
+        instrs, else_start, e, local_kinds, param_count, i32_state, i64_state,
+        global_values, i64_global_values, i64_results, else_written,
+      )
+      let merged_i32 = gc_run_copy_values(i32_state)
+      let merged_i64 = gc_run_copy_values(i64_state)
+      let mut t = 0
+      while t < n {
+        let kind = local_kinds[t]
+        if kind == 0x7f {
+          let tw = then_written[t]
+          let ew = else_written[t]
+          if !tw && !ew {
+            ()
+          } else if else_index >= 0 {
+            if tw && ew && then_i32[t] >= 0L && then_i32[t] == else_i32[t] {
+              merged_i32[t] = then_i32[t]
+            } else {
+              merged_i32[t] = -1L
+            }
+          } else if !tw || (then_i32[t] >= 0L && then_i32[t] == i32_state[t]) {
+            ()
+          } else {
+            merged_i32[t] = -1L
+          }
+          merged_i64[t] = -1L
+        } else if kind == 0x7e {
+          let tw = then_written[t]
+          let ew = else_written[t]
+          if !tw && !ew {
+            ()
+          } else if else_index >= 0 {
+            if tw && ew && then_i64[t] >= 0L && then_i64[t] == else_i64[t] {
+              merged_i64[t] = then_i64[t]
+            } else {
+              merged_i64[t] = -1L
+            }
+          } else if !tw || (then_i64[t] >= 0L && then_i64[t] == i64_state[t]) {
+            ()
+          } else {
+            merged_i64[t] = -1L
+          }
+          merged_i32[t] = -1L
+        } else if then_written[t] || else_written[t] {
+          merged_i32[t] = -1L
+          merged_i64[t] = -1L
+        }
+        t = t + 1
+      }
+      i32_state = merged_i32
+      i64_state = merged_i64
+      w = e + 1
+    } else {
+      gc_run_loop_prefix_write(
+        instrs, w, local_kinds, param_count, i32_state, i64_state,
+        global_values, i64_global_values, i64_results, scratch,
+      )
+      w = w + 1
     }
-    w = w + 1
   }
   (i32_state, i64_state)
 }
@@ -1974,7 +2131,8 @@ fn gc_run_slot_push(
 /// 未观测，避免把晚写入的值用在更早的读取上。C45 起循环体内的调用点按
 /// `dominance` 模式读取局部：循环体任意位置写入的局部先按跨迭代失效，
 /// 再由循环头到调用的直线前缀写入重新建立，前缀内读取之后仍有写入时保持
-/// 未观测。
+/// 未观测；C46 起直线前缀中的 void `if`/`else` 按两臂同值汇合恢复局部，
+/// 无 `else` 时只有 then 臂写入相同值才保留汇合前的值。
 fn gc_run_call_arguments(
   instrs : Array[@wasm.Instr],
   call_index : Int,
@@ -2815,7 +2973,9 @@ fn gc_run_param_propagation_allowed(
 /// 以及 0xAC/0xAD 与 0xC2..0xC4 的扩展；单参数与多参数共用同一窗口规则，
 /// 槽位类型须与被调函数的参数类型一致。C45 起循环体内的调用点可以读取
 /// 最内层循环头到调用的直线前缀写入：循环体任意位置的写入先按循环携带
-/// 失效，再由前缀写入恢复，前缀内读取之后的写入仍使该值未观测。
+/// 失效，再由前缀写入恢复，前缀内读取之后的写入仍使该值未观测。C46 起
+/// 前缀中的 void `if`/`else` 按两臂同值汇合恢复局部，无 `else` 时只有 then
+/// 臂写入相同值才保留汇合前的值。
 ///
 /// `order` 是 DFS 后序，反转后即为调用图的拓扑序：先处理根，再处理被调
 /// 函数，因此轮到某个函数体时，它的全部可达直接调用点都已累加完毕；本轮
