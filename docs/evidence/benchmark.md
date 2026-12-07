@@ -10,54 +10,54 @@ samples: 9 per stage, p50/p95
 
 | module | bucket | in(B) | out(B) | instrument p50/p95 | verify p50/p95 | bound p50/p95 |
 | --- | --- | --- | --- | --- | --- | --- |
-| coverage_control | small(<1KiB) | 259 | 775 | 4.01 / 4.17 | 2.45 / 2.62 | 2.18 / 2.31 |
-| coverage_memory | small(<1KiB) | 260 | 562 | 3.61 / 3.89 | 2.43 / 2.55 | 2.19 / 2.59 |
-| coverage_numeric | medium(1-8KiB) | 1197 | 1491 | 3.76 / 3.89 | 2.53 / 2.66 | 2.16 / 2.27 |
-| coverage_table | small(<1KiB) | 148 | 447 | 3.47 / 3.54 | 2.42 / 2.45 | 2.16 / 2.34 |
-| global_counter | small(<1KiB) | 68 | 356 | 3.45 / 3.56 | 2.36 / 2.43 | 2.15 / 2.23 |
-| memory_hello | small(<1KiB) | 60 | 351 | 3.36 / 3.49 | 2.37 / 2.43 | 2.16 / 2.21 |
-| simple_add | small(<1KiB) | 56 | 347 | 3.46 / 3.55 | 2.32 / 2.48 | 2.18 / 2.45 |
-| validate_smith_alpha | small(<1KiB) | 154 | 428 | 3.50 / 3.58 | 2.34 / 2.57 | 2.19 / 2.41 |
-| validate_smith_bravo | small(<1KiB) | 169 | 447 | 3.42 / 3.57 | 2.27 / 2.47 | 2.02 / 2.16 |
-| validate_smith_charlie | small(<1KiB) | 283 | 605 | 3.56 / 3.74 | 2.40 / 2.69 | 2.15 / 2.37 |
-| validate_smith_delta | small(<1KiB) | 323 | 603 | 3.43 / 3.55 | 2.28 / 2.32 | 2.06 / 2.13 |
-| validate_smith_echo | small(<1KiB) | 166 | 449 | 3.41 / 3.52 | 2.29 / 2.38 | 2.08 / 2.15 |
-| validate_smith_foxtrot | small(<1KiB) | 463 | 743 | 3.56 / 3.69 | 2.29 / 2.56 | 2.10 / 2.21 |
-| validate_smith_golf | small(<1KiB) | 516 | 796 | 3.46 / 3.62 | 2.29 / 2.40 | 2.05 / 2.13 |
-| validate_smith_hotel | small(<1KiB) | 649 | 933 | 3.48 / 3.57 | 2.29 / 2.49 | 2.09 / 2.21 |
-| validate_smith_india | small(<1KiB) | 685 | 965 | 3.51 / 3.56 | 2.29 / 2.37 | 2.07 / 2.16 |
-| validate_smith_juliet | small(<1KiB) | 903 | 1186 | 3.63 / 3.79 | 2.45 / 2.57 | 2.12 / 2.34 |
-| validate_smith_kilo | small(<1KiB) | 571 | 854 | 3.53 / 3.76 | 2.38 / 2.40 | 2.10 / 2.15 |
-| validate_smith_lima | medium(1-8KiB) | 1158 | 1441 | 3.65 / 3.66 | 2.40 / 2.57 | 2.08 / 2.17 |
-| add42 | small(<1KiB) | 80 | 365 | 3.58 / 3.73 | 2.36 / 2.48 | 2.21 / 2.33 |
-| fib | small(<1KiB) | 141 | 494 | 3.63 / 3.77 | 2.44 / 2.54 | 2.23 / 2.40 |
-| fib_slow | small(<1KiB) | 125 | 461 | 3.69 / 3.93 | 2.38 / 2.59 | 2.21 / 2.42 |
-| import_side_effect | small(<1KiB) | 86 | 377 | 3.55 / 3.73 | 2.40 / 2.60 | 2.20 / 2.34 |
-| print42 | medium(1-8KiB) | 7192 | 13276 | 15.53 / 15.73 | 4.39 / 4.50 | 2.73 / 2.80 |
-| print_str | medium(1-8KiB) | 1693 | 3564 | 6.74 / 6.80 | 2.89 / 2.97 | 2.29 / 2.37 |
-| large_1mib | large(>8KiB) | 1070954 | 1113032 | 458.25 / 487.25 | 265.38 / 267.95 | 69.99 / 71.68 |
+| coverage_control | small(<1KiB) | 259 | 775 | 8.41 / 10.45 | 5.41 / 5.62 | 4.85 / 5.83 |
+| coverage_memory | small(<1KiB) | 260 | 562 | 6.99 / 7.65 | 4.82 / 5.43 | 4.30 / 4.78 |
+| coverage_numeric | medium(1-8KiB) | 1197 | 1491 | 7.58 / 7.85 | 5.40 / 5.56 | 4.52 / 5.32 |
+| coverage_table | small(<1KiB) | 148 | 447 | 6.98 / 7.14 | 4.69 / 5.47 | 4.46 / 4.93 |
+| global_counter | small(<1KiB) | 68 | 356 | 6.84 / 8.75 | 5.08 / 5.80 | 4.52 / 6.61 |
+| memory_hello | small(<1KiB) | 60 | 351 | 8.15 / 9.08 | 5.81 / 7.29 | 5.03 / 6.64 |
+| simple_add | small(<1KiB) | 56 | 347 | 9.31 / 10.25 | 7.57 / 7.91 | 6.74 / 7.26 |
+| validate_smith_alpha | small(<1KiB) | 154 | 428 | 9.51 / 10.24 | 7.19 / 7.71 | 6.69 / 7.13 |
+| validate_smith_bravo | small(<1KiB) | 169 | 447 | 9.46 / 9.89 | 7.05 / 7.20 | 6.60 / 7.02 |
+| validate_smith_charlie | small(<1KiB) | 283 | 605 | 10.00 / 11.91 | 7.38 / 7.75 | 6.87 / 7.08 |
+| validate_smith_delta | small(<1KiB) | 323 | 603 | 9.77 / 10.24 | 7.32 / 10.16 | 6.75 / 7.94 |
+| validate_smith_echo | small(<1KiB) | 166 | 449 | 9.51 / 12.01 | 7.16 / 7.51 | 6.62 / 6.86 |
+| validate_smith_foxtrot | small(<1KiB) | 463 | 743 | 9.47 / 9.62 | 7.07 / 7.27 | 6.69 / 10.61 |
+| validate_smith_golf | small(<1KiB) | 516 | 796 | 9.81 / 15.36 | 7.21 / 8.52 | 6.84 / 9.26 |
+| validate_smith_hotel | small(<1KiB) | 649 | 933 | 9.60 / 9.69 | 7.15 / 7.28 | 6.67 / 6.77 |
+| validate_smith_india | small(<1KiB) | 685 | 965 | 9.72 / 26.93 | 7.35 / 19.98 | 6.64 / 13.23 |
+| validate_smith_juliet | small(<1KiB) | 903 | 1186 | 9.68 / 12.02 | 6.39 / 10.61 | 6.79 / 9.00 |
+| validate_smith_kilo | small(<1KiB) | 571 | 854 | 10.52 / 19.59 | 8.45 / 17.19 | 8.51 / 14.53 |
+| validate_smith_lima | medium(1-8KiB) | 1158 | 1441 | 8.81 / 10.45 | 7.06 / 8.06 | 6.37 / 7.36 |
+| add42 | small(<1KiB) | 80 | 365 | 10.14 / 10.64 | 6.76 / 8.29 | 6.41 / 7.62 |
+| fib | small(<1KiB) | 141 | 494 | 7.65 / 10.14 | 5.31 / 5.64 | 4.90 / 5.16 |
+| fib_slow | small(<1KiB) | 125 | 461 | 6.80 / 7.20 | 4.39 / 4.98 | 4.00 / 4.78 |
+| import_side_effect | small(<1KiB) | 86 | 377 | 5.86 / 6.22 | 3.95 / 4.21 | 3.51 / 3.68 |
+| print42 | medium(1-8KiB) | 7192 | 13276 | 21.82 / 24.48 | 6.44 / 7.05 | 3.88 / 4.39 |
+| print_str | medium(1-8KiB) | 1693 | 3564 | 8.61 / 8.86 | 3.77 / 3.88 | 3.02 / 3.35 |
+| large_1mib | large(>8KiB) | 1070954 | 1113032 | 619.71 / 992.70 | 346.78 / 569.56 | 89.33 / 163.55 |
 
-**Overall (p50 of per-module p50):** instrument 3.56 ms, verify 2.38 ms, bound 2.16 ms over 26 modules
+**Overall (p50 of per-module p50):** instrument 9.47 ms, verify 7.05 ms, bound 6.60 ms over 26 modules
 
 | bucket | modules | instrument p50 | verify p50 | bound p50 |
 | --- | --- | --- | --- | --- |
-| large(>8KiB) | 1 | 458.25 ms | 265.38 ms | 69.99 ms |
-| medium(1-8KiB) | 4 | 3.76 ms | 2.53 ms | 2.16 ms |
-| small(<1KiB) | 21 | 3.51 ms | 2.36 ms | 2.15 ms |
+| large(>8KiB) | 1 | 619.71 ms | 346.78 ms | 89.33 ms |
+| medium(1-8KiB) | 4 | 8.61 ms | 5.40 ms | 3.88 ms |
+| small(<1KiB) | 21 | 9.47 ms | 7.05 ms | 6.62 ms |
 
 **Peak RSS** on largest module `large_1mib.wasm` (1070954 B):
 
-- instrument: 78272 KiB
-- verify: 124736 KiB
-- bound: 57712 KiB
+- instrument: 78240 KiB
+- verify: 124688 KiB
+- bound: 57664 KiB
 
-**Long-run stability** on the same module: 40 consecutive instrument runs, first-quarter p50 458.57 ms, last-quarter p50 463.44 ms, drift +1.1%
+**Long-run stability** on the same module: 40 consecutive instrument runs, first-quarter p50 576.79 ms, last-quarter p50 560.44 ms, drift -2.8%
 
 ## 运行时开销（V8，Phase 3）
 
 ```
 runtime overhead (V8, 1000000 calls, each doing 10 i32.add):
-  original: 6.8 ms
-  metered:  18.0 ms
-  ratio:    2.66x
+  original: 8.6 ms
+  metered:  23.9 ms
+  ratio:    2.78x
 ```
