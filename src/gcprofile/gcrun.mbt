@@ -855,6 +855,52 @@ fn gc_run_open_ends(instrs : Array[@wasm.Instr]) -> Array[Int] {
 }
 
 ///|
+/// C59：按结构化控制边界标记每条指令是否可能执行计算。函数入口视为可达；
+/// `block`/`loop`/`if` 记录进入时的可达性，`else` 与 `end` 恢复到该层进入
+/// 时的可达性（保守：即使 then 臂已经返回，`else` 臂仍可能执行）。
+/// `unreachable`、`br`、`br_table`、`return`、`return_call`、
+/// `return_call_indirect` 与 `return_call_ref` 之后的同层指令不可达。
+/// 未识别的操作码保持当前状态，因此只会多算可达，不会漏算可达指令。
+fn gc_run_reachable_instrs(instrs : Array[@wasm.Instr]) -> Array[Bool] {
+  let n = instrs.length()
+  let reachable : Array[Bool] = []
+  let mut i = 0
+  while i < n {
+    reachable.push(false)
+    i = i + 1
+  }
+  let entry : Array[Bool] = []
+  let mut live = true
+  let mut k = 0
+  while k < n {
+    let op = instrs[k].opcode
+    reachable[k] = live
+    if op == 0x02 || op == 0x03 || op == 0x04 {
+      entry.push(live)
+    } else if op == 0x05 {
+      if entry.length() > 0 {
+        live = entry[entry.length() - 1]
+      } else {
+        live = false
+      }
+    } else if op == 0x0B {
+      if entry.length() > 0 {
+        let was_live = entry[entry.length() - 1]
+        let _ = entry.pop()
+        live = was_live
+      } else {
+        live = false
+      }
+    } else if op == 0x00 || op == 0x0C || op == 0x0E || op == 0x0F ||
+      op == 0x12 || op == 0x13 || op == 0x15 {
+      live = false
+    }
+    k = k + 1
+  }
+  reachable
+}
+
+///|
 /// C46：把循环体前缀中下标 `w` 的 `local.set`/`local.tee` 应用到状态。
 /// 参数、写过的参数与非 i32/i64 局部写入后保持未知；i32 局部按
 /// `gc_run_value_at`、i64 局部按纯 i64 窗口求值。
@@ -1304,8 +1350,9 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 /// 逐轮移除写入不能折叠回初始化值的条目：读取其他假定常量的可变全局可以
 /// 继续成立，自引用与同值互引用在每一处写入都写回初始化值时保持常量；
 /// 被移除的条目立即变为未知，后续轮次的写入判定据此失效。写入值不同或
-/// 无法确认时仍阻止。写入扫描不看可达性，保守覆盖全部函数体；导出项一律
-/// 阻止；导入全局没有初始化表达式，由调用方直接记为未知。
+/// 无法确认时仍阻止。C59 起写入扫描跳过函数体内确定不可达的指令（见
+/// `gc_run_reachable_instrs`），其余写入仍全部覆盖；导出项一律阻止；导入
+/// 全局没有初始化表达式，由调用方直接记为未知。
 fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
   let total = m.imported_global_count() + m.globals.length()
   let blocked : Array[Bool] = []
@@ -1342,15 +1389,23 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
     }
     d = d + 1
   }
+  let reachable_codes : Array[Array[Bool]] = []
+  let mut r = 0
+  while r < m.codes.length() {
+    reachable_codes.push(gc_run_reachable_instrs(m.codes[r].instrs))
+    r = r + 1
+  }
   let mut changed = true
   while changed {
     changed = false
-    for code in m.codes {
-      let instrs = code.instrs
+    let mut c = 0
+    while c < m.codes.length() {
+      let instrs = m.codes[c].instrs
+      let reachable = reachable_codes[c]
       let mut j = 0
       while j < instrs.length() {
         let ins = instrs[j]
-        if ins.opcode == 0x24 {
+        if ins.opcode == 0x24 && reachable[j] {
           match ins.imm {
             @wasm.Imm::Idx(value) =>
               if value >= imported && value < total && !blocked[value] {
@@ -1374,6 +1429,7 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
         }
         j = j + 1
       }
+      c = c + 1
     }
   }
   blocked
@@ -1657,7 +1713,9 @@ fn gc_run_local_value_before(
 /// （0x00、0x02..0x0F、0x12..0x15）之前的前缀；入口写入必须早于 `read`，
 /// 因此任何到达 `read` 的路径都先执行该写入，之后无论执行哪一次同值写入
 /// 都不会改变该值。调用不改变当前帧局部，可以穿过。没有入口写入、入口
-/// 写入晚于读取，或任一次写入折叠值不同/未知时返回未知。
+/// 写入晚于读取，或任一次写入折叠值不同/未知时返回未知。C59 起
+/// `gc_run_reachable_instrs` 判定为不可达的写入不计入“全部写入”，
+/// 因为它们在任何执行路径上都不会发生。
 fn gc_run_entry_local_value(
   instrs : Array[@wasm.Instr],
   read : Int,
@@ -1670,6 +1728,7 @@ fn gc_run_entry_local_value(
     return (-1L, -1)
   }
   let n = instrs.length()
+  let reachable = gc_run_reachable_instrs(instrs)
   let mut entry_end = n
   let mut i = 0
   while i < n && entry_end == n {
@@ -1688,7 +1747,8 @@ fn gc_run_entry_local_value(
     if op == 0x21 || op == 0x22 {
       match instrs[j].imm {
         @wasm.Imm::Idx(target) =>
-          if target == source && j < entry_end && entry_write < 0 {
+          if target == source && j < entry_end && reachable[j] &&
+            entry_write < 0 {
             entry_write = j
           }
         _ => ()
@@ -1711,7 +1771,7 @@ fn gc_run_entry_local_value(
     if op == 0x21 || op == 0x22 {
       match instrs[k].imm {
         @wasm.Imm::Idx(target) =>
-          if target == source && k != entry_write {
+          if target == source && k != entry_write && reachable[k] {
             let (other, other_kind) = gc_run_write_expression_value(
               instrs, k - 1, depth + 1, known_i32, known_i64,
             )
