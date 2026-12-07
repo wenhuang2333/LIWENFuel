@@ -4328,3 +4328,88 @@ test "gc c33: a propagated i32 parameter folds a callee i64 bound" {
   assert_eq(shape.reachable_body_count, 2)
   assert_eq(shape.call_edge_count, 1)
 }
+
+///|
+test "gc c34: an i64 rotl folds an ascending bound" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" +
+    b"\x42\x01\x42\x02\x89\x42\x02\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c34: an i64 rotr folds an ascending bound" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" +
+    b"\x42\x04\x42\x01\x8a\x42\x04\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c34: an i64 rotl into the sign bit stays unknown" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" +
+    b"\x42\x01\x42\x3f\x89" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c34: an i64 rotr into the sign bit stays unknown" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" +
+    b"\x42\x01\x42\x01\x8a" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c34: the i64 rotate amount uses the low six bits" {
+  let body = b"\x01\x01\x7e" + b"\x42\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" +
+    b"\x42\x01\x42\xc1\x00\x89\x42\x04\x7c" +
+    b"\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+test "gc c34: an i64 rotl feeds a countdown init" {
+  let body = b"\x01\x01\x7e" +
+    b"\x42\x01\x42\x02\x89\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7d\x22\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(gc4_test_module(body, 1, 0), "run")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+}
