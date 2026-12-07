@@ -9,8 +9,13 @@ cannot depend on mutable globals being assumed constant. A false condition
 makes the `if` then arm unreachable, a true one makes the else arm unreachable,
 and a nonzero `br_if` condition makes the following same-frame instructions
 unreachable, so the dead arm's differing write drops out of the local and global
-source scans. Mutable globals, imported globals with no known value, negative
-literal initializers and unknown windows stay unknown and keep both arms live.
+source scans. C72 later widened the condition sources: a mutable global that is
+not exported and has no `global.set` target in any reachable body now folds to
+its initial value, and an entry-constant local can be a `local.get` condition
+leaf. The C64 bytes are kept, so the mutable-global fixture now yields the
+bounded shape; written or exported mutable globals, imported globals with no
+known value, negative literal initializers and unknown windows stay unknown and
+keep both arms live.
 
 Fixtures cover a false immutable i32 flag, a true immutable i32 flag, an
 immutable i32 flag in a true `br_if`, and an immutable i64 zero with
@@ -167,13 +172,17 @@ FIXTURES = {
         "bound": 8, "charge": 8, "static": 4, "sites": 2, "bodies": 2,
         "edges": 1, "executions": 1,
     },
+    # C72 起该可变全局未被写入且未导出，条件已知 0，条件写入不可达；C64 的
+    # “可变全局条件保持两臂可达”边界由 C72 取代。
     "mutable-global-condition-arg": {
         "payload": one_param_module(
             ASCEND_ARG_CALL,
             MUTABLE_HELPER_PREFIX + TAIL_IMM_FALSE_GLOBAL_THEN,
             GLOBALS_MUT6_MUT6_MUT0_I32,
         ),
-        "kind": "control", "expected": 2, "charge": 8,
+        "kind": "bounded",
+        "bound": 8, "charge": 8, "static": 4, "sites": 2, "bodies": 2,
+        "edges": 1, "executions": 1,
     },
     "negative-immutable-global-arg": {
         "payload": one_param_module(

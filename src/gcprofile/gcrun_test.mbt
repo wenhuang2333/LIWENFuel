@@ -7714,7 +7714,7 @@ test "gc c64: an immutable zero i64 global with eqz leaves the else write unreac
 }
 
 ///|
-test "gc c64: a mutable zero global condition keeps both if arms reachable" {
+test "gc c72: a never-written mutable zero global condition leaves the then write unreachable" {
   let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
     b"\x41\x00\x21\x01" +
     b"\x03\x40" + gc7_test_site() +
@@ -7729,8 +7729,10 @@ test "gc c64: a mutable zero global condition keeps both if arms reachable" {
     ),
     "run",
   )
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
 }
 
 ///|
@@ -8646,4 +8648,220 @@ test "gc c71: a negative literal br_table selector keeps every target" {
   )
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
+}
+///|
+/// C72 夹具用的全局导出模块：在 `gc22_test_global_module` 的基础上追加一个
+/// 全局索引 2 的导出项 `g`，使宿主可以写入第三个全局。
+fn gc72_test_global_export_module(
+  root_body : Bytes,
+  helper_body : Bytes,
+  global_payload : Bytes,
+) -> Bytes {
+  let types = b"\x02" + b"\x60\x00\x01\x7f" + b"\x60\x01\x7f\x01\x7f"
+  let funcs = b"\x02\x00\x01"
+  let exports = b"\x02\x03\x72\x75\x6e\x00\x00\x01\x67\x03\x02"
+  let code_payload = b"\x02" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(helper_body.length()) + helper_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  b"\x01" + gc4_test_uleb(types.length()) + types +
+  b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+  b"\x06" + gc4_test_uleb(global_payload.length()) + global_payload +
+  b"\x07" + gc4_test_uleb(exports.length()) + exports +
+  b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+/// C72 夹具的根函数体：根站点后读取全局 0 并调用辅助函数。
+fn gc72_test_root() -> Bytes {
+  b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+}
+
+///|
+/// C72 夹具的三个全局：0 与 1 为可变 i32 6，2 为可变 i32 0。
+fn gc72_test_globals() -> Bytes {
+  b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x01\x41\x00\x0b"
+}
+
+///|
+/// C72 全局条件夹具的辅助函数体：入口把全局 1 折叠写入全局 0，规范递增
+/// 循环后按给定条件执行写入全局 1 的 `if`。
+fn gc72_test_global_helper(condition : Bytes, extra : Bytes) -> Bytes {
+  b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+  b"\x41\x00\x21\x01" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+  b"\x0b" + condition + b"\x04\x40\x41\x04\x24\x01\x0b" + extra +
+  b"\x41\x00\x0b"
+}
+
+///|
+/// C72 局部条件夹具的辅助函数体：两个 i32 局部（1 为计数器，2 为入口常量），
+/// 循环后按给定条件执行写入全局 1 的 `if`。
+fn gc72_test_local_helper(
+  stable_init : Bytes,
+  condition : Bytes,
+  extra : Bytes,
+) -> Bytes {
+  b"\x01\x02\x7f" + stable_init + b"\x23\x01\x24\x00" +
+  b"\x41\x00\x21\x01" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+  b"\x0b" + condition + b"\x04\x40\x41\x04\x24\x01\x0b" + extra +
+  b"\x41\x00\x0b"
+}
+
+///|
+test "gc c72: a reachable write keeps the mutable global condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc72_test_global_helper(b"\x23\x02", b"\x41\x00\x24\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c72: an exported mutable global stays unknown in conditions" {
+  let shape = @gcprofile.gc_run_shape(
+    gc72_test_global_export_module(
+      gc72_test_root(),
+      gc72_test_global_helper(b"\x23\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c72: an uncalled writer does not keep the mutable global condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc65_test_module(
+      gc72_test_root(),
+      gc72_test_global_helper(b"\x23\x02", b""),
+      b"\x00\x41\x01\x24\x02\x0b",
+      gc72_test_globals(),
+      false,
+      false,
+      false,
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c72: an entry zero local.get condition leaves the then write unreachable" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc72_test_local_helper(b"\x41\x00\x21\x02", b"\x20\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c72: an entry one local.get condition leaves the else write unreachable" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      b"\x01\x02\x7f" + b"\x41\x01\x21\x02" + b"\x23\x01\x24\x00" +
+      b"\x41\x00\x21\x01" +
+      b"\x03\x40" + gc7_test_site() +
+      b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+      b"\x0b\x20\x02\x04\x40\x05\x41\x04\x24\x01\x0b" +
+      b"\x41\x00\x0b",
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c72: an entry one local.get br_if condition makes the following write unreachable" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      b"\x01\x02\x7f" + b"\x41\x01\x21\x02" + b"\x23\x01\x24\x00" +
+      b"\x41\x00\x21\x01" +
+      b"\x03\x40" + gc7_test_site() +
+      b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+      b"\x0b\x02\x40\x20\x02\x0d\x00\x41\x04\x24\x01\x0b" +
+      b"\x41\x00\x0b",
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c72: a second write after the condition keeps the local unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc72_test_local_helper(b"\x41\x00\x21\x02", b"\x20\x02", b"\x41\x00\x21\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c72: a local copied from a parameter keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc72_test_local_helper(b"\x20\x00\x21\x02", b"\x20\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c72: an entry i64 local with eqz leaves the then write unreachable" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      b"\x02\x01\x7f\x01\x7e" + b"\x42\x01\x21\x02" + b"\x23\x01\x24\x00" +
+      b"\x41\x00\x21\x01" +
+      b"\x03\x40" + gc7_test_site() +
+      b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+      b"\x0b\x20\x02\x50\x04\x40\x41\x04\x24\x01\x0b" +
+      b"\x41\x00\x0b",
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
 }
