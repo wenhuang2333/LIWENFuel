@@ -862,14 +862,19 @@ fn gc_run_open_ends(instrs : Array[@wasm.Instr]) -> Array[Int] {
 /// `i64.const`、`i32.eqz`（0x45）、`i64.eqz`（0x50）、0x46..0x4F 的 i32
 /// 比较、0x51..0x5A 的 i64 比较、0x6A..0x78 的 i32 二元运算、0x7C..0x8A
 /// 的 i64 二元运算、0xAC/0xAD 的 i32/i64 扩展与 0xC2..0xC4 的 i64 有符号
-/// 扩展，不含局部、全局、调用或控制流。C63 起窗口按类型化栈求值：i32
+/// 扩展，不含局部、调用或控制流。C63 起窗口按类型化栈求值：i32
 /// 操作数与结果须在 0..2^31-1，i64 操作数与结果须在 0..2^63-1，比较与
-/// `eqz` 产生 i32，扩展改变类型；最终结果须为 i32。闭合成功时返回 0 或 1。
-/// 遇到其他操作码、无法闭合、栈类型不符或求值失败（除零、溢出或值超出
-/// 对应范围）时返回 -1，调用方按未知条件处理。
+/// `eqz` 产生 i32，扩展改变类型；最终结果须为 i32。C64 起窗口中的
+/// `global.get`（0x23）也是取值叶子：按 `condition_i32`/`condition_i64`
+/// 给出的不可变、字面初始化定义全局的已知值压栈，类型由已知值所在数组
+/// 决定；可变定义全局与导入全局在这两个数组中为 -1，读取它们仍使窗口
+/// 未知。闭合成功时返回 0 或 1。遇到其他操作码、无法闭合、栈类型不符或
+/// 求值失败（除零、溢出或值超出对应范围）时返回 -1，调用方按未知条件处理。
 fn gc_run_literal_condition(
   instrs : Array[@wasm.Instr],
   k : Int,
+  condition_i32 : Array[Int64],
+  condition_i64 : Array[Int64],
 ) -> Int64 {
   if k <= 0 || k > instrs.length() {
     return -1L
@@ -899,7 +904,7 @@ fn gc_run_literal_condition(
       return -1L
     }
     let op = instrs[i].opcode
-    if op == 0x41 || op == 0x42 {
+    if op == 0x41 || op == 0x42 || op == 0x23 {
       need = need - 1
     } else if op == 0x45 || op == 0x50 || op == 0xAC || op == 0xAD ||
       (op >= 0xC2 && op <= 0xC4) {
@@ -961,6 +966,42 @@ fn gc_run_literal_condition(
             sp = sp + 1
           }
         }
+        _ => failed = true
+      }
+    } else if op == 0x23 {
+      match instrs[j].imm {
+        @wasm.Imm::Idx(source) =>
+          if source >= 0 && source < condition_i32.length() &&
+            condition_i32[source] >= 0L {
+            let value = condition_i32[source]
+            if sp < stack.length() {
+              stack[sp] = value
+            } else {
+              stack.push(value)
+            }
+            if sp < kinds.length() {
+              kinds[sp] = 1
+            } else {
+              kinds.push(1)
+            }
+            sp = sp + 1
+          } else if source >= 0 && source < condition_i64.length() &&
+            condition_i64[source] >= 0L {
+            let value = condition_i64[source]
+            if sp < stack.length() {
+              stack[sp] = value
+            } else {
+              stack.push(value)
+            }
+            if sp < kinds.length() {
+              kinds[sp] = 0
+            } else {
+              kinds.push(0)
+            }
+            sp = sp + 1
+          } else {
+            failed = true
+          }
         _ => failed = true
       }
     } else if op == 0x45 {
@@ -1081,10 +1122,16 @@ fn gc_run_literal_condition(
 /// 的 i32 二元运算组成的自闭合字面窗口；C63 起窗口还接受 `i64.const`、
 /// `i64.eqz`、0x51..0x5A 的 i64 比较、0x7C..0x8A 的 i64 二元运算、
 /// 0xAC/0xAD 的类型扩展与 0xC2..0xC4 的 i64 有符号扩展组成的 i64
-/// 子表达式，最终条件仍须为 i32。条件为 0 或未知时两臂/后续指令
-/// 仍按进入状态可达。未识别的操作码保持当前状态，因此只会多算可达，
-/// 不会漏算可达指令。
-fn gc_run_reachable_instrs(instrs : Array[@wasm.Instr]) -> Array[Bool] {
+/// 子表达式，最终条件仍须为 i32；C64 起窗口还可读取
+/// `condition_i32`/`condition_i64` 中的不可变字面初始化定义全局值。
+/// 条件为 0 或未知时两臂/后续指令仍按进入状态可达。未识别的操作码保持
+/// 当前状态，因此只会多算可达，不会漏算可达指令。两个条件数组为空时
+/// 与 C63 完全一致（`global.get` 叶子一律未知）。
+fn gc_run_reachable_instrs(
+  instrs : Array[@wasm.Instr],
+  condition_i32 : Array[Int64],
+  condition_i64 : Array[Int64],
+) -> Array[Bool] {
   let n = instrs.length()
   let reachable : Array[Bool] = []
   let mut i = 0
@@ -1106,7 +1153,9 @@ fn gc_run_reachable_instrs(instrs : Array[@wasm.Instr]) -> Array[Bool] {
       else_live.push(live)
     } else if op == 0x04 {
       entry.push(live)
-      let condition = gc_run_literal_condition(instrs, k)
+      let condition = gc_run_literal_condition(
+        instrs, k, condition_i32, condition_i64,
+      )
       if condition == 0L {
         then_live.push(false)
         else_live.push(live)
@@ -1135,7 +1184,9 @@ fn gc_run_reachable_instrs(instrs : Array[@wasm.Instr]) -> Array[Bool] {
         live = false
       }
     } else if op == 0x0D {
-      if gc_run_literal_condition(instrs, k) == 1L {
+      if gc_run_literal_condition(
+        instrs, k, condition_i32, condition_i64,
+      ) == 1L {
         live = false
       }
     } else if op == 0x00 || op == 0x0C || op == 0x0E || op == 0x0F ||
@@ -1599,7 +1650,9 @@ fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
 /// 被移除的条目立即变为未知，后续轮次的写入判定据此失效。写入值不同或
 /// 无法确认时仍阻止。C59 起写入扫描跳过函数体内确定不可达的指令（见
 /// `gc_run_reachable_instrs`），C60 起字面常量条件的未执行 `if` 臂同样跳过，
-/// C61 起字面非 0 条件的 `br_if` 之后的同层指令也跳过；其余写入仍全部覆盖；
+/// C61 起字面非 0 条件的 `br_if` 之后的同层指令也跳过；C64 起条件窗口的
+/// `global.get` 叶子可读取不可变、字面初始化定义全局的已知值（条件数组在
+/// 不动点之前固定，不随可变全局的假定常量变化）；其余写入仍全部覆盖；
 /// 导出项一律阻止；导入全局没有初始化表达式，由调用方直接记为未知。
 fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
   let total = m.imported_global_count() + m.globals.length()
@@ -1617,10 +1670,14 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
   let imported = m.imported_global_count()
   let known_i32 : Array[Int64] = []
   let known_i64 : Array[Int64] = []
+  let condition_i32 : Array[Int64] = []
+  let condition_i64 : Array[Int64] = []
   let mut g = 0
   while g < total {
     known_i32.push(-1L)
     known_i64.push(-1L)
+    condition_i32.push(-1L)
+    condition_i64.push(-1L)
     g = g + 1
   }
   let mut d = 0
@@ -1628,8 +1685,12 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
     let entry = m.globals[d]
     let index = imported + d
     if entry.length() >= 2 && entry[1].to_int() == 0x00 {
-      known_i32[index] = gc_run_global_entry_value(entry, false)
-      known_i64[index] = gc_run_i64_global_entry_value(entry, false)
+      let i32_value = gc_run_global_entry_value(entry, false)
+      let i64_value = gc_run_i64_global_entry_value(entry, false)
+      known_i32[index] = i32_value
+      known_i64[index] = i64_value
+      condition_i32[index] = i32_value
+      condition_i64[index] = i64_value
     } else if entry.length() >= 2 && entry[1].to_int() == 0x01 &&
       index >= 0 && index < blocked.length() && !blocked[index] {
       known_i32[index] = gc_run_global_entry_value(entry, true)
@@ -1640,7 +1701,9 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
   let reachable_codes : Array[Array[Bool]] = []
   let mut r = 0
   while r < m.codes.length() {
-    reachable_codes.push(gc_run_reachable_instrs(m.codes[r].instrs))
+    reachable_codes.push(
+      gc_run_reachable_instrs(m.codes[r].instrs, condition_i32, condition_i64),
+    )
     r = r + 1
   }
   let mut changed = true
@@ -1965,6 +2028,8 @@ fn gc_run_local_value_before(
 /// `gc_run_reachable_instrs` 判定为不可达的写入不计入“全部写入”，
 /// 因为它们在任何执行路径上都不会发生；C60 起字面常量条件的未执行
 /// `if` 臂、C61 起字面非 0 条件的 `br_if` 之后指令也由该函数标记为不可达。
+/// C64 的不可变全局条件只用于 `gc_run_blocked_globals` 的写入扫描；本函数
+/// 没有模块上下文，向可达性传入空条件数组，`global.get` 条件保持未知。
 fn gc_run_entry_local_value(
   instrs : Array[@wasm.Instr],
   read : Int,
@@ -1977,7 +2042,11 @@ fn gc_run_entry_local_value(
     return (-1L, -1)
   }
   let n = instrs.length()
-  let reachable = gc_run_reachable_instrs(instrs)
+  let no_condition_i32 : Array[Int64] = []
+  let no_condition_i64 : Array[Int64] = []
+  let reachable = gc_run_reachable_instrs(
+    instrs, no_condition_i32, no_condition_i64,
+  )
   let mut entry_end = n
   let mut i = 0
   while i < n && entry_end == n {

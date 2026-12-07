@@ -7626,6 +7626,154 @@ test "gc c63: a negative i64 constant condition keeps both if arms reachable" {
 }
 
 ///|
+test "gc c64: an immutable zero global condition leaves the then write unreachable" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x23\x02\x04\x40\x41\x04\x24\x01\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root,
+      helper,
+      b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x00\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c64: an immutable one global condition leaves the else write unreachable" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x23\x02\x04\x40\x05\x41\x04\x24\x01\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root,
+      helper,
+      b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x00\x41\x01\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c64: an immutable one global br_if makes the following write unreachable" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x02\x40\x23\x02\x0d\x00\x41\x04\x24\x01\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root,
+      helper,
+      b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x00\x41\x01\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c64: an immutable zero i64 global with eqz leaves the else write unreachable" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x23\x02\x50\x04\x40\x05\x41\x04\x24\x01\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root,
+      helper,
+      b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7e\x00\x42\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c64: a mutable zero global condition keeps both if arms reachable" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x23\x02\x04\x40\x41\x04\x24\x01\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root,
+      helper,
+      b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x01\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c64: a negative immutable global condition keeps both if arms reachable" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x23\x02\x04\x40\x41\x04\x24\x01\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root,
+      helper,
+      b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x00\x41\x7f\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c64: an immutable true global condition keeps the then write reachable" {
+  let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x23\x02\x04\x40\x41\x04\x24\x01\x0b\x41\x00\x0b"
+  let root = b"\x00" + gc7_test_site() + b"\x23\x00\x10\x01\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      root,
+      helper,
+      b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x00\x41\x01\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
 test "gc c57: a different immutable source blocks the global" {
   let helper = b"\x01\x01\x7f" + b"\x23\x01\x24\x00" +
     b"\x41\x00\x21\x01" +
