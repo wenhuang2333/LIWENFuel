@@ -23,3 +23,4 @@ contract: gc_phase_c71_test 91/91 cases passed
 external: wasm-tools validate 8/8 modules agreed
 moon-tests: src/wasm 98/98 and src/gcprofile 710/710 on each of wasm, wasm-gc, js, native; native full suite 1316/1316
 schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 723c5d441f10733b5e3d91d05b2b93574ad53797 (core gate all green; 229 evidence files and 94 release artifacts; dirty=false)
