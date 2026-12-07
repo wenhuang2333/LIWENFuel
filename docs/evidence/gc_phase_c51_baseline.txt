@@ -1,0 +1,36 @@
+gc-phase-c51-baseline: gc-phase-c51-baseline-1
+date: 2026-12-07
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 209
+source-digest-sha256: 025007f2a1e808d0d4eae28e7751f93500cb6d30bdced2897659d104cd7945bc
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-mutable-arg-original-sha256: 611ac6554dd281d597cdb52ce2cb8fef43b23f0dbf9833ee700e83906d0469a4
+fixture-mutable-arg-instrumented-sha256: b839b0b66c1899ffb0aafb2ef18be34c3ae07411362367b1e80cde179c5d1d6d
+fixture-mutable-countdown-init-original-sha256: 27c3811fe615d5b560d5027ab8e9fb8423c52cd5dbb002826d5bebdd962ec890
+fixture-mutable-countdown-init-instrumented-sha256: 3c55b6cc025c925d8df5c7f1b361bfb54f075b310683abff0470d7aed2cbf5a2
+fixture-mutable-ascend-bound-original-sha256: afc07297cc1ac23329d19daa2ad95396ddcbbc14bcdeccdb20224bcc57553dfc
+fixture-mutable-ascend-bound-instrumented-sha256: 1123f1bafd2e2f554ae5cd54754118dca7a6d6418f0e05c77d312a0ac77a9901
+fixture-mutable-expr-bound-original-sha256: d089d7ba8febc97a46ed32fc296197ba242bf501ac1d8e969d7532990358e409
+fixture-mutable-expr-bound-instrumented-sha256: 3eecf581bc4b7815e82393fbd7058cbb1e79ce8178e0e8c7b48b95956a490b3e
+fixture-mutable-i64-init-original-sha256: a74a9a9d7d633f4a18e63e3c7142edfec5a0cedfcdff657be5673024e61058d4
+fixture-mutable-i64-init-instrumented-sha256: a82e19c584c5d64edab4e037279391124f96f931c473aa71615c44036b9d7ccc
+fixture-mutable-i64-bound-original-sha256: cfcb06737ba18a64a30bcf695080581525f7e69b5bbd4bcf2bb8968b6470700d
+fixture-mutable-i64-bound-instrumented-sha256: 791bf3c0116643c05927a07b757c7f8dea3965426818554a5b6fdc3e37f740b0
+fixture-mutable-written-original-sha256: 485825c21935749ab78638654ea7ab3535de1ff725419bc6b5cbb8bd9cf0dc60
+fixture-mutable-written-instrumented-sha256: 72c0095f51e47d8a53941df2b2e786cde759c34e25d8a673474dcbff92a799dd
+fixture-mutable-exported-original-sha256: 2fdf0aff3a1f80125ea25f76ec4e7f617bcc5ebf631c9bfc608c4a993f06edee
+fixture-mutable-exported-instrumented-sha256: e87fdb1bc4bcdd0ed6075fee1878e8c29729519a16de294608aeebf754664b12
+fixture-mutable-zero-arg-original-sha256: 15e3b5c44756175a77282df3dbfa2730143811911222e59956497898fb03d2c9
+fixture-mutable-zero-arg-instrumented-sha256: 5f94a913966e9605bca332e236dacf8b7acbf90cbfc39ce89025d4a00d616d7a
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: mutable-arg bound 8 charge 8; mutable-countdown-init bound 6 charge 6; mutable-ascend-bound bound 6 charge 6; mutable-expr-bound bound 8 charge 8; mutable-i64-init bound 6 charge 6; mutable-i64-bound bound 6 charge 6; mutable-written control-flow loop-cycle bound none expected 2 charge 6; mutable-exported control-flow loop-cycle bound none expected 2 charge 6; mutable-zero-arg control-flow loop-cycle bound none expected 2 charge 4; budget 1 below static 4 charge 2
+contract: gc_phase_c51_test 172/172 cases passed
+external: wasm-tools validate 18/18 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 622/622 on each of wasm, wasm-gc, js, native; native full suite 1228/1228
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit e83c2c54f4d8654988cf49ffe3a0e263859f1103 (core gate all green; 189 evidence files and 94 release artifacts; dirty=false)
