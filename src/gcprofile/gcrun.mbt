@@ -1,5 +1,5 @@
 ///|
-/// Phase C C26：`gc-restricted-1` 的运行期差分与结构化控制流上界。
+/// Phase C C27：`gc-restricted-1` 的运行期差分与结构化控制流上界。
 ///
 /// 本文件只做纯计算：从原模块重建直线型/无环调用图/结构化分支/控制流形状
 /// 与站点成本，对两个运行时（V8 同实例、wasm5 进程级）的原模块/插桩模块
@@ -56,10 +56,12 @@
 /// 运算可组合成一个值，窗口内不写入局部，且不得读取循环计数器。C25 起
 /// 窗口与直接调用实参窗口还接受 i32 比较：已知操作数比较为真时结果恰为 1，
 /// 为假时结果为零，仍按未知处理。C26 起，规范 i64 循环的递减初值或递增
-/// 上界可以直接由 `global.get` 读取模块的已知不可变 i64 全局常量；i64
-/// 形状仍不接受表达式窗口。导入全局、可变全局、零/负值、
-/// `local.set`/`local.tee` 与其他操作码保持 `loop-cycle`；循环步长仍只接受
-/// 常量。
+/// 上界可以直接由 `global.get` 读取模块的已知不可变 i64 全局常量；C27 把
+/// 同一位置扩展为纯 i64 表达式窗口：`i64.const`、已知不可变 i64 全局的
+/// `global.get` 与 `i64.add` 到 `i64.shr_u` 的 i64 二元运算可折叠成一个
+/// 1..2^63-1 的值。i64 窗口不含 `local.get`，`i64.rotl`/`i64.rotr` 与
+/// 零/负/溢出结果保持未知；导入全局、可变全局、其他操作码与
+/// `local.set`/`local.tee` 保持 `loop-cycle`；循环步长仍只接受常量。
 /// 其余形状只报告观测，不声明上界，燃料耗尽也不归因于预算。
 ///
 /// 本命令不签发收据：`gc-instrument-v1` 的 `receipt_ready=false` 不受影响。
@@ -1063,6 +1065,187 @@ fn gc_run_loop_expression_value(
 }
 
 ///|
+/// 从 `last` 向前按栈效果收集恰好一个纯 i64 值，返回该表达式的首指令
+/// 索引；只允许 `i64.const`、`global.get` 与 0x7C..0x8A 的 i64 二元运算。
+/// 已知 i64 局部尚未传播，因此不接受 `local.get`；其他操作码或无法闭合时
+/// 返回 -1。
+fn gc_run_i64_expression_start(
+  instrs : Array[@wasm.Instr],
+  last : Int,
+) -> Int {
+  if last < 0 || last >= instrs.length() {
+    return -1
+  }
+  let mut i = last
+  let mut need = 1
+  while need > 0 {
+    if i < 0 {
+      return -1
+    }
+    let op = instrs[i].opcode
+    if op == 0x42 || op == 0x23 {
+      need = need - 1
+    } else if op >= 0x7C && op <= 0x8A {
+      need = need + 1
+    } else {
+      return -1
+    }
+    i = i - 1
+  }
+  i + 1
+}
+
+///|
+/// i64 二元运算的窗口求值：0x7C..0x88 覆盖加减乘、有符号/无符号除法与
+/// 取余、位与/或/异或、左移与右移。两个操作数都须在 1..2^63-1；加法与
+/// 乘法先检查溢出，减法、取余、位运算、移位与除法结果不在 1..2^63-1 时
+/// 记为未知。移位量取低 6 位。0x89/0x8A 的循环移出已知值域，返回未知。
+fn gc_run_i64_binop(op : Int, a : Int64, b : Int64) -> Int64 {
+  if a < 1L || b < 1L {
+    return -1L
+  }
+  if op == 0x7C {
+    if a > 9223372036854775807L - b {
+      return -1L
+    }
+    let result = a + b
+    if result < 1L {
+      -1L
+    } else {
+      result
+    }
+  } else if op == 0x7D {
+    let result = a - b
+    if result < 1L {
+      -1L
+    } else {
+      result
+    }
+  } else if op == 0x7E {
+    if a > 9223372036854775807L / b {
+      return -1L
+    }
+    let result = a * b
+    if result < 1L {
+      -1L
+    } else {
+      result
+    }
+  } else if op == 0x7F || op == 0x80 {
+    let result = a / b
+    if result < 1L {
+      -1L
+    } else {
+      result
+    }
+  } else if op == 0x81 || op == 0x82 {
+    let result = a % b
+    if result < 1L {
+      -1L
+    } else {
+      result
+    }
+  } else if op == 0x83 {
+    let result = a & b
+    if result < 1L {
+      -1L
+    } else {
+      result
+    }
+  } else if op == 0x84 || op == 0x85 {
+    let result = if op == 0x84 { a | b } else { a ^ b }
+    if result < 1L {
+      -1L
+    } else {
+      result
+    }
+  } else if op == 0x86 {
+    let n = (b & 63L).to_int()
+    if n == 0 {
+      a
+    } else if a > (9223372036854775807L >> n) {
+      -1L
+    } else {
+      a << n
+    }
+  } else if op == 0x87 || op == 0x88 {
+    let result = a >> (b & 63L).to_int()
+    if result < 1L {
+      -1L
+    } else {
+      result
+    }
+  } else {
+    -1L
+  }
+}
+
+///|
+/// 规范 i64 循环初值或上界的一个纯 i64 表达式窗口：从 `last` 向前收集
+/// 恰好一个值，只允许 `i64.const`、已知不可变 i64 全局的 `global.get`
+/// 与 0x7C..0x88 的 i64 二元运算。窗口内出现 `local.get`、其他操作码、
+/// 越界索引或结果不在 1..2^63-1 时返回 -1，交由调用方按 `loop-cycle`
+/// 拒绝。
+fn gc_run_i64_expression_value(
+  instrs : Array[@wasm.Instr],
+  last : Int,
+  i64_global_values : Array[Int64],
+) -> Int64 {
+  let start = gc_run_i64_expression_start(instrs, last)
+  if start < 0 {
+    return -1L
+  }
+  let stack : Array[Int64] = []
+  let mut sp = 0
+  let mut failed = false
+  let mut k = start
+  while k <= last && !failed {
+    let op = instrs[k].opcode
+    if op == 0x42 {
+      match instrs[k].imm {
+        @wasm.Imm::I64(value) => {
+          if sp < stack.length() {
+            stack[sp] = value
+          } else {
+            stack.push(value)
+          }
+          sp = sp + 1
+        }
+        _ => failed = true
+      }
+    } else if op == 0x23 {
+      match instrs[k].imm {
+        @wasm.Imm::Idx(source) =>
+          if source < 0 || source >= i64_global_values.length() {
+            failed = true
+          } else {
+            let value = i64_global_values[source]
+            if sp < stack.length() {
+              stack[sp] = value
+            } else {
+              stack.push(value)
+            }
+            sp = sp + 1
+          }
+        _ => failed = true
+      }
+    } else if sp < 2 {
+      failed = true
+    } else {
+      let b = stack[sp - 1]
+      let a = stack[sp - 2]
+      sp = sp - 1
+      stack[sp - 1] = gc_run_i64_binop(op, a, b)
+    }
+    k = k + 1
+  }
+  if failed || sp != 1 {
+    return -1L
+  }
+  stack[0]
+}
+
+///|
 /// 直接调用点传入的逐参数已知 i32 实参元组。先从调用指令向前按栈效果
 /// 确定实参窗口，再从窗口起点正向解释白名单指令：`i32.const`、调用方逐
 /// 局部已知值数组中的 `local.get`、已知不可变 i32 全局的 `global.get`、
@@ -1553,18 +1736,15 @@ fn gc_run_loop_trip(
       @wasm.Imm::I64(value) => init_i64 = value
       _ => gc_run_loop_unbounded(init_const.offset)
     }
-  } else if init_const.opcode == 0x23 && counter_kind == 0x7e {
-    init_kind = 0x7e
-    match init_const.imm {
-      @wasm.Imm::Idx(source) =>
-        if source < 0 || source >= i64_global_values.length() ||
-          i64_global_values[source] < 1L {
-          gc_run_loop_unbounded(init_const.offset)
-        } else {
-          init_i64 = i64_global_values[source]
-        }
-      _ => gc_run_loop_unbounded(init_const.offset)
+  } else if counter_kind == 0x7e {
+    let value = gc_run_i64_expression_value(
+      instrs, start - 2, i64_global_values,
+    )
+    if value < 1L {
+      gc_run_loop_unbounded(init_const.offset)
     }
+    init_kind = 0x7e
+    init_i64 = value
   } else {
     let zero_init = if init_const.opcode == 0x41 {
       match init_const.imm {
@@ -1699,7 +1879,11 @@ fn gc_run_loop_trip(
     let bound = instrs[end - 3]
     let lt = instrs[end - 2]
     let mut bound_start = end - 3
-    if bound.opcode != 0x42 {
+    if bound.opcode == 0x42 {
+      bound_start = end - 3
+    } else if init_kind == 0x7e {
+      bound_start = gc_run_i64_expression_start(instrs, end - 3)
+    } else {
       bound_start = gc_run_loop_expression_start(instrs, end - 3)
     }
     if bound_start < start + 5 {
@@ -1760,34 +1944,12 @@ fn gc_run_loop_trip(
         trip = trip + 1L
       }
     } else {
-      if init_i64 != 0L || add.opcode != 0x7C || lt.opcode != 0x54 ||
-        (bound.opcode != 0x42 && bound.opcode != 0x23) {
+      if init_i64 != 0L || add.opcode != 0x7C || lt.opcode != 0x54 {
         gc_run_loop_unbounded(br.offset)
       }
-      let bound_value = if bound.opcode == 0x42 {
-        match bound.imm {
-          @wasm.Imm::I64(value) => value
-          _ => {
-            gc_run_loop_unbounded(bound.offset)
-            0L
-          }
-        }
-      } else {
-        match bound.imm {
-          @wasm.Imm::Idx(source) =>
-            if source < 0 || source >= i64_global_values.length() ||
-              i64_global_values[source] < 1L {
-              gc_run_loop_unbounded(bound.offset)
-              0L
-            } else {
-              i64_global_values[source]
-            }
-          _ => {
-            gc_run_loop_unbounded(bound.offset)
-            0L
-          }
-        }
-      }
+      let bound_value = gc_run_i64_expression_value(
+        instrs, end - 3, i64_global_values,
+      )
       if bound_value < 1L {
         gc_run_loop_unbounded(bound.offset)
       }
