@@ -9383,6 +9383,165 @@ test "gc c77: an i64 entry local feeds the first condition" {
 }
 
 ///|
+fn gc78_test_entry_helper(
+  stable_init : Bytes,
+  local_decl : Bytes,
+  post_cond : Bytes,
+  extra : Bytes,
+) -> Bytes {
+  local_decl + stable_init + b"\x23\x01\x24\x00" +
+  b"\x41\x00\x21\x01" +
+  b"\x03\x40" + gc7_test_site() +
+  b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+  b"\x0b" + post_cond + b"\x04\x40\x41\x04\x24\x01\x0b" + extra +
+  b"\x41\x00\x0b"
+}
+
+///|
+test "gc c78: an entry copy feeds the first condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x41\x00\x21\x03" + b"\x20\x03\x21\x02" +
+        b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x03", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c78: an entry expression over an entry local feeds the first condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x41\x00\x21\x03" + b"\x20\x03\x41\x00\x6a\x21\x02" +
+        b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x03", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c78: a two-hop entry copy chain feeds the first condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x41\x00\x21\x04" + b"\x20\x04\x21\x03" + b"\x20\x03\x21\x02" +
+        b"\x20\x02\x04\x40\x41\x01\x21\x04\x05\x41\x00\x21\x04\x0b",
+        b"\x01\x05\x7f", b"\x20\x04", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c78: an eqz condition over a copied entry local selects the then arm" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x41\x00\x21\x03" + b"\x20\x03\x21\x02" +
+        b"\x20\x02\x45\x04\x40\x41\x00\x21\x03\x05\x41\x01\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x03", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c78: an entry copy from an unwritten local stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x41\x00\x21\x03" + b"\x20\x01\x21\x02" +
+        b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x03", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c78: conflicting entry writes keep the copied condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x41\x00\x21\x03\x41\x01\x21\x03" + b"\x20\x03\x21\x02" +
+        b"\x20\x02\x04\x40\x41\x00\x21\x03\x05\x41\x01\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x03", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c78: a reachable differing write after the pruned arm stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x41\x00\x21\x03" + b"\x20\x03\x21\x02" +
+        b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x03", b"\x41\x01\x21\x03"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c78: an entry copy from an unknown global window stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x23\x01\x21\x03" + b"\x20\x03\x21\x02" +
+        b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x03", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
 test "gc c75: nested merge arms keep the local unknown" {
   let shape = @gcprofile.gc_run_shape(
     gc22_test_global_module(

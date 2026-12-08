@@ -1248,7 +1248,10 @@ fn gc_run_first_control_index(instrs : Array[@wasm.Instr]) -> Int {
 /// C77：入口直线段建立的常量局部。入口直线段内每一次针对同一局部的
 /// `local.set`/`local.tee` 都求值出同一个非负常量与同一类型，且至少一次
 /// 写入；窗口规则与 C74 相同（字面常量、纯数值运算与
-/// `condition_i32`/`condition_i64` 给出的已知全局，不读取其他局部）。
+/// `condition_i32`/`condition_i64` 给出的已知全局）。C78 起窗口的
+/// `local.get` 叶子还可读取入口直线段内较早写入的常量局部：求值按指令
+/// 顺序推进，每次写入后用该写入的已知值更新当前状态，后续窗口读取的是
+/// 最近一次已执行写入的值；读取尚未写入或写入未知的局部保持未知。
 /// 入口写入都先于首个控制流指令执行，因此首个控制流指令的条件读取看到
 /// 的该局部值就是此常量。返回按局部索引对齐的 i32/i64 数组，未知为 -1。
 fn gc_run_entry_local_values(
@@ -1258,12 +1261,13 @@ fn gc_run_entry_local_values(
 ) -> (Array[Int64], Array[Int64]) {
   let entry_end = gc_run_first_control_index(instrs)
   let written : Array[Bool] = []
-  let kinds : Array[Int] = []
-  let i32_values : Array[Int64] = []
-  let i64_values : Array[Int64] = []
+  let first_kinds : Array[Int] = []
+  let first_i32 : Array[Int64] = []
+  let first_i64 : Array[Int64] = []
+  let state_kinds : Array[Int] = []
+  let state_i32 : Array[Int64] = []
+  let state_i64 : Array[Int64] = []
   let conflicts : Array[Bool] = []
-  let no_stable_i32 : Array[Int64] = []
-  let no_stable_i64 : Array[Int64] = []
   let mut w = 0
   while w < entry_end {
     let op = instrs[w].opcode
@@ -1273,31 +1277,46 @@ fn gc_run_entry_local_values(
           if target >= 0 {
             while written.length() <= target {
               written.push(false)
-              kinds.push(-1)
-              i32_values.push(-1L)
-              i64_values.push(-1L)
+              first_kinds.push(-1)
+              first_i32.push(-1L)
+              first_i64.push(-1L)
+              state_kinds.push(-1)
+              state_i32.push(-1L)
+              state_i64.push(-1L)
               conflicts.push(false)
             }
             written[target] = true
             let (value, kind) = gc_run_literal_window_value(
-              instrs, w, no_stable_i32, no_stable_i64, condition_i32,
-              condition_i64,
+              instrs, w, state_i32, state_i64, condition_i32, condition_i64,
             )
             if value < 0L || kind < 0 || kind > 1 {
               conflicts[target] = true
-            } else if kinds[target] < 0 {
-              kinds[target] = kind
-              if kind == 1 {
-                i32_values[target] = value
-              } else {
-                i64_values[target] = value
+              state_kinds[target] = -1
+              state_i32[target] = -1L
+              state_i64[target] = -1L
+            } else {
+              if first_kinds[target] < 0 {
+                first_kinds[target] = kind
+                if kind == 1 {
+                  first_i32[target] = value
+                } else {
+                  first_i64[target] = value
+                }
+              } else if first_kinds[target] != kind {
+                conflicts[target] = true
+              } else if kind == 1 && first_i32[target] != value {
+                conflicts[target] = true
+              } else if kind == 0 && first_i64[target] != value {
+                conflicts[target] = true
               }
-            } else if kinds[target] != kind {
-              conflicts[target] = true
-            } else if kind == 1 && i32_values[target] != value {
-              conflicts[target] = true
-            } else if kind == 0 && i64_values[target] != value {
-              conflicts[target] = true
+              state_kinds[target] = kind
+              if kind == 1 {
+                state_i32[target] = value
+                state_i64[target] = -1L
+              } else {
+                state_i64[target] = value
+                state_i32[target] = -1L
+              }
             }
           }
         _ => ()
@@ -1310,8 +1329,8 @@ fn gc_run_entry_local_values(
   let mut q = 0
   while q < written.length() {
     if written[q] && !conflicts[q] {
-      result_i32.push(i32_values[q])
-      result_i64.push(i64_values[q])
+      result_i32.push(first_i32[q])
+      result_i64.push(first_i64[q])
     } else {
       result_i32.push(-1L)
       result_i64.push(-1L)

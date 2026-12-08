@@ -1,0 +1,37 @@
+gc-phase-c78-baseline: gc-phase-c78-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 263
+source-digest-sha256: 4afaf0d6ecec6fdb228e3ec06a6ef98497647859f1884848e206a115579c630b
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-entry-copy-local-original-sha256: 3ebadf895536ca514c57e04d743ab5c2b1ae0b3802432581a30a8424ca886e6a
+fixture-entry-copy-local-instrumented-sha256: e8c14a68810359bb92b41b10192ecc80190913dc339876f3dbf7a2565519fd0e
+fixture-entry-add-local-original-sha256: 65b76f040ee831da776abdedcbcb293a82f2124783d62bfa0c216681d61a247c
+fixture-entry-add-local-instrumented-sha256: e8acc12255bb2512f38fa7890d057084995c0beb34ee403a4a69e40b31e8fc43
+fixture-entry-copy-chain-original-sha256: 32c23bc0dd90245d5b3ea1ad1ae877bc040911f9dffd35a7dcd70662f0513bf1
+fixture-entry-copy-chain-instrumented-sha256: 1771b94d5eb311d3406e100b5aae3f49de936813f7c5ce9274582cb734d470c7
+fixture-entry-copy-eqz-original-sha256: 1eaf632041a313b54e19a6db9f8ac3b9d6062df2c2981a3eb904f7253d5385ca
+fixture-entry-copy-eqz-instrumented-sha256: a476dfec617de0f8d9b6545674bfe146179682829cf66379afb32b8b659ffd0b
+fixture-entry-copy-unwritten-local-original-sha256: dbb93aa77944a21a5e935d3564e42bea07839ca795aa9c1f16603fed49145680
+fixture-entry-copy-unwritten-local-instrumented-sha256: 9cf9e822ae82bf4e61bd7a3d28b1b448f21bccaf983b8593ed1edd9144a8e604
+fixture-entry-copy-conflict-original-sha256: c151c0d7d7e68ea787e25527909edb9685887aa74ada8c5610e80fffba0cf5cc
+fixture-entry-copy-conflict-instrumented-sha256: 2b016e617cad20a39c0cdde059f74a815a96c8086f35c99bb0eefe908432ac35
+fixture-entry-copy-reachable-difference-original-sha256: e02024c1e2abe1cc72e437a71d7c6e258031507b7c4f5eb5d254f010df6ffa01
+fixture-entry-copy-reachable-difference-instrumented-sha256: c048f814f5c8966744c1be22d8485be1f6e56921f5df5f757c724d5580f82b4c
+fixture-entry-copy-global-unknown-original-sha256: 74c9c6469234cbdc110df81a409f7f099d374804dae3727d2788bee436e199eb
+fixture-entry-copy-global-unknown-instrumented-sha256: 97e24ddfbff152afd78c484f2544fc6746bbbd35cab98b231f20422f7779f51a
+differential: entry-copy-local bound 8 charge 8; entry-add-local bound 8 charge 8; entry-copy-chain bound 8 charge 8; entry-copy-eqz bound 8 charge 8; entry-copy-unwritten-local control-flow loop-cycle bound none expected 2 charge 8; entry-copy-conflict control-flow loop-cycle bound none expected 2 charge 8; entry-copy-reachable-difference control-flow loop-cycle bound none expected 2 charge 8; entry-copy-global-unknown control-flow loop-cycle bound none expected 2 charge 8; pre-C78 (source d9a1bee): all eight control-flow loop-cycle bound none expected 2 charge 8; budget 1 below expected 8 charge 2
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c78_test 151/151 cases passed
+contract-c77: gc_phase_c77_test 151/151 cases passed
+contract-c76: gc_phase_c76_test 151/151 cases passed
+contract-c75: gc_phase_c75_test 159/159 cases passed
+contract-c74: gc_phase_c74_test 159/159 cases passed
+external: wasm-tools validate 16/16 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 760/760 on each of wasm, wasm-gc, js, native; native full suite 1366/1366
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
