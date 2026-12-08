@@ -109,6 +109,7 @@
 - [GC-PHASE-C91-BASELINE.md](GC-PHASE-C91-BASELINE.md) — Phase C C91 表初始化表达式入口闭包基线：带初始化表达式的定义表被导出或导入，或任何函数体执行 `table.get` 时，初始化表达式中的 `ref.func` 目标与元素段目标同等成为入口；私有表、无害目标与 `ref.null` 四个正例有界，导出表与 `table.get` 两个对照改为 `loop-cycle`；表初始化与元素表达式中的 0x6A..0x6C 保持 `LF-E002` 拒绝，因为这两个位置要求引用类型
 - [GC-PHASE-C92-BASELINE.md](GC-PHASE-C92-BASELINE.md) — Phase C C92 条件窗口已知调用结果基线：零参数、单 i64 结果、纯表达式函数体、只读常量与不可变全局的直接调用结果进入 `if`/`br_if` 条件与 `global.set` 写入窗口；九个正例有界，可变全局依赖、带参数、多结果与未实现一元操作码十一个对照保持 `loop-cycle`；0xA7 `i32.wrap_i64` 与 0xAC/0xAD `i64.extend_i32_s/u` 按真实操作码求值
 - [GC-PHASE-C93-BASELINE.md](GC-PHASE-C93-BASELINE.md) — Phase C C93 循环体内同值步长写基线：入口值未知的步长局部可由循环体内最近的同值写入给出（空局部表的纯窗口、无控制指令间隔、入口前缀与体内写入全同值）；四种规范形状九个正例有界，入口异值、条件写入、读取计数器与体内异值四个对照保持 `loop-cycle`
+- [GC-PHASE-C94-BASELINE.md](GC-PHASE-C94-BASELINE.md) — Phase C C94 步长来自调用结果基线：i64 递减与递增形状的步长槽位可以是常量来源的零参数单 i64 直接调用结果，值须至少为 1，写入证明来自已知全局数组；包裹 i32 结果与直接 i32 调用保持 `loop-cycle`
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

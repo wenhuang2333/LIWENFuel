@@ -11793,3 +11793,79 @@ test "gc c93: differing body step writes stay unbounded" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+/// C94：i64 递减形状的步长槽位是常量来源的零参数 i64 直接调用时，结果为
+/// 2，初值 6 整除 2，循环有界。
+test "gc c94: a direct i64 call step bounds the i64 countdown" {
+  let root = b"\x01\x01\x7e" + b"\x42\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x10\x01\x7d\x22\x00" + b"\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x02\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+/// C94：有符号 i64 递减形状同样接受直接调用结果作为步长。
+test "gc c94: a direct i64 call step bounds the signed i64 countdown" {
+  let root = b"\x01\x01\x7e" + b"\x42\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x10\x01\x7d\x22\x00" + b"\x42\x00\x55\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x02\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+/// C94：i64 递增形状的步长槽位也可以直接调用常量来源的被调函数。
+test "gc c94: a direct i64 call step bounds the ascending i64 loop" {
+  let root = b"\x01\x01\x7e" + b"\x42\x02\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x10\x01\x7c\x22\x00" + b"\x42\x08\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x02\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+/// C94 对照：被调函数结果为 0，步长至少为 1 的条件不满足，保持
+/// `loop-cycle`。只做分析，不执行该模块（零步长运行期不终止）。
+test "gc c94: a zero call step stays unbounded" {
+  let root = b"\x01\x01\x7e" + b"\x42\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x10\x01\x7d\x22\x00" + b"\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x00\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C94 对照：i32 形状的包裹调用结果占两个槽位，尾部位置不变式尚未重构，
+/// 保持 `loop-cycle`。
+test "gc c94: a wrapped i32 call step stays unbounded" {
+  let root = b"\x01\x01\x7f" + b"\x41\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x10\x01\xa7\x6b\x22\x00" + b"\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x02\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
