@@ -1,4 +1,4 @@
 gc-phase-c75: real MoonBit wasm-gc artifact examples/moonbit_gc/probe.wasm rejected by gc-restricted-1 (LF-E002 GC (array type)); still a blocker
 gc-phase-c75: external wasm-tools validate 16/16 modules agreed
 gc-phase-c75: 8/8 fixtures instrumented and driven
-gc-phase-c75: 151/151 cases passed
+gc-phase-c75: 159/159 cases passed
