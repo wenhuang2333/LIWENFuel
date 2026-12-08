@@ -125,7 +125,7 @@ I32_GT_ZERO_INIT = (
 I32_GT_CMP_NONZERO = (
     b"\x01\x01\x7f" + b"\x41\x06\x21\x00" +
     b"\x03\x40" + SITE +
-    b"\x20\x00\x41\x02\x6b\x22\x00" + b"\x41\x01\x4a\x0d\x00" +
+    b"\x20\x00\x41\x02\x6b\x22\x00" + b"\x41\x02\x4a\x0d\x00" +
     b"\x0b\x41\x00\x0b"
 )
 I32_GT_INIT_UNKNOWN = (
@@ -157,7 +157,7 @@ FIXTURES = {
         loop_call_module(I32_GT_ZERO_INIT, CONST4), [], 0, 2, 0, 0, 0
     ),
     "i32-gt-cmp-nonzero": (
-        loop_call_module(I32_GT_CMP_NONZERO, CONST4), [], 0, 6, 0, 0, 0
+        loop_call_module(I32_GT_CMP_NONZERO, CONST4), [], 0, 4, 0, 0, 0
     ),
     "i32-gt-init-unknown": (
         loop_call_module(I32_GT_INIT_UNKNOWN, CONST4), [], 0, 2, 0, 0, 0
@@ -173,7 +173,7 @@ BOUNDED = (
 )
 UNBOUNDED = (
     ("i32-gt-zero-init", 2, "2"),
-    ("i32-gt-cmp-nonzero", 2, "6"),
+    ("i32-gt-cmp-nonzero", 2, "4"),
     ("i32-gt-init-unknown", 2, "2"),
 )
 

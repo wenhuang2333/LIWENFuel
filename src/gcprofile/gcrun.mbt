@@ -5380,7 +5380,14 @@ fn gc_run_loop_step_value(
 /// 仍要求初值整除步长。C89 起规范递减形状还接受 `i32.ge_s`/`i64.ge_s`
 /// 与字面零的比较：循环在计数器非负时继续，迭代次数为
 /// `floor(初值/步长) + 1`；初值至少为 1，商达到 i64 最大值（步长 1、
-/// 初值为 i64 最大值）时上界溢出，按 `loop-cycle` 拒绝。
+/// 初值为 i64 最大值）时上界溢出，按 `loop-cycle` 拒绝。C90 起同一规范
+/// 尾部还接受 `eq`/`ne`/`lt_s`/`le_s` 与字面 0/1 的比较，以及
+/// `gt_s`/`ge_s` 与 1 的比较：`gt_s` 按 `ceil((初值-常量)/步长)`（初值
+/// 不大于常量时 1 次）、`ge_s` 按 `floor((初值-常量)/步长) + 1`、
+/// `lt_s`/`le_s` 只在首轮结果已使比较为假时接受 1 次、`eq` 在首轮结果
+/// 恰等于常量时 2 次否则 1 次、`ne` 只在初值大于常量且差整除步长时接受
+/// `(初值-常量)/步长`；其余组合的计数器继续减小且比较恒真，按
+/// `loop-cycle` 拒绝。无符号比较与 2 以上的常量保持 `loop-cycle`。
 /// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含不可枚举的
 /// 间接调用；直接调用、直接尾调用与可枚举目标集合的 `call_indirect` 按外层
 /// 循环迭代次数加权计入调用边。任何不匹配都按 `loop-cycle` 拒绝。
@@ -5476,6 +5483,31 @@ fn gc_run_loop_trip(
     gc_run_loop_unbounded(br.offset)
   }
   let tail_head = instrs[end - 2].opcode
+  let mut signed_desc = tail_head == 0x46 || tail_head == 0x47 ||
+    tail_head == 0x4A || tail_head == 0x4C || tail_head == 0x4E ||
+    tail_head == 0x51 || tail_head == 0x52 || tail_head == 0x55 ||
+    tail_head == 0x57 || tail_head == 0x59
+  if (tail_head == 0x48 || tail_head == 0x53) && end >= start + 7 {
+    // lt_s 同时是递增形状的比较操作码；只有 get/sub/tee 三者都指向计数器
+    // 时才按递减形状处理，否则留给递增分支。
+    let get = instrs[end - 7]
+    let sub = instrs[end - 5]
+    let tee = instrs[end - 4]
+    if get.opcode == 0x20 && tee.opcode == 0x22 &&
+      (sub.opcode == 0x6B || sub.opcode == 0x7D) {
+      let get_local = match get.imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      let tee_local = match tee.imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      if get_local == counter && tee_local == counter {
+        signed_desc = true
+      }
+    }
+  }
   let mut trip : Int64 = 0L
   let mut tee_index = -1
   let mut step_local = -1
@@ -5569,10 +5601,11 @@ fn gc_run_loop_trip(
     }
     trip = init_i64 / step
     tee_index = end - 4
-  } else if tail_head == 0x4A || tail_head == 0x55 || tail_head == 0x4E ||
-    tail_head == 0x59 {
-    // 有符号递减：get, 步长, sub, tee, const 0, 比较零, br_if
-    // （0x4A/0x55 为 gt_s，0x4E/0x59 为 ge_s）。
+  } else if signed_desc {
+    // 有符号递减：get, 步长, sub, tee, 常量 0/1, 有符号比较, br_if。
+    // C87 起接受 gt_s（0x4A/0x55）与 0，C89 起接受 ge_s（0x4E/0x59）
+    // 与 0；C90 起接受 eq（0x46/0x51）、ne（0x47/0x52）、lt_s
+    // （0x48/0x53）、le_s（0x4C/0x57）与 0/1 常量，以及 gt_s/ge_s 与 1。
     if end < start + 7 {
       gc_run_loop_unbounded(loop_offset)
     }
@@ -5580,9 +5613,9 @@ fn gc_run_loop_trip(
     let one = instrs[end - 6]
     let sub = instrs[end - 5]
     let tee = instrs[end - 4]
-    let zero = instrs[end - 3]
-    let gt = instrs[end - 2]
-    if get.opcode != 0x20 || tee.opcode != 0x22 || gt.opcode != tail_head {
+    let bound_const = instrs[end - 3]
+    let compare = instrs[end - 2]
+    if get.opcode != 0x20 || tee.opcode != 0x22 || compare.opcode != tail_head {
       gc_run_loop_unbounded(br.offset)
     }
     let get_local = match get.imm {
@@ -5602,33 +5635,34 @@ fn gc_run_loop_trip(
     if get_local != counter || tee_local != counter {
       gc_run_loop_unbounded(br.offset)
     }
-    if tail_head == 0x4A || tail_head == 0x4E {
-      if init_kind != 0x7f || sub.opcode != 0x6B || zero.opcode != 0x41 {
+    let i32_compare = tail_head == 0x46 || tail_head == 0x47 ||
+      tail_head == 0x48 || tail_head == 0x4A || tail_head == 0x4C ||
+      tail_head == 0x4E
+    let mut compare_const : Int64 = 0L
+    if i32_compare {
+      if init_kind != 0x7f || sub.opcode != 0x6B || bound_const.opcode != 0x41 {
         gc_run_loop_unbounded(br.offset)
       }
-      match zero.imm {
-        @wasm.Imm::I32(value) =>
-          if value != 0 {
-            gc_run_loop_unbounded(zero.offset)
-          }
-        _ => gc_run_loop_unbounded(zero.offset)
+      match bound_const.imm {
+        @wasm.Imm::I32(value) => compare_const = value.to_int64()
+        _ => gc_run_loop_unbounded(bound_const.offset)
       }
     } else {
-      if init_kind != 0x7e || sub.opcode != 0x7D || zero.opcode != 0x42 {
+      if init_kind != 0x7e || sub.opcode != 0x7D || bound_const.opcode != 0x42 {
         gc_run_loop_unbounded(br.offset)
       }
-      match zero.imm {
-        @wasm.Imm::I64(value) =>
-          if value != 0L {
-            gc_run_loop_unbounded(zero.offset)
-          }
-        _ => gc_run_loop_unbounded(zero.offset)
+      match bound_const.imm {
+        @wasm.Imm::I64(value) => compare_const = value
+        _ => gc_run_loop_unbounded(bound_const.offset)
       }
     }
-    let step_kind = if tail_head == 0x4A || tail_head == 0x4E {
+    let step_kind = if i32_compare {
       0x7f
     } else {
       0x7e
+    }
+    if compare_const != 0L && compare_const != 1L {
+      gc_run_loop_unbounded(bound_const.offset)
     }
     let (step_value, step_index) = gc_run_loop_step_value(
       instrs, end - 6, step_kind, counter, local_kinds, known_values,
@@ -5639,7 +5673,7 @@ fn gc_run_loop_trip(
       gc_run_loop_unbounded(one.offset)
     }
     let step = step_value
-    let count = if tail_head == 0x4A || tail_head == 0x4E {
+    let count = if i32_compare {
       init_i32.to_int64()
     } else {
       init_i64
@@ -5647,17 +5681,50 @@ fn gc_run_loop_trip(
     if count < 1L {
       gc_run_loop_unbounded(init_const.offset)
     }
-    let quotient = count / step
     if tail_head == 0x4A || tail_head == 0x55 {
-      trip = quotient
-      if count % step != 0L {
-        trip = trip + 1L
+      // gt_s：计数器大于常量时继续；停在第一个不大于常量的值。
+      let gap = count - compare_const
+      if gap < 1L {
+        trip = 1L
+      } else {
+        trip = gap / step
+        if gap % step != 0L {
+          trip = trip + 1L
+        }
       }
-    } else {
+    } else if tail_head == 0x4E || tail_head == 0x59 {
+      // ge_s：停在第一个小于常量的值；商达到 i64 最大值时上界溢出。
+      let quotient = (count - compare_const) / step
       if quotient == 9223372036854775807L {
         gc_run_loop_unbounded(init_const.offset)
       }
       trip = quotient + 1L
+    } else if tail_head == 0x48 || tail_head == 0x53 {
+      // lt_s：只有首轮结果不小于常量时停止；否则计数器继续减小，
+      // 首轮之后的比较恒为真。
+      if count - step < compare_const {
+        gc_run_loop_unbounded(init_const.offset)
+      }
+      trip = 1L
+    } else if tail_head == 0x4C || tail_head == 0x57 {
+      // le_s：只有首轮结果大于常量时停止；否则同理恒为真。
+      if count - step <= compare_const {
+        gc_run_loop_unbounded(init_const.offset)
+      }
+      trip = 1L
+    } else if tail_head == 0x46 || tail_head == 0x51 {
+      // eq：序列严格递减，只有首轮恰好等于常量时再执行一轮。
+      if count - step == compare_const {
+        trip = 2L
+      } else {
+        trip = 1L
+      }
+    } else {
+      // ne：只有序列恰好到达常量时停止；否则比较恒为真。
+      if compare_const >= count || (count - compare_const) % step != 0L {
+        gc_run_loop_unbounded(init_const.offset)
+      }
+      trip = (count - compare_const) / step
     }
     tee_index = end - 4
   } else if tail_head == 0x49 || tail_head == 0x54 || tail_head == 0x48 ||

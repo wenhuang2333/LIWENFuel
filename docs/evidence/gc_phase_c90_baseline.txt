@@ -1,0 +1,65 @@
+gc-phase-c90-baseline: gc-phase-c90-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 287
+source-digest-sha256: baa49d9e5dbbecaeb5f9380d7e420becf672c7b0d9fb7610044b911f283df589
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-i32-gt-one-original-sha256: 84b3a2d045414f806ce4f8ef5c32c0de9f6d1b265f12457b356960c45a061839
+fixture-i32-gt-one-instrumented-sha256: 2edfadf7f1e370c288568fca457bb4987bceb5cf8d20b6a485cdb41096d5c963
+fixture-i64-gt-one-original-sha256: 3ed38d25180de0709b026c3ba9f5b7f1bdbab71d6baa8ada0f772a29d813284a
+fixture-i64-gt-one-instrumented-sha256: 130502ac8325e133dd2cf8485cf1dab3d318fb01a09ba54a36e6f3275772adaa
+fixture-i32-ge-one-original-sha256: e1e67eb437126c8c340a0dc4816783c0992db5ae6f9ee0cb263d94b3f9f2cd43
+fixture-i32-ge-one-instrumented-sha256: d094aed5e9fa97fe688363d0039bba5fecf75d7b9c4d99dce669e9c98d24100d
+fixture-i32-lt-zero-original-sha256: a82e9674f9e1ea3cf0a39258e52fa11de0e3de635ffb6fbb4e07c6f331d7ab6e
+fixture-i32-lt-zero-instrumented-sha256: 55ae120363ea4527ba413e5c3da0dface5a7450d9ba4ed60e2ee8a30e71559cc
+fixture-i64-lt-one-original-sha256: bd39cc614d2c3a39616155fcce107f3f4598d544027490d36d77f60b9357e1b5
+fixture-i64-lt-one-instrumented-sha256: fefc0da6f6ac8d389ea3238e6b68082d88bf668f71710b88adfa93d7a1415d07
+fixture-i32-le-zero-original-sha256: 16c20c8e30e1daf059d4db76581394cdb4758c55e044e7493041eabea8663023
+fixture-i32-le-zero-instrumented-sha256: e65d9571a6b6111636613a576f2aa4a7b49c6e0ac13c08a33b13eac6e780ea74
+fixture-i64-le-one-original-sha256: 2c654073ddd9d6e37b547de81e28e73a31e60203636ee81ab5f53c2bc54e6352
+fixture-i64-le-one-instrumented-sha256: ef693b60c233c822aac1fb6340105affc5eb7dd30b3411a758388887c11d5024
+fixture-i32-eq-one-original-sha256: fc74e2ea833eb3409abc80245999b723efce11338a4335470a1a26b6cf98846d
+fixture-i32-eq-one-instrumented-sha256: 874d0219dbc7f09e3ae3144256afb4b103838c7216cda01175a6ec78872c2857
+fixture-i64-eq-zero-original-sha256: e23e864f86d0b9da9b49cbd6d668fe97765d1659917c85ce1d3d477d3ef021f2
+fixture-i64-eq-zero-instrumented-sha256: 7257ef3d63871725c0e96b90ebda9c5ac2b8d4546d8ed4bdd89e737d89736246
+fixture-i32-ne-zero-original-sha256: 8e61d28a952b88fab402641c49ebb6e7e252590a9faecb5658e6113274e9e6a8
+fixture-i32-ne-zero-instrumented-sha256: 4ebe17abc4481c02a64ba45e9d5fb6d2a8a9e1ee49eece085e0c8db7a8d9e616
+fixture-i64-ne-one-original-sha256: c270011f9a69f5f23844dd9c9ac1579b8728be8375df365347624d613a0220f4
+fixture-i64-ne-one-instrumented-sha256: 5dbd9d9a0fbf7948679c1391f1147c2faa5bba6c25fa0ae377b78ed794d981f3
+fixture-i32-gt-const-two-original-sha256: 0ed4f37bc37bebe8246eadaf5aafc4c3db81bae1d59c2b35c32b84e9042cc8c7
+fixture-i32-gt-const-two-instrumented-sha256: 114548477be2ed230afc3ef7deff2b0613db8d634c5daefb299000b076d0531f
+fixture-i32-ne-const-two-original-sha256: 689d1f45b90773a73944bc152956426fddf4353031e07e11a5e978e83218e64d
+fixture-i32-ne-const-two-instrumented-sha256: 8f075c36c7b04502098304a6b3c4ebd8244678e8f7eff10fc7bcfcad94bd2fe8
+fixture-i32-eq-init-unknown-original-sha256: a0a8439cca919e8333015ec9a99e657c439b43f00c6122e4dd1d1465ff96a803
+fixture-i32-eq-init-unknown-instrumented-sha256: 0060956f6d5d97c2b5880bcabf2c8316f1ef443f1c4cccf5ed6621b066451903
+differential: i32-gt-one bound 6 charge 6; i64-gt-one bound 4 charge 4; i32-ge-one bound 6 charge 6; i32-lt-zero bound 2 charge 2; i64-lt-one bound 2 charge 2; i32-le-zero bound 2 charge 2; i64-le-one bound 2 charge 2; i32-eq-one bound 4 charge 4; i64-eq-zero bound 4 charge 4; i32-ne-zero bound 6 charge 6; i64-ne-one bound 4 charge 4; i32-gt-const-two control-flow loop-cycle bound none expected 2 charge 4; i32-ne-const-two control-flow loop-cycle bound none expected 2 charge 4; i32-eq-init-unknown control-flow loop-cycle bound none expected 2 charge 2; budget 1 below expected 6 charge 2
+differential-pre: pre-C90 (source 2c6dfbc) all fourteen fixtures were control-flow/loop-cycle; C90 turns eleven bounded and keeps the three controls control-flow
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c90_test 257/257 cases passed
+contract-c89: gc_phase_c89_test 155/155 cases passed
+contract-c88: gc_phase_c88_test 125/125 cases passed
+contract-c87: gc_phase_c87_test 155/155 cases passed
+contract-c86: gc_phase_c86_test 142/142 cases passed
+contract-c85: gc_phase_c85_test 159/159 cases passed
+contract-c84: gc_phase_c84_test 138/138 cases passed (i32-wrap-ascend-init bounded since C85)
+contract-c83: gc_phase_c83_test 163/163 cases passed
+contract-c82: gc_phase_c82_test 190/190 cases passed
+contract-c81: gc_phase_c81_test 151/151 cases passed
+contract-c80: gc_phase_c80_test 151/151 cases passed
+contract-c79: gc_phase_c79_test 155/155 cases passed
+contract-c78: gc_phase_c78_test 151/151 cases passed
+contract-c77: gc_phase_c77_test 151/151 cases passed
+contract-c76: gc_phase_c76_test 151/151 cases passed
+contract-c8: gc_phase_c8_test 159/159 cases passed (ascending-signed bounded since C86)
+contract-c18: gc_phase_c18_test 150/150 cases passed (nonleaf-noncanonical bounded since C86)
+contract-c17: gc_phase_c17_test 184/184 cases passed (diff-noncanonical bounded since C86)
+contract-c75: gc_phase_c75_test 159/159 cases passed
+contract-c50: gc_phase_c50_test 125/125 cases passed
+external: wasm-tools validate 28/28 modules agreed
+moon-tests: src/wasm 106/106 and src/gcprofile 852/852 on each of wasm, wasm-gc, js, native; native full suite 1466/1466
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
