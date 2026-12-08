@@ -11440,8 +11440,10 @@ test "gc c92: a call result that reads a mutable global stays out of the conditi
 }
 
 ///|
-/// 对照：被调函数带一个 i32 参数（类型 3），不是零参数形状，结果未知。
-test "gc c92: a call with an argument keeps the condition unknown" {
+/// C92 对照经 C98 改写：被调函数带一个 i32 参数（类型 3），实参 0 在 C98
+/// 的调用上下文中求值为 0，`eqz` 为真，写入全局 1 的臂可达，循环保持
+/// loop-cycle；判定与此前相同，但原因从“未知”变为“已知为真”。
+test "gc c98: a parameterized call with a zero result folds the condition true" {
   let shape = @gcprofile.gc_run_shape(
     gc92_test_module(
       gc92_test_helper(b"\x41\x00\x10\x02\x50"), b"\x00\x20\x00\xac\x0b", 3,
@@ -12127,4 +12129,308 @@ test "gc c96: a constant conversion in an externref segment is LF-E002" {
     _ => abort("expected LF-E002")
   }
   assert_eq(error.code(), "LF-E002")
+}
+
+///|
+/// C98 夹具模块：三个函数——导出根 `() -> i32`、带一个 i32 参数并返回 i32
+/// 的辅助函数、被调函数（类型由 `callee_type` 选择：2 为 `(i32) -> i64`、
+/// 3 为 `(i32) -> (i64, i64)`、4 为 `(i32, i64) -> i64`、5 为
+/// `(f32) -> i64`、6 为 `(i64) -> i64`）。被调函数只经直接调用进入。
+fn gc98_test_module(
+  helper_body : Bytes,
+  callee_body : Bytes,
+  callee_type : Int,
+  global_payload : Bytes,
+) -> Bytes {
+  let types = b"\x07" + b"\x60\x00\x01\x7f" + b"\x60\x01\x7f\x01\x7f" +
+    b"\x60\x01\x7f\x01\x7e" + b"\x60\x01\x7f\x02\x7e\x7e" +
+    b"\x60\x02\x7f\x7e\x01\x7e" + b"\x60\x01\x7d\x01\x7e" +
+    b"\x60\x01\x7e\x01\x7e"
+  let funcs = b"\x03\x00\x01" + gc4_test_uleb(callee_type)
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x03" +
+    gc4_test_uleb(gc72_test_root().length()) + gc72_test_root() +
+    gc4_test_uleb(helper_body.length()) + helper_body +
+    gc4_test_uleb(callee_body.length()) + callee_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01" + gc4_test_uleb(types.length()) + types +
+    b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+    b"\x06" + gc4_test_uleb(global_payload.length()) + global_payload +
+    b"\x07" + gc4_test_uleb(exports.length()) + exports +
+    b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+/// C98：条件窗口里的带参数直接调用按已知实参求值：`i32.const 5; call 2;
+/// i64.eqz`，被调函数把参数符号扩展为 i64 后返回 5，`eqz` 为假，写入
+/// 全局 1 的臂不可达，循环有界 8。
+test "gc c98: a parameterized call with a known nonzero result folds the condition false" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_test_module(
+      gc92_test_helper(b"\x41\x05\x10\x02\x50"), b"\x00\x20\x00\xac\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C98：实参 0 时被调函数的 i64 结果来自参数运算 `(0 + 1)`，结果 1，
+/// `eqz` 为假，循环同样有界。
+test "gc c98: a parameterized callee computes over a zero argument" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_test_module(
+      gc92_test_helper(b"\x41\x00\x10\x02\x50"),
+      b"\x00\x20\x00\xac\x42\x01\x7c\x0b", 2, gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C98：实参 3 乘以 2 得 6，`eqz` 为假，i64 乘法在调用上下文内求值。
+test "gc c98: an i64 multiplier over the argument folds the condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_test_module(
+      gc92_test_helper(b"\x41\x03\x10\x02\x50"),
+      b"\x00\x20\x00\xac\x42\x02\x7e\x0b", 2, gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C98：混合参数 `(i32, i64) -> i64` 按栈上类型逐位核对并分别种子；
+/// `3 + 4` 得 7，`eqz` 为假。
+test "gc c98: mixed i32 and i64 arguments seed the callee" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_test_module(
+      gc92_test_helper(b"\x41\x03\x42\x04\x10\x02\x50"),
+      b"\x00\x20\x00\xad\x20\x01\x7c\x0b", 4, gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C98：单 i64 参数的被调函数 (`(i64) -> i64`) 同样按实参种子；返回 5，
+/// `eqz` 为假。
+test "gc c98: an i64 parameter seeds the callee" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_test_module(
+      gc92_test_helper(b"\x42\x05\x10\x02\x50"), b"\x00\x20\x00\x0b", 6,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C98 辅助函数体：与 `gc92_test_helper` 相同，另加调用方给出的尾随写入。
+fn gc98_test_helper_extra(condition : Bytes, extra : Bytes) -> Bytes {
+  gc78_test_entry_helper(b"", b"\x01\x03\x7f", condition, extra)
+}
+
+///|
+/// C98 对照：实参来自被阻止的可变全局（尾随写入把全局 2 写为 7，不动点
+/// 使 `global.get 2` 变为未知），调用窗口失败，条件未知，写入可达。
+test "gc c98: an unknown global argument keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_test_module(
+      gc98_test_helper_extra(b"\x23\x02\x10\x02\x50", b"\x41\x07\x24\x02"),
+      b"\x00\x20\x00\xac\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C98 对照：被调函数返回多个结果（类型 3），不能作为单个 i64 结果使用，
+/// 条件保持未知。
+test "gc c98: a multi-result callee keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_test_module(
+      gc92_test_helper(b"\x41\x00\x10\x02\x1a\x50"),
+      b"\x00\x42\x05\x42\x07\x0b", 3, gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C98 对照：被调函数返回 i32（类型 1），不是 i64 结果形状，条件保持未知。
+test "gc c98: a non-i64 callee keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_test_module(
+      gc92_test_helper(b"\x41\x00\x10\x02\x45"), b"\x00\x20\x00\x0b", 1,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C98 对照：双参数被调函数只给一个实参，窗口无法闭合，条件未知。
+test "gc c98: a missing argument keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_test_module(
+      gc92_test_helper(b"\x41\x03\x10\x02\x50"),
+      b"\x00\x20\x00\xad\x20\x01\x7c\x0b", 4, gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C98 对照：实参类型与参数类型不符（双参数情形第一个实参为 i64），
+/// 窗口失败，条件未知。
+test "gc c98: a mismatched argument kind keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_test_module(
+      gc92_test_helper(b"\x42\x03\x42\x04\x10\x02\x50"),
+      b"\x00\x20\x00\xad\x20\x01\x7c\x0b", 4, gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C98 对照：被调函数读取自己的未写入局部（非参数局部在调用上下文中保持
+/// 未知初值），结果不可求，条件未知。
+test "gc c98: an unwritten callee local keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_test_module(
+      gc92_test_helper(b"\x41\x00\x10\x02\x50"),
+      b"\x01\x01\x7f\x20\x01\xac\x0b", 2, gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C98：被调函数读取尚未被阻止的可变 i64 全局（全局 3 为可变 6，函数
+/// 体内从未写入）时取值 6，`eqz` 为假，循环有界；该值随后由 C81 外层
+/// 最大不动点复核。
+test "gc c98: an assumed-constant mutable global in the callee folds the condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_test_module(
+      gc92_test_helper(b"\x41\x00\x10\x02\x50"), b"\x00\x23\x03\x0b", 2,
+      gc92_test_globals4(b"\x7e\x01\x42\x06\x0b"),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C98 对照：同一可变全局在可达位置被写入 7，不动点把它置为未知，被调
+/// 函数的结果随之未知，`eqz` 条件回到未知，写入全局 1 的臂可达。若调用
+/// 上下文读到首轮的 0，条件会折叠为假并误判有界。
+test "gc c98: a blocked mutable global in the callee keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_test_module(
+      gc98_test_helper_extra(b"\x41\x03\x10\x02\x50", b"\x41\x07\x24\x02"),
+      b"\x00\x20\x00\xad\x23\x02\xad\x7c\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C98 嵌套夹具：四个函数——导出根、辅助函数、带参数被调函数 A（类型 2）
+/// 与其被调函数 B（`()` 或 `(i32) -> i64`，由 `callee_b_type` 选择）。
+fn gc98_chain_module(
+  helper_body : Bytes,
+  callee_a_body : Bytes,
+  callee_b_body : Bytes,
+  callee_b_type : Int,
+  global_payload : Bytes,
+) -> Bytes {
+  let types = b"\x04" + b"\x60\x00\x01\x7f" + b"\x60\x01\x7f\x01\x7f" +
+    b"\x60\x01\x7f\x01\x7e" + b"\x60\x00\x01\x7e"
+  let funcs = b"\x04\x00\x01\x02" + gc4_test_uleb(callee_b_type)
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x04" +
+    gc4_test_uleb(gc72_test_root().length()) + gc72_test_root() +
+    gc4_test_uleb(helper_body.length()) + helper_body +
+    gc4_test_uleb(callee_a_body.length()) + callee_a_body +
+    gc4_test_uleb(callee_b_body.length()) + callee_b_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01" + gc4_test_uleb(types.length()) + types +
+    b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+    b"\x06" + gc4_test_uleb(global_payload.length()) + global_payload +
+    b"\x07" + gc4_test_uleb(exports.length()) + exports +
+    b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+/// C98：带参数被调函数 A 直接调用零参数被调函数 B（B 返回 5），A 的结果
+/// 为 5，`eqz` 为假；嵌套的零参数调用仍按常量来源求值。
+test "gc c98: a parameterized callee may read a zero-parameter constant" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_chain_module(
+      gc92_test_helper(b"\x41\x00\x10\x02\x50"),
+      b"\x00\x10\x03\x0b", b"\x00\x42\x05\x0b", 3, gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C98 对照：带参数被调函数 A 调用另一个带参数被调函数 B，嵌套的带参数
+/// 调用不在本轮切片内，A 的结果未知，条件保持未知。
+test "gc c98: a nested parameterized call keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc98_chain_module(
+      gc92_test_helper(b"\x41\x00\x10\x02\x50"),
+      b"\x00\x41\x09\x10\x03\x0b", b"\x00\x20\x00\xac\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
 }

@@ -725,6 +725,164 @@ fn gc_run_param_kinds(
 }
 
 ///|
+/// C98：条件窗口内的带参数直接调用上下文。按绝对函数索引保存可求值的
+/// 被调函数：必须是定义函数、参数全部为 i32/i64、恰返回一个 i64，且
+/// 函数体以 `end` 结束、可按单表达式扫描覆盖。导入函数、多结果、非 i64
+/// 结果、非整数参数与无函数体的条目一律不可用，调用保持未知。
+priv struct GcRunCallContext {
+  usable : Array[Bool]
+  param_kinds : Array[Array[Int]]
+  body_instrs : Array[Array[@wasm.Instr]]
+  body_locals : Array[Array[Int]]
+}
+
+///|
+/// C98：空上下文：所有直接调用都按 C92 的零参数规则求值。
+fn gc_run_empty_call_context() -> GcRunCallContext {
+  {
+    usable: [],
+    param_kinds: [],
+    body_instrs: [],
+    body_locals: [],
+  }
+}
+
+///|
+/// C98：被调函数是否恰返回一个 i64。
+fn gc_run_single_i64_result(
+  graph : @wasm.GcTypeGraph,
+  m : @wasm.Module,
+  body_index : Int,
+) -> Bool {
+  if body_index >= 0 && body_index < m.funcs.length() {
+    let type_index = m.funcs[body_index]
+    for def in graph.types {
+      if def.index == type_index {
+        return def.results.length() == 1 && def.results[0] == "i64"
+      }
+    }
+  }
+  false
+}
+
+///|
+/// C98：构建条件窗口的带参数调用上下文。参数须全部为 i32/i64；结果须
+/// 恰为一个 i64；函数体以 `end` 结束。条目只记录可求值的被调函数，其余
+/// 位置保持不可用。
+fn gc_run_call_context(
+  graph : @wasm.GcTypeGraph,
+  m : @wasm.Module,
+) -> GcRunCallContext {
+  let imported = m.imported_func_count()
+  let total = imported + m.codes.length()
+  let usable : Array[Bool] = []
+  let param_kinds : Array[Array[Int]] = []
+  let body_instrs : Array[Array[@wasm.Instr]] = []
+  let body_locals : Array[Array[Int]] = []
+  let mut i = 0
+  while i < total {
+    usable.push(false)
+    param_kinds.push([])
+    body_instrs.push([])
+    body_locals.push([])
+    i = i + 1
+  }
+  let mut k = 0
+  while k < m.codes.length() {
+    let kinds = gc_run_param_kinds(graph, m, k)
+    let mut numeric = kinds.length() > 0
+    for kind in kinds {
+      if kind == 0 {
+        numeric = false
+      }
+    }
+    if numeric && gc_run_single_i64_result(graph, m, k) {
+      let instrs = m.codes[k].instrs
+      if instrs.length() >= 2 && instrs[instrs.length() - 1].opcode == 0x0B {
+        usable[imported + k] = true
+        param_kinds[imported + k] = kinds
+        body_instrs[imported + k] = instrs
+        body_locals[imported + k] = gc_run_local_kinds(graph, m, k)
+      }
+    }
+    k = k + 1
+  }
+  {
+    usable: usable,
+    param_kinds: param_kinds,
+    body_instrs: body_instrs,
+    body_locals: body_locals,
+  }
+}
+
+///|
+/// C98：可求值被调函数的参数个数；不可用时返回 -1。
+fn gc_run_call_context_param_count(
+  calls : GcRunCallContext,
+  target : Int,
+) -> Int {
+  if target >= 0 && target < calls.usable.length() && calls.usable[target] {
+    calls.param_kinds[target].length()
+  } else {
+    -1
+  }
+}
+
+///|
+/// C98：在调用点按已知实参元组求值一个带参数被调函数。函数体按
+/// `gc_run_i64_expression_value` 求值，参数局部按实参种子，其余局部保持
+/// 未知初值；表达式内的直接调用仍只用零参数规则（`i64_results`），因此
+/// 带参数的嵌套调用保持未知。结果须非负，否则返回 -1。
+fn gc_run_call_context_value(
+  calls : GcRunCallContext,
+  target : Int,
+  args_i32 : Array[Int64],
+  args_i64 : Array[Int64],
+  global_values : Array[Int64],
+  i64_global_values : Array[Int64],
+  i64_results : Array[Int64],
+) -> Int64 {
+  if target < 0 || target >= calls.usable.length() || !calls.usable[target] {
+    return -1L
+  }
+  let instrs = calls.body_instrs[target]
+  if instrs.length() < 2 || instrs[instrs.length() - 1].opcode != 0x0B {
+    return -1L
+  }
+  let last = instrs.length() - 2
+  if gc_run_i64_expression_start(instrs, last, i64_results) != 0 {
+    return -1L
+  }
+  let kinds = calls.body_locals[target]
+  let i32_values : Array[Int64] = []
+  let i64_values : Array[Int64] = []
+  let mut i = 0
+  while i < kinds.length() {
+    i32_values.push(-1L)
+    i64_values.push(-1L)
+    i = i + 1
+  }
+  let params = calls.param_kinds[target]
+  let mut p = 0
+  while p < params.length() {
+    if params[p] == 0x7f {
+      if p < args_i32.length() {
+        i32_values[p] = args_i32[p]
+      }
+    } else if params[p] == 0x7e {
+      if p < args_i64.length() {
+        i64_values[p] = args_i64[p]
+      }
+    }
+    p = p + 1
+  }
+  gc_run_i64_expression_value(
+    instrs, last, kinds, global_values, i64_global_values, i32_values,
+    i64_values, -1, i64_results,
+  )
+}
+
+///|
 /// 求一个零参数、返回单个 i64 的函数体的已知结果。函数体须是一条覆盖
 /// 全体的纯 i64 表达式：常量、已知不可变 i32/i64 全局、窗口内
 /// `local.set`/`local.tee` 写入的已知局部、i32/i64 二元运算与比较、
@@ -941,6 +1099,7 @@ fn gc_run_literal_window_value(
   condition_i32 : Array[Int64],
   condition_i64 : Array[Int64],
   constant_i64_results : Array[Int64],
+  calls : GcRunCallContext,
 ) -> (Int64, Int) {
   if k <= 0 || k > instrs.length() {
     return (-1L, -1)
@@ -959,7 +1118,10 @@ fn gc_run_literal_window_value(
         @wasm.Imm::Idx(value) => value
         _ => -1
       }
-      if gc_run_direct_i64_result_at(constant_i64_results, target) >= 0L {
+      let param_count = gc_run_call_context_param_count(calls, target)
+      if param_count > 0 {
+        need = need + param_count - 1
+      } else if gc_run_direct_i64_result_at(constant_i64_results, target) >= 0L {
         need = need - 1
       } else {
         return (-1L, -1)
@@ -1031,21 +1193,85 @@ fn gc_run_literal_window_value(
         @wasm.Imm::Idx(value) => value
         _ => -1
       }
-      let value = gc_run_direct_i64_result_at(constant_i64_results, target)
-      if value < 0L {
-        failed = true
+      let param_count = gc_run_call_context_param_count(calls, target)
+      if param_count > 0 {
+        if sp < param_count {
+          failed = true
+        } else {
+          let args_i32 : Array[Int64] = []
+          let args_i64 : Array[Int64] = []
+          let mut q = 0
+          while q < param_count {
+            args_i32.push(-1L)
+            args_i64.push(-1L)
+            q = q + 1
+          }
+          let params = calls.param_kinds[target]
+          let base = sp - param_count
+          let mut usable_args = true
+          let mut a = 0
+          while a < param_count {
+            let value_kind = kinds[base + a]
+            let value = stack[base + a]
+            if params[a] == 0x7f {
+              if value_kind != 1 || value < 0L {
+                usable_args = false
+              } else {
+                args_i32[a] = value
+              }
+            } else if params[a] == 0x7e {
+              if value_kind != 0 || value < 0L {
+                usable_args = false
+              } else {
+                args_i64[a] = value
+              }
+            } else {
+              usable_args = false
+            }
+            a = a + 1
+          }
+          if !usable_args {
+            failed = true
+          } else {
+            let value = gc_run_call_context_value(
+              calls, target, args_i32, args_i64, condition_i32,
+              condition_i64, constant_i64_results,
+            )
+            if value < 0L {
+              failed = true
+            } else {
+              sp = base
+              if sp < stack.length() {
+                stack[sp] = value
+              } else {
+                stack.push(value)
+              }
+              if sp < kinds.length() {
+                kinds[sp] = 0
+              } else {
+                kinds.push(0)
+              }
+              sp = sp + 1
+            }
+          }
+        }
       } else {
-        if sp < stack.length() {
-          stack[sp] = value
+        let value = gc_run_direct_i64_result_at(constant_i64_results, target)
+        if value < 0L {
+          failed = true
         } else {
-          stack.push(value)
+          if sp < stack.length() {
+            stack[sp] = value
+          } else {
+            stack.push(value)
+          }
+          if sp < kinds.length() {
+            kinds[sp] = 0
+          } else {
+            kinds.push(0)
+          }
+          sp = sp + 1
         }
-        if sp < kinds.length() {
-          kinds[sp] = 0
-        } else {
-          kinds.push(0)
-        }
-        sp = sp + 1
       }
     } else if op == 0x23 {
       match instrs[j].imm {
@@ -1237,6 +1463,7 @@ fn gc_run_literal_condition(
   condition_i32 : Array[Int64],
   condition_i64 : Array[Int64],
   constant_i64_results : Array[Int64],
+  calls : GcRunCallContext,
 ) -> Int64 {
   if k <= 0 || k > instrs.length() {
     return -1L
@@ -1261,7 +1488,7 @@ fn gc_run_literal_condition(
   }
   let (value, kind) = gc_run_literal_window_value(
     instrs, k, stable_i32, stable_i64, condition_i32, condition_i64,
-    constant_i64_results,
+    constant_i64_results, calls,
   )
   if kind != 1 {
     return -1L
@@ -1362,6 +1589,7 @@ fn gc_run_entry_local_values(
   local_kinds : Array[Int],
   param_count : Int,
   constant_i64_results : Array[Int64],
+  calls : GcRunCallContext,
 ) -> (Array[Int64], Array[Int64]) {
   let entry_end = gc_run_first_control_index(instrs)
   let written : Array[Bool] = []
@@ -1414,7 +1642,7 @@ fn gc_run_entry_local_values(
             written[target] = true
             let (value, kind) = gc_run_literal_window_value(
               instrs, w, state_i32, state_i64, condition_i32, condition_i64,
-              constant_i64_results,
+              constant_i64_results, calls,
             )
             if value < 0L || kind < 0 || kind > 1 {
               conflicts[target] = true
@@ -1512,6 +1740,7 @@ fn gc_run_stable_local_values(
   local_kinds : Array[Int],
   param_count : Int,
   constant_i64_results : Array[Int64],
+  calls : GcRunCallContext,
 ) -> (Array[Int64], Array[Int64]) {
   let n = instrs.length()
   let entry_end = gc_run_first_control_index(instrs)
@@ -1565,7 +1794,7 @@ fn gc_run_stable_local_values(
             }
             let (value, kind) = gc_run_literal_window_value(
               instrs, w, no_stable_i32, no_stable_i64, condition_i32,
-              condition_i64, constant_i64_results,
+              condition_i64, constant_i64_results, calls,
             )
             if value < 0L || kind < 0 || kind > 1 {
               conflicts[target] = true
@@ -1599,7 +1828,7 @@ fn gc_run_stable_local_values(
     if merge_end >= 0 {
       first_if_cond = gc_run_literal_condition(
         instrs, entry_end, entry_i32, entry_i64, condition_i32, condition_i64,
-        constant_i64_results,
+        constant_i64_results, calls,
       )
     }
   }
@@ -1681,6 +1910,7 @@ fn gc_run_reachable_instrs_at(
   first_i32 : Array[Int64],
   first_i64 : Array[Int64],
   constant_i64_results : Array[Int64],
+  calls : GcRunCallContext,
 ) -> Array[Bool] {
   let n = instrs.length()
   let reachable : Array[Bool] = []
@@ -1710,7 +1940,7 @@ fn gc_run_reachable_instrs_at(
       }
       let condition = gc_run_literal_condition(
         instrs, k, at_i32, at_i64, condition_i32, condition_i64,
-        constant_i64_results,
+        constant_i64_results, calls,
       )
       if condition == 0L {
         then_live.push(false)
@@ -1747,7 +1977,7 @@ fn gc_run_reachable_instrs_at(
       }
       if gc_run_literal_condition(
         instrs, k, at_i32, at_i64, condition_i32, condition_i64,
-        constant_i64_results,
+        constant_i64_results, calls,
       ) == 1L {
         live = false
       }
@@ -1774,7 +2004,7 @@ fn gc_run_reachable_instrs(
 ) -> Array[Bool] {
   gc_run_reachable_instrs_at(
     instrs, stable_i32, stable_i64, condition_i32, condition_i64, -1,
-    stable_i32, stable_i64, [],
+    stable_i32, stable_i64, [], gc_run_empty_call_context(),
   )
 }
 
@@ -2896,6 +3126,7 @@ fn gc_run_blocked_globals(
   let constant_i64_results = gc_run_constant_i64_results(
     graph, m, m.imported_func_count(), m.codes.length(),
   )
+  let calls = gc_run_call_context(graph, m)
   let mut changed = true
   while changed {
     changed = false
@@ -2947,20 +3178,21 @@ fn gc_run_blocked_globals(
       let first_at = gc_run_first_control_index(instrs)
       let (entry_i32, entry_i64) = gc_run_entry_local_values(
         instrs, condition_i32, condition_i64, local_kinds, seed_param_count,
-        constant_i64_results,
+        constant_i64_results, calls,
       )
       let condition_reach = gc_run_reachable_instrs_at(
         instrs, no_stable_i32, no_stable_i64, condition_i32, condition_i64,
-        first_at, entry_i32, entry_i64, constant_i64_results,
+        first_at, entry_i32, entry_i64, constant_i64_results, calls,
       )
       let (stable_i32, stable_i64) = gc_run_stable_local_values(
         instrs, condition_i32, condition_i64, entry_i32, entry_i64,
         condition_reach, local_kinds, seed_param_count, constant_i64_results,
+        calls,
       )
       reachable_codes.push(
         gc_run_reachable_instrs_at(
           instrs, stable_i32, stable_i64, condition_i32, condition_i64,
-          first_at, entry_i32, entry_i64, constant_i64_results,
+          first_at, entry_i32, entry_i64, constant_i64_results, calls,
         ),
       )
       r = r + 1
@@ -5725,7 +5957,7 @@ fn gc_run_loop_body_step_source(
           if target == source {
             let (value, kind) = gc_run_literal_window_value(
               instrs, i, no_i32, no_i64, global_values, i64_global_values,
-              i64_results,
+              i64_results, gc_run_empty_call_context(),
             )
             if value < 0L || kind < 0 || kind != expected_kind || value < 1L {
               return (-1L, -1)
@@ -5743,6 +5975,7 @@ fn gc_run_loop_body_step_source(
                       let (entry_value, entry_kind) = gc_run_literal_window_value(
                         instrs, e, no_i32, no_i64, global_values,
                         i64_global_values, i64_results,
+                        gc_run_empty_call_context(),
                       )
                       if entry_value < 1L || entry_kind != expected_kind ||
                         entry_value != value {
@@ -6340,7 +6573,7 @@ fn gc_run_loop_trip(
             // 与入口值未知时的求值口径相同。
             let (written, written_kind) = gc_run_literal_window_value(
               instrs, k, no_i32, no_i64, global_values, i64_global_values,
-              i64_results,
+              i64_results, gc_run_empty_call_context(),
             )
             let expected = if value >= 0 && value < local_kinds.length() &&
               local_kinds[value] == 0x7e {

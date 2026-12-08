@@ -1,0 +1,52 @@
+gc-phase-c98-baseline: gc-phase-c98-baseline-1
+date: 2026-12-09
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 303
+source-digest-sha256: 84bf873b8e8412878b9f923e36bc98acbada5220fabf1ff055b9e12676d4473f
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-param-extend-five-original-sha256: 8098331ea6085a4ce9d247577663a83526d8b5ba7df6611562929d627609b029
+fixture-param-extend-five-instrumented-sha256: 72d0da280fbe8cac3c80fd9ced8a658501e7ac42134e879900b94a1512d99143
+fixture-param-br-if-zero-original-sha256: 876ff0d272d3f9ec840f8e49959b621d7047e078b9c1e01ad1217e08447f8ba0
+fixture-param-br-if-zero-instrumented-sha256: 1a9786647c5201130accf702c81a1227a21fe10f7389310080a6f6948ec5e60a
+differential: differential: nine condition-window fixtures fold a parameterised direct call with known arguments to a bounded loop (extended argument 5, argument plus one, argument times two, mixed (i32, i64) arguments, an i64 argument, a wrapped nonzero result, an assumed-constant mutable global, a parameterised callee reading a zero-parameter constant, and an argument-zero br_if skipping the differing write); eight controls stay loop-cycle (a true zero argument, an argument read from a blocked mutable global, a multi-result callee, a non-i64 callee, an unwritten callee local, a callee reading a blocked mutable global, a nested parameterised call, and an argument-five br_if keeping the write reachable); all 34 original and instrumented modules are wasm-tools valid
+differential-pre: the pre-C98 CLI built from source commit e76c8fc keeps all 17/17 fixtures loop-cycle under gc_phase_c98_test --legacy (221/221 cases); the nine bounded verdicts are introduced by the C98 condition-window parameterised call evaluation, no other fixture changes its verdict class, and the C92 contract (327/327) still passes with its zero-argument parameterised control unchanged
+boundary: boundary: condition-window direct calls accept only defined functions with all-i32/i64 parameters, exactly one i64 result and a single-expression body; arguments come from the window's typed stack and are checked against the parameter kinds; the body is evaluated per call with parameter seeds, non-parameter locals unknown, and the round's condition arrays as global sources, inside the C81 outer maximum fixed point; multi-result selection, non-i64 results, non-integer parameters, nested parameterised calls, write windows and loop-bound windows stay unknown and are recorded; the real MoonBit wasm-gc artifact stays rejected and gc-restricted-1 remains defined-analysis without runtime receipts
+bounded-classes: param-extend-five, param-add-one, param-mul-two, param-mixed, param-i64-seed, param-wrap-five, param-mutable-global, param-nested-zero, param-br-if-zero
+control-classes: param-true-zero, param-unknown-arg, param-multi, param-non-i64, param-unwritten-local, param-blocked-global, param-nested-param, param-br-if-five
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c98_test 286/286 cases passed
+contract-c97: gc_phase_c97_test 41/41 cases passed
+contract-c96: gc_phase_c96_test 177/177 cases passed
+contract-c95: gc_phase_c95_test 121/121 cases passed
+contract-c94: gc_phase_c94_test 168/168 cases passed
+contract-c93: gc_phase_c93_test 236/236 cases passed
+contract-c92: gc_phase_c92_test 327/327 cases passed
+contract-c91: gc_phase_c91_test 161/161 cases passed
+contract-c90: gc_phase_c90_test 257/257 cases passed
+contract-c89: gc_phase_c89_test 155/155 cases passed
+contract-c88: gc_phase_c88_test 125/125 cases passed
+contract-c87: gc_phase_c87_test 155/155 cases passed
+contract-c86: gc_phase_c86_test 142/142 cases passed
+contract-c85: gc_phase_c85_test 159/159 cases passed
+contract-c84: gc_phase_c84_test 138/138 cases passed
+contract-c83: gc_phase_c83_test 163/163 cases passed (extended table initializer and element expression still rejected)
+contract-c82: gc_phase_c82_test 190/190 cases passed (extended table initializer still rejected)
+contract-c81: gc_phase_c81_test 151/151 cases passed
+contract-c80: gc_phase_c80_test 151/151 cases passed
+contract-c79: gc_phase_c79_test 155/155 cases passed
+contract-c78: gc_phase_c78_test 151/151 cases passed
+contract-c77: gc_phase_c77_test 151/151 cases passed
+contract-c76: gc_phase_c76_test 151/151 cases passed
+contract-c8: gc_phase_c8_test 159/159 cases passed
+contract-c18: gc_phase_c18_test 150/150 cases passed
+contract-c17: gc_phase_c17_test 184/184 cases passed
+contract-c75: gc_phase_c75_test 159/159 cases passed
+contract-c50: gc_phase_c50_test 125/125 cases passed
+external: wasm-tools validate 34/34 modules agreed
+moon-tests: src/wasm 112/112 and src/gcprofile 923/923 on each of wasm, wasm-gc, js, native; native full suite 1543/1543
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
