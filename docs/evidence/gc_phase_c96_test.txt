@@ -1,0 +1,4 @@
+gc-phase-c96: real MoonBit wasm-gc artifact examples/moonbit_gc/probe.wasm rejected by gc-restricted-1 (LF-E002); still a blocker
+gc-phase-c96: external wasm-tools validate 25/25 modules agreed (20 valid, 5 invalid)
+gc-phase-c96: 6 fixture(s) instrumented and driven; 13 boundary class(es) rejected before analysis
+gc-phase-c96: 177/177 cases passed
