@@ -1415,9 +1415,12 @@ fn gc_run_entry_local_values(
 /// 因为 Wasm 局部以 0 初始化而本规则不建模零初始化，`end` 之前的读取可能
 /// 先于写入。C79 起，函数体内从未被写入、非参数且声明为 i32/i64 的局部
 /// 以声明的零初值为常量：它在任何位置读取都是 0，不受 `end` 前读取限制
-/// 影响；只要任意位置出现写入（即使不可达），本规则不再适用，改由 C74–C78
-/// 的写入判定。参数局部的初值来自调用实参，非整数局部仍未知。返回按局部
-/// 索引对齐的 i32/i64 已知值数组，未知为 -1。
+/// 影响。C80 起写入不再一律使该规则失效：只要每一次条件可达的写入都折叠
+/// 出同一类型与声明的非负常量 0，或者针对该局部的写入全部条件不可达，
+/// 读取仍是 0——写入前读到声明的零初值，写入后读到折叠的 0，两者相同；
+/// 任一可达写入未知、异值或类型不符时保持未知。参数局部的初值来自调用
+/// 实参，非整数局部仍未知。返回按局部索引对齐的 i32/i64 已知值数组，
+/// 未知为 -1。
 fn gc_run_stable_local_values(
   instrs : Array[@wasm.Instr],
   condition_i32 : Array[Int64],
@@ -1538,11 +1541,16 @@ fn gc_run_stable_local_values(
         established = first_if_else >= 0 && then_writes && else_writes
       }
     }
-    if conflicts[q] || !established {
+    let zero_stable = !conflicts[q] && q < local_kinds.length() &&
+      q >= param_count &&
+      (kinds[q] < 0 ||
+       (local_kinds[q] == 0x7f && kinds[q] == 1 && stable_i32[q] == 0L) ||
+       (local_kinds[q] == 0x7e && kinds[q] == 0 && stable_i64[q] == 0L))
+    if (conflicts[q] || !established) && !zero_stable {
       stable_i32[q] = -1L
       stable_i64[q] = -1L
     }
-    if !written[q] && q < local_kinds.length() && q >= param_count {
+    if zero_stable {
       if local_kinds[q] == 0x7f {
         stable_i32[q] = 0L
         stable_i64[q] = -1L

@@ -151,12 +151,13 @@ FIXTURES = {
         "bound": 8, "charge": 8, "static": 4, "sites": 2, "bodies": 2,
         "edges": 1, "executions": 1,
     },
-    # the then arm contains a nested if, so the arms are not straight-line.
+    # the then arm contains a nested if, so the arms are not straight-line;
+    # the nested write is 1, so the later condition stays unknown.
     "merge-arms-nested": {
         "payload": module75(
             ROOT_BODY,
             local_helper(
-                b"\x41\x01\x04\x40\x41\x01\x04\x40\x41\x00\x21\x02\x0b"
+                b"\x41\x01\x04\x40\x41\x01\x04\x40\x41\x01\x21\x02\x0b"
                 b"\x05\x41\x00\x21\x02\x0b")),
         "kind": "control", "expected": 2, "charge": 8,
     },

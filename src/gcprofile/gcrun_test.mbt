@@ -9219,7 +9219,7 @@ test "gc c76: an unknown condition without an else keeps the local unknown" {
     gc22_test_global_module(
       gc72_test_root(),
       gc74_test_local_helper(
-        b"\x20\x00\x04\x40\x41\x00\x21\x02\x0b",
+        b"\x20\x00\x04\x40\x41\x01\x21\x02\x0b",
         b"\x20\x02", b"", b""),
       gc72_test_globals(),
     ),
@@ -9342,7 +9342,7 @@ test "gc c77: a condition read before its entry write keeps the local unknown" {
     gc22_test_global_module(
       gc72_test_root(),
       gc74_test_local_helper(
-        b"\x20\x02\x04\x40\x41\x00\x21\x02\x05\x41\x00\x21\x02\x0b",
+        b"\x20\x02\x04\x40\x41\x00\x21\x02\x05\x41\x01\x21\x02\x0b",
         b"\x20\x02", b"", b""),
       gc72_test_globals(),
     ),
@@ -9547,7 +9547,7 @@ test "gc c75: nested merge arms keep the local unknown" {
     gc22_test_global_module(
       gc72_test_root(),
       gc74_test_local_helper(
-        b"\x41\x01\x04\x40\x41\x01\x04\x40\x41\x00\x21\x02\x0b" +
+        b"\x41\x01\x04\x40\x41\x01\x04\x40\x41\x01\x21\x02\x0b" +
         b"\x05\x41\x00\x21\x02\x0b",
         b"\x20\x02", b"", b""),
       gc72_test_globals(),
@@ -9775,4 +9775,143 @@ test "gc c79: an i64 zero-initialized local feeds a later condition" {
   assert_eq(shape.shape_reason, "bounded-loop")
   assert_eq(shape.expected_charge, 8L)
   assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c80: a zero write after the read keeps the later condition at zero" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x02", b"\x41\x00\x21\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c80: a zero write in the dead arm keeps the later condition at zero" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x20\x02\x04\x40\x41\x01\x21\x02\x05\x41\x00\x21\x02\x0b",
+        b"\x01\x03\x7f", b"\x20\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c80: an i64 zero write keeps the later condition at zero" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x41\x00\x04\x40\x41\x00\x21\x02\x0b",
+        b"\x02\x02\x7f\x01\x7e", b"\x20\x03\x42\x00\x52",
+        b"\x42\x00\x21\x03"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c80: two zero writes agree" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x02",
+        b"\x41\x00\x21\x02\x41\x00\x21\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c80: a later one write keeps the local unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x02", b"\x41\x01\x21\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c80: conflicting zero and one writes stay unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x02",
+        b"\x41\x00\x21\x02\x41\x01\x21\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c80: an unknown window write stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x02", b"\x23\x01\x21\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c80: a parameter zero write stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x00", b"\x41\x00\x21\x00"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
 }

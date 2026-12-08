@@ -121,10 +121,11 @@ FIXTURES = {
         "bound": 8, "charge": 8, "static": 4, "sites": 2, "bodies": 2,
         "edges": 1, "executions": 1,
     },
-    # the condition is the unknown parameter, and the skip path writes nothing.
+    # the condition is the unknown parameter, and the skip path writes nothing;
+    # the executed arm writes 1, so the later condition stays unknown.
     "unknown-condition-without-else": {
         "payload": module76(
-            ROOT_BODY, local_helper(b"\x20\x00\x04\x40\x41\x00\x21\x02\x0b")),
+            ROOT_BODY, local_helper(b"\x20\x00\x04\x40\x41\x01\x21\x02\x0b")),
         "kind": "control", "expected": 2, "charge": 8,
     },
     # the unknown condition leaves both arms possible with differing values.

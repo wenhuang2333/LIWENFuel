@@ -145,10 +145,11 @@ FIXTURES = {
             b"\x20\x02\x04\x40\x41\x00\x21\x02\x05\x41\x00\x21\x02\x0b")),
         "kind": "control", "expected": 2, "charge": 8,
     },
-    # the first if's condition reads the target local before any entry write.
+    # the first if's condition reads the target local before any entry write;
+    # the executed else arm writes 1, so the later condition stays unknown.
     "condition-reads-unwritten-target": {
         "payload": module77(ROOT_BODY, local_helper(
-            b"\x20\x02\x04\x40\x41\x00\x21\x02\x05\x41\x00\x21\x02\x0b")),
+            b"\x20\x02\x04\x40\x41\x00\x21\x02\x05\x41\x01\x21\x02\x0b")),
         "kind": "control", "expected": 2, "charge": 8,
     },
     # the condition reads the parameter local 0, whose value comes from the
