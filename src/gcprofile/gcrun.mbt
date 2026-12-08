@@ -2608,12 +2608,14 @@ fn gc_run_reachable_functions(m : @wasm.Module) -> Array[Bool] {
 /// 函数导出、start 与直接调用闭包）之外的定义函数体的写入也不计入扫描，
 /// 表、元素段、导入表、间接调用或 `ref.func` 存在时仍按全函数扫描；其余
 /// 写入仍全部覆盖；导出项一律阻止；导入全局没有初始化表达式，由调用方
-/// 直接记为未知。C72 起，未被导出且在任何可达函数体内都没有 `global.set`
-/// 目标的可变定义全局也进入条件数组，读取其折叠初始常量；写入扫描按函数
-/// 体结构进行、不看条件收窄本身，因此条件数组与不动点之间没有循环依赖，
-/// 已写过的可变全局即使写入折叠回初始值也不进入条件数组。C72 起条件窗口
-/// 的 `local.get` 还可读取本函数的入口常量局部（见
-/// `gc_run_stable_local_values`）。
+/// 直接记为未知。C72 起条件窗口的 `local.get` 还可读取本函数的入口常量
+/// 局部（见 `gc_run_stable_local_values`）。C72 至 C80 条件数组按语法写入
+/// 扫描排除被写过的可变全局；C81 起改为外层最大不动点：未被导出的常量
+/// 初始化可变定义全局先以折叠初始常量进入条件数组，每轮用当前 blocked 集
+/// 重建已知与条件数组并重算各函数体的可达图，内层写入不动点只增 blocked；
+/// 条件收窄因而可以排除针对自身或其他假定常量全局的写入，任一收窄后仍
+/// 可达的异值写入都会阻止该全局并在下一轮把它逐出条件数组，blocked 不再
+/// 增长时得到的常量假设自洽。
 fn gc_run_blocked_globals(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
@@ -2631,135 +2633,114 @@ fn gc_run_blocked_globals(
     }
   }
   let reachable_functions = gc_run_reachable_functions(m)
-  let written_globals : Array[Bool] = []
-  let mut wg = 0
-  while wg < total {
-    written_globals.push(false)
-    wg = wg + 1
-  }
-  let mut wc = 0
-  while wc < m.codes.length() {
-    if wc < reachable_functions.length() && reachable_functions[wc] {
-      for ins in m.codes[wc].instrs {
-        if ins.opcode == 0x24 {
-          match ins.imm {
-            @wasm.Imm::Idx(value) =>
-              if value >= 0 && value < total {
-                written_globals[value] = true
-              }
-            _ => ()
-          }
-        }
-      }
-    }
-    wc = wc + 1
-  }
   let imported = m.imported_global_count()
-  let known_i32 : Array[Int64] = []
-  let known_i64 : Array[Int64] = []
-  let condition_i32 : Array[Int64] = []
-  let condition_i64 : Array[Int64] = []
-  let mut g = 0
-  while g < total {
-    known_i32.push(-1L)
-    known_i64.push(-1L)
-    condition_i32.push(-1L)
-    condition_i64.push(-1L)
-    g = g + 1
-  }
-  let mut d = 0
-  while d < m.globals.length() {
-    let entry = m.globals[d]
-    let index = imported + d
-    if entry.length() >= 2 && entry[1].to_int() == 0x00 {
-      let i32_value = gc_run_global_entry_value(entry, false)
-      let i64_value = gc_run_i64_global_entry_value(entry, false)
-      known_i32[index] = i32_value
-      known_i64[index] = i64_value
-      condition_i32[index] = i32_value
-      condition_i64[index] = i64_value
-    } else if entry.length() >= 2 && entry[1].to_int() == 0x01 &&
-      index >= 0 && index < blocked.length() && !blocked[index] {
-      known_i32[index] = gc_run_global_entry_value(entry, true)
-      known_i64[index] = gc_run_i64_global_entry_value(entry, true)
-      if index >= 0 && index < written_globals.length() &&
-        !written_globals[index] {
-        condition_i32[index] = known_i32[index]
-        condition_i64[index] = known_i64[index]
-      }
-    }
-    d = d + 1
-  }
-  let reachable_codes : Array[Array[Bool]] = []
-  let no_stable_i32 : Array[Int64] = []
-  let no_stable_i64 : Array[Int64] = []
-  let mut r = 0
-  while r < m.codes.length() {
-    let instrs = m.codes[r].instrs
-    let param_count = gc_run_param_count(graph, m, r)
-    let local_kinds = if param_count >= 0 {
-      gc_run_local_kinds(graph, m, r)
-    } else {
-      []
-    }
-    let seed_param_count = if param_count >= 0 { param_count } else { 0 }
-    let first_at = gc_run_first_control_index(instrs)
-    let (entry_i32, entry_i64) = gc_run_entry_local_values(
-      instrs, condition_i32, condition_i64, local_kinds, seed_param_count,
-    )
-    let condition_reach = gc_run_reachable_instrs_at(
-      instrs, no_stable_i32, no_stable_i64, condition_i32, condition_i64,
-      first_at, entry_i32, entry_i64,
-    )
-    let (stable_i32, stable_i64) = gc_run_stable_local_values(
-      instrs, condition_i32, condition_i64, entry_i32, entry_i64,
-      condition_reach, local_kinds, seed_param_count,
-    )
-    reachable_codes.push(
-      gc_run_reachable_instrs_at(
-        instrs, stable_i32, stable_i64, condition_i32, condition_i64,
-        first_at, entry_i32, entry_i64,
-      ),
-    )
-    r = r + 1
-  }
   let mut changed = true
   while changed {
     changed = false
-    let mut c = 0
-    while c < m.codes.length() {
-      let instrs = m.codes[c].instrs
-      let reachable = reachable_codes[c]
-      let body_reachable = c >= 0 && c < reachable_functions.length() &&
-        reachable_functions[c]
-      let mut j = 0
-      while j < instrs.length() {
-        let ins = instrs[j]
-        if body_reachable && ins.opcode == 0x24 && reachable[j] {
-          match ins.imm {
-            @wasm.Imm::Idx(value) =>
-              if value >= imported && value < total && !blocked[value] {
-                let entry = m.globals[value - imported]
-                let mutable = entry.length() >= 2 && entry[1].to_int() == 0x01
-                if mutable {
-                  let same = j > 0 &&
-                    gc_run_global_write_keeps_constant(
-                      instrs, j - 1, entry, known_i32, known_i64,
-                    )
-                  if !same {
-                    blocked[value] = true
-                    known_i32[value] = -1L
-                    known_i64[value] = -1L
-                    changed = true
+    let known_i32 : Array[Int64] = []
+    let known_i64 : Array[Int64] = []
+    let condition_i32 : Array[Int64] = []
+    let condition_i64 : Array[Int64] = []
+    let mut g = 0
+    while g < total {
+      known_i32.push(-1L)
+      known_i64.push(-1L)
+      condition_i32.push(-1L)
+      condition_i64.push(-1L)
+      g = g + 1
+    }
+    let mut d = 0
+    while d < m.globals.length() {
+      let entry = m.globals[d]
+      let index = imported + d
+      if entry.length() >= 2 && entry[1].to_int() == 0x00 {
+        let i32_value = gc_run_global_entry_value(entry, false)
+        let i64_value = gc_run_i64_global_entry_value(entry, false)
+        known_i32[index] = i32_value
+        known_i64[index] = i64_value
+        condition_i32[index] = i32_value
+        condition_i64[index] = i64_value
+      } else if entry.length() >= 2 && entry[1].to_int() == 0x01 &&
+        index >= 0 && index < blocked.length() && !blocked[index] {
+        known_i32[index] = gc_run_global_entry_value(entry, true)
+        known_i64[index] = gc_run_i64_global_entry_value(entry, true)
+        condition_i32[index] = known_i32[index]
+        condition_i64[index] = known_i64[index]
+      }
+      d = d + 1
+    }
+    let reachable_codes : Array[Array[Bool]] = []
+    let no_stable_i32 : Array[Int64] = []
+    let no_stable_i64 : Array[Int64] = []
+    let mut r = 0
+    while r < m.codes.length() {
+      let instrs = m.codes[r].instrs
+      let param_count = gc_run_param_count(graph, m, r)
+      let local_kinds = if param_count >= 0 {
+        gc_run_local_kinds(graph, m, r)
+      } else {
+        []
+      }
+      let seed_param_count = if param_count >= 0 { param_count } else { 0 }
+      let first_at = gc_run_first_control_index(instrs)
+      let (entry_i32, entry_i64) = gc_run_entry_local_values(
+        instrs, condition_i32, condition_i64, local_kinds, seed_param_count,
+      )
+      let condition_reach = gc_run_reachable_instrs_at(
+        instrs, no_stable_i32, no_stable_i64, condition_i32, condition_i64,
+        first_at, entry_i32, entry_i64,
+      )
+      let (stable_i32, stable_i64) = gc_run_stable_local_values(
+        instrs, condition_i32, condition_i64, entry_i32, entry_i64,
+        condition_reach, local_kinds, seed_param_count,
+      )
+      reachable_codes.push(
+        gc_run_reachable_instrs_at(
+          instrs, stable_i32, stable_i64, condition_i32, condition_i64,
+          first_at, entry_i32, entry_i64,
+        ),
+      )
+      r = r + 1
+    }
+    let mut round_changed = true
+    while round_changed {
+      round_changed = false
+      let mut c = 0
+      while c < m.codes.length() {
+        let instrs = m.codes[c].instrs
+        let reachable = reachable_codes[c]
+        let body_reachable = c >= 0 && c < reachable_functions.length() &&
+          reachable_functions[c]
+        let mut j = 0
+        while j < instrs.length() {
+          let ins = instrs[j]
+          if body_reachable && ins.opcode == 0x24 && reachable[j] {
+            match ins.imm {
+              @wasm.Imm::Idx(value) =>
+                if value >= imported && value < total && !blocked[value] {
+                  let entry = m.globals[value - imported]
+                  let mutable = entry.length() >= 2 && entry[1].to_int() == 0x01
+                  if mutable {
+                    let same = j > 0 &&
+                      gc_run_global_write_keeps_constant(
+                        instrs, j - 1, entry, known_i32, known_i64,
+                      )
+                    if !same {
+                      blocked[value] = true
+                      known_i32[value] = -1L
+                      known_i64[value] = -1L
+                      changed = true
+                      round_changed = true
+                    }
                   }
                 }
-              }
-            _ => ()
+              _ => ()
+            }
           }
+          j = j + 1
         }
-        j = j + 1
+        c = c + 1
       }
-      c = c + 1
     }
   }
   blocked

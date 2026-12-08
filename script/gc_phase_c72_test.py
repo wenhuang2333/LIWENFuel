@@ -105,9 +105,9 @@ FIXTURES = {
         "bound": 8, "charge": 8, "static": 4, "sites": 2, "bodies": 2,
         "edges": 1, "executions": 1,
     },
-    # a reachable same-value write to global 2 excludes it from conditions.
+    # a reachable differing write to global 2 keeps it out of conditions.
     "mutable-global-written": {
-        "payload": module72(ROOT_BODY, global_helper(b"\x41\x00\x24\x02"), GLOBALS),
+        "payload": module72(ROOT_BODY, global_helper(b"\x41\x01\x24\x02"), GLOBALS),
         "kind": "control", "expected": 2, "charge": 8,
     },
     # exporting global 2 lets the host write it: still unknown.

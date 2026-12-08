@@ -8712,11 +8712,11 @@ fn gc72_test_local_helper(
 }
 
 ///|
-test "gc c72: a reachable write keeps the mutable global condition unknown" {
+test "gc c72: a reachable differing write keeps the mutable global condition unknown" {
   let shape = @gcprofile.gc_run_shape(
     gc22_test_global_module(
       gc72_test_root(),
-      gc72_test_global_helper(b"\x23\x02", b"\x41\x00\x24\x02"),
+      gc72_test_global_helper(b"\x23\x02", b"\x41\x01\x24\x02"),
       gc72_test_globals(),
     ),
     "run",
@@ -9908,6 +9908,135 @@ test "gc c80: a parameter zero write stays unknown" {
       gc78_test_entry_helper(
         b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
         b"\x01\x03\x7f", b"\x20\x00", b"\x41\x00\x21\x00"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C81 夹具的四个全局：0 与 1 为可变 i32 6，2 为可变 i32 0，3 为可变 i64 0。
+fn gc81_test_globals_i64() -> Bytes {
+  b"\x04\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x01\x41\x00\x0b" +
+  b"\x7e\x01\x42\x00\x0b"
+}
+
+///|
+test "gc c81: a same-value global write keeps the condition known" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x00\x24\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+}
+
+///|
+test "gc c81: a differing write in the pruned arm keeps the condition known" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02",
+        b"\x23\x02\x04\x40\x41\x01\x24\x02\x05\x41\x00\x21\x03\x0b"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+}
+
+///|
+test "gc c81: an expression write folding to the initial value keeps the condition known" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x00\x41\x00\x6a\x24\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+}
+
+///|
+test "gc c81: an i64 global write folding to zero keeps the condition known" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x03\x42\x00\x52", b"\x42\x00\x24\x03"),
+      gc81_test_globals_i64(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+}
+
+///|
+test "gc c81: a differing global write keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x01\x24\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c81: a same-value write followed by a differing write keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02",
+        b"\x41\x00\x24\x02\x41\x01\x24\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c81: a write of a known non-initial constant keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x06\x24\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c81: a write of another known global keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x23\x00\x24\x02"),
       gc72_test_globals(),
     ),
     "run",

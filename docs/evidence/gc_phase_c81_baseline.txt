@@ -1,0 +1,40 @@
+gc-phase-c81-baseline: gc-phase-c81-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 269
+source-digest-sha256: 68ea7985024b1fb5749be00a603a6f8877bbec7608b20263d8392729ee9f09c5
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-same-value-global-write-original-sha256: f27d1891b26d1cbf813812647147d5ea0a5fbd73d1bc8e11e4c39e415af7f011
+fixture-same-value-global-write-instrumented-sha256: 7e75eef053074a0ab3781c706a7fc70506ffe0f111467e8331a9796d7c844daa
+fixture-pruned-arm-differing-write-original-sha256: 25dfe882a507e2629acfb318d09e7bcba325bcf2b7a56b820ac1467b477b88a3
+fixture-pruned-arm-differing-write-instrumented-sha256: 36a98c4e4511fd8a1a673ae0d6ffcfd0c8f2d8837c65bee099e8454dd1185111
+fixture-expression-write-folds-to-initial-original-sha256: bc3f8b18fda772c3e0b60724f2ff559d8e7f07ab8a982455073b8232df1be441
+fixture-expression-write-folds-to-initial-instrumented-sha256: 34ac4fc51be7bd55c1317211b116f16147b68feed48cbbe48e5ac8d6ee8bde99
+fixture-i64-global-write-folds-to-zero-original-sha256: d06a213d1a16d149a60983dc819aaf5d8e1e7ea7c114e32c43077faf7571e791
+fixture-i64-global-write-folds-to-zero-instrumented-sha256: fbda73001b69b28ed5e5a1ad95635367222a9265dc4169ec7059098d34308cec
+fixture-differing-global-write-original-sha256: d28ac3da690acc771fa53a48072f43473209fa1684810a92b214aa13589dfa52
+fixture-differing-global-write-instrumented-sha256: 4b5bfbc9dc95be6be8dd346e75324c8d49ceba221a11d292a29b988c4b272965
+fixture-same-then-differing-write-original-sha256: 61ff06ef8fcb9d8513c76d85e22f3ab1d9919791368ad3847ad36d1a4d82a007
+fixture-same-then-differing-write-instrumented-sha256: 3313fbff789fb67086d6f949d01e2b79e9a03e31239b87f3fa9c541089bcb96b
+fixture-non-initial-constant-global-write-original-sha256: 2e0ba1df9c3864087b41b0dc774e03c4e497f97cff6dbdb6992f4ae2d5ecd812
+fixture-non-initial-constant-global-write-instrumented-sha256: 2e46811dc459ea2e5160d84020c6ab6653d8208aaec573f867e7829881f93c9a
+fixture-write-of-another-known-global-original-sha256: 5a42a2683e34ea726e866367c36068f26f057b8c05fbf94baed05261810f5b72
+fixture-write-of-another-known-global-instrumented-sha256: 510d2c459c5bbbea5395157b2110d1de78b4858d50a300ae57b07d557c2d6a91
+differential: same-value-global-write bound 8 charge 8; pruned-arm-differing-write bound 8 charge 8; expression-write-folds-to-initial bound 8 charge 8; i64-global-write-folds-to-zero bound 8 charge 8; differing-global-write control-flow loop-cycle bound none expected 2 charge 8; same-then-differing-write control-flow loop-cycle bound none expected 2 charge 8; non-initial-constant-global-write control-flow loop-cycle bound none expected 2 charge 8; write-of-another-known-global control-flow loop-cycle bound none expected 2 charge 8; pre-C81 (source a9eee8f): all eight control-flow loop-cycle bound none expected 2 charge 8; budget 1 below expected 8 charge 2
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c81_test 151/151 cases passed
+contract-c80: gc_phase_c80_test 151/151 cases passed
+contract-c79: gc_phase_c79_test 155/155 cases passed
+contract-c78: gc_phase_c78_test 151/151 cases passed
+contract-c77: gc_phase_c77_test 151/151 cases passed
+contract-c76: gc_phase_c76_test 151/151 cases passed
+contract-c75: gc_phase_c75_test 159/159 cases passed
+contract-c74: gc_phase_c74_test 159/159 cases passed
+external: wasm-tools validate 16/16 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 784/784 on each of wasm, wasm-gc, js, native; native full suite 1390/1390
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
