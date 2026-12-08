@@ -1,6 +1,6 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-12-08T10:13:02.150678+00:00",
+  "generated_at": "2026-12-08T11:41:08.656461+00:00",
   "release": {
     "status": "candidate",
     "blockers": [
@@ -9,17 +9,17 @@
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
-    "tested_commit": "4c1c22cc19f19bc6a7dd488692254898c816d123",
-    "current_commit": "76788365eeac544b54af22f289b9de3bd9b9f2e2",
+    "tested_commit": "fa9650000c8c9a7b3f928b24d84bbee817a34889",
+    "current_commit": "361e1431e677132820a2f97a6836d319a9d868f1",
     "dirty": false
   },
   "evidence": {
-    "commit": "76788365eeac544b54af22f289b9de3bd9b9f2e2",
+    "commit": "361e1431e677132820a2f97a6836d319a9d868f1",
     "status": "verified",
     "manifest": "docs/evidence/evidence-manifest.json",
-    "manifest_sha256": "abaee64b8e2264f985f52742ca707cfda06470ab8c548c512d08e312e13a58a3",
+    "manifest_sha256": "e65d4fc6ad4a6dc4d41766e971b7e6c2de78948e22914a7b739328becc4f8820",
     "asset_inventory": "docs/evidence/release-assets.json",
-    "asset_inventory_sha256": "8e55320c56557ec9f042cb9883279b779fcc98af6d93a1bab0c995dcada21da2"
+    "asset_inventory_sha256": "b9dd04607a76d3bb06f40de0c07ca858e50097e64388c1731a29298c8dee05c2"
   },
   "tag": {
     "name": null,
@@ -32,7 +32,7 @@
   "cli": {
     "evidence": "docs/evidence/cli-identity.txt",
     "version": "liwenfuel 0.2.0 (LFS-1)",
-    "sha256": "6eff278cf06fad954951dda7dd27efad1df05da4fdb15604b30ff7f81a46ea89",
+    "sha256": "c677ef349b476a4e2d728a8529b4bd6079fdbf2c0209d801d3b2444231fb10b2",
     "binary_matches_evidence": true,
     "self_identity_sha256": "6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9"
   },
