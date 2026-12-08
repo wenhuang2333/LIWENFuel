@@ -18,11 +18,12 @@ either blocks the global (unknown loop argument, `loop-cycle`) or is pruned
 (the loop stays bounded at 8). Bounded fixtures cover a second same-value
 write after the conditional `if`, two same-value entry writes, same-value
 writes in both merge arms, and a same-value write inside the loop. Control
-fixtures cover a differing second write, a same-value rewrite from a
-parameter, and an unreachable differing write; same-value merge arms without
-an entry write were a control fixture in C74 and became bounded in C75. They
-cover budget exhaustion, both engines, determinism, output files, schema
-validation and fail-closed rejections.
+fixtures cover a differing second write and a same-value rewrite from a
+parameter; same-value merge arms without an entry write became bounded in C75,
+and the unreachable differing write became bounded in C76 once writes in
+instructions already proven unreachable stopped participating. They cover
+budget exhaustion, both engines, determinism, output files, schema validation
+and fail-closed rejections.
 
 Usage: python3 script/gc_phase_c74_test.py [--cli PATH] [--wasm-tools PATH]
 Exit: 0 all cases passed; 1 failure; 77 dependency missing.
@@ -154,13 +155,16 @@ FIXTURES = {
             GLOBALS),
         "kind": "control", "expected": 2, "charge": 8,
     },
-    # the differing write sits in a structurally unreachable arm.
+    # the differing write sits in a structurally unreachable arm; C76 起该
+    # 写入不参与同值判定，本夹具为有界。
     "unreachable-different-write": {
         "payload": module74(
             ROOT_BODY,
             local_helper(b"\x41\x00\x21\x02\x41\x00\x04\x40\x41\x01\x21\x02\x0b"),
             GLOBALS),
-        "kind": "control", "expected": 2, "charge": 8,
+        "kind": "bounded",
+        "bound": 8, "charge": 8, "static": 4, "sites": 2, "bodies": 2,
+        "edges": 1, "executions": 1,
     },
 }
 

@@ -18,10 +18,11 @@ either blocks the global (unknown loop argument, `loop-cycle`) or is pruned
 (the loop stays bounded at 8). Bounded fixtures cover merge arms with no
 entry write, the same merge plus a later same-value write, the merge plus a
 same-value write inside the loop, and an i64 merge with an i64 comparison
-condition. Control fixtures cover a missing else arm, differing arm values,
-nested control inside an arm, and a condition that reads the local before the
-merge. They cover budget exhaustion, both engines, determinism, output files,
-schema validation and fail-closed rejections.
+condition. The missing else arm and differing arm values became bounded in
+C76 because the known-true condition selects the then arm; control fixtures
+cover nested control inside an arm and a condition that reads the local
+before the merge. They cover budget exhaustion, both engines, determinism,
+output files, schema validation and fail-closed rejections.
 
 Usage: python3 script/gc_phase_c75_test.py [--cli PATH] [--wasm-tools PATH]
 Exit: 0 all cases passed; 1 failure; 77 dependency missing.
@@ -131,18 +132,24 @@ FIXTURES = {
         "bound": 8, "charge": 8, "static": 4, "sites": 2, "bodies": 2,
         "edges": 1, "executions": 1,
     },
-    # the first if has no else, so the false path never writes the local.
+    # the first if has no else; the known-true condition selects the then arm,
+    # so C76 起该夹具为有界。
     "merge-arms-without-else": {
         "payload": module75(
             ROOT_BODY, local_helper(b"\x41\x01\x04\x40\x41\x00\x21\x02\x0b")),
-        "kind": "control", "expected": 2, "charge": 8,
+        "kind": "bounded",
+        "bound": 8, "charge": 8, "static": 4, "sites": 2, "bodies": 2,
+        "edges": 1, "executions": 1,
     },
-    # the two arms write different constants.
+    # the two arms write different constants, but the known-true condition
+    # selects the then arm; C76 起该夹具为有界。
     "merge-arms-different": {
         "payload": module75(
             ROOT_BODY,
             local_helper(b"\x41\x01\x04\x40\x41\x00\x21\x02\x05\x41\x01\x21\x02\x0b")),
-        "kind": "control", "expected": 2, "charge": 8,
+        "kind": "bounded",
+        "bound": 8, "charge": 8, "static": 4, "sites": 2, "bodies": 2,
+        "edges": 1, "executions": 1,
     },
     # the then arm contains a nested if, so the arms are not straight-line.
     "merge-arms-nested": {

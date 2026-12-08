@@ -90,7 +90,8 @@
 - [GC-PHASE-C72-BASELINE.md](GC-PHASE-C72-BASELINE.md) — Phase C C72 只读来源条件基线：未被导出且在任何可达函数体内都没有 `global.set` 目标的可变定义全局进入条件数组，入口直线段内恰有一次非负字面写入的局部作为 `local.get` 条件叶子；写入或导出的可变全局、二次写入与非字面来源的局部保持未知（历史，自 2026-12-08 起由 C73 取代）
 - [GC-PHASE-C73-BASELINE.md](GC-PHASE-C73-BASELINE.md) — Phase C C73 常量表达式入口局部基线：入口常量局部的写入值由紧邻写入的纯常量表达式窗口求出，窗口可含字面常量、纯数值运算与已知全局，但不读其他局部；非零、负值、参数或其他局部叶子、二次写入与已写可变全局叶子保持未知（历史，自 2026-12-08 起由 C74 取代）
 - [GC-PHASE-C74-BASELINE.md](GC-PHASE-C74-BASELINE.md) — Phase C C74 同值条件局部基线：条件局部只要求入口直线段内至少一次写入，且全函数每次写入都求值出同一非负常量；条件 `if` 后的同值二写、两次同值入口写、汇合两臂同值写与循环体同值写均有界；异值写、无入口写、参数窗口与不可达异值写保持未知（历史，自 2026-12-08 起由 C75 取代）
-- [GC-PHASE-C75-BASELINE.md](GC-PHASE-C75-BASELINE.md) — Phase C C75 首分支同值汇合基线：没有入口写入的条件局部可由首个 void `if`/`else` 的两臂同值直线写入建立，且该局部全部 `local.get` 位于该 `if` 的 `end` 之后；缺 `else`、两臂异值、臂内嵌套控制与汇合前读取保持未知；无入口写的两臂同值夹具转为有界
+- [GC-PHASE-C75-BASELINE.md](GC-PHASE-C75-BASELINE.md) — Phase C C75 首分支同值汇合基线：没有入口写入的条件局部可由首个 void `if`/`else` 的两臂同值直线写入建立，且该局部全部 `local.get` 位于该 `if` 的 `end` 之后；缺 `else`、两臂异值、臂内嵌套控制与汇合前读取保持未知；无入口写的两臂同值夹具转为有界（历史，自 2026-12-08 起由 C76 取代）
+- [GC-PHASE-C76-BASELINE.md](GC-PHASE-C76-BASELINE.md) — Phase C C76 可达写入与可执行分支基线：同值判定只统计条件可达映射为真的写入，首分支按已知条件（0/1/未知）只要求实际执行路径上的同值写入；不可达异值写、已知真条件缺 `else`、已知真条件两臂异值与已知假条件两臂异值转为有界；未知条件、汇合前读取与循环后可达异值写保持未知
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

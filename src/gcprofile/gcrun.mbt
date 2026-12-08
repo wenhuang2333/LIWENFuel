@@ -1178,19 +1178,25 @@ fn gc_run_literal_condition(
 
 ///|
 /// C75：`instrs[lo..hi)` 中是否有写入（`local.set`/`local.tee`）目标为
-/// `target` 的指令。只按操作码与索引判断，不要求窗口可折叠。
+/// `target` 的指令。只按操作码与索引判断，不要求窗口可折叠。C76 起只统计
+/// `reachable` 为真的写入：可达映射由已知字面条件（条件窗口与条件全局）
+/// 给出，未执行臂中的写入不参与建立。
 fn gc_run_local_written_between(
   instrs : Array[@wasm.Instr],
   lo : Int,
   hi : Int,
   target : Int,
+  reachable : Array[Bool],
 ) -> Bool {
   let mut i = lo
   while i < hi && i < instrs.length() {
     let op = instrs[i].opcode
     if op == 0x21 || op == 0x22 {
       match instrs[i].imm {
-        @wasm.Imm::Idx(value) => if value == target { return true }
+        @wasm.Imm::Idx(value) =>
+          if value == target && i < reachable.length() && reachable[i] {
+            return true
+          }
         _ => ()
       }
     }
@@ -1230,17 +1236,20 @@ fn gc_run_local_read_before(
 /// 即使分支或循环体再次写入，值也不变，因此所有条件读取都看到该常量。
 /// 写入窗口见 `gc_run_literal_window_value`：可含字面常量、纯数值运算与
 /// `condition_i32`/`condition_i64` 给出的已知全局，但不读取其他局部。
-/// 不可达指令中的写入同样计入“全部写入”，因此只可能少判常量，不会多判。
-/// 没有入口写入的局部仍保持未知，但 C75 起：若函数首个控制流指令是
-/// void `if`/`else`、两臂均为直线型且两臂都写入该局部，则汇合点的值同样
-/// 由这两处同值写入决定；该局部的 `local.get` 还必须全部出现在 `if` 的
-/// `end` 之后，因为 Wasm 局部以 0 初始化而本规则不建模零初始化，`end`
-/// 之前的读取可能先于写入。返回按局部索引对齐的 i32/i64 已知值数组，
-/// 未知为 -1。
+/// 只把 `reachable` 为真的写入计入“全部写入”：C76 起可达映射由已知字面
+/// 条件（条件窗口与条件全局）与空的稳定局部数组给出，未执行臂中的异值或
+/// 未知窗口写入不参与判定。没有入口写入的局部仍保持未知，但 C75 起：若
+/// 函数首个控制流指令是 void `if`/`else`、两臂均为直线型，则按首分支条件
+/// 的实际执行路径建立：条件为真（1）时只要求 then 臂（含无 `else` 的跳过
+/// 路径）；条件为假（0）时只要求含 `else` 的 else 臂；条件未知时仍要求
+/// 两臂都写入。该局部的 `local.get` 还必须全部出现在 `if` 的 `end` 之后，
+/// 因为 Wasm 局部以 0 初始化而本规则不建模零初始化，`end` 之前的读取可能
+/// 先于写入。返回按局部索引对齐的 i32/i64 已知值数组，未知为 -1。
 fn gc_run_stable_local_values(
   instrs : Array[@wasm.Instr],
   condition_i32 : Array[Int64],
   condition_i64 : Array[Int64],
+  reachable : Array[Bool],
 ) -> (Array[Int64], Array[Int64]) {
   let n = instrs.length()
   let mut entry_end = n
@@ -1294,7 +1303,8 @@ fn gc_run_stable_local_values(
     if op == 0x21 || op == 0x22 {
       match instrs[w].imm {
         @wasm.Imm::Idx(target) =>
-          if target >= 0 && target < written.length() {
+          if target >= 0 && target < written.length() &&
+            w < reachable.length() && reachable[w] {
             if w < entry_end {
               entry_written[target] = true
             }
@@ -1326,19 +1336,38 @@ fn gc_run_stable_local_values(
   }
   let mut first_if_else = -1
   let mut first_if_end = -1
+  let mut first_if_cond = -1L
   if entry_end < n && instrs[entry_end].opcode == 0x04 {
     let (merge_else, merge_end) = gc_run_if_merge_layout(instrs, entry_end)
     first_if_else = merge_else
     first_if_end = merge_end
+    if merge_end >= 0 {
+      first_if_cond = gc_run_literal_condition(
+        instrs, entry_end, no_stable_i32, no_stable_i64, condition_i32,
+        condition_i64,
+      )
+    }
   }
   let mut q = 0
   while q < written.length() {
     let mut established = entry_written[q]
-    if !established && first_if_else >= 0 && first_if_end >= 0 &&
-      !gc_run_local_read_before(instrs, first_if_end, q) &&
-      gc_run_local_written_between(instrs, entry_end + 1, first_if_else, q) &&
-      gc_run_local_written_between(instrs, first_if_else + 1, first_if_end, q) {
-      established = true
+    if !established && first_if_end >= 0 &&
+      !gc_run_local_read_before(instrs, first_if_end, q) {
+      let then_hi = if first_if_else >= 0 { first_if_else } else { first_if_end }
+      let then_writes = gc_run_local_written_between(
+        instrs, entry_end + 1, then_hi, q, reachable,
+      )
+      let else_writes = first_if_else >= 0 &&
+        gc_run_local_written_between(
+          instrs, first_if_else + 1, first_if_end, q, reachable,
+        )
+      if first_if_cond == 1L {
+        established = then_writes
+      } else if first_if_cond == 0L {
+        established = first_if_else >= 0 && else_writes
+      } else {
+        established = first_if_else >= 0 && then_writes && else_writes
+      }
     }
     if conflicts[q] || !established {
       stable_i32[q] = -1L
@@ -2438,10 +2467,16 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
     d = d + 1
   }
   let reachable_codes : Array[Array[Bool]] = []
+  let no_stable_i32 : Array[Int64] = []
+  let no_stable_i64 : Array[Int64] = []
   let mut r = 0
   while r < m.codes.length() {
+    let condition_reach = gc_run_reachable_instrs(
+      m.codes[r].instrs, no_stable_i32, no_stable_i64, condition_i32,
+      condition_i64,
+    )
     let (stable_i32, stable_i64) = gc_run_stable_local_values(
-      m.codes[r].instrs, condition_i32, condition_i64,
+      m.codes[r].instrs, condition_i32, condition_i64, condition_reach,
     )
     reachable_codes.push(
       gc_run_reachable_instrs(

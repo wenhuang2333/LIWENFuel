@@ -9178,12 +9178,64 @@ test "gc c75: a later same-value write keeps the merge-established local constan
 }
 
 ///|
-test "gc c75: an if without an else keeps the local unknown" {
+test "gc c76: a known-true if without an else establishes the arm constant" {
   let shape = @gcprofile.gc_run_shape(
     gc22_test_global_module(
       gc72_test_root(),
       gc74_test_local_helper(
         b"\x41\x01\x04\x40\x41\x00\x21\x02\x0b",
+        b"\x20\x02", b"", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c76: a known-false if executes only the else arm" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc74_test_local_helper(
+        b"\x41\x00\x04\x40\x41\x01\x21\x02\x05\x41\x00\x21\x02\x0b",
+        b"\x20\x02", b"", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c76: an unknown condition without an else keeps the local unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc74_test_local_helper(
+        b"\x20\x00\x04\x40\x41\x00\x21\x02\x0b",
+        b"\x20\x02", b"", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c76: an unknown condition with differing arms keeps the local unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc74_test_local_helper(
+        b"\x20\x00\x04\x40\x41\x00\x21\x02\x05\x41\x01\x21\x02\x0b",
         b"\x20\x02", b"", b""),
       gc72_test_globals(),
     ),
@@ -9272,7 +9324,7 @@ test "gc c74: a same-value write from a parameter keeps the local unknown" {
 }
 
 ///|
-test "gc c74: an unreachable different-value write keeps the local unknown" {
+test "gc c76: an unreachable different-value write is ignored" {
   let shape = @gcprofile.gc_run_shape(
     gc22_test_global_module(
       gc72_test_root(),
@@ -9283,6 +9335,8 @@ test "gc c74: an unreachable different-value write keeps the local unknown" {
     ),
     "run",
   )
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
 }
