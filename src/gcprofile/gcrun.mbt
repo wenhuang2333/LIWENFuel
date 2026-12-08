@@ -783,6 +783,46 @@ fn gc_run_direct_i64_body_value(
 }
 
 ///|
+/// C92：只依赖常量来源的零参数 i64 函数体结果摘要。数组按绝对函数索引
+/// 排列，-1 表示未知。与 `gc_run_direct_i64_results` 的区别是这里的全局
+/// 已知值只取**不可变**字面初始化的定义全局：不读取任何可变全局，因此
+/// 不依赖 `gc_run_blocked_globals` 的写入不动点，整个分析过程中是常量。
+/// 函数体读取可变全局时返回 -1，不论该全局此刻是否被证明为常量——条件
+/// 窗口与写入窗口的已知值反过来决定哪些写入可达，若让依赖可变全局的
+/// 调用结果进入这两个窗口，求值会成环。被调函数本身也须是常量来源。
+fn gc_run_constant_i64_results(
+  graph : @wasm.GcTypeGraph,
+  m : @wasm.Module,
+  imported : Int,
+  body_count : Int,
+) -> Array[Int64] {
+  let immutable_i32 : Array[Int64] = []
+  let immutable_i64 : Array[Int64] = []
+  let total_globals = m.imported_global_count() + m.globals.length()
+  let mut g = 0
+  while g < total_globals {
+    immutable_i32.push(-1L)
+    immutable_i64.push(-1L)
+    g = g + 1
+  }
+  let imported_globals = m.imported_global_count()
+  let mut d = 0
+  while d < m.globals.length() {
+    let entry = m.globals[d]
+    if entry.length() >= 2 && entry[1].to_int() == 0x00 {
+      immutable_i32[imported_globals + d] = gc_run_global_entry_value(entry, false)
+      immutable_i64[imported_globals + d] = gc_run_i64_global_entry_value(
+        entry, false,
+      )
+    }
+    d = d + 1
+  }
+  gc_run_direct_i64_results(
+    graph, m, imported, body_count, immutable_i32, immutable_i64,
+  )
+}
+
+///|
 /// 零参数、返回单个 i64 的函数体结果摘要。数组按绝对函数索引（导入函数
 /// 各占一个 -1 占位）排列，-1 表示未知。C44 只接受恰为 `i64.const C`
 /// 的常量函数体；C48 起函数体可以是一个覆盖全体的纯 i64 表达式；C49 起
@@ -878,8 +918,11 @@ fn gc_run_open_ends(instrs : Array[@wasm.Instr]) -> Array[Int] {
 /// 自闭合的纯表达式，窗口内只允许字面常量与纯数值运算：`i32.const`、
 /// `i64.const`、`i32.eqz`（0x45）、`i64.eqz`（0x50）、0x46..0x4F 的 i32
 /// 比较、0x51..0x5A 的 i64 比较、0x6A..0x78 的 i32 二元运算、0x7C..0x8A
-/// 的 i64 二元运算、0xAC/0xAD 的 i32/i64 扩展与 0xC2..0xC4 的 i64 有符号
-/// 扩展，除取值叶子外不含调用或控制流。C63 起窗口按类型化栈求值：
+/// 的 i64 二元运算、0xAC/0xAD 的 i32 到 i64 扩展、0xA7 的 `i32.wrap_i64`
+/// 与 0xC2..0xC4 的 i64 有符号扩展，除取值叶子外不含调用或控制流。C92 起直接调用（0x10）也是
+/// 取值叶子：被调函数须是零参数、返回 i64 且结果只依赖常量来源（见
+/// `gc_run_constant_i64_results`），按 `constant_i64_results` 给出的
+/// 已知 i64 结果压栈；其他调用使窗口未知。C63 起窗口按类型化栈求值：
 /// i32 操作数与结果须在 0..2^31-1，i64 操作数与结果须在 0..2^63-1，比较与
 /// `eqz` 产生 i32，扩展改变类型。C64 起窗口中的
 /// `global.get`（0x23）也是取值叶子：按 `condition_i32`/`condition_i64`
@@ -897,6 +940,7 @@ fn gc_run_literal_window_value(
   stable_i64 : Array[Int64],
   condition_i32 : Array[Int64],
   condition_i64 : Array[Int64],
+  constant_i64_results : Array[Int64],
 ) -> (Int64, Int) {
   if k <= 0 || k > instrs.length() {
     return (-1L, -1)
@@ -910,8 +954,18 @@ fn gc_run_literal_window_value(
     let op = instrs[i].opcode
     if op == 0x41 || op == 0x42 || op == 0x23 || op == 0x20 {
       need = need - 1
+    } else if op == 0x10 {
+      let target = match instrs[i].imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      if gc_run_direct_i64_result_at(constant_i64_results, target) >= 0L {
+        need = need - 1
+      } else {
+        return (-1L, -1)
+      }
     } else if op == 0x45 || op == 0x50 || op == 0xAC || op == 0xAD ||
-      (op >= 0xC2 && op <= 0xC4) {
+      op == 0xA7 || (op >= 0xC2 && op <= 0xC4) {
       ()
     } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x51 && op <= 0x5A) ||
       (op >= 0x6A && op <= 0x78) || (op >= 0x7C && op <= 0x8A) {
@@ -971,6 +1025,27 @@ fn gc_run_literal_window_value(
           }
         }
         _ => failed = true
+      }
+    } else if op == 0x10 {
+      let target = match instrs[j].imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      let value = gc_run_direct_i64_result_at(constant_i64_results, target)
+      if value < 0L {
+        failed = true
+      } else {
+        if sp < stack.length() {
+          stack[sp] = value
+        } else {
+          stack.push(value)
+        }
+        if sp < kinds.length() {
+          kinds[sp] = 0
+        } else {
+          kinds.push(0)
+        }
+        sp = sp + 1
       }
     } else if op == 0x23 {
       match instrs[j].imm {
@@ -1108,13 +1183,13 @@ fn gc_run_literal_window_value(
         sp = sp - 1
         stack[sp - 1] = gc_run_i64_binop(op, a, b)
       }
-    } else if op == 0xAC {
+    } else if op == 0xAC || op == 0xAD {
       if sp < 1 || kinds[sp - 1] != 1 {
         failed = true
       } else {
         kinds[sp - 1] = 0
       }
-    } else if op == 0xAD {
+    } else if op == 0xA7 {
       if sp < 1 || kinds[sp - 1] != 0 {
         failed = true
       } else {
@@ -1152,7 +1227,8 @@ fn gc_run_literal_window_value(
 /// 当前一条指令是 `i32.const` 时直接返回 0 或 1（非 0 都算真，与 C61 的
 /// 字面条件一致）；否则用 `gc_run_literal_window_value` 求值条件窗口，
 /// 只有窗口成功且结果类型为 i32 时才返回 0 或 1，否则返回 -1 表示未知。
-/// C64/C72 的取值叶子与窗口规则见 `gc_run_literal_window_value`。
+/// C64/C72 的取值叶子与窗口规则见 `gc_run_literal_window_value`；C92 起
+/// 窗口内的直接调用按 `constant_i64_results` 读取常量来源的已知结果。
 fn gc_run_literal_condition(
   instrs : Array[@wasm.Instr],
   k : Int,
@@ -1160,6 +1236,7 @@ fn gc_run_literal_condition(
   stable_i64 : Array[Int64],
   condition_i32 : Array[Int64],
   condition_i64 : Array[Int64],
+  constant_i64_results : Array[Int64],
 ) -> Int64 {
   if k <= 0 || k > instrs.length() {
     return -1L
@@ -1184,6 +1261,7 @@ fn gc_run_literal_condition(
   }
   let (value, kind) = gc_run_literal_window_value(
     instrs, k, stable_i32, stable_i64, condition_i32, condition_i64,
+    constant_i64_results,
   )
   if kind != 1 {
     return -1L
@@ -1283,6 +1361,7 @@ fn gc_run_entry_local_values(
   condition_i64 : Array[Int64],
   local_kinds : Array[Int],
   param_count : Int,
+  constant_i64_results : Array[Int64],
 ) -> (Array[Int64], Array[Int64]) {
   let entry_end = gc_run_first_control_index(instrs)
   let written : Array[Bool] = []
@@ -1335,6 +1414,7 @@ fn gc_run_entry_local_values(
             written[target] = true
             let (value, kind) = gc_run_literal_window_value(
               instrs, w, state_i32, state_i64, condition_i32, condition_i64,
+              constant_i64_results,
             )
             if value < 0L || kind < 0 || kind > 1 {
               conflicts[target] = true
@@ -1403,7 +1483,8 @@ fn gc_run_entry_local_values(
 /// 类型。入口写入先于任何控制流条件执行（条件本身就是控制流指令）；此后
 /// 即使分支或循环体再次写入，值也不变，因此所有条件读取都看到该常量。
 /// 写入窗口见 `gc_run_literal_window_value`：可含字面常量、纯数值运算与
-/// `condition_i32`/`condition_i64` 给出的已知全局，但不读取其他局部。
+/// `condition_i32`/`condition_i64` 给出的已知全局，但不读取其他局部；
+/// C92 起窗口内的直接调用按 `constant_i64_results` 读取常量来源的已知结果。
 /// 只把 `reachable` 为真的写入计入“全部写入”：C76 起可达映射由已知字面
 /// 条件（条件窗口与条件全局）给出，C77 起首个控制流指令的条件还可读取
 /// `entry_i32`/`entry_i64` 给出的入口常量局部；未执行臂中的异值或未知
@@ -1430,6 +1511,7 @@ fn gc_run_stable_local_values(
   reachable : Array[Bool],
   local_kinds : Array[Int],
   param_count : Int,
+  constant_i64_results : Array[Int64],
 ) -> (Array[Int64], Array[Int64]) {
   let n = instrs.length()
   let entry_end = gc_run_first_control_index(instrs)
@@ -1483,7 +1565,7 @@ fn gc_run_stable_local_values(
             }
             let (value, kind) = gc_run_literal_window_value(
               instrs, w, no_stable_i32, no_stable_i64, condition_i32,
-              condition_i64,
+              condition_i64, constant_i64_results,
             )
             if value < 0L || kind < 0 || kind > 1 {
               conflicts[target] = true
@@ -1517,6 +1599,7 @@ fn gc_run_stable_local_values(
     if merge_end >= 0 {
       first_if_cond = gc_run_literal_condition(
         instrs, entry_end, entry_i32, entry_i64, condition_i32, condition_i64,
+        constant_i64_results,
       )
     }
   }
@@ -1580,6 +1663,8 @@ fn gc_run_stable_local_values(
 /// `condition_i32`/`condition_i64` 中的不可变字面初始化定义全局值。
 /// C72 起，条件窗口还可读取 `stable_i32`/`stable_i64` 给出的本函数入口
 /// 常量局部值（见 `gc_run_stable_local_values`），其他局部读取仍未知。
+/// C92 起条件窗口内的直接调用读取 `constant_i64_results` 给出的常量来源
+/// 已知结果，未知调用的条件仍未知。
 /// 条件为 0 或未知时两臂/后续指令仍按进入状态可达。未识别的操作码保持
 /// 当前状态，因此只会多算可达，不会漏算可达指令。四个数组为空时与 C63
 /// 完全一致（`global.get` 与 `local.get` 叶子一律未知）。
@@ -1595,6 +1680,7 @@ fn gc_run_reachable_instrs_at(
   first_at : Int,
   first_i32 : Array[Int64],
   first_i64 : Array[Int64],
+  constant_i64_results : Array[Int64],
 ) -> Array[Bool] {
   let n = instrs.length()
   let reachable : Array[Bool] = []
@@ -1624,6 +1710,7 @@ fn gc_run_reachable_instrs_at(
       }
       let condition = gc_run_literal_condition(
         instrs, k, at_i32, at_i64, condition_i32, condition_i64,
+        constant_i64_results,
       )
       if condition == 0L {
         then_live.push(false)
@@ -1660,6 +1747,7 @@ fn gc_run_reachable_instrs_at(
       }
       if gc_run_literal_condition(
         instrs, k, at_i32, at_i64, condition_i32, condition_i64,
+        constant_i64_results,
       ) == 1L {
         live = false
       }
@@ -1675,6 +1763,8 @@ fn gc_run_reachable_instrs_at(
 ///|
 /// C59：按结构化控制边界标记每条指令是否可能执行计算；不带 C77 的入口
 /// 首条件覆盖，等价于 `first_at = -1` 的 `gc_run_reachable_instrs_at`。
+/// 这里没有模块上下文，C92 的常量来源调用结果传空数组：条件窗口内的
+/// 直接调用保持未知。
 fn gc_run_reachable_instrs(
   instrs : Array[@wasm.Instr],
   stable_i32 : Array[Int64],
@@ -1684,7 +1774,7 @@ fn gc_run_reachable_instrs(
 ) -> Array[Bool] {
   gc_run_reachable_instrs_at(
     instrs, stable_i32, stable_i64, condition_i32, condition_i64, -1,
-    stable_i32, stable_i64,
+    stable_i32, stable_i64, [],
   )
 }
 
@@ -2797,6 +2887,9 @@ fn gc_run_blocked_globals(
   }
   let reachable_functions = gc_run_reachable_functions(m)
   let imported = m.imported_global_count()
+  let constant_i64_results = gc_run_constant_i64_results(
+    graph, m, m.imported_func_count(), m.codes.length(),
+  )
   let mut changed = true
   while changed {
     changed = false
@@ -2848,19 +2941,20 @@ fn gc_run_blocked_globals(
       let first_at = gc_run_first_control_index(instrs)
       let (entry_i32, entry_i64) = gc_run_entry_local_values(
         instrs, condition_i32, condition_i64, local_kinds, seed_param_count,
+        constant_i64_results,
       )
       let condition_reach = gc_run_reachable_instrs_at(
         instrs, no_stable_i32, no_stable_i64, condition_i32, condition_i64,
-        first_at, entry_i32, entry_i64,
+        first_at, entry_i32, entry_i64, constant_i64_results,
       )
       let (stable_i32, stable_i64) = gc_run_stable_local_values(
         instrs, condition_i32, condition_i64, entry_i32, entry_i64,
-        condition_reach, local_kinds, seed_param_count,
+        condition_reach, local_kinds, seed_param_count, constant_i64_results,
       )
       reachable_codes.push(
         gc_run_reachable_instrs_at(
           instrs, stable_i32, stable_i64, condition_i32, condition_i64,
-          first_at, entry_i32, entry_i64,
+          first_at, entry_i32, entry_i64, constant_i64_results,
         ),
       )
       r = r + 1
@@ -2887,6 +2981,7 @@ fn gc_run_blocked_globals(
                     let same = j > 0 &&
                       gc_run_global_write_keeps_constant(
                         instrs, j - 1, entry, known_i32, known_i64,
+                        constant_i64_results,
                       )
                     if !same {
                       blocked[value] = true
@@ -2917,11 +3012,16 @@ fn gc_run_blocked_globals(
 /// 段内最近一次 `local.set`/`local.tee` 的窗口提供，C55 起还可由入口直线段内
 /// 最早一次同值写入的窗口提供；C57 起常量初始化的不可变定义全局的
 /// `global.get`（0x23）也是取值叶子；C58 起已知表还包括按最大不动点证明为
-/// 常量的可变定义全局，读取它们的 `global.get` 同样是取值叶子。其他操作码
-/// （局部/全局写入、调用、转换、控制流）都返回 -1。
+/// 常量的可变定义全局，读取它们的 `global.get` 同样是取值叶子。C92 起直接
+/// 调用（0x10）在 `constant_i64_results` 给出被调函数的已知结果时也是取值
+/// 叶子（零参数、返回 i64、只依赖常量来源，见 `gc_run_constant_i64_results`）；
+/// C92 同一批次把 `i32.wrap_i64`（0xA7）加入单目运算，窗口因此可以消费已知
+/// i64 调用结果包裹后的 i32 值。其他操作码（局部/全局写入、未知结果的调用、
+/// 未列出的转换、控制流）都返回 -1。
 fn gc_run_write_expression_start(
   instrs : Array[@wasm.Instr],
   last : Int,
+  constant_i64_results : Array[Int64],
 ) -> Int {
   if last < 0 || last >= instrs.length() {
     return -1
@@ -2935,7 +3035,17 @@ fn gc_run_write_expression_start(
     let op = instrs[i].opcode
     if op == 0x41 || op == 0x42 || op == 0x20 || op == 0x23 {
       need = need - 1
-    } else if op == 0x45 || op == 0x50 {
+    } else if op == 0x10 {
+      let target = match instrs[i].imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      if gc_run_direct_i64_result_at(constant_i64_results, target) >= 0L {
+        need = need - 1
+      } else {
+        return -1
+      }
+    } else if op == 0x45 || op == 0x50 || op == 0xA7 {
       ()
     } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x51 && op <= 0x5A) ||
       (op >= 0x6A && op <= 0x78) || (op >= 0x7C && op <= 0x8A) {
@@ -2954,19 +3064,22 @@ fn gc_run_write_expression_start(
 /// 0..2^63-1）；二元运算与比较沿用 `gc_run_i32_binop`/`gc_run_i64_binop` 与
 /// 两个比较函数的折叠规则；`local.get` 读取 `gc_run_local_value_before`
 /// 给出的同段写入值或入口全部同值写入的折叠值；C57 起 `global.get` 读取
-/// 常量初始化的不可变定义全局。任一中间值未知、栈效果不符或 `depth`
-/// 超过 64 时返回 `(-1, -1)`。
+/// 常量初始化的不可变定义全局；C92 起直接调用按 `constant_i64_results`
+/// 读取常量来源的已知 i64 结果，`i32.wrap_i64`（0xA7）把已知 i64 值按 32 位
+/// 环绕后压成 i32（只保留非负结果），`i64.eqz` 与 i64 比较把结果类型改成
+/// i32。任一中间值未知、栈效果不符或 `depth` 超过 64 时返回 `(-1, -1)`。
 fn gc_run_write_expression_value(
   instrs : Array[@wasm.Instr],
   last : Int,
   depth : Int,
   known_i32 : Array[Int64],
   known_i64 : Array[Int64],
+  constant_i64_results : Array[Int64],
 ) -> (Int64, Int) {
   if depth > 64 {
     return (-1L, -1)
   }
-  let start = gc_run_write_expression_start(instrs, last)
+  let start = gc_run_write_expression_start(instrs, last, constant_i64_results)
   if start < 0 {
     return (-1L, -1)
   }
@@ -3024,6 +3137,7 @@ fn gc_run_write_expression_value(
         @wasm.Imm::Idx(source) => {
           let (value, kind) = gc_run_local_value_before(
             instrs, k - 1, source, depth + 1, known_i32, known_i64,
+            constant_i64_results,
           )
           if value < 0L || (kind != 0 && kind != 1) {
             failed = true
@@ -3079,6 +3193,27 @@ fn gc_run_write_expression_value(
           }
         _ => failed = true
       }
+    } else if op == 0x10 {
+      let target = match instrs[k].imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      let value = gc_run_direct_i64_result_at(constant_i64_results, target)
+      if value < 0L {
+        failed = true
+      } else {
+        if sp < stack.length() {
+          stack[sp] = value
+        } else {
+          stack.push(value)
+        }
+        if sp < kinds.length() {
+          kinds[sp] = 0
+        } else {
+          kinds.push(0)
+        }
+        sp = sp + 1
+      }
     } else if op == 0x45 {
       if sp < 1 || kinds[sp - 1] != 1 {
         failed = true
@@ -3090,6 +3225,19 @@ fn gc_run_write_expression_value(
         failed = true
       } else {
         stack[sp - 1] = if stack[sp - 1] == 0L { 1L } else { 0L }
+        kinds[sp - 1] = 1
+      }
+    } else if op == 0xA7 {
+      if sp < 1 || kinds[sp - 1] != 0 {
+        failed = true
+      } else {
+        let value = gc_run_wrap_i32(stack[sp - 1])
+        if value < 0L {
+          failed = true
+        } else {
+          stack[sp - 1] = value
+          kinds[sp - 1] = 1
+        }
       }
     } else if op >= 0x46 && op <= 0x4F {
       if sp < 2 || kinds[sp - 1] != 1 || kinds[sp - 2] != 1 {
@@ -3108,6 +3256,7 @@ fn gc_run_write_expression_value(
         let a = stack[sp - 2]
         sp = sp - 1
         stack[sp - 1] = gc_run_i64_compare(op, a, b)
+        kinds[sp - 1] = 1
       }
     } else if op >= 0x6A && op <= 0x78 {
       if sp < 2 || kinds[sp - 1] != 1 || kinds[sp - 2] != 1 {
@@ -3144,7 +3293,8 @@ fn gc_run_write_expression_value(
 /// 与 0x12..0x15 的控制流停止同段扫描；调用与其他指令不改变帧内局部，继续
 /// 向前。没有同段写入时回退到 C55/C56 的跨段规则：入口直线段内最早一次
 /// 写入且全部写入同值（见 `gc_run_entry_local_value`）仍然生效；没有该写入
-/// 时返回未知。
+/// 时返回未知。C92 起写入窗口内的直接调用按 `constant_i64_results` 读取
+/// 常量来源的已知结果。
 fn gc_run_local_value_before(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -3152,6 +3302,7 @@ fn gc_run_local_value_before(
   depth : Int,
   known_i32 : Array[Int64],
   known_i64 : Array[Int64],
+  constant_i64_results : Array[Int64],
 ) -> (Int64, Int) {
   if depth > 64 {
     return (-1L, -1)
@@ -3165,6 +3316,7 @@ fn gc_run_local_value_before(
           if target == source {
             return gc_run_write_expression_value(
               instrs, i - 1, depth + 1, known_i32, known_i64,
+              constant_i64_results,
             )
           }
         _ => ()
@@ -3177,6 +3329,7 @@ fn gc_run_local_value_before(
   }
   gc_run_entry_local_value(
     instrs, last + 1, source, depth, known_i32, known_i64,
+    constant_i64_results,
   )
 }
 
@@ -3194,7 +3347,8 @@ fn gc_run_local_value_before(
 /// C64 的不可变全局条件、C72 的无写入可变全局与入口常量局部条件只用于
 /// `gc_run_blocked_globals` 的写入扫描；本函数没有模块上下文，向可达性
 /// 传入空的条件与入口常量局部数组，`global.get` 与 `local.get` 条件保持
-/// 未知。
+/// 未知。C92 起写入窗口内的直接调用按 `constant_i64_results` 读取常量来源
+/// 的已知结果。
 fn gc_run_entry_local_value(
   instrs : Array[@wasm.Instr],
   read : Int,
@@ -3202,6 +3356,7 @@ fn gc_run_entry_local_value(
   depth : Int,
   known_i32 : Array[Int64],
   known_i64 : Array[Int64],
+  constant_i64_results : Array[Int64],
 ) -> (Int64, Int) {
   if depth > 64 {
     return (-1L, -1)
@@ -3246,6 +3401,7 @@ fn gc_run_entry_local_value(
   }
   let (value, kind) = gc_run_write_expression_value(
     instrs, entry_write - 1, depth + 1, known_i32, known_i64,
+    constant_i64_results,
   )
   if value < 0 {
     return (-1L, -1)
@@ -3259,6 +3415,7 @@ fn gc_run_entry_local_value(
           if target == source && k != entry_write && reachable[k] {
             let (other, other_kind) = gc_run_write_expression_value(
               instrs, k - 1, depth + 1, known_i32, known_i64,
+              constant_i64_results,
             )
             if other < 0 || other != value || other_kind != kind {
               return (-1L, -1)
@@ -3280,19 +3437,21 @@ fn gc_run_entry_local_value(
 /// 全部写入同值的写入，C57 起还可读取常量初始化的不可变定义全局，C58 起
 /// 还可读取按最大不动点证明为常量的可变定义全局。未证明为常量的可变全局
 /// 读取、调用、异值写入、不可变目标条目与未知初始化都返回假，由调用方将
-/// 全局记为未知。
+/// 全局记为未知。C92 起写入值是常量来源已知结果的直接调用时同样参与折叠；
+/// 依赖可变全局的调用结果不参与，写入窗口内这类调用保持未知。
 fn gc_run_global_write_keeps_constant(
   instrs : Array[@wasm.Instr],
   last : Int,
   entry : Bytes,
   known_i32 : Array[Int64],
   known_i64 : Array[Int64],
+  constant_i64_results : Array[Int64],
 ) -> Bool {
   if entry.length() < 5 || entry[1].to_int() != 0x01 {
     return false
   }
   let (value, kind) = gc_run_write_expression_value(
-    instrs, last, 0, known_i32, known_i64,
+    instrs, last, 0, known_i32, known_i64, constant_i64_results,
   )
   if value < 0L {
     return false

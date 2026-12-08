@@ -11228,3 +11228,422 @@ test "gc c91: an exported plain table without an initializer stays bounded" {
   assert_eq(shape.expected_charge, 8L)
   assert_eq(shape.bound, 8L)
 }
+
+///|
+/// C92 夹具模块：三个函数——导出根 `() -> i32`、带一个 i32 参数并返回 i32 的
+/// 辅助函数、零参数被调函数（类型由 `callee_type` 选择，2 为 `() -> i64`、
+/// 3 为 `(i32) -> i64`）。没有表与元素段，被调函数只经直接调用进入。
+fn gc92_test_module(
+  helper_body : Bytes,
+  callee_body : Bytes,
+  callee_type : Int,
+  global_payload : Bytes,
+) -> Bytes {
+  let types = b"\x04" + b"\x60\x00\x01\x7f" + b"\x60\x01\x7f\x01\x7f" +
+    b"\x60\x00\x01\x7e" + b"\x60\x01\x7f\x01\x7e"
+  let funcs = b"\x03\x00\x01" + gc4_test_uleb(callee_type)
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x03" +
+    gc4_test_uleb(gc72_test_root().length()) + gc72_test_root() +
+    gc4_test_uleb(helper_body.length()) + helper_body +
+    gc4_test_uleb(callee_body.length()) + callee_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01" + gc4_test_uleb(types.length()) + types +
+    b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+    b"\x06" + gc4_test_uleb(global_payload.length()) + global_payload +
+    b"\x07" + gc4_test_uleb(exports.length()) + exports +
+    b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+/// C92 辅助函数体：入口把全局 1 写入全局 0，规范递增循环后执行参数给出的
+/// 条件，条件为真时向全局 1 写入 4，随后把全局 2 写回 0。
+fn gc92_test_helper(condition : Bytes) -> Bytes {
+  gc78_test_entry_helper(b"", b"\x01\x03\x7f", condition, b"\x41\x00\x24\x02")
+}
+
+///|
+/// C92 夹具的四个全局：0 与 1 为可变 i32 6，2 为可变 i32 0，3 由参数给出。
+fn gc92_test_globals4(entry3 : Bytes) -> Bytes {
+  b"\x04" + b"\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x01\x41\x00\x0b" +
+  entry3
+}
+
+///|
+/// 条件为 `call 2; i64.eqz`：被调函数返回 5，条件恒假，写入全局 1 的臂
+/// 不可达，循环有界 8。
+test "gc c92: a known nonzero call result folds the equality condition to false" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x10\x02\x50"), b"\x00\x42\x05\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// 对照：被调函数返回 0，条件为真，写入 4 可达，全局 1 不是常量。
+test "gc c92: a known zero call result keeps the differing write reachable" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x10\x02\x50"), b"\x00\x42\x00\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// 条件为 `call 2; i64.const 0; i64.ne`：被调结果 0 时 `0 != 0` 为假。
+test "gc c92: an inequality against a zero call result folds to false" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x10\x02\x42\x00\x52"), b"\x00\x42\x00\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// 对照：被调结果为 5，`5 != 0` 为真，写入可达。
+test "gc c92: an inequality against a nonzero call result stays true" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x10\x02\x42\x00\x52"), b"\x00\x42\x05\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// 条件为 `call 2; i64.const 0; i64.gt_s`：被调结果 0 时 `0 > 0` 为假。
+test "gc c92: a signed greater-than against zero folds to false" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x10\x02\x42\x00\x55"), b"\x00\x42\x00\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// 条件为 `call 2; i32.wrap_i64; i32.eqz`：`i32.wrap_i64`（0xA7）消费已知的
+/// i64 调用结果，5 包裹后仍非零，条件假。
+test "gc c92: a wrapped known call result folds an i32 condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x10\x02\xa7\x45"), b"\x00\x42\x05\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// 对照：被调结果 0 包裹后为 0，`eqz` 为真，写入可达。
+test "gc c92: a wrapped zero call result keeps the write reachable" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x10\x02\xa7\x45"), b"\x00\x42\x00\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// 被调函数体是纯表达式 `i64.const 7; i64.const 7; i64.sub`，结果 0，`eqz`
+/// 为真。表达式形式的函数体同样得到已知结果。
+test "gc c92: a call result from a pure expression body is known" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x10\x02\x50"), b"\x00\x42\x07\x42\x07\x7d\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// 被调函数读取不可变 i64 全局（初始值 6）：常量来源允许，`eqz(6)` 为假。
+test "gc c92: an immutable global call result folds the condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x10\x02\x50"), b"\x00\x23\x03\x0b", 2,
+      gc92_test_globals4(b"\x7e\x00\x42\x06\x0b"),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// 对照：不可变 i64 全局的初始值为 0，`eqz(0)` 为真，写入可达。
+test "gc c92: an immutable zero global call result stays true" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x10\x02\x50"), b"\x00\x23\x03\x0b", 2,
+      gc92_test_globals4(b"\x7e\x00\x42\x00\x0b"),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// 对照：被调函数读取可变 i64 全局（初始值 6，函数体内从未被写入）。即使
+/// 该全局此刻被 `gc_run_blocked_globals` 证明为常量，结果也不进入条件
+/// 窗口——条件窗口与写入不动点互相依赖，放进去会造成循环；这是 C92 的
+/// 常量来源切片。判定与 C92 之前相同。
+test "gc c92: a call result that reads a mutable global stays out of the condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x10\x02\x50"), b"\x00\x23\x03\x0b", 2,
+      gc92_test_globals4(b"\x7e\x01\x42\x06\x0b"),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// 对照：被调函数带一个 i32 参数（类型 3），不是零参数形状，结果未知。
+test "gc c92: a call with an argument keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x41\x00\x10\x02\x50"), b"\x00\x20\x00\xac\x0b", 3,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// 对照：自递归的被调函数拿不到自己的结果，条件未知；直接调用环按既有的
+/// `call-cycle` 拒绝。
+test "gc c92: a recursive callee keeps the condition unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x10\x02\x50"), b"\x00\x10\x02\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "call-cycle")
+}
+
+///|
+/// C92 链式常量来源模块：四个函数，被调函数 2 直接调用被调函数 3。
+fn gc92_test_chain_module(
+  helper_body : Bytes,
+  callee1_body : Bytes,
+  callee2_body : Bytes,
+  global_payload : Bytes,
+) -> Bytes {
+  let types = b"\x03" + b"\x60\x00\x01\x7f" + b"\x60\x01\x7f\x01\x7f" +
+    b"\x60\x00\x01\x7e"
+  let funcs = b"\x04\x00\x01\x02\x02"
+  let exports = b"\x01\x03\x72\x75\x6e\x00\x00"
+  let code_payload = b"\x04" +
+    gc4_test_uleb(gc72_test_root().length()) + gc72_test_root() +
+    gc4_test_uleb(helper_body.length()) + helper_body +
+    gc4_test_uleb(callee1_body.length()) + callee1_body +
+    gc4_test_uleb(callee2_body.length()) + callee2_body
+  b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01" + gc4_test_uleb(types.length()) + types +
+    b"\x03" + gc4_test_uleb(funcs.length()) + funcs +
+    b"\x06" + gc4_test_uleb(global_payload.length()) + global_payload +
+    b"\x07" + gc4_test_uleb(exports.length()) + exports +
+    b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+}
+
+///|
+/// 常量来源沿调用链传递：被调函数 2 的结果来自被调函数 3 的常量 5，
+/// `eqz(5)` 为假，循环有界。
+test "gc c92: a constant result flows through a call chain" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_chain_module(
+      gc92_test_helper(b"\x10\x02\x50"),
+      b"\x00\x10\x03\x0b",
+      b"\x00\x42\x05\x0b",
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// 写入窗口：`global.set 2` 的值来自 `call 2; i32.wrap_i64`，被调函数返回
+/// 0 与全局 2 的初始值相同，写入成立，全局 2 保持常量，循环前的条件
+/// `global.get 2` 仍为假，循环有界。
+test "gc c92: a global write fed by a known call result keeps the global constant" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x10\x02\xa7\x24\x02"),
+      b"\x00\x42\x00\x0b", 2, gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// 写入窗口对照：被调函数返回 5，写入 5 与初始值 0 不同，全局 2 被阻止，
+/// 条件未知。
+test "gc c92: a differing known call result in a write keeps the global unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x10\x02\xa7\x24\x02"),
+      b"\x00\x42\x05\x0b", 2, gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// `br_if` 条件：`call 2; i64.eqz` 在 `block` 内，条件为真时跳过向全局 1
+/// 写入 4 的指令，循环有界；被调函数返回 5 时 `br_if` 不跳，写入可达。
+test "gc c92: a true call-result br_if skips the differing write" {
+  let body = b"\x01\x03\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x02\x40\x10\x02\x50\x0d\x00\x41\x04\x24\x01\x0b" +
+    b"\x41\x00\x24\x02" + b"\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(body, b"\x00\x42\x00\x0b", 2, gc72_test_globals()),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// `br_if` 对照：被调函数返回 5，条件为假，`br_if` 不跳，写入 4 可达。
+test "gc c92: a false call-result br_if keeps the write reachable" {
+  let body = b"\x01\x03\x7f" + b"\x23\x01\x24\x00" +
+    b"\x41\x00\x21\x01" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x01\x41\x02\x6a\x22\x01\x20\x00\x49\x0d\x00" +
+    b"\x0b\x02\x40\x10\x02\x50\x0d\x00\x41\x04\x24\x01\x0b" +
+    b"\x41\x00\x24\x02" + b"\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(body, b"\x00\x42\x05\x0b", 2, gc72_test_globals()),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C92 修正：字面条件窗口里的 `i32.wrap_i64` 是 0xA7（此前不在许可表），
+/// `i64.const 5; i32.wrap_i64; i32.eqz` 折叠为假。不带调用结果也能折叠。
+test "gc c92: the real i32.wrap_i64 opcode folds a constant condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x42\x05\xa7\x45"), b"\x00\x42\x00\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C92 修正对照：`i64.const 0; i32.wrap_i64; i32.eqz` 为真，写入可达。
+test "gc c92: a wrapped zero constant condition stays true" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x42\x00\xa7\x45"), b"\x00\x42\x00\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C92 修正：`i64.extend_i32_u` 是 0xAD（i32 到 i64 扩展）。此前字面窗口把
+/// 0xAD 当作 i64 到 i32 包裹，合法的扩展输入因此保持未知；C92 起
+/// `i32.const 5; i64.extend_i32_u; i64.eqz` 折叠为假。
+test "gc c92: the real i64.extend_i32_u opcode folds a constant condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x41\x05\xad\x50"), b"\x00\x42\x00\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// 对照：`i64.extend_i32_s`（0xAC）的既有语义不变，`i32.const 0` 扩展后
+/// `eqz` 为真，写入可达。
+test "gc c92: an extended zero constant condition stays true" {
+  let shape = @gcprofile.gc_run_shape(
+    gc92_test_module(
+      gc92_test_helper(b"\x41\x00\xac\x50"), b"\x00\x42\x00\x0b", 2,
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}

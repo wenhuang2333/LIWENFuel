@@ -1,0 +1,80 @@
+gc-phase-c92-baseline: gc-phase-c92-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 291
+source-digest-sha256: aca97e285975a1dcf9ebfe27e59493d86c50a5cec7bc9c3b9682a2ae879c3882
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-call-eqz-five-original-sha256: 443b7b2f472328e8fe2cd0741644022214dc66a35be48973e05ae0f5cb01c383
+fixture-call-eqz-five-instrumented-sha256: 5f3626498793a592c0585ed89ad196affdac10f424a8588f96847a8437cea1e5
+fixture-call-ne-zero-original-sha256: e4a110842a521199d843d0c57d56d8fbd8ef5f061a2ce80ef355169a3335c475
+fixture-call-ne-zero-instrumented-sha256: 1934ca84e9aa5622b3f9417f794a06e6ad4bafb3eaea79f6e189077d50052e4f
+fixture-call-gt-zero-original-sha256: 4f376fe816f7f6844418f0e8f5011aae2f4fcd062e010733de8a1832413359b9
+fixture-call-gt-zero-instrumented-sha256: 98e1ada484eaac6fd849b9314c16a0063a232d75bde7daaf17cbb78448b6d471
+fixture-call-wrap-five-original-sha256: 26523e5dada6cd2ca8ec48b69a670bc01fc112af9711ae7d843b9e80483319a2
+fixture-call-wrap-five-instrumented-sha256: 0c7e557ddce03f54d63353e14c86069f06e0372e952df496d96441ef8bee18cb
+fixture-call-chain-original-sha256: 6b53110774854b060032d7858da859079a7fa3a0411d718519007a1ba2a5597d
+fixture-call-chain-instrumented-sha256: 0aed256792425171b604de42a1ea65d5a69b415387b5b912a001e26c7e43260a
+fixture-call-imm6-original-sha256: 3a96fad385b1d4d782332ed065b1ca645de6e491780d604dfacb26d475f470c3
+fixture-call-imm6-instrumented-sha256: ba5cd3d06d8c8827f782f06f8b4004c544e7500b552475303b799323b5944247
+fixture-write-keep-original-sha256: 4e871a42154a598c21111fdd26bc5fd489c69fe418f74798b6663cbc815d9398
+fixture-write-keep-instrumented-sha256: c70e4af434aedb3d0d3865e58aa17aae7652c46fd85df17e74cf04604382ba47
+fixture-wrap-const-five-original-sha256: 0fb37de723d136d432a31c15f018b9796d353811be05070d638d11a6dbff8b64
+fixture-wrap-const-five-instrumented-sha256: 0f0af27be240a10e1a2ae411285a9d4d8e0a3e1139ad6ed4a5eb20b99d80e4dd
+fixture-extendu-const-five-original-sha256: c5ddbbc70ea8b62f62bf096aae5d349f180bee734d5fefae332681c04b27e593
+fixture-extendu-const-five-instrumented-sha256: 3933b0420bc38b7fd297d000a96a38c39a3c9418c83005a1d69a9028353ef207
+fixture-call-eqz-zero-original-sha256: 3378a804c3daa17c6e2006819f6c86f791c5e35999888e9bacace47db1596db9
+fixture-call-eqz-zero-instrumented-sha256: 2c39a9d20de4760612a03d0c086e23b6f775d9d9d8b96de9c5092f100c7497ea
+fixture-call-ne-five-original-sha256: fed0a973dd146ac4876aa6c7451e6a52ce455f2f904532b4b2a527a294aa9cc6
+fixture-call-ne-five-instrumented-sha256: d9daf1e127d163055dbcfee9ebb6c4a0055a3d11aef7a78fd702721cc505cf86
+fixture-call-wrap-zero-original-sha256: 4b5a7f63db9357f35e4f6bb48050785f292b74d74b1e1d1f2e9b806ad3d76b26
+fixture-call-wrap-zero-instrumented-sha256: dd76cce9dddd53886630278c23b4ee25d883458ddbee278c44ccf999c6900e4d
+fixture-call-imm0-original-sha256: 8f498d47d625845681102334321990c5efb1ab16d7901d4b43ff1e1c2f4fe481
+fixture-call-imm0-instrumented-sha256: 24ad56a188cab2c5ef03310a2437c996acb64ddba11e9560bd35841e2ec80c68
+fixture-call-mut6-original-sha256: d5f90d13b976cf49ec5c87d406680a5fbff8300018ef0f082f73f7307caf081f
+fixture-call-mut6-instrumented-sha256: e72fe7703060b4b0cd4ce32fbcd3f5cd8c8b9cc183e22c5b174974dae6f1b006
+fixture-call-arg-original-sha256: 7e9401a60508d6dbf75c64493e7cffee7dc01578fce2f72fe5cb6bc97bf023e4
+fixture-call-arg-instrumented-sha256: d16b3990f3cf541bc0da88517a75392b99a7448db82038a39473d6b210f68a5d
+fixture-call-multi-original-sha256: 71f958998b7339147fb5a7df8af50f0554d7fc445fbcba609b2cb0410e015696
+fixture-call-multi-instrumented-sha256: 93ca384a544b6fffcddf9069d24c694a50b87f0050fcd5feda429584351f24d0
+fixture-write-differs-original-sha256: 44a2a83435700a7f15802ceeddbda0ed2156e0d61b1639954be0da961b62af60
+fixture-write-differs-instrumented-sha256: 8851d3a64ca87a3b3efa53f970f4a55ed39646fb052aa3edea1b407e7589ddf0
+fixture-wrap-const-zero-original-sha256: 00396b83e18d2383af0f2d1f264a5912ed31d3a3ef5f01269810f2af1295012f
+fixture-wrap-const-zero-instrumented-sha256: 9f579279fa673a798d433ba3b148f3a5afc185047b462870eb0a3702bc8c4aa4
+fixture-extends-const-zero-original-sha256: 4036a7ece7c7a9a345e04a3e3cac24ac989e4720877219ace4093de78f59f0db
+fixture-extends-const-zero-instrumented-sha256: d6fa9f283c56fe6535d140004dcb0e40dec5ae683c531bb34374eea71c4c12f3
+fixture-extend8-unknown-original-sha256: 837851d23e28ae8a15ac14475f45471934ba9395d303086f664dd8a66d286857
+fixture-extend8-unknown-instrumented-sha256: 5783cee8f78053693bcfdacbdfe7dd570302c6d61639a87f106f12f8f4d91027
+differential: call-eqz-five bound 8 charge 8; call-ne-zero bound 8 charge 8; call-gt-zero bound 8 charge 8; call-wrap-five bound 8 charge 8; call-chain bound 8 charge 8; call-imm6 bound 8 charge 8; write-keep bound 8 charge 8; wrap-const-five bound 8 charge 8; extendu-const-five bound 8 charge 8; call-eqz-zero control-flow loop-cycle bound none expected 2 charge 8; call-ne-five control-flow loop-cycle bound none expected 2 charge 8; call-wrap-zero control-flow loop-cycle bound none expected 2 charge 8; call-imm0 control-flow loop-cycle bound none expected 2 charge 8; call-mut6 control-flow loop-cycle bound none expected 2 charge 8; call-arg control-flow loop-cycle bound none expected 2 charge 8; call-multi control-flow loop-cycle bound none expected 2 charge 8; write-differs control-flow loop-cycle bound none expected 2 charge 8; wrap-const-zero control-flow loop-cycle bound none expected 2 charge 8; extends-const-zero control-flow loop-cycle bound none expected 2 charge 8; extend8-unknown control-flow loop-cycle bound none expected 2 charge 8; budget 1 below expected 8 charge 2
+differential-pre: pre-C92 (source 84fcc78) all twenty fixtures were control-flow/loop-cycle bound 0 expected 2; C92 turns call-eqz-five, call-ne-zero, call-gt-zero, call-wrap-five, call-chain, call-imm6, write-keep, wrap-const-five, extendu-const-five into branch-graph/bounded-loop bound 8 charge 8; the other eleven keep the pre-C92 verdict
+boundary: calls that read a mutable global (call-mut6), take parameters (call-arg), return several values (call-multi) and unimplemented unary opcodes (extend8-unknown) stay unknown; the C90 items 带参数与多结果的调用结果、步长来自调用结果、循环体内同值步长写、i64 递减逐轮刷新、元素 GC 构造与真实产物 keep their recorded exits
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c92_test 327/327 cases passed
+contract-c91: gc_phase_c91_test 161/161 cases passed
+contract-c90: gc_phase_c90_test 257/257 cases passed
+contract-c89: gc_phase_c89_test 155/155 cases passed
+contract-c88: gc_phase_c88_test 125/125 cases passed
+contract-c87: gc_phase_c87_test 155/155 cases passed
+contract-c86: gc_phase_c86_test 142/142 cases passed
+contract-c85: gc_phase_c85_test 159/159 cases passed
+contract-c84: gc_phase_c84_test 138/138 cases passed
+contract-c83: gc_phase_c83_test 163/163 cases passed (extended table initializer and element expression still rejected)
+contract-c82: gc_phase_c82_test 190/190 cases passed (extended table initializer still rejected)
+contract-c81: gc_phase_c81_test 151/151 cases passed
+contract-c80: gc_phase_c80_test 151/151 cases passed
+contract-c79: gc_phase_c79_test 155/155 cases passed
+contract-c78: gc_phase_c78_test 151/151 cases passed
+contract-c77: gc_phase_c77_test 151/151 cases passed
+contract-c76: gc_phase_c76_test 151/151 cases passed
+contract-c8: gc_phase_c8_test 159/159 cases passed
+contract-c18: gc_phase_c18_test 150/150 cases passed
+contract-c17: gc_phase_c17_test 184/184 cases passed
+contract-c75: gc_phase_c75_test 159/159 cases passed
+contract-c50: gc_phase_c50_test 125/125 cases passed
+external: wasm-tools validate 40/40 modules agreed
+moon-tests: src/wasm 106/106 and src/gcprofile 880/880 on each of wasm, wasm-gc, js, native; native full suite 1494/1494
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
