@@ -11115,3 +11115,116 @@ test "gc c90: an i64 inequality that misses the constant stays unbounded" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+/// C91 夹具的公共辅助函数与写入者：辅助函数读取全局 2 作为循环后的条件，
+/// 为真时向全局 1 写入 4，循环后把全局 2 写回 0；写入者把全局 2 置 1。
+/// 与 C83 夹具逐字节相同，只有表节载荷不同。
+fn gc91_test_helper() -> Bytes {
+  gc78_test_entry_helper(b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x00\x24\x02")
+}
+
+///|
+test "gc c91: a private table initializer keeps the condition known" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc91_test_helper(),
+      gc72_test_globals(),
+      b"\x01\x40\x00\x70\x00\x07\xd2\x02\x0b", false, b"", b"", b"",
+      b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c91: an exported table makes the initializer target an entry" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc91_test_helper(),
+      gc72_test_globals(),
+      b"\x01\x40\x00\x70\x00\x07\xd2\x02\x0b", true, b"", b"", b"",
+      b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c91: table.get makes the initializer target an entry" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc91_test_helper(),
+      gc72_test_globals(),
+      b"\x01\x40\x00\x70\x00\x07\xd2\x02\x0b", false, b"", b"", b"",
+      b"\x00\x41\x00\x25\x00\x1a\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c91: a harmless initializer target keeps the condition known" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc91_test_helper(),
+      gc72_test_globals(),
+      b"\x01\x40\x00\x70\x00\x07\xd2\x02\x0b", true, b"", b"", b"",
+      b"\x00\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c91: a ref.null table initializer keeps the condition known" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc91_test_helper(),
+      gc72_test_globals(),
+      b"\x01\x40\x00\x70\x00\x07\xd0\x70\x0b", true, b"", b"", b"",
+      b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// 对照：导出的普通表没有初始化表达式，也没有元素段，写入者仍不可达。
+test "gc c91: an exported plain table without an initializer stays bounded" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc91_test_helper(),
+      gc72_test_globals(),
+      b"\x01\x70\x00\x07", true, b"", b"", b"",
+      b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}

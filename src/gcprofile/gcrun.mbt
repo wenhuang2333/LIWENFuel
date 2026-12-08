@@ -2494,11 +2494,152 @@ fn gc_run_global_ref_targets(m : @wasm.Module) -> GcRunGlobalRefTargets {
 }
 
 ///|
+/// C91：定义表初始化表达式中的 `ref.func` 目标。带初始化表达式的表按
+/// `0x40 0x00`、元素类型、limits、初始化表达式的顺序编码。这里按同一结构
+/// 跳过表项与立即数并收集 `ref.func` 索引。初始化表达式里的 `global.get`
+/// 只能引用导入全局（定义全局在该位置不可见），其值不可能是本模块函数，
+/// 因此不追加函数索引。结构不符合时返回 `ok=false`，调用方按前提失败
+/// 处理。
+priv struct GcRunTableRefTargets {
+  ok : Bool
+  values : Array[Int]
+}
+
+///|
+/// 跳过一个常量表达式并收集其中的 `ref.func` 索引；接受集合与
+/// `gc_run_global_ref_targets` 的全局初始化表达式相同。模块解码器还会
+/// 跳过带块类型的 `block`/`loop`/`if` 与 0xCC，这里不接受它们：返回
+/// `false` 使前提失败，回退为全函数体扫描。
+fn gc_run_table_init_targets(
+  r : @wasm.Reader,
+  values : Array[Int],
+) -> Bool {
+  let mut ended = false
+  while !ended {
+    let op = r.read_byte() catch {
+      _ => return false
+    }
+    let opcode = op.to_int()
+    if opcode == 0x0B {
+      ended = true
+    } else if opcode == 0x41 {
+      let _ = @wasm.read_sleb32(r) catch {
+        _ => return false
+      }
+    } else if opcode == 0x42 {
+      let _ = @wasm.read_sleb64(r) catch {
+        _ => return false
+      }
+    } else if opcode == 0x43 {
+      let _ = r.read_bytes(4) catch {
+        _ => return false
+      }
+    } else if opcode == 0x44 {
+      let _ = r.read_bytes(8) catch {
+        _ => return false
+      }
+    } else if opcode == 0x23 {
+      let index = gc_run_element_uleb32(r)
+      if index < 0 {
+        return false
+      }
+    } else if opcode == 0xD0 {
+      if !gc_run_skip_element_s33(r) {
+        return false
+      }
+    } else if opcode == 0xD2 {
+      let index = gc_run_element_uleb32(r)
+      if index < 0 {
+        return false
+      }
+      values.push(index)
+    } else {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// 读取一个 limits（flags 单字节字面量与 min，flags 为 1 时再有 max），
+/// 与模块解码器的 `read_table_limits` 使用同一结构。
+fn gc_run_skip_table_limits(r : @wasm.Reader) -> Bool {
+  let flags = r.read_byte() catch {
+    _ => return false
+  }
+  let value = flags.to_int()
+  if value != 0 && value != 1 {
+    return false
+  }
+  if gc_run_element_uleb32(r) < 0 {
+    return false
+  }
+  if value == 1 && gc_run_element_uleb32(r) < 0 {
+    return false
+  }
+  true
+}
+
+///|
+/// C91：扫描表节载荷，收集全部带初始化表达式的表中的 `ref.func` 索引。
+/// 导入表没有初始化表达式，不在此列；不带初始化表达式的定义表只占
+/// 表项。元素类型与 limits 的接受范围与元素段解析一致。
+fn gc_run_table_ref_targets(m : @wasm.Module) -> GcRunTableRefTargets {
+  let values : Array[Int] = []
+  for (id, bytes) in m.passthrough {
+    if id == 4 {
+      let r = @wasm.Reader::new(bytes)
+      let count = gc_run_element_uleb32(r)
+      if count < 0 {
+        return { ok: false, values: values }
+      }
+      let mut i = 0
+      while i < count {
+        // 表项结构与模块解码器的 `validate_tables` 相同：首字节为 0x40 时
+        // 是带初始化表达式的表（0x40、保留字节 0x00、reftype、limits、
+        // 初始化表达式），否则首字节本身就是 reftype。
+        let has_init = match r.peek_byte() {
+          Some(b) => b.to_int() == 0x40
+          None => return { ok: false, values: values }
+        }
+        if has_init {
+          let _ = r.read_byte() catch {
+            _ => return { ok: false, values: values }
+          }
+          let reserved = r.read_byte() catch {
+            _ => return { ok: false, values: values }
+          }
+          if reserved.to_int() != 0 {
+            return { ok: false, values: values }
+          }
+        }
+        if !gc_run_skip_element_reftype(r) {
+          return { ok: false, values: values }
+        }
+        if !gc_run_skip_table_limits(r) {
+          return { ok: false, values: values }
+        }
+        if has_init &&
+          !gc_run_table_init_targets(r, values) {
+          return { ok: false, values: values }
+        }
+        i = i + 1
+      }
+      if !r.at_end() {
+        return { ok: false, values: values }
+      }
+    }
+  }
+  { ok: true, values: values }
+}
+
+///|
 fn gc_run_function_entries_are_closed(m : @wasm.Module) -> Bool {
   let has_elements = gc_run_has_element_section(m)
   let accessible = gc_run_table_is_host_accessible(m)
   let element_entries = has_elements &&
     (accessible || gc_run_table_reads(m))
+  let table_entries = accessible || gc_run_table_reads(m)
   for body in m.codes {
     for ins in body.instrs {
       let op = ins.opcode
@@ -2513,6 +2654,9 @@ fn gc_run_function_entries_are_closed(m : @wasm.Module) -> Bool {
   if element_entries && !gc_run_element_targets(m).ok {
     return false
   }
+  if table_entries && !gc_run_table_ref_targets(m).ok {
+    return false
+  }
   true
 }
 
@@ -2522,7 +2666,9 @@ fn gc_run_function_entries_are_closed(m : @wasm.Module) -> Bool {
 /// 索引也是入口；C69 起，没有可访问表但函数体执行 `table.get` 时，元素段
 /// 函数索引同样是入口；C70 起，定义全局初始化表达式中的 `ref.func` 目标
 /// 也是入口（宿主可经导出的 funcref 全局或返回 funcref 的导出函数调用
-/// 它们）。从入口沿直接 `call`（0x10）与直接 `return_call`（0x12）的目标
+/// 它们）；C91 起，表初始化表达式中的 `ref.func` 目标在同样的表可访问或
+/// 被 `table.get` 读取的条件下也是入口，与元素段目标同等对待。从入口沿
+/// 直接 `call`（0x10）与直接 `return_call`（0x12）的目标
 /// 继续扩展。返回值按代码节下标（即定义函数下标减去导入函数数）排列；
 /// `gc_run_function_entries_are_closed` 不成立时全部为 true，保持全函数
 /// 扫描。未进入闭包的定义函数体不会执行，其 `global.set` 不阻止全局。
@@ -2556,6 +2702,17 @@ fn gc_run_reachable_functions(m : @wasm.Module) -> Array[Bool] {
     (gc_run_table_is_host_accessible(m) || gc_run_table_reads(m)) {
     let targets = gc_run_element_targets(m)
     for target in targets.values {
+      if target >= imported && target < total {
+        reachable[target - imported] = true
+      }
+    }
+  }
+  // C91：表初始化表达式放入定义表的函数引用与元素段目标同等对待。表被
+  // 导出或导入时宿主持有该表，可以读取并调用该引用；私有表被 `table.get`
+  // 读取时引用可能经 funcref 返回值或全局逃逸。
+  if gc_run_table_is_host_accessible(m) || gc_run_table_reads(m) {
+    let init_targets = gc_run_table_ref_targets(m)
+    for target in init_targets.values {
       if target >= imported && target < total {
         reachable[target - imported] = true
       }

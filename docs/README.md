@@ -106,6 +106,7 @@
 - [GC-PHASE-C88-BASELINE.md](GC-PHASE-C88-BASELINE.md) — Phase C C88 规范步长来源基线：四种规范形状的循环步长可以来自循环前已知的非计数器局部或已知全局；步长局部在循环体内不得被写入，步长不得是计数器本身，等零递减形状仍要求初值整除步长；i32 等零递减、i32/i64 有符号递减与全局步长递增四个正例有界，步长局部被写与计数器作步长两个对照保持 `loop-cycle`
 - [GC-PHASE-C89-BASELINE.md](GC-PHASE-C89-BASELINE.md) — Phase C C89 有符号非负递减比较基线：规范递减形状接受 `i32.ge_s`/`i64.ge_s` 与字面零的比较，循环在计数器非负时继续，迭代次数按初值整除步长向下取整再加 1；常量、不可整除与局部步长初值五个正例有界，零初值、非零比较常量与未知初值三个对照保持 `loop-cycle`
 - [GC-PHASE-C90-BASELINE.md](GC-PHASE-C90-BASELINE.md) — Phase C C90 其余有符号递减比较基线：规范递减尾部接受 `eq`/`ne`/`lt_s`/`le_s` 与字面 0/1 的比较以及 `gt_s`/`ge_s` 与 1 的比较，按比较种类分别证明迭代次数；十一个正例有界，比较常量大于 1、`ne` 常量大于 1 与未知初值三个对照保持 `loop-cycle`
+- [GC-PHASE-C91-BASELINE.md](GC-PHASE-C91-BASELINE.md) — Phase C C91 表初始化表达式入口闭包基线：带初始化表达式的定义表被导出或导入，或任何函数体执行 `table.get` 时，初始化表达式中的 `ref.func` 目标与元素段目标同等成为入口；私有表、无害目标与 `ref.null` 四个正例有界，导出表与 `table.get` 两个对照改为 `loop-cycle`；表初始化与元素表达式中的 0x6A..0x6C 保持 `LF-E002` 拒绝，因为这两个位置要求引用类型
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

@@ -1,0 +1,55 @@
+gc-phase-c91-baseline: gc-phase-c91-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 289
+source-digest-sha256: eb77a36c665277195d6d3a571e0d2458d8b971e6d5a5608cfc06385e00735f3b
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-table-init-private-original-sha256: 14f022bb82f3e1ac19d93a9ce50400e5719ad496e4056bde0ffa06e1bddf43b9
+fixture-table-init-private-instrumented-sha256: 813944c5e733f3cc693d926397b2c80ee5441fdd31d993fe552f5cd3775bb141
+fixture-table-init-exported-harmless-original-sha256: 59b39c8444e7639672768c305c95ab43973669428e00d0fac6eb4f16c64abc51
+fixture-table-init-exported-harmless-instrumented-sha256: 14cf1f34d5c9044e6091da436af06248fa1c5f51da1c039c1ee96ebc31b1419f
+fixture-table-init-exported-null-original-sha256: c614129a29a811f72738eaa1ddd99c7e02350a7ee135ace0edaa83ded0ccc05e
+fixture-table-init-exported-null-instrumented-sha256: 9d9bd2172af8d7b5135b2e4bd9e918923e98d5b7d2db8a0af7d6c2e09b43c607
+fixture-element-private-original-sha256: e991833c2950d96cbccdf920a00aa4aec9c8a474c2ede793038f29cab93a8576
+fixture-element-private-instrumented-sha256: 4c585ad6e11e2cc007eb064d3c2e3e837ce07c7947aa18fd2b7a15f5a4a3af24
+fixture-table-init-exported-original-sha256: 3269f9fe6cb975897c9048d8909f913626f22512cb496db8ea974da79b6c722e
+fixture-table-init-exported-instrumented-sha256: ab44ff4a8ab0e834e106931ba971d8098209c258a2cbf57da86c7851a01f4aea
+fixture-table-init-table-get-original-sha256: 40fbc0abdde1676377dfaddb8347f3ba6d2191c86bbabd2d630ee8fdf91d74f0
+fixture-table-init-table-get-instrumented-sha256: 0c2f5d7b53bee759f93fc9cebdd99a325ee8b885ade245c4fa87abfc7ead88b3
+fixture-table-init-exported-helper-original-sha256: 246acb435327d2cf940f018565c1a1968fd2f31f27bff599802ca54902d62d67
+fixture-table-init-exported-helper-instrumented-sha256: d45988f7d24b4402964df1d0af754d1230301c6bc11fb376ec2371c16d4b1c8f
+fixture-element-exported-original-sha256: f87bc2bebe474fb523dd71154f2d87c749f8114e90b97ab56ce09cf32bbb62fa
+fixture-element-exported-instrumented-sha256: c19391d640cb084e5caf19d2c274b826bd30ccf58e37a940fed7ffb106ec8164
+differential: table-init-private bound 8 charge 8; table-init-exported-harmless bound 8 charge 8; table-init-exported-null bound 8 charge 8; element-private bound 8 charge 8; table-init-exported control-flow loop-cycle bound none expected 2 charge 8; table-init-table-get control-flow loop-cycle bound none expected 2 charge 8; table-init-exported-helper control-flow loop-cycle bound none expected 2 charge 8; element-exported control-flow loop-cycle bound none expected 2 charge 8; budget 1 below expected 8 charge 2
+differential-pre: pre-C91 (source 21cbc3a) table-init-exported and table-init-table-get were branch-graph/bounded-loop bound 8 charge 8; C91 turns both control-flow; the other six fixtures are identical before and after
+rejection: five modules with i32 add/sub/mul (0x6A..0x6C) in a table initializer or an element expression are rejected by gc-instrument with LF-E002 and by wasm-tools validate as a type mismatch; the positions require a reference result
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c91_test 161/161 cases passed
+contract-c90: gc_phase_c90_test 257/257 cases passed
+contract-c89: gc_phase_c89_test 155/155 cases passed
+contract-c88: gc_phase_c88_test 125/125 cases passed
+contract-c87: gc_phase_c87_test 155/155 cases passed
+contract-c86: gc_phase_c86_test 142/142 cases passed
+contract-c85: gc_phase_c85_test 159/159 cases passed
+contract-c84: gc_phase_c84_test 138/138 cases passed
+contract-c83: gc_phase_c83_test 163/163 cases passed (extended table initializer and element expression still rejected)
+contract-c82: gc_phase_c82_test 190/190 cases passed (extended table initializer still rejected)
+contract-c81: gc_phase_c81_test 151/151 cases passed
+contract-c80: gc_phase_c80_test 151/151 cases passed
+contract-c79: gc_phase_c79_test 155/155 cases passed
+contract-c78: gc_phase_c78_test 151/151 cases passed
+contract-c77: gc_phase_c77_test 151/151 cases passed
+contract-c76: gc_phase_c76_test 151/151 cases passed
+contract-c8: gc_phase_c8_test 159/159 cases passed
+contract-c18: gc_phase_c18_test 150/150 cases passed
+contract-c17: gc_phase_c17_test 184/184 cases passed
+contract-c75: gc_phase_c75_test 159/159 cases passed
+contract-c50: gc_phase_c50_test 125/125 cases passed
+external: wasm-tools validate 16/16 modules agreed
+moon-tests: src/wasm 106/106 and src/gcprofile 858/858 on each of wasm, wasm-gc, js, native; native full suite 1472/1472
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
