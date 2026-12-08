@@ -2421,6 +2421,11 @@ fn gc_run_element_funcs(
 /// `ref.func` 目标、空引用或宿主提供的引用，因此不追加函数索引）。偏移
 /// 表达式只接受 `i32.const` 与 `global.get`，元素类型接受 `funcref`、
 /// `externref` 与 `ref null`/`ref` 加堆类型；其他结构按解析失败返回。
+/// C96：表达式段中的 GC 构造指令（0xFB 前缀）与 GC 堆类型在模块解码层
+/// 已按 LF-E002 拒绝（`skip_const_expr_abs` 与 `check_reftype_byte`），
+/// 不会到达这里；解析器只接受上述三种引用构造，其余可解码表达式
+/// （数值常量、`block` 等）仍按解析失败返回，入口闭包回退为全函数体
+/// 扫描。逐类边界与外部校验差分见 `docs/GC-PHASE-C96-BASELINE.md`。
 fn gc_run_element_targets(m : @wasm.Module) -> GcRunElementTargets {
   let values : Array[Int] = []
   let mut payload = b""
@@ -2599,7 +2604,8 @@ priv struct GcRunTableRefTargets {
 /// 跳过一个常量表达式并收集其中的 `ref.func` 索引；接受集合与
 /// `gc_run_global_ref_targets` 的全局初始化表达式相同。模块解码器还会
 /// 跳过带块类型的 `block`/`loop`/`if` 与 0xCC，这里不接受它们：返回
-/// `false` 使前提失败，回退为全函数体扫描。
+/// `false` 使前提失败，回退为全函数体扫描。C96 起 GC 构造与转换操作码
+/// 在常量表达式扫描处保持 LF-E002，本函数不增加类别。
 fn gc_run_table_init_targets(
   r : @wasm.Reader,
   values : Array[Int],

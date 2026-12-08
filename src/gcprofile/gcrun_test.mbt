@@ -11942,3 +11942,189 @@ test "gc c95: a refresh of another local stays unbounded" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+/// C96：表达式段中的 `ref.func` 目标在表可访问时成为入口，宿主可调用
+/// 该写入者，条件全局未知。
+test "gc c96: an expression segment naming the writer makes it an entry" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc91_test_helper(),
+      gc72_test_globals(),
+      b"\x01\x70\x00\x07", true,
+      b"\x01\x04\x41\x00\x0b\x01\xd2\x02\x0b", b"", b"",
+      b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C96 正例：导出表的表达式段指向不写条件全局的函数，条件保持已知。
+test "gc c96: an expression segment naming a harmless function stays bounded" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc91_test_helper(),
+      gc72_test_globals(),
+      b"\x01\x70\x00\x07", true,
+      b"\x01\x04\x41\x00\x0b\x01\xd2\x02\x0b", b"", b"",
+      b"\x00\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C96 对照：私有表且无 `table.get` 时，表达式段目标不进入入口闭包。
+test "gc c96: an expression segment on a private table keeps the writer out" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc91_test_helper(),
+      gc72_test_globals(),
+      b"\x01\x70\x00\x07", false,
+      b"\x01\x04\x41\x00\x0b\x01\xd2\x02\x0b", b"", b"",
+      b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C96 正例：表达式段的 `ref.null` 没有函数目标，条件保持已知。
+test "gc c96: an expression segment with ref.null stays bounded" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc91_test_helper(),
+      gc72_test_globals(),
+      b"\x01\x70\x00\x07", true,
+      b"\x01\x04\x41\x00\x0b\x01\xd0\x70\x0b", b"", b"",
+      b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C96 正例：表达式段的 `global.get` 被接受且不追加函数目标。
+test "gc c96: an expression segment with global.get stays bounded" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc91_test_helper(),
+      b"\x04\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x01\x41\x00\x0b" +
+      b"\x70\x00\xd0\x70\x0b",
+      b"\x01\x70\x00\x07", true,
+      b"\x01\x04\x41\x00\x0b\x01\x23\x03\x0b", b"", b"",
+      b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+/// C96：解析器集合之外的表达式（数值常量）按解析失败返回，入口闭包回退
+/// 为全函数体扫描，写入者重新可达；模块本身类型不合法，只做分析。
+test "gc c96: an expression outside the parser set falls back to the full scan" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc91_test_helper(),
+      gc72_test_globals(),
+      b"\x01\x70\x00\x07", true,
+      b"\x01\x04\x41\x00\x0b\x01\x41\x00\x0b", b"", b"",
+      b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C96：funcref 段中的 GC 构造指令在常量表达式扫描处按 LF-E002 拒绝。
+test "gc c96: a GC constructor in an element expression is LF-E002" {
+  let error = try
+    @gcprofile.gc_run_shape(
+      gc83_test_module(
+        gc72_test_root(),
+        gc91_test_helper(),
+        gc72_test_globals(),
+        b"\x01\x70\x00\x07", true,
+        b"\x01\x04\x41\x00\x0b\x01\x41\x01\xfb\x1c\x0b", b"", b"",
+        b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+      ),
+      "run",
+    )
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected LF-E002")
+  }
+  assert_eq(error.code(), "LF-E002")
+}
+
+///|
+/// C96：GC 引用类型在元素段 reftype 处按 LF-E002 拒绝，表达式不可达。
+test "gc c96: a GC element reftype is LF-E002" {
+  let error = try
+    @gcprofile.gc_run_shape(
+      gc83_test_module(
+        gc72_test_root(),
+        gc91_test_helper(),
+        gc72_test_globals(),
+        b"", false,
+        b"\x01\x05\x63\x6c\x01\x41\x01\xfb\x1c\x0b", b"", b"",
+        b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+      ),
+      "run",
+    )
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected LF-E002")
+  }
+  assert_eq(error.code(), "LF-E002")
+}
+
+///|
+/// C96：core 类型 externref 段中的常量转换表达式同样按 LF-E002 拒绝
+/// （类型合法但属于本阶段明确保持拒绝的类别）。
+test "gc c96: a constant conversion in an externref segment is LF-E002" {
+  let error = try
+    @gcprofile.gc_run_shape(
+      gc83_test_module(
+        gc72_test_root(),
+        gc91_test_helper(),
+        gc72_test_globals(),
+        b"", false,
+        b"\x01\x05\x6f\x01\x41\x01\xfb\x1c\xfb\x1b\x0b", b"", b"",
+        b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+      ),
+      "run",
+    )
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected LF-E002")
+  }
+  assert_eq(error.code(), "LF-E002")
+}
