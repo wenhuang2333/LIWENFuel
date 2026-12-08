@@ -11869,3 +11869,76 @@ test "gc c94: a wrapped i32 call step stays unbounded" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+/// C95：i64 递减尾部由零参数直接调用的已知零结果刷新计数器，首轮刷新后
+/// 条件退出，循环恰执行一轮。
+test "gc c95: a zero call result refresh bounds the i64 countdown" {
+  let root = b"\x01\x01\x7e" + b"\x42\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x10\x01\x21\x00\x20\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x00\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 2L)
+  assert_eq(shape.bound, 2L)
+}
+
+///|
+/// C95 对照：刷新值为 1，条件每轮都继续，循环不终止，保持 `loop-cycle`。
+/// 只做分析，不执行该模块（运行期不终止）。
+test "gc c95: a nonzero call result refresh stays unbounded" {
+  let root = b"\x01\x01\x7e" + b"\x42\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x10\x01\x21\x00\x20\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x01\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C95 对照：被调函数函数体为 `block` 表达式，结果未知，保持 `loop-cycle`。
+test "gc c95: a non-flat refresh callee stays unbounded" {
+  let root = b"\x01\x01\x7e" + b"\x42\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x10\x01\x21\x00\x20\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x02\x7e\x42\x00\x0b\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C95 对照：循环体内在刷新前还有一次计数器写入，保持 `loop-cycle`。
+test "gc c95: an extra counter write keeps the refresh unbounded" {
+  let root = b"\x01\x01\x7e" + b"\x42\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() + b"\x42\x03\x21\x00" +
+    b"\x10\x01\x21\x00\x20\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x00\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C95 对照：刷新写入与条件读取不是同一个计数器局部，保持 `loop-cycle`。
+test "gc c95: a refresh of another local stays unbounded" {
+  let root = b"\x01\x02\x7e" + b"\x42\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x10\x01\x21\x01\x20\x00\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x00\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}

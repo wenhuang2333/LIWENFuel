@@ -5808,7 +5808,11 @@ fn gc_run_loop_body_step_source(
 /// C48/C49 的纯表达式规则求值，读取的全局须在已知全局数组中（不可变全局
 /// 与全程序写入不变的可变全局），结果在整个分析中为常量且
 /// 至少为 1；i32 形状的包裹结果占两个槽位，尾部位置不变式未重构，保持
-/// `loop-cycle`。C89 起规范递减形状还接受 `i32.ge_s`/`i64.ge_s`
+/// `loop-cycle`。C95 起 i64 递减尾部还可以是 `call, local.set L,
+/// local.get L, i64.eqz, i32.eqz, br_if`：被调者的零参数单 i64 已知结果
+/// 每轮把计数器刷新为同一个值，结果为零时第一轮刷新后条件退出、循环恰
+/// 执行一轮；结果未知或非零保持 `loop-cycle`。C89 起规范递减形状还接受
+/// `i32.ge_s`/`i64.ge_s`
 /// 与字面零的比较：循环在计数器非负时继续，迭代次数为
 /// `floor(初值/步长) + 1`；初值至少为 1，商达到 i64 最大值（步长 1、
 /// 初值为 i64 最大值）时上界溢出，按 `loop-cycle` 拒绝。C90 起同一规范
@@ -5819,9 +5823,10 @@ fn gc_run_loop_body_step_source(
 /// 恰等于常量时 2 次否则 1 次、`ne` 只在初值大于常量且差整除步长时接受
 /// `(初值-常量)/步长`；其余组合的计数器继续减小且比较恒真，按
 /// `loop-cycle` 拒绝。无符号比较与 2 以上的常量保持 `loop-cycle`。
-/// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含不可枚举的
-/// 间接调用；直接调用、直接尾调用与可枚举目标集合的 `call_indirect` 按外层
-/// 循环迭代次数加权计入调用边。任何不匹配都按 `loop-cycle` 拒绝。
+/// 循环体内除以 `local.tee L` 更新计数器或 C95 的单次刷新 `local.set L`
+/// 外不得写 L，也不得包含不可枚举的间接调用；直接调用、直接尾调用与可枚举
+/// 目标集合的 `call_indirect` 按外层循环迭代次数加权计入调用边。任何不匹配
+/// 都按 `loop-cycle` 拒绝。
 fn gc_run_loop_trip(
   instrs : Array[@wasm.Instr],
   start : Int,
@@ -5941,6 +5946,7 @@ fn gc_run_loop_trip(
   }
   let mut trip : Int64 = 0L
   let mut tee_index = -1
+  let mut refresh_index = -1
   let mut step_local = -1
   let mut step_total : Int64 = 0L
   if tail_head == 0x22 {
@@ -5993,6 +5999,42 @@ fn gc_run_loop_trip(
     if init_kind != 0x7e || end < start + 7 {
       gc_run_loop_unbounded(loop_offset)
     }
+    let maybe_call = instrs[end - 6]
+    let maybe_set = instrs[end - 5]
+    let maybe_get = instrs[end - 4]
+    let maybe_eqz64 = instrs[end - 3]
+    let maybe_eqz32 = instrs[end - 2]
+    let refresh_shape = maybe_call.opcode == 0x10 &&
+      maybe_set.opcode == 0x21 && maybe_get.opcode == 0x20 &&
+      maybe_eqz64.opcode == 0x50 && maybe_eqz32.opcode == 0x45
+    if refresh_shape {
+      // C95：i64 递减逐轮刷新：call, 计数器 local.set, 计数器 local.get,
+      // i64.eqz, i32.eqz, br_if。被调者的已知 i64 结果在整个分析中为常量，
+      // 每轮都把计数器刷新为同一个值；结果为零时第一轮刷新后条件立即退出，
+      // 循环恰执行一轮。结果未知或非零时保持 `loop-cycle`：非零刷新使条件
+      // 恒为继续，循环不终止；未知结果没有逐轮值域证明。
+      let set_local = match maybe_set.imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      let get_local = match maybe_get.imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      if set_local != counter || get_local != counter {
+        gc_run_loop_unbounded(br.offset)
+      }
+      let target = match maybe_call.imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      let value = gc_run_direct_i64_result_at(i64_results, target)
+      if value != 0L {
+        gc_run_loop_unbounded(maybe_call.offset)
+      }
+      trip = 1L
+      refresh_index = end - 5
+    } else {
     let get = instrs[end - 7]
     let one = instrs[end - 6]
     let sub = instrs[end - 5]
@@ -6035,6 +6077,7 @@ fn gc_run_loop_trip(
     }
     trip = init_i64 / step
     tee_index = end - 4
+    }
   } else if signed_desc {
     // 有符号递减：get, 步长, sub, tee, 常量 0/1, 有符号比较, br_if。
     // C87 起接受 gt_s（0x4A/0x55）与 0，C89 起接受 ge_s（0x4E/0x59）
@@ -6280,7 +6323,7 @@ fn gc_run_loop_trip(
       !(op == 0x12 || (op == 0x11 && allow_indirect)) {
       gc_run_loop_unbounded(instrs[k].offset)
     }
-    if (op == 0x21 || op == 0x22) && k != tee_index {
+    if (op == 0x21 || op == 0x22) && k != tee_index && k != refresh_index {
       match instrs[k].imm {
         @wasm.Imm::Idx(value) =>
           if value == counter {
