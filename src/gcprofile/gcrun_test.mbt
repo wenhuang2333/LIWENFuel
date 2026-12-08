@@ -10775,3 +10775,122 @@ test "gc c88: a zero known step keeps the ascending loop unbounded" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+test "gc c89: a signed non-negative countdown runs one extra iteration" {
+  let root = b"\x01\x01\x7f" + b"\x41\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6b\x22\x00" + b"\x41\x00\x4e\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c89: a non-divisible init adds one floor iteration" {
+  let root = b"\x01\x01\x7f" + b"\x41\x05\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6b\x22\x00" + b"\x41\x00\x4e\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 6L)
+}
+
+///|
+test "gc c89: an i64 non-negative countdown runs one extra iteration" {
+  let root = b"\x01\x01\x7e" + b"\x42\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7d\x22\x00" + b"\x42\x00\x59\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 8L)
+}
+
+///|
+test "gc c89: an i64 non-divisible init adds one floor iteration" {
+  let root = b"\x01\x01\x7e" + b"\x42\x09\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x04\x7d\x22\x00" + b"\x42\x00\x59\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 6L)
+}
+
+///|
+test "gc c89: a known local step bounds the non-negative countdown" {
+  let root = b"\x01\x02\x7f" + b"\x41\x02\x21\x01" + b"\x41\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x20\x01\x6b\x22\x00" + b"\x41\x00\x4e\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 8L)
+}
+
+///|
+test "gc c89: a zero init keeps the non-negative countdown unbounded" {
+  let root = b"\x01\x01\x7f" + b"\x41\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x01\x6b\x22\x00" + b"\x41\x00\x4e\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c89: a non-zero comparison constant keeps the countdown unbounded" {
+  let root = b"\x01\x01\x7f" + b"\x41\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6b\x22\x00" + b"\x41\x01\x4e\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c89: an unknown init keeps the non-negative countdown unbounded" {
+  let root = b"\x01\x01\x7f" + b"\x20\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6b\x22\x00" + b"\x41\x00\x4e\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c89: the largest i64 init with unit step overflows the bound" {
+  let root = b"\x01\x01\x7e" +
+    b"\x42\xff\xff\xff\xff\xff\xff\xff\xff\xff\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x01\x7d\x22\x00" + b"\x42\x00\x59\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}

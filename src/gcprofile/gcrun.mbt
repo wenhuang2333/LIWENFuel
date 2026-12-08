@@ -5374,9 +5374,13 @@ fn gc_run_loop_step_value(
 /// 初值处只执行一次，在递增形状的上界处每轮执行一次但结果是常量；i32
 /// 窗口与循环步长仍只接受原有操作码，直接调用保持 `loop-cycle`。
 /// C88 起四种规范形状的步长 S 可以是已知非计数器 `local.get` 或已知
-/// 不可变 `global.get`：局部步长按入口已知值求值，循环体内任何对它的
-/// 0x21/0x22 写入都使形状回到 `loop-cycle`；全局步长只来自从不被写入的
-/// 已知全局。步长值仍须至少为 1，等零递减形状仍要求初值整除步长。
+/// `global.get`：局部步长按入口已知值求值，循环体内任何对它的
+/// 0x21/0x22 写入都使形状回到 `loop-cycle`；全局步长来自已知全局值域，
+/// 含 C51 起证明写入不变的可变全局。步长值仍须至少为 1，等零递减形状
+/// 仍要求初值整除步长。C89 起规范递减形状还接受 `i32.ge_s`/`i64.ge_s`
+/// 与字面零的比较：循环在计数器非负时继续，迭代次数为
+/// `floor(初值/步长) + 1`；初值至少为 1，商达到 i64 最大值（步长 1、
+/// 初值为 i64 最大值）时上界溢出，按 `loop-cycle` 拒绝。
 /// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含不可枚举的
 /// 间接调用；直接调用、直接尾调用与可枚举目标集合的 `call_indirect` 按外层
 /// 循环迭代次数加权计入调用边。任何不匹配都按 `loop-cycle` 拒绝。
@@ -5565,8 +5569,10 @@ fn gc_run_loop_trip(
     }
     trip = init_i64 / step
     tee_index = end - 4
-  } else if tail_head == 0x4A || tail_head == 0x55 {
-    // 有符号递减：get, const 步长, sub, tee, const 0, gt_s, br_if。
+  } else if tail_head == 0x4A || tail_head == 0x55 || tail_head == 0x4E ||
+    tail_head == 0x59 {
+    // 有符号递减：get, 步长, sub, tee, const 0, 比较零, br_if
+    // （0x4A/0x55 为 gt_s，0x4E/0x59 为 ge_s）。
     if end < start + 7 {
       gc_run_loop_unbounded(loop_offset)
     }
@@ -5596,7 +5602,7 @@ fn gc_run_loop_trip(
     if get_local != counter || tee_local != counter {
       gc_run_loop_unbounded(br.offset)
     }
-    if tail_head == 0x4A {
+    if tail_head == 0x4A || tail_head == 0x4E {
       if init_kind != 0x7f || sub.opcode != 0x6B || zero.opcode != 0x41 {
         gc_run_loop_unbounded(br.offset)
       }
@@ -5619,7 +5625,7 @@ fn gc_run_loop_trip(
         _ => gc_run_loop_unbounded(zero.offset)
       }
     }
-    let step_kind = if tail_head == 0x4A {
+    let step_kind = if tail_head == 0x4A || tail_head == 0x4E {
       0x7f
     } else {
       0x7e
@@ -5633,7 +5639,7 @@ fn gc_run_loop_trip(
       gc_run_loop_unbounded(one.offset)
     }
     let step = step_value
-    let count = if tail_head == 0x4A {
+    let count = if tail_head == 0x4A || tail_head == 0x4E {
       init_i32.to_int64()
     } else {
       init_i64
@@ -5641,9 +5647,17 @@ fn gc_run_loop_trip(
     if count < 1L {
       gc_run_loop_unbounded(init_const.offset)
     }
-    trip = count / step
-    if count % step != 0L {
-      trip = trip + 1L
+    let quotient = count / step
+    if tail_head == 0x4A || tail_head == 0x55 {
+      trip = quotient
+      if count % step != 0L {
+        trip = trip + 1L
+      }
+    } else {
+      if quotient == 9223372036854775807L {
+        gc_run_loop_unbounded(init_const.offset)
+      }
+      trip = quotient + 1L
     }
     tee_index = end - 4
   } else if tail_head == 0x49 || tail_head == 0x54 || tail_head == 0x48 ||
