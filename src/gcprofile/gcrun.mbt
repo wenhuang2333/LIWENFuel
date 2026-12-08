@@ -5502,6 +5502,89 @@ fn gc_run_loop_trip(
     }
     trip = init_i64 / step
     tee_index = end - 4
+  } else if tail_head == 0x4A || tail_head == 0x55 {
+    // 有符号递减：get, const 步长, sub, tee, const 0, gt_s, br_if。
+    if end < start + 7 {
+      gc_run_loop_unbounded(loop_offset)
+    }
+    let get = instrs[end - 7]
+    let one = instrs[end - 6]
+    let sub = instrs[end - 5]
+    let tee = instrs[end - 4]
+    let zero = instrs[end - 3]
+    let gt = instrs[end - 2]
+    if get.opcode != 0x20 || tee.opcode != 0x22 || gt.opcode != tail_head {
+      gc_run_loop_unbounded(br.offset)
+    }
+    let get_local = match get.imm {
+      @wasm.Imm::Idx(value) => value
+      _ => {
+        gc_run_loop_unbounded(get.offset)
+        0
+      }
+    }
+    let tee_local = match tee.imm {
+      @wasm.Imm::Idx(value) => value
+      _ => {
+        gc_run_loop_unbounded(tee.offset)
+        0
+      }
+    }
+    if get_local != counter || tee_local != counter {
+      gc_run_loop_unbounded(br.offset)
+    }
+    let mut step : Int64 = 0L
+    if tail_head == 0x4A {
+      if init_kind != 0x7f || sub.opcode != 0x6B || zero.opcode != 0x41 {
+        gc_run_loop_unbounded(br.offset)
+      }
+      match zero.imm {
+        @wasm.Imm::I32(value) =>
+          if value != 0 {
+            gc_run_loop_unbounded(zero.offset)
+          }
+        _ => gc_run_loop_unbounded(zero.offset)
+      }
+      if one.opcode == 0x41 {
+        match one.imm {
+          @wasm.Imm::I32(value) => step = value.to_int64()
+          _ => ()
+        }
+      }
+    } else {
+      if init_kind != 0x7e || sub.opcode != 0x7D || zero.opcode != 0x42 {
+        gc_run_loop_unbounded(br.offset)
+      }
+      match zero.imm {
+        @wasm.Imm::I64(value) =>
+          if value != 0L {
+            gc_run_loop_unbounded(zero.offset)
+          }
+        _ => gc_run_loop_unbounded(zero.offset)
+      }
+      if one.opcode == 0x42 {
+        match one.imm {
+          @wasm.Imm::I64(value) => step = value
+          _ => ()
+        }
+      }
+    }
+    if step < 1L {
+      gc_run_loop_unbounded(one.offset)
+    }
+    let count = if tail_head == 0x4A {
+      init_i32.to_int64()
+    } else {
+      init_i64
+    }
+    if count < 1L {
+      gc_run_loop_unbounded(init_const.offset)
+    }
+    trip = count / step
+    if count % step != 0L {
+      trip = trip + 1L
+    }
+    tee_index = end - 4
   } else if tail_head == 0x49 || tail_head == 0x54 || tail_head == 0x48 ||
     tail_head == 0x53 {
     // 递增：get, const 1, add, tee, 初值/上界表达式, lt_u, br_if。
