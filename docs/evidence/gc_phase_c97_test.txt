@@ -1,0 +1,3 @@
+gc-phase-c97: six rejection classes (add/sub/mul x table initializer / element expression) rejected before analysis; the ref.func counterpart class instruments at both positions
+gc-phase-c97: external wasm-tools validate 10/10 modules agreed (4 valid, 6 invalid)
+gc-phase-c97: 41/41 cases passed
