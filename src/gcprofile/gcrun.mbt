@@ -3469,13 +3469,15 @@ fn gc_run_argument_window_start(
 ///|
 /// 从 `last` 向前按栈效果收集恰好一个纯 i32 值，返回该表达式的首指令
 /// 索引；只允许 `i32.const`、`local.get`、`global.get`、0x6A..0x78 的
-/// i32 二元运算与 0x45..0x4F 的 i32 比较运算。C39 起 `local.set` 按其
+/// i32 二元运算、0x45..0x4F 的 i32 比较运算，以及 C84 起结果已知的直接
+/// `call`（0x10）后接 `i32.wrap_i64`（0xA7）。C39 起 `local.set` 按其
 /// 弹出一个值的净效果计入栈分析，`local.tee` 按弹出一个值并压回同值处理，
 /// 窗口因此可以穿过对非计数器局部的写入继续向前找生产者；其他操作码或
 /// 无法闭合时返回 -1。
 fn gc_run_loop_expression_start(
   instrs : Array[@wasm.Instr],
   last : Int,
+  i64_results : Array[Int64],
 ) -> Int {
   if last < 0 || last >= instrs.length() {
     return -1
@@ -3489,9 +3491,18 @@ fn gc_run_loop_expression_start(
     let op = instrs[i].opcode
     if op == 0x41 || op == 0x20 || op == 0x23 {
       need = need - 1
+    } else if op == 0x10 {
+      let target = match instrs[i].imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      if gc_run_direct_i64_result_at(i64_results, target) < 0L {
+        return -1
+      }
+      need = need - 1
     } else if op == 0x21 {
       need = need + 1
-    } else if op == 0x45 || op == 0x22 {
+    } else if op == 0x45 || op == 0x22 || op == 0xA7 {
       ()
     } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x6A && op <= 0x78) {
       need = need + 1
@@ -3506,14 +3517,16 @@ fn gc_run_loop_expression_start(
 ///|
 /// 规范循环初值或上界的一个纯 i32 表达式窗口：从 `last` 向前按栈效果
 /// 收集恰好一个值，只允许 `i32.const`、已知 `local.get`、已知不可变 i32
-/// 全局的 `global.get`、0x6A..0x78 的 i32 二元运算与 0x45..0x4F 的 i32
-/// 比较运算。C38 起窗口内的已知值域是 0..2^31-1：假比较与 `i32.eqz`
-/// 可以得到已知 0 作为中间值，但最终结果仍须在 1..2^31-1，0 交给调用方
-/// 按 `loop-cycle` 拒绝。C39 起窗口可以包含对非计数器 i32 局部的
-/// `local.set`/`local.tee`：写入的已知值在窗口内重建，后续 `local.get`
+/// 全局的 `global.get`、0x6A..0x78 的 i32 二元运算、0x45..0x4F 的 i32
+/// 比较运算，以及 C84 起结果已知且非负的直接 `call`（0x10）与紧随其后的
+/// `i32.wrap_i64`（0xA7）。C38 起窗口内的已知值域是 0..2^31-1：假比较与
+/// `i32.eqz` 可以得到已知 0 作为中间值，但最终结果仍须在 1..2^31-1，0
+/// 交给调用方按 `loop-cycle` 拒绝。C39 起窗口可以包含对非计数器 i32 局部
+/// 的 `local.set`/`local.tee`：写入的已知值在窗口内重建，后续 `local.get`
 /// 读取该局部时优先取窗口内写入值；写入计数器 `forbidden_local`、类型
-/// 不符或写入未知值时失败。其他操作码、读取 `forbidden_local` 或越界
-/// 索引时返回 -1。
+/// 不符或写入未知值时失败。C84 的 `i32.wrap_i64` 按 32 位环绕，只保留
+/// 非负结果；调用结果未知、环绕为负或裸调用未经 `i32.wrap_i64` 时失败。
+/// 其他操作码、读取 `forbidden_local` 或越界索引时返回 -1。
 fn gc_run_loop_expression_value(
   instrs : Array[@wasm.Instr],
   last : Int,
@@ -3521,12 +3534,14 @@ fn gc_run_loop_expression_value(
   known_values : Array[Int64],
   global_values : Array[Int64],
   forbidden_local : Int,
+  i64_results : Array[Int64],
 ) -> Int64 {
-  let start = gc_run_loop_expression_start(instrs, last)
+  let start = gc_run_loop_expression_start(instrs, last, i64_results)
   if start < 0 {
     return -1L
   }
   let stack : Array[Int64] = []
+  let kinds : Array[Int] = []
   let window_values : Array[Int64] = []
   let window_written : Array[Bool] = []
   let mut w = 0
@@ -3544,14 +3559,44 @@ fn gc_run_loop_expression_value(
       match instrs[k].imm {
         @wasm.Imm::I32(value) => {
           let value = gc_run_wrap_i32(value.to_int64())
-          if sp < stack.length() {
-            stack[sp] = value
+          if value < 0L {
+            failed = true
           } else {
-            stack.push(value)
+            if sp < stack.length() {
+              stack[sp] = value
+            } else {
+              stack.push(value)
+            }
+            if sp < kinds.length() {
+              kinds[sp] = 1
+            } else {
+              kinds.push(1)
+            }
+            sp = sp + 1
           }
-          sp = sp + 1
         }
         _ => failed = true
+      }
+    } else if op == 0x10 {
+      let target = match instrs[k].imm {
+        @wasm.Imm::Idx(value) => value
+        _ => -1
+      }
+      let value = gc_run_direct_i64_result_at(i64_results, target)
+      if value < 0L {
+        failed = true
+      } else {
+        if sp < stack.length() {
+          stack[sp] = value
+        } else {
+          stack.push(value)
+        }
+        if sp < kinds.length() {
+          kinds[sp] = 0
+        } else {
+          kinds.push(0)
+        }
+        sp = sp + 1
       }
     } else if op == 0x20 {
       match instrs[k].imm {
@@ -3572,6 +3617,11 @@ fn gc_run_loop_expression_value(
                 stack[sp] = value
               } else {
                 stack.push(value)
+              }
+              if sp < kinds.length() {
+                kinds[sp] = 1
+              } else {
+                kinds.push(1)
               }
               sp = sp + 1
             }
@@ -3619,19 +3669,24 @@ fn gc_run_loop_expression_value(
             } else {
               stack.push(value)
             }
+            if sp < kinds.length() {
+              kinds[sp] = 1
+            } else {
+              kinds.push(1)
+            }
             sp = sp + 1
           }
         _ => failed = true
       }
     } else if op == 0x45 {
-      if sp < 1 {
+      if sp < 1 || kinds[sp - 1] != 1 {
         failed = true
       } else {
         let value = stack[sp - 1]
         stack[sp - 1] = if value < 0L { -1L } else if value == 0L { 1L } else { 0L }
       }
     } else if op >= 0x46 && op <= 0x4F {
-      if sp < 2 {
+      if sp < 2 || kinds[sp - 1] != 1 || kinds[sp - 2] != 1 {
         failed = true
       } else {
         let b = stack[sp - 1]
@@ -3639,7 +3694,19 @@ fn gc_run_loop_expression_value(
         sp = sp - 1
         stack[sp - 1] = gc_run_i32_compare(op, a, b)
       }
-    } else if sp < 2 {
+    } else if op == 0xA7 {
+      if sp < 1 || kinds[sp - 1] != 0 {
+        failed = true
+      } else {
+        let value = gc_run_wrap_i32(stack[sp - 1])
+        if value < 0L {
+          failed = true
+        } else {
+          stack[sp - 1] = value
+          kinds[sp - 1] = 1
+        }
+      }
+    } else if sp < 2 || kinds[sp - 1] != 1 || kinds[sp - 2] != 1 {
       failed = true
     } else {
       let b = stack[sp - 1]
@@ -3649,7 +3716,7 @@ fn gc_run_loop_expression_value(
     }
     k = k + 1
   }
-  if failed || sp != 1 {
+  if failed || sp != 1 || kinds[0] != 1 {
     return -1L
   }
   stack[0]
@@ -5323,6 +5390,7 @@ fn gc_run_loop_trip(
     } else {
       let value = gc_run_loop_expression_value(
         instrs, start - 2, local_kinds, known_values, global_values, counter,
+        i64_results,
       )
       if value < 1L {
         gc_run_loop_unbounded(init_const.offset)
@@ -5447,7 +5515,7 @@ fn gc_run_loop_trip(
     } else if init_kind == 0x7e {
       bound_start = gc_run_i64_expression_start(instrs, end - 3, i64_results)
     } else {
-      bound_start = gc_run_loop_expression_start(instrs, end - 3)
+      bound_start = gc_run_loop_expression_start(instrs, end - 3, i64_results)
     }
     if bound_start < start + 5 {
       gc_run_loop_unbounded(bound.offset)
@@ -5497,6 +5565,7 @@ fn gc_run_loop_trip(
       }
       let bound_value = gc_run_loop_expression_value(
         instrs, end - 3, local_kinds, known_values, global_values, counter,
+        i64_results,
       )
       if bound_value < 1L {
         gc_run_loop_unbounded(bound.offset)

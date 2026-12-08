@@ -5,13 +5,15 @@ C50 lets the i64 init window of a canonical countdown loop or the i64 bound
 window of a canonical ascending loop contain a direct `call` whose result is
 known under the C48/C49 rules. The call in a countdown init runs once before
 the loop; the call in an ascending bound runs once per iteration, but its
-result is a constant, so the trip count remains fixed. The i32 windows and the
-loop steps keep their C25/C26 shape: a direct call there stays `loop-cycle`.
+result is a constant, so the trip count remains fixed. The loop steps keep
+their C25/C26 shape. Since C84 the i32 init and bound windows also accept
+`i32.wrap_i64` of a known i64 direct-call result, so the i32 fixture counts as
+bounded.
 
 Fixtures cover a countdown init from a known call, an ascending bound from a
-known call, a bound expression adding a constant to a known call, and the
-controls where the call result is unknown (unwritten local), zero at the bound
-position, or consumed by an i32 loop through `i32.wrap_i64`. They also cover
+known call, a bound expression adding a constant to a known call, an i32
+countdown init wrapped from `i64`, and the controls where the call result is
+unknown (unwritten local), zero at the bound position. They also cover
 budget exhaustion, both engines, determinism, output files, schema validation
 and fail-closed rejections.
 
@@ -137,7 +139,7 @@ FIXTURES = {
         loop_call_module(ASCEND_BOUND_CALL, CONST0), [], 0, 0, 0, 0, 0
     ),
     "i64-bound-call-i32": (
-        loop_call_module(I32_INIT_WRAP, CONST4), [], 0, 4, 0, 0, 0
+        loop_call_module(I32_INIT_WRAP, CONST4), [], 4, 4, 2, 1, 1
     ),
 }
 
@@ -145,11 +147,11 @@ BOUNDED = (
     ("i64-bound-call-init", 4, 4, 2, 1, 1),
     ("i64-bound-call-ascend", 6, 6, 2, 1, 3),
     ("i64-bound-call-expr", 6, 6, 2, 1, 3),
+    ("i64-bound-call-i32", 4, 4, 2, 1, 1),
 )
 UNBOUNDED = (
     ("i64-bound-call-unknown", 2, "2"),
     ("i64-bound-call-zero", 2, "2"),
-    ("i64-bound-call-i32", 2, "4"),
 )
 
 
