@@ -16,8 +16,8 @@ The observable is the C64 shape: the conditionally executed write to global 1
 either blocks the global (unknown loop argument, `loop-cycle`) or is pruned
 (the loop stays bounded at 8). Bounded fixtures cover a plain entry copy, an
 entry expression over an entry local, a two-hop copy chain, and an `i32.eqz`
-condition over a copied local. Control fixtures cover a copy from an
-unwritten local, conflicting entry writes, a reachable differing write after
+condition over a copied local. Control fixtures cover a copy from a
+parameter local, conflicting entry writes, a reachable differing write after
 the pruned arm, and a copy from a window reading a written mutable global.
 They cover budget exhaustion, both engines, determinism, output files, schema
 validation and fail-closed rejections.
@@ -128,10 +128,11 @@ FIXTURES = {
         "bound": 8, "charge": 8, "static": 4, "sites": 2, "bodies": 2,
         "edges": 1, "executions": 1,
     },
-    # local 2 copies local 1, which the entry has not written yet.
-    "entry-copy-unwritten-local": {
+    # local 2 copies the parameter local 0, whose value comes from the call;
+    # the copy and therefore the first condition stay unknown.
+    "entry-copy-parameter-local": {
         "payload": module78(ROOT_BODY, local_helper(
-            b"\x41\x00\x21\x03" + b"\x20\x01\x21\x02" + IF_ARMS)),
+            b"\x41\x00\x21\x03" + b"\x20\x00\x21\x02" + IF_ARMS)),
         "kind": "control", "expected": 2, "charge": 8,
     },
     # local 3 is written 0 then 1 in the entry; the copy sees 1, but the

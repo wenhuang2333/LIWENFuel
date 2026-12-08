@@ -1,0 +1,38 @@
+gc-phase-c79-baseline: gc-phase-c79-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 265
+source-digest-sha256: 3adb3e5a8fe7ea84a1abf953f2801eac28a05f75d9be784f73703bf0f357861b
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-zero-init-first-condition-original-sha256: f68c203e0ae455b5e1092cfb06f8454f36adfb50d6b3504c224c8203561703d2
+fixture-zero-init-first-condition-instrumented-sha256: 6037ed3067307fc1e11d6c59343edd18ac8d608b5fc0806e6e32e73340c630ea
+fixture-zero-init-later-condition-original-sha256: 306f09f27ccd9b7943047c8b6750c42cc6e46059f7ca62e60e72b00b7aece9c6
+fixture-zero-init-later-condition-instrumented-sha256: 3401251beddb17a22fb789566f19ceaf704436af9ccbe9c8cb8a6d566964ec1a
+fixture-zero-init-i64-condition-original-sha256: 3d5df70c14006c9b812e8325061b6180c16e5fc3d97c756c6c5789603ee0944b
+fixture-zero-init-i64-condition-instrumented-sha256: 4677157fc9c2b9a7c93762f4270306e263811f4030f819969c7091d5e21f78f8
+fixture-zero-init-copy-original-sha256: 3e9b31cff28f257efd9d42b168138a688605d56b6fa798ecb3866e4003b802ca
+fixture-zero-init-copy-instrumented-sha256: 7b53350b22d42814f0a001142e618a8e68d45b42ff6205feb958ebeeec029be6
+fixture-zero-init-i64-later-original-sha256: 329b5daa8de7ccae0adbadd5b22f1062be6fb316141306564ca9be3b09d5bbd4
+fixture-zero-init-i64-later-instrumented-sha256: 62c559cda5ab8cef7521733b3104b06f78737d325b01f5afb14f13cb426ac9bf
+fixture-zero-init-parameter-unknown-original-sha256: e50421eebc7c67c6aa0e269998e957f5c8ffb344072346a632d9d33754511bfb
+fixture-zero-init-parameter-unknown-instrumented-sha256: 2e31a005ece96f67c9d9629ecb466d5018e055093bc81283924c969333fdcdcb
+fixture-zero-init-parameter-copy-original-sha256: 7caafc51cc68d21f84d9b2850b369fbed968a5793cb32cca9bcd266b1ca3ebb1
+fixture-zero-init-parameter-copy-instrumented-sha256: 04c3db275cee244827f349d4ba3a0f2fbe698138a0795a00f1369e53c805b5eb
+fixture-zero-init-written-later-original-sha256: 9967b79bd66a49932597ecf524808449e58ce111bf8555c866d0fc4c2efe6cbf
+fixture-zero-init-written-later-instrumented-sha256: a4e14d7ea49a8238c09de5e9b717b1e9b279bdfd071f5bdce40a4f4d87e29aec
+differential: zero-init-first-condition bound 8 charge 8; zero-init-later-condition bound 8 charge 8; zero-init-i64-condition bound 8 charge 8; zero-init-copy bound 8 charge 8; zero-init-i64-later bound 8 charge 8; zero-init-parameter-unknown control-flow loop-cycle bound none expected 2 charge 8; zero-init-parameter-copy control-flow loop-cycle bound none expected 2 charge 8; zero-init-written-later control-flow loop-cycle bound none expected 2 charge 8; pre-C79 (source d2e1991): all eight control-flow loop-cycle bound none expected 2 charge 8; budget 1 below expected 8 charge 2
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c79_test 155/155 cases passed
+contract-c78: gc_phase_c78_test 151/151 cases passed
+contract-c77: gc_phase_c77_test 151/151 cases passed
+contract-c76: gc_phase_c76_test 151/151 cases passed
+contract-c75: gc_phase_c75_test 159/159 cases passed
+contract-c74: gc_phase_c74_test 159/159 cases passed
+external: wasm-tools validate 16/16 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 768/768 on each of wasm, wasm-gc, js, native; native full suite 1374/1374
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed

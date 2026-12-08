@@ -678,6 +678,25 @@ fn gc_run_local_kinds(
 }
 
 ///|
+/// C79：函数体的参数个数。类型索引无法在已解析的图中找到时返回 -1，
+/// 调用方据此关闭零初始化，避免把实参局部当成声明的零初值局部。
+fn gc_run_param_count(
+  graph : @wasm.GcTypeGraph,
+  m : @wasm.Module,
+  body_index : Int,
+) -> Int {
+  if body_index >= 0 && body_index < m.funcs.length() {
+    let type_index = m.funcs[body_index]
+    for def in graph.types {
+      if def.index == type_index {
+        return def.params.length()
+      }
+    }
+  }
+  -1
+}
+
+///|
 /// 函数体的参数局部类型：0 表示非整数，0x7f 表示 i32，0x7e 表示 i64。
 fn gc_run_param_kinds(
   graph : @wasm.GcTypeGraph,
@@ -1252,12 +1271,18 @@ fn gc_run_first_control_index(instrs : Array[@wasm.Instr]) -> Int {
 /// `local.get` 叶子还可读取入口直线段内较早写入的常量局部：求值按指令
 /// 顺序推进，每次写入后用该写入的已知值更新当前状态，后续窗口读取的是
 /// 最近一次已执行写入的值；读取尚未写入或写入未知的局部保持未知。
-/// 入口写入都先于首个控制流指令执行，因此首个控制流指令的条件读取看到
-/// 的该局部值就是此常量。返回按局部索引对齐的 i32/i64 数组，未知为 -1。
+/// C79 起，非参数且声明为 i32/i64 的局部以声明的零初值开始：入口窗口在
+/// 首次写入之前读取它时得到 0，首个控制流指令的条件读取没有入口写入的
+/// 此类局部时也得到 0；参数局部的初值来自调用实参，非整数局部与未声明
+/// 的索引仍未知。入口写入都先于首个控制流指令执行，因此首个控制流指令
+/// 的条件读取看到的该局部值就是此常量。返回按局部索引对齐的 i32/i64
+/// 数组，未知为 -1。
 fn gc_run_entry_local_values(
   instrs : Array[@wasm.Instr],
   condition_i32 : Array[Int64],
   condition_i64 : Array[Int64],
+  local_kinds : Array[Int],
+  param_count : Int,
 ) -> (Array[Int64], Array[Int64]) {
   let entry_end = gc_run_first_control_index(instrs)
   let written : Array[Bool] = []
@@ -1268,6 +1293,28 @@ fn gc_run_entry_local_values(
   let state_i32 : Array[Int64] = []
   let state_i64 : Array[Int64] = []
   let conflicts : Array[Bool] = []
+  let mut init = 0
+  while init < local_kinds.length() {
+    written.push(false)
+    first_kinds.push(-1)
+    first_i32.push(-1L)
+    first_i64.push(-1L)
+    conflicts.push(false)
+    if init >= param_count && local_kinds[init] == 0x7f {
+      state_kinds.push(1)
+      state_i32.push(0L)
+      state_i64.push(-1L)
+    } else if init >= param_count && local_kinds[init] == 0x7e {
+      state_kinds.push(0)
+      state_i32.push(-1L)
+      state_i64.push(0L)
+    } else {
+      state_kinds.push(-1)
+      state_i32.push(-1L)
+      state_i64.push(-1L)
+    }
+    init = init + 1
+  }
   let mut w = 0
   while w < entry_end {
     let op = instrs[w].opcode
@@ -1331,6 +1378,14 @@ fn gc_run_entry_local_values(
     if written[q] && !conflicts[q] {
       result_i32.push(first_i32[q])
       result_i64.push(first_i64[q])
+    } else if !written[q] && q < local_kinds.length() && q >= param_count &&
+      local_kinds[q] == 0x7f {
+      result_i32.push(0L)
+      result_i64.push(-1L)
+    } else if !written[q] && q < local_kinds.length() && q >= param_count &&
+      local_kinds[q] == 0x7e {
+      result_i32.push(-1L)
+      result_i64.push(0L)
     } else {
       result_i32.push(-1L)
       result_i64.push(-1L)
@@ -1358,7 +1413,11 @@ fn gc_run_entry_local_values(
 /// 路径）；条件为假（0）时只要求含 `else` 的 else 臂；条件未知时仍要求
 /// 两臂都写入。该局部的 `local.get` 还必须全部出现在 `if` 的 `end` 之后，
 /// 因为 Wasm 局部以 0 初始化而本规则不建模零初始化，`end` 之前的读取可能
-/// 先于写入。返回按局部索引对齐的 i32/i64 已知值数组，未知为 -1。
+/// 先于写入。C79 起，函数体内从未被写入、非参数且声明为 i32/i64 的局部
+/// 以声明的零初值为常量：它在任何位置读取都是 0，不受 `end` 前读取限制
+/// 影响；只要任意位置出现写入（即使不可达），本规则不再适用，改由 C74–C78
+/// 的写入判定。参数局部的初值来自调用实参，非整数局部仍未知。返回按局部
+/// 索引对齐的 i32/i64 已知值数组，未知为 -1。
 fn gc_run_stable_local_values(
   instrs : Array[@wasm.Instr],
   condition_i32 : Array[Int64],
@@ -1366,6 +1425,8 @@ fn gc_run_stable_local_values(
   entry_i32 : Array[Int64],
   entry_i64 : Array[Int64],
   reachable : Array[Bool],
+  local_kinds : Array[Int],
+  param_count : Int,
 ) -> (Array[Int64], Array[Int64]) {
   let n = instrs.length()
   let entry_end = gc_run_first_control_index(instrs)
@@ -1386,6 +1447,9 @@ fn gc_run_stable_local_values(
       }
     }
     j = j + 1
+  }
+  while written.length() < local_kinds.length() {
+    written.push(false)
   }
   let stable_i32 : Array[Int64] = []
   let stable_i64 : Array[Int64] = []
@@ -1477,6 +1541,15 @@ fn gc_run_stable_local_values(
     if conflicts[q] || !established {
       stable_i32[q] = -1L
       stable_i64[q] = -1L
+    }
+    if !written[q] && q < local_kinds.length() && q >= param_count {
+      if local_kinds[q] == 0x7f {
+        stable_i32[q] = 0L
+        stable_i64[q] = -1L
+      } else if local_kinds[q] == 0x7e {
+        stable_i32[q] = -1L
+        stable_i64[q] = 0L
+      }
     }
     q = q + 1
   }
@@ -2024,14 +2097,17 @@ fn gc_run_wrap_i32(value : Int64) -> Int64 {
 /// 定义全局按原始条目解析，只有不可变且初始化表达式恰为
 /// `i32.const 0..2^31-1` 时才是已知值。索引顺序与 wasm 的全局索引空间
 /// 一致：先导入，后定义。
-fn gc_run_known_global_values(m : @wasm.Module) -> Array[Int64] {
+fn gc_run_known_global_values(
+  graph : @wasm.GcTypeGraph,
+  m : @wasm.Module,
+) -> Array[Int64] {
   let values : Array[Int64] = []
   let mut i = 0
   while i < m.imported_global_count() {
     values.push(-1L)
     i = i + 1
   }
-  let blocked = gc_run_blocked_globals(m)
+  let blocked = gc_run_blocked_globals(graph, m)
   let imported = m.imported_global_count()
   let mut defined = 0
   for entry in m.globals {
@@ -2530,7 +2606,10 @@ fn gc_run_reachable_functions(m : @wasm.Module) -> Array[Bool] {
 /// 已写过的可变全局即使写入折叠回初始值也不进入条件数组。C72 起条件窗口
 /// 的 `local.get` 还可读取本函数的入口常量局部（见
 /// `gc_run_stable_local_values`）。
-fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
+fn gc_run_blocked_globals(
+  graph : @wasm.GcTypeGraph,
+  m : @wasm.Module,
+) -> Array[Bool] {
   let total = m.imported_global_count() + m.globals.length()
   let blocked : Array[Bool] = []
   let mut i = 0
@@ -2609,9 +2688,16 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
   let mut r = 0
   while r < m.codes.length() {
     let instrs = m.codes[r].instrs
+    let param_count = gc_run_param_count(graph, m, r)
+    let local_kinds = if param_count >= 0 {
+      gc_run_local_kinds(graph, m, r)
+    } else {
+      []
+    }
+    let seed_param_count = if param_count >= 0 { param_count } else { 0 }
     let first_at = gc_run_first_control_index(instrs)
     let (entry_i32, entry_i64) = gc_run_entry_local_values(
-      instrs, condition_i32, condition_i64,
+      instrs, condition_i32, condition_i64, local_kinds, seed_param_count,
     )
     let condition_reach = gc_run_reachable_instrs_at(
       instrs, no_stable_i32, no_stable_i64, condition_i32, condition_i64,
@@ -2619,7 +2705,7 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
     )
     let (stable_i32, stable_i64) = gc_run_stable_local_values(
       instrs, condition_i32, condition_i64, entry_i32, entry_i64,
-      condition_reach,
+      condition_reach, local_kinds, seed_param_count,
     )
     reachable_codes.push(
       gc_run_reachable_instrs_at(
@@ -3111,14 +3197,17 @@ fn gc_run_global_entry_value(entry : Bytes, allow_mutable : Bool) -> Int64 {
 /// 定义全局按原始条目解析，只有不可变且初始化表达式恰为
 /// `i64.const 0..2^63-1` 时才是已知值。索引顺序与 wasm 的全局索引空间
 /// 一致：先导入，后定义。
-fn gc_run_known_i64_global_values(m : @wasm.Module) -> Array[Int64] {
+fn gc_run_known_i64_global_values(
+  graph : @wasm.GcTypeGraph,
+  m : @wasm.Module,
+) -> Array[Int64] {
   let values : Array[Int64] = []
   let mut i = 0
   while i < m.imported_global_count() {
     values.push(-1L)
     i = i + 1
   }
-  let blocked = gc_run_blocked_globals(m)
+  let blocked = gc_run_blocked_globals(graph, m)
   let imported = m.imported_global_count()
   let mut defined = 0
   for entry in m.globals {
@@ -4968,8 +5057,8 @@ fn gc_run_propagate_params(
     param_kinds_all.push(gc_run_param_kinds(graph, m, init))
     init = init + 1
   }
-  let global_values = gc_run_known_global_values(m)
-  let i64_global_values = gc_run_known_i64_global_values(m)
+  let global_values = gc_run_known_global_values(graph, m)
+  let i64_global_values = gc_run_known_i64_global_values(graph, m)
   let i64_results = gc_run_direct_i64_results(
     graph, m, imported, body_count, global_values, i64_global_values,
   )
@@ -6126,8 +6215,8 @@ pub fn gc_run_shape_with_args(
           ref_scope.declared, ref_scope.const_uses,
         )
         let costs = gc_run_site_costs(inventory, m.codes)
-        let global_values = gc_run_known_global_values(m)
-        let i64_global_values = gc_run_known_i64_global_values(m)
+        let global_values = gc_run_known_global_values(graph, m)
+        let i64_global_values = gc_run_known_i64_global_values(graph, m)
         let i64_results = gc_run_direct_i64_results(
           graph, m, imported, body_count, global_values, i64_global_values,
         )

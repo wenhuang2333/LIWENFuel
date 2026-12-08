@@ -9474,12 +9474,12 @@ test "gc c78: an eqz condition over a copied entry local selects the then arm" {
 }
 
 ///|
-test "gc c78: an entry copy from an unwritten local stays unknown" {
+test "gc c78: an entry copy from a parameter stays unknown" {
   let shape = @gcprofile.gc_run_shape(
     gc22_test_global_module(
       gc72_test_root(),
       gc78_test_entry_helper(
-        b"\x41\x00\x21\x03" + b"\x20\x01\x21\x02" +
+        b"\x41\x00\x21\x03" + b"\x20\x00\x21\x02" +
         b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
         b"\x01\x03\x7f", b"\x20\x03", b""),
       gc72_test_globals(),
@@ -9627,6 +9627,146 @@ test "gc c76: an unreachable different-value write is ignored" {
       gc74_test_local_helper(
         b"\x41\x00\x21\x02\x41\x00\x04\x40\x41\x01\x21\x02\x0b",
         b"\x20\x02", b"", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c79: a zero-initialized local feeds the first condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x03", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c79: a zero-initialized local feeds a later condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x41\x00\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c79: an i64 zero-initialized local feeds the first condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x20\x03\x50\x04\x40\x41\x00\x21\x02\x05\x41\x01\x21\x02\x0b",
+        b"\x02\x02\x7f\x01\x7e", b"\x20\x02", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c79: a zero-initialized source feeds an entry copy" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x20\x03\x21\x02" +
+        b"\x20\x02\x04\x40\x41\x01\x21\x04\x05\x41\x00\x21\x04\x0b",
+        b"\x01\x04\x7f", b"\x20\x04", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 8L)
+  assert_eq(shape.bound, 8L)
+}
+
+///|
+test "gc c79: a parameter stays unknown in the first condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x20\x00\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x03", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c79: a parameter copy stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x20\x00\x21\x02" +
+        b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x03", b""),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c79: a later write keeps the zero-initialized local unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x20\x02\x04\x40\x41\x01\x21\x03\x05\x41\x00\x21\x03\x0b",
+        b"\x01\x03\x7f", b"\x20\x02", b"\x41\x01\x21\x02"),
+      gc72_test_globals(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c79: an i64 zero-initialized local feeds a later condition" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"\x41\x00\x04\x40\x41\x00\x21\x02\x0b",
+        b"\x02\x02\x7f\x01\x7e", b"\x20\x03\x42\x00\x52", b""),
       gc72_test_globals(),
     ),
     "run",

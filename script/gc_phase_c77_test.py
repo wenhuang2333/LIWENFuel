@@ -151,12 +151,12 @@ FIXTURES = {
             b"\x20\x02\x04\x40\x41\x00\x21\x02\x05\x41\x00\x21\x02\x0b")),
         "kind": "control", "expected": 2, "charge": 8,
     },
-    # the condition reads local 3, which the entry never writes; the arms
-    # differ, so both remain live and conflict with the entry 0.
+    # the condition reads the parameter local 0, whose value comes from the
+    # call; the arms differ, so both remain live and conflict with the entry 0.
     "condition-reads-unwritten-local-different-arms": {
         "payload": module77(ROOT_BODY, local_helper(
             b"\x41\x00\x21\x02" +
-            b"\x20\x03\x04\x40\x41\x01\x21\x02\x05\x41\x00\x21\x02\x0b",
+            b"\x20\x00\x04\x40\x41\x01\x21\x02\x05\x41\x00\x21\x02\x0b",
             local_decl=b"\x01\x03\x7f")),
         "kind": "control", "expected": 2, "charge": 8,
     },
