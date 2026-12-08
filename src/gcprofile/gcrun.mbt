@@ -5560,7 +5560,7 @@ fn gc_run_loop_trip(
       gc_run_loop_unbounded(one.offset)
     }
     if init_kind == 0x7f {
-      if init_i32 != 0 || add.opcode != 0x6A || lt.opcode != 0x49 {
+      if add.opcode != 0x6A || lt.opcode != 0x49 {
         gc_run_loop_unbounded(br.offset)
       }
       let bound_value = gc_run_loop_expression_value(
@@ -5571,12 +5571,18 @@ fn gc_run_loop_trip(
         gc_run_loop_unbounded(bound.offset)
       }
       let b = bound_value
-      trip = b / step
-      if b % step != 0L {
-        trip = trip + 1L
+      let init = init_i32.to_int64()
+      if b <= init {
+        trip = 1L
+      } else {
+        let span = b - init
+        trip = span / step
+        if span % step != 0L {
+          trip = trip + 1L
+        }
       }
     } else {
-      if init_i64 != 0L || add.opcode != 0x7C || lt.opcode != 0x54 {
+      if add.opcode != 0x7C || lt.opcode != 0x54 {
         gc_run_loop_unbounded(br.offset)
       }
       let bound_value = gc_run_i64_expression_value(
@@ -5586,9 +5592,15 @@ fn gc_run_loop_trip(
       if bound_value < 1L {
         gc_run_loop_unbounded(bound.offset)
       }
-      trip = bound_value / step
-      if bound_value % step != 0L {
-        trip = trip + 1L
+      let b = bound_value
+      if b <= init_i64 {
+        trip = 1L
+      } else {
+        let span = b - init_i64
+        trip = span / step
+        if span % step != 0L {
+          trip = trip + 1L
+        }
       }
     }
     tee_index = bound_start - 1

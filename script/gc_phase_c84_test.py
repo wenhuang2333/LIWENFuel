@@ -11,10 +11,10 @@ closed. The ascending init window keeps its C26 rule of a literal zero, and the
 loop step keeps its const-only shape.
 
 Fixtures cover a countdown init from a wrapped call, an ascending bound from a
-wrapped call, a bound expression adding a constant to a wrapped call, and the
-controls where the wrapped call appears in an ascending init, where the call
-result is unknown (unwritten local), where the bound wraps to zero, and where
-the step itself calls. They also cover budget exhaustion, both engines,
+wrapped call, a bound expression adding a constant to a wrapped call, an
+ascending init from a wrapped call (bounded since C85 lifted the zero-init
+pin), where the call result is unknown (unwritten local), where the bound
+wraps to zero, and where the step itself calls. They also cover budget exhaustion, both engines,
 determinism, output files, schema validation and fail-closed rejections.
 
 Usage: python3 script/gc_phase_c84_test.py [--cli PATH] [--wasm-tools PATH]
@@ -139,7 +139,7 @@ FIXTURES = {
         loop_call_module(I32_WRAP_BOUND_EXPR, CONST4), [], 6, 6, 2, 1, 3
     ),
     "i32-wrap-ascend-init": (
-        loop_call_module(I32_WRAP_ASCEND_INIT, CONST6), [], 0, 2, 0, 0, 0
+        loop_call_module(I32_WRAP_ASCEND_INIT, CONST6), [], 2, 2, 2, 2, 2
     ),
     "i32-wrap-unknown": (
         loop_call_module(I32_WRAP_ASCEND, LOCAL_READ_CONST), [], 0, 2, 0, 0, 0
@@ -156,9 +156,9 @@ BOUNDED = (
     ("i32-wrap-countdown", 4, 4, 2, 1, 1),
     ("i32-wrap-ascend", 6, 6, 2, 1, 3),
     ("i32-wrap-bound-expr", 6, 6, 2, 1, 3),
+    ("i32-wrap-ascend-init", 2, 2, 2, 2, 2),
 )
 UNBOUNDED = (
-    ("i32-wrap-ascend-init", 2, "2"),
     ("i32-wrap-unknown", 2, "2"),
     ("i32-wrap-zero", 2, "2"),
     ("i32-wrap-step-call", 2, "2"),

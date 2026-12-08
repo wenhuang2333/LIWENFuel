@@ -100,6 +100,7 @@
 - [GC-PHASE-C82-BASELINE.md](GC-PHASE-C82-BASELINE.md) — Phase C C82 扩展常量表达式基线：全局初始化表达式接受 i32/i64 的 add/sub/mul（0x6A..0x6C、0x7C..0x7E）并按栈折叠，折叠结果参与 C81 的已知全局与条件窗口；扩展入口、扩展条件写、嵌套写、不可变入口、i64 加法与 i64 乘法六个正例转为有界，负值折叠、环绕折叠、异值写与 i64 异值写四个对照保持未知，其他常量表达式位置与非白名单操作码仍按 LF-E002 拒绝（C83 起元素段与数据段的偏移不再属于严格位置，见下一条）
 - [GC-PHASE-C83-BASELINE.md](GC-PHASE-C83-BASELINE.md) — Phase C C83 段偏移扩展常量表达式基线：元素段与数据段的活动偏移接受 i32 add/sub/mul（0x6A..0x6C）扩展常量表达式，表初始化表达式与元素表达式向量保持严格；私有表下的元素偏移写入者不进入口闭包，元素段 flags 0/4/2 与数据段 flags 0/2 五个正例保持有界 8，导出表、`table.get` 与扩展数据偏移异值写三个对照保持 `control-flow`；偏移中的非白名单操作码与表初始化/元素表达式中的扩展表达式仍按 LF-E002 拒绝
 - [GC-PHASE-C84-BASELINE.md](GC-PHASE-C84-BASELINE.md) — Phase C C84 i32 窗口消费 i64 调用结果基线：规范 i32 循环的初值/上界窗口接受 C48/C49 已知 i64 直接调用结果的 `i32.wrap_i64`（只保留非负结果）；递减初值、递增上界与上界表达式三个正例转为有界，递增初值、未知结果、零上界与调用步长四个对照保持 `loop-cycle`
+- [GC-PHASE-C85-BASELINE.md](GC-PHASE-C85-BASELINE.md) — Phase C C85 非零递增初值基线：规范递增循环的初值窗口接受已知非零值，迭代次数按（上界 - 初值）除以步长向上取整，初值不小于上界时按一次执行计；零初值回归、小于/等于/大于上界的字面初值、包裹调用初值与 i64 计数六个正例有界，未知初值与未知上界两个对照保持 `loop-cycle`
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

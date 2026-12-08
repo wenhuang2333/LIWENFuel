@@ -10459,3 +10459,92 @@ test "gc c84: a wrapped negative call result keeps the i32 init unbounded" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+test "gc c85: a non-zero i32 init shortens the ascending trip count" {
+  let root = b"\x01\x01\x7f" + b"\x41\x02\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6a\x22\x00" + b"\x41\x06\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 4L)
+  assert_eq(shape.bound, 4L)
+  assert_eq(shape.call_edge_count, 0)
+}
+
+///|
+test "gc c85: an init below the bound yields one execution" {
+  let root = b"\x01\x01\x7f" + b"\x41\x04\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6a\x22\x00" + b"\x41\x06\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 2L)
+}
+
+///|
+test "gc c85: an init equal to or above the bound yields one execution" {
+  let equal = b"\x01\x01\x7f" + b"\x41\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6a\x22\x00" + b"\x41\x06\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let above = b"\x01\x01\x7f" + b"\x41\x08\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6a\x22\x00" + b"\x41\x06\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  for root in [equal, above] {
+    let shape = @gcprofile.gc_run_shape(
+      gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+    )
+    assert_eq(shape.shape, "branch-graph")
+    assert_eq(shape.expected_charge, 2L)
+  }
+}
+
+///|
+test "gc c85: a wrapped i32 call init shortens the ascending trip count" {
+  let root = b"\x01\x01\x7f" + b"\x10\x01\xa7\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6a\x22\x00" + b"\x41\x06\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.expected_charge, 2L)
+  assert_eq(shape.call_edge_count, 1)
+}
+
+///|
+test "gc c85: a non-zero i64 init shortens the ascending trip count" {
+  let root = b"\x01\x01\x7e" + b"\x42\x02\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x06\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 4L)
+}
+
+///|
+test "gc c85: an unknown ascending init keeps the loop unbounded" {
+  let root = b"\x01\x01\x7f" + b"\x20\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6a\x22\x00" + b"\x41\x06\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
