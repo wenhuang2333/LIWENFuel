@@ -1,1 +1,1 @@
-spec: official suite -> files=98 ok=65 rejected=9 wat_rejected=23 no_module=1 fail=0 missing=0 (floor 25 instrumented+verified)
+spec: official suite -> files=98 ok=66 rejected=8 wat_rejected=23 no_module=1 fail=0 missing=0 (floor 25 instrumented+verified)
