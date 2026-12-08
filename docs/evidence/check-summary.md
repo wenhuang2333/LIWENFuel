@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-08 14:43:21
+生成时间：2026-12-08 15:25:11
 
 ## 规则指纹
 
@@ -13,7 +13,7 @@ cost-v1  rule_id=29c4f2e4f979920a
 cli-identity: ok
 path=/Users/zhanshishan/Desktop/LIWEN/LIWENFUEL/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
 version=liwenfuel 0.2.0 (LFS-1)
-sha256=fcbbeae52303e37456fde59d6422d861facbc819da4bb4c94f52e04b042875bb
+sha256=1ba36da5702ba4893273367c160f47f6f1c95ecfbe31bfd18370d5228164315c
 self_identity_sha256=6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
 
 ## 跨后端黄金摘要（NFR-02）
@@ -76,7 +76,7 @@ gc-phase-c4: 106/106 cases passed
 gc-phase-c5: 134/134 cases passed
 gc-phase-c6: 162/162 cases passed
 gc-phase-c7: 106/106 cases passed
-gc-phase-c8: 153/153 cases passed
+gc-phase-c8: 159/159 cases passed
 gc-phase-c9: 118/118 cases passed
 gc-phase-c10: 168/168 cases passed
 gc-phase-c11: 195/195 cases passed
@@ -85,8 +85,8 @@ gc-phase-c13: 195/195 cases passed
 gc-phase-c14: 194/194 cases passed
 gc-phase-c15: 188/188 cases passed
 gc-phase-c16: 222/222 cases passed
-gc-phase-c17: 179/179 cases passed
-gc-phase-c18: 145/145 cases passed
+gc-phase-c17: 184/184 cases passed
+gc-phase-c18: 150/150 cases passed
 gc-phase-c19: 167/167 cases passed
 gc-phase-c20: 179/179 cases passed
 gc-phase-c21: 196/196 cases passed
@@ -154,6 +154,7 @@ gc-phase-c82: 190/190 cases passed
 gc-phase-c83: 163/163 cases passed
 gc-phase-c84: 138/138 cases passed
 gc-phase-c85: 159/159 cases passed
+gc-phase-c86: 142/142 cases passed
 gc-vector: 3605/3605 checks passed (47 cases, sha256 bound)
 gc-type-diff: 1688/1688 checks passed (324 modules, our-invalid 145)
 ref-control: 60/60 checks passed (4 modules, segment-exact fuel on V8)
@@ -208,7 +209,7 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 release-assets: ok
 release-assets: wrote 96 file(s) to docs/evidence/release-assets.json
-release-assets: 96 file(s) match sha256; source 9886699ade4912d08cb5a2b24915411c08801a8d
+release-assets: 96 file(s) match sha256; source 9369a82f16edcd97d3a5acd260f128c705b32eeb
 
 ## 外部验证器（P0-4）
 
