@@ -527,3 +527,80 @@ test "C83 extended element expression stays rejected" {
   }
   assert_eq(e.code(), "LF-E002")
 }
+
+///|
+/// C97：表初始化表达式中的 i32.sub 仍是 LF-E002。
+test "C97 table initializer i32.sub stays rejected" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x04\x0c\x01\x40\x00\x70\x00\x01\x41\x04\x41\x02\x6b\x0b"
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
+  assert_eq(e.code(), "LF-E002")
+}
+
+///|
+/// C97：表初始化表达式中的 i32.mul 仍是 LF-E002。
+test "C97 table initializer i32.mul stays rejected" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x04\x0c\x01\x40\x00\x70\x00\x01\x41\x04\x41\x02\x6c\x0b"
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
+  assert_eq(e.code(), "LF-E002")
+}
+
+///|
+/// C97：元素表达式中的 i32.sub 仍是 LF-E002。
+test "C97 element expression i32.sub stays rejected" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x09\x0c\x01\x04\x41\x00\x0b\x01\x41\x04\x41\x02\x6b\x0b"
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
+  assert_eq(e.code(), "LF-E002")
+}
+
+///|
+/// C97：元素表达式中的 i32.mul 仍是 LF-E002。
+test "C97 element expression i32.mul stays rejected" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x09\x0c\x01\x04\x41\x00\x0b\x01\x41\x04\x41\x02\x6c\x0b"
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
+  assert_eq(e.code(), "LF-E002")
+}
+
+///|
+/// C97：表初始化表达式的合法类别 ref.func 解码并逐字节还原。
+test "C97 ref.func table initializer decodes and roundtrips" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x04\x09\x01\x40\x00\x70\x00\x01\xd2\x00\x0b" +
+    b"\x0a\x04\x01\x02\x00\x0b"
+  let m = @wasm.decode_module(src)
+  assert_eq(@wasm.encode_module(m), src)
+}
+
+///|
+/// C97：元素表达式向量的合法类别 ref.func 解码并逐字节还原。
+test "C97 ref.func element expression decodes and roundtrips" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x04\x04\x01\x70\x00\x01" +
+    b"\x09\x09\x01\x04\x41\x00\x0b\x01\xd2\x00\x0b" +
+    b"\x0a\x04\x01\x02\x00\x0b"
+  let m = @wasm.decode_module(src)
+  assert_eq(@wasm.encode_module(m), src)
+}

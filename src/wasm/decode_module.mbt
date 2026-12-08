@@ -577,6 +577,11 @@ fn skip_const_expr_ext_abs(r : Reader, base : Int) -> Unit raise LfError {
 ///|
 /// 常量表达式扫描核心。`allow_extended` 只对全局初始化与元素/数据段
 /// 偏移开放 0x6A..0x6C/0x7C..0x7E；表初始化与元素表达式保持严格集合。
+/// C97 固定后两个位置的边界：它们按表类型与段 reftype 只接受 `func`/
+/// `extern` 引用表达式，0x6A..0x6C 只产出 i32，含算术的表达式无法通过
+/// WebAssembly 类型检查（`wasm-tools` 对算术与纯 `i32.const` 报同一
+/// `type mismatch`）；放宽只会扩大结构化解码面，不产生可计量模块。
+/// 合法类别 `ref.func`/`ref.null`/`global.get` 已在接受集合内。
 fn skip_const_expr_core(
   r : Reader,
   base : Int,

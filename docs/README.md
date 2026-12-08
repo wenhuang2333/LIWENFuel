@@ -112,6 +112,7 @@
 - [GC-PHASE-C94-BASELINE.md](GC-PHASE-C94-BASELINE.md) — Phase C C94 步长来自调用结果基线：i64 递减与递增形状的步长槽位可以是常量来源的零参数单 i64 直接调用结果，值须至少为 1，写入证明来自已知全局数组；包裹 i32 结果与直接 i32 调用保持 `loop-cycle`
 - [GC-PHASE-C95-BASELINE.md](GC-PHASE-C95-BASELINE.md) — Phase C C95 i64 递减逐轮刷新基线：`eqz` 尾部由零参数直接调用的已知零结果刷新计数器，循环恰执行一轮；非零、未知与有符号比较尾部的刷新保持 `loop-cycle`
 - [GC-PHASE-C96-BASELINE.md](GC-PHASE-C96-BASELINE.md) — Phase C C96 元素表达式 GC 构造边界基线：GC 构造、GC 堆类型与 GC 引用类型在解码层按 `LF-E002` 拒绝，解析器只接受 `ref.func`/`ref.null`/`global.get`，其余可解码表达式回退为全函数体扫描；13 个拒绝类与 25 个模块的外部差分
+- [GC-PHASE-C97-BASELINE.md](GC-PHASE-C97-BASELINE.md) — Phase C C97 引用类型常量表达式位置边界基线：表初始化与元素表达式中的 i32.add/sub/mul（0x6A..0x6C）保持 `LF-E002`，wasm-tools 对算术与纯 `i32.const` 报同一类型错误；`ref.func` 合法类别保持接受，41/41 契约与 10 个模块的外部差分
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态
