@@ -1,0 +1,46 @@
+gc-phase-c85-baseline: gc-phase-c85-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 277
+source-digest-sha256: 0967deee764dc1a706881e8d8dfe9518b015ffad66bc3d39ac130daaa8d92d3f
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-ascend-init-zero-original-sha256: ccbd4ee9fdac0045b29d4babeaf8bd9f278be51a39ff106acf68e6bcc04f427c
+fixture-ascend-init-zero-instrumented-sha256: 4b04140df785750a0c78ef295dbf2f44cab49e5b45b9fe27832ea7e31757840d
+fixture-ascend-init-const-original-sha256: a24efad6c09baab5b52fecd1f36ac05dddd69c248bd6cb9fd0b8f965e458e144
+fixture-ascend-init-const-instrumented-sha256: 2a53c41af85005504b632df87f323d8a50cb1fca77af532996d3c4be56fa6867
+fixture-ascend-init-eq-original-sha256: e59663c9b9682fe7c8587065c2cb9ec88e0f13ea2ad2c83b22ca67f21a381997
+fixture-ascend-init-eq-instrumented-sha256: d8dda48008e4d8809d4b78d09132f8095a8378a15947fb0c51b5f0b716b250a8
+fixture-ascend-init-above-original-sha256: a6b3b5c62e7f75964317777a3fa9b17116879bbce1abff273745af86ff2b0132
+fixture-ascend-init-above-instrumented-sha256: c8cc2d5800c1261824bf3f799c7796ecd5a6d133127b97ffef21aa08007b5ab9
+fixture-ascend-init-call-original-sha256: cdd5f074ab12223e8f66668fadc088e99b9a331573af56f57caca3af4543e182
+fixture-ascend-init-call-instrumented-sha256: bc9b4055124a3f4663f8e5bed5e2f809614afe3a3e022f67e794c854f556d66a
+fixture-i64-ascend-init-const-original-sha256: c3aaf579caa999acd4f7eeb29f2a014c0226cc3e6035b95ebc58b0c9809b02ce
+fixture-i64-ascend-init-const-instrumented-sha256: 5a4ae456dfceea46e6fe8fcd4ae12c0b5d30a05ccb1190a89f00eec51cab0e03
+fixture-ascend-bound-unknown-original-sha256: e6b978197b8037ee2f4867d1e9bd2193d1ab5d3cb4643f54c3c4bc8e94a5f87d
+fixture-ascend-bound-unknown-instrumented-sha256: e923ad1da85f167d0a90bcacdac3a447d52eb1c2dc23383a24aa441eba673c4c
+fixture-ascend-init-unknown-original-sha256: a258561264bcaa83788d8cbc7a084254aeeb9382459546881cc3d89658fc29f3
+fixture-ascend-init-unknown-instrumented-sha256: 0cc06e396efd6b82f4c59d988fd1fa2eaa640a59ea85df649616a4ad8bc0fa1e
+differential: ascend-init-zero bound 6 charge 6; ascend-init-const bound 4 charge 4; ascend-init-eq bound 2 charge 2; ascend-init-above bound 2 charge 2; ascend-init-call bound 2 charge 2; i64-ascend-init-const bound 4 charge 4; ascend-bound-unknown control-flow loop-cycle bound none expected 2 charge 2; ascend-init-unknown control-flow loop-cycle bound none expected 2 charge 6; budget 1 below expected 4 charge 2
+differential-pre: pre-C85 (source 72aa073) the five non-zero-init bounded fixtures were control-flow/loop-cycle and the zero-init regression was already bounded; C85 turns those five bounded and keeps the two controls control-flow
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c85_test 159/159 cases passed
+contract-c84: gc_phase_c84_test 138/138 cases passed (i32-wrap-ascend-init bounded since C85)
+contract-c83: gc_phase_c83_test 163/163 cases passed
+contract-c82: gc_phase_c82_test 190/190 cases passed
+contract-c81: gc_phase_c81_test 151/151 cases passed
+contract-c80: gc_phase_c80_test 151/151 cases passed
+contract-c79: gc_phase_c79_test 155/155 cases passed
+contract-c78: gc_phase_c78_test 151/151 cases passed
+contract-c77: gc_phase_c77_test 151/151 cases passed
+contract-c76: gc_phase_c76_test 151/151 cases passed
+contract-c75: gc_phase_c75_test 159/159 cases passed
+contract-c50: gc_phase_c50_test 125/125 cases passed
+external: wasm-tools validate 16/16 modules agreed
+moon-tests: src/wasm 106/106 and src/gcprofile 810/810 on each of wasm, wasm-gc, js, native; native full suite 1424/1424
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 9886699 (core gate all green; 257 evidence files and 94 release artifacts; dirty=false)

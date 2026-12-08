@@ -1,7 +1,7 @@
 {
   "schema_version": "mwcb-report-v1",
   "spec": "LFS-1",
-  "generated_at": "2026-12-08T06:13:32Z",
+  "generated_at": "2026-12-08T06:41:45Z",
   "summary": {
     "stdout": "corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)",
     "total": 38,
@@ -115,7 +115,7 @@
     }
   },
   "environment": {
-    "started_at": "2026-12-08T06:13:26Z",
+    "started_at": "2026-12-08T06:41:37Z",
     "platform": "macOS-26.5.1-arm64-arm-64bit",
     "machine": "arm64",
     "processor": "arm",
@@ -124,7 +124,7 @@
     "cli": {
       "path": "/Users/zhanshishan/Desktop/LIWEN/LIWENFUEL/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
       "version": "liwenfuel 0.2.0 (LFS-1)",
-      "sha256": "833f085848fa350f830298cb2741f26346a2721b851ac39a191601bca6dbe553",
+      "sha256": "fcbbeae52303e37456fde59d6422d861facbc819da4bb4c94f52e04b042875bb",
       "cost_model": "cost-v1",
       "rule_id": "29c4f2e4f979920a",
       "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
@@ -279,15 +279,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_coverage_control/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_coverage_control/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=14 max_segment_cost=20\n  input=259B output=775B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_coverage_control/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_coverage_control/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=14 max_segment_cost=20\n  input=259B output=775B",
         "stderr": "",
-        "wall_ms": 8.518374990671873
+        "wall_ms": 8.284541079774499
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 7 functions, 14 charge points, max_segment_cost=20\n  verification_level=original-bound\n  erased_sha256=8f6842a1d1bd2f533aec85b10797d5229fb5ab32597d3033966de29391f507db",
         "stderr": "",
-        "wall_ms": 5.186874885112047
+        "wall_ms": 5.386082921177149
       },
       "analysis": null,
       "observations": {},
@@ -510,15 +510,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_coverage_memory/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_coverage_memory/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=131\n  input=260B output=562B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_coverage_memory/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_coverage_memory/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=131\n  input=260B output=562B",
         "stderr": "",
-        "wall_ms": 7.068041013553739
+        "wall_ms": 7.132624974474311
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 1 functions, 1 charge points, max_segment_cost=131\n  verification_level=original-bound\n  erased_sha256=7e5fc5e7702beeaf08c3df622b076412eb40a30f265406694926165ab7f0ebfd",
         "stderr": "",
-        "wall_ms": 4.799833986908197
+        "wall_ms": 5.512666888535023
       },
       "analysis": null,
       "observations": {},
@@ -627,15 +627,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_coverage_numeric/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_coverage_numeric/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=650\n  input=1197B output=1491B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_coverage_numeric/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_coverage_numeric/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=650\n  input=1197B output=1491B",
         "stderr": "",
-        "wall_ms": 7.424666080623865
+        "wall_ms": 8.132040966302156
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 1 functions, 1 charge points, max_segment_cost=650\n  verification_level=original-bound\n  erased_sha256=97ba02910ffd03c3311720737245ba0e3a730de85032c19c2f63d3204e467543",
         "stderr": "",
-        "wall_ms": 5.347291938960552
+        "wall_ms": 4.855500068515539
       },
       "analysis": null,
       "observations": {},
@@ -855,15 +855,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_coverage_table/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_coverage_table/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=124\n  input=148B output=447B\n  warning: table.grow/fill 按固定权重 100 计费，未随 n 增长（LIM-3）；成本并入所在分段预扣费",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_coverage_table/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_coverage_table/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=124\n  input=148B output=447B\n  warning: table.grow/fill 按固定权重 100 计费，未随 n 增长（LIM-3）；成本并入所在分段预扣费",
         "stderr": "",
-        "wall_ms": 6.3802090007811785
+        "wall_ms": 7.395833032205701
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 3 functions, 1 charge points, max_segment_cost=124\n  verification_level=original-bound\n  erased_sha256=3bea7513e6149cf0073c9d8a18e99f754f5305a9c12fb2bf3767c287505a8517",
         "stderr": "",
-        "wall_ms": 4.1420001070946455
+        "wall_ms": 5.768875125795603
       },
       "analysis": null,
       "observations": {},
@@ -1085,19 +1085,19 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_global_counter/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_global_counter/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=5\n  input=68B output=356B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_global_counter/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_global_counter/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=5\n  input=68B output=356B",
         "stderr": "",
-        "wall_ms": 6.053125020116568
+        "wall_ms": 7.510666036978364
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 1 functions, 1 charge points, max_segment_cost=5\n  verification_level=original-bound\n  erased_sha256=dd28d0455942f3c906d51298c0fdeca6e065f30bfa3cdb8bbc080793c95aa269",
         "stderr": "",
-        "wall_ms": 5.087666912004352
+        "wall_ms": 5.269375164061785
       },
       "analysis": {
         "returncode": 0,
-        "wall_ms": 4.504041979089379,
+        "wall_ms": 4.808124853298068,
         "report": {
           "schema_version": "report-v1",
           "export": "inc",
@@ -1196,18 +1196,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    36.75604099407792,
-                    33.83229090832174,
-                    38.18037500604987,
-                    31.98079112917185,
-                    35.03075009211898
+                    37.98779216594994,
+                    38.197666173800826,
+                    38.401958998292685,
+                    35.770917078480124,
+                    36.37333307415247
                   ],
                   "metered": [
-                    34.15349987335503,
-                    39.24099984578788,
-                    36.63229197263718,
-                    33.89608394354582,
-                    36.670499946922064
+                    33.57945918105543,
+                    35.38362495601177,
+                    37.35516616143286,
+                    38.01962500438094,
+                    39.722415851429105
                   ]
                 },
                 "peak_rss_method": null,
@@ -1217,23 +1217,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 35.03075009211898,
-                  "p95_ms": 38.18037500604987,
-                  "min_ms": 31.98079112917185,
-                  "max_ms": 38.18037500604987,
+                  "median_ms": 37.98779216594994,
+                  "p95_ms": 38.401958998292685,
+                  "min_ms": 35.770917078480124,
+                  "max_ms": 38.401958998292685,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 36.63229197263718,
-                  "p95_ms": 39.24099984578788,
-                  "min_ms": 33.89608394354582,
-                  "max_ms": 39.24099984578788,
+                  "median_ms": 37.35516616143286,
+                  "p95_ms": 39.722415851429105,
+                  "min_ms": 33.57945918105543,
+                  "max_ms": 39.722415851429105,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 1.0457181726427978,
+                "metered_over_original_median": 0.9833465971975037,
                 "errors": []
               }
             },
@@ -1321,18 +1321,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    3.5897090565413237,
-                    3.5299579612910748,
-                    4.3447918724268675,
-                    4.316749982535839,
-                    4.103249870240688
+                    4.162832861766219,
+                    4.302707966417074,
+                    4.120292142033577,
+                    3.95537493750453,
+                    4.332999931648374
                   ],
                   "metered": [
-                    4.751665983349085,
-                    4.400333156809211,
-                    4.5116671826690435,
-                    3.8082499522715807,
-                    3.662500064820051
+                    4.725916078314185,
+                    4.316250095143914,
+                    4.083250183612108,
+                    3.967916127294302,
+                    4.432917106896639
                   ]
                 },
                 "peak_rss_method": null,
@@ -1342,23 +1342,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 4.103249870240688,
-                  "p95_ms": 4.3447918724268675,
-                  "min_ms": 3.5299579612910748,
-                  "max_ms": 4.3447918724268675,
+                  "median_ms": 4.162832861766219,
+                  "p95_ms": 4.332999931648374,
+                  "min_ms": 3.95537493750453,
+                  "max_ms": 4.332999931648374,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 4.400333156809211,
-                  "p95_ms": 4.751665983349085,
-                  "min_ms": 3.662500064820051,
-                  "max_ms": 4.751665983349085,
+                  "median_ms": 4.316250095143914,
+                  "p95_ms": 4.725916078314185,
+                  "min_ms": 3.967916127294302,
+                  "max_ms": 4.725916078314185,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 1.0724019486902698,
+                "metered_over_original_median": 1.0368540459038758,
                 "errors": []
               }
             },
@@ -1520,18 +1520,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      36.75604099407792,
-                      33.83229090832174,
-                      38.18037500604987,
-                      31.98079112917185,
-                      35.03075009211898
+                      37.98779216594994,
+                      38.197666173800826,
+                      38.401958998292685,
+                      35.770917078480124,
+                      36.37333307415247
                     ],
                     "metered": [
-                      34.15349987335503,
-                      39.24099984578788,
-                      36.63229197263718,
-                      33.89608394354582,
-                      36.670499946922064
+                      33.57945918105543,
+                      35.38362495601177,
+                      37.35516616143286,
+                      38.01962500438094,
+                      39.722415851429105
                     ]
                   },
                   "peak_rss_method": null,
@@ -1541,23 +1541,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 35.03075009211898,
-                    "p95_ms": 38.18037500604987,
-                    "min_ms": 31.98079112917185,
-                    "max_ms": 38.18037500604987,
+                    "median_ms": 37.98779216594994,
+                    "p95_ms": 38.401958998292685,
+                    "min_ms": 35.770917078480124,
+                    "max_ms": 38.401958998292685,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 36.63229197263718,
-                    "p95_ms": 39.24099984578788,
-                    "min_ms": 33.89608394354582,
-                    "max_ms": 39.24099984578788,
+                    "median_ms": 37.35516616143286,
+                    "p95_ms": 39.722415851429105,
+                    "min_ms": 33.57945918105543,
+                    "max_ms": 39.722415851429105,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 1.0457181726427978,
+                  "metered_over_original_median": 0.9833465971975037,
                   "errors": []
                 }
               },
@@ -1569,18 +1569,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      3.5897090565413237,
-                      3.5299579612910748,
-                      4.3447918724268675,
-                      4.316749982535839,
-                      4.103249870240688
+                      4.162832861766219,
+                      4.302707966417074,
+                      4.120292142033577,
+                      3.95537493750453,
+                      4.332999931648374
                     ],
                     "metered": [
-                      4.751665983349085,
-                      4.400333156809211,
-                      4.5116671826690435,
-                      3.8082499522715807,
-                      3.662500064820051
+                      4.725916078314185,
+                      4.316250095143914,
+                      4.083250183612108,
+                      3.967916127294302,
+                      4.432917106896639
                     ]
                   },
                   "peak_rss_method": null,
@@ -1590,23 +1590,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 4.103249870240688,
-                    "p95_ms": 4.3447918724268675,
-                    "min_ms": 3.5299579612910748,
-                    "max_ms": 4.3447918724268675,
+                    "median_ms": 4.162832861766219,
+                    "p95_ms": 4.332999931648374,
+                    "min_ms": 3.95537493750453,
+                    "max_ms": 4.332999931648374,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 4.400333156809211,
-                    "p95_ms": 4.751665983349085,
-                    "min_ms": 3.662500064820051,
-                    "max_ms": 4.751665983349085,
+                    "median_ms": 4.316250095143914,
+                    "p95_ms": 4.725916078314185,
+                    "min_ms": 3.967916127294302,
+                    "max_ms": 4.725916078314185,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 1.0724019486902698,
+                  "metered_over_original_median": 1.0368540459038758,
                   "errors": []
                 }
               }
@@ -1673,15 +1673,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_memory_hello/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_memory_hello/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=1\n  input=60B output=351B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_memory_hello/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_memory_hello/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=1\n  input=60B output=351B",
         "stderr": "",
-        "wall_ms": 7.261333987116814
+        "wall_ms": 10.646083857864141
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 1 functions, 1 charge points, max_segment_cost=1\n  verification_level=original-bound\n  erased_sha256=7642a9e8fa01c5b24e6521177380bc44aaff19ceaa0721a41cf2891fad39b3ac",
         "stderr": "",
-        "wall_ms": 4.771708976477385
+        "wall_ms": 5.50929200835526
       },
       "analysis": null,
       "observations": {},
@@ -1800,19 +1800,19 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_simple_add/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_simple_add/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=3\n  input=56B output=347B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_simple_add/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_simple_add/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=3\n  input=56B output=347B",
         "stderr": "",
-        "wall_ms": 7.1379998698830605
+        "wall_ms": 7.343209115788341
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 1 functions, 1 charge points, max_segment_cost=3\n  verification_level=original-bound\n  erased_sha256=0e83b95c8e9089da352308cf854d6626bd28e59332e16cdaf0a05cd2c923c47e",
         "stderr": "",
-        "wall_ms": 5.257499869912863
+        "wall_ms": 5.026333034038544
       },
       "analysis": {
         "returncode": 0,
-        "wall_ms": 4.762416006997228,
+        "wall_ms": 4.549999954178929,
         "report": {
           "schema_version": "report-v1",
           "export": "add",
@@ -1909,18 +1909,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    34.04791699722409,
-                    35.8450838830322,
-                    35.058749839663506,
-                    32.3959169909358,
-                    31.999875092878938
+                    40.44929216615856,
+                    39.06279103830457,
+                    36.9890418369323,
+                    37.04324993304908,
+                    36.41266701743007
                   ],
                   "metered": [
-                    38.407708052545786,
-                    34.17016705498099,
-                    33.24012504890561,
-                    35.979167092591524,
-                    40.471832966431975
+                    37.50475007109344,
+                    38.2294999435544,
+                    37.678124848753214,
+                    40.71000008843839,
+                    37.843416910618544
                   ]
                 },
                 "peak_rss_method": null,
@@ -1930,23 +1930,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 34.04791699722409,
-                  "p95_ms": 35.8450838830322,
-                  "min_ms": 31.999875092878938,
-                  "max_ms": 35.8450838830322,
+                  "median_ms": 37.04324993304908,
+                  "p95_ms": 40.44929216615856,
+                  "min_ms": 36.41266701743007,
+                  "max_ms": 40.44929216615856,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 35.979167092591524,
-                  "p95_ms": 40.471832966431975,
-                  "min_ms": 33.24012504890561,
-                  "max_ms": 40.471832966431975,
+                  "median_ms": 37.843416910618544,
+                  "p95_ms": 40.71000008843839,
+                  "min_ms": 37.50475007109344,
+                  "max_ms": 40.71000008843839,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 1.0567215344047298,
+                "metered_over_original_median": 1.0216008848849834,
                 "errors": []
               }
             },
@@ -2034,18 +2034,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    4.155833041295409,
-                    3.694250015541911,
-                    3.6607079673558474,
-                    3.3232499845325947,
-                    3.5829588305205107
+                    4.278332926332951,
+                    4.789582919329405,
+                    4.736291943117976,
+                    4.553167149424553,
+                    4.379582824185491
                   ],
                   "metered": [
-                    3.4809589851647615,
-                    4.818334011361003,
-                    4.419167060405016,
-                    3.4089579712599516,
-                    3.6518750712275505
+                    4.374749958515167,
+                    4.379583057016134,
+                    4.779125098139048,
+                    4.82537504285574,
+                    4.316582810133696
                   ]
                 },
                 "peak_rss_method": null,
@@ -2055,23 +2055,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 3.6607079673558474,
-                  "p95_ms": 4.155833041295409,
-                  "min_ms": 3.3232499845325947,
-                  "max_ms": 4.155833041295409,
+                  "median_ms": 4.553167149424553,
+                  "p95_ms": 4.789582919329405,
+                  "min_ms": 4.278332926332951,
+                  "max_ms": 4.789582919329405,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 3.6518750712275505,
-                  "p95_ms": 4.818334011361003,
-                  "min_ms": 3.4089579712599516,
-                  "max_ms": 4.818334011361003,
+                  "median_ms": 4.379583057016134,
+                  "p95_ms": 4.82537504285574,
+                  "min_ms": 4.316582810133696,
+                  "max_ms": 4.82537504285574,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 0.997587107136908,
+                "metered_over_original_median": 0.9618761871216704,
                 "errors": []
               }
             },
@@ -2233,18 +2233,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      34.04791699722409,
-                      35.8450838830322,
-                      35.058749839663506,
-                      32.3959169909358,
-                      31.999875092878938
+                      40.44929216615856,
+                      39.06279103830457,
+                      36.9890418369323,
+                      37.04324993304908,
+                      36.41266701743007
                     ],
                     "metered": [
-                      38.407708052545786,
-                      34.17016705498099,
-                      33.24012504890561,
-                      35.979167092591524,
-                      40.471832966431975
+                      37.50475007109344,
+                      38.2294999435544,
+                      37.678124848753214,
+                      40.71000008843839,
+                      37.843416910618544
                     ]
                   },
                   "peak_rss_method": null,
@@ -2254,23 +2254,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 34.04791699722409,
-                    "p95_ms": 35.8450838830322,
-                    "min_ms": 31.999875092878938,
-                    "max_ms": 35.8450838830322,
+                    "median_ms": 37.04324993304908,
+                    "p95_ms": 40.44929216615856,
+                    "min_ms": 36.41266701743007,
+                    "max_ms": 40.44929216615856,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 35.979167092591524,
-                    "p95_ms": 40.471832966431975,
-                    "min_ms": 33.24012504890561,
-                    "max_ms": 40.471832966431975,
+                    "median_ms": 37.843416910618544,
+                    "p95_ms": 40.71000008843839,
+                    "min_ms": 37.50475007109344,
+                    "max_ms": 40.71000008843839,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 1.0567215344047298,
+                  "metered_over_original_median": 1.0216008848849834,
                   "errors": []
                 }
               },
@@ -2282,18 +2282,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      4.155833041295409,
-                      3.694250015541911,
-                      3.6607079673558474,
-                      3.3232499845325947,
-                      3.5829588305205107
+                      4.278332926332951,
+                      4.789582919329405,
+                      4.736291943117976,
+                      4.553167149424553,
+                      4.379582824185491
                     ],
                     "metered": [
-                      3.4809589851647615,
-                      4.818334011361003,
-                      4.419167060405016,
-                      3.4089579712599516,
-                      3.6518750712275505
+                      4.374749958515167,
+                      4.379583057016134,
+                      4.779125098139048,
+                      4.82537504285574,
+                      4.316582810133696
                     ]
                   },
                   "peak_rss_method": null,
@@ -2303,23 +2303,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 3.6607079673558474,
-                    "p95_ms": 4.155833041295409,
-                    "min_ms": 3.3232499845325947,
-                    "max_ms": 4.155833041295409,
+                    "median_ms": 4.553167149424553,
+                    "p95_ms": 4.789582919329405,
+                    "min_ms": 4.278332926332951,
+                    "max_ms": 4.789582919329405,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 3.6518750712275505,
-                    "p95_ms": 4.818334011361003,
-                    "min_ms": 3.4089579712599516,
-                    "max_ms": 4.818334011361003,
+                    "median_ms": 4.379583057016134,
+                    "p95_ms": 4.82537504285574,
+                    "min_ms": 4.316582810133696,
+                    "max_ms": 4.82537504285574,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 0.997587107136908,
+                  "metered_over_original_median": 0.9618761871216704,
                   "errors": []
                 }
               }
@@ -2385,15 +2385,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_alpha/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_alpha/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=154B output=428B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_alpha/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_alpha/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=154B output=428B",
         "stderr": "",
-        "wall_ms": 7.567000109702349
+        "wall_ms": 7.85462511703372
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 2 functions, 0 charge points, max_segment_cost=0\n  verification_level=original-bound\n  erased_sha256=04e2b4a65d225d62bbdae10f4069482fc7b65f7a019988e56fd733939ff93dd5",
         "stderr": "",
-        "wall_ms": 4.206290934234858
+        "wall_ms": 5.197958089411259
       },
       "analysis": null,
       "observations": {},
@@ -2503,15 +2503,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_bravo/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_bravo/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=169B output=447B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_bravo/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_bravo/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=169B output=447B",
         "stderr": "",
-        "wall_ms": 7.164041977375746
+        "wall_ms": 6.7179580219089985
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 0 functions, 0 charge points, max_segment_cost=0\n  verification_level=original-bound\n  erased_sha256=25ef98ffaa7fd8633d3aeb590345edcc443d06e21e1bea4b78b22ba9f85115b3",
         "stderr": "",
-        "wall_ms": 4.0288339368999
+        "wall_ms": 4.646874964237213
       },
       "analysis": null,
       "observations": {},
@@ -2622,15 +2622,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_charlie/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_charlie/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=3 max_segment_cost=1\n  input=283B output=605B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_charlie/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_charlie/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=3 max_segment_cost=1\n  input=283B output=605B",
         "stderr": "",
-        "wall_ms": 10.510165942832828
+        "wall_ms": 7.230957970023155
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 3 functions, 3 charge points, max_segment_cost=1\n  verification_level=original-bound\n  erased_sha256=a8cc1394a1911145b4bcf962964bb83908177c07a4c36666e5209f9d0cd8590e",
         "stderr": "",
-        "wall_ms": 4.507166100665927
+        "wall_ms": 5.429083947092295
       },
       "analysis": null,
       "observations": {},
@@ -2739,15 +2739,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_delta/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_delta/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=323B output=603B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_delta/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_delta/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=323B output=603B",
         "stderr": "",
-        "wall_ms": 5.989874945953488
+        "wall_ms": 6.999500095844269
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 0 functions, 0 charge points, max_segment_cost=0\n  verification_level=original-bound\n  erased_sha256=dd9f084cc37e3cbde3bb0d324d00d29410b1b2f445cf25e16b6334edcc949424",
         "stderr": "",
-        "wall_ms": 3.7252497859299183
+        "wall_ms": 5.5982498452067375
       },
       "analysis": null,
       "observations": {},
@@ -2855,15 +2855,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_echo/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_echo/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=166B output=449B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_echo/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_echo/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=166B output=449B",
         "stderr": "",
-        "wall_ms": 6.2178331427276134
+        "wall_ms": 6.786749931052327
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 0 functions, 0 charge points, max_segment_cost=0\n  verification_level=original-bound\n  erased_sha256=3fca7ede181ddd405fce230322b08be55b243b9289ac9270136404a596e0b505",
         "stderr": "",
-        "wall_ms": 5.14166709035635
+        "wall_ms": 4.679500125348568
       },
       "analysis": null,
       "observations": {},
@@ -2972,15 +2972,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_foxtrot/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_foxtrot/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=463B output=743B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_foxtrot/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_foxtrot/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=463B output=743B",
         "stderr": "",
-        "wall_ms": 6.133165908977389
+        "wall_ms": 7.309749955311418
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 0 functions, 0 charge points, max_segment_cost=0\n  verification_level=original-bound\n  erased_sha256=d073a1b5bccbdb5ca11ab7e7db18833d8e1516adf27a7a1a63b7fb3eb80a18fa",
         "stderr": "",
-        "wall_ms": 4.523625131696463
+        "wall_ms": 4.741209093481302
       },
       "analysis": null,
       "observations": {},
@@ -3089,15 +3089,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_golf/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_golf/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=516B output=796B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_golf/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_golf/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=516B output=796B",
         "stderr": "",
-        "wall_ms": 5.9232080820947886
+        "wall_ms": 6.914417026564479
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 0 functions, 0 charge points, max_segment_cost=0\n  verification_level=original-bound\n  erased_sha256=2204c8823cc880952b53c613201a23668fa8a52c4470b61913ec65bb339f3358",
         "stderr": "",
-        "wall_ms": 3.804124891757965
+        "wall_ms": 4.701790865510702
       },
       "analysis": null,
       "observations": {},
@@ -3205,15 +3205,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_hotel/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_hotel/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=649B output=933B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_hotel/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_hotel/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=649B output=933B",
         "stderr": "",
-        "wall_ms": 6.494082976132631
+        "wall_ms": 6.924167042598128
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 0 functions, 0 charge points, max_segment_cost=0\n  verification_level=original-bound\n  erased_sha256=d36b9125e5a735cea6c6bcd5d15239c959285157cc8597373dac854f18da84cb",
         "stderr": "",
-        "wall_ms": 4.6825839672237635
+        "wall_ms": 4.944290965795517
       },
       "analysis": null,
       "observations": {},
@@ -3320,15 +3320,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_india/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_india/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=685B output=965B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_india/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_india/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=685B output=965B",
         "stderr": "",
-        "wall_ms": 6.1265830881893635
+        "wall_ms": 6.79083401337266
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 0 functions, 0 charge points, max_segment_cost=0\n  verification_level=original-bound\n  erased_sha256=fcafe3dbe31612a5d21a04c0b6110f96655d67dbbb7b718e635f22692dc2adaa",
         "stderr": "",
-        "wall_ms": 5.27766696177423
+        "wall_ms": 5.657833069562912
       },
       "analysis": null,
       "observations": {},
@@ -3438,15 +3438,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_juliet/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_juliet/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=903B output=1186B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_juliet/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_juliet/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=903B output=1186B",
         "stderr": "",
-        "wall_ms": 7.067333906888962
+        "wall_ms": 7.480083964765072
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 0 functions, 0 charge points, max_segment_cost=0\n  verification_level=original-bound\n  erased_sha256=3f9a8e59e3eaf6b0aacfb9a9b006a1d20026890e1cabef785d77850fb6f54591",
         "stderr": "",
-        "wall_ms": 3.904416924342513
+        "wall_ms": 4.912666045129299
       },
       "analysis": null,
       "observations": {},
@@ -3553,15 +3553,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_kilo/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_kilo/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=571B output=854B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_kilo/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_kilo/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=571B output=854B",
         "stderr": "",
-        "wall_ms": 6.792000029236078
+        "wall_ms": 6.768957944586873
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 0 functions, 0 charge points, max_segment_cost=0\n  verification_level=original-bound\n  erased_sha256=84804b6804b946149601a04af9ed6849a61c01ef36ad6ee2eba22439cc86c8d6",
         "stderr": "",
-        "wall_ms": 4.591750213876367
+        "wall_ms": 5.243082996457815
       },
       "analysis": null,
       "observations": {},
@@ -3671,15 +3671,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_lima/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_smith_validate_smith_lima/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=1158B output=1441B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_lima/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_smith_validate_smith_lima/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=0 max_segment_cost=0\n  input=1158B output=1441B",
         "stderr": "",
-        "wall_ms": 6.794917164370418
+        "wall_ms": 7.321375189349055
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 0 functions, 0 charge points, max_segment_cost=0\n  verification_level=original-bound\n  erased_sha256=0a5c31697966c10ab0bb8015cd2092143cda62ca1adce76a318bfa1ef2c1d545",
         "stderr": "",
-        "wall_ms": 3.9950839709490538
+        "wall_ms": 4.623749991878867
       },
       "analysis": null,
       "observations": {},
@@ -3790,15 +3790,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_test_simple_add42/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_test_simple_add42/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=5\n  input=80B output=365B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_test_simple_add42/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_test_simple_add42/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=5\n  input=80B output=365B",
         "stderr": "",
-        "wall_ms": 7.263208040967584
+        "wall_ms": 7.230834104120731
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 1 functions, 1 charge points, max_segment_cost=5\n  verification_level=original-bound\n  erased_sha256=a767285d46f09f9a1536aa6c548055f9e083d737be3addc7a05fb32c39527055",
         "stderr": "",
-        "wall_ms": 4.087666980922222
+        "wall_ms": 11.360374977812171
       },
       "analysis": null,
       "observations": {},
@@ -3910,15 +3910,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_test_simple_fib/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_test_simple_fib/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=5 max_segment_cost=13\n  input=141B output=494B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_test_simple_fib/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_test_simple_fib/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=5 max_segment_cost=13\n  input=141B output=494B",
         "stderr": "",
-        "wall_ms": 7.334458874538541
+        "wall_ms": 10.4570840485394
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 2 functions, 5 charge points, max_segment_cost=13\n  verification_level=original-bound\n  erased_sha256=57211e704ed02e021a168631a1de7b1fd60562ca2fac0947f4dec8c818cbc3aa",
         "stderr": "",
-        "wall_ms": 4.87895798869431
+        "wall_ms": 4.585042130202055
       },
       "analysis": null,
       "observations": {},
@@ -4030,15 +4030,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_test_simple_fib_slow/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_test_simple_fib_slow/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=4 max_segment_cost=23\n  input=125B output=461B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_test_simple_fib_slow/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_test_simple_fib_slow/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=4 max_segment_cost=23\n  input=125B output=461B",
         "stderr": "",
-        "wall_ms": 6.22479198500514
+        "wall_ms": 7.154833059757948
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 2 functions, 4 charge points, max_segment_cost=23\n  verification_level=original-bound\n  erased_sha256=60eb5ae4d441878ec36283e1e436eadeeb8118346d248abfb85e2a973989bf08",
         "stderr": "",
-        "wall_ms": 4.975249990820885
+        "wall_ms": 4.972832975909114
       },
       "analysis": null,
       "observations": {},
@@ -4147,15 +4147,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_test_simple_import_side_effect/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_test_simple_import_side_effect/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=21\n  input=86B output=377B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_test_simple_import_side_effect/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_test_simple_import_side_effect/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=21\n  input=86B output=377B",
         "stderr": "",
-        "wall_ms": 6.674542091786861
+        "wall_ms": 7.39537482149899
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 1 functions, 1 charge points, max_segment_cost=21\n  verification_level=original-bound\n  erased_sha256=adabbce77e1f8fb23070a101e3e1507527f00baa4409b4764c876b6ffcf5bdc9",
         "stderr": "",
-        "wall_ms": 4.322499968111515
+        "wall_ms": 5.109250079840422
       },
       "analysis": null,
       "observations": {},
@@ -4270,15 +4270,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_test_simple_print42/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_test_simple_print42/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=343 max_segment_cost=181\n  input=7192B output=13276B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_test_simple_print42/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_test_simple_print42/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=343 max_segment_cost=181\n  input=7192B output=13276B",
         "stderr": "",
-        "wall_ms": 28.809792129322886
+        "wall_ms": 30.788166914135218
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 55 functions, 343 charge points, max_segment_cost=181\n  verification_level=original-bound\n  erased_sha256=141aceed1af1829e30140c400d22938d6e35790b15e3e2dd829bbc32b84e0a0e",
         "stderr": "",
-        "wall_ms": 8.749707834795117
+        "wall_ms": 9.55404108390212
       },
       "analysis": null,
       "observations": {},
@@ -4391,15 +4391,15 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_test_simple_print_str/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_test_simple_print_str/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=94 max_segment_cost=46\n  input=1693B output=3564B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_test_simple_print_str/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_test_simple_print_str/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=94 max_segment_cost=46\n  input=1693B output=3564B",
         "stderr": "",
-        "wall_ms": 14.263957971706986
+        "wall_ms": 12.364875059574842
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 11 functions, 94 charge points, max_segment_cost=46\n  verification_level=original-bound\n  erased_sha256=c9a63d1f1a4cb20dc037fee2ee5ae2caec80db6327b6ab9c2e301ab19358dbfd",
         "stderr": "",
-        "wall_ms": 5.68458391353488
+        "wall_ms": 6.497166119515896
       },
       "analysis": null,
       "observations": {},
@@ -4525,19 +4525,19 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_bench_bulk-ops/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_bench_bulk-ops/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=6 max_segment_cost=12\n  input=114B output=492B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_bench_bulk-ops/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_bench_bulk-ops/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=6 max_segment_cost=12\n  input=114B output=492B",
         "stderr": "",
-        "wall_ms": 7.6497090049088
+        "wall_ms": 7.965832948684692
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 1 functions, 6 charge points, max_segment_cost=12\n  verification_level=original-bound\n  erased_sha256=181e86743adde1fa96b8da5ee2140937bb2d89a517b4766a5b31821a816e7410",
         "stderr": "",
-        "wall_ms": 5.295332986861467
+        "wall_ms": 5.207583075389266
       },
       "analysis": {
         "returncode": 0,
-        "wall_ms": 5.055582849308848,
+        "wall_ms": 4.574249964207411,
         "report": {
           "schema_version": "report-v1",
           "export": "run",
@@ -4642,18 +4642,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    35.80441582016647,
-                    34.43358279764652,
-                    34.212667029350996,
-                    37.736792117357254,
-                    34.439291805028915
+                    35.83037503995001,
+                    38.92245911993086,
+                    40.12829181738198,
+                    43.505792040377855,
+                    37.24020905792713
                   ],
                   "metered": [
-                    36.46508394740522,
-                    32.695208210498095,
-                    33.167999936267734,
-                    33.55408413335681,
-                    34.46162515319884
+                    38.25083305127919,
+                    40.26016592979431,
+                    37.0550830848515,
+                    44.249000027775764,
+                    37.76958305388689
                   ]
                 },
                 "peak_rss_method": null,
@@ -4663,23 +4663,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 34.439291805028915,
-                  "p95_ms": 37.736792117357254,
-                  "min_ms": 34.212667029350996,
-                  "max_ms": 37.736792117357254,
+                  "median_ms": 38.92245911993086,
+                  "p95_ms": 43.505792040377855,
+                  "min_ms": 35.83037503995001,
+                  "max_ms": 43.505792040377855,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 33.55408413335681,
-                  "p95_ms": 36.46508394740522,
-                  "min_ms": 32.695208210498095,
-                  "max_ms": 36.46508394740522,
+                  "median_ms": 38.25083305127919,
+                  "p95_ms": 44.249000027775764,
+                  "min_ms": 37.0550830848515,
+                  "max_ms": 44.249000027775764,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 0.9742965773894675,
+                "metered_over_original_median": 0.9827445109112399,
                 "errors": []
               }
             },
@@ -4771,18 +4771,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    3.7479170132428408,
-                    4.4505419209599495,
-                    3.619916969910264,
-                    4.117124946787953,
-                    4.00449987500906
+                    4.4939168728888035,
+                    11.235625017434359,
+                    4.899709019809961,
+                    4.977291915565729,
+                    5.042040953412652
                   ],
                   "metered": [
-                    4.598583094775677,
-                    4.263125127181411,
-                    3.637084038928151,
-                    4.579041851684451,
-                    4.7255828976631165
+                    4.529041005298495,
+                    5.720416782423854,
+                    5.06495893932879,
+                    5.035334033891559,
+                    4.934957949444652
                   ]
                 },
                 "peak_rss_method": null,
@@ -4792,23 +4792,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 4.00449987500906,
-                  "p95_ms": 4.4505419209599495,
-                  "min_ms": 3.619916969910264,
-                  "max_ms": 4.4505419209599495,
+                  "median_ms": 4.977291915565729,
+                  "p95_ms": 11.235625017434359,
+                  "min_ms": 4.4939168728888035,
+                  "max_ms": 11.235625017434359,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 4.579041851684451,
-                  "p95_ms": 4.7255828976631165,
-                  "min_ms": 3.637084038928151,
-                  "max_ms": 4.7255828976631165,
+                  "median_ms": 5.035334033891559,
+                  "p95_ms": 5.720416782423854,
+                  "min_ms": 4.529041005298495,
+                  "max_ms": 5.720416782423854,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 1.1434740903005,
+                "metered_over_original_median": 1.0116613852091558,
                 "errors": []
               }
             },
@@ -4978,18 +4978,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      35.80441582016647,
-                      34.43358279764652,
-                      34.212667029350996,
-                      37.736792117357254,
-                      34.439291805028915
+                      35.83037503995001,
+                      38.92245911993086,
+                      40.12829181738198,
+                      43.505792040377855,
+                      37.24020905792713
                     ],
                     "metered": [
-                      36.46508394740522,
-                      32.695208210498095,
-                      33.167999936267734,
-                      33.55408413335681,
-                      34.46162515319884
+                      38.25083305127919,
+                      40.26016592979431,
+                      37.0550830848515,
+                      44.249000027775764,
+                      37.76958305388689
                     ]
                   },
                   "peak_rss_method": null,
@@ -4999,23 +4999,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 34.439291805028915,
-                    "p95_ms": 37.736792117357254,
-                    "min_ms": 34.212667029350996,
-                    "max_ms": 37.736792117357254,
+                    "median_ms": 38.92245911993086,
+                    "p95_ms": 43.505792040377855,
+                    "min_ms": 35.83037503995001,
+                    "max_ms": 43.505792040377855,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 33.55408413335681,
-                    "p95_ms": 36.46508394740522,
-                    "min_ms": 32.695208210498095,
-                    "max_ms": 36.46508394740522,
+                    "median_ms": 38.25083305127919,
+                    "p95_ms": 44.249000027775764,
+                    "min_ms": 37.0550830848515,
+                    "max_ms": 44.249000027775764,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 0.9742965773894675,
+                  "metered_over_original_median": 0.9827445109112399,
                   "errors": []
                 }
               },
@@ -5027,18 +5027,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      3.7479170132428408,
-                      4.4505419209599495,
-                      3.619916969910264,
-                      4.117124946787953,
-                      4.00449987500906
+                      4.4939168728888035,
+                      11.235625017434359,
+                      4.899709019809961,
+                      4.977291915565729,
+                      5.042040953412652
                     ],
                     "metered": [
-                      4.598583094775677,
-                      4.263125127181411,
-                      3.637084038928151,
-                      4.579041851684451,
-                      4.7255828976631165
+                      4.529041005298495,
+                      5.720416782423854,
+                      5.06495893932879,
+                      5.035334033891559,
+                      4.934957949444652
                     ]
                   },
                   "peak_rss_method": null,
@@ -5048,23 +5048,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 4.00449987500906,
-                    "p95_ms": 4.4505419209599495,
-                    "min_ms": 3.619916969910264,
-                    "max_ms": 4.4505419209599495,
+                    "median_ms": 4.977291915565729,
+                    "p95_ms": 11.235625017434359,
+                    "min_ms": 4.4939168728888035,
+                    "max_ms": 11.235625017434359,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 4.579041851684451,
-                    "p95_ms": 4.7255828976631165,
-                    "min_ms": 3.637084038928151,
-                    "max_ms": 4.7255828976631165,
+                    "median_ms": 5.035334033891559,
+                    "p95_ms": 5.720416782423854,
+                    "min_ms": 4.529041005298495,
+                    "max_ms": 5.720416782423854,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 1.1434740903005,
+                  "metered_over_original_median": 1.0116613852091558,
                   "errors": []
                 }
               }
@@ -5146,19 +5146,19 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_bench_counter/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_bench_counter/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=4 max_segment_cost=6\n  input=65B output=407B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_bench_counter/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_bench_counter/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=4 max_segment_cost=6\n  input=65B output=407B",
         "stderr": "",
-        "wall_ms": 7.520459126681089
+        "wall_ms": 7.895290851593018
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 1 functions, 4 charge points, max_segment_cost=6\n  verification_level=original-bound\n  erased_sha256=c46c303590ca45abf4f229c6a08321a06792e2e2d1eb87589210cf86310526ac",
         "stderr": "",
-        "wall_ms": 4.429499851539731
+        "wall_ms": 5.2865000907331705
       },
       "analysis": {
         "returncode": 0,
-        "wall_ms": 5.175249883905053,
+        "wall_ms": 5.0284171011298895,
         "report": {
           "schema_version": "report-v1",
           "export": "run",
@@ -5263,18 +5263,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    35.024582874029875,
-                    35.748541820794344,
-                    39.25129189155996,
-                    35.15895805321634,
-                    32.11516700685024
+                    42.9492499679327,
+                    40.02545797266066,
+                    41.56829183921218,
+                    43.82087499834597,
+                    45.129874954000115
                   ],
                   "metered": [
-                    36.44516598433256,
-                    32.40779088810086,
-                    32.13270800188184,
-                    31.85108397156,
-                    36.52712516486645
+                    36.14700003527105,
+                    38.88979204930365,
+                    43.428167002275586,
+                    43.059124844148755,
+                    42.511916952207685
                   ]
                 },
                 "peak_rss_method": null,
@@ -5284,23 +5284,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 35.15895805321634,
-                  "p95_ms": 39.25129189155996,
-                  "min_ms": 32.11516700685024,
-                  "max_ms": 39.25129189155996,
+                  "median_ms": 42.9492499679327,
+                  "p95_ms": 45.129874954000115,
+                  "min_ms": 40.02545797266066,
+                  "max_ms": 45.129874954000115,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 32.40779088810086,
-                  "p95_ms": 36.52712516486645,
-                  "min_ms": 31.85108397156,
-                  "max_ms": 36.52712516486645,
+                  "median_ms": 42.511916952207685,
+                  "p95_ms": 43.428167002275586,
+                  "min_ms": 36.14700003527105,
+                  "max_ms": 43.428167002275586,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 0.9217506058924918,
+                "metered_over_original_median": 0.9898174469623674,
                 "errors": []
               }
             },
@@ -5392,18 +5392,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    4.539041081443429,
-                    4.061459098011255,
-                    4.437082912772894,
-                    4.251542035490274,
-                    3.593584056943655
+                    4.559875000268221,
+                    4.737457958981395,
+                    5.730958189815283,
+                    5.306167062371969,
+                    4.326915834099054
                   ],
                   "metered": [
-                    4.739040974527597,
-                    3.490665927529335,
-                    4.592916928231716,
-                    3.866915823891759,
-                    4.500041017308831
+                    4.658541874960065,
+                    4.830207908526063,
+                    5.337749840691686,
+                    4.660125123336911,
+                    5.116458982229233
                   ]
                 },
                 "peak_rss_method": null,
@@ -5413,23 +5413,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 4.251542035490274,
-                  "p95_ms": 4.539041081443429,
-                  "min_ms": 3.593584056943655,
-                  "max_ms": 4.539041081443429,
+                  "median_ms": 4.737457958981395,
+                  "p95_ms": 5.730958189815283,
+                  "min_ms": 4.326915834099054,
+                  "max_ms": 5.730958189815283,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 4.500041017308831,
-                  "p95_ms": 4.739040974527597,
-                  "min_ms": 3.490665927529335,
-                  "max_ms": 4.739040974527597,
+                  "median_ms": 4.830207908526063,
+                  "p95_ms": 5.337749840691686,
+                  "min_ms": 4.658541874960065,
+                  "max_ms": 5.337749840691686,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 1.0584491414513089,
+                "metered_over_original_median": 1.0195779994984082,
                 "errors": []
               }
             },
@@ -5599,18 +5599,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      35.024582874029875,
-                      35.748541820794344,
-                      39.25129189155996,
-                      35.15895805321634,
-                      32.11516700685024
+                      42.9492499679327,
+                      40.02545797266066,
+                      41.56829183921218,
+                      43.82087499834597,
+                      45.129874954000115
                     ],
                     "metered": [
-                      36.44516598433256,
-                      32.40779088810086,
-                      32.13270800188184,
-                      31.85108397156,
-                      36.52712516486645
+                      36.14700003527105,
+                      38.88979204930365,
+                      43.428167002275586,
+                      43.059124844148755,
+                      42.511916952207685
                     ]
                   },
                   "peak_rss_method": null,
@@ -5620,23 +5620,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 35.15895805321634,
-                    "p95_ms": 39.25129189155996,
-                    "min_ms": 32.11516700685024,
-                    "max_ms": 39.25129189155996,
+                    "median_ms": 42.9492499679327,
+                    "p95_ms": 45.129874954000115,
+                    "min_ms": 40.02545797266066,
+                    "max_ms": 45.129874954000115,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 32.40779088810086,
-                    "p95_ms": 36.52712516486645,
-                    "min_ms": 31.85108397156,
-                    "max_ms": 36.52712516486645,
+                    "median_ms": 42.511916952207685,
+                    "p95_ms": 43.428167002275586,
+                    "min_ms": 36.14700003527105,
+                    "max_ms": 43.428167002275586,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 0.9217506058924918,
+                  "metered_over_original_median": 0.9898174469623674,
                   "errors": []
                 }
               },
@@ -5648,18 +5648,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      4.539041081443429,
-                      4.061459098011255,
-                      4.437082912772894,
-                      4.251542035490274,
-                      3.593584056943655
+                      4.559875000268221,
+                      4.737457958981395,
+                      5.730958189815283,
+                      5.306167062371969,
+                      4.326915834099054
                     ],
                     "metered": [
-                      4.739040974527597,
-                      3.490665927529335,
-                      4.592916928231716,
-                      3.866915823891759,
-                      4.500041017308831
+                      4.658541874960065,
+                      4.830207908526063,
+                      5.337749840691686,
+                      4.660125123336911,
+                      5.116458982229233
                     ]
                   },
                   "peak_rss_method": null,
@@ -5669,23 +5669,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 4.251542035490274,
-                    "p95_ms": 4.539041081443429,
-                    "min_ms": 3.593584056943655,
-                    "max_ms": 4.539041081443429,
+                    "median_ms": 4.737457958981395,
+                    "p95_ms": 5.730958189815283,
+                    "min_ms": 4.326915834099054,
+                    "max_ms": 5.730958189815283,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 4.500041017308831,
-                    "p95_ms": 4.739040974527597,
-                    "min_ms": 3.490665927529335,
-                    "max_ms": 4.739040974527597,
+                    "median_ms": 4.830207908526063,
+                    "p95_ms": 5.337749840691686,
+                    "min_ms": 4.658541874960065,
+                    "max_ms": 5.337749840691686,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 1.0584491414513089,
+                  "metered_over_original_median": 1.0195779994984082,
                   "errors": []
                 }
               }
@@ -5767,19 +5767,19 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_bench_fib.iterative/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_bench_fib.iterative/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=6 max_segment_cost=14\n  input=97B output=474B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_bench_fib.iterative/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_bench_fib.iterative/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=6 max_segment_cost=14\n  input=97B output=474B",
         "stderr": "",
-        "wall_ms": 7.763666799291968
+        "wall_ms": 8.561792084947228
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 1 functions, 6 charge points, max_segment_cost=14\n  verification_level=original-bound\n  erased_sha256=f8aa3000bf62b1872f57b9f7af6e0ed12eb338f3142ba07080be34b96f972e51",
         "stderr": "",
-        "wall_ms": 5.053082946687937
+        "wall_ms": 7.088583195582032
       },
       "analysis": {
         "returncode": 0,
-        "wall_ms": 4.34337486512959,
+        "wall_ms": 5.863417172804475,
         "report": {
           "schema_version": "report-v1",
           "export": "run",
@@ -5884,18 +5884,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    37.177500082179904,
-                    32.98812499269843,
-                    32.90349990129471,
-                    33.165208995342255,
-                    33.223083009943366
+                    44.83591695316136,
+                    45.39516684599221,
+                    36.42708295956254,
+                    40.3544579166919,
+                    35.395917017012835
                   ],
                   "metered": [
-                    33.65529188886285,
-                    31.477208016440272,
-                    36.36858286336064,
-                    35.85408302024007,
-                    33.38187513872981
+                    41.21108283288777,
+                    40.83824995905161,
+                    42.70275007002056,
+                    42.20708319917321,
+                    40.26416689157486
                   ]
                 },
                 "peak_rss_method": null,
@@ -5905,23 +5905,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 33.165208995342255,
-                  "p95_ms": 37.177500082179904,
-                  "min_ms": 32.90349990129471,
-                  "max_ms": 37.177500082179904,
+                  "median_ms": 40.3544579166919,
+                  "p95_ms": 45.39516684599221,
+                  "min_ms": 35.395917017012835,
+                  "max_ms": 45.39516684599221,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 33.65529188886285,
-                  "p95_ms": 36.36858286336064,
-                  "min_ms": 31.477208016440272,
-                  "max_ms": 36.36858286336064,
+                  "median_ms": 41.21108283288777,
+                  "p95_ms": 42.70275007002056,
+                  "min_ms": 40.26416689157486,
+                  "max_ms": 42.70275007002056,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 1.0147770180971698,
+                "metered_over_original_median": 1.0212275163741338,
                 "errors": []
               }
             },
@@ -6013,18 +6013,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    3.940042108297348,
-                    4.810000071302056,
-                    3.722541965544224,
-                    4.452124936506152,
-                    4.5928750187158585
+                    4.943209001794457,
+                    4.632500000298023,
+                    4.168499959632754,
+                    4.237124929204583,
+                    4.012749996036291
                   ],
                   "metered": [
-                    3.7555000744760036,
-                    4.301917040720582,
-                    4.679499892517924,
-                    4.153499845415354,
-                    3.730291035026312
+                    4.770374856889248,
+                    4.556041909381747,
+                    4.231082974001765,
+                    4.129874985665083,
+                    4.109916975721717
                   ]
                 },
                 "peak_rss_method": null,
@@ -6034,23 +6034,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 4.452124936506152,
-                  "p95_ms": 4.810000071302056,
-                  "min_ms": 3.722541965544224,
-                  "max_ms": 4.810000071302056,
+                  "median_ms": 4.237124929204583,
+                  "p95_ms": 4.943209001794457,
+                  "min_ms": 4.012749996036291,
+                  "max_ms": 4.943209001794457,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 4.153499845415354,
-                  "p95_ms": 4.679499892517924,
-                  "min_ms": 3.730291035026312,
-                  "max_ms": 4.679499892517924,
+                  "median_ms": 4.231082974001765,
+                  "p95_ms": 4.770374856889248,
+                  "min_ms": 4.109916975721717,
+                  "max_ms": 4.770374856889248,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 0.932925267069179,
+                "metered_over_original_median": 0.9985740436489909,
                 "errors": []
               }
             },
@@ -6220,18 +6220,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      37.177500082179904,
-                      32.98812499269843,
-                      32.90349990129471,
-                      33.165208995342255,
-                      33.223083009943366
+                      44.83591695316136,
+                      45.39516684599221,
+                      36.42708295956254,
+                      40.3544579166919,
+                      35.395917017012835
                     ],
                     "metered": [
-                      33.65529188886285,
-                      31.477208016440272,
-                      36.36858286336064,
-                      35.85408302024007,
-                      33.38187513872981
+                      41.21108283288777,
+                      40.83824995905161,
+                      42.70275007002056,
+                      42.20708319917321,
+                      40.26416689157486
                     ]
                   },
                   "peak_rss_method": null,
@@ -6241,23 +6241,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 33.165208995342255,
-                    "p95_ms": 37.177500082179904,
-                    "min_ms": 32.90349990129471,
-                    "max_ms": 37.177500082179904,
+                    "median_ms": 40.3544579166919,
+                    "p95_ms": 45.39516684599221,
+                    "min_ms": 35.395917017012835,
+                    "max_ms": 45.39516684599221,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 33.65529188886285,
-                    "p95_ms": 36.36858286336064,
-                    "min_ms": 31.477208016440272,
-                    "max_ms": 36.36858286336064,
+                    "median_ms": 41.21108283288777,
+                    "p95_ms": 42.70275007002056,
+                    "min_ms": 40.26416689157486,
+                    "max_ms": 42.70275007002056,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 1.0147770180971698,
+                  "metered_over_original_median": 1.0212275163741338,
                   "errors": []
                 }
               },
@@ -6269,18 +6269,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      3.940042108297348,
-                      4.810000071302056,
-                      3.722541965544224,
-                      4.452124936506152,
-                      4.5928750187158585
+                      4.943209001794457,
+                      4.632500000298023,
+                      4.168499959632754,
+                      4.237124929204583,
+                      4.012749996036291
                     ],
                     "metered": [
-                      3.7555000744760036,
-                      4.301917040720582,
-                      4.679499892517924,
-                      4.153499845415354,
-                      3.730291035026312
+                      4.770374856889248,
+                      4.556041909381747,
+                      4.231082974001765,
+                      4.129874985665083,
+                      4.109916975721717
                     ]
                   },
                   "peak_rss_method": null,
@@ -6290,23 +6290,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 4.452124936506152,
-                    "p95_ms": 4.810000071302056,
-                    "min_ms": 3.722541965544224,
-                    "max_ms": 4.810000071302056,
+                    "median_ms": 4.237124929204583,
+                    "p95_ms": 4.943209001794457,
+                    "min_ms": 4.012749996036291,
+                    "max_ms": 4.943209001794457,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 4.153499845415354,
-                    "p95_ms": 4.679499892517924,
-                    "min_ms": 3.730291035026312,
-                    "max_ms": 4.679499892517924,
+                    "median_ms": 4.231082974001765,
+                    "p95_ms": 4.770374856889248,
+                    "min_ms": 4.109916975721717,
+                    "max_ms": 4.770374856889248,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 0.932925267069179,
+                  "metered_over_original_median": 0.9985740436489909,
                   "errors": []
                 }
               }
@@ -6388,19 +6388,19 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_bench_fib.recursive/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_bench_fib.recursive/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=3 max_segment_cost=17\n  input=61B output=386B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_bench_fib.recursive/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_bench_fib.recursive/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=3 max_segment_cost=17\n  input=61B output=386B",
         "stderr": "",
-        "wall_ms": 6.387624889612198
+        "wall_ms": 7.356083951890469
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 1 functions, 3 charge points, max_segment_cost=17\n  verification_level=original-bound\n  erased_sha256=1419e519fa529485d6899f77eacb25832daf024aba3ce856ef2187f98aa4edac",
         "stderr": "",
-        "wall_ms": 5.480166058987379
+        "wall_ms": 5.119542125612497
       },
       "analysis": {
         "returncode": 0,
-        "wall_ms": 4.802708979696035,
+        "wall_ms": 4.642333835363388,
         "report": {
           "schema_version": "report-v1",
           "export": "run",
@@ -6507,18 +6507,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    35.61570798046887,
-                    38.41333300806582,
-                    35.61008279211819,
-                    35.80075013451278,
-                    36.084874998778105
+                    41.13299981690943,
+                    37.5791669357568,
+                    70.81370893865824,
+                    40.987374959513545,
+                    39.799624821171165
                   ],
                   "metered": [
-                    34.841583110392094,
-                    36.60600003786385,
-                    35.54825019091368,
-                    34.35704205185175,
-                    35.465250024572015
+                    37.84816712141037,
+                    50.6459588650614,
+                    48.894374864175916,
+                    47.9495411273092,
+                    41.23470815829933
                   ]
                 },
                 "peak_rss_method": null,
@@ -6528,23 +6528,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 35.80075013451278,
-                  "p95_ms": 38.41333300806582,
-                  "min_ms": 35.61008279211819,
-                  "max_ms": 38.41333300806582,
+                  "median_ms": 40.987374959513545,
+                  "p95_ms": 70.81370893865824,
+                  "min_ms": 37.5791669357568,
+                  "max_ms": 70.81370893865824,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 35.465250024572015,
-                  "p95_ms": 36.60600003786385,
-                  "min_ms": 34.35704205185175,
-                  "max_ms": 36.60600003786385,
+                  "median_ms": 47.9495411273092,
+                  "p95_ms": 50.6459588650614,
+                  "min_ms": 37.84816712141037,
+                  "max_ms": 50.6459588650614,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 0.9906286849107853,
+                "metered_over_original_median": 1.1698612359213718,
                 "errors": []
               }
             },
@@ -6637,18 +6637,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    3.7835410330444574,
-                    4.514416912570596,
-                    4.389249952509999,
-                    4.191000014543533,
-                    3.532583126798272
+                    5.3058338817209005,
+                    5.118000088259578,
+                    4.621417028829455,
+                    4.723082995042205,
+                    4.893417004495859
                   ],
                   "metered": [
-                    3.8132918998599052,
-                    4.416583105921745,
-                    3.5973750054836273,
-                    3.5025409888476133,
-                    4.568499978631735
+                    4.9197080079466105,
+                    6.65095797739923,
+                    4.865499911829829,
+                    4.3035829439759254,
+                    4.992959089577198
                   ]
                 },
                 "peak_rss_method": null,
@@ -6658,23 +6658,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 4.191000014543533,
-                  "p95_ms": 4.514416912570596,
-                  "min_ms": 3.532583126798272,
-                  "max_ms": 4.514416912570596,
+                  "median_ms": 4.893417004495859,
+                  "p95_ms": 5.3058338817209005,
+                  "min_ms": 4.621417028829455,
+                  "max_ms": 5.3058338817209005,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 3.8132918998599052,
-                  "p95_ms": 4.568499978631735,
-                  "min_ms": 3.5025409888476133,
-                  "max_ms": 4.568499978631735,
+                  "median_ms": 4.9197080079466105,
+                  "p95_ms": 6.65095797739923,
+                  "min_ms": 4.3035829439759254,
+                  "max_ms": 6.65095797739923,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 0.9098763747618916,
+                "metered_over_original_median": 1.0053727290003276,
                 "errors": []
               }
             },
@@ -6846,18 +6846,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      35.61570798046887,
-                      38.41333300806582,
-                      35.61008279211819,
-                      35.80075013451278,
-                      36.084874998778105
+                      41.13299981690943,
+                      37.5791669357568,
+                      70.81370893865824,
+                      40.987374959513545,
+                      39.799624821171165
                     ],
                     "metered": [
-                      34.841583110392094,
-                      36.60600003786385,
-                      35.54825019091368,
-                      34.35704205185175,
-                      35.465250024572015
+                      37.84816712141037,
+                      50.6459588650614,
+                      48.894374864175916,
+                      47.9495411273092,
+                      41.23470815829933
                     ]
                   },
                   "peak_rss_method": null,
@@ -6867,23 +6867,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 35.80075013451278,
-                    "p95_ms": 38.41333300806582,
-                    "min_ms": 35.61008279211819,
-                    "max_ms": 38.41333300806582,
+                    "median_ms": 40.987374959513545,
+                    "p95_ms": 70.81370893865824,
+                    "min_ms": 37.5791669357568,
+                    "max_ms": 70.81370893865824,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 35.465250024572015,
-                    "p95_ms": 36.60600003786385,
-                    "min_ms": 34.35704205185175,
-                    "max_ms": 36.60600003786385,
+                    "median_ms": 47.9495411273092,
+                    "p95_ms": 50.6459588650614,
+                    "min_ms": 37.84816712141037,
+                    "max_ms": 50.6459588650614,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 0.9906286849107853,
+                  "metered_over_original_median": 1.1698612359213718,
                   "errors": []
                 }
               },
@@ -6895,18 +6895,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      3.7835410330444574,
-                      4.514416912570596,
-                      4.389249952509999,
-                      4.191000014543533,
-                      3.532583126798272
+                      5.3058338817209005,
+                      5.118000088259578,
+                      4.621417028829455,
+                      4.723082995042205,
+                      4.893417004495859
                     ],
                     "metered": [
-                      3.8132918998599052,
-                      4.416583105921745,
-                      3.5973750054836273,
-                      3.5025409888476133,
-                      4.568499978631735
+                      4.9197080079466105,
+                      6.65095797739923,
+                      4.865499911829829,
+                      4.3035829439759254,
+                      4.992959089577198
                     ]
                   },
                   "peak_rss_method": null,
@@ -6916,23 +6916,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 4.191000014543533,
-                    "p95_ms": 4.514416912570596,
-                    "min_ms": 3.532583126798272,
-                    "max_ms": 4.514416912570596,
+                    "median_ms": 4.893417004495859,
+                    "p95_ms": 5.3058338817209005,
+                    "min_ms": 4.621417028829455,
+                    "max_ms": 5.3058338817209005,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 3.8132918998599052,
-                    "p95_ms": 4.568499978631735,
-                    "min_ms": 3.5025409888476133,
-                    "max_ms": 4.568499978631735,
+                    "median_ms": 4.9197080079466105,
+                    "p95_ms": 6.65095797739923,
+                    "min_ms": 4.3035829439759254,
+                    "max_ms": 6.65095797739923,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 0.9098763747618916,
+                  "metered_over_original_median": 1.0053727290003276,
                   "errors": []
                 }
               }
@@ -7016,19 +7016,19 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_bench_matmul/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_bench_matmul/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=12 max_segment_cost=47\n  input=228B output=702B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_bench_matmul/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_bench_matmul/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=12 max_segment_cost=47\n  input=228B output=702B",
         "stderr": "",
-        "wall_ms": 6.773124914616346
+        "wall_ms": 8.109374903142452
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 1 functions, 12 charge points, max_segment_cost=47\n  verification_level=original-bound\n  erased_sha256=9c6f13c0cad1c1fc164df3836b8cf82cac748bc17e1eb582f4cd8c5312499496",
         "stderr": "",
-        "wall_ms": 5.468082847073674
+        "wall_ms": 5.271916976198554
       },
       "analysis": {
         "returncode": 0,
-        "wall_ms": 3.8169999606907368,
+        "wall_ms": 5.854458082467318,
         "report": {
           "schema_version": "report-v1",
           "export": "run",
@@ -7133,18 +7133,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    63.776916125789285,
-                    32.985541969537735,
-                    35.28716694563627,
-                    33.431958174332976,
-                    31.87833307310939
+                    47.36970900557935,
+                    41.59749997779727,
+                    39.9574579205364,
+                    41.63866606540978,
+                    38.31587499007583
                   ],
                   "metered": [
-                    32.50966593623161,
-                    33.638041000813246,
-                    36.5362090524286,
-                    32.38600003533065,
-                    32.69604197703302
+                    49.82133395969868,
+                    42.49504208564758,
+                    38.94816688261926,
+                    41.05850006453693,
+                    40.06000002846122
                   ]
                 },
                 "peak_rss_method": null,
@@ -7154,23 +7154,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 33.431958174332976,
-                  "p95_ms": 63.776916125789285,
-                  "min_ms": 31.87833307310939,
-                  "max_ms": 63.776916125789285,
+                  "median_ms": 41.59749997779727,
+                  "p95_ms": 47.36970900557935,
+                  "min_ms": 38.31587499007583,
+                  "max_ms": 47.36970900557935,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 32.69604197703302,
-                  "p95_ms": 36.5362090524286,
-                  "min_ms": 32.38600003533065,
-                  "max_ms": 36.5362090524286,
+                  "median_ms": 41.05850006453693,
+                  "p95_ms": 49.82133395969868,
+                  "min_ms": 38.94816688261926,
+                  "max_ms": 49.82133395969868,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 0.9779876430371659,
+                "metered_over_original_median": 0.9870424926125841,
                 "errors": []
               }
             },
@@ -7262,18 +7262,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    3.757541999220848,
-                    3.4629160072654486,
-                    3.486708039417863,
-                    3.73045913875103,
-                    3.7865410558879375
+                    4.568916978314519,
+                    5.168542033061385,
+                    4.750083899125457,
+                    4.252749960869551,
+                    12.03683321364224
                   ],
                   "metered": [
-                    4.082541912794113,
-                    4.09120786935091,
-                    3.8874999154359102,
-                    3.756582969799638,
-                    4.310458200052381
+                    4.703540820628405,
+                    5.062957992777228,
+                    4.4585829600691795,
+                    4.378959070891142,
+                    5.392124876379967
                   ]
                 },
                 "peak_rss_method": null,
@@ -7283,23 +7283,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 3.73045913875103,
-                  "p95_ms": 3.7865410558879375,
-                  "min_ms": 3.4629160072654486,
-                  "max_ms": 3.7865410558879375,
+                  "median_ms": 4.750083899125457,
+                  "p95_ms": 12.03683321364224,
+                  "min_ms": 4.252749960869551,
+                  "max_ms": 12.03683321364224,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 4.082541912794113,
-                  "p95_ms": 4.310458200052381,
-                  "min_ms": 3.756582969799638,
-                  "max_ms": 4.310458200052381,
+                  "median_ms": 4.703540820628405,
+                  "p95_ms": 5.392124876379967,
+                  "min_ms": 4.378959070891142,
+                  "max_ms": 5.392124876379967,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 1.09438054699105,
+                "metered_over_original_median": 0.9902016302268637,
                 "errors": []
               }
             },
@@ -7469,18 +7469,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      63.776916125789285,
-                      32.985541969537735,
-                      35.28716694563627,
-                      33.431958174332976,
-                      31.87833307310939
+                      47.36970900557935,
+                      41.59749997779727,
+                      39.9574579205364,
+                      41.63866606540978,
+                      38.31587499007583
                     ],
                     "metered": [
-                      32.50966593623161,
-                      33.638041000813246,
-                      36.5362090524286,
-                      32.38600003533065,
-                      32.69604197703302
+                      49.82133395969868,
+                      42.49504208564758,
+                      38.94816688261926,
+                      41.05850006453693,
+                      40.06000002846122
                     ]
                   },
                   "peak_rss_method": null,
@@ -7490,23 +7490,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 33.431958174332976,
-                    "p95_ms": 63.776916125789285,
-                    "min_ms": 31.87833307310939,
-                    "max_ms": 63.776916125789285,
+                    "median_ms": 41.59749997779727,
+                    "p95_ms": 47.36970900557935,
+                    "min_ms": 38.31587499007583,
+                    "max_ms": 47.36970900557935,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 32.69604197703302,
-                    "p95_ms": 36.5362090524286,
-                    "min_ms": 32.38600003533065,
-                    "max_ms": 36.5362090524286,
+                    "median_ms": 41.05850006453693,
+                    "p95_ms": 49.82133395969868,
+                    "min_ms": 38.94816688261926,
+                    "max_ms": 49.82133395969868,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 0.9779876430371659,
+                  "metered_over_original_median": 0.9870424926125841,
                   "errors": []
                 }
               },
@@ -7518,18 +7518,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      3.757541999220848,
-                      3.4629160072654486,
-                      3.486708039417863,
-                      3.73045913875103,
-                      3.7865410558879375
+                      4.568916978314519,
+                      5.168542033061385,
+                      4.750083899125457,
+                      4.252749960869551,
+                      12.03683321364224
                     ],
                     "metered": [
-                      4.082541912794113,
-                      4.09120786935091,
-                      3.8874999154359102,
-                      3.756582969799638,
-                      4.310458200052381
+                      4.703540820628405,
+                      5.062957992777228,
+                      4.4585829600691795,
+                      4.378959070891142,
+                      5.392124876379967
                     ]
                   },
                   "peak_rss_method": null,
@@ -7539,23 +7539,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 3.73045913875103,
-                    "p95_ms": 3.7865410558879375,
-                    "min_ms": 3.4629160072654486,
-                    "max_ms": 3.7865410558879375,
+                    "median_ms": 4.750083899125457,
+                    "p95_ms": 12.03683321364224,
+                    "min_ms": 4.252749960869551,
+                    "max_ms": 12.03683321364224,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 4.082541912794113,
-                    "p95_ms": 4.310458200052381,
-                    "min_ms": 3.756582969799638,
-                    "max_ms": 4.310458200052381,
+                    "median_ms": 4.703540820628405,
+                    "p95_ms": 5.392124876379967,
+                    "min_ms": 4.378959070891142,
+                    "max_ms": 5.392124876379967,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 1.09438054699105,
+                  "metered_over_original_median": 0.9902016302268637,
                   "errors": []
                 }
               }
@@ -7638,19 +7638,19 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_bench_primes/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_bench_primes/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=12 max_segment_cost=16\n  input=188B output=667B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_bench_primes/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_bench_primes/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=12 max_segment_cost=16\n  input=188B output=667B",
         "stderr": "",
-        "wall_ms": 7.045957958325744
+        "wall_ms": 8.826083969324827
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 2 functions, 12 charge points, max_segment_cost=16\n  verification_level=original-bound\n  erased_sha256=d5281b2dcda549bfde36e2a648e0de1c16ac261b9bae7dfdc0bb3145d92bffd7",
         "stderr": "",
-        "wall_ms": 3.9666658267378807
+        "wall_ms": 5.699999863281846
       },
       "analysis": {
         "returncode": 0,
-        "wall_ms": 4.504125099629164,
+        "wall_ms": 4.814708139747381,
         "report": {
           "schema_version": "report-v1",
           "export": "run",
@@ -7755,18 +7755,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    31.148166861385107,
-                    33.08025002479553,
-                    33.050999976694584,
-                    32.31420903466642,
-                    34.66337500140071
+                    40.46791698783636,
+                    46.119374921545386,
+                    37.07208298146725,
+                    38.29224989749491,
+                    40.33016599714756
                   ],
                   "metered": [
-                    31.945500057190657,
-                    33.74412492848933,
-                    32.79095911420882,
-                    32.741500064730644,
-                    35.45912494882941
+                    40.33195786178112,
+                    39.74608308635652,
+                    40.09454185143113,
+                    39.86954200081527,
+                    43.15212508663535
                   ]
                 },
                 "peak_rss_method": null,
@@ -7776,23 +7776,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 33.050999976694584,
-                  "p95_ms": 34.66337500140071,
-                  "min_ms": 31.148166861385107,
-                  "max_ms": 34.66337500140071,
+                  "median_ms": 40.33016599714756,
+                  "p95_ms": 46.119374921545386,
+                  "min_ms": 37.07208298146725,
+                  "max_ms": 46.119374921545386,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 32.79095911420882,
-                  "p95_ms": 35.45912494882941,
-                  "min_ms": 31.945500057190657,
-                  "max_ms": 35.45912494882941,
+                  "median_ms": 40.09454185143113,
+                  "p95_ms": 43.15212508663535,
+                  "min_ms": 39.74608308635652,
+                  "max_ms": 43.15212508663535,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 0.992132133288883,
+                "metered_over_original_median": 0.9941576202356049,
                 "errors": []
               }
             },
@@ -7884,18 +7884,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    4.695249954238534,
-                    3.946915967389941,
-                    3.7677909713238478,
-                    3.4858749713748693,
-                    3.6032081115990877
+                    4.817666951566935,
+                    6.603916874155402,
+                    4.47141588665545,
+                    4.171874839812517,
+                    3.985750023275614
                   ],
                   "metered": [
-                    4.7134170308709145,
-                    4.363833926618099,
-                    3.84291703812778,
-                    4.362083040177822,
-                    3.911915933713317
+                    5.048040999099612,
+                    4.847124917432666,
+                    4.18108282610774,
+                    4.215124994516373,
+                    4.263874841853976
                   ]
                 },
                 "peak_rss_method": null,
@@ -7905,23 +7905,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 3.7677909713238478,
-                  "p95_ms": 4.695249954238534,
-                  "min_ms": 3.4858749713748693,
-                  "max_ms": 4.695249954238534,
+                  "median_ms": 4.47141588665545,
+                  "p95_ms": 6.603916874155402,
+                  "min_ms": 3.985750023275614,
+                  "max_ms": 6.603916874155402,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 4.362083040177822,
-                  "p95_ms": 4.7134170308709145,
-                  "min_ms": 3.84291703812778,
-                  "max_ms": 4.7134170308709145,
+                  "median_ms": 4.263874841853976,
+                  "p95_ms": 5.048040999099612,
+                  "min_ms": 4.18108282610774,
+                  "max_ms": 5.048040999099612,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 1.1577295750685352,
+                "metered_over_original_median": 0.9535849381801274,
                 "errors": []
               }
             },
@@ -8091,18 +8091,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      31.148166861385107,
-                      33.08025002479553,
-                      33.050999976694584,
-                      32.31420903466642,
-                      34.66337500140071
+                      40.46791698783636,
+                      46.119374921545386,
+                      37.07208298146725,
+                      38.29224989749491,
+                      40.33016599714756
                     ],
                     "metered": [
-                      31.945500057190657,
-                      33.74412492848933,
-                      32.79095911420882,
-                      32.741500064730644,
-                      35.45912494882941
+                      40.33195786178112,
+                      39.74608308635652,
+                      40.09454185143113,
+                      39.86954200081527,
+                      43.15212508663535
                     ]
                   },
                   "peak_rss_method": null,
@@ -8112,23 +8112,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 33.050999976694584,
-                    "p95_ms": 34.66337500140071,
-                    "min_ms": 31.148166861385107,
-                    "max_ms": 34.66337500140071,
+                    "median_ms": 40.33016599714756,
+                    "p95_ms": 46.119374921545386,
+                    "min_ms": 37.07208298146725,
+                    "max_ms": 46.119374921545386,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 32.79095911420882,
-                    "p95_ms": 35.45912494882941,
-                    "min_ms": 31.945500057190657,
-                    "max_ms": 35.45912494882941,
+                    "median_ms": 40.09454185143113,
+                    "p95_ms": 43.15212508663535,
+                    "min_ms": 39.74608308635652,
+                    "max_ms": 43.15212508663535,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 0.992132133288883,
+                  "metered_over_original_median": 0.9941576202356049,
                   "errors": []
                 }
               },
@@ -8140,18 +8140,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      4.695249954238534,
-                      3.946915967389941,
-                      3.7677909713238478,
-                      3.4858749713748693,
-                      3.6032081115990877
+                      4.817666951566935,
+                      6.603916874155402,
+                      4.47141588665545,
+                      4.171874839812517,
+                      3.985750023275614
                     ],
                     "metered": [
-                      4.7134170308709145,
-                      4.363833926618099,
-                      3.84291703812778,
-                      4.362083040177822,
-                      3.911915933713317
+                      5.048040999099612,
+                      4.847124917432666,
+                      4.18108282610774,
+                      4.215124994516373,
+                      4.263874841853976
                     ]
                   },
                   "peak_rss_method": null,
@@ -8161,23 +8161,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 3.7677909713238478,
-                    "p95_ms": 4.695249954238534,
-                    "min_ms": 3.4858749713748693,
-                    "max_ms": 4.695249954238534,
+                    "median_ms": 4.47141588665545,
+                    "p95_ms": 6.603916874155402,
+                    "min_ms": 3.985750023275614,
+                    "max_ms": 6.603916874155402,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 4.362083040177822,
-                    "p95_ms": 4.7134170308709145,
-                    "min_ms": 3.84291703812778,
-                    "max_ms": 4.7134170308709145,
+                    "median_ms": 4.263874841853976,
+                    "p95_ms": 5.048040999099612,
+                    "min_ms": 4.18108282610774,
+                    "max_ms": 5.048040999099612,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 1.1577295750685352,
+                  "metered_over_original_median": 0.9535849381801274,
                   "errors": []
                 }
               }
@@ -8262,19 +8262,19 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_bench_matmul.boundary/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_bench_matmul.boundary/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=12 max_segment_cost=47\n  input=228B output=702B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_bench_matmul.boundary/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_bench_matmul.boundary/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=12 max_segment_cost=47\n  input=228B output=702B",
         "stderr": "",
-        "wall_ms": 7.90870888158679
+        "wall_ms": 7.9093328677117825
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 1 functions, 12 charge points, max_segment_cost=47\n  verification_level=original-bound\n  erased_sha256=9c6f13c0cad1c1fc164df3836b8cf82cac748bc17e1eb582f4cd8c5312499496",
         "stderr": "",
-        "wall_ms": 4.150915890932083
+        "wall_ms": 5.621541989967227
       },
       "analysis": {
         "returncode": 0,
-        "wall_ms": 4.913708195090294,
+        "wall_ms": 4.583708010613918,
         "report": {
           "schema_version": "report-v1",
           "export": "run",
@@ -8725,7 +8725,7 @@
           }
         ],
         "source_tree_sha256": "8755807adab1f7a327ed2f837a05b15bf8244d71e4f9445cc273f69c13fdc3ab",
-        "stdout": "Artifacts:\n  example/moonbit_add/lib  wasm  /private/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/moonbit_example_add3/moonbit_add/_build/wasm/debug/build/lib/lib.wasm",
+        "stdout": "Artifacts:\n  example/moonbit_add/lib  wasm  /private/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/moonbit_example_add3/moonbit_add/_build/wasm/debug/build/lib/lib.wasm",
         "artifact_sha256": "4604bc63ff2420dede98f34f10665956915f8234f39c9bc71dd4c6ae12db70b6",
         "artifact_bytes": 325
       },
@@ -8736,19 +8736,19 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/moonbit_example_add3/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/moonbit_example_add3/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=7\n  input=325B output=610B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/moonbit_example_add3/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/moonbit_example_add3/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=1 max_segment_cost=7\n  input=325B output=610B",
         "stderr": "",
-        "wall_ms": 6.465249927714467
+        "wall_ms": 7.000750163570046
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 1 functions, 1 charge points, max_segment_cost=7\n  verification_level=original-bound\n  erased_sha256=3014acea1e90314a54b1b873749ffc7e74d81c8caaeece3443c4fa089dc24af2",
         "stderr": "",
-        "wall_ms": 4.227082943543792
+        "wall_ms": 5.569624947384
       },
       "analysis": {
         "returncode": 0,
-        "wall_ms": 4.269625060260296,
+        "wall_ms": 4.651542054489255,
         "report": {
           "schema_version": "report-v1",
           "export": "add3",
@@ -8845,18 +8845,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    32.69249992445111,
-                    34.03583308681846,
-                    34.21670920215547,
-                    32.16462512500584,
-                    30.740124871954322
+                    39.474833058193326,
+                    37.91529103182256,
+                    43.183166068047285,
+                    38.76729100011289,
+                    39.60333298891783
                   ],
                   "metered": [
-                    34.21533410437405,
-                    35.047625191509724,
-                    32.73529186844826,
-                    32.76224993169308,
-                    32.61816711165011
+                    43.62841695547104,
+                    38.27745816670358,
+                    37.55900007672608,
+                    40.117125026881695,
+                    38.44195790588856
                   ]
                 },
                 "peak_rss_method": null,
@@ -8866,23 +8866,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 32.69249992445111,
-                  "p95_ms": 34.21670920215547,
-                  "min_ms": 30.740124871954322,
-                  "max_ms": 34.21670920215547,
+                  "median_ms": 39.474833058193326,
+                  "p95_ms": 43.183166068047285,
+                  "min_ms": 37.91529103182256,
+                  "max_ms": 43.183166068047285,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 32.76224993169308,
-                  "p95_ms": 35.047625191509724,
-                  "min_ms": 32.61816711165011,
-                  "max_ms": 35.047625191509724,
+                  "median_ms": 38.44195790588856,
+                  "p95_ms": 43.62841695547104,
+                  "min_ms": 37.55900007672608,
+                  "max_ms": 43.62841695547104,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 1.0021335170881134,
+                "metered_over_original_median": 0.9738345909966961,
                 "errors": []
               }
             },
@@ -8970,18 +8970,18 @@
                 "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                 "samples_ms": {
                   "original": [
-                    3.9829579181969166,
-                    4.055624827742577,
-                    4.248374840244651,
-                    3.6893340293318033,
-                    3.464333014562726
+                    6.116125034168363,
+                    4.823500057682395,
+                    6.469499785453081,
+                    4.915792029350996,
+                    4.701791098341346
                   ],
                   "metered": [
-                    4.421750083565712,
-                    4.460708005353808,
-                    3.689416218549013,
-                    3.393875202164054,
-                    3.628083970397711
+                    4.577417159453034,
+                    4.7407501842826605,
+                    4.882666980847716,
+                    4.806875018402934,
+                    4.4345001224428415
                   ]
                 },
                 "peak_rss_method": null,
@@ -8991,23 +8991,23 @@
                 },
                 "original": {
                   "sample_count": 5,
-                  "median_ms": 3.9829579181969166,
-                  "p95_ms": 4.248374840244651,
-                  "min_ms": 3.464333014562726,
-                  "max_ms": 4.248374840244651,
+                  "median_ms": 4.915792029350996,
+                  "p95_ms": 6.469499785453081,
+                  "min_ms": 4.701791098341346,
+                  "max_ms": 6.469499785453081,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
                 "metered": {
                   "sample_count": 5,
-                  "median_ms": 3.689416218549013,
-                  "p95_ms": 4.460708005353808,
-                  "min_ms": 3.393875202164054,
-                  "max_ms": 4.460708005353808,
+                  "median_ms": 4.7407501842826605,
+                  "p95_ms": 4.882666980847716,
+                  "min_ms": 4.4345001224428415,
+                  "max_ms": 4.882666980847716,
                   "peak_rss_bytes": null,
                   "rss_sample_count": 0
                 },
-                "metered_over_original_median": 0.9263005771899319,
+                "metered_over_original_median": 0.9643919343977119,
                 "errors": []
               }
             },
@@ -9169,18 +9169,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      32.69249992445111,
-                      34.03583308681846,
-                      34.21670920215547,
-                      32.16462512500584,
-                      30.740124871954322
+                      39.474833058193326,
+                      37.91529103182256,
+                      43.183166068047285,
+                      38.76729100011289,
+                      39.60333298891783
                     ],
                     "metered": [
-                      34.21533410437405,
-                      35.047625191509724,
-                      32.73529186844826,
-                      32.76224993169308,
-                      32.61816711165011
+                      43.62841695547104,
+                      38.27745816670358,
+                      37.55900007672608,
+                      40.117125026881695,
+                      38.44195790588856
                     ]
                   },
                   "peak_rss_method": null,
@@ -9190,23 +9190,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 32.69249992445111,
-                    "p95_ms": 34.21670920215547,
-                    "min_ms": 30.740124871954322,
-                    "max_ms": 34.21670920215547,
+                    "median_ms": 39.474833058193326,
+                    "p95_ms": 43.183166068047285,
+                    "min_ms": 37.91529103182256,
+                    "max_ms": 43.183166068047285,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 32.76224993169308,
-                    "p95_ms": 35.047625191509724,
-                    "min_ms": 32.61816711165011,
-                    "max_ms": 35.047625191509724,
+                    "median_ms": 38.44195790588856,
+                    "p95_ms": 43.62841695547104,
+                    "min_ms": 37.55900007672608,
+                    "max_ms": 43.62841695547104,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 1.0021335170881134,
+                  "metered_over_original_median": 0.9738345909966961,
                   "errors": []
                 }
               },
@@ -9218,18 +9218,18 @@
                   "scope": "process startup + instantiate + invoke, including measurement wrapper when used",
                   "samples_ms": {
                     "original": [
-                      3.9829579181969166,
-                      4.055624827742577,
-                      4.248374840244651,
-                      3.6893340293318033,
-                      3.464333014562726
+                      6.116125034168363,
+                      4.823500057682395,
+                      6.469499785453081,
+                      4.915792029350996,
+                      4.701791098341346
                     ],
                     "metered": [
-                      4.421750083565712,
-                      4.460708005353808,
-                      3.689416218549013,
-                      3.393875202164054,
-                      3.628083970397711
+                      4.577417159453034,
+                      4.7407501842826605,
+                      4.882666980847716,
+                      4.806875018402934,
+                      4.4345001224428415
                     ]
                   },
                   "peak_rss_method": null,
@@ -9239,23 +9239,23 @@
                   },
                   "original": {
                     "sample_count": 5,
-                    "median_ms": 3.9829579181969166,
-                    "p95_ms": 4.248374840244651,
-                    "min_ms": 3.464333014562726,
-                    "max_ms": 4.248374840244651,
+                    "median_ms": 4.915792029350996,
+                    "p95_ms": 6.469499785453081,
+                    "min_ms": 4.701791098341346,
+                    "max_ms": 6.469499785453081,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
                   "metered": {
                     "sample_count": 5,
-                    "median_ms": 3.689416218549013,
-                    "p95_ms": 4.460708005353808,
-                    "min_ms": 3.393875202164054,
-                    "max_ms": 4.460708005353808,
+                    "median_ms": 4.7407501842826605,
+                    "p95_ms": 4.882666980847716,
+                    "min_ms": 4.4345001224428415,
+                    "max_ms": 4.882666980847716,
                     "peak_rss_bytes": null,
                     "rss_sample_count": 0
                   },
-                  "metered_over_original_median": 0.9263005771899319,
+                  "metered_over_original_median": 0.9643919343977119,
                   "errors": []
                 }
               }
@@ -9461,19 +9461,19 @@
       },
       "instrument": {
         "returncode": 0,
-        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_spec_unreachable_first-module/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-w8cy_ml4/cases/wasm5_spec_unreachable_first-module/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=64 max_segment_cost=8\n  input=1785B output=3143B",
+        "stdout": "instrumented /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_spec_unreachable_first-module/original.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-corpus-9_650lf3/cases/wasm5_spec_unreachable_first-module/metered.wasm\n  rule_id=29c4f2e4f979920a\n  enforcement=strict max_overrun_fuel=0\n  charge_points=64 max_segment_cost=8\n  input=1785B output=3143B",
         "stderr": "",
-        "wall_ms": 9.968624915927649
+        "wall_ms": 12.084833811968565
       },
       "verify": {
         "returncode": 0,
         "stdout": "ok: 60 functions, 64 charge points, max_segment_cost=8\n  verification_level=original-bound\n  erased_sha256=ad629d1eeeea5578d7d4fed8f4c5c3d28194933bc446329217b41760b83318bd",
         "stderr": "",
-        "wall_ms": 5.271333968266845
+        "wall_ms": 6.440292112529278
       },
       "analysis": {
         "returncode": 0,
-        "wall_ms": 3.7763749714940786,
+        "wall_ms": 4.813542123883963,
         "report": {
           "schema_version": "report-v1",
           "export": "type-i32",
@@ -13049,10 +13049,10 @@
           610
         ],
         "sample_count": 5,
-        "median_ms": 32.76224993169308,
-        "p95_ms": 35.047625191509724,
-        "min_ms": 32.61816711165011,
-        "max_ms": 35.047625191509724,
+        "median_ms": 38.44195790588856,
+        "p95_ms": 43.62841695547104,
+        "min_ms": 37.55900007672608,
+        "max_ms": 43.62841695547104,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13065,10 +13065,10 @@
           492
         ],
         "sample_count": 5,
-        "median_ms": 33.55408413335681,
-        "p95_ms": 36.46508394740522,
-        "min_ms": 32.695208210498095,
-        "max_ms": 36.46508394740522,
+        "median_ms": 38.25083305127919,
+        "p95_ms": 44.249000027775764,
+        "min_ms": 37.0550830848515,
+        "max_ms": 44.249000027775764,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13081,10 +13081,10 @@
           407
         ],
         "sample_count": 5,
-        "median_ms": 32.40779088810086,
-        "p95_ms": 36.52712516486645,
-        "min_ms": 31.85108397156,
-        "max_ms": 36.52712516486645,
+        "median_ms": 42.511916952207685,
+        "p95_ms": 43.428167002275586,
+        "min_ms": 36.14700003527105,
+        "max_ms": 43.428167002275586,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13097,10 +13097,10 @@
           474
         ],
         "sample_count": 5,
-        "median_ms": 33.65529188886285,
-        "p95_ms": 36.36858286336064,
-        "min_ms": 31.477208016440272,
-        "max_ms": 36.36858286336064,
+        "median_ms": 41.21108283288777,
+        "p95_ms": 42.70275007002056,
+        "min_ms": 40.26416689157486,
+        "max_ms": 42.70275007002056,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13113,10 +13113,10 @@
           386
         ],
         "sample_count": 5,
-        "median_ms": 35.465250024572015,
-        "p95_ms": 36.60600003786385,
-        "min_ms": 34.35704205185175,
-        "max_ms": 36.60600003786385,
+        "median_ms": 47.9495411273092,
+        "p95_ms": 50.6459588650614,
+        "min_ms": 37.84816712141037,
+        "max_ms": 50.6459588650614,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13129,10 +13129,10 @@
           702
         ],
         "sample_count": 5,
-        "median_ms": 32.69604197703302,
-        "p95_ms": 36.5362090524286,
-        "min_ms": 32.38600003533065,
-        "max_ms": 36.5362090524286,
+        "median_ms": 41.05850006453693,
+        "p95_ms": 49.82133395969868,
+        "min_ms": 38.94816688261926,
+        "max_ms": 49.82133395969868,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13145,10 +13145,10 @@
           667
         ],
         "sample_count": 5,
-        "median_ms": 32.79095911420882,
-        "p95_ms": 35.45912494882941,
-        "min_ms": 31.945500057190657,
-        "max_ms": 35.45912494882941,
+        "median_ms": 40.09454185143113,
+        "p95_ms": 43.15212508663535,
+        "min_ms": 39.74608308635652,
+        "max_ms": 43.15212508663535,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13161,10 +13161,10 @@
           356
         ],
         "sample_count": 5,
-        "median_ms": 36.63229197263718,
-        "p95_ms": 39.24099984578788,
-        "min_ms": 33.89608394354582,
-        "max_ms": 39.24099984578788,
+        "median_ms": 37.35516616143286,
+        "p95_ms": 39.722415851429105,
+        "min_ms": 33.57945918105543,
+        "max_ms": 39.722415851429105,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13177,10 +13177,10 @@
           347
         ],
         "sample_count": 5,
-        "median_ms": 35.979167092591524,
-        "p95_ms": 40.471832966431975,
-        "min_ms": 33.24012504890561,
-        "max_ms": 40.471832966431975,
+        "median_ms": 37.843416910618544,
+        "p95_ms": 40.71000008843839,
+        "min_ms": 37.50475007109344,
+        "max_ms": 40.71000008843839,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13193,10 +13193,10 @@
           325
         ],
         "sample_count": 5,
-        "median_ms": 32.69249992445111,
-        "p95_ms": 34.21670920215547,
-        "min_ms": 30.740124871954322,
-        "max_ms": 34.21670920215547,
+        "median_ms": 39.474833058193326,
+        "p95_ms": 43.183166068047285,
+        "min_ms": 37.91529103182256,
+        "max_ms": 43.183166068047285,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13209,10 +13209,10 @@
           114
         ],
         "sample_count": 5,
-        "median_ms": 34.439291805028915,
-        "p95_ms": 37.736792117357254,
-        "min_ms": 34.212667029350996,
-        "max_ms": 37.736792117357254,
+        "median_ms": 38.92245911993086,
+        "p95_ms": 43.505792040377855,
+        "min_ms": 35.83037503995001,
+        "max_ms": 43.505792040377855,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13225,10 +13225,10 @@
           65
         ],
         "sample_count": 5,
-        "median_ms": 35.15895805321634,
-        "p95_ms": 39.25129189155996,
-        "min_ms": 32.11516700685024,
-        "max_ms": 39.25129189155996,
+        "median_ms": 42.9492499679327,
+        "p95_ms": 45.129874954000115,
+        "min_ms": 40.02545797266066,
+        "max_ms": 45.129874954000115,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13241,10 +13241,10 @@
           97
         ],
         "sample_count": 5,
-        "median_ms": 33.165208995342255,
-        "p95_ms": 37.177500082179904,
-        "min_ms": 32.90349990129471,
-        "max_ms": 37.177500082179904,
+        "median_ms": 40.3544579166919,
+        "p95_ms": 45.39516684599221,
+        "min_ms": 35.395917017012835,
+        "max_ms": 45.39516684599221,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13257,10 +13257,10 @@
           61
         ],
         "sample_count": 5,
-        "median_ms": 35.80075013451278,
-        "p95_ms": 38.41333300806582,
-        "min_ms": 35.61008279211819,
-        "max_ms": 38.41333300806582,
+        "median_ms": 40.987374959513545,
+        "p95_ms": 70.81370893865824,
+        "min_ms": 37.5791669357568,
+        "max_ms": 70.81370893865824,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13273,10 +13273,10 @@
           228
         ],
         "sample_count": 5,
-        "median_ms": 33.431958174332976,
-        "p95_ms": 63.776916125789285,
-        "min_ms": 31.87833307310939,
-        "max_ms": 63.776916125789285,
+        "median_ms": 41.59749997779727,
+        "p95_ms": 47.36970900557935,
+        "min_ms": 38.31587499007583,
+        "max_ms": 47.36970900557935,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13289,10 +13289,10 @@
           188
         ],
         "sample_count": 5,
-        "median_ms": 33.050999976694584,
-        "p95_ms": 34.66337500140071,
-        "min_ms": 31.148166861385107,
-        "max_ms": 34.66337500140071,
+        "median_ms": 40.33016599714756,
+        "p95_ms": 46.119374921545386,
+        "min_ms": 37.07208298146725,
+        "max_ms": 46.119374921545386,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13305,10 +13305,10 @@
           68
         ],
         "sample_count": 5,
-        "median_ms": 35.03075009211898,
-        "p95_ms": 38.18037500604987,
-        "min_ms": 31.98079112917185,
-        "max_ms": 38.18037500604987,
+        "median_ms": 37.98779216594994,
+        "p95_ms": 38.401958998292685,
+        "min_ms": 35.770917078480124,
+        "max_ms": 38.401958998292685,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13321,10 +13321,10 @@
           56
         ],
         "sample_count": 5,
-        "median_ms": 34.04791699722409,
-        "p95_ms": 35.8450838830322,
-        "min_ms": 31.999875092878938,
-        "max_ms": 35.8450838830322,
+        "median_ms": 37.04324993304908,
+        "p95_ms": 40.44929216615856,
+        "min_ms": 36.41266701743007,
+        "max_ms": 40.44929216615856,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13337,10 +13337,10 @@
           610
         ],
         "sample_count": 5,
-        "median_ms": 3.689416218549013,
-        "p95_ms": 4.460708005353808,
-        "min_ms": 3.393875202164054,
-        "max_ms": 4.460708005353808,
+        "median_ms": 4.7407501842826605,
+        "p95_ms": 4.882666980847716,
+        "min_ms": 4.4345001224428415,
+        "max_ms": 4.882666980847716,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13353,10 +13353,10 @@
           492
         ],
         "sample_count": 5,
-        "median_ms": 4.579041851684451,
-        "p95_ms": 4.7255828976631165,
-        "min_ms": 3.637084038928151,
-        "max_ms": 4.7255828976631165,
+        "median_ms": 5.035334033891559,
+        "p95_ms": 5.720416782423854,
+        "min_ms": 4.529041005298495,
+        "max_ms": 5.720416782423854,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13369,10 +13369,10 @@
           407
         ],
         "sample_count": 5,
-        "median_ms": 4.500041017308831,
-        "p95_ms": 4.739040974527597,
-        "min_ms": 3.490665927529335,
-        "max_ms": 4.739040974527597,
+        "median_ms": 4.830207908526063,
+        "p95_ms": 5.337749840691686,
+        "min_ms": 4.658541874960065,
+        "max_ms": 5.337749840691686,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13385,10 +13385,10 @@
           474
         ],
         "sample_count": 5,
-        "median_ms": 4.153499845415354,
-        "p95_ms": 4.679499892517924,
-        "min_ms": 3.730291035026312,
-        "max_ms": 4.679499892517924,
+        "median_ms": 4.231082974001765,
+        "p95_ms": 4.770374856889248,
+        "min_ms": 4.109916975721717,
+        "max_ms": 4.770374856889248,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13401,10 +13401,10 @@
           386
         ],
         "sample_count": 5,
-        "median_ms": 3.8132918998599052,
-        "p95_ms": 4.568499978631735,
-        "min_ms": 3.5025409888476133,
-        "max_ms": 4.568499978631735,
+        "median_ms": 4.9197080079466105,
+        "p95_ms": 6.65095797739923,
+        "min_ms": 4.3035829439759254,
+        "max_ms": 6.65095797739923,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13417,10 +13417,10 @@
           702
         ],
         "sample_count": 5,
-        "median_ms": 4.082541912794113,
-        "p95_ms": 4.310458200052381,
-        "min_ms": 3.756582969799638,
-        "max_ms": 4.310458200052381,
+        "median_ms": 4.703540820628405,
+        "p95_ms": 5.392124876379967,
+        "min_ms": 4.378959070891142,
+        "max_ms": 5.392124876379967,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13433,10 +13433,10 @@
           667
         ],
         "sample_count": 5,
-        "median_ms": 4.362083040177822,
-        "p95_ms": 4.7134170308709145,
-        "min_ms": 3.84291703812778,
-        "max_ms": 4.7134170308709145,
+        "median_ms": 4.263874841853976,
+        "p95_ms": 5.048040999099612,
+        "min_ms": 4.18108282610774,
+        "max_ms": 5.048040999099612,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13449,10 +13449,10 @@
           356
         ],
         "sample_count": 5,
-        "median_ms": 4.400333156809211,
-        "p95_ms": 4.751665983349085,
-        "min_ms": 3.662500064820051,
-        "max_ms": 4.751665983349085,
+        "median_ms": 4.316250095143914,
+        "p95_ms": 4.725916078314185,
+        "min_ms": 3.967916127294302,
+        "max_ms": 4.725916078314185,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13465,10 +13465,10 @@
           347
         ],
         "sample_count": 5,
-        "median_ms": 3.6518750712275505,
-        "p95_ms": 4.818334011361003,
-        "min_ms": 3.4089579712599516,
-        "max_ms": 4.818334011361003,
+        "median_ms": 4.379583057016134,
+        "p95_ms": 4.82537504285574,
+        "min_ms": 4.316582810133696,
+        "max_ms": 4.82537504285574,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13481,10 +13481,10 @@
           325
         ],
         "sample_count": 5,
-        "median_ms": 3.9829579181969166,
-        "p95_ms": 4.248374840244651,
-        "min_ms": 3.464333014562726,
-        "max_ms": 4.248374840244651,
+        "median_ms": 4.915792029350996,
+        "p95_ms": 6.469499785453081,
+        "min_ms": 4.701791098341346,
+        "max_ms": 6.469499785453081,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13497,10 +13497,10 @@
           114
         ],
         "sample_count": 5,
-        "median_ms": 4.00449987500906,
-        "p95_ms": 4.4505419209599495,
-        "min_ms": 3.619916969910264,
-        "max_ms": 4.4505419209599495,
+        "median_ms": 4.977291915565729,
+        "p95_ms": 11.235625017434359,
+        "min_ms": 4.4939168728888035,
+        "max_ms": 11.235625017434359,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13513,10 +13513,10 @@
           65
         ],
         "sample_count": 5,
-        "median_ms": 4.251542035490274,
-        "p95_ms": 4.539041081443429,
-        "min_ms": 3.593584056943655,
-        "max_ms": 4.539041081443429,
+        "median_ms": 4.737457958981395,
+        "p95_ms": 5.730958189815283,
+        "min_ms": 4.326915834099054,
+        "max_ms": 5.730958189815283,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13529,10 +13529,10 @@
           97
         ],
         "sample_count": 5,
-        "median_ms": 4.452124936506152,
-        "p95_ms": 4.810000071302056,
-        "min_ms": 3.722541965544224,
-        "max_ms": 4.810000071302056,
+        "median_ms": 4.237124929204583,
+        "p95_ms": 4.943209001794457,
+        "min_ms": 4.012749996036291,
+        "max_ms": 4.943209001794457,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13545,10 +13545,10 @@
           61
         ],
         "sample_count": 5,
-        "median_ms": 4.191000014543533,
-        "p95_ms": 4.514416912570596,
-        "min_ms": 3.532583126798272,
-        "max_ms": 4.514416912570596,
+        "median_ms": 4.893417004495859,
+        "p95_ms": 5.3058338817209005,
+        "min_ms": 4.621417028829455,
+        "max_ms": 5.3058338817209005,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13561,10 +13561,10 @@
           228
         ],
         "sample_count": 5,
-        "median_ms": 3.73045913875103,
-        "p95_ms": 3.7865410558879375,
-        "min_ms": 3.4629160072654486,
-        "max_ms": 3.7865410558879375,
+        "median_ms": 4.750083899125457,
+        "p95_ms": 12.03683321364224,
+        "min_ms": 4.252749960869551,
+        "max_ms": 12.03683321364224,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13577,10 +13577,10 @@
           188
         ],
         "sample_count": 5,
-        "median_ms": 3.7677909713238478,
-        "p95_ms": 4.695249954238534,
-        "min_ms": 3.4858749713748693,
-        "max_ms": 4.695249954238534,
+        "median_ms": 4.47141588665545,
+        "p95_ms": 6.603916874155402,
+        "min_ms": 3.985750023275614,
+        "max_ms": 6.603916874155402,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13593,10 +13593,10 @@
           68
         ],
         "sample_count": 5,
-        "median_ms": 4.103249870240688,
-        "p95_ms": 4.3447918724268675,
-        "min_ms": 3.5299579612910748,
-        "max_ms": 4.3447918724268675,
+        "median_ms": 4.162832861766219,
+        "p95_ms": 4.332999931648374,
+        "min_ms": 3.95537493750453,
+        "max_ms": 4.332999931648374,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       },
@@ -13609,10 +13609,10 @@
           56
         ],
         "sample_count": 5,
-        "median_ms": 3.6607079673558474,
-        "p95_ms": 4.155833041295409,
-        "min_ms": 3.3232499845325947,
-        "max_ms": 4.155833041295409,
+        "median_ms": 4.553167149424553,
+        "p95_ms": 4.789582919329405,
+        "min_ms": 4.278332926332951,
+        "max_ms": 4.789582919329405,
         "peak_rss_bytes": null,
         "rss_sample_count": 0
       }
@@ -13623,370 +13623,370 @@
         "size_band": "1–<64 KiB",
         "workload": "wasm5:spec:unreachable:first-module",
         "sample_count": 1,
-        "median_ms": 3.7763749714940786,
-        "p95_ms": 3.7763749714940786,
-        "min_ms": 3.7763749714940786,
-        "max_ms": 3.7763749714940786
+        "median_ms": 4.813542123883963,
+        "p95_ms": 4.813542123883963,
+        "min_ms": 4.813542123883963,
+        "max_ms": 4.813542123883963
       },
       {
         "stage": "bound",
         "size_band": "<1 KiB",
         "workload": "moonbit:example:add3",
         "sample_count": 1,
-        "median_ms": 4.269625060260296,
-        "p95_ms": 4.269625060260296,
-        "min_ms": 4.269625060260296,
-        "max_ms": 4.269625060260296
+        "median_ms": 4.651542054489255,
+        "p95_ms": 4.651542054489255,
+        "min_ms": 4.651542054489255,
+        "max_ms": 4.651542054489255
       },
       {
         "stage": "bound",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:bulk-ops",
         "sample_count": 1,
-        "median_ms": 5.055582849308848,
-        "p95_ms": 5.055582849308848,
-        "min_ms": 5.055582849308848,
-        "max_ms": 5.055582849308848
+        "median_ms": 4.574249964207411,
+        "p95_ms": 4.574249964207411,
+        "min_ms": 4.574249964207411,
+        "max_ms": 4.574249964207411
       },
       {
         "stage": "bound",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:counter",
         "sample_count": 1,
-        "median_ms": 5.175249883905053,
-        "p95_ms": 5.175249883905053,
-        "min_ms": 5.175249883905053,
-        "max_ms": 5.175249883905053
+        "median_ms": 5.0284171011298895,
+        "p95_ms": 5.0284171011298895,
+        "min_ms": 5.0284171011298895,
+        "max_ms": 5.0284171011298895
       },
       {
         "stage": "bound",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:fib.iterative",
         "sample_count": 1,
-        "median_ms": 4.34337486512959,
-        "p95_ms": 4.34337486512959,
-        "min_ms": 4.34337486512959,
-        "max_ms": 4.34337486512959
+        "median_ms": 5.863417172804475,
+        "p95_ms": 5.863417172804475,
+        "min_ms": 5.863417172804475,
+        "max_ms": 5.863417172804475
       },
       {
         "stage": "bound",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:fib.recursive",
         "sample_count": 1,
-        "median_ms": 4.802708979696035,
-        "p95_ms": 4.802708979696035,
-        "min_ms": 4.802708979696035,
-        "max_ms": 4.802708979696035
+        "median_ms": 4.642333835363388,
+        "p95_ms": 4.642333835363388,
+        "min_ms": 4.642333835363388,
+        "max_ms": 4.642333835363388
       },
       {
         "stage": "bound",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:matmul",
         "sample_count": 1,
-        "median_ms": 3.8169999606907368,
-        "p95_ms": 3.8169999606907368,
-        "min_ms": 3.8169999606907368,
-        "max_ms": 3.8169999606907368
+        "median_ms": 5.854458082467318,
+        "p95_ms": 5.854458082467318,
+        "min_ms": 5.854458082467318,
+        "max_ms": 5.854458082467318
       },
       {
         "stage": "bound",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:matmul.boundary",
         "sample_count": 1,
-        "median_ms": 4.913708195090294,
-        "p95_ms": 4.913708195090294,
-        "min_ms": 4.913708195090294,
-        "max_ms": 4.913708195090294
+        "median_ms": 4.583708010613918,
+        "p95_ms": 4.583708010613918,
+        "min_ms": 4.583708010613918,
+        "max_ms": 4.583708010613918
       },
       {
         "stage": "bound",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:primes",
         "sample_count": 1,
-        "median_ms": 4.504125099629164,
-        "p95_ms": 4.504125099629164,
-        "min_ms": 4.504125099629164,
-        "max_ms": 4.504125099629164
+        "median_ms": 4.814708139747381,
+        "p95_ms": 4.814708139747381,
+        "min_ms": 4.814708139747381,
+        "max_ms": 4.814708139747381
       },
       {
         "stage": "bound",
         "size_band": "<1 KiB",
         "workload": "wasm5:smith:global_counter",
         "sample_count": 1,
-        "median_ms": 4.504041979089379,
-        "p95_ms": 4.504041979089379,
-        "min_ms": 4.504041979089379,
-        "max_ms": 4.504041979089379
+        "median_ms": 4.808124853298068,
+        "p95_ms": 4.808124853298068,
+        "min_ms": 4.808124853298068,
+        "max_ms": 4.808124853298068
       },
       {
         "stage": "bound",
         "size_band": "<1 KiB",
         "workload": "wasm5:smith:simple_add",
         "sample_count": 1,
-        "median_ms": 4.762416006997228,
-        "p95_ms": 4.762416006997228,
-        "min_ms": 4.762416006997228,
-        "max_ms": 4.762416006997228
+        "median_ms": 4.549999954178929,
+        "p95_ms": 4.549999954178929,
+        "min_ms": 4.549999954178929,
+        "max_ms": 4.549999954178929
       },
       {
         "stage": "instrument",
         "size_band": "1–<64 KiB",
         "workload": "structural-only",
         "sample_count": 4,
-        "median_ms": 10.844312026165426,
-        "p95_ms": 28.809792129322886,
-        "min_ms": 6.794917164370418,
-        "max_ms": 28.809792129322886
+        "median_ms": 10.2484580129385,
+        "p95_ms": 30.788166914135218,
+        "min_ms": 7.321375189349055,
+        "max_ms": 30.788166914135218
       },
       {
         "stage": "instrument",
         "size_band": "1–<64 KiB",
         "workload": "wasm5:spec:unreachable:first-module",
         "sample_count": 1,
-        "median_ms": 9.968624915927649,
-        "p95_ms": 9.968624915927649,
-        "min_ms": 9.968624915927649,
-        "max_ms": 9.968624915927649
+        "median_ms": 12.084833811968565,
+        "p95_ms": 12.084833811968565,
+        "min_ms": 12.084833811968565,
+        "max_ms": 12.084833811968565
       },
       {
         "stage": "instrument",
         "size_band": "<1 KiB",
         "workload": "moonbit:example:add3",
         "sample_count": 1,
-        "median_ms": 6.465249927714467,
-        "p95_ms": 6.465249927714467,
-        "min_ms": 6.465249927714467,
-        "max_ms": 6.465249927714467
+        "median_ms": 7.000750163570046,
+        "p95_ms": 7.000750163570046,
+        "min_ms": 7.000750163570046,
+        "max_ms": 7.000750163570046
       },
       {
         "stage": "instrument",
         "size_band": "<1 KiB",
         "workload": "structural-only",
         "sample_count": 19,
-        "median_ms": 6.792000029236078,
-        "p95_ms": 10.510165942832828,
-        "min_ms": 5.9232080820947886,
-        "max_ms": 10.510165942832828
+        "median_ms": 7.230834104120731,
+        "p95_ms": 10.646083857864141,
+        "min_ms": 6.7179580219089985,
+        "max_ms": 10.646083857864141
       },
       {
         "stage": "instrument",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:bulk-ops",
         "sample_count": 1,
-        "median_ms": 7.6497090049088,
-        "p95_ms": 7.6497090049088,
-        "min_ms": 7.6497090049088,
-        "max_ms": 7.6497090049088
+        "median_ms": 7.965832948684692,
+        "p95_ms": 7.965832948684692,
+        "min_ms": 7.965832948684692,
+        "max_ms": 7.965832948684692
       },
       {
         "stage": "instrument",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:counter",
         "sample_count": 1,
-        "median_ms": 7.520459126681089,
-        "p95_ms": 7.520459126681089,
-        "min_ms": 7.520459126681089,
-        "max_ms": 7.520459126681089
+        "median_ms": 7.895290851593018,
+        "p95_ms": 7.895290851593018,
+        "min_ms": 7.895290851593018,
+        "max_ms": 7.895290851593018
       },
       {
         "stage": "instrument",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:fib.iterative",
         "sample_count": 1,
-        "median_ms": 7.763666799291968,
-        "p95_ms": 7.763666799291968,
-        "min_ms": 7.763666799291968,
-        "max_ms": 7.763666799291968
+        "median_ms": 8.561792084947228,
+        "p95_ms": 8.561792084947228,
+        "min_ms": 8.561792084947228,
+        "max_ms": 8.561792084947228
       },
       {
         "stage": "instrument",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:fib.recursive",
         "sample_count": 1,
-        "median_ms": 6.387624889612198,
-        "p95_ms": 6.387624889612198,
-        "min_ms": 6.387624889612198,
-        "max_ms": 6.387624889612198
+        "median_ms": 7.356083951890469,
+        "p95_ms": 7.356083951890469,
+        "min_ms": 7.356083951890469,
+        "max_ms": 7.356083951890469
       },
       {
         "stage": "instrument",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:matmul",
         "sample_count": 1,
-        "median_ms": 6.773124914616346,
-        "p95_ms": 6.773124914616346,
-        "min_ms": 6.773124914616346,
-        "max_ms": 6.773124914616346
+        "median_ms": 8.109374903142452,
+        "p95_ms": 8.109374903142452,
+        "min_ms": 8.109374903142452,
+        "max_ms": 8.109374903142452
       },
       {
         "stage": "instrument",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:matmul.boundary",
         "sample_count": 1,
-        "median_ms": 7.90870888158679,
-        "p95_ms": 7.90870888158679,
-        "min_ms": 7.90870888158679,
-        "max_ms": 7.90870888158679
+        "median_ms": 7.9093328677117825,
+        "p95_ms": 7.9093328677117825,
+        "min_ms": 7.9093328677117825,
+        "max_ms": 7.9093328677117825
       },
       {
         "stage": "instrument",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:primes",
         "sample_count": 1,
-        "median_ms": 7.045957958325744,
-        "p95_ms": 7.045957958325744,
-        "min_ms": 7.045957958325744,
-        "max_ms": 7.045957958325744
+        "median_ms": 8.826083969324827,
+        "p95_ms": 8.826083969324827,
+        "min_ms": 8.826083969324827,
+        "max_ms": 8.826083969324827
       },
       {
         "stage": "instrument",
         "size_band": "<1 KiB",
         "workload": "wasm5:smith:global_counter",
         "sample_count": 1,
-        "median_ms": 6.053125020116568,
-        "p95_ms": 6.053125020116568,
-        "min_ms": 6.053125020116568,
-        "max_ms": 6.053125020116568
+        "median_ms": 7.510666036978364,
+        "p95_ms": 7.510666036978364,
+        "min_ms": 7.510666036978364,
+        "max_ms": 7.510666036978364
       },
       {
         "stage": "instrument",
         "size_band": "<1 KiB",
         "workload": "wasm5:smith:simple_add",
         "sample_count": 1,
-        "median_ms": 7.1379998698830605,
-        "p95_ms": 7.1379998698830605,
-        "min_ms": 7.1379998698830605,
-        "max_ms": 7.1379998698830605
+        "median_ms": 7.343209115788341,
+        "p95_ms": 7.343209115788341,
+        "min_ms": 7.343209115788341,
+        "max_ms": 7.343209115788341
       },
       {
         "stage": "verify",
         "size_band": "1–<64 KiB",
         "workload": "structural-only",
         "sample_count": 4,
-        "median_ms": 5.515937926247716,
-        "p95_ms": 8.749707834795117,
-        "min_ms": 3.9950839709490538,
-        "max_ms": 8.749707834795117
+        "median_ms": 5.6763330940157175,
+        "p95_ms": 9.55404108390212,
+        "min_ms": 4.623749991878867,
+        "max_ms": 9.55404108390212
       },
       {
         "stage": "verify",
         "size_band": "1–<64 KiB",
         "workload": "wasm5:spec:unreachable:first-module",
         "sample_count": 1,
-        "median_ms": 5.271333968266845,
-        "p95_ms": 5.271333968266845,
-        "min_ms": 5.271333968266845,
-        "max_ms": 5.271333968266845
+        "median_ms": 6.440292112529278,
+        "p95_ms": 6.440292112529278,
+        "min_ms": 6.440292112529278,
+        "max_ms": 6.440292112529278
       },
       {
         "stage": "verify",
         "size_band": "<1 KiB",
         "workload": "moonbit:example:add3",
         "sample_count": 1,
-        "median_ms": 4.227082943543792,
-        "p95_ms": 4.227082943543792,
-        "min_ms": 4.227082943543792,
-        "max_ms": 4.227082943543792
+        "median_ms": 5.569624947384,
+        "p95_ms": 5.569624947384,
+        "min_ms": 5.569624947384,
+        "max_ms": 5.569624947384
       },
       {
         "stage": "verify",
         "size_band": "<1 KiB",
         "workload": "structural-only",
         "sample_count": 19,
-        "median_ms": 4.523625131696463,
-        "p95_ms": 5.27766696177423,
-        "min_ms": 3.7252497859299183,
-        "max_ms": 5.27766696177423
+        "median_ms": 5.197958089411259,
+        "p95_ms": 11.360374977812171,
+        "min_ms": 4.585042130202055,
+        "max_ms": 11.360374977812171
       },
       {
         "stage": "verify",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:bulk-ops",
         "sample_count": 1,
-        "median_ms": 5.295332986861467,
-        "p95_ms": 5.295332986861467,
-        "min_ms": 5.295332986861467,
-        "max_ms": 5.295332986861467
+        "median_ms": 5.207583075389266,
+        "p95_ms": 5.207583075389266,
+        "min_ms": 5.207583075389266,
+        "max_ms": 5.207583075389266
       },
       {
         "stage": "verify",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:counter",
         "sample_count": 1,
-        "median_ms": 4.429499851539731,
-        "p95_ms": 4.429499851539731,
-        "min_ms": 4.429499851539731,
-        "max_ms": 4.429499851539731
+        "median_ms": 5.2865000907331705,
+        "p95_ms": 5.2865000907331705,
+        "min_ms": 5.2865000907331705,
+        "max_ms": 5.2865000907331705
       },
       {
         "stage": "verify",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:fib.iterative",
         "sample_count": 1,
-        "median_ms": 5.053082946687937,
-        "p95_ms": 5.053082946687937,
-        "min_ms": 5.053082946687937,
-        "max_ms": 5.053082946687937
+        "median_ms": 7.088583195582032,
+        "p95_ms": 7.088583195582032,
+        "min_ms": 7.088583195582032,
+        "max_ms": 7.088583195582032
       },
       {
         "stage": "verify",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:fib.recursive",
         "sample_count": 1,
-        "median_ms": 5.480166058987379,
-        "p95_ms": 5.480166058987379,
-        "min_ms": 5.480166058987379,
-        "max_ms": 5.480166058987379
+        "median_ms": 5.119542125612497,
+        "p95_ms": 5.119542125612497,
+        "min_ms": 5.119542125612497,
+        "max_ms": 5.119542125612497
       },
       {
         "stage": "verify",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:matmul",
         "sample_count": 1,
-        "median_ms": 5.468082847073674,
-        "p95_ms": 5.468082847073674,
-        "min_ms": 5.468082847073674,
-        "max_ms": 5.468082847073674
+        "median_ms": 5.271916976198554,
+        "p95_ms": 5.271916976198554,
+        "min_ms": 5.271916976198554,
+        "max_ms": 5.271916976198554
       },
       {
         "stage": "verify",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:matmul.boundary",
         "sample_count": 1,
-        "median_ms": 4.150915890932083,
-        "p95_ms": 4.150915890932083,
-        "min_ms": 4.150915890932083,
-        "max_ms": 4.150915890932083
+        "median_ms": 5.621541989967227,
+        "p95_ms": 5.621541989967227,
+        "min_ms": 5.621541989967227,
+        "max_ms": 5.621541989967227
       },
       {
         "stage": "verify",
         "size_band": "<1 KiB",
         "workload": "wasm5:bench:primes",
         "sample_count": 1,
-        "median_ms": 3.9666658267378807,
-        "p95_ms": 3.9666658267378807,
-        "min_ms": 3.9666658267378807,
-        "max_ms": 3.9666658267378807
+        "median_ms": 5.699999863281846,
+        "p95_ms": 5.699999863281846,
+        "min_ms": 5.699999863281846,
+        "max_ms": 5.699999863281846
       },
       {
         "stage": "verify",
         "size_band": "<1 KiB",
         "workload": "wasm5:smith:global_counter",
         "sample_count": 1,
-        "median_ms": 5.087666912004352,
-        "p95_ms": 5.087666912004352,
-        "min_ms": 5.087666912004352,
-        "max_ms": 5.087666912004352
+        "median_ms": 5.269375164061785,
+        "p95_ms": 5.269375164061785,
+        "min_ms": 5.269375164061785,
+        "max_ms": 5.269375164061785
       },
       {
         "stage": "verify",
         "size_band": "<1 KiB",
         "workload": "wasm5:smith:simple_add",
         "sample_count": 1,
-        "median_ms": 5.257499869912863,
-        "p95_ms": 5.257499869912863,
-        "min_ms": 5.257499869912863,
-        "max_ms": 5.257499869912863
+        "median_ms": 5.026333034038544,
+        "p95_ms": 5.026333034038544,
+        "min_ms": 5.026333034038544,
+        "max_ms": 5.026333034038544
       }
     ],
     "peak_rss_method": null
