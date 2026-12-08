@@ -1,0 +1,46 @@
+gc-phase-c82-baseline: gc-phase-c82-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 271
+source-digest-sha256: 60dae4d24b887d4797385b5a6d2d6e9eaaecdd3d9c8ee85ea7a51ac16844d49f
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-extended-entry-add-original-sha256: a6cb9c1425c71933cb96a7397fae2d75dc6f90563fe07a6b3f899abde3450842
+fixture-extended-entry-add-instrumented-sha256: 7b58fa8b4077a370367d0be9f10cf1b1846089ab8277306bd70382f1ee9e3ea6
+fixture-extended-condition-sub-write-original-sha256: 09e6fe7044beec94792c24107a570d21afa043f8619be02ce8dc9ec9caa1d551
+fixture-extended-condition-sub-write-instrumented-sha256: 378e6d31b5c2a30028558a85fdb4787c1a1839db1f6fa8d3f0cb9cb125d4f875
+fixture-extended-nested-write-original-sha256: f4734178482da93d85765d822a6d0dcb819588824f2711d296be4974c5c5da48
+fixture-extended-nested-write-instrumented-sha256: ada0cd77be3db63077bf8507510ecea4400ee39be3a6b4a7bfb502e91f496d68
+fixture-extended-immutable-initializer-original-sha256: 5d6f2c2de990fdede68acad100c1dc96717bf7df52baa95256507a769ba23e4e
+fixture-extended-immutable-initializer-instrumented-sha256: 40a66d89042c35cf314d9016956721521e7de55a3e59b240381f884792b936a7
+fixture-extended-i64-add-original-sha256: d57c5c1fa02a3ed81b8fb4c3a4c0095f8a568a594630513702728cb289db2049
+fixture-extended-i64-add-instrumented-sha256: 097812417a934e2e9e3d6ff830ff5ca888d8644987d244e327b58ba0bd3fc0d9
+fixture-extended-i64-mul-original-sha256: bda2498d09bc2a41ff2092a73b6d0613a2663bdd1c8498c3b1589ca807bd5692
+fixture-extended-i64-mul-instrumented-sha256: c78d194340764c01d9564acf9606a21c5662839f73ed6e4d1162ecef567f0ce8
+fixture-extended-negative-original-sha256: 7d3df2a16dfc37b98a8e7e7f89bf4252af381755359deef7cf227152238f52a6
+fixture-extended-negative-instrumented-sha256: 5cd267f353f8e814c02f071ec3fac0ea90e509a586b624c1ed5c19316aebae82
+fixture-extended-overflow-original-sha256: ef60cee88ae2b53af5eecdcfef4e25c11dc131c755700f1227e8056f5c599c25
+fixture-extended-overflow-instrumented-sha256: a960bd9439dcd16195913c887927cbe12756e50db791ee5c6048b14a4b05720d
+fixture-extended-nonzero-write-original-sha256: 0d3fd16094e3037f258c2d9df18cfd630fc02d1bf2eae1c35aa1eecb4707b3c1
+fixture-extended-nonzero-write-instrumented-sha256: 7e0686d2db2e675c8f320995aba776a180bd08fac71f945cfb3549d00decdf13
+fixture-extended-i64-differing-original-sha256: cd296446f4889ac56d4b704ef8fe2a4589062a5c46de38bf3f97df6fed9626a0
+fixture-extended-i64-differing-instrumented-sha256: 40389d8410c9dfaf91662e2f745876f71f99c42080fa719e3f40b1d4aefed9d5
+differential: extended-entry-add bound 8 charge 8; extended-condition-sub-write bound 8 charge 8; extended-nested-write bound 8 charge 8; extended-immutable-initializer bound 8 charge 8; extended-i64-add bound 8 charge 8; extended-i64-mul bound 8 charge 8; extended-negative control-flow loop-cycle bound none expected 2 charge 8; extended-overflow control-flow loop-cycle bound none expected 2 charge 8; extended-nonzero-write control-flow loop-cycle bound none expected 2 charge 8; extended-i64-differing control-flow loop-cycle bound none expected 2 charge 8; budget 1 below expected 8 charge 2
+differential-pre: pre-C82 (source ff6eebc) all ten fixtures rejected by gc-instrument as LF-E002 extended constant expression
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c82_test 190/190 cases passed
+contract-c81: gc_phase_c81_test 151/151 cases passed
+contract-c80: gc_phase_c80_test 151/151 cases passed
+contract-c79: gc_phase_c79_test 155/155 cases passed
+contract-c78: gc_phase_c78_test 151/151 cases passed
+contract-c77: gc_phase_c77_test 151/151 cases passed
+contract-c76: gc_phase_c76_test 151/151 cases passed
+contract-c75: gc_phase_c75_test 159/159 cases passed
+contract-c74: gc_phase_c74_test 159/159 cases passed
+external: wasm-tools validate 20/20 modules agreed
+moon-tests: src/wasm 102/102 and src/gcprofile 793/793 on each of wasm, wasm-gc, js, native; native full suite 1403/1403
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed

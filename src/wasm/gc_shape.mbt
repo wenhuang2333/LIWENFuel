@@ -289,6 +289,9 @@ fn shape_scan_const_expr(
     } else if v == 0xD0 {
       let (text, text_offset) = parse_inventory_heaptype(r, base)
       shape_push_heaptype(text, text_offset, position, uses)
+    } else if v == 0x6A || v == 0x6B || v == 0x6C ||
+      v == 0x7C || v == 0x7D || v == 0x7E {
+      // 扩展常量表达式：i32/i64 的 add/sub/mul，无立即数。
     } else if v == 0xFB {
       let sub = read_u32_inv(r, base)
       let name = match gc_opcode_name(sub) {

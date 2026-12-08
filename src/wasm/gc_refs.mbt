@@ -817,6 +817,7 @@ fn shape_scan_ref_const_expr_typed(
   let mut pushed = 0
   let mut actual = ""
   let mut known = true
+  let types : Array[String] = []
   while true {
     let off = r.offset()
     let v = read_byte_inv(r, base).to_int()
@@ -835,18 +836,22 @@ fn shape_scan_ref_const_expr_typed(
       shape_skip_sleb(r, base, 5)
       actual = "i32"
       pushed = pushed + 1
+      types.push("i32")
     } else if v == 0x42 {
       shape_skip_sleb(r, base, 10)
       actual = "i64"
       pushed = pushed + 1
+      types.push("i64")
     } else if v == 0x43 {
       shape_read_bytes(r, base, 4)
       actual = "f32"
       pushed = pushed + 1
+      types.push("f32")
     } else if v == 0x44 {
       shape_read_bytes(r, base, 8)
       actual = "f64"
       pushed = pushed + 1
+      types.push("f64")
     } else if v == 0x23 {
       let value = read_u32_inv(r, base)
       global_uses.push({
@@ -856,8 +861,10 @@ fn shape_scan_ref_const_expr_typed(
       })
       if value >= 0 && value < global_types.length() {
         actual = global_types[value]
+        types.push(global_types[value])
       } else {
         known = false
+        types.push("")
       }
       pushed = pushed + 1
     } else if v == 0xD2 {
@@ -865,8 +872,10 @@ fn shape_scan_ref_const_expr_typed(
       func_uses.push({ value, offset: base + off })
       if value >= 0 && value < func_types.length() {
         actual = "(ref type#" + func_types[value].to_string() + ")"
+        types.push(actual)
       } else {
         known = false
+        types.push("")
       }
       pushed = pushed + 1
     } else if v == 0xD0 {
@@ -874,6 +883,19 @@ fn shape_scan_ref_const_expr_typed(
       shape_push_heaptype(text, text_offset, position, uses)
       actual = "(ref null " + text + ")"
       pushed = pushed + 1
+      types.push(actual)
+    } else if v == 0x6A || v == 0x6B || v == 0x6C ||
+      v == 0x7C || v == 0x7D || v == 0x7E {
+      let kind = if v < 0x7C { "i32" } else { "i64" }
+      let n = types.length()
+      if n >= 2 && types[n - 1] == kind && types[n - 2] == kind {
+        let _ = types.pop()
+        types[n - 2] = kind
+        pushed = pushed - 1
+        actual = kind
+      } else {
+        known = false
+      }
     } else if v == 0xFB {
       known = false
       let sub = read_u32_inv(r, base)

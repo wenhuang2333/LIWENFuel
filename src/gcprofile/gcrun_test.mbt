@@ -10044,3 +10044,184 @@ test "gc c81: a write of another known global keeps the condition unknown" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+/// C82 夹具的全局节：全局 1 的可变 i32 初始化表达式为扩展常量表达式
+/// `4 + 2`，其余与 C72 夹具一致。
+fn gc82_test_globals_ext_global_one() -> Bytes {
+  b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x04\x41\x02\x6a\x0b\x7f\x01\x41\x00\x0b"
+}
+
+///|
+/// C82 夹具的全局节：全局 2 的可变 i32 初始化表达式为 `4 - 4`，折叠为 0。
+fn gc82_test_globals_ext_global_two() -> Bytes {
+  b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x01\x41\x04\x41\x04\x6b\x0b"
+}
+
+///|
+/// C82 夹具的全局节：全局 2 的初始化表达式 `2 - 4` 折叠为负值，记为未知。
+fn gc82_test_globals_ext_negative() -> Bytes {
+  b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x01\x41\x02\x41\x04\x6b\x0b"
+}
+
+///|
+/// C82 夹具的全局节：全局 2 的初始化表达式 `(2^31-1) * 2` 环绕，记为未知。
+fn gc82_test_globals_ext_overflow() -> Bytes {
+  b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b" +
+  b"\x7f\x01\x41\xff\xff\xff\xff\x07\x41\x02\x6c\x0b"
+}
+
+///|
+/// C82 夹具的全局节：全局 2 的初始化表达式折叠为非常量 6。
+fn gc82_test_globals_ext_nonzero() -> Bytes {
+  b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x01\x41\x04\x41\x02\x6a\x0b"
+}
+
+///|
+/// C82 夹具的全局节：全局 2 为不可变 i32，初始化表达式 `4 - 4` 折叠为 0。
+fn gc82_test_globals_ext_immutable() -> Bytes {
+  b"\x03\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x00\x41\x04\x41\x04\x6b\x0b"
+}
+
+///|
+/// C82 夹具的四个全局：全局 3 为可变 i64，初始化表达式 `0 + 0` 折叠为 0。
+fn gc82_test_globals_i64_ext() -> Bytes {
+  b"\x04\x7f\x01\x41\x06\x0b\x7f\x01\x41\x06\x0b\x7f\x01\x41\x00\x0b" +
+  b"\x7e\x01\x42\x00\x42\x00\x7c\x0b"
+}
+
+///|
+test "gc c82: an extended initializer on a copied global keeps the condition known" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x00\x24\x02"),
+      gc82_test_globals_ext_global_one(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+}
+
+///|
+test "gc c82: an extended write folding to the extended initial value keeps the condition known" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x04\x41\x04\x6b\x24\x02"),
+      gc82_test_globals_ext_global_two(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+}
+
+///|
+test "gc c82: nested extended operands fold to the initial value" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02",
+        b"\x41\x04\x41\x02\x41\x02\x6a\x6b\x24\x02"),
+      gc82_test_globals_ext_global_two(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+}
+
+///|
+test "gc c82: an immutable extended initializer folding to zero keeps the condition known" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b""),
+      gc82_test_globals_ext_immutable(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+}
+
+///|
+test "gc c82: an extended i64 initializer folding to zero keeps the condition known" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x03\x42\x00\x52", b"\x42\x00\x24\x03"),
+      gc82_test_globals_i64_ext(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+}
+
+///|
+test "gc c82: a negative extended initializer stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x00\x24\x02"),
+      gc82_test_globals_ext_negative(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c82: a wrapped extended initializer stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x00\x24\x02"),
+      gc82_test_globals_ext_overflow(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c82: a differing write to an extended-initialized global stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x00\x24\x02"),
+      gc82_test_globals_ext_nonzero(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c82: a differing i64 write to an extended-initialized global stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc22_test_global_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x03\x42\x00\x52", b"\x42\x01\x24\x03"),
+      gc82_test_globals_i64_ext(),
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}

@@ -3146,11 +3146,80 @@ fn gc_run_global_write_keeps_constant(
 }
 
 ///|
+/// 全局初始化表达式的折叠求值：按栈解释 `i32.const`/`i64.const` 与
+/// 0x6A..0x6C、0x7C..0x7E 的 add/sub/mul，返回栈上唯一的最终值。
+/// `result_kind` 为 1 表示 i32、0 表示 i64；最终值类型必须相同。任一
+/// 常量或中间结果为负、任一操作类型不符、栈深不符、出现其他操作码或
+/// 没有恰好读完整个表达式时返回 -1（未知）。i32 运算按 32 位环绕，
+/// i64 运算沿用 C38 的加法/乘法溢出检查；越界结果保持未知。
+fn gc_run_const_expr_value(expr : Bytes, result_kind : Int) -> Int64 {
+  let r = @wasm.Reader::new(expr)
+  let values : Array[Int64] = []
+  let kinds : Array[Int] = []
+  let mut done = false
+  while !done {
+    let b = r.read_byte() catch {
+      _ => return -1L
+    }
+    let code = b.to_int()
+    if code == 0x0B {
+      done = true
+    } else if code == 0x41 {
+      let v = @wasm.read_sleb32(r) catch {
+        _ => return -1L
+      }
+      let wrapped = gc_run_wrap_i32(v.to_int64())
+      if wrapped < 0L {
+        return -1L
+      }
+      values.push(wrapped)
+      kinds.push(1)
+    } else if code == 0x42 {
+      let v = @wasm.read_sleb64(r) catch {
+        _ => return -1L
+      }
+      if v < 0L {
+        return -1L
+      }
+      values.push(v)
+      kinds.push(0)
+    } else if code == 0x6A || code == 0x6B || code == 0x6C ||
+      code == 0x7C || code == 0x7D || code == 0x7E {
+      let kind = if code < 0x7C { 1 } else { 0 }
+      let n = values.length()
+      if n < 2 || kinds[n - 1] != kind || kinds[n - 2] != kind {
+        return -1L
+      }
+      let folded = if kind == 1 {
+        gc_run_i32_binop(code, values[n - 2], values[n - 1])
+      } else {
+        gc_run_i64_binop(code, values[n - 2], values[n - 1])
+      }
+      if folded < 0L {
+        return -1L
+      }
+      values[n - 2] = folded
+      kinds[n - 2] = kind
+      let _ = values.pop()
+      let _ = kinds.pop()
+    } else {
+      return -1L
+    }
+  }
+  if !r.at_end() || values.length() != 1 || kinds[0] != result_kind {
+    return -1L
+  }
+  values[0]
+}
+
+///|
 /// 定义全局条目（globaltype + 初始化表达式）的已知值。接受 `0x7F 0x00`
-/// 的不可变 i32 类型与 `0x41 <sleb32> 0x0B` 的常量初始化；C51 起
-/// `0x7F 0x01` 的可变 i32 在 `allow_mutable` 为真时同样接受。其他值类型、
-/// 被阻塞的可变全局、`global.get` 等导入引用、尾随字节或负值都记为未知。
-/// C38 起 `i32.const 0` 初始化的不可变全局是已知 0。
+/// 的不可变 i32 类型与折叠出非负 i32 的常量初始化；C51 起 `0x7F 0x01`
+/// 的可变 i32 在 `allow_mutable` 为真时同样接受；C82 起初始化表达式可以
+/// 是扩展常量表达式：`i32.const` 与 0x6A..0x6C 的 add/sub/mul、`i64.const`
+/// 与 0x7C..0x7E 的 i64 add/sub/mul（结果类型须为 i32）。其他值类型、
+/// 被阻塞的可变全局、`global.get` 等导入引用、尾随字节、负值或越界都
+/// 记为未知。C38 起 `i32.const 0` 初始化的不可变全局是已知 0。
 fn gc_run_global_entry_value(entry : Bytes, allow_mutable : Bool) -> Int64 {
   if entry.length() < 5 {
     return -1L
@@ -3162,23 +3231,7 @@ fn gc_run_global_entry_value(entry : Bytes, allow_mutable : Bool) -> Int64 {
   if entry[1].to_int() != 0x00 && !(mutable && allow_mutable) {
     return -1L
   }
-  if entry[2].to_int() != 0x41 {
-    return -1L
-  }
-  let r = @wasm.Reader::new(entry[2:entry.length()].to_owned())
-  let _ = r.read_byte() catch {
-    _ => return -1L
-  }
-  let value = @wasm.read_sleb32(r) catch {
-    _ => return -1L
-  }
-  let end = r.read_byte() catch {
-    _ => return -1L
-  }
-  if end.to_int() != 0x0B || !r.at_end() {
-    return -1L
-  }
-  gc_run_wrap_i32(value.to_int64())
+  gc_run_const_expr_value(entry[2:entry.length()].to_owned(), 1)
 }
 
 ///|
@@ -3211,10 +3264,12 @@ fn gc_run_known_i64_global_values(
 
 ///|
 /// 定义 i64 全局条目的已知值。接受 `0x7E 0x00` 的不可变 i64 类型与
-/// `0x42 <sleb64> 0x0B` 的常量初始化；C51 起 `0x7E 0x01` 的可变 i64 在
-/// `allow_mutable` 为真时同样接受。其他值类型、被阻塞的可变全局、
-/// `global.get` 等导入引用、尾随字节或负值都记为未知。C38 起
-/// `i64.const 0` 初始化的不可变全局是已知 0。
+/// 折叠出非负 i64 的常量初始化；C51 起 `0x7E 0x01` 的可变 i64 在
+/// `allow_mutable` 为真时同样接受；C82 起初始化表达式可以是扩展常量
+/// 表达式：`i64.const` 与 0x7C..0x7E 的 i64 add/sub/mul（结果类型须为
+/// i64）。其他值类型、被阻塞的可变全局、`global.get` 等导入引用、尾随
+/// 字节、负值或越界都记为未知。C38 起 `i64.const 0` 初始化的不可变
+/// 全局是已知 0。
 fn gc_run_i64_global_entry_value(entry : Bytes, allow_mutable : Bool) -> Int64 {
   if entry.length() < 5 {
     return -1L
@@ -3226,23 +3281,7 @@ fn gc_run_i64_global_entry_value(entry : Bytes, allow_mutable : Bool) -> Int64 {
   if entry[1].to_int() != 0x00 && !(mutable && allow_mutable) {
     return -1L
   }
-  if entry[2].to_int() != 0x42 {
-    return -1L
-  }
-  let r = @wasm.Reader::new(entry[2:entry.length()].to_owned())
-  let _ = r.read_byte() catch {
-    _ => return -1L
-  }
-  let value = @wasm.read_sleb64(r) catch {
-    _ => return -1L
-  }
-  let end = r.read_byte() catch {
-    _ => return -1L
-  }
-  if end.to_int() != 0x0B || !r.at_end() || value < 0L {
-    return -1L
-  }
-  value
+  gc_run_const_expr_value(entry[2:entry.length()].to_owned(), 0)
 }
 
 ///|

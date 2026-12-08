@@ -434,3 +434,49 @@ test "Phase C decoder rejects a non-func-extern cast heap" {
   assert_eq(e.code(), "LF-E002")
   assert_eq(e.reason(), "GC (any heap type)")
 }
+
+///|
+/// C82：全局初始化表达式接受 i32 扩展常量表达式 `4 + 2`，且逐字节还原。
+test "C82 extended global initializer decodes and roundtrips" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x06\x09\x01\x7f\x01\x41\x04\x41\x02\x6a\x0b"
+  let m = @wasm.decode_module(src)
+  assert_eq(m.globals.length(), 1)
+  assert_eq(@wasm.encode_module(m), src)
+}
+
+///|
+/// C82：i64 扩展常量表达式 `0 + 0` 的全局初始化同样接受并还原。
+test "C82 extended i64 global initializer decodes and roundtrips" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x06\x09\x01\x7e\x01\x42\x00\x42\x00\x7c\x0b"
+  let m = @wasm.decode_module(src)
+  assert_eq(m.globals.length(), 1)
+  assert_eq(@wasm.encode_module(m), src)
+}
+
+///|
+/// C82：不在白名单内的常量表达式操作码仍是 LF-E002。
+test "C82 non-whitelisted constant expression opcode is LF-E002" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x06\x09\x01\x7f\x01\x41\x06\x41\x00\x6d\x0b"
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
+  assert_eq(e.code(), "LF-E002")
+}
+
+///|
+/// C82：元素段偏移保持严格，不因全局初始化放宽而接受扩展常量表达式。
+test "C82 extended constant expression stays rejected in element offsets" {
+  let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x09\x09\x01\x00\x41\x04\x41\x02\x6a\x0b\x00"
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
+  assert_eq(e.code(), "LF-E002")
+}

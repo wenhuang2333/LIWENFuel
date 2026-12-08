@@ -221,6 +221,9 @@ fn gc2_shape_const_expr(
     } else if opcode == 0xD0 {
       let (text, offset) = gc2_heaptype_text(r)
       gc2_shape_record_heaptype(text, offset, uses)
+    } else if opcode == 0x6A || opcode == 0x6B || opcode == 0x6C ||
+      opcode == 0x7C || opcode == 0x7D || opcode == 0x7E {
+      // 扩展常量表达式：i32/i64 的 add/sub/mul，无立即数。
     } else if opcode == 0xFB {
       let sub = r.take_u32()
       match gc2_name(sub) {
@@ -1386,6 +1389,7 @@ fn gc2_shape_ref_const_expr_typed(
   let mut pushed = 0
   let mut actual = ""
   let mut known = true
+  let types : Array[String] = []
   while true {
     let opcode = r.take_byte()
     if opcode == 0x0B {
@@ -1401,26 +1405,32 @@ fn gc2_shape_ref_const_expr_typed(
       r.take_sleb(5)
       actual = "i32"
       pushed = pushed + 1
+      types.push("i32")
     } else if opcode == 0x42 {
       r.take_sleb(10)
       actual = "i64"
       pushed = pushed + 1
+      types.push("i64")
     } else if opcode == 0x43 {
       r.take_bytes(4)
       actual = "f32"
       pushed = pushed + 1
+      types.push("f32")
     } else if opcode == 0x44 {
       r.take_bytes(8)
       actual = "f64"
       pushed = pushed + 1
+      types.push("f64")
     } else if opcode == 0x23 {
       let at = r.pos
       let value = r.take_u32()
       global_uses.push({ value, offset: at, available: available_globals })
       if value >= 0 && value < global_types.length() {
         actual = global_types[value]
+        types.push(global_types[value])
       } else {
         known = false
+        types.push("")
       }
       pushed = pushed + 1
     } else if opcode == 0xD2 {
@@ -1428,8 +1438,10 @@ fn gc2_shape_ref_const_expr_typed(
       func_uses.push({ value, offset: start })
       if value >= 0 && value < func_types.length() {
         actual = "(ref type#" + func_types[value].to_string() + ")"
+        types.push(actual)
       } else {
         known = false
+        types.push("")
       }
       pushed = pushed + 1
     } else if opcode == 0xD0 {
@@ -1437,6 +1449,19 @@ fn gc2_shape_ref_const_expr_typed(
       gc2_shape_record_heaptype(text, offset, uses)
       actual = "(ref null " + text + ")"
       pushed = pushed + 1
+      types.push(actual)
+    } else if opcode == 0x6A || opcode == 0x6B || opcode == 0x6C ||
+      opcode == 0x7C || opcode == 0x7D || opcode == 0x7E {
+      let kind = if opcode < 0x7C { "i32" } else { "i64" }
+      let n = types.length()
+      if n >= 2 && types[n - 1] == kind && types[n - 2] == kind {
+        let _ = types.pop()
+        types[n - 2] = kind
+        pushed = pushed - 1
+        actual = kind
+      } else {
+        known = false
+      }
     } else if opcode == 0xFB {
       known = false
       let sub = r.take_u32()

@@ -624,7 +624,9 @@ fn second_skip_const_expr(r : SecondReader) -> Unit raise SecondDecodeError {
     } else if b == 0xD2 {
       let _ = r.take_index()
     } else if b == 0x6A || b == 0x6B || b == 0x6C || b == 0x7C ||
-      b == 0x7D || b == 0x7E || b == 0x0C {
+      b == 0x7D || b == 0x7E {
+      // 扩展常量表达式：全局初始化接受 add/sub/mul，无立即数。
+    } else if b == 0x0C {
       raise SecondDecodeError::SecondDecode("extended constant expression")
     } else {
       raise SecondDecodeError::SecondDecode(

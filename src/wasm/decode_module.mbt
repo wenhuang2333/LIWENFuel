@@ -527,7 +527,7 @@ fn decode_globals(
   while i < n {
     let start = r.offset()
     let _ = read_globaltype(r, payload_abs_start)
-    skip_const_expr(r)
+    skip_const_expr_ext_abs(r, 0)
     out.push(payload[start : r.offset()].to_owned())
     i = i + 1
   }
@@ -539,7 +539,10 @@ fn decode_globals(
 ///|
 /// 跳过常量表达式直到匹配的 `end`。
 ///
-/// fail-closed：扩展常量表达式（i32.add 等）被拒，只接受 const/global.get/ref.null/ref.func。
+/// 表、元素段与数据段上下文保持严格的 fail-closed 集合：扩展常量表达式
+/// （i32.add 等）仍被拒，只接受 const/global.get/ref.null/ref.func。
+/// 全局初始化表达式走 `skip_const_expr_ext_abs`，另接受
+/// 0x6A..0x6C/0x7C..0x7E。
 pub fn skip_const_expr(r : Reader) -> Unit raise LfError {
   skip_const_expr_abs(r, 0)
 }
@@ -553,6 +556,26 @@ pub fn skip_const_expr_at(r : Reader, base : Int) -> Unit raise LfError {
 ///|
 /// 跳过常量表达式，错误偏移以 `base` 为模块绝对基址。
 fn skip_const_expr_abs(r : Reader, base : Int) -> Unit raise LfError {
+  skip_const_expr_core(r, base, false)
+}
+
+///|
+/// 跳过全局初始化表达式：在常量表达式基础上接受扩展常量表达式的
+/// `i32.add`/`i32.sub`/`i32.mul`（0x6A..0x6C）与
+/// `i64.add`/`i64.sub`/`i64.mul`（0x7C..0x7E）。这些操作码没有立即数，
+/// 只影响栈；其他操作码与 `br` 仍 fail-closed。
+fn skip_const_expr_ext_abs(r : Reader, base : Int) -> Unit raise LfError {
+  skip_const_expr_core(r, base, true)
+}
+
+///|
+/// 常量表达式扫描核心。`allow_extended` 只对全局初始化表达式开放
+/// 0x6A..0x6C/0x7C..0x7E；表、元素段与数据段偏移保持严格集合。
+fn skip_const_expr_core(
+  r : Reader,
+  base : Int,
+  allow_extended : Bool,
+) -> Unit raise LfError {
   let mut depth = 1
   while depth > 0 {
     let off = r.offset()
@@ -599,7 +622,12 @@ fn skip_const_expr_abs(r : Reader, base : Int) -> Unit raise LfError {
       0xD2 => {
         let _ = read_uleb32(r)
       }
-      0x6A | 0x6B | 0x6C | 0x7C | 0x7D | 0x7E | 0x0C => {
+      0x6A | 0x6B | 0x6C | 0x7C | 0x7D | 0x7E => {
+        if !allow_extended {
+          raise LfError::Unsupported("extended constant expression", base + off)
+        }
+      }
+      0x0C => {
         raise LfError::Unsupported("extended constant expression", base + off)
       }
       _ =>
