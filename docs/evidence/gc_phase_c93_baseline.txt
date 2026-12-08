@@ -1,0 +1,67 @@
+gc-phase-c93-baseline: gc-phase-c93-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 293
+source-digest-sha256: 13bd1e8cc4101f8c5ea8d22dc8fe4e31281ae4a29b9424ad383bdd224cf36241
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-same-entry-i32-original-sha256: 95eadb89c56f7b9fb545466c17fc94db03d5c3de19f89eebd8f510a5b8e45cb4
+fixture-same-entry-i32-instrumented-sha256: b98f0cb95c75de272f57923e02662ed21f4715232aee54807e4b731aabb08b66
+fixture-same-entry-i64-original-sha256: ca80d033edf3b3c889256f278e0535ebc9c24daf1b45e5bdd938946e50a4f477
+fixture-same-entry-i64-instrumented-sha256: b42daecb1e2f9682e3336d9ad195f2d56fbc5da78f6210df3dcb3e47ec069439
+fixture-same-entry-signed-original-sha256: 04579200dfa03ee1a439daf0267b381cff15d19b9df29c0c4a0ae8595f6524c6
+fixture-same-entry-signed-instrumented-sha256: bdff897e5f83b9c7c0bf5abd29bcce49be8d8950917676afcbca7f7f2ec9d412
+fixture-body-only-desc-i32-original-sha256: 0bc4f358580406e36f9da1f45b364f043b28d301e8e7ccaf82d48c0bd301baab
+fixture-body-only-desc-i32-instrumented-sha256: 6baa952e8e945391f45a5c9535938261fc5360586b83a54eac78c0c71d486b19
+fixture-body-only-desc-i64-original-sha256: 93a4dfed7131761779e5406ee4574a4eb261d7b14d748f405047441d325d36ab
+fixture-body-only-desc-i64-instrumented-sha256: 70abc9075e52a6da123b1f838e14d49a3b8a1a86aff7674fa9b092430d10dfd6
+fixture-body-only-asc-i32-original-sha256: c7dd33191e488c7581602b8a690c64b257119fe17bb8dda009cdd9469f57a749
+fixture-body-only-asc-i32-instrumented-sha256: bf448440352d949945bae3d4fc51bb641a712c282645d1b7ce2eeb551e81b6a9
+fixture-body-only-asc-i64-original-sha256: e397249a68c56504020bb98d6de306298856ad47cce0c5d27cb8a81b99862cb5
+fixture-body-only-asc-i64-instrumented-sha256: b82bcb3b29351d29cc9ff07be35f68eda40c5c619c1380c7c4bc399c9b86bba6
+fixture-asc-zero-init-original-sha256: cbf7fc1457110caa39ee5e409eb619a13ab6aa87198231ab08fbd7850fd2d648
+fixture-asc-zero-init-instrumented-sha256: 537b718647ec65e0f9ac22d40c70829cc1a9734b11d7c28cb049b67f2be48968
+fixture-asc-init-eq-bound-original-sha256: cb3f276f55ee8e3cdd4ecdbea2482824b74906f1b9eca5c2eebb81de463adce2
+fixture-asc-init-eq-bound-instrumented-sha256: ff2b69187ae75d410f6977ad7a498e8f8554aea9c5fe224dd0c4880d5e8ba0d3
+fixture-entry-differs-original-sha256: 2938e8850f28ed3fe223951ca48f9a5e42856a662606f4aab6f3d0279be6e5b7
+fixture-entry-differs-instrumented-sha256: 0628b2cf6a2af49f240757cce558511b3fc6cf20294d0d1d994fbdbe35de5f1c
+fixture-body-reads-counter-original-sha256: d44520df1deeeb75a1296a6f24a6fbc248e5491edf727c7198d629f0102cf11e
+fixture-body-reads-counter-instrumented-sha256: 4126562f5854d410b5d1b276a1c324d20b707af1a729a1946e3b7f3598ee1a39
+fixture-body-conditional-original-sha256: bce2dfeb148b8cfbd58692c50987a0ade8c4e2a5bab50af37e4d14b593a68be5
+fixture-body-conditional-instrumented-sha256: c2371e00fb1a95d691d8ba1bec73245b0c680dee650a8716264cbfbe47b7a1cb
+fixture-body-differs-writes-original-sha256: fa41773dc60310963718088e2112710034674b6f3344e6ff0b4c15ed789117df
+fixture-body-differs-writes-instrumented-sha256: 7db18e4ada650f6dafc418dc3ff899982d6fd814c7071c75f7dd83c5fc4ff16e
+differential: same-entry-i32 bound 6 charge 6; same-entry-i64 bound 6 charge 6; same-entry-signed bound 6 charge 6; body-only-desc-i32 bound 6 charge 6; body-only-desc-i64 bound 6 charge 6; body-only-asc-i32 bound 6 charge 6; body-only-asc-i64 bound 6 charge 6; asc-zero-init bound 8 charge 8; asc-init-eq-bound bound 2 charge 2; entry-differs control-flow loop-cycle bound none expected 2 charge 12; body-reads-counter control-flow loop-cycle bound none expected 2 charge 2; body-conditional control-flow loop-cycle bound none expected 2 charge 6; body-differs-writes control-flow loop-cycle bound none expected 2 charge 4; budget 1 below expected 6 charge 2
+differential-pre: pre-C93 (source 0c95fdf) all thirteen fixtures were control-flow/loop-cycle bound 0 expected 2; C93 turns same-entry-i32, same-entry-i64, same-entry-signed, body-only-desc-i32, body-only-desc-i64, body-only-asc-i32, body-only-asc-i64 into branch-graph/bounded-loop bound 6 charge 6, asc-zero-init into bound 8 charge 8 and asc-init-eq-bound into bound 2 charge 2; the other four keep the pre-C93 verdict and the same runtime charges
+boundary: a step local whose entry prefix and body write different values (entry-differs), a body step write that reads the counter (body-reads-counter), a conditional body write (body-conditional), two differing body writes (body-differs-writes) and a zero body step write (unit test only) stay loop-cycle; entry-known steps without a body write keep the C88 verdict; the C90 items 带参数与多结果的调用结果、步长来自调用结果、i64 递减逐轮刷新、元素 GC 构造与真实产物 keep their recorded exits; C93 closes 循环体内同值步长写
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c93_test 236/236 cases passed
+contract-c92: gc_phase_c92_test 327/327 cases passed
+contract-c91: gc_phase_c91_test 161/161 cases passed
+contract-c90: gc_phase_c90_test 257/257 cases passed
+contract-c89: gc_phase_c89_test 155/155 cases passed
+contract-c88: gc_phase_c88_test 125/125 cases passed
+contract-c87: gc_phase_c87_test 155/155 cases passed
+contract-c86: gc_phase_c86_test 142/142 cases passed
+contract-c85: gc_phase_c85_test 159/159 cases passed
+contract-c84: gc_phase_c84_test 138/138 cases passed
+contract-c83: gc_phase_c83_test 163/163 cases passed (extended table initializer and element expression still rejected)
+contract-c82: gc_phase_c82_test 190/190 cases passed (extended table initializer still rejected)
+contract-c81: gc_phase_c81_test 151/151 cases passed
+contract-c80: gc_phase_c80_test 151/151 cases passed
+contract-c79: gc_phase_c79_test 155/155 cases passed
+contract-c78: gc_phase_c78_test 151/151 cases passed
+contract-c77: gc_phase_c77_test 151/151 cases passed
+contract-c76: gc_phase_c76_test 151/151 cases passed
+contract-c8: gc_phase_c8_test 159/159 cases passed
+contract-c18: gc_phase_c18_test 150/150 cases passed
+contract-c17: gc_phase_c17_test 184/184 cases passed
+contract-c75: gc_phase_c75_test 159/159 cases passed
+contract-c50: gc_phase_c50_test 125/125 cases passed
+external: wasm-tools validate 26/26 modules agreed
+moon-tests: src/wasm 106/106 and src/gcprofile 889/889 on each of wasm, wasm-gc, js, native; native full suite 1503/1503
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed

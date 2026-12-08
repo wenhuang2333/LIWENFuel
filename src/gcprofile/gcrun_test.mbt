@@ -11647,3 +11647,149 @@ test "gc c92: an extended zero constant condition stays true" {
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+/// C93：入口与循环体都把步长局部写成同一个已知值时，递减形状的每轮步长
+/// 相同，仍可界定。
+test "gc c93: a same-value body write keeps the i32 countdown bounded" {
+  let root = b"\x01\x02\x7f" + b"\x41\x02\x21\x01" + b"\x41\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x41\x02\x21\x01" +
+    b"\x20\x00\x20\x01\x6b\x22\x00" + b"\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+/// C93：i64 递减形状同样接受入口与体内同值的步长写入。
+test "gc c93: a same-value body write keeps the i64 countdown bounded" {
+  let root = b"\x01\x02\x7e" + b"\x42\x02\x21\x01" + b"\x42\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x42\x02\x21\x01" +
+    b"\x20\x00\x20\x01\x7d\x22\x00" + b"\x50\x45\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+/// C93：有符号递减形状的体内同值写入同样使循环有界。
+test "gc c93: a same-value body write keeps the signed countdown bounded" {
+  let root = b"\x01\x02\x7f" + b"\x41\x02\x21\x01" + b"\x41\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x41\x02\x21\x01" +
+    b"\x20\x00\x20\x01\x6b\x22\x00" + b"\x41\x00\x4a\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+/// C93：步长局部没有入口写入时，体内最近一次同值写入经空局部表求值即
+/// 可作步长；递增形状从非零初值计数。
+test "gc c93: a body-only step write bounds the ascending i32 loop" {
+  let root = b"\x01\x02\x7f" + b"\x41\x02\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x41\x02\x21\x01" +
+    b"\x20\x00\x20\x01\x6a\x22\x00" + b"\x41\x08\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+/// C93：i64 递增形状的体内同值步长写入同样有界。
+test "gc c93: a body-only step write bounds the ascending i64 loop" {
+  let root = b"\x01\x02\x7e" + b"\x42\x02\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x42\x02\x21\x01" +
+    b"\x20\x00\x20\x01\x7c\x22\x00" + b"\x42\x08\x54\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 6L)
+  assert_eq(shape.bound, 6L)
+}
+
+///|
+/// C93 对照：体内的步长写入读取计数器，空局部表求值未知，保持
+/// `loop-cycle`。
+test "gc c93: a body step write reading the counter stays unbounded" {
+  let root = b"\x01\x02\x7f" + b"\x41\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x21\x01" +
+    b"\x20\x00\x20\x01\x6b\x22\x00" + b"\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C93 对照：体内步长写入为零，至少为 1 的条件不满足，保持
+/// `loop-cycle`。只做分析，不执行该模块。
+test "gc c93: a zero body step write stays unbounded" {
+  let root = b"\x01\x02\x7f" + b"\x41\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x41\x00\x21\x01" +
+    b"\x20\x00\x20\x01\x6b\x22\x00" + b"\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C93 对照：步长写入位于条件分支内，回扫遇到控制指令即停止，不能证明
+/// 每轮执行，保持 `loop-cycle`。
+test "gc c93: a conditional body step write stays unbounded" {
+  let root = b"\x01\x02\x7f" + b"\x41\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x04\x40\x41\x02\x21\x01\x0b" +
+    b"\x20\x00\x20\x01\x6b\x22\x00" + b"\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+/// C93 对照：体内两次步长写入折叠为不同值，结体扫描拒绝，保持
+/// `loop-cycle`。
+test "gc c93: differing body step writes stay unbounded" {
+  let root = b"\x01\x02\x7f" + b"\x41\x06\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x41\x02\x21\x01\x41\x03\x21\x01" +
+    b"\x20\x00\x20\x01\x6b\x22\x00" + b"\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}

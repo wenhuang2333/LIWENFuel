@@ -5602,9 +5602,15 @@ fn gc_run_propagate_params(
 /// C88：规范循环的步长可以来自字面常量、已知非计数器局部或已知不可变
 /// 全局。返回（步长值, 局部索引）；字面量与全局的局部索引为 -1。未知
 /// 局部、类型不符、值为 0 或被读作步长的计数器本身都返回 (-1, -1)。
+/// C93 起入口值未知的步长局部还可以来自循环体内最近的同值写入：
+/// `gc_run_loop_body_step_source` 从读取处向前扫描到循环头，求值该写入的
+/// 纯常量窗口；窗口只读常量、条件全局与常量来源调用结果，因此每轮相同。
+/// 入口值已知的步长局部仍要求循环体内的每次写入折叠为同一值，由
+/// `gc_run_loop_trip` 的结体扫描检查。
 fn gc_run_loop_step_value(
   instrs : Array[@wasm.Instr],
   at : Int,
+  start : Int,
   kind : Int,
   counter : Int,
   local_kinds : Array[Int],
@@ -5612,6 +5618,7 @@ fn gc_run_loop_step_value(
   global_values : Array[Int64],
   i64_local_values : Array[Int64],
   i64_global_values : Array[Int64],
+  i64_results : Array[Int64],
 ) -> (Int64, Int) {
   let ins = instrs[at]
   if kind == 0x7f && ins.opcode == 0x41 {
@@ -5637,6 +5644,14 @@ fn gc_run_loop_step_value(
           if value >= 1L {
             return (value, index)
           }
+          let expected = if kind == 0x7f { 1 } else { 0 }
+          let (body_value, body_index) = gc_run_loop_body_step_source(
+            instrs, at, start, index, expected, global_values, i64_global_values,
+            i64_results,
+          )
+          if body_index >= 0 {
+            return (body_value, body_index)
+          }
         }
       _ => ()
     }
@@ -5654,6 +5669,77 @@ fn gc_run_loop_step_value(
         }
       _ => ()
     }
+  }
+  (-1L, -1)
+}
+
+///|
+/// C93：循环体内同值步长来源。从步长读取处向前扫描到循环头为止，取最近的
+/// 同类型非计数器局部写入，用空局部表求值其写前窗口：窗口只读常量、条件
+/// 全局与常量来源调用结果时，该值在每一轮相同。遇到控制、分支、跳转或
+/// 尾部调用指令即停止，只接受每条到达读取处的路径都会执行的写入。入口
+/// 前缀内的每次写入还须折叠为同一个值：入口写入不同值时本函数保持
+/// `loop-cycle`，作为本轮保守的安全切片。返回（值, 局部索引）；找不到
+/// 写入、窗口未知、类型不符或值小于 1 时返回 (-1, -1)。
+fn gc_run_loop_body_step_source(
+  instrs : Array[@wasm.Instr],
+  at : Int,
+  start : Int,
+  source : Int,
+  expected_kind : Int,
+  global_values : Array[Int64],
+  i64_global_values : Array[Int64],
+  i64_results : Array[Int64],
+) -> (Int64, Int) {
+  let no_i32 : Array[Int64] = []
+  let no_i64 : Array[Int64] = []
+  let mut i = at - 1
+  while i > start {
+    let op = instrs[i].opcode
+    if op == 0x21 || op == 0x22 {
+      match instrs[i].imm {
+        @wasm.Imm::Idx(target) =>
+          if target == source {
+            let (value, kind) = gc_run_literal_window_value(
+              instrs, i, no_i32, no_i64, global_values, i64_global_values,
+              i64_results,
+            )
+            if value < 0L || kind < 0 || kind != expected_kind || value < 1L {
+              return (-1L, -1)
+            }
+            // 入口前缀内的每次写入也须折叠为同一个值。入口写入不同值时
+            // 保持 C88 的 loop-cycle（如 i32-step-written：入口 2、体内 1），
+            // 这是本轮保守的安全切片。
+            let mut e = 0
+            while e < start {
+              let ep = instrs[e].opcode
+              if ep == 0x21 || ep == 0x22 {
+                match instrs[e].imm {
+                  @wasm.Imm::Idx(target) =>
+                    if target == source {
+                      let (entry_value, entry_kind) = gc_run_literal_window_value(
+                        instrs, e, no_i32, no_i64, global_values,
+                        i64_global_values, i64_results,
+                      )
+                      if entry_value < 1L || entry_kind != expected_kind ||
+                        entry_value != value {
+                        return (-1L, -1)
+                      }
+                    }
+                  _ => ()
+                }
+              }
+              e = e + 1
+            }
+            return (value, source)
+          }
+        _ => ()
+      }
+    } else if op == 0x00 || (op >= 0x02 && op <= 0x0F) ||
+      (op >= 0x12 && op <= 0x15) {
+      break
+    }
+    i = i - 1
   }
   (-1L, -1)
 }
@@ -5692,8 +5778,15 @@ fn gc_run_loop_step_value(
 /// C88 起四种规范形状的步长 S 可以是已知非计数器 `local.get` 或已知
 /// `global.get`：局部步长按入口已知值求值，循环体内任何对它的
 /// 0x21/0x22 写入都使形状回到 `loop-cycle`；全局步长来自已知全局值域，
-/// 含 C51 起证明写入不变的可变全局。步长值仍须至少为 1，等零递减形状
-/// 仍要求初值整除步长。C89 起规范递减形状还接受 `i32.ge_s`/`i64.ge_s`
+/// 含 C51 起证明写入不变的可变全局。C93 起入口值未知的局部步长还可以
+/// 来自循环体内最近的同值写入：从步长读取处向前扫描到循环头，最近的
+/// 同类型写入须由空局部表上的纯窗口求值（只读常量、条件全局与常量来源
+/// 调用结果），且入口前缀内对同一步长局部的每次写入折叠为同一个值；
+/// 结体扫描要求循环体内的其余写入也折叠为该值，条件分支内的写入因回扫
+/// 遇到控制指令而保持 `loop-cycle`。入口与体内写入值不同时（如入口 2、
+/// 体内 1）仍回到 `loop-cycle`：本轮按“全程序同值”证明，最近的体内写入
+/// 在读取处占优这一更强事实只在单测中描述。步长值仍须至少为 1，等零递减
+/// 形状仍要求初值整除步长。C89 起规范递减形状还接受 `i32.ge_s`/`i64.ge_s`
 /// 与字面零的比较：循环在计数器非负时继续，迭代次数为
 /// `floor(初值/步长) + 1`；初值至少为 1，商达到 i64 最大值（步长 1、
 /// 初值为 i64 最大值）时上界溢出，按 `loop-cycle` 拒绝。C90 起同一规范
@@ -5827,6 +5920,7 @@ fn gc_run_loop_trip(
   let mut trip : Int64 = 0L
   let mut tee_index = -1
   let mut step_local = -1
+  let mut step_total : Int64 = 0L
   if tail_head == 0x22 {
     // i32 递减：get, const 1, sub, tee, br_if。tee 留下的 i32 直接作为条件。
     if init_kind != 0x7f || end < start + 5 {
@@ -5857,10 +5951,11 @@ fn gc_run_loop_trip(
       gc_run_loop_unbounded(br.offset)
     }
     let (step_value, step_index) = gc_run_loop_step_value(
-      instrs, end - 4, 0x7f, counter, local_kinds, known_values,
-      global_values, i64_local_values, i64_global_values,
+      instrs, end - 4, start, 0x7f, counter, local_kinds, known_values,
+      global_values, i64_local_values, i64_global_values, i64_results,
     )
     step_local = step_index
+    step_total = step_value
     if step_value < 1L {
       gc_run_loop_unbounded(one.offset)
     }
@@ -5904,10 +5999,11 @@ fn gc_run_loop_trip(
       gc_run_loop_unbounded(br.offset)
     }
     let (step_value, step_index) = gc_run_loop_step_value(
-      instrs, end - 6, 0x7e, counter, local_kinds, known_values,
-      global_values, i64_local_values, i64_global_values,
+      instrs, end - 6, start, 0x7e, counter, local_kinds, known_values,
+      global_values, i64_local_values, i64_global_values, i64_results,
     )
     step_local = step_index
+    step_total = step_value
     if step_value < 1L {
       gc_run_loop_unbounded(one.offset)
     }
@@ -5981,10 +6077,11 @@ fn gc_run_loop_trip(
       gc_run_loop_unbounded(bound_const.offset)
     }
     let (step_value, step_index) = gc_run_loop_step_value(
-      instrs, end - 6, step_kind, counter, local_kinds, known_values,
-      global_values, i64_local_values, i64_global_values,
+      instrs, end - 6, start, step_kind, counter, local_kinds, known_values,
+      global_values, i64_local_values, i64_global_values, i64_results,
     )
     step_local = step_index
+    step_total = step_value
     if step_value < 1L {
       gc_run_loop_unbounded(one.offset)
     }
@@ -6087,10 +6184,12 @@ fn gc_run_loop_trip(
       gc_run_loop_unbounded(br.offset)
     }
     let (step_value, step_index) = gc_run_loop_step_value(
-      instrs, bound_start - 3, init_kind, counter, local_kinds, known_values,
-      global_values, i64_local_values, i64_global_values,
+      instrs, bound_start - 3, start, init_kind, counter, local_kinds,
+      known_values, global_values, i64_local_values, i64_global_values,
+      i64_results,
     )
     step_local = step_index
+    step_total = step_value
     if step_value < 1L {
       gc_run_loop_unbounded(one.offset)
     }
@@ -6150,6 +6249,8 @@ fn gc_run_loop_trip(
   } else {
     gc_run_loop_unbounded(br.offset)
   }
+  let no_i32 : Array[Int64] = []
+  let no_i64 : Array[Int64] = []
   let mut k = start + 1
   while k < end {
     let op = instrs[k].opcode
@@ -6160,8 +6261,26 @@ fn gc_run_loop_trip(
     if (op == 0x21 || op == 0x22) && k != tee_index {
       match instrs[k].imm {
         @wasm.Imm::Idx(value) =>
-          if value == counter || (step_local >= 0 && value == step_local) {
+          if value == counter {
             gc_run_loop_unbounded(instrs[k].offset)
+          } else if step_local >= 0 && value == step_local {
+            // C93：步长局部在循环体内写入时，只有每轮写入同一个已知值才
+            // 保留有界判定；窗口只读常量、条件全局与常量来源调用结果，
+            // 与入口值未知时的求值口径相同。
+            let (written, written_kind) = gc_run_literal_window_value(
+              instrs, k, no_i32, no_i64, global_values, i64_global_values,
+              i64_results,
+            )
+            let expected = if value >= 0 && value < local_kinds.length() &&
+              local_kinds[value] == 0x7e {
+              0
+            } else {
+              1
+            }
+            if written < 0L || written_kind != expected ||
+              written != step_total {
+              gc_run_loop_unbounded(instrs[k].offset)
+            }
           }
         _ => ()
       }
