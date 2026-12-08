@@ -17,7 +17,7 @@ cover a negative fold, a wrapped fold, a differing write to a folded non-zero
 initializer and a differing i64 write. They cover budget exhaustion, both
 engines, determinism, output files, schema validation and fail-closed
 rejections, including non-whitelisted opcodes in global initializers and
-extended expressions in element offsets.
+extended expressions in table initializers.
 
 Usage: python3 script/gc_phase_c82_test.py [--cli PATH] [--wasm-tools PATH]
 Exit: 0 all cases passed; 1 failure; 77 dependency missing.
@@ -442,12 +442,12 @@ def main():
         path.write_bytes(module_with_global_init(b"\x41\x06\x41\x00" + opcode))
         rc, _, err = run(cli, "gc-instrument", path, "-o", work / "reject.metered.wasm")
         check("reject " + label, rc == 2 and "LF-E002" in err, f"exit={rc}")
-    element_ext = MAGIC + section(
-        9, b"\x01\x00\x41\x04\x41\x02\x6a\x0b\x00")
-    path = work / "reject-element-extended.wasm"
-    path.write_bytes(element_ext)
+    table_ext = MAGIC + section(
+        4, b"\x01\x40\x00\x70\x00\x01\x41\x04\x41\x02\x6a\x0b")
+    path = work / "reject-table-initializer-extended.wasm"
+    path.write_bytes(table_ext)
     rc, _, err = run(cli, "gc-instrument", path, "-o", work / "reject.metered.wasm")
-    check("extended element offset rejected", rc == 2 and "LF-E002" in err,
+    check("extended table initializer rejected", rc == 2 and "LF-E002" in err,
           f"exit={rc}")
 
     # 6. Real MoonBit wasm-gc artifacts remain outside gc-restricted-1.

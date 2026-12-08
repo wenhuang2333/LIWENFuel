@@ -539,9 +539,9 @@ fn decode_globals(
 ///|
 /// 跳过常量表达式直到匹配的 `end`。
 ///
-/// 表、元素段与数据段上下文保持严格的 fail-closed 集合：扩展常量表达式
+/// 表初始化与元素表达式保持严格的 fail-closed 集合：扩展常量表达式
 /// （i32.add 等）仍被拒，只接受 const/global.get/ref.null/ref.func。
-/// 全局初始化表达式走 `skip_const_expr_ext_abs`，另接受
+/// 全局初始化表达式与元素/数据段偏移走 `skip_const_expr_ext_at`，另接受
 /// 0x6A..0x6C/0x7C..0x7E。
 pub fn skip_const_expr(r : Reader) -> Unit raise LfError {
   skip_const_expr_abs(r, 0)
@@ -554,13 +554,19 @@ pub fn skip_const_expr_at(r : Reader, base : Int) -> Unit raise LfError {
 }
 
 ///|
+/// 跳过扩展常量表达式直到匹配的 `end`，错误偏移以 `base` 为模块绝对基址。
+pub fn skip_const_expr_ext_at(r : Reader, base : Int) -> Unit raise LfError {
+  skip_const_expr_ext_abs(r, base)
+}
+
+///|
 /// 跳过常量表达式，错误偏移以 `base` 为模块绝对基址。
 fn skip_const_expr_abs(r : Reader, base : Int) -> Unit raise LfError {
   skip_const_expr_core(r, base, false)
 }
 
 ///|
-/// 跳过全局初始化表达式：在常量表达式基础上接受扩展常量表达式的
+/// 跳过扩展常量表达式：在常量表达式基础上接受
 /// `i32.add`/`i32.sub`/`i32.mul`（0x6A..0x6C）与
 /// `i64.add`/`i64.sub`/`i64.mul`（0x7C..0x7E）。这些操作码没有立即数，
 /// 只影响栈；其他操作码与 `br` 仍 fail-closed。
@@ -569,8 +575,8 @@ fn skip_const_expr_ext_abs(r : Reader, base : Int) -> Unit raise LfError {
 }
 
 ///|
-/// 常量表达式扫描核心。`allow_extended` 只对全局初始化表达式开放
-/// 0x6A..0x6C/0x7C..0x7E；表、元素段与数据段偏移保持严格集合。
+/// 常量表达式扫描核心。`allow_extended` 只对全局初始化与元素/数据段
+/// 偏移开放 0x6A..0x6C/0x7C..0x7E；表初始化与元素表达式保持严格集合。
 fn skip_const_expr_core(
   r : Reader,
   base : Int,
@@ -750,7 +756,7 @@ fn validate_elements(payload : Bytes, base : Int) -> Unit raise LfError {
     let flags = u32_index(read_uleb32(r))
     match flags {
       0 => {
-        skip_const_expr_abs(r, base)
+        skip_const_expr_ext_abs(r, base)
         read_funcidx_vec(r)
       }
       1 => {
@@ -759,7 +765,7 @@ fn validate_elements(payload : Bytes, base : Int) -> Unit raise LfError {
       }
       2 => {
         let _ = u32_index(read_uleb32(r))
-        skip_const_expr_abs(r, base)
+        skip_const_expr_ext_abs(r, base)
         read_elemkind(r, base)
         read_funcidx_vec(r)
       }
@@ -768,7 +774,7 @@ fn validate_elements(payload : Bytes, base : Int) -> Unit raise LfError {
         read_funcidx_vec(r)
       }
       4 => {
-        skip_const_expr_abs(r, base)
+        skip_const_expr_ext_abs(r, base)
         read_expr_vec(r, base)
       }
       5 => {
@@ -777,7 +783,7 @@ fn validate_elements(payload : Bytes, base : Int) -> Unit raise LfError {
       }
       6 => {
         let _ = u32_index(read_uleb32(r))
-        skip_const_expr_abs(r, base)
+        skip_const_expr_ext_abs(r, base)
         let _ = read_reftype_abs(r, base)
         read_expr_vec(r, base)
       }

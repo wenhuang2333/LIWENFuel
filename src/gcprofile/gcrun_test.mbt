@@ -10225,3 +10225,145 @@ test "gc c82: a differing i64 write to an extended-initialized global stays unkn
   assert_eq(shape.shape, "control-flow")
   assert_eq(shape.shape_reason, "loop-cycle")
 }
+
+///|
+/// C83 夹具模块：三个函数（导出根、条件辅助、非入口写入者）。表节在全局节
+/// 之前，元素节在导出节之后，数据节在代码节之后；空字节表示该节缺席。
+fn gc83_test_module(
+  root_body : Bytes,
+  helper_body : Bytes,
+  global_payload : Bytes,
+  table_payload : Bytes,
+  export_table : Bool,
+  elem_payload : Bytes,
+  memory_payload : Bytes,
+  data_payload : Bytes,
+  writer_body : Bytes,
+) -> Bytes {
+  let types = b"\x03" + b"\x60\x00\x01\x7f" + b"\x60\x01\x7f\x01\x7f" +
+    b"\x60\x00\x01\x7f"
+  let funcs = b"\x03\x00\x01\x02"
+  let exports = if export_table {
+    b"\x02\x03\x72\x75\x6e\x00\x00\x01\x74\x01\x00"
+  } else {
+    b"\x01\x03\x72\x75\x6e\x00\x00"
+  }
+  let code_payload = b"\x03" +
+    gc4_test_uleb(root_body.length()) + root_body +
+    gc4_test_uleb(helper_body.length()) + helper_body +
+    gc4_test_uleb(writer_body.length()) + writer_body
+  let mut out = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01" + gc4_test_uleb(types.length()) + types +
+    b"\x03" + gc4_test_uleb(funcs.length()) + funcs
+  if table_payload.length() > 0 {
+    out = out + b"\x04" + gc4_test_uleb(table_payload.length()) + table_payload
+  }
+  if memory_payload.length() > 0 {
+    out = out + b"\x05" + gc4_test_uleb(memory_payload.length()) + memory_payload
+  }
+  out = out + b"\x06" + gc4_test_uleb(global_payload.length()) + global_payload +
+    b"\x07" + gc4_test_uleb(exports.length()) + exports
+  if elem_payload.length() > 0 {
+    out = out + b"\x09" + gc4_test_uleb(elem_payload.length()) + elem_payload
+  }
+  out = out + b"\x0a" + gc4_test_uleb(code_payload.length()) + code_payload
+  if data_payload.length() > 0 {
+    out = out + b"\x0b" + gc4_test_uleb(data_payload.length()) + data_payload
+  }
+  out
+}
+
+///|
+test "gc c83: a private table with an extended element offset keeps the condition known" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x00\x24\x02"),
+      gc72_test_globals(),
+      b"\x01\x70\x00\x07", false,
+      b"\x01\x00\x41\x04\x41\x02\x6a\x0b\x01\x02",
+      b"", b"",
+      b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+}
+
+///|
+test "gc c83: an exported table makes the extended element target an entry" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x00\x24\x02"),
+      gc72_test_globals(),
+      b"\x01\x70\x00\x07", true,
+      b"\x01\x00\x41\x04\x41\x02\x6a\x0b\x01\x02",
+      b"", b"",
+      b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c83: table.get makes the extended element target an entry" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x00\x24\x02"),
+      gc72_test_globals(),
+      b"\x01\x70\x00\x07", false,
+      b"\x01\x00\x41\x04\x41\x02\x6a\x0b\x01\x02",
+      b"", b"",
+      b"\x00\x41\x00\x25\x00\x1a\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c83: an extended data offset keeps the condition known" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x00\x24\x02"),
+      gc72_test_globals(),
+      b"", false, b"",
+      b"\x01\x00\x01",
+      b"\x01\x00\x41\x04\x41\x02\x6a\x0b\x00",
+      b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+}
+
+///|
+test "gc c83: a differing write beside an extended data offset stays unknown" {
+  let shape = @gcprofile.gc_run_shape(
+    gc83_test_module(
+      gc72_test_root(),
+      gc78_test_entry_helper(
+        b"", b"\x01\x03\x7f", b"\x23\x02", b"\x41\x01\x24\x02"),
+      gc72_test_globals(),
+      b"", false, b"",
+      b"\x01\x00\x01",
+      b"\x01\x00\x41\x04\x41\x02\x6a\x0b\x00",
+      b"\x00\x41\x01\x24\x02\x41\x00\x0b",
+    ),
+    "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}

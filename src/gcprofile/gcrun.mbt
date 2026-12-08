@@ -2220,26 +2220,32 @@ fn gc_run_skip_element_s33(r : @wasm.Reader) -> Bool {
 }
 
 ///|
+/// 跳过元素段偏移表达式：接受 `i32.const`、`global.get` 与 C83 起
+/// 0x6A..0x6C 的 i32 add/sub/mul。元素偏移类型是 i32，i64 操作与其他
+/// 操作码按解析失败返回，调用方回退为全函数体扫描。
 fn gc_run_skip_element_offset(r : @wasm.Reader) -> Bool {
-  let op = r.read_byte() catch {
-    _ => return false
-  }
-  let opcode = op.to_int()
-  if opcode == 0x41 {
-    let _ = @wasm.read_sleb32(r) catch {
+  while true {
+    let op = r.read_byte() catch {
       _ => return false
     }
-  } else if opcode == 0x23 {
-    let _ = @wasm.read_uleb32(r) catch {
-      _ => return false
+    let opcode = op.to_int()
+    if opcode == 0x0B {
+      return true
+    } else if opcode == 0x41 {
+      let _ = @wasm.read_sleb32(r) catch {
+        _ => return false
+      }
+    } else if opcode == 0x23 {
+      let _ = @wasm.read_uleb32(r) catch {
+        _ => return false
+      }
+    } else if opcode == 0x6A || opcode == 0x6B || opcode == 0x6C {
+      ()
+    } else {
+      return false
     }
-  } else {
-    return false
   }
-  let end = r.read_byte() catch {
-    _ => return false
-  }
-  end.to_int() == 0x0B
+  false
 }
 
 ///|

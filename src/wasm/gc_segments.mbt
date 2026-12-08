@@ -59,7 +59,8 @@ fn read_bytes_seg(r : Reader, base : Int, n : Int) -> Unit raise LfError {
 ///|
 /// 校验数据节载荷并返回段数：逐段读取 flags、活动段偏移表达式与字节
 /// 向量长度；flags 只接受 0（内存 0 活动）、1（被动）与 2（显式内存
-/// 活动），偏移表达式按常量表达式跳过。返回值供 DataCount 一致性核对。
+/// 活动），偏移表达式按常量表达式跳过，C83 起接受 i32 add/sub/mul 扩展
+/// 表达式。返回值供 DataCount 一致性核对。
 pub fn scan_data_section_layout(
   payload : Bytes,
   base : Int,
@@ -71,12 +72,12 @@ pub fn scan_data_section_layout(
     let flags_off = r.offset()
     let flags = read_u32_seg(r, base)
     if flags == 0 {
-      skip_const_expr_at(r, base)
+      skip_const_expr_ext_at(r, base)
     } else if flags == 1 {
       ()
     } else if flags == 2 {
       let _ = read_u32_seg(r, base)
-      skip_const_expr_at(r, base)
+      skip_const_expr_ext_at(r, base)
     } else {
       raise LfError::Malformed(
         "bad data segment flags " + flags.to_string(), base + flags_off,
