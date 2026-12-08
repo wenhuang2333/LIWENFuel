@@ -1,0 +1,43 @@
+gc-phase-c84-baseline: gc-phase-c84-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 275
+source-digest-sha256: 2892369a19f1d407e9e7eadd433fa98cf243c82613ce311e308cd264079af4c7
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-i32-wrap-countdown-original-sha256: 64a868516608320d91116dbc1b27ed9f1677f613bad66c239a36d4cc51fe3d30
+fixture-i32-wrap-countdown-instrumented-sha256: 33e51dc148fa1bbde16097bd268405964d1f0946dbb6e312440877a3a611cd1c
+fixture-i32-wrap-ascend-original-sha256: 03455baabbe6d73e3751e434ca19d20b66c174e3642e32899c37255424f6b6ee
+fixture-i32-wrap-ascend-instrumented-sha256: 52ce2cd5bfa33e427a726b6580cb4c343ac3564ad33efaea3b77cb3723d5fdb1
+fixture-i32-wrap-bound-expr-original-sha256: 0e82ef90e029a8b340876bab3bf2ada54f62dcaaa41a4ebdce0fab5249402f01
+fixture-i32-wrap-bound-expr-instrumented-sha256: c043e085a9b927e9c46a2eb71479b14ee13aeb248344ddd8025a4c6aed7afb8c
+fixture-i32-wrap-ascend-init-original-sha256: 5f2410176273f84cdc186faec96cfa7972eb735bf9924a4dd282460159745e8f
+fixture-i32-wrap-ascend-init-instrumented-sha256: 04df9d57f81f9e81b4234d87c85a5914743756e514861c815088731aeb0a0516
+fixture-i32-wrap-unknown-original-sha256: 00de0178de80d39196825e23e5cc5e96cbd61e959d2032e8e8d5d7feb99e9348
+fixture-i32-wrap-unknown-instrumented-sha256: 2c8d1fb07f6ab1e0ac80ab5fe3272aa95d6df75c7bf4588d4bdb3b0c4bf49f14
+fixture-i32-wrap-zero-original-sha256: 228dbadee13171addfef25eaeaeaa1c236ef4d863a058f0e0a1c0fd3fcd5306d
+fixture-i32-wrap-zero-instrumented-sha256: 4e2160158969aa413da54f9c54a037247c25a6568513fdfb02a5ac4e9e5c4657
+fixture-i32-wrap-step-call-original-sha256: 2273157d0d5367a4f9c0564881949c0a6e1301eb3cdf7cbb7f3bd7c7ea69af92
+fixture-i32-wrap-step-call-instrumented-sha256: 02edde0ce7d14f433206ea31acb94a208dfb7478d6ec9c1f71c00c8e378f9efe
+differential: i32-wrap-countdown bound 4 charge 4; i32-wrap-ascend bound 6 charge 6; i32-wrap-bound-expr bound 6 charge 6; i32-wrap-ascend-init control-flow loop-cycle bound none expected 2 charge 2; i32-wrap-unknown control-flow loop-cycle bound none expected 2 charge 2; i32-wrap-zero control-flow loop-cycle bound none expected 2 charge 2; i32-wrap-step-call control-flow loop-cycle bound none expected 2 charge 2; budget 1 below expected 4 charge 2
+differential-pre: pre-C84 (source 275b985) i32-wrap-countdown and i32-wrap-ascend rejected as control-flow loop-cycle; C84 makes them bounded
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c84_test 134/134 cases passed
+contract-c83: gc_phase_c83_test 163/163 cases passed
+contract-c82: gc_phase_c82_test 190/190 cases passed
+contract-c81: gc_phase_c81_test 151/151 cases passed
+contract-c80: gc_phase_c80_test 151/151 cases passed
+contract-c79: gc_phase_c79_test 155/155 cases passed
+contract-c78: gc_phase_c78_test 151/151 cases passed
+contract-c77: gc_phase_c77_test 151/151 cases passed
+contract-c76: gc_phase_c76_test 151/151 cases passed
+contract-c75: gc_phase_c75_test 159/159 cases passed
+contract-c50: gc_phase_c50_test 125/125 cases passed
+external: wasm-tools validate 14/14 modules agreed
+moon-tests: src/wasm 106/106 and src/gcprofile 804/804 on each of wasm, wasm-gc, js, native; native full suite 1418/1418
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
+gate: sh script/check.sh exit 0 on source commit 646bf22 (core gate all green; 255 evidence files and 94 release artifacts; dirty=false)
