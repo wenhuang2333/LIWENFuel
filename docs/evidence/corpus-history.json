@@ -11,9 +11,9 @@
   },
   "current": {
     "path": "docs/evidence/corpus.json",
-    "sha256": "8235c1b675fa79bfba226215da31b4c36e706f269ba4cfe3d3ee072870841642",
+    "sha256": "3414b691ac7dc74b2eb1ccdef2d04d1d40e56dc7fbdbcb0b210b0b976be0aa05",
     "schema_version": "mwcb-report-v1",
-    "generated_at": "2026-12-08T09:09:47Z",
+    "generated_at": "2026-12-08T10:10:52Z",
     "case_count": 38,
     "summary": "corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)"
   },
@@ -33,12 +33,12 @@
       {
         "field": "cli.sha256",
         "previous": "9237dc2759a490a368e7c64b346e5dfbecf93c3b8ef7f60f57f28d76cc836029",
-        "current": "e5b734c337fdb3e8503229ed45a590a3408b7207f4dbf708e883fbdf4d39a94c"
+        "current": "6eff278cf06fad954951dda7dd27efad1df05da4fdb15604b30ff7f81a46ea89"
       },
       {
         "field": "tools.moon",
         "previous": "moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/.moon/bin/moonc\nmoonrun 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moonrun",
-        "current": "moon 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFUEL/code/temp/gate_moon/bin/moon\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonc\nmoonrun 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonrun"
+        "current": "moon 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moon\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonc\nmoonrun 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonrun"
       },
       {
         "field": "tools.wasm5",
