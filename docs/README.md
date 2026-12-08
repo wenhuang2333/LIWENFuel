@@ -114,6 +114,7 @@
 - [GC-PHASE-C96-BASELINE.md](GC-PHASE-C96-BASELINE.md) — Phase C C96 元素表达式 GC 构造边界基线：GC 构造、GC 堆类型与 GC 引用类型在解码层按 `LF-E002` 拒绝，解析器只接受 `ref.func`/`ref.null`/`global.get`，其余可解码表达式回退为全函数体扫描；13 个拒绝类与 25 个模块的外部差分
 - [GC-PHASE-C97-BASELINE.md](GC-PHASE-C97-BASELINE.md) — Phase C C97 引用类型常量表达式位置边界基线：表初始化与元素表达式中的 i32.add/sub/mul（0x6A..0x6C）保持 `LF-E002`，wasm-tools 对算术与纯 `i32.const` 报同一类型错误；`ref.func` 合法类别保持接受，41/41 契约与 10 个模块的外部差分
 - [GC-PHASE-C98-BASELINE.md](GC-PHASE-C98-BASELINE.md) — Phase C C98 带参数调用结果条件窗口基线：条件窗口的直接调用在已知实参元组下求值（定义函数、i32/i64 参数、单 i64 结果、单表达式体）；多结果选择、嵌套带参数调用与写入/循环窗口保持未知；286/286 契约与 34 个模块的外部差分
+- [GC-PHASE-C99-BASELINE.md](GC-PHASE-C99-BASELINE.md) — Phase C C99 真实 MoonBit wasm-gc 产物基线：probe.wasm 在两个 Profile 上按 LF-E002“GC (array type)”于 offset 11 保持拒绝，gc-type-graph 22 个类型与 gc-inventory 17 个函数体/36 条指令作为观测；四个合成负例钉住 array/struct/typed-ref/ref.i31 解码边界，ref.test 正例保持 flat 静态 2；100/100 契约与 7 个模块的外部差分
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态
