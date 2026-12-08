@@ -1228,6 +1228,100 @@ fn gc_run_local_read_before(
 }
 
 ///|
+/// C77：函数首个控制流指令的下标（0x00、0x02..0x0F、0x12..0x15 中最早的
+/// 一条）；没有控制流指令时返回指令数。
+fn gc_run_first_control_index(instrs : Array[@wasm.Instr]) -> Int {
+  let n = instrs.length()
+  let mut i = 0
+  while i < n {
+    let op = instrs[i].opcode
+    if op == 0x00 || (op >= 0x02 && op <= 0x0F) ||
+      (op >= 0x12 && op <= 0x15) {
+      return i
+    }
+    i = i + 1
+  }
+  n
+}
+
+///|
+/// C77：入口直线段建立的常量局部。入口直线段内每一次针对同一局部的
+/// `local.set`/`local.tee` 都求值出同一个非负常量与同一类型，且至少一次
+/// 写入；窗口规则与 C74 相同（字面常量、纯数值运算与
+/// `condition_i32`/`condition_i64` 给出的已知全局，不读取其他局部）。
+/// 入口写入都先于首个控制流指令执行，因此首个控制流指令的条件读取看到
+/// 的该局部值就是此常量。返回按局部索引对齐的 i32/i64 数组，未知为 -1。
+fn gc_run_entry_local_values(
+  instrs : Array[@wasm.Instr],
+  condition_i32 : Array[Int64],
+  condition_i64 : Array[Int64],
+) -> (Array[Int64], Array[Int64]) {
+  let entry_end = gc_run_first_control_index(instrs)
+  let written : Array[Bool] = []
+  let kinds : Array[Int] = []
+  let i32_values : Array[Int64] = []
+  let i64_values : Array[Int64] = []
+  let conflicts : Array[Bool] = []
+  let no_stable_i32 : Array[Int64] = []
+  let no_stable_i64 : Array[Int64] = []
+  let mut w = 0
+  while w < entry_end {
+    let op = instrs[w].opcode
+    if op == 0x21 || op == 0x22 {
+      match instrs[w].imm {
+        @wasm.Imm::Idx(target) =>
+          if target >= 0 {
+            while written.length() <= target {
+              written.push(false)
+              kinds.push(-1)
+              i32_values.push(-1L)
+              i64_values.push(-1L)
+              conflicts.push(false)
+            }
+            written[target] = true
+            let (value, kind) = gc_run_literal_window_value(
+              instrs, w, no_stable_i32, no_stable_i64, condition_i32,
+              condition_i64,
+            )
+            if value < 0L || kind < 0 || kind > 1 {
+              conflicts[target] = true
+            } else if kinds[target] < 0 {
+              kinds[target] = kind
+              if kind == 1 {
+                i32_values[target] = value
+              } else {
+                i64_values[target] = value
+              }
+            } else if kinds[target] != kind {
+              conflicts[target] = true
+            } else if kind == 1 && i32_values[target] != value {
+              conflicts[target] = true
+            } else if kind == 0 && i64_values[target] != value {
+              conflicts[target] = true
+            }
+          }
+        _ => ()
+      }
+    }
+    w = w + 1
+  }
+  let result_i32 : Array[Int64] = []
+  let result_i64 : Array[Int64] = []
+  let mut q = 0
+  while q < written.length() {
+    if written[q] && !conflicts[q] {
+      result_i32.push(i32_values[q])
+      result_i64.push(i64_values[q])
+    } else {
+      result_i32.push(-1L)
+      result_i64.push(-1L)
+    }
+    q = q + 1
+  }
+  (result_i32, result_i64)
+}
+
+///|
 /// C72：函数体内的条件常量局部。入口直线段是首个控制流指令（0x00、
 /// 0x02..0x0F、0x12..0x15）之前的前缀。C74 起判定规则为：局部在入口
 /// 直线段内至少有一次 `local.set`/`local.tee`，且函数体内每一次针对该
@@ -1237,8 +1331,9 @@ fn gc_run_local_read_before(
 /// 写入窗口见 `gc_run_literal_window_value`：可含字面常量、纯数值运算与
 /// `condition_i32`/`condition_i64` 给出的已知全局，但不读取其他局部。
 /// 只把 `reachable` 为真的写入计入“全部写入”：C76 起可达映射由已知字面
-/// 条件（条件窗口与条件全局）与空的稳定局部数组给出，未执行臂中的异值或
-/// 未知窗口写入不参与判定。没有入口写入的局部仍保持未知，但 C75 起：若
+/// 条件（条件窗口与条件全局）给出，C77 起首个控制流指令的条件还可读取
+/// `entry_i32`/`entry_i64` 给出的入口常量局部；未执行臂中的异值或未知
+/// 窗口写入不参与判定。没有入口写入的局部仍保持未知，但 C75 起：若
 /// 函数首个控制流指令是 void `if`/`else`、两臂均为直线型，则按首分支条件
 /// 的实际执行路径建立：条件为真（1）时只要求 then 臂（含无 `else` 的跳过
 /// 路径）；条件为假（0）时只要求含 `else` 的 else 臂；条件未知时仍要求
@@ -1249,20 +1344,12 @@ fn gc_run_stable_local_values(
   instrs : Array[@wasm.Instr],
   condition_i32 : Array[Int64],
   condition_i64 : Array[Int64],
+  entry_i32 : Array[Int64],
+  entry_i64 : Array[Int64],
   reachable : Array[Bool],
 ) -> (Array[Int64], Array[Int64]) {
   let n = instrs.length()
-  let mut entry_end = n
-  let mut i = 0
-  while i < n && entry_end == n {
-    let op = instrs[i].opcode
-    if op == 0x00 || (op >= 0x02 && op <= 0x0F) ||
-      (op >= 0x12 && op <= 0x15) {
-      entry_end = i
-    } else {
-      i = i + 1
-    }
-  }
+  let entry_end = gc_run_first_control_index(instrs)
   let written : Array[Bool] = []
   let mut j = 0
   while j < n {
@@ -1343,8 +1430,7 @@ fn gc_run_stable_local_values(
     first_if_end = merge_end
     if merge_end >= 0 {
       first_if_cond = gc_run_literal_condition(
-        instrs, entry_end, no_stable_i32, no_stable_i64, condition_i32,
-        condition_i64,
+        instrs, entry_end, entry_i32, entry_i64, condition_i32, condition_i64,
       )
     }
   }
@@ -1397,12 +1483,18 @@ fn gc_run_stable_local_values(
 /// 条件为 0 或未知时两臂/后续指令仍按进入状态可达。未识别的操作码保持
 /// 当前状态，因此只会多算可达，不会漏算可达指令。四个数组为空时与 C63
 /// 完全一致（`global.get` 与 `local.get` 叶子一律未知）。
-fn gc_run_reachable_instrs(
+/// C77 起可只在 `first_at` 下标处改用 `first_i32`/`first_i64` 求值条件：
+/// 该下标是入口直线段的终点，其条件窗口完全位于入口，入口常量局部在此
+/// 仍有效；其他下标的条件仍用 `stable_i32`/`stable_i64`。
+fn gc_run_reachable_instrs_at(
   instrs : Array[@wasm.Instr],
   stable_i32 : Array[Int64],
   stable_i64 : Array[Int64],
   condition_i32 : Array[Int64],
   condition_i64 : Array[Int64],
+  first_at : Int,
+  first_i32 : Array[Int64],
+  first_i64 : Array[Int64],
 ) -> Array[Bool] {
   let n = instrs.length()
   let reachable : Array[Bool] = []
@@ -1425,8 +1517,13 @@ fn gc_run_reachable_instrs(
       else_live.push(live)
     } else if op == 0x04 {
       entry.push(live)
+      let (at_i32, at_i64) = if k == first_at {
+        (first_i32, first_i64)
+      } else {
+        (stable_i32, stable_i64)
+      }
       let condition = gc_run_literal_condition(
-        instrs, k, stable_i32, stable_i64, condition_i32, condition_i64,
+        instrs, k, at_i32, at_i64, condition_i32, condition_i64,
       )
       if condition == 0L {
         then_live.push(false)
@@ -1456,8 +1553,13 @@ fn gc_run_reachable_instrs(
         live = false
       }
     } else if op == 0x0D {
+      let (at_i32, at_i64) = if k == first_at {
+        (first_i32, first_i64)
+      } else {
+        (stable_i32, stable_i64)
+      }
       if gc_run_literal_condition(
-        instrs, k, stable_i32, stable_i64, condition_i32, condition_i64,
+        instrs, k, at_i32, at_i64, condition_i32, condition_i64,
       ) == 1L {
         live = false
       }
@@ -1468,6 +1570,22 @@ fn gc_run_reachable_instrs(
     k = k + 1
   }
   reachable
+}
+
+///|
+/// C59：按结构化控制边界标记每条指令是否可能执行计算；不带 C77 的入口
+/// 首条件覆盖，等价于 `first_at = -1` 的 `gc_run_reachable_instrs_at`。
+fn gc_run_reachable_instrs(
+  instrs : Array[@wasm.Instr],
+  stable_i32 : Array[Int64],
+  stable_i64 : Array[Int64],
+  condition_i32 : Array[Int64],
+  condition_i64 : Array[Int64],
+) -> Array[Bool] {
+  gc_run_reachable_instrs_at(
+    instrs, stable_i32, stable_i64, condition_i32, condition_i64, -1,
+    stable_i32, stable_i64,
+  )
 }
 
 ///|
@@ -2471,17 +2589,23 @@ fn gc_run_blocked_globals(m : @wasm.Module) -> Array[Bool] {
   let no_stable_i64 : Array[Int64] = []
   let mut r = 0
   while r < m.codes.length() {
-    let condition_reach = gc_run_reachable_instrs(
-      m.codes[r].instrs, no_stable_i32, no_stable_i64, condition_i32,
-      condition_i64,
+    let instrs = m.codes[r].instrs
+    let first_at = gc_run_first_control_index(instrs)
+    let (entry_i32, entry_i64) = gc_run_entry_local_values(
+      instrs, condition_i32, condition_i64,
+    )
+    let condition_reach = gc_run_reachable_instrs_at(
+      instrs, no_stable_i32, no_stable_i64, condition_i32, condition_i64,
+      first_at, entry_i32, entry_i64,
     )
     let (stable_i32, stable_i64) = gc_run_stable_local_values(
-      m.codes[r].instrs, condition_i32, condition_i64, condition_reach,
+      instrs, condition_i32, condition_i64, entry_i32, entry_i64,
+      condition_reach,
     )
     reachable_codes.push(
-      gc_run_reachable_instrs(
-        m.codes[r].instrs, stable_i32, stable_i64, condition_i32,
-        condition_i64,
+      gc_run_reachable_instrs_at(
+        instrs, stable_i32, stable_i64, condition_i32, condition_i64,
+        first_at, entry_i32, entry_i64,
       ),
     )
     r = r + 1

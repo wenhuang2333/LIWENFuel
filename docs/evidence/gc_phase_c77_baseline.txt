@@ -1,0 +1,36 @@
+gc-phase-c77-baseline: gc-phase-c77-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 261
+source-digest-sha256: 9c022e9415b8db9a224c48b52b401d2c377855c42e943b4cde3dd3dcae6ebdbc
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-condition-reads-entry-local-original-sha256: 63289cc2047958779b1cb4e68b6ae5228b2d7a550507c614ee12d0ccb9d6f84c
+fixture-condition-reads-entry-local-instrumented-sha256: a41811159b286e0e804b4933bb864c2c4e00f25e337acaf229c0eabf46591a87
+fixture-condition-reads-entry-local-two-writes-original-sha256: 08a4903571bb31a571a1de1e5914b80d20f4dfd1be7185b91713b8139747a6e1
+fixture-condition-reads-entry-local-two-writes-instrumented-sha256: da23e62c1eb83bcfcac2f9472653cdf8a3cfda0148aac739b8c9baf8f44e7fcd
+fixture-condition-reads-entry-local-eqz-original-sha256: 375ded173a315e8ad920514edf6bab53999b6adf5f035b67401e7824cd84dacd
+fixture-condition-reads-entry-local-eqz-instrumented-sha256: fb1dbdaa31cee5826bff2f5969d9489ab1967cdea7c021187087be13fd340c26
+fixture-condition-reads-entry-local-i64-original-sha256: 09059e3e91f24b4f2f731b17fd0d61b77891524938c5c34f67a6df897c24552a
+fixture-condition-reads-entry-local-i64-instrumented-sha256: e08d7b98956310cf8c3a2684949af406df2591d82086cb558eede22859daf240
+fixture-condition-reads-entry-local-conflict-original-sha256: f26a182b97797f85825555a9a0699b08917f8d0d2426d6e07a3a8b13d574732c
+fixture-condition-reads-entry-local-conflict-instrumented-sha256: a2ffda7fd6dbd843e12858065b1ea16f9f933f917c397e08d47720a8a8512e30
+fixture-conflicting-entry-writes-original-sha256: 861da82d8f89bd2e34a37eae7051ddbc0c7c3d9ce88557580458573e0d0f635f
+fixture-conflicting-entry-writes-instrumented-sha256: 9c07f03788ff231910ea502b702c58f3930870fdef70a5017e95e15668e8d474
+fixture-condition-reads-unwritten-target-original-sha256: 2a65942493e2a99022971c1b113016375340df6de809ba3f38870820ee667dc2
+fixture-condition-reads-unwritten-target-instrumented-sha256: 12d060f7ee4c9a66e3ee20acca85069fc150643ddf100edac31b16e301838697
+fixture-condition-reads-unwritten-local-different-arms-original-sha256: d16c64cdbb907e5872a65399e8a902bede9bfe02833a6ec0b1e170783c99dd9e
+fixture-condition-reads-unwritten-local-different-arms-instrumented-sha256: 66d2a75becb935f6ffffdeed5ff9b9806797c4e3fe69158a104dc01f6d2c3758
+differential: condition-reads-entry-local bound 8 charge 8; condition-reads-entry-local-two-writes bound 8 charge 8; condition-reads-entry-local-eqz bound 8 charge 8; condition-reads-entry-local-i64 bound 8 charge 8; condition-reads-entry-local-conflict control-flow loop-cycle bound none expected 2 charge 8; conflicting-entry-writes control-flow loop-cycle bound none expected 2 charge 8; condition-reads-unwritten-target control-flow loop-cycle bound none expected 2 charge 8; condition-reads-unwritten-local-different-arms control-flow loop-cycle bound none expected 2 charge 8; pre-C77 (source 23dfac2): all eight control-flow loop-cycle bound none expected 2 charge 8; budget 1 below expected 8 charge 2
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c77_test 151/151 cases passed
+contract-c76: gc_phase_c76_test 151/151 cases passed
+contract-c75: gc_phase_c75_test 159/159 cases passed
+contract-c74: gc_phase_c74_test 159/159 cases passed
+external: wasm-tools validate 16/16 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 752/752 on each of wasm, wasm-gc, js, native; native full suite 1358/1358
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed
