@@ -18,10 +18,11 @@ either blocks the global (unknown loop argument, `loop-cycle`) or is pruned
 (the loop stays bounded at 8). Bounded fixtures cover a second same-value
 write after the conditional `if`, two same-value entry writes, same-value
 writes in both merge arms, and a same-value write inside the loop. Control
-fixtures cover a differing second write, same-value merge arms without an
-entry write, a same-value rewrite from a parameter, and an unreachable
-differing write. They cover budget exhaustion, both engines, determinism,
-output files, schema validation and fail-closed rejections.
+fixtures cover a differing second write, a same-value rewrite from a
+parameter, and an unreachable differing write; same-value merge arms without
+an entry write were a control fixture in C74 and became bounded in C75. They
+cover budget exhaustion, both engines, determinism, output files, schema
+validation and fail-closed rejections.
 
 Usage: python3 script/gc_phase_c74_test.py [--cli PATH] [--wasm-tools PATH]
 Exit: 0 all cases passed; 1 failure; 77 dependency missing.
@@ -137,10 +138,13 @@ FIXTURES = {
             GLOBALS),
         "kind": "control", "expected": 2, "charge": 8,
     },
-    # both merge arms write 0, but there is no entry write.
+    # both merge arms write 0, but there is no entry write; C75 起首个
+    # if/else 的同值两臂写入在汇合点建立常量，本夹具为有界。
     "merge-arms-no-entry": {
         "payload": module74(ROOT_BODY, local_helper(MERGE), GLOBALS),
-        "kind": "control", "expected": 2, "charge": 8,
+        "kind": "bounded",
+        "bound": 8, "charge": 8, "static": 4, "sites": 2, "bodies": 2,
+        "edges": 1, "executions": 1,
     },
     # the second write is a parameter read, so its window is unknown.
     "same-value-unknown-window": {

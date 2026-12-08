@@ -1,0 +1,34 @@
+gc-phase-c75-baseline: gc-phase-c75-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 257
+source-digest-sha256: ba1d869e6548faf1c98cffbad971a9e8019a436dc3642deec7bab6879407838a
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-merge-arms-no-entry-original-sha256: 724e88e8c70a06f4a4408517047721bb951ea5e113148641c6f5646de6908e48
+fixture-merge-arms-no-entry-instrumented-sha256: 23ddcda70d2c81cff74b82072dadac60543af46a3db0b6e741473f2063d42ce5
+fixture-merge-arms-then-write-original-sha256: 65d32908add98b42fb24c97674f0957ce9d919a55e16cfb512088f7835e082df
+fixture-merge-arms-then-write-instrumented-sha256: 27bcd650bd9c45b080ed528c97fe6f34ee839d8a831e2f32dc09a9a7af17d617
+fixture-merge-arms-loop-write-original-sha256: 168670d7791f677b46f0a28f3f1bde97ca13bb2734b0ae7042ca8e3f380df2c3
+fixture-merge-arms-loop-write-instrumented-sha256: 3327045d03afc27569505e5a182718eb016754d1d731d9a1ad57a36651822f5f
+fixture-merge-arms-i64-original-sha256: 4a10c481588c9c11cd2572100b54e0c17a11a44b0be5a1619bf65413d6e605b5
+fixture-merge-arms-i64-instrumented-sha256: 09eb3332634c4e1ef9d683ad72d6fabfb0505828b25f7911fe9390297dd2fc66
+fixture-merge-arms-without-else-original-sha256: 3f52acd1e242ea7cdc0e6e7a03a8666ce799203801966d60fd1e2ae713b3be31
+fixture-merge-arms-without-else-instrumented-sha256: 321fafba73c1351c6a282c167d2986b9bb2e309f45b9dc570a79fd858854c52f
+fixture-merge-arms-different-original-sha256: 38ae8b3947460bf3ab81f529e92aa8992928324e509a28ab60d44804080bfa47
+fixture-merge-arms-different-instrumented-sha256: a63d1c1fad5c504215dcd623a1dd75d64682bb0b3f9afdc5131f4ed58b36ab7a
+fixture-merge-arms-nested-original-sha256: 1174af98bfc53037ac9a211711e54abb697db3e9a7c1edd8cc63a02018044d06
+fixture-merge-arms-nested-instrumented-sha256: 3313ddcd707807db549b5b884f397d6a8a89a3928392ac191c32b42660de3c34
+fixture-condition-reads-local-original-sha256: 7dcff741e4660ea8580076215b733b393aea59f0a75e6921245302895518b6da
+fixture-condition-reads-local-instrumented-sha256: bce635ad57cd1172d41d576927357c494f4c8494f83f7aa57b3aa05cc9659ca8
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+differential: merge-arms-no-entry bound 8 charge 8; merge-arms-then-write bound 8 charge 8; merge-arms-loop-write bound 8 charge 8; merge-arms-i64 bound 8 charge 8; merge-arms-without-else control-flow loop-cycle bound none expected 2 charge 8; merge-arms-different control-flow loop-cycle bound none expected 2 charge 8; merge-arms-nested control-flow loop-cycle bound none expected 2 charge 8; condition-reads-local control-flow loop-cycle bound none expected 2 charge 8; pre-C75 (source f9d20b7): all eight control-flow loop-cycle bound none expected 2 charge 8; budget 1 below expected 8 charge 2
+contract: gc_phase_c75_test 151/151 cases passed
+contract-c74: gc_phase_c74_test 155/155 cases passed
+external: wasm-tools validate 16/16 modules agreed
+moon-tests: src/wasm 98/98 and src/gcprofile 742/742 on each of wasm, wasm-gc, js, native; native full suite 1348/1348
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed

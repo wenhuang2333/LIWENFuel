@@ -89,7 +89,8 @@
 - [GC-PHASE-C71-BASELINE.md](GC-PHASE-C71-BASELINE.md) — Phase C C71 字面索引 `br_table` 基线：`br_table` 的选择子为紧邻的非负 `i32.const` 字面值时只采用被选中的标签（索引小于目标向量长度取对应项，否则取默认标签），未命中的标签不再构成回边；选择子未知或为负字面值时仍记录全部目标，命中循环标签的 `br_table` 仍按非规范回边拒绝（历史，自 2026-12-08 起由 C72 取代）
 - [GC-PHASE-C72-BASELINE.md](GC-PHASE-C72-BASELINE.md) — Phase C C72 只读来源条件基线：未被导出且在任何可达函数体内都没有 `global.set` 目标的可变定义全局进入条件数组，入口直线段内恰有一次非负字面写入的局部作为 `local.get` 条件叶子；写入或导出的可变全局、二次写入与非字面来源的局部保持未知（历史，自 2026-12-08 起由 C73 取代）
 - [GC-PHASE-C73-BASELINE.md](GC-PHASE-C73-BASELINE.md) — Phase C C73 常量表达式入口局部基线：入口常量局部的写入值由紧邻写入的纯常量表达式窗口求出，窗口可含字面常量、纯数值运算与已知全局，但不读其他局部；非零、负值、参数或其他局部叶子、二次写入与已写可变全局叶子保持未知（历史，自 2026-12-08 起由 C74 取代）
-- [GC-PHASE-C74-BASELINE.md](GC-PHASE-C74-BASELINE.md) — Phase C C74 同值条件局部基线：条件局部只要求入口直线段内至少一次写入，且全函数每次写入都求值出同一非负常量；条件 `if` 后的同值二写、两次同值入口写、汇合两臂同值写与循环体同值写均有界；异值写、无入口写、参数窗口与不可达异值写保持未知
+- [GC-PHASE-C74-BASELINE.md](GC-PHASE-C74-BASELINE.md) — Phase C C74 同值条件局部基线：条件局部只要求入口直线段内至少一次写入，且全函数每次写入都求值出同一非负常量；条件 `if` 后的同值二写、两次同值入口写、汇合两臂同值写与循环体同值写均有界；异值写、无入口写、参数窗口与不可达异值写保持未知（历史，自 2026-12-08 起由 C75 取代）
+- [GC-PHASE-C75-BASELINE.md](GC-PHASE-C75-BASELINE.md) — Phase C C75 首分支同值汇合基线：没有入口写入的条件局部可由首个 void `if`/`else` 的两臂同值直线写入建立，且该局部全部 `local.get` 位于该 `if` 的 `end` 之后；缺 `else`、两臂异值、臂内嵌套控制与汇合前读取保持未知；无入口写的两臂同值夹具转为有界
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

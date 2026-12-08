@@ -1177,6 +1177,51 @@ fn gc_run_literal_condition(
 }
 
 ///|
+/// C75：`instrs[lo..hi)` 中是否有写入（`local.set`/`local.tee`）目标为
+/// `target` 的指令。只按操作码与索引判断，不要求窗口可折叠。
+fn gc_run_local_written_between(
+  instrs : Array[@wasm.Instr],
+  lo : Int,
+  hi : Int,
+  target : Int,
+) -> Bool {
+  let mut i = lo
+  while i < hi && i < instrs.length() {
+    let op = instrs[i].opcode
+    if op == 0x21 || op == 0x22 {
+      match instrs[i].imm {
+        @wasm.Imm::Idx(value) => if value == target { return true }
+        _ => ()
+      }
+    }
+    i = i + 1
+  }
+  false
+}
+
+///|
+/// C75：`instrs[0..limit)` 中是否有读取目标为 `target` 的 `local.get`。
+/// `if` 的 `end` 之前的任何读取都可能先于两臂写入，因此该局部不能在那里
+/// 使用汇合值。
+fn gc_run_local_read_before(
+  instrs : Array[@wasm.Instr],
+  limit : Int,
+  target : Int,
+) -> Bool {
+  let mut i = 0
+  while i < limit && i < instrs.length() {
+    if instrs[i].opcode == 0x20 {
+      match instrs[i].imm {
+        @wasm.Imm::Idx(value) => if value == target { return true }
+        _ => ()
+      }
+    }
+    i = i + 1
+  }
+  false
+}
+
+///|
 /// C72：函数体内的条件常量局部。入口直线段是首个控制流指令（0x00、
 /// 0x02..0x0F、0x12..0x15）之前的前缀。C74 起判定规则为：局部在入口
 /// 直线段内至少有一次 `local.set`/`local.tee`，且函数体内每一次针对该
@@ -1186,8 +1231,12 @@ fn gc_run_literal_condition(
 /// 写入窗口见 `gc_run_literal_window_value`：可含字面常量、纯数值运算与
 /// `condition_i32`/`condition_i64` 给出的已知全局，但不读取其他局部。
 /// 不可达指令中的写入同样计入“全部写入”，因此只可能少判常量，不会多判。
-/// 没有入口写入的局部（例如仅在两臂中同值写入）仍保持未知。返回按局部
-/// 索引对齐的 i32/i64 已知值数组，未知为 -1。
+/// 没有入口写入的局部仍保持未知，但 C75 起：若函数首个控制流指令是
+/// void `if`/`else`、两臂均为直线型且两臂都写入该局部，则汇合点的值同样
+/// 由这两处同值写入决定；该局部的 `local.get` 还必须全部出现在 `if` 的
+/// `end` 之后，因为 Wasm 局部以 0 初始化而本规则不建模零初始化，`end`
+/// 之前的读取可能先于写入。返回按局部索引对齐的 i32/i64 已知值数组，
+/// 未知为 -1。
 fn gc_run_stable_local_values(
   instrs : Array[@wasm.Instr],
   condition_i32 : Array[Int64],
@@ -1275,9 +1324,23 @@ fn gc_run_stable_local_values(
     }
     w = w + 1
   }
+  let mut first_if_else = -1
+  let mut first_if_end = -1
+  if entry_end < n && instrs[entry_end].opcode == 0x04 {
+    let (merge_else, merge_end) = gc_run_if_merge_layout(instrs, entry_end)
+    first_if_else = merge_else
+    first_if_end = merge_end
+  }
   let mut q = 0
   while q < written.length() {
-    if conflicts[q] || !entry_written[q] {
+    let mut established = entry_written[q]
+    if !established && first_if_else >= 0 && first_if_end >= 0 &&
+      !gc_run_local_read_before(instrs, first_if_end, q) &&
+      gc_run_local_written_between(instrs, entry_end + 1, first_if_else, q) &&
+      gc_run_local_written_between(instrs, first_if_else + 1, first_if_end, q) {
+      established = true
+    }
+    if conflicts[q] || !established {
       stable_i32[q] = -1L
       stable_i64[q] = -1L
     }
