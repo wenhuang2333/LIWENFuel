@@ -5502,7 +5502,8 @@ fn gc_run_loop_trip(
     }
     trip = init_i64 / step
     tee_index = end - 4
-  } else if tail_head == 0x49 || tail_head == 0x54 {
+  } else if tail_head == 0x49 || tail_head == 0x54 || tail_head == 0x48 ||
+    tail_head == 0x53 {
     // 递增：get, const 1, add, tee, 初值/上界表达式, lt_u, br_if。
     if end < start + 7 {
       gc_run_loop_unbounded(loop_offset)
@@ -5560,7 +5561,7 @@ fn gc_run_loop_trip(
       gc_run_loop_unbounded(one.offset)
     }
     if init_kind == 0x7f {
-      if add.opcode != 0x6A || lt.opcode != 0x49 {
+      if add.opcode != 0x6A || (lt.opcode != 0x49 && lt.opcode != 0x48) {
         gc_run_loop_unbounded(br.offset)
       }
       let bound_value = gc_run_loop_expression_value(
@@ -5568,6 +5569,9 @@ fn gc_run_loop_trip(
         i64_results,
       )
       if bound_value < 1L {
+        gc_run_loop_unbounded(bound.offset)
+      }
+      if lt.opcode == 0x48 && bound_value > 2147483647L - (step - 1L) {
         gc_run_loop_unbounded(bound.offset)
       }
       let b = bound_value
@@ -5582,7 +5586,7 @@ fn gc_run_loop_trip(
         }
       }
     } else {
-      if add.opcode != 0x7C || lt.opcode != 0x54 {
+      if add.opcode != 0x7C || (lt.opcode != 0x54 && lt.opcode != 0x53) {
         gc_run_loop_unbounded(br.offset)
       }
       let bound_value = gc_run_i64_expression_value(
@@ -5590,6 +5594,10 @@ fn gc_run_loop_trip(
         known_values, i64_local_values, counter, i64_results,
       )
       if bound_value < 1L {
+        gc_run_loop_unbounded(bound.offset)
+      }
+      if lt.opcode == 0x53 &&
+        bound_value > 9223372036854775807L - (step - 1L) {
         gc_run_loop_unbounded(bound.offset)
       }
       let b = bound_value

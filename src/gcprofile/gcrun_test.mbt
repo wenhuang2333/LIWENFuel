@@ -1146,13 +1146,15 @@ test "gc c8: zero bound ascending loop is rejected" {
 }
 
 ///|
-test "gc c8: signed ascending comparison is rejected" {
+test "gc c8: signed ascending comparison is bounded since C86" {
   let shape = @gcprofile.gc_run_shape(
     gc8_test_ascending_body(0x7f, 3, 0x48), "run",
   )
-  assert_eq(shape.shape, "control-flow")
-  assert_eq(shape.shape_reason, "loop-cycle")
-  assert_eq(shape.bound_kind, "none")
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.shape_reason, "bounded-loop")
+  assert_eq(shape.bound_kind, "branch-upper-bound")
+  assert_eq(shape.bound, 6L)
+  assert_eq(shape.expected_charge, 6L)
 }
 
 ///|
@@ -10541,6 +10543,68 @@ test "gc c85: an unknown ascending init keeps the loop unbounded" {
   let root = b"\x01\x01\x7f" + b"\x20\x00\x21\x00" +
     b"\x03\x40" + gc7_test_site() +
     b"\x20\x00\x41\x02\x6a\x22\x00" + b"\x41\x06\x49\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c86: a signed i32 compare bounds the ascending loop" {
+  let zero = b"\x01\x01\x7f" + b"\x41\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6a\x22\x00" + b"\x41\x06\x48\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let nonzero = b"\x01\x01\x7f" + b"\x41\x02\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6a\x22\x00" + b"\x41\x06\x48\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let expected = [6L, 4L]
+  let roots = [zero, nonzero]
+  for i in 0..<2 {
+    let shape = @gcprofile.gc_run_shape(
+      gc50_test_loop_call_module(roots[i], b"\x00\x42\x04\x0b"), "run",
+    )
+    assert_eq(shape.shape, "branch-graph")
+    assert_eq(shape.shape_reason, "bounded-loop")
+    assert_eq(shape.expected_charge, expected[i])
+  }
+}
+
+///|
+test "gc c86: a signed i64 compare bounds the ascending loop" {
+  let root = b"\x01\x01\x7e" + b"\x42\x02\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x42\x02\x7c\x22\x00" + b"\x42\x06\x53\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "branch-graph")
+  assert_eq(shape.expected_charge, 4L)
+}
+
+///|
+test "gc c86: a signed bound that could wrap keeps the i32 loop unbounded" {
+  let root = b"\x01\x01\x7f" + b"\x41\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x08\x6a\x22\x00" +
+    b"\x41\xfa\xff\xff\xff\x07\x48\x0d\x00" +
+    b"\x0b\x41\x00\x0b"
+  let shape = @gcprofile.gc_run_shape(
+    gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",
+  )
+  assert_eq(shape.shape, "control-flow")
+  assert_eq(shape.shape_reason, "loop-cycle")
+}
+
+///|
+test "gc c86: an unknown signed init keeps the ascending loop unbounded" {
+  let root = b"\x01\x01\x7f" + b"\x20\x00\x21\x00" +
+    b"\x03\x40" + gc7_test_site() +
+    b"\x20\x00\x41\x02\x6a\x22\x00" + b"\x41\x06\x48\x0d\x00" +
     b"\x0b\x41\x00\x0b"
   let shape = @gcprofile.gc_run_shape(
     gc50_test_loop_call_module(root, b"\x00\x42\x04\x0b"), "run",

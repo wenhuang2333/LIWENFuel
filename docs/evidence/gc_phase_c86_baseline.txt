@@ -1,0 +1,47 @@
+gc-phase-c86-baseline: gc-phase-c86-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 279
+source-digest-sha256: e3951cdcce65d04fdd833162c667618850b1d6878d0c5a4a677f54c3a91068b6
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-i32-signed-zero-original-sha256: 31ea9e6a99cb304cef461b80970a86e080234a7b03339feb0cd207209764b9a3
+fixture-i32-signed-zero-instrumented-sha256: 315388e9499ce3379db65a96465c539f90bb6c9152a05d2269a58326e3927d76
+fixture-i32-signed-const-original-sha256: 752106ed05c8f3147effd909878cc3365821579caf5d45ab9c974669baad21b3
+fixture-i32-signed-const-instrumented-sha256: a6757c8f3f17ba26414b2abb720367142bf228391e10e897e8f50608ee960e29
+fixture-i32-signed-eq-original-sha256: 3eda18111807dafd58adb4408eaa711ae64d5f8f136c817402a6c83b842d3601
+fixture-i32-signed-eq-instrumented-sha256: 3ff14761fdb3932b3b8c03d6030d5997ea4a4b7dedbeec16807da56da566a386
+fixture-i32-signed-call-original-sha256: d85f4ebfecbbb82285378057099a66f8ea373d2d7070492d1bb0ae46542ec01c
+fixture-i32-signed-call-instrumented-sha256: fbcefaa40da194dcb74352ad9a5b80cd9d12ce5a530dc322be32f7ceb92cf528
+fixture-i64-signed-const-original-sha256: e00208060d32a16d23e39b266b0f2ba1537018bc34db1d7b3276b9a04c0f97a2
+fixture-i64-signed-const-instrumented-sha256: 51d121346ca6fbb698ecb4fbc1f3873f6c912d58ecdcfb51d1fac854438d1479
+fixture-i32-signed-bound-unknown-original-sha256: babb9923600a07f260c042b6cce490dde631c06db4291c2d9566979484e4128e
+fixture-i32-signed-bound-unknown-instrumented-sha256: f685399d47529a59d0ae65ea8bb75fa54fe29ab81fe46c4edb7f935e76e36913
+fixture-i32-signed-init-unknown-original-sha256: 5d79a509bdccc777004ad3f819b0033cf9ebd0ed78013d87246af8f61d8ea536
+fixture-i32-signed-init-unknown-instrumented-sha256: 2fff9a0ad7950b57ddb24f69dc1f59633c09fcbb4c6309666b717998655f0094
+differential: i32-signed-zero bound 6 charge 6; i32-signed-const bound 4 charge 4; i32-signed-eq bound 2 charge 2; i32-signed-call bound 2 charge 2; i64-signed-const bound 4 charge 4; i32-signed-bound-unknown control-flow loop-cycle bound none expected 2 charge 2; i32-signed-init-unknown control-flow loop-cycle bound none expected 2 charge 6; budget 1 below expected 4 charge 2
+differential-pre: pre-C86 (source 802fa33) all seven signed-compare fixtures were control-flow/loop-cycle; C86 turns five bounded and keeps the two controls control-flow
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c86_test 142/142 cases passed
+contract-c85: gc_phase_c85_test 159/159 cases passed
+contract-c84: gc_phase_c84_test 138/138 cases passed (i32-wrap-ascend-init bounded since C85)
+contract-c83: gc_phase_c83_test 163/163 cases passed
+contract-c82: gc_phase_c82_test 190/190 cases passed
+contract-c81: gc_phase_c81_test 151/151 cases passed
+contract-c80: gc_phase_c80_test 151/151 cases passed
+contract-c79: gc_phase_c79_test 155/155 cases passed
+contract-c78: gc_phase_c78_test 151/151 cases passed
+contract-c77: gc_phase_c77_test 151/151 cases passed
+contract-c76: gc_phase_c76_test 151/151 cases passed
+contract-c8: gc_phase_c8_test 159/159 cases passed (ascending-signed bounded since C86)
+contract-c18: gc_phase_c18_test 150/150 cases passed (nonleaf-noncanonical bounded since C86)
+contract-c17: gc_phase_c17_test 184/184 cases passed (diff-noncanonical bounded since C86)
+contract-c75: gc_phase_c75_test 159/159 cases passed
+contract-c50: gc_phase_c50_test 125/125 cases passed
+external: wasm-tools validate 14/14 modules agreed
+moon-tests: src/wasm 106/106 and src/gcprofile 814/814 on each of wasm, wasm-gc, js, native; native full suite 1428/1428
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed

@@ -218,7 +218,7 @@ FIXTURES = {
     "nonleaf-mixed-unknown": three_func_module(
         mixed_known_unknown(), passthrough_mid(), HELPER2
     ),
-    # A terminating signed loop is not canonical for either candidate.
+    # The signed loop is canonical since C86: bound 6, charge 6.
     "nonleaf-noncanonical": three_func_module(
         two_const_calls(4, 6), passthrough_mid(), noncanonical_helper()
     ),
@@ -384,10 +384,10 @@ def main():
     bounded("nonleaf-same", 14, 14, 3, 2, 4, 2, 3)
 
     # 4. Fail-closed forms. C43 accepts the final value of the twice-written
-    # second site, so the mixed chain is now bounded; the non-canonical loop
-    # stays unbounded.
+    # second site, so the mixed chain is now bounded; the signed loop is
+    # canonical since C86.
     bounded("nonleaf-mixed-unknown", 14, 12, 3, 2, 4, 2, 3)
-    unbounded("nonleaf-noncanonical", 6)
+    bounded("nonleaf-noncanonical", 6, 6, 3, 2, 4, 2, 3)
 
     # 5. Budget below the non-leaf upper bound is an expected difference.
     doc = report("nonleaf-diff", "--engine", "v8", "--fuel", "1")

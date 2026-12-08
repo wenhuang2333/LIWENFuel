@@ -215,7 +215,7 @@ FIXTURES = {
         b"\x01\x01\x7f" + b"\x20\x00\x21\x01" + b"\x20\x01\x10\x02\x0b",
         HELPER2,
     ),
-    # A terminating signed loop is not canonical for either value.
+    # The signed loop is canonical since C86: bound 6, charge 6.
     "diff-noncanonical": two_func_module(
         two_const_calls(4, 6), noncanonical_helper()
     ),
@@ -384,7 +384,7 @@ def main():
     # twice-written local's final value, so the mixed pair is bounded.
     bounded("diff-mixed-unknown", 14, 12, 2, 2, 4, 2, 2)
     bounded("diff-nonleaf", 14, 12, 3, 2, 4, 2, 3)
-    unbounded("diff-noncanonical", 6)
+    bounded("diff-noncanonical", 6, 6, 2, 2, 4, 2, 2)
 
     # 4. Same-value calls keep the exact weight.
     bounded("same-two-constants", 14, 14, 2, 2, 4, 2, 2)

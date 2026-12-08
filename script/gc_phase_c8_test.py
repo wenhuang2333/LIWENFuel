@@ -146,7 +146,7 @@ FIXTURES = {
     "nested-mixed": module_with_body(mixed_nested_body()),
     # Bound zero: semantically one trip, but not a canonical bounded loop.
     "ascending-zero": module_with_body(ascending_body(0x7F, 0, 0x49)),
-    # Signed comparison changes the trip semantics; stay unbounded.
+    # Signed comparison with a no-wrap bound is bounded since C86.
     "ascending-signed": module_with_body(ascending_body(0x7F, 3, 0x48)),
     # C6 regression: still unbounded back edge.
     "loop-edge": module_with_body(
@@ -294,8 +294,11 @@ def main():
     check("nested-mixed charged 8",
           v8.get("metered", {}).get("charged") == "8")
 
-    # 6. Rejected ascending forms stay control-flow/loop-cycle.
-    for fixture in ("ascending-zero", "ascending-signed"):
+    # 6. A signed ascending loop whose bound cannot wrap is bounded.
+    bounded("ascending-signed", 3)
+
+    # 7. Rejected ascending forms stay control-flow/loop-cycle.
+    for fixture in ("ascending-zero",):
         doc = report(fixture, "--engine", "v8")
         v8 = find_engine(doc, "v8") or {}
         check(f"{fixture} shape", doc.get("shape") == "control-flow")
@@ -306,7 +309,7 @@ def main():
               doc.get("reachable_body_count") == 0)
         check(f"{fixture} status", doc.get("status") == "passed")
 
-    # 7. C6 unbounded loop back edge remains unclassified.
+    # 8. C6 unbounded loop back edge remains unclassified.
     doc = report("loop-edge", "--engine", "v8")
     v8 = find_engine(doc, "v8") or {}
     check("loop-edge shape", doc.get("shape") == "control-flow")
@@ -315,7 +318,7 @@ def main():
     check("loop-edge bound", doc.get("bound") == 0)
     check("loop-edge charged", v8.get("metered", {}).get("charged") == "2")
 
-    # 8. C6 branch shape remains acyclic.
+    # 9. C6 branch shape remains acyclic.
     doc = report("branch-if", "--engine", "v8")
     v8 = find_engine(doc, "v8") or {}
     check("branch regression shape", doc.get("shape") == "branch-graph")
@@ -325,7 +328,7 @@ def main():
     check("branch regression charged",
           v8.get("metered", {}).get("charged") == "2")
 
-    # 9. Budget below an i64 loop bound is an expected difference.
+    # 10. Budget below an i64 loop bound is an expected difference.
     doc = report("i64-countdown-3", "--engine", "v8", "--fuel", "1")
     v8 = find_engine(doc, "v8") or {}
     check("loop budget status", doc.get("status") == "expected-difference")
