@@ -1,0 +1,47 @@
+gc-phase-c88-baseline: gc-phase-c88-baseline-1
+date: 2026-12-08
+profile: gc-restricted-1 (defined-analysis)
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v0-sha256: ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1
+cost-v1-sha256: 82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 283
+source-digest-sha256: 5aa6243777e299f7a0d60e50fe77064991822ca7d0e0a73dadc86460d601b896
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-i32-local-step-countdown-original-sha256: 813817a65aa4396b2a5b970377b5ca91e70970c60c5744f52fe0ea8eb9c7da6e
+fixture-i32-local-step-countdown-instrumented-sha256: b2cd0c11d48cae4197c1334fd51b75e6129d62986f19454649da72175b7f47ab
+fixture-i32-local-step-gt-original-sha256: 33da482fe6dc081d0f87674af4e5c50c616fe81dd9b556e4151cb0e90d376029
+fixture-i32-local-step-gt-instrumented-sha256: c004f2718f456b716fd2dd3245faedd8207ee98dd7845a854d4f0f225f2e9fc4
+fixture-i64-local-step-gt-original-sha256: 6349a0315bdd14256dba20a916511381df486e82f5a433364cdf391add847783
+fixture-i64-local-step-gt-instrumented-sha256: ea51d1e6e6ef739ee55a16a8f38facf89f3eba350b2ce8a22bf55d673c88f8ca
+fixture-i32-global-step-ascending-original-sha256: 4c2663b7eba44f4d42255f85c64b4d332af26918f65e0966ebe8d2a97e462df7
+fixture-i32-global-step-ascending-instrumented-sha256: 0cc89582f4cc095970aa6f362bb9d639b991a61176bb1387f57424d3017fde00
+fixture-i32-step-written-original-sha256: 2938e8850f28ed3fe223951ca48f9a5e42856a662606f4aab6f3d0279be6e5b7
+fixture-i32-step-written-instrumented-sha256: 0628b2cf6a2af49f240757cce558511b3fc6cf20294d0d1d994fbdbe35de5f1c
+fixture-i32-step-counter-original-sha256: 48d1dbf1c9f8c0a90337e5dc781c25915cb658f305aa486185ede0250e2da172
+fixture-i32-step-counter-instrumented-sha256: b5c2e68ed4b6e373325496c74c27ebfa21f308e7516b27f783f8e6251310b5c2
+differential: i32-local-step-countdown bound 6 charge 6; i32-local-step-gt bound 6 charge 6; i64-local-step-gt bound 6 charge 6; i32-global-step-ascending bound 6 charge 6; i32-step-written control-flow loop-cycle bound none expected 2 charge 12; i32-step-counter control-flow loop-cycle bound none expected 2 charge 2; budget 1 below expected 6 charge 2
+differential-pre: pre-C88 (source d7bcc8e) all six step-source fixtures were control-flow/loop-cycle; C88 turns four bounded and keeps the two controls control-flow
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c88_test 125/125 cases passed
+contract-c87: gc_phase_c87_test 155/155 cases passed
+contract-c86: gc_phase_c86_test 142/142 cases passed
+contract-c85: gc_phase_c85_test 159/159 cases passed
+contract-c84: gc_phase_c84_test 138/138 cases passed (i32-wrap-ascend-init bounded since C85)
+contract-c83: gc_phase_c83_test 163/163 cases passed
+contract-c82: gc_phase_c82_test 190/190 cases passed
+contract-c81: gc_phase_c81_test 151/151 cases passed
+contract-c80: gc_phase_c80_test 151/151 cases passed
+contract-c79: gc_phase_c79_test 155/155 cases passed
+contract-c78: gc_phase_c78_test 151/151 cases passed
+contract-c77: gc_phase_c77_test 151/151 cases passed
+contract-c76: gc_phase_c76_test 151/151 cases passed
+contract-c8: gc_phase_c8_test 159/159 cases passed (ascending-signed bounded since C86)
+contract-c18: gc_phase_c18_test 150/150 cases passed (nonleaf-noncanonical bounded since C86)
+contract-c17: gc_phase_c17_test 184/184 cases passed (diff-noncanonical bounded since C86)
+contract-c75: gc_phase_c75_test 159/159 cases passed
+contract-c50: gc_phase_c50_test 125/125 cases passed
+external: wasm-tools validate 12/12 modules agreed
+moon-tests: src/wasm 106/106 and src/gcprofile 826/826 on each of wasm, wasm-gc, js, native; native full suite 1440/1440
+schema: 86 cases validated, 2 strict-pattern negative controls, 0 not executed

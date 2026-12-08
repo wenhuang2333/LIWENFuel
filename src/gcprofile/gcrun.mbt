@@ -5283,6 +5283,66 @@ fn gc_run_propagate_params(
 }
 
 ///|
+/// C88：规范循环的步长可以来自字面常量、已知非计数器局部或已知不可变
+/// 全局。返回（步长值, 局部索引）；字面量与全局的局部索引为 -1。未知
+/// 局部、类型不符、值为 0 或被读作步长的计数器本身都返回 (-1, -1)。
+fn gc_run_loop_step_value(
+  instrs : Array[@wasm.Instr],
+  at : Int,
+  kind : Int,
+  counter : Int,
+  local_kinds : Array[Int],
+  known_values : Array[Int64],
+  global_values : Array[Int64],
+  i64_local_values : Array[Int64],
+  i64_global_values : Array[Int64],
+) -> (Int64, Int) {
+  let ins = instrs[at]
+  if kind == 0x7f && ins.opcode == 0x41 {
+    match ins.imm {
+      @wasm.Imm::I32(value) => return (value.to_int64(), -1)
+      _ => ()
+    }
+  } else if kind == 0x7e && ins.opcode == 0x42 {
+    match ins.imm {
+      @wasm.Imm::I64(value) => return (value, -1)
+      _ => ()
+    }
+  } else if ins.opcode == 0x20 {
+    match ins.imm {
+      @wasm.Imm::Idx(index) =>
+        if index >= 0 && index < local_kinds.length() &&
+          local_kinds[index] == kind && index != counter {
+          let value = if kind == 0x7f {
+            known_values[index]
+          } else {
+            i64_local_values[index]
+          }
+          if value >= 1L {
+            return (value, index)
+          }
+        }
+      _ => ()
+    }
+  } else if ins.opcode == 0x23 {
+    match ins.imm {
+      @wasm.Imm::Idx(index) =>
+        if kind == 0x7f {
+          if index >= 0 && index < global_values.length() &&
+            global_values[index] >= 1L {
+            return (global_values[index], -1)
+          }
+        } else if index >= 0 && index < i64_global_values.length() &&
+          i64_global_values[index] >= 1L {
+          return (i64_global_values[index], -1)
+        }
+      _ => ()
+    }
+  }
+  (-1L, -1)
+}
+
+///|
 /// 识别一个规范的有界递减或递增循环并返回迭代次数。
 ///
 /// i32 递减形状：
@@ -5313,6 +5373,10 @@ fn gc_run_propagate_params(
 /// （0x10）：被调函数按 C48/C49 的纯表达式规则求值，调用点在递减形状的
 /// 初值处只执行一次，在递增形状的上界处每轮执行一次但结果是常量；i32
 /// 窗口与循环步长仍只接受原有操作码，直接调用保持 `loop-cycle`。
+/// C88 起四种规范形状的步长 S 可以是已知非计数器 `local.get` 或已知
+/// 不可变 `global.get`：局部步长按入口已知值求值，循环体内任何对它的
+/// 0x21/0x22 写入都使形状回到 `loop-cycle`；全局步长只来自从不被写入的
+/// 已知全局。步长值仍须至少为 1，等零递减形状仍要求初值整除步长。
 /// 循环体内除以 `local.tee L` 更新计数器外不得写 L，也不得包含不可枚举的
 /// 间接调用；直接调用、直接尾调用与可枚举目标集合的 `call_indirect` 按外层
 /// 循环迭代次数加权计入调用边。任何不匹配都按 `loop-cycle` 拒绝。
@@ -5410,6 +5474,7 @@ fn gc_run_loop_trip(
   let tail_head = instrs[end - 2].opcode
   let mut trip : Int64 = 0L
   let mut tee_index = -1
+  let mut step_local = -1
   if tail_head == 0x22 {
     // i32 递减：get, const 1, sub, tee, br_if。tee 留下的 i32 直接作为条件。
     if init_kind != 0x7f || end < start + 5 {
@@ -5439,16 +5504,15 @@ fn gc_run_loop_trip(
     if get_local != counter || tee_local != counter {
       gc_run_loop_unbounded(br.offset)
     }
-    let mut step : Int64 = 0L
-    if one.opcode == 0x41 {
-      match one.imm {
-        @wasm.Imm::I32(value) => step = value.to_int64()
-        _ => ()
-      }
-    }
-    if step < 1L {
+    let (step_value, step_index) = gc_run_loop_step_value(
+      instrs, end - 4, 0x7f, counter, local_kinds, known_values,
+      global_values, i64_local_values, i64_global_values,
+    )
+    step_local = step_index
+    if step_value < 1L {
       gc_run_loop_unbounded(one.offset)
     }
+    let step = step_value
     let count = init_i32.to_int64()
     if count < 1L || count % step != 0L {
       gc_run_loop_unbounded(init_const.offset)
@@ -5487,16 +5551,15 @@ fn gc_run_loop_trip(
     if get_local != counter || tee_local != counter {
       gc_run_loop_unbounded(br.offset)
     }
-    let mut step : Int64 = 0L
-    if one.opcode == 0x42 {
-      match one.imm {
-        @wasm.Imm::I64(value) => step = value
-        _ => ()
-      }
-    }
-    if step < 1L {
+    let (step_value, step_index) = gc_run_loop_step_value(
+      instrs, end - 6, 0x7e, counter, local_kinds, known_values,
+      global_values, i64_local_values, i64_global_values,
+    )
+    step_local = step_index
+    if step_value < 1L {
       gc_run_loop_unbounded(one.offset)
     }
+    let step = step_value
     if init_i64 < 1L || init_i64 % step != 0L {
       gc_run_loop_unbounded(init_const.offset)
     }
@@ -5533,7 +5596,6 @@ fn gc_run_loop_trip(
     if get_local != counter || tee_local != counter {
       gc_run_loop_unbounded(br.offset)
     }
-    let mut step : Int64 = 0L
     if tail_head == 0x4A {
       if init_kind != 0x7f || sub.opcode != 0x6B || zero.opcode != 0x41 {
         gc_run_loop_unbounded(br.offset)
@@ -5544,12 +5606,6 @@ fn gc_run_loop_trip(
             gc_run_loop_unbounded(zero.offset)
           }
         _ => gc_run_loop_unbounded(zero.offset)
-      }
-      if one.opcode == 0x41 {
-        match one.imm {
-          @wasm.Imm::I32(value) => step = value.to_int64()
-          _ => ()
-        }
       }
     } else {
       if init_kind != 0x7e || sub.opcode != 0x7D || zero.opcode != 0x42 {
@@ -5562,16 +5618,21 @@ fn gc_run_loop_trip(
           }
         _ => gc_run_loop_unbounded(zero.offset)
       }
-      if one.opcode == 0x42 {
-        match one.imm {
-          @wasm.Imm::I64(value) => step = value
-          _ => ()
-        }
-      }
     }
-    if step < 1L {
+    let step_kind = if tail_head == 0x4A {
+      0x7f
+    } else {
+      0x7e
+    }
+    let (step_value, step_index) = gc_run_loop_step_value(
+      instrs, end - 6, step_kind, counter, local_kinds, known_values,
+      global_values, i64_local_values, i64_global_values,
+    )
+    step_local = step_index
+    if step_value < 1L {
       gc_run_loop_unbounded(one.offset)
     }
+    let step = step_value
     let count = if tail_head == 0x4A {
       init_i32.to_int64()
     } else {
@@ -5628,21 +5689,15 @@ fn gc_run_loop_trip(
     if get_local != counter || tee_local != counter {
       gc_run_loop_unbounded(br.offset)
     }
-    let mut step : Int64 = 0L
-    if init_kind == 0x7f && one.opcode == 0x41 {
-      match one.imm {
-        @wasm.Imm::I32(value) => step = value.to_int64()
-        _ => ()
-      }
-    } else if init_kind == 0x7e && one.opcode == 0x42 {
-      match one.imm {
-        @wasm.Imm::I64(value) => step = value
-        _ => ()
-      }
-    }
-    if step < 1L {
+    let (step_value, step_index) = gc_run_loop_step_value(
+      instrs, bound_start - 3, init_kind, counter, local_kinds, known_values,
+      global_values, i64_local_values, i64_global_values,
+    )
+    step_local = step_index
+    if step_value < 1L {
       gc_run_loop_unbounded(one.offset)
     }
+    let step = step_value
     if init_kind == 0x7f {
       if add.opcode != 0x6A || (lt.opcode != 0x49 && lt.opcode != 0x48) {
         gc_run_loop_unbounded(br.offset)
@@ -5708,7 +5763,7 @@ fn gc_run_loop_trip(
     if (op == 0x21 || op == 0x22) && k != tee_index {
       match instrs[k].imm {
         @wasm.Imm::Idx(value) =>
-          if value == counter {
+          if value == counter || (step_local >= 0 && value == step_local) {
             gc_run_loop_unbounded(instrs[k].offset)
           }
         _ => ()
