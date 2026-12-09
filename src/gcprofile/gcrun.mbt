@@ -7933,7 +7933,7 @@ fn gc_run_side_canonical(side : GcRunSide) -> String {
 /// 报告的规范文本。
 pub fn GcRunReport::canonical(self : GcRunReport) -> String {
   let b = StringBuilder()
-  b.write_string("gc-run-report-v2\n")
+  b.write_string(self.schema_version + "\n")
   b.write_string("profile|" + self.profile_version + "\n")
   b.write_string(
     "cost_model|" + self.cost_model + "|" + self.cost_model_sha256 + "\n",

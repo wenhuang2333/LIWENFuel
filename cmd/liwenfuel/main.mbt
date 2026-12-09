@@ -189,16 +189,16 @@ fn print_usage() -> Unit {
     "  gc-metering-plan <module.wasm> [--profile VERSION]  bind GC instructions to cost rules",
   )
   println(
-    "  gc-instrument <module.wasm> [--profile gc-restricted-1] -o FILE [--report FILE]  insert static precharge and gc-metering-layout-v1",
+    "  gc-instrument <module.wasm> [--profile gc-restricted-1|gc-restricted-2] -o FILE [--report FILE]  insert precharge fragments and a metering layout",
   )
   println(
-    "  gc-erase <metered.wasm> -o FILE        erase the append layout and charge fragments",
+    "  gc-erase <metered.wasm> [--profile gc-restricted-1|gc-restricted-2] -o FILE  erase the append layout and charge fragments",
   )
   println(
-    "  gc-check-instrument <original.wasm> <metered.wasm> [--report FILE]  independently verify sites, layout and byte-exact erasure",
+    "  gc-check-instrument <original.wasm> <metered.wasm> [--profile gc-restricted-1|gc-restricted-2] [--report FILE]  independently verify sites, layout and byte-exact erasure",
   )
   println(
-    "  gc-run <original.wasm> <metered.wasm> --export NAME [--fuel N] [--engine v8|wasm5|both]  runtime differential and static upper bound",
+    "  gc-run <original.wasm> <metered.wasm> --export NAME [--profile gc-restricted-1|gc-restricted-2] [--fuel N] [--engine v8|wasm5|both]  runtime differential and static upper bound",
   )
   println(
     "  gc-check-plan <module.wasm> [--profile VERSION] [--plan FILE]  independently rebuild and compare the plan",

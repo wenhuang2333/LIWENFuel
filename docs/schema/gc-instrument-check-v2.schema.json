@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/gc-instrument-check-v2.schema.json",
+  "title": "gc-instrument-check-v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_version",
+    "cost_model",
+    "cost_model_sha256",
+    "layout_id",
+    "layout_sha256",
+    "status",
+    "original_sha256",
+    "instrumented_sha256",
+    "erased_sha256",
+    "erased_bytes_equal",
+    "report_bound",
+    "expected_sites",
+    "checked_sites",
+    "mismatches",
+    "check_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "gc-instrument-check-v2" },
+    "profile_version": { "const": "gc-restricted-2" },
+    "cost_model": { "const": "gc-cost-v2" },
+    "cost_model_sha256": { "$ref": "#/$defs/hex" },
+    "layout_id": { "const": "gc-metering-layout-v2" },
+    "layout_sha256": { "$ref": "#/$defs/hex" },
+    "status": { "enum": ["verified", "mismatch"] },
+    "original_sha256": { "$ref": "#/$defs/hex" },
+    "instrumented_sha256": { "$ref": "#/$defs/hex" },
+    "erased_sha256": { "type": "string", "pattern": "^([0-9a-f]{64}|)(?![\\s\\S])" },
+    "erased_bytes_equal": { "type": "boolean" },
+    "report_bound": { "const": false },
+    "expected_sites": { "type": "integer", "minimum": 0 },
+    "checked_sites": { "type": "integer", "minimum": 0 },
+    "mismatches": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "check_sha256": { "$ref": "#/$defs/hex" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "verified" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "erased_bytes_equal": { "const": true },
+          "erased_sha256": { "$ref": "#/$defs/hex" },
+          "mismatches": { "maxItems": 0 }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" }
+  }
+}

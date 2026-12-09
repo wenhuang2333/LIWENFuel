@@ -15,8 +15,19 @@ async fn cmd_gc_erase(argv : Array[String]) -> Int32 {
     }
   }
   if opts.positional.length() != 1 {
-    eprintln("usage: liwenfuel gc-erase <metered.wasm> -o FILE")
+    eprintln(
+      "usage: liwenfuel gc-erase <metered.wasm> [--profile gc-restricted-1|gc-restricted-2] -o FILE",
+    )
     return 1
+  }
+  let v2 = match opts.profile {
+    None => false
+    Some("gc-restricted-1") => false
+    Some("gc-restricted-2") => true
+    Some(other) => {
+      eprintln("gc-erase supports gc-restricted-1 or gc-restricted-2, got " + other)
+      return 1
+    }
   }
   let out_path = match opts.output {
     Some(value) => value
@@ -29,13 +40,24 @@ async fn cmd_gc_erase(argv : Array[String]) -> Int32 {
     Some(value) => value
     None => return 2
   }
-  let erased = try @gcprofile.gc_erase_v1(bytes) catch {
-    error => {
-      eprintln("gc-erase: " + error.describe())
-      return 2
+  let erased = if v2 {
+    try @gcprofile.gc_erase_v2(bytes) catch {
+      error => {
+        eprintln("gc-erase: " + error.describe())
+        return 2
+      }
+    } noraise {
+      value => value
     }
-  } noraise {
-    value => value
+  } else {
+    try @gcprofile.gc_erase_v1(bytes) catch {
+      error => {
+        eprintln("gc-erase: " + error.describe())
+        return 2
+      }
+    } noraise {
+      value => value
+    }
   }
   if !write_output_atomic(out_path, erased) {
     eprintln("cannot write the erased module")

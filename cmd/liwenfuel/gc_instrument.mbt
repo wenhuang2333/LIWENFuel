@@ -17,15 +17,18 @@ async fn cmd_gc_instrument(argv : Array[String]) -> Int32 {
   }
   if opts.positional.length() != 1 {
     eprintln(
-      "usage: liwenfuel gc-instrument <module.wasm> [--profile gc-restricted-1] -o FILE [--report FILE] [--json]",
+      "usage: liwenfuel gc-instrument <module.wasm> [--profile gc-restricted-1|gc-restricted-2] -o FILE [--report FILE] [--json]",
     )
     return 1
   }
-  match opts.profile {
-    None => ()
-    Some("gc-restricted-1") => ()
+  let v2 = match opts.profile {
+    None => false
+    Some("gc-restricted-1") => false
+    Some("gc-restricted-2") => true
     Some(other) => {
-      eprintln("gc-instrument supports only gc-restricted-1, got " + other)
+      eprintln(
+        "gc-instrument supports gc-restricted-1 or gc-restricted-2, got " + other,
+      )
       return 1
     }
   }
@@ -52,39 +55,122 @@ async fn cmd_gc_instrument(argv : Array[String]) -> Int32 {
     Some(value) => value
     None => return 2
   }
-  let (metered, report) = try @gcprofile.gc_instrument_v1(bytes) catch {
-    error => {
-      eprintln("gc-instrument: " + error.describe())
-      return 2
+  let metered = if v2 {
+    let (artifact, report) = try @gcprofile.gc_instrument_v2(bytes) catch {
+      error => {
+        eprintln("gc-instrument: " + error.describe())
+        return 2
+      }
+    } noraise {
+      value => value
     }
-  } noraise {
-    value => value
+    let text = report.to_json() + "\n"
+    match opts.report {
+      Some(path) if path != "-" => {
+        if !write_text_atomic(path, text) {
+          eprintln("cannot write the GC instrument report")
+          return 2
+        }
+      }
+      _ => ()
+    }
+    if report_to_stdout {
+      println(text)
+    } else if out_path == "-" {
+      eprintln(text)
+    } else if opts.json {
+      println(text)
+    } else {
+      print_gc_instrument2_summary(report)
+    }
+    artifact
+  } else {
+    let (artifact, report) = try @gcprofile.gc_instrument_v1(bytes) catch {
+      error => {
+        eprintln("gc-instrument: " + error.describe())
+        return 2
+      }
+    } noraise {
+      value => value
+    }
+    let text = report.to_json() + "\n"
+    match opts.report {
+      Some(path) if path != "-" => {
+        if !write_text_atomic(path, text) {
+          eprintln("cannot write the GC instrument report")
+          return 2
+        }
+      }
+      _ => ()
+    }
+    if report_to_stdout {
+      println(text)
+    } else if out_path == "-" {
+      eprintln(text)
+    } else if opts.json {
+      println(text)
+    } else {
+      print_gc_instrument_summary(report)
+    }
+    artifact
   }
   if !write_output_atomic(out_path, metered) {
     eprintln("cannot write the metered module")
     return 2
   }
-  let text = report.to_json() + "\n"
-  match opts.report {
-    Some(path) if path != "-" => {
-      if !write_text_atomic(path, text) {
-        eprintln("cannot write the GC instrument report")
-        return 2
-      }
-    }
-    _ => ()
-  }
-  let binary_stdout = out_path == "-"
-  if report_to_stdout {
-    println(text)
-  } else if binary_stdout {
-    eprintln(text)
-  } else if opts.json {
-    println(text)
-  } else {
-    print_gc_instrument_summary(report)
-  }
   0
+}
+
+///|
+fn print_gc_instrument2_summary(report : @gcprofile.GcInstrument2Report) -> Unit {
+  println(
+    "gc-instrument: " +
+    report.status +
+    " (" +
+    report.profile_version +
+    ")",
+  )
+  println("  cost_model=" + report.cost_model)
+  println("  layout=" + report.layout_id + " sha256=" + report.layout_sha256)
+  println("  original_sha256=" + report.original_sha256)
+  println("  instrumented_sha256=" + report.instrumented_sha256)
+  println(
+    "  bodies=" +
+    report.body_count.to_string() +
+    " sites=" +
+    report.site_count.to_string() +
+    " precharge=" +
+    report.precharge_sites.to_string() +
+    " runtime=" +
+    report.runtime_sites.to_string(),
+  )
+  println(
+    "  static_cost_total=" +
+    (match report.static_cost_total {
+      Some(value) => value.to_string()
+      None => "null"
+    }) +
+    " runtime_operand=" +
+    report.runtime_operand,
+  )
+  for site in report.sites {
+    println(
+      "  body[" +
+      site.body_index.to_string() +
+      "] @" +
+      site.offset.to_string() +
+      " " +
+      site.name +
+      " " +
+      site.checkpoint +
+      " cost=" +
+      (match site.cost {
+        Some(value) => value.to_string()
+        None => "null"
+      }),
+    )
+  }
+  println("  report_sha256=" + report.report_sha256)
 }
 
 ///|

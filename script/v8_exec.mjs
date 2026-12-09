@@ -75,9 +75,18 @@ if (expectSha) {
 }
 
 let inst;
+const hostImports = {
+  spectest: {
+    print_char: () => {},
+    print_i32: () => {},
+    print_i64: () => {},
+    print_f32: () => {},
+    print_f64: () => {},
+  },
+};
 try {
   const mod = await WebAssembly.compile(bytes);
-  inst = await WebAssembly.instantiate(mod, {});
+  inst = await WebAssembly.instantiate(mod, hostImports);
 } catch (e) {
   out.stage = "instantiate";
   out.error = String(e);

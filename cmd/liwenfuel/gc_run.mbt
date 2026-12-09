@@ -365,6 +365,215 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
     Some(value) => value
     None => return 2
   }
+  if opts.profile == Some("gc-restricted-2") {
+    let check = try @gcprofile.gc_instrument_check_v2(original, metered) catch {
+      error => {
+        eprintln("gc-run: " + error.describe())
+        return 2
+      }
+    } noraise {
+      value => value
+    }
+    if check.status != "verified" || !check.erased_bytes_equal {
+      eprintln(
+        "gc-run: the metered module is not the verified instrumented form of the original",
+      )
+      for mismatch in check.mismatches {
+        eprintln("  " + mismatch)
+      }
+      return 2
+    }
+    let decoded = try @wasm.decode_module_gc_v2(original) catch {
+      error => {
+        eprintln("gc-run: " + error.describe())
+        return 2
+      }
+    } noraise {
+      value => value
+    }
+    let costs = try @gcprofile.gc_cost_sites_v2(original) catch {
+      error => {
+        eprintln("gc-run: " + error.describe())
+        return 2
+      }
+    } noraise {
+      value => value
+    }
+    let shape : @gcprofile.GcRunShape = {
+      export_name,
+      func_index: -1,
+      body_index: -1,
+      shape: @gcprofile.GC_RUN_SHAPE_CONTROL_FLOW,
+      shape_reason: "gc-restricted-2 metering; no static shape analysis",
+      body_count: decoded.codes.length(),
+      site_count: costs.gc_instruction_count,
+      static_cost_total: match costs.total_cost {
+        Some(value) => value
+        None => 0L
+      },
+      expected_charge: 0L,
+      bound_kind: "none",
+      bound: 0L,
+      reachable_body_count: 0,
+      reachable_site_count: 0,
+      call_edge_count: 0,
+      max_body_executions: 0L,
+      control_flow_opcodes: [],
+    }
+    let engines : Array[@gcprofile.GcRunEngineReport] = []
+    let incomparable : Array[@gcprofile.GcRunIncomparable] = []
+    if engine == "v8" || engine == "both" {
+      let (original_side, original_version) = gc_run_v8_side(
+        original, export_name, opts.args, -1L, false,
+      )
+      let (metered_side, metered_version) = gc_run_v8_side(
+        metered,
+        export_name,
+        opts.args,
+        (if budget_explicit { budget } else { -1L }),
+        budget_explicit,
+      )
+      let version = if original_version != "unknown" {
+        original_version
+      } else {
+        metered_version
+      }
+      let ledger = metered_side.executed && metered_side.fuel_before != "null" &&
+        metered_side.fuel_after != "null"
+      let trap_class = metered_side.executed && metered_side.status != "null"
+      engines.push(
+        @gcprofile.gc_run_assess(
+          shape,
+          budget,
+          "v8",
+          version,
+          original_side,
+          metered_side,
+          @gcprofile.GcRunComparability::{
+            semantics: true,
+            ledger,
+            trap_class,
+          },
+        ),
+      )
+      if original_side.executed && original_side.status == "null" {
+        incomparable.push(
+          @gcprofile.GcRunIncomparable::{
+            engine: "v8",
+            field: "original.trap_class",
+            reason: "original module does not export the metering ABI; the trap class is compared on the metered side only",
+          },
+        )
+      }
+    }
+    if engine == "wasm5" || engine == "both" {
+      let (original_side, original_version) = gc_run_wasm5_side(
+        original, export_name, opts.args,
+      )
+      let (metered_side, metered_version) = gc_run_wasm5_side(
+        metered, export_name, opts.args,
+      )
+      let version = if original_version != "unknown" {
+        original_version
+      } else {
+        metered_version
+      }
+      engines.push(
+        @gcprofile.gc_run_assess(
+          shape,
+          budget,
+          "wasm5",
+          version,
+          original_side,
+          metered_side,
+          @gcprofile.GcRunComparability::{
+            semantics: true,
+            ledger: false,
+            trap_class: false,
+          },
+        ),
+      )
+      incomparable.push(
+        @gcprofile.GcRunIncomparable::{
+          engine: "wasm5",
+          field: "fuel",
+          reason: "process-per-call adapter cannot observe the ledger",
+        },
+      )
+      incomparable.push(
+        @gcprofile.GcRunIncomparable::{
+          engine: "wasm5",
+          field: "status",
+          reason: "process-per-call adapter reads a fresh instance after a trap",
+        },
+      )
+      incomparable.push(
+        @gcprofile.GcRunIncomparable::{
+          engine: "wasm5",
+          field: "trap_class",
+          reason: "process-per-call adapter cannot classify the trapping instance",
+        },
+      )
+    }
+    incomparable.push(
+      @gcprofile.GcRunIncomparable::{
+        engine: "static",
+        field: "bound",
+        reason: "gc-restricted-2 metering does not claim a static upper bound",
+      },
+    )
+    let report = @gcprofile.gc_run_report_build_v2(
+      shape,
+      opts.args,
+      budget,
+      budget_explicit,
+      @cert.sha256_hex(original),
+      @cert.sha256_hex(metered),
+      check.erased_sha256,
+      check.erased_bytes_equal,
+      check.status,
+      engines,
+      incomparable,
+    )
+    let text = report.to_json()
+    let to_stdout = match opts.output {
+      Some("-") => true
+      _ => false
+    }
+    match opts.output {
+      Some(path) if path != "-" => {
+        if !write_text_atomic(path, text) {
+          eprintln("cannot write the GC run report")
+          return 2
+        }
+        if opts.json {
+          println(text)
+        } else {
+          print_gc_run_summary(report)
+        }
+      }
+      _ =>
+        if opts.json || to_stdout {
+          println(text)
+        } else {
+          print_gc_run_summary(report)
+        }
+    }
+    match report.status {
+      "failed" => return 1
+      "not-executed" => return 3
+      _ => return 0
+    }
+  }
+  match opts.profile {
+    None | Some("gc-restricted-1") => ()
+    Some(other) => {
+      eprintln(
+        "gc-run supports gc-restricted-1 or gc-restricted-2, got " + other,
+      )
+      return 1
+    }
+  }
   let check = try
     @gcprofile.gc_instrument_check_v1(original, metered, None)
   catch {

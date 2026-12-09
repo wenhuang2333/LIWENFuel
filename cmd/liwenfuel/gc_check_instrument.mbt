@@ -17,7 +17,7 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
   }
   if opts.positional.length() != 2 {
     eprintln(
-      "usage: liwenfuel gc-check-instrument <original.wasm> <metered.wasm> [--report FILE] [--json] [-o FILE]",
+      "usage: liwenfuel gc-check-instrument <original.wasm> <metered.wasm> [--profile gc-restricted-1|gc-restricted-2] [--report FILE] [--json] [-o FILE]",
     )
     return 1
   }
@@ -26,6 +26,63 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
   if original_path == "-" && metered_path == "-" {
     eprintln("original and metered modules cannot both read standard input")
     return 1
+  }
+  if opts.profile == Some("gc-restricted-2") {
+    match opts.report {
+      Some(_) => {
+        eprintln("gc-check-instrument does not bind a report for gc-restricted-2")
+        return 1
+      }
+      None => ()
+    }
+    let original = match read_input_or_stdin(original_path) {
+      Some(value) => value
+      None => return 2
+    }
+    let metered = match read_input_or_stdin(metered_path) {
+      Some(value) => value
+      None => return 2
+    }
+    let check = try @gcprofile.gc_instrument_check_v2(original, metered) catch {
+      error => {
+        eprintln("gc-check-instrument: " + error.describe())
+        return 2
+      }
+    } noraise {
+      value => value
+    }
+    let text = check.to_json() + "\n"
+    match opts.output {
+      Some(path) if path != "-" => {
+        if !write_text_atomic(path, text) {
+          eprintln("cannot write the GC instrument check report")
+          return 2
+        }
+        if opts.json {
+          println(text)
+        } else {
+          print_gc_instrument2_check_summary(check)
+        }
+      }
+      _ => if opts.json {
+        println(text)
+      } else {
+        print_gc_instrument2_check_summary(check)
+      }
+    }
+    if check.status == "verified" {
+      return 0
+    }
+    return 3
+  }
+  match opts.profile {
+    None | Some("gc-restricted-1") => ()
+    Some(other) => {
+      eprintln(
+        "gc-check-instrument supports gc-restricted-1 or gc-restricted-2, got " + other,
+      )
+      return 1
+    }
   }
   let report_path = match opts.report {
     Some("-") => {
@@ -117,6 +174,34 @@ fn print_gc_instrument_check_summary(
     (if check.erased_bytes_equal { "true" } else { "false" }) +
     " report_bound=" +
     (if check.report_bound { "true" } else { "false" }),
+  )
+  println("  erased_sha256=" + check.erased_sha256)
+  for mismatch in check.mismatches {
+    println("  mismatch: " + mismatch)
+  }
+  println("  check_sha256=" + check.check_sha256)
+}
+
+///|
+fn print_gc_instrument2_check_summary(
+  check : @gcprofile.GcInstrument2CheckReport,
+) -> Unit {
+  println(
+    "gc-check-instrument: " +
+    check.status +
+    " (" +
+    check.profile_version +
+    ")",
+  )
+  println(
+    "  expected_sites=" +
+    check.expected_sites.to_string() +
+    " checked_sites=" +
+    check.checked_sites.to_string(),
+  )
+  println(
+    "  erased_bytes_equal=" +
+    (if check.erased_bytes_equal { "true" } else { "false" }),
   )
   println("  erased_sha256=" + check.erased_sha256)
   for mismatch in check.mismatches {

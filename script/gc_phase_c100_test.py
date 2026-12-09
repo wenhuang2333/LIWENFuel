@@ -349,12 +349,23 @@ def main():
     check("gc-restricted-0 remains defined-unsupported",
           profile0 is not None and profile0.get("status") == "defined-unsupported")
 
-    # 5. Decoding is not metering: gc-instrument refuses the Phase B profile
-    #    and never writes an output file.
+    # 5. Metering under the Phase B profile is available since C107: the
+    #    instrumented artifact and its report are written instead of refused.
     target = work / "probe-metered.wasm"
-    rc, out, err = run(cli, "gc-instrument", PROBE, "--profile", V2_PROFILE, "-o", target)
-    check("gc-instrument refuses gc-restricted-2", rc == 1, f"exit={rc} {err.strip()[:120]}")
-    check("gc-instrument wrote no output", not target.exists(), str(target))
+    report = work / "probe-metered.report.json"
+    rc, out, err = run(cli, "gc-instrument", PROBE, "--profile", V2_PROFILE,
+                       "-o", target, "--report", report)
+    check("gc-instrument instruments gc-restricted-2", rc == 0,
+          f"exit={rc} {err.strip()[:120]}")
+    check("gc-instrument wrote the metered artifact", target.exists(), str(target))
+    try:
+        instrumented = json.loads(report.read_text())
+    except (OSError, json.JSONDecodeError):
+        instrumented = None
+    check("gc-instrument report is instrumented",
+          instrumented is not None
+          and instrumented.get("status") in ("instrumented-static", "instrumented-dynamic"),
+          str(instrumented.get("status") if instrumented else None))
 
     # 6. Structural inventory on the artifact is unchanged: 36 instructions,
     #    nine subopcodes.

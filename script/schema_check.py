@@ -712,6 +712,15 @@ def main():
     if rc != 0:
         print(f"schema: FAIL could not prepare the gc-erase fixture: {err.strip()[:120]}")
         return 1
+    gc_v2_source = "examples/moonbit_gc/probe.wasm"
+    gc_v2_metered = work / "gc-probe-v2.metered.wasm"
+    gc_v2_report = work / "gc-probe-v2.instrument.json"
+    rc, _, err = run(cli, ["gc-instrument", gc_v2_source, "--profile",
+                           "gc-restricted-2", "-o", str(gc_v2_metered),
+                           "--report", str(gc_v2_report)], root)
+    if rc != 0:
+        print(f"schema: FAIL could not prepare the gc v2 fixture: {err.strip()[:120]}")
+        return 1
 
     cases = []
     def add(case, argv, schema, expected_rc=0):
@@ -822,6 +831,16 @@ def main():
     add("gc-instrument-check-mismatch", ["gc-check-instrument", str(gc_cast),
         str(gc_erased), "--json"], "gc-instrument-check.schema.json",
         expected_rc=3)
+    add("gc-instrument-v2", ["gc-instrument", gc_v2_source, "--profile",
+        "gc-restricted-2", "-o", str(gc_v2_metered),
+        "--report", str(gc_v2_report), "--json"],
+        "gc-instrument-v2.schema.json")
+    add("gc-instrument-check-v2", ["gc-check-instrument", gc_v2_source,
+        str(gc_v2_metered), "--profile", "gc-restricted-2", "--json"],
+        "gc-instrument-check-v2.schema.json")
+    add("gc-run-v2-v8", ["gc-run", gc_v2_source, str(gc_v2_metered),
+        "--profile", "gc-restricted-2", "--export", "_start", "--engine", "v8",
+        "--json"], "gc-run-report-v3.schema.json")
     add("gc-run-v8", ["gc-run", str(gc_cast), str(gc_metered), "--export", "run",
         "--engine", "v8", "--json"], "gc-run-report-v2.schema.json")
     add("gc-run-v8-exhausted", ["gc-run", str(gc_cast), str(gc_metered), "--export",

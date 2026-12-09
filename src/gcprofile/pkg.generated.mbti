@@ -38,6 +38,20 @@ pub const GC_GRAPH_CHECK_SCHEMA_VERSION : String = "gc-graph-check-v1"
 
 pub const GC_GRAPH_REPORT_MAX_TYPES : Int32 = 1048576
 
+pub const GC_INSTRUMENT2_CHECK_SCHEMA_VERSION : String = "gc-instrument-check-v2"
+
+pub const GC_INSTRUMENT2_CHECK_STATUS : String = "verified"
+
+pub const GC_INSTRUMENT2_MISMATCH_STATUS : String = "mismatch"
+
+pub const GC_INSTRUMENT2_RUNTIME_OPERAND : String = "length"
+
+pub const GC_INSTRUMENT2_SCHEMA_VERSION : String = "gc-instrument-v2"
+
+pub const GC_INSTRUMENT2_STATUS_DYNAMIC : String = "instrumented-dynamic"
+
+pub const GC_INSTRUMENT2_STATUS_STATIC : String = "instrumented-static"
+
 pub const GC_INSTRUMENT_CHECK_SCHEMA_VERSION : String = "gc-instrument-check-v1"
 
 pub const GC_INSTRUMENT_CHECK_STATUS : String = "verified"
@@ -61,6 +75,8 @@ pub const GC_INVENTORY_REPORT_MAX_INSTRUCTIONS : Int32 = 1048576
 pub const GC_INVENTORY_SCHEMA_VERSION : String = "gc-instruction-inventory-v1"
 
 pub const GC_METERING_LAYOUT_V1_ID : String = "gc-metering-layout-v1"
+
+pub const GC_METERING_LAYOUT_V2_ID : String = "gc-metering-layout-v2"
 
 pub const GC_METERING_PLAN_SCHEMA_VERSION : String = "gc-metering-plan-v1"
 
@@ -160,6 +176,8 @@ pub const GC_RUN_STATUS_NOT_EXECUTED : String = "not-executed"
 
 pub const GC_RUN_STATUS_PASSED : String = "passed"
 
+pub const GC_RUN_V2_SCHEMA_VERSION : String = "gc-run-report-v3"
+
 pub const GC_TYPE_CHECK_SCHEMA_VERSION : String = "gc-type-check-v1"
 
 pub const GC_TYPE_GRAPH_SCHEMA_VERSION : String = "gc-type-graph-v1"
@@ -228,6 +246,8 @@ pub fn gc_cost_sites_v2(Bytes) -> GcCostSitesReport raise @wasm.LfError
 
 pub fn gc_erase_v1(Bytes) -> Bytes raise @wasm.LfError
 
+pub fn gc_erase_v2(Bytes) -> Bytes raise @wasm.LfError
+
 pub fn gc_graph_check(Bytes, GcTypeGraphReport) -> GcGraphCheck raise @wasm.LfError
 
 pub fn gc_graph_report_check(Bytes, String) -> GcGraphCheck raise @wasm.LfError
@@ -240,7 +260,11 @@ pub fn gc_instruction_inventory_report_v1(Bytes) -> GcInstructionInventoryReport
 
 pub fn gc_instrument_check_v1(Bytes, Bytes, GcInstrumentReport?) -> GcInstrumentCheckReport raise @wasm.LfError
 
+pub fn gc_instrument_check_v2(Bytes, Bytes) -> GcInstrument2CheckReport raise @wasm.LfError
+
 pub fn gc_instrument_v1(Bytes) -> (Bytes, GcInstrumentReport) raise @wasm.LfError
+
+pub fn gc_instrument_v2(Bytes) -> (Bytes, GcInstrument2Report) raise @wasm.LfError
 
 pub fn gc_inventory_check(Bytes, GcInstructionInventoryReport) -> GcInventoryCheck raise @wasm.LfError
 
@@ -253,6 +277,10 @@ pub fn gc_inventory_report_check_for(Bytes, String, String) -> GcInventoryCheck 
 pub fn gc_metering_layout_v1_canonical() -> String
 
 pub fn gc_metering_layout_v1_sha256() -> String
+
+pub fn gc_metering_layout_v2_canonical() -> String
+
+pub fn gc_metering_layout_v2_sha256() -> String
 
 pub fn gc_metering_plan(Bytes) -> GcMeteringPlan raise @wasm.LfError
 
@@ -297,6 +325,8 @@ pub fn gc_run_assess(GcRunShape, Int64, String, String, GcRunSide, GcRunSide, Gc
 pub fn gc_run_export_param_kinds(Bytes, String) -> Array[Int32] raise @wasm.LfError
 
 pub fn gc_run_report_build(GcRunShape, Array[String], Int64, Bool, String, String, String, Bool, String, Array[GcRunEngineReport], Array[GcRunIncomparable]) -> GcRunReport
+
+pub fn gc_run_report_build_v2(GcRunShape, Array[String], Int64, Bool, String, String, String, Bool, String, Array[GcRunEngineReport], Array[GcRunIncomparable]) -> GcRunReport
 
 pub fn gc_run_shape(Bytes, String) -> GcRunShape raise @wasm.LfError
 
@@ -496,6 +526,69 @@ pub(all) struct GcInstructionInventoryReport {
 }
 pub fn GcInstructionInventoryReport::canonical(Self) -> String
 pub fn GcInstructionInventoryReport::to_json(Self) -> String
+
+pub(all) struct GcInstrument2CheckReport {
+  schema_version : String
+  profile_version : String
+  cost_model : String
+  cost_model_sha256 : String
+  layout_id : String
+  layout_sha256 : String
+  status : String
+  original_sha256 : String
+  instrumented_sha256 : String
+  erased_sha256 : String
+  erased_bytes_equal : Bool
+  report_bound : Bool
+  expected_sites : Int32
+  checked_sites : Int32
+  mismatches : Array[String]
+  check_sha256 : String
+}
+pub fn GcInstrument2CheckReport::canonical(Self) -> String
+pub fn GcInstrument2CheckReport::to_json(Self) -> String
+
+pub(all) struct GcInstrument2Report {
+  schema_version : String
+  profile_version : String
+  cost_model : String
+  cost_model_sha256 : String
+  layout_id : String
+  layout_sha256 : String
+  status : String
+  original_sha256 : String
+  instrumented_sha256 : String
+  erased_sha256 : String
+  start_fuel : Int64
+  body_count : Int32
+  instruction_count : Int32
+  site_count : Int32
+  precharge_sites : Int32
+  runtime_sites : Int32
+  charge_points : Int32
+  static_cost_total : Int64?
+  runtime_operand : String
+  receipt_ready : Bool
+  sites : Array[GcInstrument2Site]
+  report_sha256 : String
+}
+pub fn GcInstrument2Report::canonical(Self) -> String
+pub fn GcInstrument2Report::to_json(Self) -> String
+
+pub(all) struct GcInstrument2Site {
+  body_index : Int32
+  offset : Int32
+  subopcode : Int32
+  name : String
+  checkpoint : String
+  units : Int64?
+  cost : Int64?
+  runtime_operand : String?
+  zero_length : String
+  overflow : String
+  trap_order : String
+}
+pub fn GcInstrument2Site::canonical(Self) -> String
 
 pub(all) struct GcInstrumentCheckReport {
   schema_version : String

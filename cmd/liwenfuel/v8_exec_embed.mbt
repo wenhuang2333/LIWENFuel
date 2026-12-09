@@ -79,9 +79,18 @@ const V8_EXEC_SOURCE : String =
   "}\n" +
   "\n" +
   "let inst;\n" +
+  "const hostImports = {\n" +
+  "  spectest: {\n" +
+  "    print_char: () => {},\n" +
+  "    print_i32: () => {},\n" +
+  "    print_i64: () => {},\n" +
+  "    print_f32: () => {},\n" +
+  "    print_f64: () => {},\n" +
+  "  },\n" +
+  "};\n" +
   "try {\n" +
   "  const mod = await WebAssembly.compile(bytes);\n" +
-  "  inst = await WebAssembly.instantiate(mod, {});\n" +
+  "  inst = await WebAssembly.instantiate(mod, hostImports);\n" +
   "} catch (e) {\n" +
   "  out.stage = \"instantiate\";\n" +
   "  out.error = String(e);\n" +
