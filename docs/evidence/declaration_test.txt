@@ -1,0 +1,3 @@
+release-declarations: 45/45 CLI source files declared native-only
+release-declarations: workspace wasm/wasm-gc/js checks each report only the expected [4067] native-only executable error
+release-declarations: 14/14 cases passed
