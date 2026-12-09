@@ -1,0 +1,37 @@
+gc-phase-c101-baseline: gc-phase-c101-baseline-1
+date: 2026-12-09
+profile-v2: gc-restricted-2 (defined-decode)
+profile-v2-sha256: 40463522ae46b06092f290ee74c4800bc8ac71da318a0aac99a2a4225044e98a
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v2-sha256: 50a86cc61172ea84b37b9dd89c70f5928a5dc11787ffb3d1c6b7a58a75f06aa0
+cost-v2-status: defined-decode
+cost-v2-receipt-ready-rules: 0
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 312
+source-digest-sha256: 2381147c63f4c09b7ae96d733414356a05a76b61a829d352489f9940b0d98338
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+fixture-probe-original-sha256: 04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493
+fixture-probe-size: 4053
+cost-sites-probe: 36 GC instructions; 32 resolve and 4 stay unresolved (3 array.new, 1 array.new_data); status cost-unresolved, total_cost null
+probe-report-sha256: bee58a935e86c1be6428c76a27ef79411ecbab3cd75bf398f44ac15db35e8298
+length-formula: array.new_fixed uses its immediate element count; array.new, array.new_default, array.new_data, array.new_elem, array.fill, array.copy, array.init_data and array.init_elem use the top-of-stack length, resolved only when the immediately preceding instruction is a literal i32.const n
+zero-length: charge-base; an empty array still pays the base price of 3
+trap-and-overflow: checked-i64; negative length and overflow stay unresolved; precharge-then-trap
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c101_test 109/109 cases passed
+external: wasm-tools validate 10/10 modules accepted
+unit-tests: src/wasm and src/gcprofile 1035/1035 on each of wasm, wasm-gc, js, native; integration native 155/155 including the probe decode roundtrip
+schema: 87 cases validated, 2 strict-pattern negative controls, 0 not executed
+contract-c100: gc_phase_c100_test 68/68 cases passed
+contract-c99: gc_phase_c99_test 100/100 cases passed
+contract-c98: gc_phase_c98_test 286/286 cases passed
+contract-c97: gc_phase_c97_test 41/41 cases passed
+contract-c96: gc_phase_c96_test 177/177 cases passed
+contract-c95: gc_phase_c95_test 121/121 cases passed
+contract-c94: gc_phase_c94_test 168/168 cases passed
+contract-c93: gc_phase_c93_test 236/236 cases passed
+contract-c92: gc_phase_c92_test 327/327 cases passed
+contract-c91: gc_phase_c91_test 161/161 cases passed
+contract-c90: gc_phase_c90_test 257/257 cases passed
+gate: sh script/check.sh exit 0 on source commit 4aa71ab (core gate all green; 288 evidence files and 95 release artifacts; dirty=false)

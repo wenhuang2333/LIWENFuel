@@ -11,9 +11,9 @@
   },
   "current": {
     "path": "docs/evidence/corpus.json",
-    "sha256": "5b0f0065515786fb04fb85c48f4982169610ad82836e6ec10442046364989232",
+    "sha256": "27ba03a0a322fb2a0981c6648c0afffa69014ac0d2e5e1868a410361c31420a0",
     "schema_version": "mwcb-report-v1",
-    "generated_at": "2026-12-09T09:46:14Z",
+    "generated_at": "2026-12-09T10:16:31Z",
     "case_count": 38,
     "summary": "corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)"
   },
@@ -33,7 +33,7 @@
       {
         "field": "cli.sha256",
         "previous": "9237dc2759a490a368e7c64b346e5dfbecf93c3b8ef7f60f57f28d76cc836029",
-        "current": "d6e8dfca01a2599b9aac4dd4f5fbc0d5bc84d981a2a4bc22295dbb13056929d9"
+        "current": "267ce67fc6cf78b04a697a4c0b1037c4bf856d27f1f6f37a1b75a38cd9054ba8"
       },
       {
         "field": "tools.moon",
