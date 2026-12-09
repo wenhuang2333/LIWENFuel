@@ -1,0 +1,3 @@
+gc-phase-c100: probe.wasm decodes end to end under gc-restricted-2 (36 GC instructions, 6 GC type entries); closed profiles still reject at 0xb
+gc-phase-c100: external wasm-tools validate 8/10 modules agreed (8 valid, 2 invalid)
+gc-phase-c100: 68/68 cases passed

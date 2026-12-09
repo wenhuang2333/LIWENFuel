@@ -13,33 +13,33 @@ cli: /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/c
 
 | workload | category | fuel | orig p50 (ns) | met p50 (ns) | overhead | orig bytes | met bytes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| arith_loop_1000 | arithmetic | 7003 | 2584 | 2708 | 1.05x | 57 | 382 |
-| mem_store_512 | memory | 6147 | 4750 | 4458 | 0.94x | 69 | 394 |
-| bulk_fill_1024 | bulk-memory | 142 | 3458 | 3500 | 1.01x | 51 | 344 |
-| control_branch_1000 | control-flow | 7003 | 2458 | 2541 | 1.03x | 57 | 382 |
-| call_loop_100 | function | 703 | 667 | 583 | 0.87x | 57 | 382 |
-| bulk_copy_512 | bulk-memory | 78 | 500 | 458 | 0.92x | 52 | 345 |
-| mixed_256 | mixed | 3075 | 3625 | 3542 | 0.98x | 69 | 394 |
-| table_fill_1024 | table | 104 | 4333 | 4459 | 1.03x | 53 | 345 |
-| table_copy_512 | table | 526 | 500 | 459 | 0.92x | 54 | 347 |
-| table_grow_8 | table | 104 | 666 | 792 | 1.19x | 50 | 342 |
-| small_const | small | 1 | 458 | 417 | 0.91x | 36 | 327 |
+| arith_loop_1000 | arithmetic | 7003 | 2000 | 2083 | 1.04x | 57 | 382 |
+| mem_store_512 | memory | 6147 | 3708 | 4083 | 1.10x | 69 | 394 |
+| bulk_fill_1024 | bulk-memory | 142 | 3208 | 3208 | 1.00x | 51 | 344 |
+| control_branch_1000 | control-flow | 7003 | 2125 | 2083 | 0.98x | 57 | 382 |
+| call_loop_100 | function | 703 | 500 | 500 | 1.00x | 57 | 382 |
+| bulk_copy_512 | bulk-memory | 78 | 500 | 416 | 0.83x | 52 | 345 |
+| mixed_256 | mixed | 3075 | 3666 | 3208 | 0.88x | 69 | 394 |
+| table_fill_1024 | table | 104 | 3917 | 3875 | 0.99x | 53 | 345 |
+| table_copy_512 | table | 526 | 417 | 458 | 1.10x | 54 | 347 |
+| table_grow_8 | table | 104 | 583 | 583 | 1.00x | 50 | 342 |
+| small_const | small | 1 | 375 | 333 | 0.89x | 36 | 327 |
 
 ## Percentiles (instrumented, ns)
 
 | workload | p50 | p95 | p99 |
 | --- | --- | --- | --- |
-| arith_loop_1000 | 2708 | 18333 | 18333 |
-| mem_store_512 | 4458 | 21708 | 21708 |
-| bulk_fill_1024 | 3500 | 25250 | 25250 |
-| control_branch_1000 | 2541 | 14916 | 14916 |
-| call_loop_100 | 583 | 14500 | 14500 |
-| bulk_copy_512 | 458 | 21833 | 21833 |
-| mixed_256 | 3542 | 17833 | 17833 |
-| table_fill_1024 | 4459 | 16666 | 16666 |
-| table_copy_512 | 459 | 19667 | 19667 |
-| table_grow_8 | 792 | 14084 | 14084 |
-| small_const | 417 | 9750 | 9750 |
+| arith_loop_1000 | 2083 | 12917 | 12917 |
+| mem_store_512 | 4083 | 19167 | 19167 |
+| bulk_fill_1024 | 3208 | 21750 | 21750 |
+| control_branch_1000 | 2083 | 13583 | 13583 |
+| call_loop_100 | 500 | 11542 | 11542 |
+| bulk_copy_512 | 416 | 18292 | 18292 |
+| mixed_256 | 3208 | 15458 | 15458 |
+| table_fill_1024 | 3875 | 16792 | 16792 |
+| table_copy_512 | 458 | 17666 | 17666 |
+| table_grow_8 | 583 | 12375 | 12375 |
+| small_const | 333 | 8750 | 8750 |
 
 ## How to read this
 
