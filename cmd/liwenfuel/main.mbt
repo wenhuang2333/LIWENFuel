@@ -52,6 +52,7 @@ async fn run_cli(argv : Array[String]) -> Int32 {
     "gc-check-type" => cmd_gc_check_type(argv)
     "gc-inventory" => cmd_gc_inventory(argv)
     "gc-cost" => cmd_gc_cost(argv)
+    "gc-cost-sites" => cmd_gc_cost_sites(argv)
     "gc-check-cost" => cmd_gc_check_cost(argv)
     "gc-metering-plan" => cmd_gc_metering_plan(argv)
     "gc-instrument" => cmd_gc_instrument(argv)
@@ -165,6 +166,9 @@ fn print_usage() -> Unit {
   )
   println(
     "  gc-cost [--profile VERSION]             print the GC cost model (no receipts)",
+  )
+  println(
+    "  gc-cost-sites <module.wasm> [--profile gc-restricted-2]  derive per-site GC costs",
   )
   println(
     "  gc-check-cost [--profile VERSION] [--cost FILE]  independently rebuild and compare the cost model",

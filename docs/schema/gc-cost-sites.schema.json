@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/gc-cost-sites.schema.json",
+  "title": "gc-cost-sites-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_version",
+    "cost_model",
+    "cost_model_sha256",
+    "module_sha256",
+    "status",
+    "body_count",
+    "gc_instruction_count",
+    "resolved_sites",
+    "unresolved_sites",
+    "total_cost",
+    "sites",
+    "report_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "gc-cost-sites-v1" },
+    "profile_version": { "const": "gc-restricted-2" },
+    "cost_model": { "const": "gc-cost-v2" },
+    "cost_model_sha256": { "$ref": "#/$defs/hex" },
+    "module_sha256": { "$ref": "#/$defs/hex" },
+    "status": { "enum": ["no-gc-instructions", "cost-resolved", "cost-unresolved"] },
+    "body_count": { "type": "integer", "minimum": 0 },
+    "gc_instruction_count": { "type": "integer", "minimum": 0, "maximum": 1048576 },
+    "resolved_sites": { "type": "integer", "minimum": 0 },
+    "unresolved_sites": { "type": "integer", "minimum": 0 },
+    "total_cost": { "type": ["integer", "null"], "minimum": 0 },
+    "sites": {
+      "type": "array",
+      "maxItems": 1048576,
+      "items": { "$ref": "#/$defs/site" }
+    },
+    "report_sha256": { "$ref": "#/$defs/hex" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "no-gc-instructions" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "gc_instruction_count": { "const": 0 },
+          "resolved_sites": { "const": 0 },
+          "unresolved_sites": { "const": 0 },
+          "total_cost": { "const": null },
+          "sites": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "cost-resolved" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "gc_instruction_count": { "minimum": 1 },
+          "unresolved_sites": { "const": 0 },
+          "total_cost": { "type": "integer" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "cost-unresolved" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "gc_instruction_count": { "minimum": 1 },
+          "unresolved_sites": { "minimum": 1 },
+          "total_cost": { "const": null }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "body_index",
+        "offset",
+        "subopcode",
+        "name",
+        "source",
+        "operand",
+        "units",
+        "base",
+        "per_unit",
+        "cost",
+        "reason"
+      ],
+      "properties": {
+        "body_index": { "type": "integer", "minimum": 0 },
+        "offset": { "type": "integer", "minimum": 0 },
+        "subopcode": { "type": "integer", "minimum": 0, "maximum": 23 },
+        "name": { "type": "string", "minLength": 1 },
+        "source": { "enum": ["static", "operand-length", "immediate-count"] },
+        "operand": { "type": "string", "minLength": 1 },
+        "units": { "type": "integer", "minimum": 0 },
+        "base": { "type": "integer", "minimum": 0 },
+        "per_unit": { "type": "integer", "minimum": 0 },
+        "cost": { "type": ["integer", "null"], "minimum": 0 },
+        "reason": {
+          "enum": [
+            "static",
+            "immediate-count",
+            "literal-length",
+            "operand-length-not-literal",
+            "negative-length",
+            "cost-overflow",
+            "rule-absent"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "reason": { "enum": ["static", "immediate-count", "literal-length"] } }, "required": ["reason"] },
+          "then": { "properties": { "cost": { "type": "integer" } } }
+        },
+        {
+          "if": { "properties": { "reason": { "enum": ["operand-length-not-literal", "negative-length", "cost-overflow", "rule-absent"] } }, "required": ["reason"] },
+          "then": { "properties": { "cost": { "const": null } } }
+        }
+      ]
+    }
+  }
+}

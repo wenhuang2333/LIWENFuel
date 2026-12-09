@@ -22,6 +22,8 @@ pub const GC_COST_MODEL_STATUS : String = "evaluating"
 
 pub const GC_COST_RECHECK_SCHEMA_VERSION : String = "gc-cost-recheck-v1"
 
+pub const GC_COST_SITES_SCHEMA_VERSION : String = "gc-cost-sites-v1"
+
 pub const GC_COST_V1_MODEL_ID : String = "gc-cost-v1"
 
 pub const GC_COST_V1_MODEL_STATUS : String = "defined-analysis"
@@ -200,6 +202,8 @@ pub fn gc_cost_rule(Int32) -> GcCostRule?
 
 pub fn gc_cost_rule_v1(Int32) -> GcCostRule?
 
+pub fn gc_cost_rule_v2(Int32) -> GcCostRule?
+
 pub fn gc_cost_rules() -> Array[GcCostRule]
 
 pub fn gc_cost_rules_for_profile(String) -> Array[GcCostRule]?
@@ -207,6 +211,8 @@ pub fn gc_cost_rules_for_profile(String) -> Array[GcCostRule]?
 pub fn gc_cost_rules_v1() -> Array[GcCostRule]
 
 pub fn gc_cost_rules_v2() -> Array[GcCostRule]
+
+pub fn gc_cost_sites_v2(Bytes) -> GcCostSitesReport raise @wasm.LfError
 
 pub fn gc_erase_v1(Bytes) -> Bytes raise @wasm.LfError
 
@@ -383,6 +389,37 @@ pub(all) struct GcCostRule {
   receipt_ready : Bool
 }
 pub fn GcCostRule::cost_for(Self, Int64) -> Int64?
+
+pub(all) struct GcCostSite {
+  body_index : Int32
+  offset : Int32
+  subopcode : Int32
+  name : String
+  source : String
+  operand : String
+  units : Int64
+  base : Int32
+  per_unit : Int32
+  cost : Int64?
+  reason : String
+}
+
+pub(all) struct GcCostSitesReport {
+  schema_version : String
+  profile_version : String
+  cost_model : String
+  cost_model_sha256 : String
+  module_sha256 : String
+  status : String
+  body_count : Int32
+  gc_instruction_count : Int32
+  resolved_sites : Int32
+  unresolved_sites : Int32
+  total_cost : Int64?
+  sites : Array[GcCostSite]
+  report_sha256 : String
+}
+pub fn GcCostSitesReport::to_json(Self) -> String
 
 pub(all) enum GcCostSource {
   Static

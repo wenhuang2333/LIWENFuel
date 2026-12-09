@@ -116,6 +116,7 @@
 - [GC-PHASE-C98-BASELINE.md](GC-PHASE-C98-BASELINE.md) — Phase C C98 带参数调用结果条件窗口基线：条件窗口的直接调用在已知实参元组下求值（定义函数、i32/i64 参数、单 i64 结果、单表达式体）；多结果选择、嵌套带参数调用与写入/循环窗口保持未知；286/286 契约与 34 个模块的外部差分
 - [GC-PHASE-C99-BASELINE.md](GC-PHASE-C99-BASELINE.md) — Phase C C99 真实 MoonBit wasm-gc 产物基线：probe.wasm 在两个 Profile 上按 LF-E002“GC (array type)”于 offset 11 保持拒绝，gc-type-graph 22 个类型与 gc-inventory 17 个函数体/36 条指令作为观测；四个合成负例钉住 array/struct/typed-ref/ref.i31 解码边界，ref.test 正例保持 flat 静态 2；100/100 契约与 7 个模块的外部差分
 - [GC-PHASE-C100-BASELINE.md](GC-PHASE-C100-BASELINE.md) — Phase B C100 类型层与 array/struct 解码基线：`gc-restricted-2`（`defined-decode`）接受 rec group、sub/final、struct/array 类型形式、类型化引用与堆类型、0xFB 0x00–0x17，真实产物 probe.wasm 首次为 `accepted-decode`（36 条指令、6 个类型条目），封闭 Profile 仍在 offset 11 拒绝；`gc-cost-v2` 24 条候选规则、0 收据，插桩与运行期收据未开启
+- [GC-PHASE-C101-BASELINE.md](GC-PHASE-C101-BASELINE.md) — Phase B C101 成本站点推导基线：`gc-cost-sites` 把 0xFB 0x00–0x17 绑定到 `gc-cost-v2`，字面长度与立即数求值、非字面长度与负长度明确拒绝；probe.wasm 36 条指令中 32 条解析、4 条未解析，总成本 `null`；规则与身份不变、0 收据
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态
