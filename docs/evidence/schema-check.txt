@@ -40,6 +40,7 @@
   gc-cost: ok (gc-cost-model.schema.json)
   gc-cost-v1: ok (gc-cost-model.schema.json)
   gc-cost-sites: ok (gc-cost-sites.schema.json)
+  gc-check-cost-sites: ok (gc-cost-sites-check.schema.json)
   gc-cost-check: ok (gc-cost-recheck.schema.json)
   gc-cost-check-v1: ok (gc-cost-recheck.schema.json)
   gc-metering-plan: ok (gc-metering-plan.schema.json)
@@ -87,4 +88,4 @@
   stream-context-job: ok (stream-context-job.schema.json)
   verify-erased_sha256-trailing-newline: ok (rejected)
   verify-rejected-violation_code-trailing-newline: ok (rejected)
-schema: 87 case(s) validated, 2 strict-pattern negative control(s), 0 not executed
+schema: 88 case(s) validated, 2 strict-pattern negative control(s), 0 not executed
