@@ -791,6 +791,8 @@ def main():
         "gc-cost-model.schema.json")
     add("gc-cost-sites", ["gc-cost-sites", "examples/moonbit_gc/probe.wasm", "--json"],
         "gc-cost-sites.schema.json")
+    add("gc-precharge-plan", ["gc-precharge-plan", "examples/moonbit_gc/probe.wasm",
+        "--json"], "gc-precharge-plan.schema.json")
     add("gc-check-cost-sites", ["gc-check-cost-sites", "examples/moonbit_gc/probe.wasm",
         "--json"], "gc-cost-sites-check.schema.json")
     add("gc-cost-check", ["gc-check-cost", "--json"], "gc-cost-recheck.schema.json")

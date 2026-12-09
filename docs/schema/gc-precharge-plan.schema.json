@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/gc-precharge-plan.schema.json",
+  "title": "gc-precharge-plan-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_version",
+    "cost_model",
+    "cost_model_sha256",
+    "module_sha256",
+    "status",
+    "body_count",
+    "instruction_count",
+    "precharge_sites",
+    "runtime_sites",
+    "precharge_total",
+    "sites",
+    "plan_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "gc-precharge-plan-v1" },
+    "profile_version": { "const": "gc-restricted-2" },
+    "cost_model": { "const": "gc-cost-v2" },
+    "cost_model_sha256": { "$ref": "#/$defs/hex" },
+    "module_sha256": { "$ref": "#/$defs/hex" },
+    "status": {
+      "enum": ["no-gc-instructions", "precharge-complete", "precharge-deferred"]
+    },
+    "body_count": { "type": "integer", "minimum": 0 },
+    "instruction_count": { "type": "integer", "minimum": 0, "maximum": 1048576 },
+    "precharge_sites": { "type": "integer", "minimum": 0 },
+    "runtime_sites": { "type": "integer", "minimum": 0 },
+    "precharge_total": { "type": ["integer", "null"], "minimum": 0 },
+    "sites": {
+      "type": "array",
+      "maxItems": 1048576,
+      "items": { "$ref": "#/$defs/site" }
+    },
+    "plan_sha256": { "$ref": "#/$defs/hex" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "no-gc-instructions" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "instruction_count": { "const": 0 },
+          "precharge_sites": { "const": 0 },
+          "runtime_sites": { "const": 0 },
+          "precharge_total": { "const": null },
+          "sites": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "precharge-complete" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "instruction_count": { "minimum": 1 },
+          "precharge_sites": { "minimum": 1 },
+          "runtime_sites": { "const": 0 },
+          "precharge_total": { "type": "integer" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "precharge-deferred" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "instruction_count": { "minimum": 1 },
+          "runtime_sites": { "minimum": 1 },
+          "precharge_total": { "const": null }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "body_index",
+        "offset",
+        "subopcode",
+        "name",
+        "checkpoint",
+        "source",
+        "operand",
+        "base",
+        "per_unit",
+        "unit",
+        "units",
+        "cost",
+        "runtime_operand",
+        "zero_length",
+        "overflow",
+        "trap_order",
+        "reason"
+      ],
+      "properties": {
+        "body_index": { "type": "integer", "minimum": 0 },
+        "offset": { "type": "integer", "minimum": 0 },
+        "subopcode": { "type": "integer", "minimum": 0, "maximum": 23 },
+        "name": { "type": "string", "minLength": 1 },
+        "checkpoint": { "enum": ["precharge", "runtime-precharge"] },
+        "source": { "enum": ["static", "operand-length", "immediate-count"] },
+        "operand": { "type": "string", "minLength": 1 },
+        "base": { "type": "integer", "minimum": 0 },
+        "per_unit": { "type": "integer", "minimum": 0 },
+        "unit": { "enum": ["none", "element", "field"] },
+        "units": { "type": ["integer", "null"], "minimum": 0 },
+        "cost": { "type": ["integer", "null"], "minimum": 0 },
+        "runtime_operand": { "type": ["string", "null"], "minLength": 1 },
+        "zero_length": { "enum": ["charge-base", "not-applicable"] },
+        "overflow": { "enum": ["checked-i64", "not-applicable"] },
+        "trap_order": { "const": "precharge-then-trap" },
+        "reason": {
+          "enum": [
+            "static",
+            "immediate-count",
+            "literal-length",
+            "operand-length-not-literal",
+            "negative-length",
+            "cost-overflow",
+            "rule-absent"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "checkpoint": { "const": "precharge" } }, "required": ["checkpoint"] },
+          "then": {
+            "properties": {
+              "cost": { "type": "integer" },
+              "runtime_operand": { "const": null }
+            },
+            "allOf": [
+              {
+                "if": { "properties": { "reason": { "const": "static" } }, "required": ["reason"] },
+                "then": { "properties": { "units": { "const": null } } },
+                "else": { "properties": { "units": { "type": "integer" } } }
+              }
+            ]
+          }
+        },
+        {
+          "if": { "properties": { "checkpoint": { "const": "runtime-precharge" } }, "required": ["checkpoint"] },
+          "then": {
+            "properties": {
+              "cost": { "const": null },
+              "units": { "const": null },
+              "runtime_operand": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -53,6 +53,7 @@ async fn run_cli(argv : Array[String]) -> Int32 {
     "gc-inventory" => cmd_gc_inventory(argv)
     "gc-cost" => cmd_gc_cost(argv)
     "gc-cost-sites" => cmd_gc_cost_sites(argv)
+    "gc-precharge-plan" => cmd_gc_precharge_plan(argv)
     "gc-check-cost-sites" => cmd_gc_check_cost_sites(argv)
     "gc-check-cost" => cmd_gc_check_cost(argv)
     "gc-metering-plan" => cmd_gc_metering_plan(argv)
@@ -170,6 +171,9 @@ fn print_usage() -> Unit {
   )
   println(
     "  gc-cost-sites <module.wasm> [--profile gc-restricted-2]  derive per-site GC costs",
+  )
+  println(
+    "  gc-precharge-plan <module.wasm>         expand cost rules into precharge checkpoints",
   )
   println(
     "  gc-check-cost-sites <module.wasm> [--report FILE]  independently rebuild and compare cost sites",

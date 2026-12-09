@@ -54,6 +54,7 @@ options(
     "gc_inventory.mbt": [ "native" ],
     "gc_cost.mbt": [ "native" ],
     "gc_cost_sites.mbt": [ "native" ],
+    "gc_precharge_plan.mbt": [ "native" ],
     "gc_check_cost_sites.mbt": [ "native" ],
     "identity_manifest.mbt": [ "native" ],
     "check_identity.mbt": [ "native" ],
