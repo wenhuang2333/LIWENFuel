@@ -1,0 +1,42 @@
+gc-phase-c105-baseline: gc-phase-c105-baseline-1
+date: 2026-12-09
+profile-v2: gc-restricted-2 (defined-decode)
+profile-v2-sha256: 40463522ae46b06092f290ee74c4800bc8ac71da318a0aac99a2a4225044e98a
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v2-sha256: 50a86cc61172ea84b37b9dd89c70f5928a5dc11787ffb3d1c6b7a58a75f06aa0
+cost-v2-status: defined-decode
+cost-v2-receipt-ready-rules: 0
+layout-v1-sha256: 28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e
+source-files: 339
+source-digest-sha256: 388731d5c9b411eb6a09142a60cc66faed6906b83fe3882cc261f29b5f4ed9a9
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+probe-sha256: 04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493
+probe-size: 4053
+corpus-sha256: 6269ec158e3a939b67c3541f562fa856379a397b3c42ffe29c8d3f78e39b9c4f
+corpus-size: 4439
+probe-plan-sha256: abeacd0a079c702dbd31d4fc2bfd0c319fe883c830de5c88fe3adadf120ab158
+corpus-plan-sha256: c075f3ba20c3f9b176d00f768d3ab592b635c3155d0515a7bcc0f0d990cbd1fa
+precharge-plan: probe 32 precharge / 4 runtime; corpus 39 / 5; both precharge-deferred with a null total
+precharge-semantics: every runtime site reads length, charges the base at zero length, evaluates base + per_unit * length with checked-i64, and charges before trap
+fixtures: the four literal-length modules are precharge-complete and their totals equal gc-cost-sites; the three runtime modules defer; no-gc has no sites; ref.i31 exits 2
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0
+contract: gc_phase_c105_test 98/98 cases passed
+external: wasm-tools validate 11/11 modules accepted
+unit-tests: src/wasm 112/112 and src/gcprofile 929/929 on each of wasm, wasm-gc, js, native; integration native 155/155
+schema: 89 cases validated, 2 strict-pattern negative controls, 0 not executed
+contract-c104: gc_phase_c104_test 54/54 cases passed
+contract-c103: gc_phase_c103_test 125/125 cases passed
+contract-c102: gc_phase_c102_test 75/75 cases passed
+contract-c101: gc_phase_c101_test 109/109 cases passed
+contract-c100: gc_phase_c100_test 68/68 cases passed
+contract-c99: gc_phase_c99_test 100/100 cases passed
+contract-c98: gc_phase_c98_test 286/286 cases passed
+contract-c97: gc_phase_c97_test 41/41 cases passed
+contract-c96: gc_phase_c96_test 177/177 cases passed
+contract-c95: gc_phase_c95_test 121/121 cases passed
+contract-c94: gc_phase_c94_test 168/168 cases passed
+contract-c93: gc_phase_c93_test 236/236 cases passed
+contract-c92: gc_phase_c92_test 327/327 cases passed
+contract-c91: gc_phase_c91_test 161/161 cases passed
+contract-c90: gc_phase_c90_test 257/257 cases passed
