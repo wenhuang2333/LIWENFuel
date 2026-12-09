@@ -121,6 +121,7 @@
 - [GC-PHASE-C103-BASELINE.md](GC-PHASE-C103-BASELINE.md) — Phase B C103 外部报告绑定基线：`gc-check-cost-sites --report FILE` 严格读取 `gc-cost-sites-v1`、从字段重算摘要并核对 Profile/成本模型绑定，再与第二实现逐字段比对；篡改后重签名的报告仍退出 3；125/125 契约与 10 个模块的外部差分
 - [GC-PHASE-C104-BASELINE.md](GC-PHASE-C104-BASELINE.md) — Phase B C104 真实语料基线：第二个真实 MoonBit wasm-gc 产物 `corpus.wasm`（运行期长度 `Array::make`）解码 44 条指令、19 个函数体、7 个类型条目；`gc-restricted-2` 接受，封闭 Profile 在 offset 12 拒绝；39 解析 / 5 运行期长度未解析，报告绑定 `verified`，54/54 契约与 2/2 外部差分
 - [GC-PHASE-C105-BASELINE.md](GC-PHASE-C105-BASELINE.md) — Phase B C105 预扣检查点基线：`gc-precharge-plan` 把 `gc-cost-v2` 的规则口径展开为 `precharge` / `runtime-precharge` 检查点，显式给出 `charge-base`、`checked-i64` 与 `precharge-then-trap`；probe 32/4、corpus 39/5，运行期总额 `null`；98/98 契约与逐站点金额交叉核对
+- [GC-PHASE-C106-BASELINE.md](GC-PHASE-C106-BASELINE.md) — Phase B C106 预扣计划独立重建基线：`gc-check-precharge-plan` 的第二实现从独立成本站点出发自行判定检查点、单位、规则字段与总额，probe 36/36、corpus 44/44 均 `verified`、0 差异，预期与实际摘要一致；84/84 契约、差异路径单元测试与 11 个模块的外部差分
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态

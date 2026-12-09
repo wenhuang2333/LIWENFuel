@@ -70,6 +70,8 @@ pub const GC_PLAN_REPORT_MAX_BYTES : Int32 = 1048576
 
 pub const GC_PLAN_REPORT_MAX_SITES : Int32 = 1048576
 
+pub const GC_PRECHARGE_CHECK_SCHEMA_VERSION : String = "gc-precharge-check-v1"
+
 pub const GC_PRECHARGE_PLAN_SCHEMA_VERSION : String = "gc-precharge-plan-v1"
 
 pub const GC_PROFILE_COST_MODEL : String = "cost-v1"
@@ -271,6 +273,10 @@ pub fn gc_plan_check_for(Bytes, GcMeteringPlan, String) -> GcPlanCheck raise @wa
 pub fn gc_plan_report_check(Bytes, String) -> GcPlanCheck raise @wasm.LfError
 
 pub fn gc_plan_report_check_for(Bytes, String, String) -> GcPlanCheck raise @wasm.LfError
+
+pub fn gc_precharge_compare(GcPrechargePlan, GcPrechargePlan) -> GcPrechargeCheck
+
+pub fn gc_precharge_plan_second_v2(Bytes) -> GcPrechargePlan raise @wasm.LfError
 
 pub fn gc_precharge_plan_v2(Bytes) -> GcPrechargePlan raise @wasm.LfError
 
@@ -613,6 +619,24 @@ pub fn GcPlanCheck::to_json(Self) -> String
 
 pub(all) struct GcPlanMismatch {
   index : Int32
+  field : String
+  expected : String
+  actual : String
+}
+
+pub(all) struct GcPrechargeCheck {
+  schema_version : String
+  status : String
+  module_sha256 : String
+  expected_plan_sha256 : String
+  actual_plan_sha256 : String
+  expected_sites : Int32
+  actual_sites : Int32
+  mismatches : Array[GcPrechargeMismatch]
+}
+pub fn GcPrechargeCheck::to_json(Self) -> String
+
+pub(all) struct GcPrechargeMismatch {
   field : String
   expected : String
   actual : String

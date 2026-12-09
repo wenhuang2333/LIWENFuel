@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/schema/gc-precharge-check.schema.json",
+  "title": "gc-precharge-check-v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "status",
+    "module_sha256",
+    "expected_plan_sha256",
+    "actual_plan_sha256",
+    "expected_sites",
+    "actual_sites",
+    "mismatches"
+  ],
+  "properties": {
+    "schema_version": { "const": "gc-precharge-check-v1" },
+    "status": { "enum": ["verified", "mismatch"] },
+    "module_sha256": { "$ref": "#/$defs/hex" },
+    "expected_plan_sha256": { "$ref": "#/$defs/hex" },
+    "actual_plan_sha256": { "$ref": "#/$defs/hex" },
+    "expected_sites": { "type": "integer", "minimum": 0 },
+    "actual_sites": { "type": "integer", "minimum": 0 },
+    "mismatches": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/mismatch" }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "verified" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "expected_plan_sha256": { "$ref": "#/$defs/hex" },
+          "mismatches": { "maxItems": 0 }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "hex": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "mismatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "expected", "actual"],
+      "properties": {
+        "field": { "type": "string", "minLength": 1 },
+        "expected": { "type": "string" },
+        "actual": { "type": "string" }
+      }
+    }
+  }
+}
