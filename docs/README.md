@@ -124,7 +124,7 @@
 - [GC-PHASE-C106-BASELINE.md](GC-PHASE-C106-BASELINE.md) — Phase B C106 预扣计划独立重建基线：`gc-check-precharge-plan` 的第二实现从独立成本站点出发自行判定检查点、单位、规则字段与总额，probe 36/36、corpus 44/44 均 `verified`、0 差异，预期与实际摘要一致；84/84 契约、差异路径单元测试与 11 个模块的外部差分
 - [GC-PHASE-C107-BASELINE.md](GC-PHASE-C107-BASELINE.md) — Phase B C107 运行期预扣插桩基线：`gc-metering-layout-v2` 用暂存全局读取运行期长度、按 `checked-i64` 检查溢出、先扣费再执行并把操作数放回栈顶；probe 32/4、corpus 39/5，擦除逐字节相等，v8 扣费 39/67 且 wasm5 语义一致；159/159 契约与 93 个 schema 案例
 - [GC-PHASE-C108-BASELINE.md](GC-PHASE-C108-BASELINE.md) — Phase B C108 可重放向量基线：`gc-vector-pack-v2` 固定两个真实产物与九个夹具的准入、成本、计划、插桩、复查与擦除，11 个案例、652/652 项复放检查、`wasm-tools` 11/11 接受；57/57 契约与 11 个模块的外部差分- [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
-- [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
+- [RELEASE-DECLARATIONS.md](RELEASE-DECLARATIONS.md) — CLI 目标声明与工作区检查边界：补齐 5 个 native-only 声明，工作区 wasm/wasm-gc/js 检查错误从 12/15/15 降到各自的唯一预期 `[4067]`，45/45 文件双向映射由 `script/declaration_test.py` 固定- [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态
 - [PERF-TREND.md](PERF-TREND.md) — 机器可读性能基线、报告带与两次采集的趋势比较
 - [CALIBRATION-OBSERVATORY.md](CALIBRATION-OBSERVATORY.md) — Fuel/Wall 原始观测、比值与两次采集的趋势比较
