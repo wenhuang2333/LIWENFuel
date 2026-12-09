@@ -1,25 +1,26 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-12-09T11:17:29.358833+00:00",
+  "generated_at": "2026-12-09T11:29:37.514270+00:00",
   "release": {
     "status": "candidate",
     "blockers": [
-      "release tag not provided"
+      "release tag not provided",
+      "evidence commit not provided"
     ],
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
-    "tested_commit": "e8212c34d1fb01b47b1ed07625c07ae8bbe84f9f",
-    "current_commit": "691f1d9880f895f8ea2e993df6d7cbe7675bc1c8",
+    "tested_commit": "0a3cdec3f1588498c5730c8141ff44f4d222a552",
+    "current_commit": "0a3cdec3f1588498c5730c8141ff44f4d222a552",
     "dirty": false
   },
   "evidence": {
-    "commit": "691f1d9880f895f8ea2e993df6d7cbe7675bc1c8",
-    "status": "verified",
+    "commit": null,
+    "status": "not provided",
     "manifest": "docs/evidence/evidence-manifest.json",
-    "manifest_sha256": "65181803bf4cbaa8b8640775d2b54115e0d2c7a49c88c86cb20cfcf6ea436078",
+    "manifest_sha256": "40592f9141458716d9dd97fd1de856872352c36687ddbaf5733d4e81c97e894b",
     "asset_inventory": "docs/evidence/release-assets.json",
-    "asset_inventory_sha256": "ec1a91e7b31bd8c161e0475133d7bc7a250ff4e1d30632014059adc5505d08de"
+    "asset_inventory_sha256": "00c46d9e3c960dcc7062c60f49834d55150f82e55f18f8f5972a800f51e8a543"
   },
   "tag": {
     "name": null,
@@ -56,9 +57,9 @@
   },
   "toolchain": {
     "raw": [
-      "moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon",
-      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/.moon/bin/moonc",
-      "moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moonrun"
+      "moon 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moon",
+      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonc",
+      "moonrun 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonrun"
     ],
     "moon": "0.1.20261126",
     "moonc": "v1.0.0-rc1+3c0520448",

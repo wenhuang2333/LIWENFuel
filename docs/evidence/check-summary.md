@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-09 19:13:47
+生成时间：2026-12-09 19:29:35
 
 ## 规则指纹
 
@@ -168,6 +168,7 @@ gc-phase-c96: 177/177 cases passed
 gc-phase-c97: 41/41 cases passed
 gc-phase-c98: 286/286 cases passed
 gc-phase-c99: 100/100 cases passed
+gc-phase-c104: 54/54 cases passed
 gc-phase-c103: 125/125 cases passed
 gc-phase-c102: 75/75 cases passed
 gc-phase-c101: 109/109 cases passed
@@ -226,7 +227,7 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 release-assets: ok
 release-assets: wrote 98 file(s) to docs/evidence/release-assets.json
-release-assets: 98 file(s) match sha256; source e8212c34d1fb01b47b1ed07625c07ae8bbe84f9f
+release-assets: 98 file(s) match sha256; source 0a3cdec3f1588498c5730c8141ff44f4d222a552
 
 ## 外部验证器（P0-4）
 
