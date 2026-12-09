@@ -22,6 +22,8 @@ pub const GC_COST_MODEL_STATUS : String = "evaluating"
 
 pub const GC_COST_RECHECK_SCHEMA_VERSION : String = "gc-cost-recheck-v1"
 
+pub const GC_COST_SITES_CHECK_SCHEMA_VERSION : String = "gc-cost-sites-check-v1"
+
 pub const GC_COST_SITES_SCHEMA_VERSION : String = "gc-cost-sites-v1"
 
 pub const GC_COST_V1_MODEL_ID : String = "gc-cost-v1"
@@ -211,6 +213,10 @@ pub fn gc_cost_rules_for_profile(String) -> Array[GcCostRule]?
 pub fn gc_cost_rules_v1() -> Array[GcCostRule]
 
 pub fn gc_cost_rules_v2() -> Array[GcCostRule]
+
+pub fn gc_cost_sites_compare(GcCostSitesReport, GcCostSitesReport) -> GcCostSitesCheck
+
+pub fn gc_cost_sites_second_v2(Bytes) -> GcCostSitesReport raise @wasm.LfError
 
 pub fn gc_cost_sites_v2(Bytes) -> GcCostSitesReport raise @wasm.LfError
 
@@ -403,6 +409,24 @@ pub(all) struct GcCostSite {
   cost : Int64?
   reason : String
 }
+
+pub(all) struct GcCostSiteMismatch {
+  field : String
+  expected : String
+  actual : String
+}
+
+pub(all) struct GcCostSitesCheck {
+  schema_version : String
+  status : String
+  module_sha256 : String
+  expected_report_sha256 : String
+  actual_report_sha256 : String
+  expected_sites : Int32
+  actual_sites : Int32
+  mismatches : Array[GcCostSiteMismatch]
+}
+pub fn GcCostSitesCheck::to_json(Self) -> String
 
 pub(all) struct GcCostSitesReport {
   schema_version : String
