@@ -1,0 +1,52 @@
+gc-phase-c108-baseline: gc-phase-c108-baseline-1
+date: 2026-12-09
+profile-v2: gc-restricted-2 (defined-decode)
+profile-v2-sha256: 40463522ae46b06092f290ee74c4800bc8ac71da318a0aac99a2a4225044e98a
+profile-v1-sha256: 14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc
+profile-v0-sha256: e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd
+cost-v2-sha256: 50a86cc61172ea84b37b9dd89c70f5928a5dc11787ffb3d1c6b7a58a75f06aa0
+cost-v2-status: defined-decode
+cost-v2-receipt-ready-rules: 0
+layout-v2-sha256: 309fe98320c39916c0086168082af654ff781b5ab48bf26356b9efc26c603f81
+vector-pack-sha256: 483fa925cd7be8fd9116e0fbbdb260d2396dd2259407baee3ed8bbbb57d7e28e
+vector-cases: 11
+replay-checks: 652/652
+source-files: 359
+source-digest-sha256: d55080dcb1dd4e934c4fc3e5069cd1cff3448cad598ddee64c89936b25ba819b
+cli-self-identity-sha256: 6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+probe-sha256: 04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493
+probe-size: 4053
+corpus-sha256: 6269ec158e3a939b67c3541f562fa856379a397b3c42ffe29c8d3f78e39b9c4f
+corpus-size: 4439
+probe-report-sha256: b20ef5f6d9f6e6571bb610ea9b8e6c8b884fb59931325d95bd97c07f3d3fb670
+probe-instrumented-sha256: 77d2554a0003a98c76f1560aab497dcf8af50aaeb9b41d56b579ed10991ec1ef
+corpus-report-sha256: bf03882746bce4dac90dc744ee8ba31a3cb6cd91c3f9be512ea315d50fd9d022
+corpus-instrumented-sha256: 856909f81f0e6b43ea11b5cfd9ae79d7ff213c506c0c4219c5adae31546d2936
+instrument: probe 32 precharge / 4 runtime; corpus 39 / 5; both instrumented-dynamic with a null static total
+fixtures: literal and immediate modules are instrumented-static (array.new 5 => 9, 0 => 4, array.new_fixed 3 => 6, array.fill 3 => 6); non-literal array.new and array.copy are instrumented-dynamic; negative-length, no-gc and ref.i31 are refused
+erasure: both metered artifacts erase to the original bytes
+replay: the pack is replayed by script/gc_vector_v2_test.py using only the CLI and the pack; a digest or count mismatch exits 1
+toolchain: moon 0.1.20261126 (ccd306a 2026-11-26); moonc v1.0.0-rc1+3c0520448; wasm-tools 1.263.0; node 13.6.233.17-node.48; wasm5 0.1.1
+contract: gc_phase_c108_test 57/57 cases passed
+external: wasm-tools validate 11/11 modules accepted
+unit-tests: src/wasm 112/112 and src/gcprofile 935/935 on each of wasm, wasm-gc, js, native; integration native 155/155
+schema: 93 case(s) validated, 2 strict-pattern negative controls, 0 not executed
+contract-c108: gc_phase_c108_test 57/57 cases passed
+contract-c107: gc_phase_c107_test 159/159 cases passed
+contract-c106: gc_phase_c106_test 84/84 cases passed
+contract-c105: gc_phase_c105_test 98/98 cases passed
+contract-c104: gc_phase_c104_test 54/54 cases passed
+contract-c103: gc_phase_c103_test 125/125 cases passed
+contract-c102: gc_phase_c102_test 75/75 cases passed
+contract-c101: gc_phase_c101_test 109/109 cases passed
+contract-c100: gc_phase_c100_test 69/69 cases passed
+contract-c99: gc_phase_c99_test 100/100 cases passed
+contract-c98: gc_phase_c98_test 286/286 cases passed
+contract-c97: gc_phase_c97_test 41/41 cases passed
+contract-c96: gc_phase_c96_test 177/177 cases passed
+contract-c95: gc_phase_c95_test 121/121 cases passed
+contract-c94: gc_phase_c94_test 168/168 cases passed
+contract-c93: gc_phase_c93_test 236/236 cases passed
+contract-c92: gc_phase_c92_test 327/327 cases passed
+contract-c91: gc_phase_c91_test 161/161 cases passed
+contract-c90: gc_phase_c90_test 257/257 cases passed
