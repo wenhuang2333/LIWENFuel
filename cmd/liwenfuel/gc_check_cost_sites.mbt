@@ -3,7 +3,11 @@
 ///
 /// 第二实现不调用第一实现的站点推导函数；它自行判定长度来源、求值与
 /// 计算规范摘要。两份报告必须在状态、计数、总成本、逐站点字段与摘要上
-/// 一致，否则退出 3。检查不改变准入，也不签发收据。
+/// 一致，否则退出 3。
+///
+/// `--report FILE` 时，期望报告来自外部保存的 `gc-cost-sites-v1` 文件：
+/// 先严格读取并从字段重算自摘要，再与第二实现比对；报告声明本身不被
+/// 信任。检查不改变准入，也不签发收据。
 ///
 /// 退出码：0 `verified`、3 `mismatch`、1 用法、2 输入或解析错误。
 
@@ -17,7 +21,7 @@ async fn cmd_gc_check_cost_sites(argv : Array[String]) -> Int32 {
   }
   if opts.positional.length() != 1 {
     eprintln(
-      "usage: liwenfuel gc-check-cost-sites <module.wasm|-> [--profile gc-restricted-2] [--json] [-o FILE]",
+      "usage: liwenfuel gc-check-cost-sites <module.wasm|-> [--report FILE] [--profile gc-restricted-2] [--json] [-o FILE]",
     )
     return 1
   }
@@ -32,23 +36,45 @@ async fn cmd_gc_check_cost_sites(argv : Array[String]) -> Int32 {
     Some(value) => value
     None => return 2
   }
-  let expected = try @gcprofile.gc_cost_sites_v2(bytes) catch {
-    error => {
-      eprintln("gc-check-cost-sites: " + error.describe())
-      return 2
+  let check = match opts.report {
+    Some(path) => {
+      if path == "-" && opts.positional[0] == "-" {
+        eprintln("module and --report cannot both read standard input")
+        return 1
+      }
+      let report_text = match read_input_or_stdin(path) {
+        Some(value) => @utf8.decode_lossy(value)
+        None => return 2
+      }
+      try @gcprofile.gc_cost_sites_report_check(report_text, bytes) catch {
+        error => {
+          eprintln("gc-check-cost-sites: " + error.describe())
+          return 2
+        }
+      } noraise {
+        value => value
+      }
     }
-  } noraise {
-    value => value
-  }
-  let actual = try @gcprofile.gc_cost_sites_second_v2(bytes) catch {
-    error => {
-      eprintln("gc-check-cost-sites: " + error.describe())
-      return 2
+    None => {
+      let expected = try @gcprofile.gc_cost_sites_v2(bytes) catch {
+        error => {
+          eprintln("gc-check-cost-sites: " + error.describe())
+          return 2
+        }
+      } noraise {
+        value => value
+      }
+      let actual = try @gcprofile.gc_cost_sites_second_v2(bytes) catch {
+        error => {
+          eprintln("gc-check-cost-sites: " + error.describe())
+          return 2
+        }
+      } noraise {
+        value => value
+      }
+      @gcprofile.gc_cost_sites_compare(expected, actual)
     }
-  } noraise {
-    value => value
   }
-  let check = @gcprofile.gc_cost_sites_compare(expected, actual)
   let text = check.to_json() + "\n"
   match opts.output {
     Some(path) if path != "-" => {

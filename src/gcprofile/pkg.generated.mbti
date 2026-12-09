@@ -216,6 +216,8 @@ pub fn gc_cost_rules_v2() -> Array[GcCostRule]
 
 pub fn gc_cost_sites_compare(GcCostSitesReport, GcCostSitesReport) -> GcCostSitesCheck
 
+pub fn gc_cost_sites_report_check(String, Bytes) -> GcCostSitesCheck raise @wasm.LfError
+
 pub fn gc_cost_sites_second_v2(Bytes) -> GcCostSitesReport raise @wasm.LfError
 
 pub fn gc_cost_sites_v2(Bytes) -> GcCostSitesReport raise @wasm.LfError
@@ -315,6 +317,8 @@ pub fn gc_v2_supported_instructions() -> Array[String]
 pub fn gc_v2_supported_types() -> Array[String]
 
 pub fn parse_gc_cost_model(String) -> GcCostModelReport raise @wasm.LfError
+
+pub fn parse_gc_cost_sites_report(String) -> GcCostSitesReport raise @wasm.LfError
 
 pub fn parse_gc_instruction_inventory(String) -> GcInstructionInventoryReport raise @wasm.LfError
 

@@ -172,7 +172,7 @@ fn print_usage() -> Unit {
     "  gc-cost-sites <module.wasm> [--profile gc-restricted-2]  derive per-site GC costs",
   )
   println(
-    "  gc-check-cost-sites <module.wasm>       independently rebuild and compare cost sites",
+    "  gc-check-cost-sites <module.wasm> [--report FILE]  independently rebuild and compare cost sites",
   )
   println(
     "  gc-check-cost [--profile VERSION] [--cost FILE]  independently rebuild and compare the cost model",

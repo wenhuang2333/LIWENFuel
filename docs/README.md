@@ -118,6 +118,7 @@
 - [GC-PHASE-C100-BASELINE.md](GC-PHASE-C100-BASELINE.md) — Phase B C100 类型层与 array/struct 解码基线：`gc-restricted-2`（`defined-decode`）接受 rec group、sub/final、struct/array 类型形式、类型化引用与堆类型、0xFB 0x00–0x17，真实产物 probe.wasm 首次为 `accepted-decode`（36 条指令、6 个类型条目），封闭 Profile 仍在 offset 11 拒绝；`gc-cost-v2` 24 条候选规则、0 收据，插桩与运行期收据未开启
 - [GC-PHASE-C101-BASELINE.md](GC-PHASE-C101-BASELINE.md) — Phase B C101 成本站点推导基线：`gc-cost-sites` 把 0xFB 0x00–0x17 绑定到 `gc-cost-v2`，字面长度与立即数求值、非字面长度与负长度明确拒绝；probe.wasm 36 条指令中 32 条解析、4 条未解析，总成本 `null`；规则与身份不变、0 收据
 - [GC-PHASE-C102-BASELINE.md](GC-PHASE-C102-BASELINE.md) — Phase B C102 成本站点独立重建基线：第二实现不调用第一实现的推导函数，自行判定长度来源、求值与规范摘要；probe.wasm 36 个站点全部一致、0 差异，摘要 `bee58a93…`；8 个夹具与 3 项差异路径单元测试覆盖通过
+- [GC-PHASE-C103-BASELINE.md](GC-PHASE-C103-BASELINE.md) — Phase B C103 外部报告绑定基线：`gc-check-cost-sites --report FILE` 严格读取 `gc-cost-sites-v1`、从字段重算摘要并核对 Profile/成本模型绑定，再与第二实现逐字段比对；篡改后重签名的报告仍退出 3；125/125 契约与 10 个模块的外部差分
 - [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
 - [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态
