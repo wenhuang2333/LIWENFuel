@@ -1,14 +1,14 @@
 ............
 ----------------------------------------------------------------------
-Ran 12 tests in 1.152s
+Ran 12 tests in 1.154s
 
 OK
   FAIL docs/evidence/run.txt: sha256 mismatch
   FAIL docs/evidence/run.txt: missing
   FAIL docs/evidence/run.txt: evidence path is outside the current evidence inventory
-  ok: 2 evidence file(s) and 0 release artifact(s) match sha256; source b61cb9e84174
+  ok: 2 evidence file(s) and 0 release artifact(s) match sha256; source 36c66202fe60
   FAIL docs/evidence/new.txt: present on disk but absent from the manifest
   FAIL moon.mod: evidence path is outside the current evidence inventory
   FAIL evidence inventory contains a non-evidence path
-  ok: 4 evidence file(s) and 29 release artifact(s) match sha256; source 02a86893befd
-  ok: 1 evidence file(s) and 0 release artifact(s) match sha256; source b61cb9e84174
+  ok: 4 evidence file(s) and 29 release artifact(s) match sha256; source f9d428f51d6b
+  ok: 1 evidence file(s) and 0 release artifact(s) match sha256; source 36c66202fe60
