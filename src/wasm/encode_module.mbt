@@ -132,7 +132,9 @@ pub fn encode_func_body(body : FuncBody) -> Bytes {
   push_uleb(out, body.locals.length())
   for l in body.locals {
     push_uleb(out, l.count)
-    out.push(l.valtype)
+    for b in l.valtype.to_array() {
+      out.push(b)
+    }
   }
   for instr in body.instrs {
     for b in encode_instr(instr).to_array() {

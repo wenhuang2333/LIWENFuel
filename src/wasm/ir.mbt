@@ -26,12 +26,16 @@ pub(all) enum Imm {
   MemArg(Int, Int)
   /// 单字节 blocktype：0x40 表示空，其余为 Core 值类型
   BlockType(Byte)
+  /// 多字节 blocktype（0x63/0x64 + heap type），按原编码保存
+  BlockTypeBytes(Bytes)
   /// blocktype 的正数 s33 类型索引
   BlockTypeIdx(Int)
   /// call_indirect / return_call_indirect：类型索引 + 表索引
   CallIndirect(Int, Int)
   /// ref.null 的堆类型
   RefType(Byte)
+  /// Phase B 的堆类型立即数：正值是类型索引，负值是抽象堆类型字节的相反数
+  HeapType(Int)
   /// select 的类型列表
   ValTypes(Array[Byte])
 }
@@ -54,8 +58,19 @@ pub(all) struct Instr {
 pub(all) struct LocalDecl {
   /// 数量
   count : Int
-  /// 值类型
-  valtype : Byte
+  /// 值类型的编码字节。Phase A 的 Core 值类型是单字节；Phase B 的
+  /// 类型化引用（0x63/0x64 + heap type）可以占多个字节，因此保留原编码。
+  valtype : Bytes
+}
+
+///|
+/// 单字节值类型的标签；多字节的类型化引用返回 `None`。
+pub fn LocalDecl::valtype_byte(self : LocalDecl) -> Byte? {
+  if self.valtype.length() == 1 {
+    Some(self.valtype[0])
+  } else {
+    None
+  }
 }
 
 ///|
@@ -167,6 +182,37 @@ pub fn Module::imported_global_count(self : Module) -> Int {
     }
   }
   n
+}
+
+///|
+/// 类型索引个数：普通类型条目计 1，rec group 条目计组内 subtype 个数。
+/// 类型索引空间以它为上界，追加布局必须用它而不是条目数。
+pub fn Module::type_index_count(self : Module) -> Int {
+  type_index_count(self.types)
+}
+
+///|
+/// 类型条目数组的类型索引个数。
+pub fn type_index_count(types : Array[Bytes]) -> Int {
+  let mut count = 0
+  for entry in types {
+    if entry.length() > 0 && entry[0] == b'\x4e' {
+      let r = Reader::new(entry)
+      let _ = r.read_byte() catch {
+        _ => continue
+      }
+      if r.at_end() {
+        continue
+      }
+      let n = u32_index(read_uleb32(r)) catch {
+        _ => continue
+      }
+      count = count + n
+    } else {
+      count = count + 1
+    }
+  }
+  count
 }
 
 ///|

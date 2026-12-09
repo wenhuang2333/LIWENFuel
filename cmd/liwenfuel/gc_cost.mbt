@@ -23,6 +23,7 @@ async fn cmd_gc_cost(argv : Array[String]) -> Int32 {
     None => @gcprofile.gc_cost_model_report()
     Some("gc-restricted-0") => @gcprofile.gc_cost_model_report()
     Some("gc-restricted-1") => @gcprofile.gc_cost_model_report_v1()
+    Some("gc-restricted-2") => @gcprofile.gc_cost_model_report_v2()
     Some(other) => {
       eprintln("unknown GC profile: " + other)
       return 1

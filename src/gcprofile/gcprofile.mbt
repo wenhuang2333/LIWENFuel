@@ -38,6 +38,21 @@ pub const GC_PROFILE_V1_COST_MODEL : String = "gc-cost-v1"
 pub const GC_PROFILE_V1_COST_STATUS : String = "defined-analysis"
 
 ///|
+/// Phase B 解码 Profile：GC 类型形式、类型化引用、堆类型与
+/// `0xFB 0x00`–`0x13` 的 array/struct 指令。它只证明二进制解码，
+/// 不进入插桩、计量或运行期收据。
+pub const GC_PROFILE_V2_VERSION : String = "gc-restricted-2"
+
+///|
+pub const GC_PROFILE_V2_STATUS : String = "defined-decode"
+
+///|
+pub const GC_PROFILE_V2_COST_MODEL : String = "gc-cost-v2"
+
+///|
+pub const GC_PROFILE_V2_COST_STATUS : String = "defined-decode"
+
+///|
 pub const GC_PROFILE_COST_MODEL : String = "cost-v1"
 
 ///|
@@ -212,6 +227,112 @@ fn gc_profile_v1_canonical() -> String {
 pub fn gc_profile_v1_sha256() -> String {
   @cert.sha256_hex(@utf8.encode(gc_profile_v1_canonical()))
 }
+
+///|
+ /// Phase B 解码 Profile 的模块形状约束。
+ pub fn gc_module_shape_v2() -> Array[String] {
+   [
+     "core-module-version-1",
+     "gc-type-forms-rec-sub-final-struct-array",
+     "gc-typed-references-and-heap-types",
+     "gc-array-struct-instructions-0x0-0x13",
+     "gc-casts-any-heaptype",
+     "no-0x18-0x1e-gc-instructions",
+     "no-gc-table-element-expressions",
+     "no-runtime-receipts",
+   ]
+ }
+
+ ///|
+ /// 构造 Phase B 解码 Profile。
+ pub fn gc_profile_v2() -> GcProfile {
+   {
+     schema_version: GC_PROFILE_SCHEMA_VERSION,
+     profile_version: GC_PROFILE_V2_VERSION,
+     status: GC_PROFILE_V2_STATUS,
+     cost_model: GC_PROFILE_V2_COST_MODEL,
+     cost_status: GC_PROFILE_V2_COST_STATUS,
+     supported_instructions: gc_v2_supported_instructions(),
+     supported_types: gc_v2_supported_types(),
+     instructions: @wasm.gc_opcode_table(),
+     type_forms: @wasm.gc_type_form_table(),
+     module_shape: gc_module_shape_v2(),
+     profile_sha256: gc_profile_v2_sha256(),
+   }
+ }
+
+ ///|
+ /// Phase B 解码 Profile 支持的指令名（0x00–0x13 与四条转换指令）。
+ pub fn gc_v2_supported_instructions() -> Array[String] {
+   let out : Array[String] = []
+   for info in @wasm.gc_opcode_table() {
+     if info.subopcode <= 0x17 {
+       out.push(info.name)
+     }
+   }
+   out
+ }
+
+ ///|
+ /// Phase B 解码 Profile 支持的堆类型集合。
+ pub fn gc_v2_supported_types() -> Array[String] {
+   [
+     "func", "extern", "struct", "array", "i31", "eq", "any", "none",
+     "nofunc", "noextern", "exn", "noexn", "type-index",
+   ]
+ }
+
+ ///|
+ /// Phase B 解码 Profile 的规范化文本。
+ fn gc_profile_v2_canonical() -> String {
+   let b = StringBuilder()
+   b.write_string(GC_PROFILE_SCHEMA_VERSION + "\n")
+   b.write_string("profile_version=" + GC_PROFILE_V2_VERSION + "\n")
+   b.write_string("status=" + GC_PROFILE_V2_STATUS + "\n")
+   b.write_string("cost_model=" + GC_PROFILE_V2_COST_MODEL + "\n")
+   b.write_string("cost_status=" + GC_PROFILE_V2_COST_STATUS + "\n")
+   for info in @wasm.gc_opcode_table() {
+     b.write_string(
+       "op|0x" +
+       hex2(info.subopcode) +
+       "|" +
+       info.name +
+       "|" +
+       info.immediate +
+       "\n",
+     )
+   }
+   for form in @wasm.gc_type_form_table() {
+     b.write_string("type|0x" + hex2(form.tag) + "|" + form.name + "\n")
+   }
+   for line in gc_module_shape_v2() {
+     b.write_string("shape|" + line + "\n")
+   }
+   b.write_string("supported_instructions=" + join_names(gc_v2_supported_instructions()) + "\n")
+   b.write_string("supported_types=" + join_names(gc_v2_supported_types()) + "\n")
+   b.to_string()
+ }
+
+ ///|
+ /// Phase B 解码 Profile 的目录摘要。
+ pub fn gc_profile_v2_sha256() -> String {
+   @cert.sha256_hex(@utf8.encode(gc_profile_v2_canonical()))
+ }
+
+ ///|
+ /// 逗号连接名字列表；没有逗号转义（名字由目录固定）。
+ fn join_names(values : Array[String]) -> String {
+   let b = StringBuilder()
+   let mut i = 0
+   for value in values {
+     if i > 0 {
+       b.write_string(",")
+     }
+     b.write_string(value)
+     i = i + 1
+   }
+   b.to_string()
+ }
 
 ///|
 fn hex2(value : Int) -> String {
@@ -412,6 +533,118 @@ pub fn admit_gc_v1(module_bytes : Bytes) -> GcAdmission {
 }
 
 ///|
+/// 判定一个模块是否落在 Phase B 解码 Profile 内。
+///
+/// 只证明二进制解码：GC 类型形式、类型化引用、堆类型、`0xFB 0x00`–`0x13`
+/// 的 array/struct 指令与四条转换指令。插桩、计量与运行期收据仍关闭，
+/// `gc-instrument` 不接受该 Profile。
+pub fn admit_gc_v2(module_bytes : Bytes) -> GcAdmission {
+  let module_sha256 = @cert.sha256_hex(module_bytes)
+  let profile_sha = gc_profile_v2_sha256()
+  try @wasm.decode_module_gc_v2(module_bytes) catch {
+    @wasm.LfError::Unsupported(reason, offset) =>
+      make_admission_for(
+        GC_PROFILE_V2_VERSION,
+        profile_sha,
+        module_sha256,
+        "rejected",
+        Some("LF-E002"),
+        Some(reason),
+        Some(offset),
+        if reason.has_prefix("GC") {
+          "the gc-restricted-2 profile decodes GC type forms, typed references, heap types, array/struct instructions 0x0-0x13 and ref.test/ref.cast; the module uses " +
+          reason
+        } else {
+          "the module was rejected before a GC verdict, using the non-GC feature " +
+          reason
+        },
+      )
+    @wasm.LfError::Malformed(reason, offset) =>
+      make_admission_for(
+        GC_PROFILE_V2_VERSION,
+        profile_sha,
+        module_sha256,
+        "malformed",
+        Some("LF-E001"),
+        None,
+        Some(offset),
+        reason,
+      )
+    error =>
+      make_admission_for(
+        GC_PROFILE_V2_VERSION,
+        profile_sha,
+        module_sha256,
+        "malformed",
+        Some(error.code()),
+        None,
+        if error.offset() >= 0 {
+          Some(error.offset())
+        } else {
+          None
+        },
+        error.reason(),
+      )
+  } noraise {
+    decoded => {
+      let observed = count_gc_instructions(decoded)
+      let gc_types = count_gc_type_entries(decoded)
+      if observed == 0 && gc_types == 0 {
+        make_admission_for(
+          GC_PROFILE_V2_VERSION,
+          profile_sha,
+          module_sha256,
+          "not-gc",
+          None,
+          None,
+          None,
+          "the Phase B decoder accepted the module and observed no GC type form or GC instruction",
+        )
+      } else {
+        make_admission_for(
+          GC_PROFILE_V2_VERSION,
+          profile_sha,
+          module_sha256,
+          "accepted-decode",
+          None,
+          None,
+          None,
+          "decoded " +
+          observed.to_string() +
+          " GC instruction(s) and " +
+          gc_types.to_string() +
+          " GC type entr(y/ies); this is a decoding verdict only, metering and runtime receipts are not enabled",
+        )
+      }
+    }
+  }
+}
+
+///|
+fn count_gc_instructions(decoded : @wasm.Module) -> Int {
+  let mut n = 0
+  for body in decoded.codes {
+    for instr in body.instrs {
+      if instr.opcode >= 0xFB00 && instr.opcode <= 0xFB1E {
+        n = n + 1
+      }
+    }
+  }
+  n
+}
+
+///|
+fn count_gc_type_entries(decoded : @wasm.Module) -> Int {
+  let mut n = 0
+  for entry in decoded.types {
+    if entry.length() > 0 && entry[0] != b'\x60' {
+      n = n + 1
+    }
+  }
+  n
+}
+
+///|
 fn make_admission(
   module_sha256 : String,
   status : String,
@@ -606,6 +839,7 @@ pub fn gc_admission_exit_code(status : String) -> Int32 {
   match status {
     "not-gc" => 0
     "accepted-analysis" => 0
+    "accepted-decode" => 0
     "rejected" => 3
     _ => 2
   }

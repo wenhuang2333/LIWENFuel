@@ -113,3 +113,9 @@ pub fn Reader::read_u64_le(self : Reader) -> UInt64 raise LfError {
   }
   v
 }
+
+///|
+/// 已读区间 `[start, end)` 的原始字节拷贝；用于保留多字节值类型的编码。
+pub fn Reader::slice(self : Reader, start : Int, end : Int) -> Bytes {
+  self.data[start:end].to_owned()
+}

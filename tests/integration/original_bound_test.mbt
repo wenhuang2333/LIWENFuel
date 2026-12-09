@@ -74,7 +74,7 @@ test "R-05: locals valtype change is rejected (VF-301)" {
   let with_local = @wasm.encode_module({
     types: base.types, imports: base.imports, funcs: base.funcs,
     globals: base.globals, exports: base.exports, start: base.start,
-    codes: [{ locals: [{ count: 1, valtype: b'\x7f' }], instrs: base.codes[0].instrs }],
+    codes: [{ locals: [{ count: 1, valtype: b"\x7f" }], instrs: base.codes[0].instrs }],
     passthrough: base.passthrough, customs: base.customs,
   })
   let out = @instrument.instrument(with_local, nocert_cfg())
@@ -85,7 +85,7 @@ test "R-05: locals valtype change is rejected (VF-301)" {
     codes.push(c)
   }
   let body = codes[0]
-  codes[0] = { locals: [{ count: 1, valtype: b'\x7e' }], instrs: body.instrs }
+  codes[0] = { locals: [{ count: 1, valtype: b"\x7e" }], instrs: body.instrs }
   let mutated = @wasm.encode_module({
     types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
     exports: m.exports, start: m.start, codes,

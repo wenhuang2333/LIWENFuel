@@ -64,6 +64,11 @@ fn second_encode_instr(instr : @wasm.Instr) -> Bytes {
     @wasm.Imm::None => ()
     @wasm.Imm::U32(v) => second_push_uleb(out, v)
     @wasm.Imm::BlockType(b) => out.push(b)
+    @wasm.Imm::BlockTypeBytes(bytes) => {
+      for b in bytes.to_array() {
+        out.push(b)
+      }
+    }
     @wasm.Imm::BlockTypeIdx(i) => second_push_sleb32(out, i)
     @wasm.Imm::Idx(i) => second_push_uleb(out, i)
     @wasm.Imm::Idx2(a, b) => {
@@ -106,6 +111,13 @@ fn second_encode_instr(instr : @wasm.Instr) -> Bytes {
       second_push_uleb(out, table)
     }
     @wasm.Imm::RefType(b) => out.push(b)
+    @wasm.Imm::HeapType(v) => {
+      if v < 0 {
+        out.push((-v).to_byte())
+      } else {
+        second_push_sleb32(out, v)
+      }
+    }
     @wasm.Imm::ValTypes(types) => {
       second_push_uleb(out, types.length())
       for t in types {
@@ -122,7 +134,9 @@ fn second_encode_func_body(body : @wasm.FuncBody) -> Bytes {
   second_push_uleb(out, body.locals.length())
   for l in body.locals {
     second_push_uleb(out, l.count)
-    out.push(l.valtype)
+    for b in l.valtype.to_array() {
+      out.push(b)
+    }
   }
   for instr in body.instrs {
     for b in second_encode_instr(instr).to_array() {

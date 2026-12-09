@@ -277,7 +277,7 @@ fn locals_match(body : @wasm.FuncBody, want : Int) -> Bool {
     return false
   }
   for decl in body.locals {
-    if decl.count != 1 || decl.valtype != b'\x7f' {
+    if decl.count != 1 || decl.valtype_byte() != Some(b'\x7f') {
       return false
     }
   }

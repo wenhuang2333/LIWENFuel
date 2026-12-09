@@ -29,6 +29,14 @@ pub const GC_COST_V1_MODEL_ID : String = "gc-cost-v1"
 pub const GC_COST_V1_MODEL_STATUS : String = "defined-analysis"
 
 ///|
+/// Phase B 解码阶段的成本身份：覆盖 `gc-restricted-2` 解码的全部指令，
+/// 数值沿用候选量级；`receipt_ready` 仍为 `false`。
+pub const GC_COST_V2_MODEL_ID : String = "gc-cost-v2"
+
+///|
+pub const GC_COST_V2_MODEL_STATUS : String = "defined-decode"
+
+///|
 /// 本模型继承的 Core 成本模型；GC 规则不进入它的摘要。
 pub const GC_COST_CORE_MODEL : String = "cost-v1"
 
@@ -207,6 +215,18 @@ pub fn gc_cost_rules_v1() -> Array[GcCostRule] {
 }
 
 ///|
+/// `gc-restricted-2` 解码范围（0x00–0x17）的成本规则。
+pub fn gc_cost_rules_v2() -> Array[GcCostRule] {
+  let out : Array[GcCostRule] = []
+  for rule in gc_cost_rules() {
+    if rule.subopcode <= 0x17 {
+      out.push(rule)
+    }
+  }
+  out
+}
+
+///|
 /// 按子操作码查找规则；目录外返回 `None`。
 pub fn gc_cost_rule(subopcode : Int) -> GcCostRule? {
   for rule in gc_cost_rules() {
@@ -226,6 +246,8 @@ pub fn gc_cost_rules_for_profile(
     Some(gc_cost_rules())
   } else if profile_version == GC_PROFILE_V1_VERSION {
     Some(gc_cost_rules_v1())
+  } else if profile_version == GC_PROFILE_V2_VERSION {
+    Some(gc_cost_rules_v2())
   } else {
     None
   }
@@ -312,6 +334,18 @@ pub fn gc_cost_model_report_v1() -> GcCostModelReport {
 }
 
 ///|
+/// 生成 Phase B 解码阶段的成本模型报告。
+pub fn gc_cost_model_report_v2() -> GcCostModelReport {
+  gc_cost_model_report_for(
+    GC_PROFILE_V2_VERSION,
+    GC_COST_V2_MODEL_ID,
+    GC_COST_V2_MODEL_STATUS,
+    gc_cost_rules_v2(),
+    gc_cost_rules().length(),
+  )
+}
+
+///|
 /// 按 Profile 生成成本模型；未知 Profile 返回 `None`。
 pub fn gc_cost_model_report_for_profile(
   profile_version : String,
@@ -320,6 +354,8 @@ pub fn gc_cost_model_report_for_profile(
     Some(gc_cost_model_report())
   } else if profile_version == GC_PROFILE_V1_VERSION {
     Some(gc_cost_model_report_v1())
+  } else if profile_version == GC_PROFILE_V2_VERSION {
+    Some(gc_cost_model_report_v2())
   } else {
     None
   }

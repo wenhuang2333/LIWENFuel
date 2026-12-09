@@ -11,14 +11,22 @@ pub const MAX_FUNC_BODY_BYTES : Int = 8388608
 ///|
 /// 解码整个模块，保持 Phase A 的全量 GC 拒绝。
 pub fn decode_module(bytes : Bytes) -> Module raise LfError {
-  decode_module_impl(bytes, false)
+  decode_module_impl(bytes, false, false)
 }
 
 ///|
 /// 解码整个模块，允许 Phase C 的 Core 堆类型 `ref.test` / `ref.cast` 子集。
 /// 类型节、导入、表、全局、元素段与局部声明仍按原规则拒绝 GC 类型。
 pub fn decode_module_gc_casts(bytes : Bytes) -> Module raise LfError {
-  decode_module_impl(bytes, true)
+  decode_module_impl(bytes, true, false)
+}
+
+///|
+/// 解码整个模块，允许 Phase B 的 GC 类型层：复合类型形式、递归组、
+/// 类型化引用与堆类型，以及 `0xFB 0x00`–`0x13` 的 array/struct 指令。
+/// 表、元素段与数据的表达式仍按原规则拒绝 GC 构造。
+pub fn decode_module_gc_v2(bytes : Bytes) -> Module raise LfError {
+  decode_module_impl(bytes, true, true)
 }
 
 ///|
@@ -26,6 +34,7 @@ pub fn decode_module_gc_casts(bytes : Bytes) -> Module raise LfError {
 fn decode_module_impl(
   bytes : Bytes,
   allow_gc_casts : Bool,
+  allow_gc_types : Bool,
 ) -> Module raise LfError {
   if bytes.length() > MAX_MODULE_BYTES {
     raise LfError::LimitExceeded("module size")
@@ -81,10 +90,10 @@ fn decode_module_impl(
       last_rank = rank
     }
     match id {
-      SEC_TYPE => decode_types(payload, payload_abs_start, types)
-      SEC_IMPORT => decode_imports(payload, payload_abs_start, imports)
+      SEC_TYPE => decode_types(payload, payload_abs_start, types, allow_gc_types)
+      SEC_IMPORT => decode_imports(payload, payload_abs_start, imports, allow_gc_types)
       SEC_FUNCTION => decode_function(payload, funcs)
-      SEC_GLOBAL => decode_globals(payload, payload_abs_start, globals)
+      SEC_GLOBAL => decode_globals(payload, payload_abs_start, globals, allow_gc_types)
       SEC_EXPORT => decode_exports(payload, payload_abs_start, exports)
       SEC_START => {
         let sr = Reader::new(payload)
@@ -100,7 +109,7 @@ fn decode_module_impl(
         }
         start = Some(value)
       }
-      SEC_CODE => decode_codes(payload, payload_abs_start, codes, allow_gc_casts)
+      SEC_CODE => decode_codes(payload, payload_abs_start, codes, allow_gc_casts, allow_gc_types)
       SEC_CUSTOM => decode_custom(payload, customs)
       SEC_TABLE => {
         // fail-closed：多表未支持；表元素类型必须是 Core 的 func/extern 引用。
@@ -168,6 +177,9 @@ fn decode_module_impl(
   if funcs.length() != codes.length() {
     raise LfError::Malformed("function and code section length mismatch", 0)
   }
+  if allow_gc_types {
+    validate_gc_instruction_indices(types, codes)
+  }
   {
     types,
     imports,
@@ -187,14 +199,35 @@ fn decode_types(
   payload : Bytes,
   payload_abs_start : Int,
   out : Array[Bytes],
+  allow_gc : Bool,
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
   let n = u32_index(read_uleb32(r))
+  let scan = { next_index: 0, pending: [] }
   let mut i = 0
   while i < n {
     let start = r.offset()
     let tag = r.read_byte()
-    if tag != b'\x60' {
+    if allow_gc && tag.to_int() == 0x4E {
+      let count = u32_index(read_uleb32(r))
+      if count == 0 {
+        raise LfError::Malformed("empty rec group", payload_abs_start + start)
+      }
+      let mut j = 0
+      while j < count {
+        let sub_tag = r.read_byte()
+        skip_gc_subtype(r, payload_abs_start, scan, sub_tag)
+        j = j + 1
+      }
+    } else if allow_gc && is_gc_type_tag(tag.to_int()) {
+      skip_gc_subtype(r, payload_abs_start, scan, tag)
+    } else if tag == b'\x60' {
+      if allow_gc {
+        skip_func_type_body(r, payload_abs_start, scan, true)
+      } else {
+        skip_func_type_body(r, payload_abs_start, scan, false)
+      }
+    } else {
       // GC 的 rec group、subtype、struct/array 类型形式是不支持特性
       // （LF-E002），不是畸形（LF-E001）。
       match gc_type_form_name(tag.to_int()) {
@@ -202,37 +235,202 @@ fn decode_types(
         None => raise LfError::Malformed("type form must be 0x60", payload_abs_start + start)
       }
     }
-    let np = u32_index(read_uleb32(r))
-    let mut j = 0
-    while j < np {
-      let _ = read_valtype_abs(r, payload_abs_start)
-      j = j + 1
-    }
-    let nr = u32_index(read_uleb32(r))
-    let mut k = 0
-    while k < nr {
-      let _ = read_valtype_abs(r, payload_abs_start)
-      k = k + 1
-    }
     out.push(payload[start : r.offset()].to_owned())
     i = i + 1
   }
   if !r.at_end() {
     raise LfError::Malformed("trailing bytes in type section", payload_abs_start + r.offset())
   }
+  for (offset, index) in scan.pending {
+    if index >= scan.next_index {
+      raise LfError::Malformed("heap type index out of range", offset)
+    }
+  }
 }
 
 ///|
-/// 以模块绝对偏移报告错误的值类型读取。
-fn read_valtype_abs(r : Reader, base : Int) -> Byte raise LfError {
-  try read_valtype(r) catch {
-    LfError::Malformed(reason, offset) =>
-      raise LfError::Malformed(reason, base + offset)
-    LfError::Unsupported(reason, offset) =>
-      raise LfError::Unsupported(reason, base + offset)
-    error => raise error
-  } noraise {
-    value => value
+/// GC 类型层扫描状态：已定义类型数与前向引用检查。
+priv struct GcTypeScan {
+  mut next_index : Int
+  pending : Array[(Int, Int)]
+}
+
+///|
+/// Phase B 类型节里除函数类型之外的组合类型标记。
+fn is_gc_type_tag(tag : Int) -> Bool {
+  tag == 0x50 || tag == 0x4F || tag == 0x5F || tag == 0x5E
+}
+
+///|
+/// 读取函数类型体（参数与结果向量）。
+fn skip_func_type_body(
+  r : Reader,
+  base : Int,
+  scan : GcTypeScan,
+  allow_gc : Bool,
+) -> Unit raise LfError {
+  let np = u32_index(read_uleb32(r))
+  let mut i = 0
+  while i < np {
+    if allow_gc {
+      skip_gc_valtype(r, base, scan)
+    } else {
+      let _ = read_valtype_bytes_abs(r, base, false)
+    }
+    i = i + 1
+  }
+  let nr = u32_index(read_uleb32(r))
+  let mut j = 0
+  while j < nr {
+    if allow_gc {
+      skip_gc_valtype(r, base, scan)
+    } else {
+      let _ = read_valtype_bytes_abs(r, base, false)
+    }
+    j = j + 1
+  }
+}
+
+///|
+/// 读取一个 subtype：可选的 0x50/0x4F 包装，后面是 comptype。
+fn skip_gc_subtype(
+  r : Reader,
+  base : Int,
+  scan : GcTypeScan,
+  first_tag : Byte,
+) -> Unit raise LfError {
+  let mut comptag = first_tag
+  let v = first_tag.to_int()
+  if v == 0x50 || v == 0x4F {
+    let count = u32_index(read_uleb32(r))
+    let mut i = 0
+    while i < count {
+      let off = r.offset()
+      let index = u32_index(read_uleb32(r))
+      if index >= scan.next_index {
+        raise LfError::Malformed("supertype must precede the subtype", base + off)
+      }
+      i = i + 1
+    }
+    comptag = r.read_byte()
+  }
+  match comptag.to_int() {
+    0x60 => skip_func_type_body(r, base, scan, true)
+    0x5F => {
+      let count = u32_index(read_uleb32(r))
+      let mut i = 0
+      while i < count {
+        skip_gc_field(r, base, scan)
+        i = i + 1
+      }
+    }
+    0x5E => skip_gc_field(r, base, scan)
+    other => {
+      match gc_type_form_name(other) {
+        Some(name) =>
+          raise LfError::Unsupported("GC (" + name + ")", base + r.offset() - 1)
+        None =>
+          raise LfError::Malformed(
+            "unknown GC comptype 0x" + hex_of(other),
+            base + r.offset() - 1,
+          )
+      }
+    }
+  }
+  scan.next_index = scan.next_index + 1
+}
+
+///|
+/// 读取一个结构字段：存储类型 + 可变性。
+fn skip_gc_field(r : Reader, base : Int, scan : GcTypeScan) -> Unit raise LfError {
+  let off = r.offset()
+  let b = r.read_byte()
+  let v = b.to_int()
+  if v == 0x78 || v == 0x77 {
+    // packed storage i8 / i16
+  } else {
+    skip_gc_valtype_byte(r, base, off, b, scan)
+  }
+  let mut_off = r.offset()
+  let mutability = r.read_byte()
+  if mutability.to_int() > 1 {
+    raise LfError::Malformed("bad field mutability", base + mut_off)
+  }
+}
+
+///|
+/// 读取一个值类型；`scan` 为 `None` 时不做索引范围记录。
+fn skip_gc_valtype(r : Reader, base : Int, scan : GcTypeScan) -> Unit raise LfError {
+  let off = r.offset()
+  let b = r.read_byte()
+  skip_gc_valtype_byte(r, base, off, b, scan)
+}
+
+///|
+/// 已经读出首字节的值类型；类型化引用继续读 heap type。
+fn skip_gc_valtype_byte(
+  r : Reader,
+  base : Int,
+  off : Int,
+  b : Byte,
+  scan : GcTypeScan,
+) -> Unit raise LfError {
+  let v = b.to_int()
+  if v == 0x7F || v == 0x7E || v == 0x7D || v == 0x7C || v == 0x70 || v == 0x6F {
+    return
+  }
+  if v == 0x7B {
+    raise LfError::Unsupported("SIMD v128 value type", base + off)
+  }
+  if v == 0x63 || v == 0x64 {
+    skip_gc_heaptype(r, base, scan)
+    return
+  }
+  match gc_type_diagnostic(v) {
+    Some(diagnostic) => raise LfError::Unsupported(diagnostic, base + off)
+    None => raise LfError::Malformed("unknown GC value type 0x" + hex_of(v), base + off)
+  }
+}
+
+///|
+/// 读取 heap type：单字节抽象类型或正数 s33 类型索引。
+fn skip_gc_heaptype(r : Reader, base : Int, scan : GcTypeScan) -> Unit raise LfError {
+  let off = r.offset()
+  let first = r.read_byte()
+  let v = first.to_int()
+  if v >= 0x40 && v < 0x80 {
+    if v == 0x70 || v == 0x6F || gc_heap_type_name(v) != None {
+      return
+    }
+    raise LfError::Malformed("unknown heap type 0x" + hex_of(v), base + off)
+  }
+  let index = read_blocktype_index(r, v, base + off)
+  scan.pending.push((base + off, index))
+}
+
+///|
+/// 读取一个值类型的原编码字节；`allow_gc` 为真时接受类型化引用与堆类型。
+fn read_valtype_bytes_abs(
+  r : Reader,
+  base : Int,
+  allow_gc : Bool,
+) -> Bytes raise LfError {
+  let off = r.offset()
+  let b = r.read_byte()
+  let v = b.to_int()
+  if v == 0x7F || v == 0x7E || v == 0x7D || v == 0x7C || v == 0x70 || v == 0x6F {
+    return r.slice(off, r.offset())
+  }
+  if v == 0x7B {
+    raise LfError::Unsupported("SIMD v128 value type", base + off)
+  }
+  if allow_gc && (v == 0x63 || v == 0x64) {
+    let _ = read_heaptype_imm(r)
+    return r.slice(off, r.offset())
+  }
+  match gc_type_diagnostic(v) {
+    Some(diagnostic) => raise LfError::Unsupported(diagnostic, base + off)
+    None => raise LfError::Malformed("unknown value type 0x" + hex_of(v), base + off)
   }
 }
 
@@ -288,6 +486,7 @@ fn decode_imports(
   payload : Bytes,
   payload_abs_start : Int,
   out : Array[Import],
+  allow_gc : Bool,
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
   let n = try u32_index(read_uleb32(r)) catch {
@@ -362,7 +561,7 @@ fn decode_imports(
       }
       0x03 => {
         // 全局类型：valtype + mutability
-        let _ = read_valtype_abs(r, payload_abs_start)
+        let _ = read_valtype_bytes_abs(r, payload_abs_start, allow_gc)
         let mut_off = r.offset()
         let mutability = r.read_byte()
         if mutability.to_int() > 1 {
@@ -453,15 +652,19 @@ fn read_table_limits(r : Reader) -> Unit raise LfError {
 }
 
 ///|
-/// 读全局类型，返回类型字节。
-fn read_globaltype(r : Reader, base : Int) -> Int raise LfError {
-  let ty = read_valtype_abs(r, base)
+/// 读全局类型，返回值类型的原编码字节。
+fn read_globaltype(
+  r : Reader,
+  base : Int,
+  allow_gc : Bool,
+) -> Bytes raise LfError {
+  let ty = read_valtype_bytes_abs(r, base, allow_gc)
   let mut_off = r.offset()
   let mutability = r.read_byte()
   if mutability.to_int() > 1 {
     raise LfError::Malformed("bad global mutability", base + mut_off)
   }
-  ty.to_int()
+  ty
 }
 
 ///|
@@ -520,14 +723,15 @@ fn decode_globals(
   payload : Bytes,
   payload_abs_start : Int,
   out : Array[Bytes],
+  allow_gc : Bool,
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
   let n = u32_index(read_uleb32(r))
   let mut i = 0
   while i < n {
     let start = r.offset()
-    let _ = read_globaltype(r, payload_abs_start)
-    skip_const_expr_ext_abs(r, 0)
+    let _ = read_globaltype(r, payload_abs_start, allow_gc)
+    skip_const_expr_core(r, 0, true, allow_gc)
     out.push(payload[start : r.offset()].to_owned())
     i = i + 1
   }
@@ -562,7 +766,7 @@ pub fn skip_const_expr_ext_at(r : Reader, base : Int) -> Unit raise LfError {
 ///|
 /// 跳过常量表达式，错误偏移以 `base` 为模块绝对基址。
 fn skip_const_expr_abs(r : Reader, base : Int) -> Unit raise LfError {
-  skip_const_expr_core(r, base, false)
+  skip_const_expr_core(r, base, false, false)
 }
 
 ///|
@@ -571,7 +775,7 @@ fn skip_const_expr_abs(r : Reader, base : Int) -> Unit raise LfError {
 /// `i64.add`/`i64.sub`/`i64.mul`（0x7C..0x7E）。这些操作码没有立即数，
 /// 只影响栈；其他操作码与 `br` 仍 fail-closed。
 fn skip_const_expr_ext_abs(r : Reader, base : Int) -> Unit raise LfError {
-  skip_const_expr_core(r, base, true)
+  skip_const_expr_core(r, base, true, false)
 }
 
 ///|
@@ -586,6 +790,7 @@ fn skip_const_expr_core(
   r : Reader,
   base : Int,
   allow_extended : Bool,
+  allow_gc_ops : Bool,
 ) -> Unit raise LfError {
   let mut depth = 1
   while depth > 0 {
@@ -614,19 +819,41 @@ fn skip_const_expr_core(
         // global.get
         let _ = read_uleb32(r)
       }
+      0xFB => {
+        if !allow_gc_ops {
+          raise LfError::Unsupported(
+            "constant expression opcode 0xfb",
+            base + off,
+          )
+        }
+        let sub = u32_index(read_uleb32(r))
+        if sub >= 0x00 && sub <= 0x17 {
+          let _ = decode_gc_mem_op_imm(sub, r)
+        } else {
+          let name = match gc_opcode_name(sub) {
+            Some(value) => value
+            None => "unknown opcode 0xfb " + sub.to_string()
+          }
+          raise LfError::Unsupported("GC " + name, base + off)
+        }
+      }
       0xD0 => {
-        // ref.null：只接受 func/extern；GC 堆类型 fail-closed。
-        let hoff = r.offset()
-        let heap = r.read_byte()
-        let h = heap.to_int()
-        if h != 0x70 && h != 0x6F {
-          match gc_heap_type_name(h) {
-            Some(name) => raise LfError::Unsupported("GC (" + name + ")", base + hoff)
-            None =>
-              raise LfError::Unsupported(
-                "ref.null heap type 0x" + hex_of(h),
-                base + hoff,
-              )
+        if allow_gc_ops {
+          let _ = read_heaptype_imm(r)
+        } else {
+          // ref.null：只接受 func/extern；GC 堆类型 fail-closed。
+          let hoff = r.offset()
+          let heap = r.read_byte()
+          let h = heap.to_int()
+          if h != 0x70 && h != 0x6F {
+            match gc_heap_type_name(h) {
+              Some(name) => raise LfError::Unsupported("GC (" + name + ")", base + hoff)
+              None =>
+                raise LfError::Unsupported(
+                  "ref.null heap type 0x" + hex_of(h),
+                  base + hoff,
+                )
+            }
           }
         }
       }
@@ -867,10 +1094,13 @@ fn decode_codes(
   code_payload_start : Int,
   out : Array[FuncBody],
   allow_gc_casts : Bool,
+  allow_gc_types : Bool,
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
   let n = u32_index(read_uleb32(r))
-  let decoder = if allow_gc_casts {
+  let decoder = if allow_gc_types {
+    InstrDecoder::new_gc_types()
+  } else if allow_gc_casts {
     InstrDecoder::new_gc_casts()
   } else {
     InstrDecoder::new()
@@ -891,7 +1121,7 @@ fn decode_codes(
     let mut j = 0
     while j < nl {
       let count = u32_index(read_uleb32(br))
-      let ty = read_valtype_abs(br, body_abs_start)
+      let ty = read_valtype_bytes_abs(br, body_abs_start, allow_gc_types)
       locals.push({ count, valtype: ty })
       j = j + 1
     }
@@ -987,4 +1217,53 @@ fn decode_custom(payload : Bytes, out : Array[Custom]) -> Unit raise LfError {
   let name = read_name(r)
   let rest = payload[r.offset() : ].to_owned()
   out.push({ name, payload: rest })
+}
+
+///|
+/// 校验 Phase B 指令立即数中的类型索引：类型索引空间以类型节的实际
+/// 条数（含 rec group 展开）为上界。字段索引与数据/元素索引不在此处
+/// 展开，分别由结构分析与外部 Validator 覆盖。
+fn validate_gc_instruction_indices(
+  types : Array[Bytes],
+  codes : Array[FuncBody],
+) -> Unit raise LfError {
+  let total = type_index_count(types)
+  for body in codes {
+    for ins in body.instrs {
+      let opcode = ins.opcode
+      if opcode >= 0xFB00 && opcode <= 0xFB13 {
+        match ins.imm {
+          Imm::Idx(ty) =>
+            if ty >= total {
+              raise LfError::Malformed("type index out of range", ins.offset)
+            }
+          Imm::Idx2(a, b) => {
+            if a >= total {
+              raise LfError::Malformed("type index out of range", ins.offset)
+            }
+            if opcode == 0xFB11 && b >= total {
+              raise LfError::Malformed("type index out of range", ins.offset)
+            }
+          }
+          _ => ()
+        }
+      } else if opcode >= 0xFB14 && opcode <= 0xFB17 {
+        match ins.imm {
+          Imm::HeapType(ty) =>
+            if ty >= 0 && ty >= total {
+              raise LfError::Malformed("heap type index out of range", ins.offset)
+            }
+          _ => ()
+        }
+      } else if opcode == 0xD0 {
+        match ins.imm {
+          Imm::HeapType(ty) =>
+            if ty >= 0 && ty >= total {
+              raise LfError::Malformed("heap type index out of range", ins.offset)
+            }
+          _ => ()
+        }
+      }
+    }
+  }
 }

@@ -131,7 +131,7 @@ fn bulk_locals(n : Int) -> Array[@wasm.LocalDecl] {
   let out : Array[@wasm.LocalDecl] = []
   let mut i = 0
   while i < n {
-    out.push({ count: 1, valtype: b'\x7f' })
+    out.push({ count: 1, valtype: b"\x7f" })
     i = i + 1
   }
   out

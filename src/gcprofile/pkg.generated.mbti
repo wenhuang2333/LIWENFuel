@@ -26,6 +26,10 @@ pub const GC_COST_V1_MODEL_ID : String = "gc-cost-v1"
 
 pub const GC_COST_V1_MODEL_STATUS : String = "defined-analysis"
 
+pub const GC_COST_V2_MODEL_ID : String = "gc-cost-v2"
+
+pub const GC_COST_V2_MODEL_STATUS : String = "defined-decode"
+
 pub const GC_GRAPH_CHECK_SCHEMA_VERSION : String = "gc-graph-check-v1"
 
 pub const GC_GRAPH_REPORT_MAX_TYPES : Int32 = 1048576
@@ -77,6 +81,14 @@ pub const GC_PROFILE_V1_COST_STATUS : String = "defined-analysis"
 pub const GC_PROFILE_V1_STATUS : String = "defined-analysis"
 
 pub const GC_PROFILE_V1_VERSION : String = "gc-restricted-1"
+
+pub const GC_PROFILE_V2_COST_MODEL : String = "gc-cost-v2"
+
+pub const GC_PROFILE_V2_COST_STATUS : String = "defined-decode"
+
+pub const GC_PROFILE_V2_STATUS : String = "defined-decode"
+
+pub const GC_PROFILE_V2_VERSION : String = "gc-restricted-2"
 
 pub const GC_PROFILE_VERSION : String = "gc-restricted-0"
 
@@ -150,6 +162,8 @@ pub fn admit_gc(Bytes) -> GcAdmission
 
 pub fn admit_gc_v1(Bytes) -> GcAdmission
 
+pub fn admit_gc_v2(Bytes) -> GcAdmission
+
 pub fn gc2_cost_model_sha256() -> String
 
 pub fn gc2_cost_model_sha256_for(String) -> String?
@@ -176,6 +190,8 @@ pub fn gc_cost_model_report_for_profile(String) -> GcCostModelReport?
 
 pub fn gc_cost_model_report_v1() -> GcCostModelReport
 
+pub fn gc_cost_model_report_v2() -> GcCostModelReport
+
 pub fn gc_cost_report_check(String) -> GcCostCheckReport raise @wasm.LfError
 
 pub fn gc_cost_report_check_for(String, String) -> GcCostCheckReport raise @wasm.LfError
@@ -189,6 +205,8 @@ pub fn gc_cost_rules() -> Array[GcCostRule]
 pub fn gc_cost_rules_for_profile(String) -> Array[GcCostRule]?
 
 pub fn gc_cost_rules_v1() -> Array[GcCostRule]
+
+pub fn gc_cost_rules_v2() -> Array[GcCostRule]
 
 pub fn gc_erase_v1(Bytes) -> Bytes raise @wasm.LfError
 
@@ -228,6 +246,8 @@ pub fn gc_module_shape() -> Array[String]
 
 pub fn gc_module_shape_v1() -> Array[String]
 
+pub fn gc_module_shape_v2() -> Array[String]
+
 pub fn gc_plan_check(Bytes, GcMeteringPlan) -> GcPlanCheck raise @wasm.LfError
 
 pub fn gc_plan_check_for(Bytes, GcMeteringPlan, String) -> GcPlanCheck raise @wasm.LfError
@@ -243,6 +263,10 @@ pub fn gc_profile_sha256() -> String
 pub fn gc_profile_v1() -> GcProfile
 
 pub fn gc_profile_v1_sha256() -> String
+
+pub fn gc_profile_v2() -> GcProfile
+
+pub fn gc_profile_v2_sha256() -> String
 
 pub fn gc_run_assess(GcRunShape, Int64, String, String, GcRunSide, GcRunSide, GcRunComparability) -> GcRunEngineReport
 
@@ -273,6 +297,10 @@ pub fn gc_type_recheck(Bytes, GcTypeCheckReport) -> GcTypeRecheck raise @wasm.Lf
 pub fn gc_type_report_check(Bytes, String) -> GcTypeRecheck raise @wasm.LfError
 
 pub fn gc_v1_supported_use(@wasm.GcInstrUse) -> Bool
+
+pub fn gc_v2_supported_instructions() -> Array[String]
+
+pub fn gc_v2_supported_types() -> Array[String]
 
 pub fn parse_gc_cost_model(String) -> GcCostModelReport raise @wasm.LfError
 

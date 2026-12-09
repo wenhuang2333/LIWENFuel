@@ -195,7 +195,7 @@ priv enum SecondImm {
 ///|
 priv struct SecondDecodedLocal {
   count : Int
-  valtype : Byte
+  valtype : Bytes
 }
 
 ///|
@@ -407,7 +407,7 @@ fn second_decode_body(
   while i < nl {
     let count = r.take_index()
     let valtype = r.take_valtype()
-    locals.push({ count, valtype })
+    locals.push({ count, valtype: Bytes::from_array([valtype]) })
     i = i + 1
   }
   let instrs : Array[SecondDecodedInstr] = []

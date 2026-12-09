@@ -661,12 +661,10 @@ fn gc_run_local_kinds(
     kinds.push(kind)
   }
   for decl in m.codes[body_index].locals {
-    let kind = if decl.valtype == b'\x7f' {
-      0x7f
-    } else if decl.valtype == b'\x7e' {
-      0x7e
-    } else {
-      0
+    let kind = match decl.valtype_byte() {
+      Some(b) if b == b'\x7f' => 0x7f
+      Some(b) if b == b'\x7e' => 0x7e
+      _ => 0
     }
     let mut i = 0
     while i < decl.count {

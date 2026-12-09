@@ -27,6 +27,11 @@ pub fn encode_instr(instr : Instr) -> Bytes {
     Imm::None => ()
     Imm::U32(v) => push_uleb(out, v)
     Imm::BlockType(b) => out.push(b)
+    Imm::BlockTypeBytes(bytes) => {
+      for b in bytes.to_array() {
+        out.push(b)
+      }
+    }
     Imm::BlockTypeIdx(i) => {
       for b in encode_sleb32(i).to_array() {
         out.push(b)
@@ -81,6 +86,15 @@ pub fn encode_instr(instr : Instr) -> Bytes {
       push_uleb(out, table)
     }
     Imm::RefType(b) => out.push(b)
+    Imm::HeapType(v) => {
+      if v < 0 {
+        out.push((-v).to_byte())
+      } else {
+        for b in encode_sleb32(v).to_array() {
+          out.push(b)
+        }
+      }
+    }
     Imm::ValTypes(types) => {
       push_uleb(out, types.length())
       for t in types {

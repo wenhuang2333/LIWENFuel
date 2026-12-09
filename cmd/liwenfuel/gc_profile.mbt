@@ -25,6 +25,7 @@ async fn cmd_gc_profile(argv : Array[String]) -> Int32 {
     None => @gcprofile.gc_profile()
     Some("gc-restricted-0") => @gcprofile.gc_profile()
     Some("gc-restricted-1") => @gcprofile.gc_profile_v1()
+    Some("gc-restricted-2") => @gcprofile.gc_profile_v2()
     Some(other) => {
       eprintln("unknown GC profile: " + other)
       return 1
@@ -68,6 +69,7 @@ async fn cmd_gc_admit(argv : Array[String]) -> Int32 {
     None => @gcprofile.admit_gc(bytes)
     Some("gc-restricted-0") => @gcprofile.admit_gc(bytes)
     Some("gc-restricted-1") => @gcprofile.admit_gc_v1(bytes)
+    Some("gc-restricted-2") => @gcprofile.admit_gc_v2(bytes)
     Some(other) => {
       eprintln("unknown GC profile: " + other)
       return 1

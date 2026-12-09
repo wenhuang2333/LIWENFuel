@@ -180,7 +180,7 @@ fn sdw_full_module(
   ]
   let codes : Array[@wasm.FuncBody] = [
     {
-      locals: [{ count: 1, valtype: b'\x7f' }],
+      locals: [{ count: 1, valtype: b"\x7f" }],
       instrs: [
         { opcode: 0x41, name: "", imm: @wasm.Imm::I32(0), offset: 0 },
         { opcode: 0x1A, name: "", imm: @wasm.Imm::None, offset: 0 },

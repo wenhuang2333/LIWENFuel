@@ -44,9 +44,13 @@ pub fn canonical_section_order() -> Array[Int32]
 
 pub fn classify_prefix(Byte) -> String?
 
+pub fn decode_gc_mem_op_imm(Int32, Reader) -> (String, Imm) raise LfError
+
 pub fn decode_module(Bytes) -> Module raise LfError
 
 pub fn decode_module_gc_casts(Bytes) -> Module raise LfError
+
+pub fn decode_module_gc_v2(Bytes) -> Module raise LfError
 
 pub fn empty_sha256() -> String
 
@@ -87,6 +91,10 @@ pub fn op_table() -> Array[OpInfo]
 pub fn opcode_name(Int32) -> String
 
 pub fn parse_gc_type_graph(Bytes) -> GcTypeGraph raise LfError
+
+pub fn read_blocktype_index(Reader, Int32, Int32) -> Int32 raise LfError
+
+pub fn read_heaptype_imm(Reader) -> Int32 raise LfError
 
 pub fn read_limits(Reader) -> Unit raise LfError
 
@@ -129,6 +137,8 @@ pub fn skip_const_expr(Reader) -> Unit raise LfError
 pub fn skip_const_expr_at(Reader, Int32) -> Unit raise LfError
 
 pub fn skip_const_expr_ext_at(Reader, Int32) -> Unit raise LfError
+
+pub fn type_index_count(Array[Bytes]) -> Int32
 
 pub fn u32_bits(UInt32) -> Int32
 
@@ -421,9 +431,11 @@ pub(all) enum Imm {
   F64Bits(Int64)
   MemArg(Int32, Int32)
   BlockType(Byte)
+  BlockTypeBytes(Bytes)
   BlockTypeIdx(Int32)
   CallIndirect(Int32, Int32)
   RefType(Byte)
+  HeapType(Int32)
   ValTypes(Array[Byte])
 }
 
@@ -466,15 +478,18 @@ pub(all) struct Instr {
 pub struct InstrDecoder {
   index : OpIndex
   gc_casts : Bool
+  gc_types : Bool
 }
 pub fn InstrDecoder::decode_instr(Self, Reader, Int32) -> Instr raise LfError
 pub fn InstrDecoder::new() -> Self
 pub fn InstrDecoder::new_gc_casts() -> Self
+pub fn InstrDecoder::new_gc_types() -> Self
 
 pub(all) struct LocalDecl {
   count : Int32
-  valtype : Byte
+  valtype : Bytes
 }
+pub fn LocalDecl::valtype_byte(Self) -> Byte?
 
 pub(all) struct Module {
   types : Array[Bytes]
@@ -491,6 +506,7 @@ pub fn Module::func_count(Self) -> Int32
 pub fn Module::global_count(Self) -> Int32
 pub fn Module::imported_func_count(Self) -> Int32
 pub fn Module::imported_global_count(Self) -> Int32
+pub fn Module::type_index_count(Self) -> Int32
 
 pub struct OpIndex {
   table : Array[OpInfo?]
@@ -528,6 +544,7 @@ pub fn Reader::read_u32_le(Self) -> UInt32 raise LfError
 pub fn Reader::read_u64_le(Self) -> UInt64 raise LfError
 pub fn Reader::remaining(Self) -> Int32
 pub fn Reader::skip(Self, Int32) -> Unit raise LfError
+pub fn Reader::slice(Self, Int32, Int32) -> Bytes
 
 // Type aliases
 

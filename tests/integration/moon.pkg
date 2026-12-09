@@ -31,5 +31,6 @@ options(
     "symbolic_shape_test.mbt": [ "native" ],
     "under_bound_test.mbt": [ "native" ],
     "corpus_mutation_test.mbt": [ "native" ],
+    "gc_phase_b_decode_test.mbt": [ "native" ],
   },
 )
