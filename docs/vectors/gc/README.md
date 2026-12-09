@@ -64,6 +64,35 @@ python3 script/gc_vector_test.py \
 | `table-unsigned-min-greater-than-max` | 定义表，limits 声明 `min 0xFFFFFFFF > max 1`，只有按无符号比较才成立 | 准入 `not-gc`；类型检查 `invalid`（0 类型、1 条 `table-limit-min-greater-than-max`，偏移 12），独立复查 `verified`；结构图 `no-gc-types`，0 类型 / 0 字段；清单与计划 `no-gc-instructions` |
 | `memory-max-above-ceiling` | 定义内存，limits 声明 `min 1、max 0xFFFFFFFF` | 准入 `not-gc`；类型检查 `invalid`（0 类型、1 条 `memory-limit-too-large`，偏移 11），独立复查 `verified`；结构图 `no-gc-types`，0 类型 / 0 字段；清单与计划 `no-gc-instructions` |
 | `import-table-min-above-2p31-valid` | 导入表，limits 只有下限且声明 `0xFFFFFFFF` | 准入 `not-gc`；类型检查 `valid`（0 类型、0 条 issue），独立复查 `verified`；结构图 `no-gc-types`，0 类型 / 0 字段；清单与计划 `no-gc-instructions` |
+## GC Phase B 向量包（gc-restricted-2）
+
+`vector-pack-v2.json` 是 `gc-restricted-2` 的可重放向量，SHA-256 `483fa925cd7be8fd9116e0fbbdb260d2396dd2259407baee3ed8bbbb57d7e28e`，共 11 个案例。每个案例绑定模块字节（真实产物用仓库相对路径，夹具用十六进制）、模块摘要，以及准入、成本站点、预扣计划、插桩报告、独立复查与擦除的状态、计数和摘要。拒绝案例只记录拒绝命令与退出码。
+
+在仓库根复放：
+
+```sh
+python3 script/gc_vector_v2_test.py \
+  --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+```
+
+脚本只在临时目录写入模块副本与插桩产物，逐案例运行 `gc-admit`、`gc-cost-sites`、`gc-precharge-plan`、`gc-instrument`、`gc-check-instrument` 与 `gc-erase`，核对固定值并复算摘要；任一状态、计数或摘要漂移即退出 1。当前输出为 `652/652 checks passed (11 cases, sha256 bound)`。
+
+| 案例 | 模块 | 断言边界 |
+| --- | --- | --- |
+| `probe` | 真实 MoonBit 产物 `probe.wasm` | 准入 36 指令 / 6 类型；成本 32 解析 / 4 未解析；计划 32/4；`instrumented-dynamic` 32/4；复查 `verified`、0 差异；擦除逐字节相等 |
+| `corpus` | 真实 MoonBit 产物 `corpus.wasm` | 准入 44 指令 / 7 类型；成本 39/5；计划 39/5；`instrumented-dynamic` 39/5；复查 `verified`、0 差异；擦除逐字节相等 |
+| `resolved-array-new` | `array.new` 字面 5 元素与 `array.len` | `cost-resolved` 2/0、总额 9；`instrumented-static` 2/0、总额 9 |
+| `resolved-zero` | 零长度 `array.new` 与 `array.len` | `cost-resolved` 2/0、总额 4（零长度收基价） |
+| `resolved-fixed` | `array.new_fixed` 立即数 3 | 1 个立即数站点、总额 6 |
+| `resolved-fill` | `array.fill` 字面计数 3 | 1 个运行期操作数转静态站点、总额 6 |
+| `unresolved-new` | 非字面长度 `array.new` 与 `array.len` | 成本 1 解析 / 1 未解析；`instrumented-dynamic` 1/1 |
+| `unresolved-copy` | 非字面长度 `array.copy` | 成本 0/1；计划 0/1；`instrumented-dynamic` 0/1 |
+| `negative-length` | 负长度 `array.new` | 成本 0/1、计划 0/1；插桩 `LF-E002` 拒绝（`negative-length`） |
+| `no-gc` | 无 GC 指令模块 | 准入 `not-gc`；成本与计划 `no-gc-instructions`；插桩 `LF-E002` 拒绝（无成本站点） |
+| `ref-i31` | `ref.i31` | 准入 `LF-E002` 拒绝、偏移 36；成本与计划退出 2；插桩 `LF-E002` 拒绝（`GC ref.i31`） |
+
+向量只记录 `gc-restricted-2` 当前的解码、成本、插桩与擦除行为；运行期收据仍未开启，向量不声明任何收据可签发。
+
 ## GC 定向 smith 配置
 
 `smith-gc-config-v1.json` 是 Phase B 探针生成 GC 定向语料的固定配置，SHA-256 `232c26433e40d8477279a929ed1a2b7284f6625ffb3c5e53a534e1dd9aa56e92`。默认 `wasm-tools smith` 语料会大量生成 shared-everything-threads import groups 模块，准入按 `LF-E002` 拒绝，GC 覆盖比例低；本配置固定 `gc-enabled`、`reference-types-enabled`、`bulk-memory-enabled`、`tail-call-enabled` 与 `extended-const-enabled`，关闭 threads、shared-everything-threads、SIMD、memory64、exceptions 与 custom descriptors，并限制类型、函数和指令规模。配置与 wasm-tools 1.263.0 一起固定；改变任一字段都会改变生成的模块集合，需要新配置文件名并重新冻结基线。

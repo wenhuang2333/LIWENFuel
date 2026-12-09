@@ -1,0 +1,540 @@
+{
+ "schema_version": "gc-vector-pack-v2",
+ "profile_version": "gc-restricted-2",
+ "description": "Replayable GC Phase B vectors: decoding, cost sites, precharge plan, instrumentation, independent check and byte-exact erasure under gc-restricted-2. Digests are recomputed by the runner; a mismatch is drift.",
+ "cases": [
+  {
+   "name": "probe",
+   "source": {
+    "kind": "path",
+    "path": "examples/moonbit_gc/probe.wasm"
+   },
+   "module_sha256": "04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493",
+   "admission": {
+    "status": "accepted-decode",
+    "exit": 0,
+    "instruction_count": "36",
+    "type_entries": "6"
+   },
+   "cost": {
+    "status": "cost-unresolved",
+    "resolved_sites": 32,
+    "unresolved_sites": 4,
+    "total_cost": null,
+    "report_sha256": "bee58a935e86c1be6428c76a27ef79411ecbab3cd75bf398f44ac15db35e8298"
+   },
+   "plan": {
+    "status": "precharge-deferred",
+    "precharge_sites": 32,
+    "runtime_sites": 4,
+    "precharge_total": null,
+    "plan_sha256": "abeacd0a079c702dbd31d4fc2bfd0c319fe883c830de5c88fe3adadf120ab158"
+   },
+   "instrument": {
+    "status": "instrumented-dynamic",
+    "site_count": 36,
+    "precharge_sites": 32,
+    "runtime_sites": 4,
+    "charge_points": 36,
+    "static_cost_total": null,
+    "runtime_operand": "length",
+    "receipt_ready": false,
+    "layout_id": "gc-metering-layout-v2",
+    "layout_sha256": "309fe98320c39916c0086168082af654ff781b5ab48bf26356b9efc26c603f81",
+    "report_sha256": "b20ef5f6d9f6e6571bb610ea9b8e6c8b884fb59931325d95bd97c07f3d3fb670",
+    "instrumented_sha256": "77d2554a0003a98c76f1560aab497dcf8af50aaeb9b41d56b579ed10991ec1ef"
+   },
+   "check": {
+    "status": "verified",
+    "erased_bytes_equal": true,
+    "expected_sites": 36,
+    "checked_sites": 36,
+    "mismatches": 0,
+    "check_sha256": "c42eb9c025533b1380ac9b2b33ad7a09315a6b90039906b927d97e2e9a629f1c"
+   },
+   "erase": {
+    "bytes_equal": true,
+    "erased_sha256": "04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493"
+   }
+  },
+  {
+   "name": "corpus",
+   "source": {
+    "kind": "path",
+    "path": "examples/moonbit_gc/corpus.wasm"
+   },
+   "module_sha256": "6269ec158e3a939b67c3541f562fa856379a397b3c42ffe29c8d3f78e39b9c4f",
+   "admission": {
+    "status": "accepted-decode",
+    "exit": 0,
+    "instruction_count": "44",
+    "type_entries": "7"
+   },
+   "cost": {
+    "status": "cost-unresolved",
+    "resolved_sites": 39,
+    "unresolved_sites": 5,
+    "total_cost": null,
+    "report_sha256": "c6c33d2d957297c7cb1481b1cc6917ed0a1fa48d766c1d77082d0ab67469419a"
+   },
+   "plan": {
+    "status": "precharge-deferred",
+    "precharge_sites": 39,
+    "runtime_sites": 5,
+    "precharge_total": null,
+    "plan_sha256": "c075f3ba20c3f9b176d00f768d3ab592b635c3155d0515a7bcc0f0d990cbd1fa"
+   },
+   "instrument": {
+    "status": "instrumented-dynamic",
+    "site_count": 44,
+    "precharge_sites": 39,
+    "runtime_sites": 5,
+    "charge_points": 44,
+    "static_cost_total": null,
+    "runtime_operand": "length",
+    "receipt_ready": false,
+    "layout_id": "gc-metering-layout-v2",
+    "layout_sha256": "309fe98320c39916c0086168082af654ff781b5ab48bf26356b9efc26c603f81",
+    "report_sha256": "bf03882746bce4dac90dc744ee8ba31a3cb6cd91c3f9be512ea315d50fd9d022",
+    "instrumented_sha256": "856909f81f0e6b43ea11b5cfd9ae79d7ff213c506c0c4219c5adae31546d2936"
+   },
+   "check": {
+    "status": "verified",
+    "erased_bytes_equal": true,
+    "expected_sites": 44,
+    "checked_sites": 44,
+    "mismatches": 0,
+    "check_sha256": "a7fbabdf8fc62751eed19568894bd18bc96d313bc39574dd462532a8dd38906d"
+   },
+   "erase": {
+    "bytes_equal": true,
+    "erased_sha256": "6269ec158e3a939b67c3541f562fa856379a397b3c42ffe29c8d3f78e39b9c4f"
+   }
+  },
+  {
+   "name": "resolved-array-new",
+   "source": {
+    "kind": "hex",
+    "bytes": "0061736d010000000108025e7f006000017f030201010707010372756e00000a0d010b0041044105fb0600fb0f0b000b046e616d65040401000161"
+   },
+   "module_sha256": "7a9581747329fd440c8a5568105fcb03415ea37636256e98976b0acd92371b96",
+   "admission": {
+    "status": "accepted-decode",
+    "exit": 0,
+    "instruction_count": "2",
+    "type_entries": "1"
+   },
+   "cost": {
+    "status": "cost-resolved",
+    "resolved_sites": 2,
+    "unresolved_sites": 0,
+    "total_cost": 9,
+    "report_sha256": "700c9c908fe2adeada8092d26eaab4a95022a47d490014ab82f2d6f423a316b5"
+   },
+   "plan": {
+    "status": "precharge-complete",
+    "precharge_sites": 2,
+    "runtime_sites": 0,
+    "precharge_total": 9,
+    "plan_sha256": "39d5f1aafc356a9dc844d8f683a443926156692bd894777c0694893ac15f8f13"
+   },
+   "instrument": {
+    "status": "instrumented-static",
+    "site_count": 2,
+    "precharge_sites": 2,
+    "runtime_sites": 0,
+    "charge_points": 2,
+    "static_cost_total": 9,
+    "runtime_operand": "-",
+    "receipt_ready": false,
+    "layout_id": "gc-metering-layout-v2",
+    "layout_sha256": "309fe98320c39916c0086168082af654ff781b5ab48bf26356b9efc26c603f81",
+    "report_sha256": "9111408e9b5fe48f765ed27975faa88dc6e14c274718f016eece5027cc0a0848",
+    "instrumented_sha256": "d3782903643207551c9f63534a4b43d1fff8ecddd026f3a876992ca7ba8f8178"
+   },
+   "check": {
+    "status": "verified",
+    "erased_bytes_equal": true,
+    "expected_sites": 2,
+    "checked_sites": 2,
+    "mismatches": 0,
+    "check_sha256": "65d8219d053495c47f635a8726bcad6a3fc8e3775c2cc34c59569521d5abef77"
+   },
+   "erase": {
+    "bytes_equal": true,
+    "erased_sha256": "7a9581747329fd440c8a5568105fcb03415ea37636256e98976b0acd92371b96"
+   }
+  },
+  {
+   "name": "resolved-zero",
+   "source": {
+    "kind": "hex",
+    "bytes": "0061736d010000000108025e7f006000017f030201010707010372756e00000a0d010b0041004100fb0600fb0f0b000b046e616d65040401000161"
+   },
+   "module_sha256": "2d0c9625aa90baf947b50b908451be0249110be5b43bc0d39bddc958805b99bb",
+   "admission": {
+    "status": "accepted-decode",
+    "exit": 0,
+    "instruction_count": "2",
+    "type_entries": "1"
+   },
+   "cost": {
+    "status": "cost-resolved",
+    "resolved_sites": 2,
+    "unresolved_sites": 0,
+    "total_cost": 4,
+    "report_sha256": "19c4afcd7593e14aed28044d96eb0cc39f50e3b5f9e128d11d100be93af5ecd9"
+   },
+   "plan": {
+    "status": "precharge-complete",
+    "precharge_sites": 2,
+    "runtime_sites": 0,
+    "precharge_total": 4,
+    "plan_sha256": "cb239dc4567cc6fdc44e45cf4d08776440e338f10b81539ef14ada03deb26d78"
+   },
+   "instrument": {
+    "status": "instrumented-static",
+    "site_count": 2,
+    "precharge_sites": 2,
+    "runtime_sites": 0,
+    "charge_points": 2,
+    "static_cost_total": 4,
+    "runtime_operand": "-",
+    "receipt_ready": false,
+    "layout_id": "gc-metering-layout-v2",
+    "layout_sha256": "309fe98320c39916c0086168082af654ff781b5ab48bf26356b9efc26c603f81",
+    "report_sha256": "0e1ccd4443fc91bae3401a7baa67efae4951bd1d2e7105748dae546f90d73d64",
+    "instrumented_sha256": "e8dc9db5ea8de22f0846b3b77fa33701580f16f10d0d38b80cd174b4a5726676"
+   },
+   "check": {
+    "status": "verified",
+    "erased_bytes_equal": true,
+    "expected_sites": 2,
+    "checked_sites": 2,
+    "mismatches": 0,
+    "check_sha256": "b8d2af9caaae838c064bcd9499e36b6c84ca9130e0692c0f8e8b999871680a99"
+   },
+   "erase": {
+    "bytes_equal": true,
+    "erased_sha256": "2d0c9625aa90baf947b50b908451be0249110be5b43bc0d39bddc958805b99bb"
+   }
+  },
+  {
+   "name": "resolved-fixed",
+   "source": {
+    "kind": "hex",
+    "bytes": "0061736d010000000109025e7f006000016400030201010707010372756e00000a0e010c00410141024103fb0800030b000b046e616d65040401000161"
+   },
+   "module_sha256": "ef2535efcc80208e2659939236405f92b4f162a4e29bbeca1258b58850d44d0e",
+   "admission": {
+    "status": "accepted-decode",
+    "exit": 0,
+    "instruction_count": "1",
+    "type_entries": "1"
+   },
+   "cost": {
+    "status": "cost-resolved",
+    "resolved_sites": 1,
+    "unresolved_sites": 0,
+    "total_cost": 6,
+    "report_sha256": "c08eccf425b4d12b9d69e2f5eddce0aea9951165e577f9da708756f84d5187a1"
+   },
+   "plan": {
+    "status": "precharge-complete",
+    "precharge_sites": 1,
+    "runtime_sites": 0,
+    "precharge_total": 6,
+    "plan_sha256": "83119fd8e239e677e9dfc06e5e67f73e846b1ffb8abed1443547aaafbe837f5a"
+   },
+   "instrument": {
+    "status": "instrumented-static",
+    "site_count": 1,
+    "precharge_sites": 1,
+    "runtime_sites": 0,
+    "charge_points": 1,
+    "static_cost_total": 6,
+    "runtime_operand": "-",
+    "receipt_ready": false,
+    "layout_id": "gc-metering-layout-v2",
+    "layout_sha256": "309fe98320c39916c0086168082af654ff781b5ab48bf26356b9efc26c603f81",
+    "report_sha256": "a04a5fd62466849a8c10165e3399aa903ae9c438cff8e6a8d9b83d07e9bcad44",
+    "instrumented_sha256": "975b989c96b97b7681f8e47a8f830cc67fbcdcc964fd8c462f49c1c13bb65081"
+   },
+   "check": {
+    "status": "verified",
+    "erased_bytes_equal": true,
+    "expected_sites": 1,
+    "checked_sites": 1,
+    "mismatches": 0,
+    "check_sha256": "c8b749de89825b97652ad7d065c9043179323c19abfdda7f4ba8840d57885cda"
+   },
+   "erase": {
+    "bytes_equal": true,
+    "erased_sha256": "ef2535efcc80208e2659939236405f92b4f162a4e29bbeca1258b58850d44d0e"
+   }
+  },
+  {
+   "name": "resolved-fill",
+   "source": {
+    "kind": "hex",
+    "bytes": "0061736d01000000010a025e7f0160016400017f030201010707010372756e00000a11010f002000410041074103fb100041000b0013046e616d650206010001000172040401000161"
+   },
+   "module_sha256": "67ae33da7b1c8cd5bf2f1cb93734ca8aed5bc78b2ddc566813055e301f095b39",
+   "admission": {
+    "status": "accepted-decode",
+    "exit": 0,
+    "instruction_count": "1",
+    "type_entries": "1"
+   },
+   "cost": {
+    "status": "cost-resolved",
+    "resolved_sites": 1,
+    "unresolved_sites": 0,
+    "total_cost": 6,
+    "report_sha256": "faec87ba186d87ce65e3e733847977eb7b0dff06b463c721d1b7bc9f93017463"
+   },
+   "plan": {
+    "status": "precharge-complete",
+    "precharge_sites": 1,
+    "runtime_sites": 0,
+    "precharge_total": 6,
+    "plan_sha256": "56eeb231a72a0c8c49f124fedd184522a2c6b2fe4991995c93e3a530698bdf26"
+   },
+   "instrument": {
+    "status": "instrumented-static",
+    "site_count": 1,
+    "precharge_sites": 1,
+    "runtime_sites": 0,
+    "charge_points": 1,
+    "static_cost_total": 6,
+    "runtime_operand": "-",
+    "receipt_ready": false,
+    "layout_id": "gc-metering-layout-v2",
+    "layout_sha256": "309fe98320c39916c0086168082af654ff781b5ab48bf26356b9efc26c603f81",
+    "report_sha256": "9180802560f0d53351ee1868191c3efccbb4c04546462f9f33f576b1273028e6",
+    "instrumented_sha256": "6b0cb359fa8d918aff1e7c53e7654b2ea6dc8ca3261b11dfb70d3e5bc7df4afd"
+   },
+   "check": {
+    "status": "verified",
+    "erased_bytes_equal": true,
+    "expected_sites": 1,
+    "checked_sites": 1,
+    "mismatches": 0,
+    "check_sha256": "ba7778c4418d6d9ad4bfdf763ae4446667555a35141f45e3eee8a940e3c29545"
+   },
+   "erase": {
+    "bytes_equal": true,
+    "erased_sha256": "67ae33da7b1c8cd5bf2f1cb93734ca8aed5bc78b2ddc566813055e301f095b39"
+   }
+  },
+  {
+   "name": "unresolved-new",
+   "source": {
+    "kind": "hex",
+    "bytes": "0061736d010000000109025e7f0060017f017f030201010707010372756e00000a0d010b0041002000fb0600fb0f0b0013046e616d65020601000100016e040401000161"
+   },
+   "module_sha256": "f425b83c20a4137d32bff2e6ab67c73547f1489a0fea8d65f3734e23ad1a1be6",
+   "admission": {
+    "status": "accepted-decode",
+    "exit": 0,
+    "instruction_count": "2",
+    "type_entries": "1"
+   },
+   "cost": {
+    "status": "cost-unresolved",
+    "resolved_sites": 1,
+    "unresolved_sites": 1,
+    "total_cost": null,
+    "report_sha256": "0b7315aec4c64581c33643c961621ec372c7449442553e6ccefff17a601ae3ae"
+   },
+   "plan": {
+    "status": "precharge-deferred",
+    "precharge_sites": 1,
+    "runtime_sites": 1,
+    "precharge_total": null,
+    "plan_sha256": "8d7bf9bc24215f82faf8b10f9b7696d0c45b13856aceff6bc74d1d422e35c93f"
+   },
+   "instrument": {
+    "status": "instrumented-dynamic",
+    "site_count": 2,
+    "precharge_sites": 1,
+    "runtime_sites": 1,
+    "charge_points": 2,
+    "static_cost_total": null,
+    "runtime_operand": "length",
+    "receipt_ready": false,
+    "layout_id": "gc-metering-layout-v2",
+    "layout_sha256": "309fe98320c39916c0086168082af654ff781b5ab48bf26356b9efc26c603f81",
+    "report_sha256": "b5e16db2114a95640d76ad702b84ffb0daab723a2cec5a75b0d86030a13fab24",
+    "instrumented_sha256": "abae7170c8fc83a7544a28c0b1a50ddf392f1f6c328f23048655ff239d10b00f"
+   },
+   "check": {
+    "status": "verified",
+    "erased_bytes_equal": true,
+    "expected_sites": 2,
+    "checked_sites": 2,
+    "mismatches": 0,
+    "check_sha256": "7760eade8c0b7b949ce63316dcc9bb2139511f24eb61a34b3cf2d6d3f2e40a07"
+   },
+   "erase": {
+    "bytes_equal": true,
+    "erased_sha256": "f425b83c20a4137d32bff2e6ab67c73547f1489a0fea8d65f3734e23ad1a1be6"
+   }
+  },
+  {
+   "name": "negative-length",
+   "source": {
+    "kind": "hex",
+    "bytes": "0061736d010000000109025e7f006000016400030201010707010372756e00000a0b0109004100417ffb06000b000b046e616d65040401000161"
+   },
+   "module_sha256": "08a6454a26d728d2a055e557f7a1cf25088f205ad1a0386b2ac81fe99ecdc476",
+   "admission": {
+    "status": "accepted-decode",
+    "exit": 0,
+    "instruction_count": "1",
+    "type_entries": "1"
+   },
+   "cost": {
+    "status": "cost-unresolved",
+    "resolved_sites": 0,
+    "unresolved_sites": 1,
+    "total_cost": null,
+    "report_sha256": "2e0ec87b2f5c8e55bfe4c8f947a870cdcbb2d3ded1ac8fefd1658d3dd1d18d61"
+   },
+   "plan": {
+    "status": "precharge-deferred",
+    "precharge_sites": 0,
+    "runtime_sites": 1,
+    "precharge_total": null,
+    "plan_sha256": "f659fb370f039bb6fb1155700969f8e16b63a783b7e641e4bdcd0205074d98bd"
+   },
+   "refusals": {
+    "instrument": {
+     "exit": 2,
+     "code": "LF-E002",
+     "marker": "negative-length"
+    }
+   }
+  },
+  {
+   "name": "unresolved-copy",
+   "source": {
+    "kind": "hex",
+    "bytes": "0061736d01000000010c025e7f016003640064007f00030201010707010372756e00000a1201100020004100200141002002fb1100000b0019046e616d65020c01000300016401017302016e040401000161"
+   },
+   "module_sha256": "54bc614c02ce8147a70179c3193d9a99011e4e4f217fe57b4f15e7371ac1aa89",
+   "admission": {
+    "status": "accepted-decode",
+    "exit": 0,
+    "instruction_count": "1",
+    "type_entries": "1"
+   },
+   "cost": {
+    "status": "cost-unresolved",
+    "resolved_sites": 0,
+    "unresolved_sites": 1,
+    "total_cost": null,
+    "report_sha256": "359edc8f1b03f411b888cba7c6c0d432f8b056c01f7e8c4c9d8c3e324bacbd4e"
+   },
+   "plan": {
+    "status": "precharge-deferred",
+    "precharge_sites": 0,
+    "runtime_sites": 1,
+    "precharge_total": null,
+    "plan_sha256": "729f4a586cb08e79576bc38589d09e1c8d1f0acee6af9bdc8b400141d7bb7b0b"
+   },
+   "instrument": {
+    "status": "instrumented-dynamic",
+    "site_count": 1,
+    "precharge_sites": 0,
+    "runtime_sites": 1,
+    "charge_points": 1,
+    "static_cost_total": null,
+    "runtime_operand": "length",
+    "receipt_ready": false,
+    "layout_id": "gc-metering-layout-v2",
+    "layout_sha256": "309fe98320c39916c0086168082af654ff781b5ab48bf26356b9efc26c603f81",
+    "report_sha256": "194a084bf3b28a898ec81d9d5eff8189360b0ac6605fe98833a571dffda4e323",
+    "instrumented_sha256": "c3fde8e764cb94ceed16ec56e9a69b7e4bf0b9bf365da918e24e09ff7aa40341"
+   },
+   "check": {
+    "status": "verified",
+    "erased_bytes_equal": true,
+    "expected_sites": 1,
+    "checked_sites": 1,
+    "mismatches": 0,
+    "check_sha256": "5e633630b3f274facc88a5b8deb8d32a779aebac3e5f737429daa2b8d3e5e0d8"
+   },
+   "erase": {
+    "bytes_equal": true,
+    "erased_sha256": "54bc614c02ce8147a70179c3193d9a99011e4e4f217fe57b4f15e7371ac1aa89"
+   }
+  },
+  {
+   "name": "no-gc",
+   "source": {
+    "kind": "hex",
+    "bytes": "0061736d010000000105016000017f030201000707010372756e00000a0601040041070b"
+   },
+   "module_sha256": "f7f7b76d86d7c881c159d7faeb360704f4fb2d426a46e67ff8a80fa532cc28ac",
+   "admission": {
+    "status": "not-gc",
+    "exit": 0,
+    "code": null,
+    "feature": null,
+    "offset": null
+   },
+   "cost": {
+    "status": "no-gc-instructions",
+    "resolved_sites": 0,
+    "unresolved_sites": 0,
+    "total_cost": null,
+    "report_sha256": "179e555897a990b8f66fbe55d0f4fcd16a9eb7f4060932bd3396ff91fedc0e57"
+   },
+   "plan": {
+    "status": "no-gc-instructions",
+    "precharge_sites": 0,
+    "runtime_sites": 0,
+    "precharge_total": null,
+    "plan_sha256": "a9df313702c91e29177b8ec31a03584357bbfa2fa743e2e950f2b893c37c36d1"
+   },
+   "refusals": {
+    "instrument": {
+     "exit": 2,
+     "code": "LF-E002",
+     "marker": "no gc-restricted-2 cost sites"
+    }
+   }
+  },
+  {
+   "name": "ref-i31",
+   "source": {
+    "kind": "hex",
+    "bytes": "0061736d01000000010601600001646c030201000707010372756e00000a080106004105fb1c0b"
+   },
+   "module_sha256": "377e75347d91144e5fff5ba3c2cca7562c0e1949f56aac7915a39a1d07572930",
+   "admission": {
+    "status": "rejected",
+    "exit": 3,
+    "code": "LF-E002",
+    "feature": "GC ref.i31",
+    "offset": 36
+   },
+   "refusals": {
+    "cost": {
+     "exit": 2,
+     "code": "LF-E002"
+    },
+    "plan": {
+     "exit": 2,
+     "code": "LF-E002"
+    },
+    "instrument": {
+     "exit": 2,
+     "code": "LF-E002",
+     "marker": "GC ref.i31"
+    }
+   }
+  }
+ ]
+}
