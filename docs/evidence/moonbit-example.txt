@@ -1,5 +1,5 @@
 == build the MoonBit library to Wasm ==
-Finished. moon: no work to do
+Finished. moon: ran 2 tasks, now up to date
 Artifacts:
   example/moonbit_add/lib  wasm  /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/moonbit_add/_build/wasm/debug/build/lib/lib.wasm
   /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/moonbit_add/_build/wasm/debug/build/lib/lib.wasm (325 bytes)

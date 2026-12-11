@@ -1,10 +1,18 @@
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Send failure: Broken pipe
+/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//liwenfuel-moonbit.btyCUj/moonbit.tar.gz: OK
+/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//liwenfuel-moonbit.btyCUj/core.tar.gz: OK
+Finished. moon: ran 525 tasks, now up to date
 toolchain: moon 0.1.20261207
 toolchain: moonc v1.0.0-rc2+ca74ebe6d
 toolchain: moonrun 0.1.20261207
 toolchain: exact locked versions matched
-install: verified locked content and versions in /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon_1207
+install: /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon_fresh
 toolchain: moon 0.1.20261207
 toolchain: moonc v1.0.0-rc2+ca74ebe6d
 toolchain: moonrun 0.1.20261207
 toolchain: exact locked versions matched
+   updating registry index for a fresh toolchain
+Registry index cloned successfully
+Symbols updated successfully
 toolchain: 6 cases passed (locked hashes, exact versions, manifest refusal, verified reuse, tamper rejection, non-destructive install refusal)
