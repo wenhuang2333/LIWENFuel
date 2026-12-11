@@ -45,7 +45,7 @@ Core 指令前插入同一个燃料全局上的静态预扣片段，与 GC 站�
 | 校准观测与趋势 | 完成：`calibrate.py --json` 写出 `calibration-observatory-v1`（11 个 workload 的 Fuel、原始时间样本、百分位、字节数、overhead 与每毫秒 Fuel 比值）；`calibration_trend.py` 按 10% 报告带比较两次观测，环境/运行时/规则/采样不一致时整体不可比；两次观测 33 项比较中 22 在带内、11 项变化（7 个 workload），Fuel 11/11 稳定，0 增删 | `docs/CALIBRATION-OBSERVATORY.md`、`docs/evidence/calibration-observatory.json`、`docs/evidence/calibration-trend.json` |
 | 版本化发布资产 | 108 个文件形成带角色、字节数和 SHA-256 的清单；生成、校验与 10 项反例进入 Gate | `docs/evidence/release-assets.json`、`script/release_assets_test.py` |
 | 真实 MoonBit 示例 | `add3` 完成构建、分析、插桩、验证与执行；返回值 6，燃料 7 等于静态上界 | `docs/evidence/moonbit-example.txt` |
-| CI Action MVP | 本地复合 Action 契约通过：独立 run 目录、原始快照、完整报告、预算和 `original-bound`；审计后可选出证明、身份、版本回放与成本基线门禁，四类报告分文件归档；示例 Action 引用 `v0.4.0` 标签，默认 CLI 版本 `0.4.0`；外部采用仍待完成 | `.github/actions/liwenfuel-audit/`、`examples/ci_action_demo/.github/workflows/audit.yml`、`docs/evidence/audit-contract.txt`、`docs/evidence/version_gate_action_test.txt`、`docs/evidence/cost_gate_action_test.txt` |
+| CI Action MVP | 本地复合 Action 契约通过：独立 run 目录、原始快照、完整报告、预算和 `original-bound`；审计后可选出证明、身份、版本回放与成本基线门禁，四类报告分文件归档；示例 Action 以提交 `b23115d` 固定引用（该提交首次把四个门禁脚本纳入版本控制），默认 CLI 版本 `0.4.0`；外部采用仍待完成 | `.github/actions/liwenfuel-audit/`、`examples/ci_action_demo/.github/workflows/audit.yml`、`docs/evidence/audit-contract.txt`、`docs/evidence/version_gate_action_test.txt`、`docs/evidence/cost_gate_action_test.txt` |
 | 七个演示 | 01–07 可运行，新增 GC 上界/收据与组件图差异；输入、步骤、预期与限制见演示说明 | `demo/`、`docs/evidence/demos.txt` |
 | Studio | `desktopCode/` 已实现 Core 视图：`npm run verify:all` 通过 64 项单测、3 份 bundle、7 份契约 schema 与 209 行 opcode 表同步；仍为 `private: true`，已补 `Apache-2.0` 许可证字段；GC/Component/Proof 视图未排期 | `desktopCode/` |
 
