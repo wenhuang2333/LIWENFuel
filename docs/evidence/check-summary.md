@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-11 18:18:18
+生成时间：2026-12-11 18:31:44
 
 ## 规则指纹
 
@@ -13,7 +13,7 @@ cost-v1  rule_id=29c4f2e4f979920a
 cli-identity: ok
 path=_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
 version=liwenfuel 0.4.0 (LFS-1)
-sha256=bfe4f86ce101685cede00e2dc8a7b9dce2c28a14a6de80d057c4edd2aa191772
+sha256=e21dd4302b0db68c1b1e31fbd360d4ea64f87782617ff58f63114fbdf835cd57
 self_identity_sha256=8cf2311a3ea9280e56c06fc89859f4bdd438ab55a354c65b2dad2fa4f1f422ae
 
 ## 跨后端黄金摘要（NFR-02）
@@ -248,12 +248,12 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 release-assets: ok
 release-assets: wrote 108 file(s) to docs/evidence/release-assets.json
-release-assets: 108 file(s) match sha256; source 84f53e1448746a7cdca415351db33003e00ded3a
+release-assets: 108 file(s) match sha256; source 22411e87408cf084f5cd1a60ebcc7c3b3869db5f
 
 ## 发布溯源（SLSA / in-toto）
 
 provenance: ok
-provenance: emitted 108 subject(s) for 84f53e1448746a7cdca415351db33003e00ded3a
+provenance: emitted 108 subject(s) for 22411e87408cf084f5cd1a60ebcc7c3b3869db5f
 provenance: verified 108 subject(s)
 
 ## 外部验证器（P0-4）
