@@ -28,13 +28,13 @@
     {
       "name": "docs/evidence/corpus.json",
       "digest": {
-        "sha256": "f8ab63225adc9242c639c013094f2ce8c2d6291112e82552807fdcca30556502"
+        "sha256": "d918b4ba0c0ee5fec895b58a7b648dbb3db441baf44200ec99b391818db5ec10"
       }
     },
     {
       "name": "docs/evidence/corpus.md",
       "digest": {
-        "sha256": "44cce0a0361d6cae2e001ca7b9b8a0ba4e2f22dc8a364bd7d17e97d728b7130a"
+        "sha256": "f0e79caa03179d561152fd3a21ae3c830ae8b54fdedf2d9e7ae8db7ade727cdc"
       }
     },
     {
@@ -657,7 +657,7 @@
       "externalParameters": {
         "gateCommand": "sh script/check.sh",
         "gateExitCode": 0,
-        "sourceCommit": "c43d241a3e44b69123106ff5b0c80b6cece84ad8"
+        "sourceCommit": "02bb743a01e813a6ebc645863828decf56cff9f4"
       },
       "internalParameters": {
         "assetsSchema": "release-assets-v1",
@@ -668,7 +668,7 @@
         {
           "uri": "git+https://github.com/wenhuang2333/LIWENFuel",
           "digest": {
-            "gitCommit": "c43d241a3e44b69123106ff5b0c80b6cece84ad8"
+            "gitCommit": "02bb743a01e813a6ebc645863828decf56cff9f4"
           }
         }
       ]
@@ -678,7 +678,7 @@
         "id": "https://liwenfuel.dev/builder/local-gate"
       },
       "metadata": {
-        "invocationId": "04482b98c0a284509fafbb8909d78caa458fa29e8c6ed08344039d32476e8236"
+        "invocationId": "6357858a839703dca10daa3a1baa14e2a0a47ef439e5bf382669542f971eba9d"
       }
     }
   }
