@@ -19,7 +19,7 @@ for item in delete-charge:VF-201 dynamic-helper:VF-205 business:VF-301 rule:VF-4
   case_name=${item%:*}; expected=${item#*:}
   original="$ROOT/examples/add.wasm"
   if [ "$case_name" = dynamic-helper ]; then original="$TMP/fill.wasm"; fi
-  echo "== tamper: $case_name（预期 $expected）=="
+  echo "== tamper: ${case_name}（预期 ${expected}）=="
   set +e
   OUT=$("$CLI" verify "$TMP/tampered/$case_name.wasm" --original "$original" --json 2>&1)
   RC=$?

@@ -117,7 +117,7 @@ def replace_body(parts, old, new):
 def delete_charge(parts):
     _, payload, start, end, local_pos = first_body(parts)
     body = payload[start:end]
-    fragment = bytes.fromhex("230042037d2400230042005304401001")
+    fragment = bytes.fromhex("230042037d2400230042005304401001") + b"\x0b"
     offset = body.find(fragment, local_pos)
     if offset < 0:
         raise ValueError("entry charge fragment changed")
