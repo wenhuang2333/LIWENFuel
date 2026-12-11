@@ -18,3 +18,31 @@ sh examples/moonbit_gc/run.sh
 需要 `moon` 与仓库根构建的 native CLI；`run.sh` 打印实测的模块摘要、
 首个 GC 偏移、类型数、函数体数与 GC 指令数，并断言三个命令都按
 `gc-restricted-0` 的 fail-closed 结论处理。
+
+## 业务级覆盖夹具（0.4.0 M3.1）
+
+`business/` 下的 5 个包是复杂业务形状的真实 MoonBit `wasm-gc` 程序：
+
+| 包 | 覆盖 |
+| --- | --- |
+| `business/business_map` | `Map[String, Int]` 词频统计与字符串散列 |
+| `business/business_enum` | 带载荷 enum 与模式匹配分派 |
+| `business/business_closure` | 闭包捕获与 `Array::map` |
+| `business/business_string` | 字符串长度、索引与字符比较 |
+| `business/business_nested` | struct 数组、嵌套字符串数组与聚合 |
+
+`business/*.wasm` 是已检入的规范化产物；`const_expr.wasm` 是由
+`const_expr.wat` 生成的 GC 常量表达式夹具（`struct.new` /
+`array.new_fixed` 全局初始化器、具体引用类型的表与元素段）。
+
+重新生成：
+
+```sh
+sh examples/moonbit_gc/build_business.sh
+python3 script/gc_business_corpus_test.py \
+  --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+```
+
+生成脚本用 `wasm-tools print` 后接 `wasm-tools parse` 规范化 MoonBit
+产物；擦除逐字节等价依赖该规范化步骤，非规范编码仍被 `gc-instrument`
+以 `module encoding is not canonical` 拒绝。

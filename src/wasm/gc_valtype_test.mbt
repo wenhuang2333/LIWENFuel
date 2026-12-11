@@ -193,3 +193,13 @@ test "gc valtypes: typed select result arity must be one" {
   let _ = @wasm.decode_module(one)
   let _ = @wasm.scan_gc_instructions(one)
 }
+
+///|
+/// rec group 是类型节的一个原始条目，但占多个类型索引；追加布局的类型
+/// 基址必须按索引空间计数，不能按条目数计数。
+test "gc v5: type index count expands rec groups" {
+  let entries : Array[Bytes] = [b"\x4e\x03", b"\x60\x00\x00"]
+  assert_eq(@wasm.type_index_count(entries), 4)
+  let plain : Array[Bytes] = [b"\x60\x00\x00", b"\x5e\x7f\x00"]
+  assert_eq(@wasm.type_index_count(plain), 2)
+}

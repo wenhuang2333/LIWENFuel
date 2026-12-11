@@ -112,9 +112,10 @@ fn decode_module_impl(
       SEC_CODE => decode_codes(payload, payload_abs_start, codes, allow_gc_casts, allow_gc_types)
       SEC_CUSTOM => decode_custom(payload, customs)
       SEC_TABLE => {
-        // fail-closed：多表未支持；表元素类型必须是 Core 的 func/extern 引用。
+        // fail-closed：多表未支持；默认表元素类型必须是 Core 的 func/extern
+        // 引用，`gc-restricted-2` 下另行接受 GC 引用类型与常量表达式。
         // 导入表与定义表共用同一表索引空间，数量按两者之和计算。
-        let n = validate_tables(payload, payload_abs_start)
+        let n = validate_tables(payload, payload_abs_start, allow_gc_types)
         let imported = count_import_kind(imports, 0x01)
         if imported + n > 1 {
           raise LfError::Unsupported("multiple tables", section_start)
@@ -122,8 +123,9 @@ fn decode_module_impl(
         passthrough.push((id, payload))
       }
       SEC_ELEMENT => {
-        // 元素段按表达式扫描，拒绝 GC 堆类型和 GC 引用类型。
-        validate_elements(payload, payload_abs_start)
+        // 元素段按表达式扫描；默认拒绝 GC 堆类型和 GC 引用类型，
+        // `gc-restricted-2` 下接受 GC 引用类型与 GC 构造常量表达式。
+        validate_elements(payload, payload_abs_start, allow_gc_types)
         passthrough.push((id, payload))
       }
       SEC_MEMORY => {
@@ -386,6 +388,10 @@ fn skip_gc_valtype_byte(
     skip_gc_heaptype(r, base, scan)
     return
   }
+  if (v >= 0x6A && v <= 0x6E) || (v >= 0x71 && v <= 0x73) {
+    // 抽象 GC 引用类型（any/eq/i31/struct/array/none/noextern/nofunc）。
+    return
+  }
   match gc_type_diagnostic(v) {
     Some(diagnostic) => raise LfError::Unsupported(diagnostic, base + off)
     None => raise LfError::Malformed("unknown GC value type 0x" + hex_of(v), base + off)
@@ -426,6 +432,9 @@ fn read_valtype_bytes_abs(
   }
   if allow_gc && (v == 0x63 || v == 0x64) {
     let _ = read_heaptype_imm(r)
+    return r.slice(off, r.offset())
+  }
+  if allow_gc && ((v >= 0x6A && v <= 0x6E) || (v >= 0x71 && v <= 0x73)) {
     return r.slice(off, r.offset())
   }
   match gc_type_diagnostic(v) {
@@ -827,14 +836,23 @@ fn skip_const_expr_core(
           )
         }
         let sub = u32_index(read_uleb32(r))
-        if sub >= 0x00 && sub <= 0x17 {
+        // 常量表达式中只放行 GC 构造指令：struct.new、struct.new_default、
+        // array.new、array.new_default、array.new_fixed、array.new_data、
+        // array.new_elem 与 ref.i31。读取指令和转换指令不产生常量值。
+        if sub == 0x1C {
+          // ref.i31，无立即数。
+        } else if sub == 0x00 || sub == 0x01 || sub == 0x06 ||
+          sub == 0x07 || sub == 0x08 || sub == 0x09 || sub == 0x0A {
           let _ = decode_gc_mem_op_imm(sub, r)
         } else {
           let name = match gc_opcode_name(sub) {
             Some(value) => value
             None => "unknown opcode 0xfb " + sub.to_string()
           }
-          raise LfError::Unsupported("GC " + name, base + off)
+          raise LfError::Unsupported(
+            "constant expression GC " + name,
+            base + off,
+          )
         }
       }
       0xD0 => {
@@ -878,9 +896,9 @@ fn skip_const_expr_core(
 }
 
 ///|
-/// 校验表节：每个表类型的元素类型必须是 Core 的 func/extern 引用。
-/// 返回条目数，供多表检查使用。
-fn validate_tables(payload : Bytes, base : Int) -> Int raise LfError {
+/// 校验表节：默认只接受 Core 的 func/extern 引用；`allow_gc` 时同时接受
+/// 抽象 GC 引用与具体 `0x63/0x64` 引用类型。返回条目数，供多表检查使用。
+fn validate_tables(payload : Bytes, base : Int, allow_gc : Bool) -> Int raise LfError {
   let r = Reader::new(payload)
   let n = u32_index(read_uleb32(r))
   let mut i = 0
@@ -889,21 +907,21 @@ fn validate_tables(payload : Bytes, base : Int) -> Int raise LfError {
     let first = r.read_byte()
     if first.to_int() == 0x40 {
       // 带初始化表达式的表：0x40 0x00 <reftype> <limits> <expr>。
-      // 保留字节必须是 0；初始化表达式沿用常量表达式扫描，仍 fail-closed。
+      // 保留字节必须是 0；初始化表达式沿用常量表达式扫描。
       let reserved_off = r.offset()
       let reserved = r.read_byte()
       if reserved.to_int() != 0 {
         raise LfError::Malformed("bad table init flag", base + reserved_off)
       }
-      let _ = read_reftype_abs(r, base)
+      let _ = read_reftype_abs(r, base, allow_gc)
       try read_table_limits(r) catch {
         error => raise rebase_error(error, base)
       } noraise {
         _ => ()
       }
-      skip_const_expr_abs(r, base)
+      skip_const_expr_core(r, base, false, allow_gc)
     } else {
-      check_reftype_byte(first, base, first_off)
+      check_reftype_first(r, first, base, first_off, allow_gc)
       try read_table_limits(r) catch {
         error => raise rebase_error(error, base)
       } noraise {
@@ -919,12 +937,39 @@ fn validate_tables(payload : Bytes, base : Int) -> Int raise LfError {
 }
 
 ///|
-/// 读一个引用类型：Core 只接受 0x70/0x6F；GC 类型形式与堆类型 fail-closed。
-fn read_reftype_abs(r : Reader, base : Int) -> Byte raise LfError {
+/// 读一个引用类型：默认 Core 只接受 0x70/0x6F；`allow_gc` 时接受抽象 GC
+/// 引用与具体 `0x63/0x64` 引用（含堆类型立即数）。返回首字节。
+fn read_reftype_abs(r : Reader, base : Int, allow_gc : Bool) -> Byte raise LfError {
   let off = r.offset()
   let b = r.read_byte()
-  check_reftype_byte(b, base, off)
+  check_reftype_first(r, b, base, off, allow_gc)
   b
+}
+
+///|
+/// 校验并读完整一个引用类型首字节；偏移来自调用方读该字节之前的位置。
+fn check_reftype_first(
+  r : Reader,
+  b : Byte,
+  base : Int,
+  off : Int,
+  allow_gc : Bool,
+) -> Unit raise LfError {
+  if allow_gc {
+    let v = b.to_int()
+    if v == 0x63 || v == 0x64 {
+      try read_heaptype_imm(r) catch {
+        error => raise rebase_error(error, base)
+      } noraise {
+        _ => ()
+      }
+      return
+    }
+    if (v >= 0x6A && v <= 0x6E) || (v >= 0x71 && v <= 0x73) {
+      return
+    }
+  }
+  check_reftype_byte(b, base, off)
 }
 
 ///|
@@ -969,18 +1014,20 @@ fn read_funcidx_vec(r : Reader) -> Unit raise LfError {
 
 ///|
 /// 读一个元素表达式向量；每个表达式必须是受支持的常量表达式。
-fn read_expr_vec(r : Reader, base : Int) -> Unit raise LfError {
+/// `allow_gc` 时元素表达式接受 GC 构造指令；算术仍不在元素表达式中开放。
+fn read_expr_vec(r : Reader, base : Int, allow_gc : Bool) -> Unit raise LfError {
   let n = u32_index(read_uleb32(r))
   let mut i = 0
   while i < n {
-    skip_const_expr_abs(r, base)
+    skip_const_expr_core(r, base, false, allow_gc)
     i = i + 1
   }
 }
 
 ///|
-/// 校验元素节。所有形式都读到底，拒绝 GC 引用类型和 GC 堆类型。
-fn validate_elements(payload : Bytes, base : Int) -> Unit raise LfError {
+/// 校验元素节。默认拒绝 GC 引用类型和 GC 堆类型；`allow_gc` 时元素段的
+/// 引用类型与表达式接受 GC 形式。
+fn validate_elements(payload : Bytes, base : Int, allow_gc : Bool) -> Unit raise LfError {
   let r = Reader::new(payload)
   let n = u32_index(read_uleb32(r))
   let mut i = 0
@@ -1007,21 +1054,21 @@ fn validate_elements(payload : Bytes, base : Int) -> Unit raise LfError {
       }
       4 => {
         skip_const_expr_ext_abs(r, base)
-        read_expr_vec(r, base)
+        read_expr_vec(r, base, allow_gc)
       }
       5 => {
-        let _ = read_reftype_abs(r, base)
-        read_expr_vec(r, base)
+        let _ = read_reftype_abs(r, base, allow_gc)
+        read_expr_vec(r, base, allow_gc)
       }
       6 => {
         let _ = u32_index(read_uleb32(r))
         skip_const_expr_ext_abs(r, base)
-        let _ = read_reftype_abs(r, base)
-        read_expr_vec(r, base)
+        let _ = read_reftype_abs(r, base, allow_gc)
+        read_expr_vec(r, base, allow_gc)
       }
       7 => {
-        let _ = read_reftype_abs(r, base)
-        read_expr_vec(r, base)
+        let _ = read_reftype_abs(r, base, allow_gc)
+        read_expr_vec(r, base, allow_gc)
       }
       _ =>
         raise LfError::Malformed(

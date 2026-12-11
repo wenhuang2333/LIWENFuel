@@ -3,6 +3,25 @@
 All notable changes are recorded here. Versions follow the published Mooncakes
 package and the CLI `--version` string.
 
+## [Unreleased]
+
+### Added
+
+- Business-level Wasm-GC coverage: five real MoonBit `wasm-gc` programs
+  (Map, enum dispatch, closure capture, string indexing, nested arrays) and a
+  GC constant-expression fixture under `examples/moonbit_gc/business/`.
+- `gc-restricted-2` accepts abstract GC reference value types in function
+  signatures, locals and `select` results, plus GC reference types and
+  constant expressions in table and element sections. Constant expressions
+  admit only GC constructors; load and conversion instructions stay
+  fail-closed.
+- `gc-metering-layout-v2` derives the appended type base from the type-index
+  space (rec groups expanded) rather than the raw type-entry count.
+- `script/gc_business_corpus_test.py` replays the fixtures through
+  admission, cost sites, instrumentation, independent check, V8 execution and
+  byte-exact erasure (102/102); `examples/moonbit_gc/build_business.sh`
+  regenerates and canonicalizes them.
+
 ## [0.3.0] 2026-12-11
 
 ### Added

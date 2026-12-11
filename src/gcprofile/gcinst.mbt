@@ -274,7 +274,7 @@ fn gc3_append_layout(
   for t in m.types {
     types.push(t)
   }
-  let t_base = m.types.length()
+  let t_base = @wasm.type_index_count(m.types)
   let mut k = 0
   while k < 4 {
     types.push(gc3_layout_type_bytes(k))
@@ -517,6 +517,13 @@ fn gc3_validate_layout(
       -1,
     )
   }
+  let prefix : Array[Bytes] = []
+  let mut ti = 0
+  while ti < orig_types {
+    prefix.push(m.types[ti])
+    ti = ti + 1
+  }
+  let t_base = @wasm.type_index_count(prefix)
   let mut k = 0
   while k < 4 {
     if m.types[orig_types + k] != gc3_layout_type_bytes(k) {
@@ -525,7 +532,7 @@ fn gc3_validate_layout(
         -1,
       )
     }
-    if m.funcs[orig_funcs + k] != orig_types + k {
+    if m.funcs[orig_funcs + k] != t_base + k {
       raise @wasm.LfError::Malformed(
         "gc-metering-layout-v1 function type index mismatch",
         -1,

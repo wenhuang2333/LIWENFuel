@@ -190,7 +190,6 @@ pub fn Module::imported_global_count(self : Module) -> Int {
 
 ///|
 /// 类型索引个数：普通类型条目计 1，rec group 条目计组内 subtype 个数。
-/// 类型索引空间以它为上界，追加布局必须用它而不是条目数。
 pub fn Module::type_index_count(self : Module) -> Int {
   type_index_count(self.types)
 }
