@@ -109,7 +109,7 @@ test "manifest lists public formats and verification levels" {
 ///|
 test "manifest expresses adapter capabilities and observation phases" {
   let m = @identity.identity_manifest()
-  assert_eq(m.adapters.length(), 2)
+  assert_eq(m.adapters.length(), 3)
   let v8 = m.adapters[0]
   assert_eq(v8.id, "v8-same-instance")
   assert_true(v8.same_instance_execution)
@@ -122,6 +122,12 @@ test "manifest expresses adapter capabilities and observation phases" {
   assert_false(w5.pre_execution_budget)
   assert_false(w5.post_execution_ledger)
   assert_false(w5.trap_classification)
+  let wm = m.adapters[2]
+  assert_eq(wm.id, "wasmoon-process-per-call")
+  assert_false(wm.same_instance_execution)
+  assert_false(wm.pre_execution_budget)
+  assert_false(wm.post_execution_ledger)
+  assert_false(wm.trap_classification)
   assert_eq(m.observation_phases.length(), 3)
   assert_eq(m.incomparability.length(), 6)
   assert_true(m.incomparability.contains("not-comparable"))

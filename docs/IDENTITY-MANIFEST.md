@@ -109,6 +109,7 @@ incomparable|<label>
 | --- | --- | --- | --- | --- | --- | --- |
 | `v8-same-instance` | true | true | true | true | false | false |
 | `wasm5-process-per-call` | false | false | false | false | false | false |
+| `wasmoon-process-per-call` | false | false | false | false | false | false |
 
 观测阶段固定为 `pre-execution`、`post-execution`、`trap-classification`。不可比较类别沿用 LIA 报告：`passed`、`failed`、`declared-unsupported`、`not-executed`、`not-applicable`、`not-comparable`。不同 Cost Model 的燃料数值不因清单存在而变得可横向比较。
 

@@ -267,6 +267,15 @@ fn adapter_entries() -> Array[AdapterEntry] {
       memory_limit: false,
       wall_clock_limit: false,
     },
+    {
+      id: "wasmoon-process-per-call",
+      same_instance_execution: false,
+      pre_execution_budget: false,
+      post_execution_ledger: false,
+      trap_classification: false,
+      memory_limit: false,
+      wall_clock_limit: false,
+    },
   ]
 }
 

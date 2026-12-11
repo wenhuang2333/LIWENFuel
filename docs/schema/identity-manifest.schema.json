@@ -47,8 +47,8 @@
     },
     "adapters": {
       "type": "array",
-      "minItems": 2,
-      "maxItems": 2,
+      "minItems": 3,
+      "maxItems": 3,
       "items": { "$ref": "#/$defs/adapter" }
     },
     "observation_phases": {
@@ -103,7 +103,8 @@
         "adapters": {
           "prefixItems": [
             { "$ref": "#/$defs/adapter_v8" },
-            { "$ref": "#/$defs/adapter_wasm5" }
+            { "$ref": "#/$defs/adapter_wasm5" },
+            { "$ref": "#/$defs/adapter_wasmoon" }
           ]
         }
       }
@@ -373,7 +374,13 @@
         "wall_clock_limit"
       ],
       "properties": {
-        "id": { "enum": ["v8-same-instance", "wasm5-process-per-call"] },
+        "id": {
+          "enum": [
+            "v8-same-instance",
+            "wasm5-process-per-call",
+            "wasmoon-process-per-call"
+          ]
+        },
         "same_instance_execution": { "type": "boolean" },
         "pre_execution_budget": { "type": "boolean" },
         "post_execution_ledger": { "type": "boolean" },
@@ -404,6 +411,22 @@
         {
           "properties": {
             "id": { "const": "wasm5-process-per-call" },
+            "same_instance_execution": { "const": false },
+            "pre_execution_budget": { "const": false },
+            "post_execution_ledger": { "const": false },
+            "trap_classification": { "const": false },
+            "memory_limit": { "const": false },
+            "wall_clock_limit": { "const": false }
+          }
+        }
+      ]
+    },
+    "adapter_wasmoon": {
+      "allOf": [
+        { "$ref": "#/$defs/adapter" },
+        {
+          "properties": {
+            "id": { "const": "wasmoon-process-per-call" },
             "same_instance_execution": { "const": false },
             "pre_execution_budget": { "const": false },
             "post_execution_ledger": { "const": false },

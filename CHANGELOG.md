@@ -24,6 +24,9 @@ package and the CLI `--version` string.
 - `src/engine` gains a `WasmoonEngine` subprocess adapter. It reports
   `wasmoon-process-per-call` with no budget, ledger or trap-classification
   capability, and `capabilities` lists it when `LIWENFUEL_WASMOON` is set.
+- `identity-manifest` publishes the `wasmoon-process-per-call` adapter with
+  all six capabilities false, so the manifest and `capabilities` agree when
+  `LIWENFUEL_WASMOON` is set; the identity schema accepts three adapters.
 - `docs/DEPRECATION-POLICY.md` records the 2026-12-11 feature freeze of
   `gc-restricted-1` and `gc-metering-layout-v1`: no new instructions,
   heap-type operands or cost rules; security and correctness fixes that keep
