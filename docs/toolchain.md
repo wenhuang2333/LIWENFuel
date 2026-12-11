@@ -77,7 +77,7 @@ sh script/check-toolchain.sh
 | --- | --- | --- | --- |
 | wasm-tools | 1.263.0 | 独立解码/校验插桩产物（P0-4） | `cargo install wasm-tools --version 1.263.0 --locked --root temp/tools/cargo-bin` |
 | WABT | 1.0.42 | 官方套件 WAT→Wasm 转换、`wasm-validate` 第二校验器 | `brew install wabt` |
-| node | 24.x | V8 同实例执行器、C0–C4、基准 | 系统安装 |
+| node | 24.15.0 | V8 同实例执行器、C0–C4、基准；`examples/lia/public-vectors.json` 记录 V8 版本，版本不一致会让门禁工作区变脏 | 系统安装；CI 用 `actions/setup-node@v4.4.0` 固定 24.15.0 |
 | python3 | 3.12 | schema 校验、证据清单、大规模模块生成 | 系统安装 |
 
 `script/external_validate.sh` 依次查找 `WASM_TOOLS`、`temp/tools/cargo-bin/bin/wasm-tools`、
