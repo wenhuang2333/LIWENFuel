@@ -235,6 +235,17 @@ done
 
 GATE_STAGE="native integration tests"
 echo "== 4. integration tests (native) =="
+# The integration suite exercises `conform`, whose vectors are generated
+# into tests/conform (ignored by git). Generate them before the suite so a
+# clean checkout behaves like a reused working tree.
+if [ -n "${LIWENFUEL_WASM5:-}" ] && command -v python3 >/dev/null 2>&1; then
+  if ! LIWENFUEL_BIN="$CLI" sh tests/conform/gen.sh \
+       > docs/evidence/conform-vectors.txt 2>&1; then
+    cat docs/evidence/conform-vectors.txt
+    echo "   FAIL: conformance vector generation failed"
+    exit 1
+  fi
+fi
 if ! INTEG=$(moon test --target native tests/integration 2>&1); then
   echo "$INTEG" | tail -40
   echo "   FAIL: integration runner exited non-zero"
