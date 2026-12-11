@@ -1,27 +1,30 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-12-11T01:23:49.936138+00:00",
+  "generated_at": "2026-12-11T03:16:11.003642+00:00",
   "release": {
-    "status": "released",
-    "blockers": [],
+    "status": "candidate",
+    "blockers": [
+      "release tag not provided",
+      "evidence commit not provided"
+    ],
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
-    "tested_commit": "688c09b4aa69ceb7f98147c3342f23eec3aa361a",
-    "current_commit": "11879160027c66b20e70763911af5d710e037c84",
+    "tested_commit": "ee3ca2d514a201aa9196b58f4c561b92dfa3eb62",
+    "current_commit": "ee3ca2d514a201aa9196b58f4c561b92dfa3eb62",
     "dirty": false
   },
   "evidence": {
-    "commit": "11879160027c66b20e70763911af5d710e037c84",
-    "status": "verified",
+    "commit": null,
+    "status": "not provided",
     "manifest": "docs/evidence/evidence-manifest.json",
-    "manifest_sha256": "ef276c818ebed4c10dc40ed56c55e17d7f3d857418ff448aae0fd861a07a88b6",
+    "manifest_sha256": "08877ae3754f1406b0cf741b49dcf9bfb2c238c15ce7310f3f3909a5359ae9c1",
     "asset_inventory": "docs/evidence/release-assets.json",
-    "asset_inventory_sha256": "870bcc3d0b3d885b68f2a38f0b5ec01c455b2f45c101a6c428e75c2f89c067f5"
+    "asset_inventory_sha256": "acb3e13958d78890a56fd29e0f26534b28f85a1cbb8bbdfec35ad1fad040601b"
   },
   "tag": {
-    "name": "v0.3.0",
-    "commit": "688c09b4aa69ceb7f98147c3342f23eec3aa361a"
+    "name": null,
+    "commit": null
   },
   "package": {
     "name": "zhanshishan/liwenfuel/cmd/liwenfuel",
@@ -30,7 +33,7 @@
   "cli": {
     "evidence": "docs/evidence/cli-identity.txt",
     "version": "liwenfuel 0.3.0 (LFS-1)",
-    "sha256": "f2d21a80bcf06446c436abcae638272f0b67a1602f68ab18530a8803bd99c23f",
+    "sha256": "a41a9bff21bbf0e3e97a3b39a0bcde713e2615dcffa0e72e29db170d29d056d8",
     "binary_matches_evidence": true,
     "self_identity_sha256": "83d4d8caca784e6d9caada76bc086349377c93457768fd0cc3dfe2e57512d956"
   },
@@ -54,9 +57,9 @@
   },
   "toolchain": {
     "raw": [
-      "moon 0.1.20261126 (ccd306a 2026-11-26) <external>/moon",
-      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) <external>/moonc",
-      "moonrun 0.1.20261126 (ccd306a 2026-11-26) <external>/moonrun"
+      "moon 0.1.20261126 (ccd306a 2026-11-26) temp/gate_moon/bin/moon",
+      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) temp/gate_moon/bin/moonc",
+      "moonrun 0.1.20261126 (ccd306a 2026-11-26) temp/gate_moon/bin/moonrun"
     ],
     "moon": "0.1.20261126",
     "moonc": "v1.0.0-rc1+3c0520448",

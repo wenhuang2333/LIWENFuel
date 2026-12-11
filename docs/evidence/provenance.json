@@ -28,13 +28,13 @@
     {
       "name": "docs/evidence/corpus.json",
       "digest": {
-        "sha256": "41475ab1c5ab278900987d345027683e283798766a43b50091234a1fb364e62f"
+        "sha256": "e4a90b2697afd539625ec459a9b4740962e7646afbe8155e5d2d222c5dedc5cc"
       }
     },
     {
       "name": "docs/evidence/corpus.md",
       "digest": {
-        "sha256": "40bc2f15264fee27073a3613bd3d96ddaa1f96277d333bf7cfb7a8fc76a09b35"
+        "sha256": "4458528d949d2e22531784b768830523419cec44ef66aeb2d7de23759075bb63"
       }
     },
     {
@@ -376,7 +376,7 @@
     {
       "name": "docs/schema/identity-manifest.schema.json",
       "digest": {
-        "sha256": "98ef1a9b80140295cfb03f09d7acc8ab21bb04751a1c2539d869d711272747bb"
+        "sha256": "89a729c07e32c77613efd0aaf45cd9dde699caaf292234c4d8a7ccb1136ad25d"
       }
     },
     {
@@ -604,7 +604,7 @@
     {
       "name": "examples/lia/public-vectors.json",
       "digest": {
-        "sha256": "b56da3ea06822df4906163b27c2ae9875472b672c4c656a9da6b17f7da53026c"
+        "sha256": "90e619c22dd25c073386d98445ae3f88faab1f060ffc7df00baa772228cb8bc0"
       }
     },
     {
@@ -657,7 +657,7 @@
       "externalParameters": {
         "gateCommand": "sh script/check.sh",
         "gateExitCode": 0,
-        "sourceCommit": "688c09b4aa69ceb7f98147c3342f23eec3aa361a"
+        "sourceCommit": "ee3ca2d514a201aa9196b58f4c561b92dfa3eb62"
       },
       "internalParameters": {
         "assetsSchema": "release-assets-v1",
@@ -668,7 +668,7 @@
         {
           "uri": "git+https://github.com/wenhuang2333/LIWENFuel",
           "digest": {
-            "gitCommit": "688c09b4aa69ceb7f98147c3342f23eec3aa361a"
+            "gitCommit": "ee3ca2d514a201aa9196b58f4c561b92dfa3eb62"
           }
         }
       ]
@@ -678,7 +678,7 @@
         "id": "https://liwenfuel.dev/builder/local-gate"
       },
       "metadata": {
-        "invocationId": "552738c0d9142cd1a5a29513f950fc1872898da989360cc68aa6fc34b09b724b"
+        "invocationId": "9d5ee3690800ad0667527ddd5953a49b80d635cac5a853efbe5cf88177ccf55e"
       }
     }
   }

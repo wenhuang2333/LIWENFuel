@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-11 09:18:01
+生成时间：2026-12-11 11:16:09
 
 ## 规则指纹
 
@@ -13,7 +13,7 @@ cost-v1  rule_id=29c4f2e4f979920a
 cli-identity: ok
 path=_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
 version=liwenfuel 0.3.0 (LFS-1)
-sha256=f2d21a80bcf06446c436abcae638272f0b67a1602f68ab18530a8803bd99c23f
+sha256=a41a9bff21bbf0e3e97a3b39a0bcde713e2615dcffa0e72e29db170d29d056d8
 self_identity_sha256=83d4d8caca784e6d9caada76bc086349377c93457768fd0cc3dfe2e57512d956
 
 ## 跨后端黄金摘要（NFR-02）
@@ -179,13 +179,16 @@ gc-phase-c102: 75/75 cases passed
 gc-phase-c101: 109/109 cases passed
 gc-phase-c100: 69/69 cases passed
 gc-vector-v2: 718/718 checks passed (11 cases, sha256 bound)
+gc-business-corpus: 102/102 checks passed
 gc-core-metering: ok (core sites 4, core cost 13, charged 12 under budget 10, class fuel_exhausted)
 gc-vector: 3605/3605 checks passed (47 cases, sha256 bound)
 gc-type-diff: 1688/1688 checks passed (324 modules, our-invalid 145)
 ref-control: 60/60 checks passed (4 modules, segment-exact fuel on V8)
 identity: 33/33 checks passed
 v8-printed: 5/5 cases passed
-help-coverage: 51/51 subcommands documented
+help-coverage: 53/53 subcommands documented
+cli-group: 33/33 checks passed
+release-sign: static contract holds
 identity-gate-action: 37/37 checks passed
 gc-receipt: 24/24 cases passed
 component-check: 21/21 cases passed
@@ -245,12 +248,12 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 release-assets: ok
 release-assets: wrote 108 file(s) to docs/evidence/release-assets.json
-release-assets: 108 file(s) match sha256; source 688c09b4aa69ceb7f98147c3342f23eec3aa361a
+release-assets: 108 file(s) match sha256; source ee3ca2d514a201aa9196b58f4c561b92dfa3eb62
 
 ## 发布溯源（SLSA / in-toto）
 
 provenance: ok
-provenance: emitted 108 subject(s) for 688c09b4aa69ceb7f98147c3342f23eec3aa361a
+provenance: emitted 108 subject(s) for ee3ca2d514a201aa9196b58f4c561b92dfa3eb62
 provenance: verified 108 subject(s)
 
 ## 外部验证器（P0-4）
@@ -266,17 +269,13 @@ large-module: in=1070954 out=1113032
 ## 第二执行环境
 
 wasm5-engine: ok
-path=_build/wasm5/wasm5
-sha256=0a8860421bdf82359909a66ed5f3d03eef0b9ec5dca16eaa2babb96fa788fae0
+path=<external>/wasm5
+sha256=77bf5488f536c43cfc6621eed4beb27a9ca931b0bdace539bac91a6a77ef582a
 smoke=42
 
 ## 第三执行环境（wasmoon）
 
-wasmoon-engine: ok
-wasmoon: 0.22.0 sha256=22ae2af92cb5c19762dc035203a9ecdb94ed1a7efaad2a2e9424d511e9947588 mode=interpreter
-cases: 9 executed, 4 skipped, 0 mismatch
-component: examples/component/moonbit-add.component.wasm sha256=ed5c0ffff64f988480f77fc1b5af497548f45161ce2f1ee4956d104dc1425447 validate=ok invoke=[6]
-summary: 9/9 executed cases agree on V8 and wasmoon
+wasmoon-engine: not executed (LIWENFUEL_WASMOON unset)
 
 ## 未执行项
 

@@ -1,1 +1,1 @@
-help-coverage: 51/51 subcommands documented
+help-coverage: 53/53 subcommands documented
