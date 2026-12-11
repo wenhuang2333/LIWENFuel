@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-11 21:36:43
+生成时间：2026-12-11 22:20:27
 
 ## 规则指纹
 
@@ -248,12 +248,12 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 release-assets: ok
 release-assets: wrote 108 file(s) to docs/evidence/release-assets.json
-release-assets: 108 file(s) match sha256; source 08deefa9e23faa97663c1c437eae45ae7f2b559e
+release-assets: 108 file(s) match sha256; source afc1cc98998cb307f8f8a468f5844328df46e95d
 
 ## 发布溯源（SLSA / in-toto）
 
 provenance: ok
-provenance: emitted 108 subject(s) for 08deefa9e23faa97663c1c437eae45ae7f2b559e
+provenance: emitted 108 subject(s) for afc1cc98998cb307f8f8a468f5844328df46e95d
 provenance: verified 108 subject(s)
 
 ## 外部验证器（P0-4）
