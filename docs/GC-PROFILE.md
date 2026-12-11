@@ -475,3 +475,10 @@ python3 script/gc_phase_c6_baseline_test.py
 - `gc-metering-layout-v2` 追加类型时的基址按类型索引空间计数（rec group 展开为组内 subtype 数），不再按类型节原始条目数计数。
 
 覆盖夹具为 `examples/moonbit_gc/business/` 下 5 个程序（Map、enum 分派、闭包捕获、字符串索引、嵌套数组）与 `const_expr.wasm`。`script/gc_business_corpus_test.py` 对每个夹具执行默认 Profile 拒绝、`gc-admit`、`gc-cost-sites`、`gc-instrument`、`gc-check-instrument`、V8 `gc-run` 与擦除等价检查，共 102/102 项。夹具由 `examples/moonbit_gc/build_business.sh` 重新生成；`wasm-tools print | parse` 的规范化步骤是擦除逐字节等价的前提，非规范编码的 MoonBit 产物目前仍以 `module encoding is not canonical` fail-closed。
+
+`receipt_ready` 评估：业务覆盖与常量表达式支持完成后，`gc-cost-v0` 与
+`gc-cost-v1` 的静态规则仍保持 `receipt_ready=false`。规则数值是候选量级，尚未用
+运行期观测校准；GC 指令的执行语义仍只由 `gc-run` 差分观测，不是可签发收据的
+定义；`gc-receipt-v1` 记录一次执行，不消费静态规则。只有某条规则同时具备校准后
+数值、已定义的执行语义和独立复核链路时，才逐条把该规则的 `receipt_ready` 置真；
+不整体升级，也不把准入放宽或 V8 差分通过当作校准证据。
