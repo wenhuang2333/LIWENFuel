@@ -38,6 +38,10 @@ pub(all) enum Imm {
   HeapType(Int)
   /// select 的类型列表
   ValTypes(Array[Byte])
+  /// select 的类型向量原编码（含 arity），用于 GC 引用类型等多字节 valtype
+  SelectTypeBytes(Bytes)
+  /// br_on_cast / br_on_cast_fail：标志、目标标签、源堆类型、目标堆类型
+  BrOnCast(Int, Int, Int, Int)
 }
 
 ///|

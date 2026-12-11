@@ -1,0 +1,1 @@
+gc-real-corpus: 20 cases passed (real MoonBit wasm-gc probe and component)

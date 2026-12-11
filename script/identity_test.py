@@ -100,7 +100,7 @@ def main():
     check("positional rejected", rc4 == 1, f"exit={rc4}")
 
     kinds = [item["kind"] for item in doc["identities"]]
-    check("nine distinct kinds", len(kinds) == 9 and len(set(kinds)) == 9, str(kinds))
+    check("fifteen distinct kinds", len(kinds) == 15 and len(set(kinds)) == 15, str(kinds))
     by_kind = {item["kind"]: item for item in doc["identities"]}
     check("cost model frozen", by_kind["cost_model"]["status"] == "frozen")
     check("gc profile status", by_kind["gc_profile"]["status"] == "defined-unsupported")

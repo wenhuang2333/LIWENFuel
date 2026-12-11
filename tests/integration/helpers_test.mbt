@@ -79,6 +79,8 @@ pub fn instrument_and_verify(body : Bytes, with_memory : Bool) -> @verify.Verify
 }
 
 ///|
+// 只有 native 目标上的测试文件使用临时文件路径。
+#cfg(target="native")
 fn fixture_tmp(name : String) -> String {
   let dir = @env.get_env_var("TMPDIR").unwrap_or(
     @env.get_env_var("TEMP").unwrap_or(@env.get_env_var("TMP").unwrap_or("/tmp")),

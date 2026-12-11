@@ -97,10 +97,16 @@ pub(all) struct GcInstrument2Report {
   body_count : Int
   instruction_count : Int
   site_count : Int
+  /// GC 静态预扣点与 Core 分段预扣点合计
   precharge_sites : Int
   runtime_sites : Int
+  /// GC 扣费片段与 Core 分段预扣点合计
   charge_points : Int
   static_cost_total : Int64?
+  /// Core 预扣分段数量（`cost-v1` R1–R6，遇到 GC 站点截断）
+  core_charge_sites : Int
+  /// Core 指令静态预扣总额
+  core_static_cost_total : Int64
   runtime_operand : String
   receipt_ready : Bool
   sites : Array[GcInstrument2Site]
@@ -124,6 +130,10 @@ pub(all) struct GcInstrument2CheckReport {
   report_bound : Bool
   expected_sites : Int
   checked_sites : Int
+  /// 原模块应计费的 Core 指令数
+  expected_core_sites : Int
+  /// 擦除时识别到的 Core 预扣片段数
+  checked_core_sites : Int
   mismatches : Array[String]
   check_sha256 : String
 }
@@ -330,6 +340,148 @@ fn gc5_is_gc(instr : @wasm.Instr) -> Bool {
 }
 
 ///|
+/// `cost-v1` 中成本由运行期操作数决定的 Core 指令（K6）。它们在
+/// `gc-restricted-2` 中没有对应的运行期预扣片段，必须 fail-closed，
+/// 不能按静态 0 放行。
+fn gc5_is_dynamic_core_opcode(opcode : Int) -> Bool {
+  opcode == 0x40 || // memory.grow
+  opcode == 0xFC08 || // memory.init
+  opcode == 0xFC0A || // memory.copy
+  opcode == 0xFC0B || // memory.fill
+  opcode == 0xFC0C || // table.init
+  opcode == 0xFC0E || // table.copy
+  opcode == 0xFC0F || // table.grow
+  opcode == 0xFC11 // table.fill
+}
+
+///|
+/// 一条 Core 指令在 `cost-v1` 下的静态预扣额。
+///
+/// 返回 `None` 表示该指令不可静态计费（未登记或 K6 动态成本），调用方必须
+/// 拒绝该模块。GC 指令（`0xFB` 前缀）返回 `None`，由 `gc-cost-v2` 站点单独计费。
+fn gc5_core_cost(
+  cm : @cost.CostModel,
+  ins : @wasm.Instr,
+  imported_funcs : Int,
+) -> Int? {
+  if ins.opcode >= 0xFB00 {
+    return None
+  }
+  if gc5_is_dynamic_core_opcode(ins.opcode) {
+    return None
+  }
+  match cm.static_cost(ins.opcode) {
+    None => None
+    Some(cost) =>
+      // 与 `cost-v1`（`src/verify/scan.mbt` 的 `cost_of`、`src/plan/bound.mbt`
+      // 的 `instr_cost`）一致：调用导入函数时整条 `call`/`return_call` 按
+      // `import_call_cost`（20）计，而不是静态 5 再叠加 20。
+      if ins.opcode == 0x10 || ins.opcode == 0x12 {
+        match ins.imm {
+          @wasm.Imm::Idx(target) =>
+            if target < imported_funcs {
+              Some(cm.import_call_cost)
+            } else {
+              Some(cost)
+            }
+          _ => Some(cost)
+        }
+      } else {
+        Some(cost)
+      }
+  }
+}
+
+///|
+/// 一个 Core 预扣分段：在平铺指令流的下标 `start` 之前一次性预扣
+/// `amount`。分段的一端由 `cost-v1` 的 R1–R6 决定，另一端由运行期 GC
+/// 站点截断——GC 站点自带预扣片段，位于其后的 Core 指令必须单独成段，
+/// 以免在 GC 站点 trap 之前先扣掉未执行的成本。
+priv struct Gc5CoreRun {
+  start : Int
+  amount : Int64
+}
+
+///|
+/// 计算一个函数体的 Core 预扣分段。
+///
+/// 复用 `@plan` 的 R1–R6 分段规划（死区不计量、`block`/`loop` 后开新段、
+/// 终结指令后开新段），再在每个 GC 站点处截断。分段金额是段内 Core
+/// 指令静态成本之和（含导入调用的固定权重）。
+fn gc5_core_runs(
+  instrs : Array[@wasm.Instr],
+  cm : @cost.CostModel,
+  imported_funcs : Int,
+) -> Array[Gc5CoreRun] raise @wasm.LfError {
+  // 先让树解析失败显式暴露，而不是被 `plan_func` 归为“无分段”。
+  let _tree = @plan.build_tree(instrs)
+  let body : @wasm.FuncBody = { locals: [], instrs }
+  let plan = @plan.Planner::new(cm, imported_funcs).plan_func(0, body)
+  let runs : Array[Gc5CoreRun] = []
+  for seg in plan.segments {
+    let mut run_start = seg.start_index
+    let mut amount : Int64 = 0L
+    let end = seg.start_index + seg.length
+    for j in seg.start_index..<end {
+      let ins = instrs[j]
+      if gc5_is_gc(ins) {
+        if amount > 0L {
+          runs.push({ start: run_start, amount })
+        }
+        run_start = j + 1
+        amount = 0L
+      } else {
+        match gc5_core_cost(cm, ins, imported_funcs) {
+          Some(cost) => amount = amount + cost.to_int64()
+          None =>
+            raise @wasm.LfError::Unsupported(
+              "core instruction cannot be metered under gc-restricted-2: " +
+              ins.name,
+              ins.offset,
+            )
+        }
+      }
+    }
+    if amount > 0L {
+      runs.push({ start: run_start, amount })
+    }
+  }
+  runs
+}
+
+///|
+/// 统计一个模块中应被 Core 预扣的分段数；任何不可静态计费的指令都拒绝。
+fn gc5_core_charge_count(
+  m : @wasm.Module,
+  cm : @cost.CostModel,
+  imported_funcs : Int,
+) -> Int raise @wasm.LfError {
+  let mut count = 0
+  for body in m.codes {
+    count = count + gc5_core_runs(body.instrs, cm, imported_funcs).length()
+  }
+  count
+}
+
+///|
+/// 公开的 Core 预扣汇总：返回 (站点数, 静态成本总额)。运行期报告用它把
+/// Core 指令的预扣计入 `site_count` 与 `static_cost_total`。
+pub fn gc_core_charge_summary_v2(bytes : Bytes) -> (Int, Int64) raise @wasm.LfError {
+  let m = @wasm.decode_module_gc_v2(bytes)
+  let cm = @cost.default_cost_model()
+  let imported_funcs = m.imported_func_count()
+  let mut sites = 0
+  let mut total : Int64 = 0L
+  for body in m.codes {
+    for run in gc5_core_runs(body.instrs, cm, imported_funcs) {
+      sites = sites + 1
+      total = total + run.amount
+    }
+  }
+  (sites, total)
+}
+
+///|
 fn gc5_site_key(body_index : Int, offset : Int) -> String {
   body_index.to_string() + ":" + offset.to_string()
 }
@@ -448,12 +600,35 @@ pub fn gc_instrument_v2(bytes : Bytes) -> (Bytes, GcInstrument2Report) raise @wa
   let new_codes : Array[@wasm.FuncBody] = []
   let mut inserted = 0
   let mut instruction_count = 0
+  // Core 指令与 GC 站点共用同一个燃料全局与耗尽入口。Core 按 `cost-v1`
+  // 的 R1–R6 分段，在控制流边界与 GC 站点处切段，每段只在起点插入一次
+  // 静态预扣片段；这堵住“Core 零计费”的边界，同时把体积膨胀从逐指令的
+  // ~4× 压回分段级。任何无法静态计费的 Core 指令仍然直接拒绝。
+  let cm = @cost.default_cost_model()
+  let imported_funcs = m.imported_func_count()
+  let mut core_sites = 0
+  let mut core_total : Int64 = 0L
   let mut fi = 0
   while fi < m.codes.length() {
     let body = m.codes[fi]
+    let core_runs = gc5_core_runs(body.instrs, cm, imported_funcs)
+    let precharge : Array[Int64] = Array::make(body.instrs.length(), 0L)
+    for run in core_runs {
+      precharge[run.start] = run.amount
+      core_sites = core_sites + 1
+      core_total = core_total + run.amount
+    }
     let instrs : Array[@wasm.Instr] = []
+    let mut ji = 0
     for ins in body.instrs {
       instruction_count = instruction_count + 1
+      if precharge[ji] > 0L {
+        for fragment in gc5_eager_fragment(
+          idx.fuel_global, idx.exhaust_func, precharge[ji], ins.offset,
+        ) {
+          instrs.push(fragment)
+        }
+      }
       match site_index.get(gc5_site_key(fi, ins.offset)) {
         Some(index) => {
           let site = sites[index]
@@ -488,9 +663,17 @@ pub fn gc_instrument_v2(bytes : Bytes) -> (Bytes, GcInstrument2Report) raise @wa
           }
           inserted = inserted + 1
         }
-        None => ()
+        None => {
+          if ins.opcode >= 0xFB00 {
+            raise @wasm.LfError::Unsupported(
+              "GC instruction without a gc-cost-v2 rule: " + ins.name,
+              ins.offset,
+            )
+          }
+        }
       }
       instrs.push(ins)
+      ji = ji + 1
     }
     new_codes.push({ locals: body.locals, instrs })
     fi = fi + 1
@@ -544,10 +727,12 @@ pub fn gc_instrument_v2(bytes : Bytes) -> (Bytes, GcInstrument2Report) raise @wa
     body_count: m.codes.length(),
     instruction_count,
     site_count: sites.length(),
-    precharge_sites: sites.length() - runtime_count,
+    precharge_sites: sites.length() - runtime_count + core_sites,
     runtime_sites: runtime_count,
-    charge_points: sites.length(),
+    charge_points: sites.length() + core_sites,
     static_cost_total,
+    core_charge_sites: core_sites,
+    core_static_cost_total: core_total,
     runtime_operand,
     receipt_ready: false,
     sites,
@@ -653,87 +838,250 @@ fn gc5_void_if(instr : @wasm.Instr) -> Bool {
 }
 
 ///|
+/// 擦除阶段记录到的一枚预扣片段，按逻辑位置（擦除后指令流的下标）登记。
+priv enum Gc5ErasedCharge {
+  /// Core 分段预扣：擦除后下标、金额、片段偏移
+  Core(Int, Int64, Int)
+  /// GC 静态预扣：擦除后下标、子操作码、金额、片段偏移
+  GcStatic(Int, Int, Int64, Int)
+  /// GC 运行期预扣：擦除后下标、子操作码、base、per_unit、阈值、片段偏移
+  GcRuntime(Int, Int, Int, Int, Int64, Int)
+}
+
+///|
+/// 独立重建的 GC 站点预期扣费。
+priv enum Gc5ExpectedCharge {
+  Static(Int64)
+  Runtime(Int, Int, Int64)
+}
+
+///|
+/// 一条 GC 指令在擦除后指令流里应使用哪种扣费片段。
+///
+/// 与插桩阶段 `gc_cost_sites_v2` 的判定一致：静态规则、立即数计数、以及
+/// 长度操作数是紧邻 `i32.const` 字面量的 `operand-length` 站点走静态预扣；
+/// 其余 `operand-length` 站点走运行期片段。
+fn gc5_gc_expect(
+  instrs : Array[@wasm.Instr],
+  j : Int,
+  rule : GcCostRule,
+) -> Gc5ExpectedCharge raise @wasm.LfError {
+  let offset = instrs[j].offset
+  match rule.source {
+    GcCostSource::Static =>
+      match rule.cost_for(0L) {
+        Some(amount) => Gc5ExpectedCharge::Static(amount)
+        None =>
+          raise @wasm.LfError::Malformed(
+            "gc-cost-v2 rule cannot price a static site",
+            offset,
+          )
+      }
+    GcCostSource::ImmediateCount =>
+      match instrs[j].imm {
+        @wasm.Imm::Idx2(_, count) =>
+          match rule.cost_for(count.to_int64()) {
+            Some(amount) => Gc5ExpectedCharge::Static(amount)
+            None =>
+              raise @wasm.LfError::Malformed(
+                "gc-cost-v2 immediate count overflows",
+                offset,
+              )
+          }
+        _ =>
+          raise @wasm.LfError::Malformed(
+            "immediate-count site has no element count",
+            offset,
+          )
+      }
+    GcCostSource::OperandLength(_) => {
+      let literal = if j > 0 && instrs[j - 1].opcode == 0x41 {
+        match instrs[j - 1].imm {
+          @wasm.Imm::I32(value) =>
+            if value >= 0 {
+              Some(value)
+            } else {
+              None
+            }
+          _ => None
+        }
+      } else {
+        None
+      }
+      match literal {
+        Some(value) =>
+          match rule.cost_for(value.to_int64()) {
+            Some(amount) => Gc5ExpectedCharge::Static(amount)
+            None =>
+              raise @wasm.LfError::Malformed(
+                "gc-cost-v2 operand length overflows",
+                offset,
+              )
+          }
+        None =>
+          Gc5ExpectedCharge::Runtime(
+            rule.base,
+            rule.per_unit,
+            gc5_threshold(rule.base, rule.per_unit),
+          )
+      }
+    }
+  }
+}
+
+///|
+/// 静态 GC 站点报告里的 `units`；运行期站点为 `None`。
+fn gc5_gc_units(
+  instrs : Array[@wasm.Instr],
+  j : Int,
+  rule : GcCostRule,
+) -> Int64? {
+  match rule.source {
+    GcCostSource::Static => None
+    GcCostSource::ImmediateCount =>
+      match instrs[j].imm {
+        @wasm.Imm::Idx2(_, count) => Some(count.to_int64())
+        _ => None
+      }
+    GcCostSource::OperandLength(_) =>
+      if j > 0 && instrs[j - 1].opcode == 0x41 {
+        match instrs[j - 1].imm {
+          @wasm.Imm::I32(value) =>
+            if value >= 0 {
+              Some(value.to_int64())
+            } else {
+              None
+            }
+          _ => None
+        }
+      } else {
+        None
+      }
+  }
+}
+
+///|
+/// 对擦除后的完整函数体独立重建两套期望：Core 分段起点与金额、每个 GC
+/// 站点的扣费形态与金额。
+fn gc5_expect_charges(
+  instrs : Array[@wasm.Instr],
+  cm : @cost.CostModel,
+  imported_funcs : Int,
+) -> (Map[Int, Int64], Map[Int, Gc5ExpectedCharge]) raise @wasm.LfError {
+  let core : Map[Int, Int64] = Map([])
+  for run in gc5_core_runs(instrs, cm, imported_funcs) {
+    core.set(run.start, run.amount)
+  }
+  let gc : Map[Int, Gc5ExpectedCharge] = Map([])
+  let mut j = 0
+  for ins in instrs {
+    if gc5_is_gc(ins) {
+      let sub = ins.opcode - 0xFB00
+      let rule = match gc_cost_rule_v2(sub) {
+        Some(value) => value
+        None =>
+          raise @wasm.LfError::Unsupported(
+            "GC instruction without a gc-cost-v2 rule: " + ins.name,
+            ins.offset,
+          )
+      }
+      gc.set(j, gc5_gc_expect(instrs, j, rule))
+    }
+    j = j + 1
+  }
+  (core, gc)
+}
+
+///|
+/// 取一条 GC 指令的 `gc-cost-v2` 规则；未登记即 fail-closed。
+fn gc5_rule_for_site(ins : @wasm.Instr) -> GcCostRule raise @wasm.LfError {
+  match gc_cost_rule_v2(ins.opcode - 0xFB00) {
+    Some(value) => value
+    None =>
+      raise @wasm.LfError::Unsupported(
+        "GC instruction without a gc-cost-v2 rule: " + ins.name,
+        ins.offset,
+      )
+  }
+}
+
+///|
+/// 追加一条擦除阶段识别到的 GC 站点记录。
+fn gc5_push_site(
+  sites : Array[GcInstrument2Site],
+  body_index : Int,
+  ins : @wasm.Instr,
+  sub : Int,
+  checkpoint : String,
+  units : Int64?,
+  cost : Int64?,
+  runtime_operand : String?,
+  rule : GcCostRule,
+) -> Unit {
+  sites.push({
+    body_index,
+    offset: ins.offset,
+    subopcode: sub,
+    name: ins.name,
+    checkpoint,
+    units,
+    cost,
+    runtime_operand,
+    zero_length: rule.zero_length,
+    overflow: rule.overflow,
+    trap_order: rule.trap_order,
+  })
+}
+
+///|
 /// 擦除一个函数体中的全部 v2 片段。
 fn gc5_strip_body(
   body : @wasm.FuncBody,
   body_index : Int,
   idx : Gc5Indices,
   sites : Array[GcInstrument2Site],
-) -> Array[@wasm.Instr] raise @wasm.LfError {
+  cm : @cost.CostModel,
+  imported_funcs : Int,
+) -> (Array[@wasm.Instr], Int) raise @wasm.LfError {
   let out : Array[@wasm.Instr] = []
+  let records : Array[Gc5ErasedCharge] = []
   let instrs = body.instrs
   let mut i = 0
-  let mut stripped = false
+  let mut pending = false
+  let mut core_count = 0
   while i < instrs.length() {
+    if pending &&
+      (gc3_match_fragment(instrs, i, idx.fuel_global, idx.exhaust_func) is Some(_) ||
+       gc5_match_runtime(instrs, i, idx) is Some(_)) {
+      raise @wasm.LfError::Malformed(
+        "charge fragment is stacked after another fragment",
+        instrs[i].offset,
+      )
+    }
     match gc3_match_fragment(instrs, i, idx.fuel_global, idx.exhaust_func) {
       Some(amount) => {
         let next = i + 10
-        if next >= instrs.length() || !gc5_is_gc(instrs[next]) {
+        if next >= instrs.length() {
           raise @wasm.LfError::Malformed(
-            "charge fragment is not followed by a GC instruction",
+            "charge fragment is not followed by an instruction",
             instrs[i].offset,
           )
         }
-        let sub = instrs[next].opcode - 0xFB00
-        let rule = match gc_cost_rule_v2(sub) {
-          Some(value) => value
-          None =>
-            raise @wasm.LfError::Unsupported(
-              "GC instruction without a gc-cost-v2 rule",
-              instrs[next].offset,
-            )
-        }
-        let (expected, units) = match rule.source {
-          GcCostSource::Static => (rule.cost_for(0L), None)
-          GcCostSource::ImmediateCount =>
-            match instrs[next].imm {
-              @wasm.Imm::Idx2(_, count) => (rule.cost_for(count.to_int64()), Some(count.to_int64()))
-              _ => (None, None)
-            }
-          GcCostSource::OperandLength(_) =>
-            if i > 0 && instrs[i - 1].opcode == 0x41 {
-              match instrs[i - 1].imm {
-                @wasm.Imm::I32(value) =>
-                  if value < 0 {
-                    (None, None)
-                  } else {
-                    (rule.cost_for(value.to_int64()), Some(value.to_int64()))
-                  }
-                _ => (None, None)
-              }
-            } else {
-              (None, None)
-            }
-        }
-        match expected {
-          Some(value) => {
-            if amount != value {
-              raise @wasm.LfError::Malformed(
-                "charge fragment amount does not match gc-cost-v2",
-                instrs[i].offset,
-              )
-            }
-          }
-          None =>
-            raise @wasm.LfError::Malformed(
-              "runtime site was instrumented as a static charge",
+        if gc5_is_gc(instrs[next]) {
+          records.push(
+            Gc5ErasedCharge::GcStatic(
+              out.length(),
+              instrs[next].opcode - 0xFB00,
+              amount,
               instrs[i].offset,
-            )
+            ),
+          )
+        } else {
+          records.push(
+            Gc5ErasedCharge::Core(out.length(), amount, instrs[i].offset),
+          )
         }
-        sites.push({
-          body_index,
-          offset: instrs[next].offset,
-          subopcode: sub,
-          name: instrs[next].name,
-          checkpoint: "precharge",
-          units,
-          cost: Some(amount),
-          runtime_operand: None,
-          zero_length: rule.zero_length,
-          overflow: rule.overflow,
-          trap_order: rule.trap_order,
-        })
-        stripped = true
+        pending = true
         i = next
       }
       None => {
@@ -746,72 +1094,177 @@ fn gc5_strip_body(
                 instrs[i].offset,
               )
             }
-            let sub = instrs[next].opcode - 0xFB00
-            let rule = match gc_cost_rule_v2(sub) {
-              Some(value) => value
-              None =>
-                raise @wasm.LfError::Unsupported(
-                  "GC instruction without a gc-cost-v2 rule",
-                  instrs[next].offset,
-                )
-            }
-            let is_dynamic = match rule.source {
-              GcCostSource::OperandLength(_) => true
-              _ => false
-            }
-            if !is_dynamic || base != rule.base || per_unit != rule.per_unit ||
-              threshold != gc5_threshold(rule.base, rule.per_unit) {
-              raise @wasm.LfError::Malformed(
-                "runtime fragment does not match gc-cost-v2",
+            records.push(
+              Gc5ErasedCharge::GcRuntime(
+                out.length(),
+                instrs[next].opcode - 0xFB00,
+                base,
+                per_unit,
+                threshold,
                 instrs[i].offset,
-              )
-            }
-            sites.push({
-              body_index,
-              offset: instrs[next].offset,
-              subopcode: sub,
-              name: instrs[next].name,
-              checkpoint: "runtime-precharge",
-              units: None,
-              cost: None,
-              runtime_operand: Some(rule.source.operand()),
-              zero_length: rule.zero_length,
-              overflow: rule.overflow,
-              trap_order: rule.trap_order,
-            })
-            stripped = true
+              ),
+            )
+            pending = true
             i = next
           }
           None => {
-            if gc5_is_gc(instrs[i]) {
-              if stripped {
-                stripped = false
-              } else {
-                raise @wasm.LfError::Malformed(
-                  "GC instruction without a charge fragment",
-                  instrs[i].offset,
-                )
-              }
-            } else if stripped {
-              raise @wasm.LfError::Malformed(
-                "charge fragment is not followed by a GC instruction",
-                instrs[i].offset,
-              )
-            }
             out.push(instrs[i])
+            pending = false
             i = i + 1
           }
         }
       }
     }
   }
-  if stripped {
+  if pending {
     raise @wasm.LfError::Malformed(
-      "charge fragment is not followed by a GC instruction",
+      "charge fragment is not followed by an instruction",
       -1,
     )
   }
-  out
+  // 独立重建整段函数体的期望扣费点：Core 分段（`cost-v1` R1–R6，遇到 GC
+  // 站点截断）与每个 GC 站点的静态/运行期形态。片段必须恰好落在这些点上，
+  // 金额必须与重建结果一致——这样才不能把片段挪出循环或堆叠而不改变擦除
+  // 字节。
+  let (core_exp, gc_exp) = gc5_expect_charges(out, cm, imported_funcs)
+  let core_seen : Map[Int, Bool] = Map([])
+  let gc_seen : Map[Int, Bool] = Map([])
+  for record in records {
+    match record {
+      Gc5ErasedCharge::Core(index, amount, offset) => {
+        if core_seen.contains(index) {
+          raise @wasm.LfError::Malformed(
+            "duplicate core charge fragment",
+            offset,
+          )
+        }
+        match core_exp.get(index) {
+          Some(expected) =>
+            if expected != amount {
+              raise @wasm.LfError::Malformed(
+                "core charge fragment amount does not match cost-v1 segments",
+                offset,
+              )
+            }
+          None =>
+            raise @wasm.LfError::Malformed(
+              "core charge fragment is not at a cost-v1 segment start",
+              offset,
+            )
+        }
+        core_seen.set(index, true)
+        core_count = core_count + 1
+      }
+      Gc5ErasedCharge::GcStatic(index, sub, amount, offset) => {
+        if gc_seen.contains(index) {
+          raise @wasm.LfError::Malformed("duplicate GC charge fragment", offset)
+        }
+        if index >= out.length() || !gc5_is_gc(out[index]) ||
+          out[index].opcode - 0xFB00 != sub {
+          raise @wasm.LfError::Malformed(
+            "charge fragment is not followed by the matching GC instruction",
+            offset,
+          )
+        }
+        match gc_exp.get(index) {
+          Some(Gc5ExpectedCharge::Static(expected)) =>
+            if expected != amount {
+              raise @wasm.LfError::Malformed(
+                "charge fragment amount does not match gc-cost-v2",
+                offset,
+              )
+            }
+          Some(Gc5ExpectedCharge::Runtime(_, _, _)) =>
+            raise @wasm.LfError::Malformed(
+              "runtime site was instrumented as a static charge",
+              offset,
+            )
+          None =>
+            raise @wasm.LfError::Malformed(
+              "GC charge fragment is not at a gc-cost-v2 site",
+              offset,
+            )
+        }
+        let rule = gc5_rule_for_site(out[index])
+        gc5_push_site(
+          sites,
+          body_index,
+          out[index],
+          sub,
+          "precharge",
+          gc5_gc_units(out, index, rule),
+          Some(amount),
+          None,
+          rule,
+        )
+        gc_seen.set(index, true)
+      }
+      Gc5ErasedCharge::GcRuntime(index, sub, base, per_unit, threshold, offset) => {
+        if gc_seen.contains(index) {
+          raise @wasm.LfError::Malformed(
+            "duplicate GC runtime fragment",
+            offset,
+          )
+        }
+        if index >= out.length() || !gc5_is_gc(out[index]) ||
+          out[index].opcode - 0xFB00 != sub {
+          raise @wasm.LfError::Malformed(
+            "runtime fragment is not followed by the matching GC instruction",
+            offset,
+          )
+        }
+        match gc_exp.get(index) {
+          Some(Gc5ExpectedCharge::Runtime(eb, ep, et)) =>
+            if eb != base || ep != per_unit || et != threshold {
+              raise @wasm.LfError::Malformed(
+                "runtime fragment does not match gc-cost-v2",
+                offset,
+              )
+            }
+          Some(Gc5ExpectedCharge::Static(_)) =>
+            raise @wasm.LfError::Malformed(
+              "static site was instrumented as a runtime charge",
+              offset,
+            )
+          None =>
+            raise @wasm.LfError::Malformed(
+              "runtime fragment is not at a gc-cost-v2 site",
+              offset,
+            )
+        }
+        let rule = gc5_rule_for_site(out[index])
+        gc5_push_site(
+          sites,
+          body_index,
+          out[index],
+          sub,
+          "runtime-precharge",
+          None,
+          None,
+          Some(rule.source.operand()),
+          rule,
+        )
+        gc_seen.set(index, true)
+      }
+    }
+  }
+  for key in core_exp.keys() {
+    if !core_seen.contains(key) {
+      raise @wasm.LfError::Malformed(
+        "core segment has no charge fragment",
+        -1,
+      )
+    }
+  }
+  for key in gc_exp.keys() {
+    if !gc_seen.contains(key) {
+      raise @wasm.LfError::Malformed(
+        "GC instruction has no charge fragment",
+        -1,
+      )
+    }
+  }
+  (out, core_count)
 }
 
 ///|
@@ -887,7 +1340,7 @@ fn gc5_validate_layout(
 }
 
 ///|
-fn gc5_erase_module(metered : @wasm.Module) -> (@wasm.Module, Array[GcInstrument2Site], Int) raise @wasm.LfError {
+fn gc5_erase_module(metered : @wasm.Module) -> (@wasm.Module, Array[GcInstrument2Site], Int, Int) raise @wasm.LfError {
   if metered.types.length() < 4 ||
     metered.funcs.length() < 5 ||
     metered.globals.length() < 3 ||
@@ -914,10 +1367,16 @@ fn gc5_erase_module(metered : @wasm.Module) -> (@wasm.Module, Array[GcInstrument
   )
   let sites : Array[GcInstrument2Site] = []
   let erased_codes : Array[@wasm.FuncBody] = []
+  let cm = @cost.default_cost_model()
+  let imported_funcs = metered.imported_func_count()
+  let mut core_count = 0
   let mut fi = 0
   while fi < orig_codes {
     let body = metered.codes[fi]
-    let instrs = gc5_strip_body(body, fi, idx, sites)
+    let (instrs, body_core) = gc5_strip_body(
+      body, fi, idx, sites, cm, imported_funcs,
+    )
+    core_count = core_count + body_core
     erased_codes.push({ locals: body.locals, instrs })
     fi = fi + 1
   }
@@ -956,13 +1415,13 @@ fn gc5_erase_module(metered : @wasm.Module) -> (@wasm.Module, Array[GcInstrument
     passthrough: metered.passthrough,
     customs: metered.customs,
   }
-  (erased, sites, orig_codes)
+  (erased, sites, orig_codes, core_count)
 }
 
 ///|
 pub fn gc_erase_v2(metered : Bytes) -> Bytes raise @wasm.LfError {
   let m = @wasm.decode_module_gc_v2(metered)
-  let (erased, _sites, _count) = gc5_erase_module(m)
+  let (erased, _sites, _count, _core) = gc5_erase_module(m)
   @wasm.encode_module(erased)
 }
 
@@ -1108,15 +1567,21 @@ pub fn gc_instrument_check_v2(
   if expected.length() == 0 {
     mismatches.push("original module has no gc-restricted-2 cost sites")
   }
+  let core_cm = @cost.default_cost_model()
+  let expected_core = gc5_core_charge_count(
+    orig, core_cm, orig.imported_func_count(),
+  )
   let mut erased_bytes = b""
   let mut found : Array[GcInstrument2Site] = []
   let mut erased_body_count = 0
+  let mut checked_core = 0
   let mut erase_ok = false
   try {
-    let (erased, sites, count) = gc5_erase_module(met)
+    let (erased, sites, count, core) = gc5_erase_module(met)
     erased_bytes = @wasm.encode_module(erased)
     found = sites
     erased_body_count = count
+    checked_core = core
     erase_ok = true
   } catch {
     error => mismatches.push("erasure failed: " + error.describe())
@@ -1130,6 +1595,15 @@ pub fn gc_instrument_check_v2(
     }
     if erased_body_count != orig.codes.length() {
       mismatches.push("erased function count does not match the original")
+    }
+    if checked_core != expected_core {
+      mismatches.push(
+        "core charge fragments " +
+        checked_core.to_string() +
+        " do not match the " +
+        expected_core.to_string() +
+        " rebuilt from the original",
+      )
     }
     if !gc5_sites_equal(found, expected) {
       mismatches.push(
@@ -1167,6 +1641,8 @@ pub fn gc_instrument_check_v2(
     report_bound: false,
     expected_sites: expected.length(),
     checked_sites: found.length(),
+    expected_core_sites: expected_core,
+    checked_core_sites: checked_core,
     mismatches,
     check_sha256: "",
   }
@@ -1274,6 +1750,8 @@ pub fn GcInstrument2Report::canonical(self : GcInstrument2Report) -> String {
   b.write_string("runtime|" + self.runtime_sites.to_string() + "\n")
   b.write_string("charge_points|" + self.charge_points.to_string() + "\n")
   b.write_string("static_cost_total|" + gc5_json_opt(self.static_cost_total) + "\n")
+  b.write_string("core_charge_sites|" + self.core_charge_sites.to_string() + "\n")
+  b.write_string("core_static_cost_total|" + self.core_static_cost_total.to_string() + "\n")
   b.write_string("runtime_operand|" + self.runtime_operand + "\n")
   let ready = if self.receipt_ready { "true" } else { "false" }
   b.write_string("receipt_ready|" + ready + "\n")
@@ -1305,6 +1783,8 @@ pub fn GcInstrument2Report::to_json(self : GcInstrument2Report) -> String {
   b.write_string("  \"runtime_sites\": " + self.runtime_sites.to_string() + ",\n")
   b.write_string("  \"charge_points\": " + self.charge_points.to_string() + ",\n")
   b.write_string("  \"static_cost_total\": " + gc5_json_opt(self.static_cost_total) + ",\n")
+  b.write_string("  \"core_charge_sites\": " + self.core_charge_sites.to_string() + ",\n")
+  b.write_string("  \"core_static_cost_total\": " + self.core_static_cost_total.to_string() + ",\n")
   b.write_string("  \"runtime_operand\": " + json_q(self.runtime_operand) + ",\n")
   let ready = if self.receipt_ready { "true" } else { "false" }
   b.write_string("  \"receipt_ready\": " + ready + ",\n")
@@ -1352,6 +1832,8 @@ pub fn GcInstrument2CheckReport::canonical(self : GcInstrument2CheckReport) -> S
   b.write_string("report_bound|" + bound + "\n")
   b.write_string("expected_sites|" + self.expected_sites.to_string() + "\n")
   b.write_string("checked_sites|" + self.checked_sites.to_string() + "\n")
+  b.write_string("expected_core_sites|" + self.expected_core_sites.to_string() + "\n")
+  b.write_string("checked_core_sites|" + self.checked_core_sites.to_string() + "\n")
   for m in self.mismatches {
     b.write_string("mismatch|" + m + "\n")
   }
@@ -1378,6 +1860,8 @@ pub fn GcInstrument2CheckReport::to_json(self : GcInstrument2CheckReport) -> Str
   b.write_string("  \"report_bound\": " + bound + ",\n")
   b.write_string("  \"expected_sites\": " + self.expected_sites.to_string() + ",\n")
   b.write_string("  \"checked_sites\": " + self.checked_sites.to_string() + ",\n")
+  b.write_string("  \"expected_core_sites\": " + self.expected_core_sites.to_string() + ",\n")
+  b.write_string("  \"checked_core_sites\": " + self.checked_core_sites.to_string() + ",\n")
   b.write_string("  \"mismatches\": [")
   let mut i = 0
   for m in self.mismatches {

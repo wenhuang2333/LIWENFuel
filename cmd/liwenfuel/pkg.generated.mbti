@@ -84,6 +84,7 @@ pub struct Opts {
   params : Array[String]
   mut under_bound : String?
   mut admission_only : Bool
+  mut receipt : String?
 }
 
 type VecObs

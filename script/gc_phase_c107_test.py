@@ -29,10 +29,10 @@ PROBE = ROOT / "examples/moonbit_gc/probe.wasm"
 CORPUS = ROOT / "examples/moonbit_gc/corpus.wasm"
 PROBE_SHA256 = "04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493"
 CORPUS_SHA256 = "6269ec158e3a939b67c3541f562fa856379a397b3c42ffe29c8d3f78e39b9c4f"
-PROBE_REPORT_SHA = "b20ef5f6d9f6e6571bb610ea9b8e6c8b884fb59931325d95bd97c07f3d3fb670"
-PROBE_INSTRUMENTED_SHA = "77d2554a0003a98c76f1560aab497dcf8af50aaeb9b41d56b579ed10991ec1ef"
-CORPUS_REPORT_SHA = "bf03882746bce4dac90dc744ee8ba31a3cb6cd91c3f9be512ea315d50fd9d022"
-CORPUS_INSTRUMENTED_SHA = "856909f81f0e6b43ea11b5cfd9ae79d7ff213c506c0c4219c5adae31546d2936"
+PROBE_REPORT_SHA = "e881c0af7c2f60f61dd007631c14da521746abd15d450035f49ecf79ccccc2ab"
+PROBE_INSTRUMENTED_SHA = "e876dd0727901e980331465a790838b90c38bab3bfe313bb5860b61862712fb8"
+CORPUS_REPORT_SHA = "c57e28c2c6738f07be14aaf2d5537c2445ab994504e4fc80afd2da50fbccbd7c"
+CORPUS_INSTRUMENTED_SHA = "570dc0e053b96bd6a230c4d77452b476e74658957255ad0876c7f92a5210a431"
 WAT = run_path(str(ROOT / "script/gc_phase_c101_test.py"), run_name="not_main")["WAT"]
 
 
@@ -87,8 +87,8 @@ def main():
 
     # 1. Both real artifacts: instrument, verify, erase, differential.
     for label, module, sha, report_sha, metered_sha, sites, pre, runtime in (
-        ("probe", PROBE, PROBE_SHA256, PROBE_REPORT_SHA, PROBE_INSTRUMENTED_SHA, 36, 32, 4),
-        ("corpus", CORPUS, CORPUS_SHA256, CORPUS_REPORT_SHA, CORPUS_INSTRUMENTED_SHA, 44, 39, 5),
+        ("probe", PROBE, PROBE_SHA256, PROBE_REPORT_SHA, PROBE_INSTRUMENTED_SHA, 36, 161, 4),
+        ("corpus", CORPUS, CORPUS_SHA256, CORPUS_REPORT_SHA, CORPUS_INSTRUMENTED_SHA, 44, 180, 5),
     ):
         metered = work / f"{label}.metered.wasm"
         report_file = work / f"{label}.report.json"
@@ -179,7 +179,7 @@ def main():
                              engines[name]["assessment"])
                 if "v8" in engines:
                     charge = engines["v8"]["metered"]["charged"]
-                    expected_charge = "39" if label == "probe" else "67"
+                    expected_charge = "595" if label == "probe" else "795"
                     case(f"{label} v8 charge", charge == expected_charge, str(charge))
         else:
             SKIPPED.append(f"{label} differential (node or wasm5 unavailable)")
@@ -193,6 +193,7 @@ def main():
         "resolved-fill": ("instrumented-static", 1, 0, "6"),
         "unresolved-new": ("instrumented-dynamic", 2, 1, None),
         "unresolved-copy": ("instrumented-dynamic", 1, 1, None),
+        "ref-i31": ("instrumented-static", 1, 0, "1"),
     }
     for name, wat in WAT.items():
         wat_path = work / f"{name}.wat"

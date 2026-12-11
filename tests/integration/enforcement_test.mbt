@@ -9,10 +9,10 @@
 
 ///|
 /// 构造只含给定策略的插桩结果。
-fn instrument_policy(body : Bytes, lazy : Bool) -> @instrument.InstrumentResult raise {
+fn instrument_policy(body : Bytes, use_lazy : Bool) -> @instrument.InstrumentResult raise {
   let input = build_module(body, false, false, "run")
   let cfg = @instrument.Config::{
-    policy: if lazy {
+    policy: if use_lazy {
       @instrument.Policy::BoundedLazy
     } else {
       @instrument.Policy::Strict
@@ -154,7 +154,7 @@ test "I-01 receipt carries coverage, abi version and overrun" {
   assert_true(cert.charge_points >= 1L)
   // ABI 版本与工具版本
   assert_eq(cert.abi_version, "LFS-1.abi.1")
-  assert_eq(cert.tool, "liwenfuel@0.2.0")
+  assert_eq(cert.tool, "liwenfuel@0.3.0")
 }
 
 ///|

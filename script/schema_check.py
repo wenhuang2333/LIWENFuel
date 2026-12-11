@@ -722,6 +722,14 @@ def main():
         print(f"schema: FAIL could not prepare the gc v2 fixture: {err.strip()[:120]}")
         return 1
 
+    gc_v2_receipt = work / "gc-probe-v2.receipt.json"
+    rc, _, err = run(cli, ["gc-run", gc_v2_source, str(gc_v2_metered), "--profile",
+                           "gc-restricted-2", "--export", "_start", "--engine", "v8",
+                           "--receipt", str(gc_v2_receipt), "--json"], root)
+    if rc != 0 or not gc_v2_receipt.exists():
+        print(f"schema: FAIL could not prepare the gc receipt fixture: {err.strip()[:120]}")
+        return 1
+
     cases = []
     def add(case, argv, schema, expected_rc=0):
         cases.append((case, argv, schema, expected_rc))
@@ -841,6 +849,8 @@ def main():
     add("gc-run-v2-v8", ["gc-run", gc_v2_source, str(gc_v2_metered),
         "--profile", "gc-restricted-2", "--export", "_start", "--engine", "v8",
         "--json"], "gc-run-report-v3.schema.json")
+    add("gc-check-receipt", ["gc-check-receipt", str(gc_v2_receipt), gc_v2_source,
+        str(gc_v2_metered), "--json"], "gc-receipt-check.schema.json")
     add("gc-run-v8", ["gc-run", str(gc_cast), str(gc_metered), "--export", "run",
         "--engine", "v8", "--json"], "gc-run-report-v2.schema.json")
     add("gc-run-v8-exhausted", ["gc-run", str(gc_cast), str(gc_metered), "--export",
@@ -889,6 +899,77 @@ def main():
         "gc-restricted-1", "--json"], "gc-instruction-inventory.schema.json")
     add("component-receipt", ["component-receipt", str(component_job), "--json"],
         "component-receipt.schema.json")
+    gc_bound_static = work / "gc-bound-static.wasm"
+    gc_bound_static.write_bytes(bytes.fromhex(
+        "0061736d010000000109025e7f006000016400030201010707010372756e00"
+        "000a0e010c00410141024103fb0800030b000b046e616d65040401000161"))
+    gc_bound_dynamic = work / "gc-bound-dynamic.wasm"
+    gc_bound_dynamic.write_bytes(bytes.fromhex(
+        "0061736d010000000109025e7f0060017f017f030201010707010372756e00"
+        "000a0d010b0041002000fb0600fb0f0b0013046e616d65020601000100016e"
+        "040401000161"))
+    add("gc-bound-static", ["gc-bound", str(gc_bound_static), "--json"],
+        "gc-bound.schema.json")
+    gc_bound_metered = work / "gc-bound-static.metered.wasm"
+    rc, _, err = run(cli, ["gc-instrument", str(gc_bound_static), "--profile",
+                           "gc-restricted-2", "-o", str(gc_bound_metered)], root)
+    if rc != 0:
+        print(f"schema: FAIL could not prepare the gc static-bound fixture: {err.strip()[:120]}")
+        return 1
+    add("gc-run-static-bound",
+        ["gc-run", str(gc_bound_static), str(gc_bound_metered), "--export", "run",
+         "--profile", "gc-restricted-2", "--fuel", "9", "--engine", "v8", "--json"],
+        "gc-run-report-v3.schema.json")
+    gc_bound_acyclic = work / "gc-bound-acyclic.wasm"
+    gc_bound_acyclic.write_bytes(bytes.fromhex(
+        "0061736d01000000010401600000030201000707010372756e00000a0e010c00"
+        "0240d070fb14700d000b0b"))
+    add("gc-bound-acyclic", ["gc-bound", str(gc_bound_acyclic), "--json"],
+        "gc-bound.schema.json")
+    gc_bound_acyclic_metered = work / "gc-bound-acyclic.metered.wasm"
+    rc, _, err = run(cli, ["gc-instrument", str(gc_bound_acyclic), "--profile",
+                           "gc-restricted-2", "-o", str(gc_bound_acyclic_metered)], root)
+    if rc != 0:
+        print(f"schema: FAIL could not prepare the gc acyclic-bound fixture: {err.strip()[:120]}")
+        return 1
+    add("gc-run-acyclic-bound",
+        ["gc-run", str(gc_bound_acyclic), str(gc_bound_acyclic_metered),
+         "--export", "run", "--profile", "gc-restricted-2", "--fuel", "100",
+         "--engine", "v8", "--json"],
+        "gc-run-report-v3.schema.json")
+    gc_bound_call = work / "gc-bound-call.wasm"
+    gc_bound_call.write_bytes(bytes.fromhex(
+        "0061736d0100000001040160000003030200000707010372756e00000a0f020400"
+        "10010b0800d070fb14701a0b"))
+    add("gc-bound-call", ["gc-bound", str(gc_bound_call), "--json"],
+        "gc-bound.schema.json")
+    gc_bound_call_metered = work / "gc-bound-call.metered.wasm"
+    rc, _, err = run(cli, ["gc-instrument", str(gc_bound_call), "--profile",
+                           "gc-restricted-2", "-o", str(gc_bound_call_metered)], root)
+    if rc != 0:
+        print(f"schema: FAIL could not prepare the gc call-bound fixture: {err.strip()[:120]}")
+        return 1
+    add("gc-run-call-bound",
+        ["gc-run", str(gc_bound_call), str(gc_bound_call_metered),
+         "--export", "run", "--profile", "gc-restricted-2", "--fuel", "9",
+         "--engine", "v8", "--json"],
+        "gc-run-report-v3.schema.json")
+    add("gc-bound-unbounded", ["gc-bound", str(gc_bound_dynamic), "--json"],
+        "gc-bound.schema.json", expected_rc=3)
+    add("component-graph", ["component-inspect",
+                            "examples/component/moonbit-add.component.wasm", "--json"],
+        "component-graph.schema.json")
+    component_fixture = Path("examples/component/moonbit-add.component.wasm")
+    component_tampered = work / "moonbit-add.tampered.component.wasm"
+    component_bytes = bytearray(component_fixture.read_bytes())
+    component_bytes[0x45] ^= 0x01
+    component_tampered.write_bytes(bytes(component_bytes))
+    add("component-graph-diff-identical",
+        ["component-check", str(component_fixture), str(component_fixture), "--json"],
+        "component-graph-diff.schema.json")
+    add("component-graph-diff-changed",
+        ["component-check", str(component_fixture), str(component_tampered), "--json"],
+        "component-graph-diff.schema.json", expected_rc=3)
     add("check-component-receipt", ["check-component-receipt", str(component_receipt),
                                     str(component_job), "--json"],
         "component-receipt-check.schema.json")

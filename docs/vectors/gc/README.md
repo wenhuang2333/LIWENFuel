@@ -66,7 +66,7 @@ python3 script/gc_vector_test.py \
 | `import-table-min-above-2p31-valid` | 导入表，limits 只有下限且声明 `0xFFFFFFFF` | 准入 `not-gc`；类型检查 `valid`（0 类型、0 条 issue），独立复查 `verified`；结构图 `no-gc-types`，0 类型 / 0 字段；清单与计划 `no-gc-instructions` |
 ## GC Phase B 向量包（gc-restricted-2）
 
-`vector-pack-v2.json` 是 `gc-restricted-2` 的可重放向量，SHA-256 `483fa925cd7be8fd9116e0fbbdb260d2396dd2259407baee3ed8bbbb57d7e28e`，共 11 个案例。每个案例绑定模块字节（真实产物用仓库相对路径，夹具用十六进制）、模块摘要，以及准入、成本站点、预扣计划、插桩报告、独立复查与擦除的状态、计数和摘要。拒绝案例只记录拒绝命令与退出码。
+`vector-pack-v2.json` 是 `gc-restricted-2` 的可重放向量，SHA-256 `8231c66ebe6e0352e3766728e7aa59468ff6c9d5012ee35afac7503adee79761`，共 11 个案例。每个案例绑定模块字节（真实产物用仓库相对路径，夹具用十六进制）、模块摘要，以及准入、成本站点、预扣计划、插桩报告、独立复查与擦除的状态、计数和摘要。拒绝案例只记录拒绝命令与退出码。
 
 在仓库根复放：
 

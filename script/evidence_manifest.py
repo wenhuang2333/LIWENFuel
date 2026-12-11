@@ -46,9 +46,24 @@ def run(cmd, cwd):
     except Exception as e:
         return 127, str(e)
 
+def redact_paths(text, root):
+    """Replace absolute paths with repo-relative ones or an `<external>` marker."""
+    pattern = re.compile(r"(?<![\w.])[~/](?:[^\s()]+)")
+
+    def replace(match):
+        token = match.group(0)
+        expanded = Path(token).expanduser()
+        try:
+            return expanded.resolve().relative_to(root.resolve()).as_posix()
+        except ValueError:
+            return "<external>/" + expanded.name
+
+    return pattern.sub(replace, text)
+
+
 def toolchain(root):
     _, out = run(["moon", "version", "--all"], root)
-    lines = [l for l in out.splitlines() if l.strip()]
+    lines = [redact_paths(l, root) for l in out.splitlines() if l.strip()]
     parsed = {}
     for line in lines:
         m = re.match(r"^(moon|moonc|moonrun)\s+(\S+)", line)

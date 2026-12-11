@@ -266,6 +266,24 @@ test "gc c4: result mismatch fails" {
 }
 
 ///|
+test "gc c4: printed mismatch fails independently of result" {
+  let shape = @gcprofile.gc_run_shape(gc4_test_one_cast(), "run")
+  let original = @gcprofile.gc_run_side_observed(
+    "completed", false, "0", "one\n", "0", "100000000", "99999998", "",
+  )
+  let metered = @gcprofile.gc_run_side_observed(
+    "completed", false, "0", "two\n", "0", "100000000", "99999998", "",
+  )
+  let report = @gcprofile.gc_run_assess(
+    shape, 100000000L, "v8", "test", original, metered, gc4_test_v8(),
+  )
+  assert_eq(report.assessment, "failed")
+  assert_true(report.mismatches[0].contains("semantics mismatch"))
+  assert_true(report.mismatches[0].contains("printed=one"))
+  assert_true(report.mismatches[0].contains("printed=two"))
+}
+
+///|
 test "gc c4: wrong completed charge fails" {
   let shape = @gcprofile.gc_run_shape(gc4_test_one_cast(), "run")
   let original = @gcprofile.gc_run_side_completed("0")

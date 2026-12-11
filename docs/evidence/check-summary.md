@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-09 21:50:22
+生成时间：2026-12-10 06:47:52
 
 ## 规则指纹
 
@@ -11,27 +11,27 @@ cost-v1  rule_id=29c4f2e4f979920a
 ## CLI 身份
 
 cli-identity: ok
-path=/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
-version=liwenfuel 0.2.0 (LFS-1)
-sha256=f22e9ae054827c73725ad0a4e844885d9d451ddfbbeafb9d569b0e5ab644d506
-self_identity_sha256=6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9
+path=/Users/zhanshishan/Desktop/LIWEN/LIWENFUEL/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+version=liwenfuel 0.3.0 (LFS-1)
+sha256=557d0f530569076397930750db8801733cf12f7e25fa500348848cb96cb51dcf
+self_identity_sha256=83d4d8caca784e6d9caada76bc086349377c93457768fd0cc3dfe2e57512d956
 
 ## 跨后端黄金摘要（NFR-02）
 
 ```
-wasm 2ddfe1e1f73a586ac52e82a424901a53344461c6e9ff974ffc8fc58e6b7b5c4b
-wasm-gc 2ddfe1e1f73a586ac52e82a424901a53344461c6e9ff974ffc8fc58e6b7b5c4b
-js 2ddfe1e1f73a586ac52e82a424901a53344461c6e9ff974ffc8fc58e6b7b5c4b
-native 2ddfe1e1f73a586ac52e82a424901a53344461c6e9ff974ffc8fc58e6b7b5c4b
+wasm 81e7e7f989e88a17710d4d669c11cce565bc23a72748638c91668e30ed6ad895
+wasm-gc 81e7e7f989e88a17710d4d669c11cce565bc23a72748638c91668e30ed6ad895
+js 81e7e7f989e88a17710d4d669c11cce565bc23a72748638c91668e30ed6ad895
+native 81e7e7f989e88a17710d4d669c11cce565bc23a72748638c91668e30ed6ad895
 ```
 
 并集：1 个不同值 / 4 个后端
 
 ## 集成测试执行分母（G-03）
 
-- total: 155
+- total: 157
 - not executed: 0
-- executed and passed: 155
+- executed and passed: 157
 
 ## 工具链锁定
 
@@ -169,8 +169,8 @@ gc-phase-c96: 177/177 cases passed
 gc-phase-c97: 41/41 cases passed
 gc-phase-c98: 286/286 cases passed
 gc-phase-c99: 100/100 cases passed
-gc-phase-c107: 159/159 cases passed
-gc-phase-c108: 57/57 cases passed
+gc-phase-c107: 168/168 cases passed
+gc-phase-c108: 58/58 cases passed
 gc-phase-c106: 84/84 cases passed
 gc-phase-c105: 98/98 cases passed
 gc-phase-c104: 54/54 cases passed
@@ -178,12 +178,18 @@ gc-phase-c103: 125/125 cases passed
 gc-phase-c102: 75/75 cases passed
 gc-phase-c101: 109/109 cases passed
 gc-phase-c100: 69/69 cases passed
-gc-vector-v2: 652/652 checks passed (11 cases, sha256 bound)
+gc-vector-v2: 718/718 checks passed (11 cases, sha256 bound)
+gc-core-metering: ok (core sites 11, core cost 13, charged 12 under budget 10, class fuel_exhausted)
 gc-vector: 3605/3605 checks passed (47 cases, sha256 bound)
 gc-type-diff: 1688/1688 checks passed (324 modules, our-invalid 145)
 ref-control: 60/60 checks passed (4 modules, segment-exact fuel on V8)
 identity: 33/33 checks passed
 identity-gate-action: 37/37 checks passed
+gc-receipt: 23/23 cases passed
+component-check: 21/21 cases passed
+gc-bound: 40/40 cases passed
+reference-receipt: 22/22 cases passed
+gc-real-corpus: 20 cases passed (real MoonBit wasm-gc probe and component)
 ```
 
 ## 变异目录（G-06）
@@ -213,9 +219,13 @@ feature-profile: ok
 
 moonbit-example: ok
 
-## 五个评审演示
+## 门面库消费示例
 
-demos: ran 01-05 (see docs/evidence/demos.txt)
+facade-consumer: ok
+
+## 七个评审演示
+
+demos: ran 01-07 (see docs/evidence/demos.txt)
 
 ## LIA 0.1
 
@@ -232,8 +242,14 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 ## 版本化发布资产
 
 release-assets: ok
-release-assets: wrote 103 file(s) to docs/evidence/release-assets.json
-release-assets: 103 file(s) match sha256; source feae7625f3ea36bcdc7d9957fec4d2b22ef0b64f
+release-assets: wrote 108 file(s) to docs/evidence/release-assets.json
+release-assets: 108 file(s) match sha256; source f78b0b35e56a435e2eaf6a5218ea554f8ceafe0a
+
+## 发布溯源（SLSA / in-toto）
+
+provenance: ok
+provenance: emitted 108 subject(s) for f78b0b35e56a435e2eaf6a5218ea554f8ceafe0a
+provenance: verified 108 subject(s)
 
 ## 外部验证器（P0-4）
 
@@ -251,6 +267,14 @@ wasm5-engine: ok
 path=/Users/zhanshishan/.moon/bin/wasm5
 sha256=77bf5488f536c43cfc6621eed4beb27a9ca931b0bdace539bac91a6a77ef582a
 smoke=42
+
+## 第三执行环境（wasmoon）
+
+wasmoon-engine: ok
+wasmoon: 0.22.0 sha256=22ae2af92cb5c19762dc035203a9ecdb94ed1a7efaad2a2e9424d511e9947588 mode=interpreter
+cases: 9 executed, 4 skipped, 0 mismatch
+component: examples/component/moonbit-add.component.wasm sha256=ed5c0ffff64f988480f77fc1b5af497548f45161ce2f1ee4956d104dc1425447 validate=ok invoke=[6]
+summary: 9/9 executed cases agree on V8 and wasmoon
 
 ## 未执行项
 

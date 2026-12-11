@@ -1,7 +1,7 @@
 """Verify the frozen GC Phase B vector-pack baseline.
 
 The baseline records the public `gc-restricted-2` vector pack: 11 cases,
-652 replay checks, probe 32 precharge / 4 runtime and corpus 39 / 5, with
+718 replay checks, probe 32 precharge / 4 runtime and corpus 39 / 5, with
 byte-exact erasure. It also pins the pack digest, layout, cost model, source
 digest and CLI self-identity.
 
@@ -40,13 +40,13 @@ PATTERNS = (
 PACK = ROOT / "docs/vectors/gc/vector-pack-v2.json"
 PROBE = ROOT / "examples/moonbit_gc/probe.wasm"
 CORPUS = ROOT / "examples/moonbit_gc/corpus.wasm"
-PACK_SHA256 = "483fa925cd7be8fd9116e0fbbdb260d2396dd2259407baee3ed8bbbb57d7e28e"
+PACK_SHA256 = "8231c66ebe6e0352e3766728e7aa59468ff6c9d5012ee35afac7503adee79761"
 PROBE_SHA256 = "04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493"
 CORPUS_SHA256 = "6269ec158e3a939b67c3541f562fa856379a397b3c42ffe29c8d3f78e39b9c4f"
-PROBE_REPORT_SHA = "b20ef5f6d9f6e6571bb610ea9b8e6c8b884fb59931325d95bd97c07f3d3fb670"
-PROBE_INSTRUMENTED_SHA = "77d2554a0003a98c76f1560aab497dcf8af50aaeb9b41d56b579ed10991ec1ef"
-CORPUS_REPORT_SHA = "bf03882746bce4dac90dc744ee8ba31a3cb6cd91c3f9be512ea315d50fd9d022"
-CORPUS_INSTRUMENTED_SHA = "856909f81f0e6b43ea11b5cfd9ae79d7ff213c506c0c4219c5adae31546d2936"
+PROBE_REPORT_SHA = "9b45ddbc3d6f0fd2361677ac66c627480a83fbf411173f811d5e037c558106f8"
+PROBE_INSTRUMENTED_SHA = "b740f140d10055d5914f36cb878b70aad407e739a2e4bcf8883949f5d80f6648"
+CORPUS_REPORT_SHA = "76e81441591243cffc655fd91ba9ccb532005f9364a1a0d4ebb24271eb76d8a6"
+CORPUS_INSTRUMENTED_SHA = "b3d12b209d71dadeacebb8f9df9509f8b1985c0d6788385a1d9e7881cdd68299"
 LAYOUT_SHA = "309fe98320c39916c0086168082af654ff781b5ab48bf26356b9efc26c603f81"
 
 
@@ -200,7 +200,7 @@ def main():
             failures.append(f"{label} check is not verified")
 
     contract = record.get("contract", "")
-    if contract != "gc_phase_c108_test 57/57 cases passed":
+    if contract != "gc_phase_c108_test 58/58 cases passed":
         failures.append(f"contract line changed: {contract!r}")
     external = record.get("external", "")
     if external != "wasm-tools validate 11/11 modules accepted":
@@ -209,7 +209,7 @@ def main():
         failures.append("vector pack identity missing from the record")
     if record.get("vector-cases") != "11":
         failures.append("vector case count missing from the record")
-    if record.get("replay-checks") != "652/652":
+    if record.get("replay-checks") != "718/718":
         failures.append("replay check count missing from the record")
 
     if failures:
@@ -218,7 +218,7 @@ def main():
             print(f"  FAIL {item}")
         return 1
     print(f"gc-phase-c108-baseline: ok ({files} files, digest {digest[:12]}..., "
-          f"contract 57/57, external 11/11, pack {PACK_SHA256[:12]}...)")
+          f"contract 58/58, external 11/11, pack {PACK_SHA256[:12]}...)")
     return 0
 
 

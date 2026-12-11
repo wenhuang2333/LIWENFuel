@@ -12,7 +12,7 @@
 pub const IDENTITY_MANIFEST_SCHEMA_VERSION : String = "identity-manifest-v1"
 
 ///|
-pub const IDENTITY_TOOL_VERSION : String = "liwenfuel@0.2.0"
+pub const IDENTITY_TOOL_VERSION : String = "liwenfuel@0.3.0"
 
 ///|
 pub const IDENTITY_SPEC : String = "LFS-1"
@@ -121,6 +121,8 @@ fn identity_entries() -> Array[IdentityEntry] {
   let cm = @cost.default_cost_model()
   let rs = @cost.ruleset(cm)
   let gc_cost = @gcprofile.gc_cost_model_report()
+  let gc_cost_v1 = @gcprofile.gc_cost_model_report_v1()
+  let gc_cost_v2 = @gcprofile.gc_cost_model_report_v2()
   [
     { kind: "cost_model", id: rs.cost_model_id, status: "frozen", sha256: rs.rule_sha256 },
     { kind: "dynamic_cost", id: rs.cost_model_id, status: "frozen", sha256: rs.dynamic_cost_sha256 },
@@ -146,6 +148,42 @@ fn identity_entries() -> Array[IdentityEntry] {
       status: gc_cost.status,
       sha256: gc_cost.model_sha256,
     },
+    {
+      kind: "gc_profile_v1",
+      id: @gcprofile.GC_PROFILE_V1_VERSION,
+      status: @gcprofile.GC_PROFILE_V1_STATUS,
+      sha256: @gcprofile.gc_profile_v1_sha256(),
+    },
+    {
+      kind: "gc_profile_v2",
+      id: @gcprofile.GC_PROFILE_V2_VERSION,
+      status: @gcprofile.GC_PROFILE_V2_STATUS,
+      sha256: @gcprofile.gc_profile_v2_sha256(),
+    },
+    {
+      kind: "gc_cost_model_v1",
+      id: gc_cost_v1.cost_model,
+      status: gc_cost_v1.status,
+      sha256: gc_cost_v1.model_sha256,
+    },
+    {
+      kind: "gc_cost_model_v2",
+      id: gc_cost_v2.cost_model,
+      status: gc_cost_v2.status,
+      sha256: gc_cost_v2.model_sha256,
+    },
+    {
+      kind: "gc_metering_layout_v1",
+      id: @gcprofile.GC_METERING_LAYOUT_V1_ID,
+      status: "defined",
+      sha256: @gcprofile.gc_metering_layout_v1_sha256(),
+    },
+    {
+      kind: "gc_metering_layout_v2",
+      id: @gcprofile.GC_METERING_LAYOUT_V2_ID,
+      status: "defined",
+      sha256: @gcprofile.gc_metering_layout_v2_sha256(),
+    },
   ]
 }
 
@@ -159,6 +197,8 @@ fn format_entries() -> Array[FormatEntry] {
     { id: @gate.GATE_POLICY_SCHEMA_VERSION, purpose: "proof admission policy" },
     { id: @invocation.INVOCATION_REPORT_SCHEMA_VERSION, purpose: "invocation budget context" },
     { id: @component.COMPONENT_RECEIPT_SCHEMA_VERSION, purpose: "component receipt" },
+    { id: @component.COMPONENT_GRAPH_SCHEMA_VERSION, purpose: "component graph" },
+    { id: @component.COMPONENT_GRAPH_DIFF_SCHEMA_VERSION, purpose: "component graph diff" },
     { id: @future.FUTURE_REPORT_SCHEMA_VERSION, purpose: "future continuation context" },
     { id: @stream.STREAM_REPORT_SCHEMA_VERSION, purpose: "stream continuation context" },
     { id: @proof.PROOF_SCHEMA_VERSION, purpose: "coverage and bound proofs" },
@@ -169,6 +209,20 @@ fn format_entries() -> Array[FormatEntry] {
     { id: "gc-cost-model-v1", purpose: "GC cost model" },
     { id: "gc-metering-plan-v1", purpose: "GC metering plan" },
     { id: "gc-plan-check-v1", purpose: "GC plan check" },
+    { id: "gc-cost-sites-v1", purpose: "GC per-site cost report" },
+    { id: "gc-precharge-plan-v1", purpose: "GC precharge plan" },
+    { id: "gc-instrument-v1", purpose: "gc-restricted-1 precharge artifact" },
+    { id: "gc-instrument-check-v1", purpose: "gc-restricted-1 independent check" },
+    { id: "gc-instrument-v2", purpose: "gc-restricted-2 precharge artifact with Core charges" },
+    { id: "gc-instrument-check-v2", purpose: "gc-restricted-2 independent check" },
+    { id: "gc-run-report-v2", purpose: "gc-restricted-1 runtime differential" },
+    { id: "gc-run-report-v3", purpose: "gc-restricted-2 runtime differential" },
+    { id: "gc-receipt-v1", purpose: "gc-restricted-2 runtime receipt" },
+    { id: "gc-receipt-check-v1", purpose: "independent GC receipt replay check" },
+    { id: "gc-reference-receipt-check-v1", purpose: "reference Python receipt check" },
+    { id: "gc-bound-v1", purpose: "conservative acyclic GC static bound with direct calls" },
+    { id: "gc-vector-pack-v2", purpose: "public GC Phase B vector pack" },
+    { id: "provenance-statement-v1", purpose: "release provenance statement" },
   ]
 }
 

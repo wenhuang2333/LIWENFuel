@@ -10,6 +10,8 @@ pub const CERT_SECTION_NAME : String = "liwenfuel.cert"
 
 pub fn digest_hex(Bytes) -> String
 
+pub fn json_escape(String) -> String
+
 pub fn parse_certificate(Bytes) -> Certificate?
 
 pub fn parse_certificate_strict(Bytes) -> Certificate raise CertError

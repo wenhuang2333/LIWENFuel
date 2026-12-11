@@ -237,7 +237,7 @@ pub fn gc_profile_v1_sha256() -> String {
      "gc-typed-references-and-heap-types",
      "gc-array-struct-instructions-0x0-0x13",
      "gc-casts-any-heaptype",
-     "no-0x18-0x1e-gc-instructions",
+     "gc-conversions-and-i31-0x18-0x1e",
      "no-gc-table-element-expressions",
      "no-runtime-receipts",
    ]
@@ -262,11 +262,11 @@ pub fn gc_profile_v1_sha256() -> String {
  }
 
  ///|
- /// Phase B 解码 Profile 支持的指令名（0x00–0x13 与四条转换指令）。
+ /// Phase B 解码 Profile 支持的指令名（0x00–0x1E）。
  pub fn gc_v2_supported_instructions() -> Array[String] {
    let out : Array[String] = []
    for info in @wasm.gc_opcode_table() {
-     if info.subopcode <= 0x17 {
+     if info.subopcode <= 0x1E {
        out.push(info.name)
      }
    }
@@ -707,32 +707,7 @@ fn int_or_null(value : Int?) -> String {
 
 ///|
 fn json_q(s : String) -> String {
-  let b = StringBuilder()
-  let hex = "0123456789abcdef"
-  b.write_char('"')
-  for i in 0..<s.length() {
-    let c = s[i]
-    let code = c.to_int()
-    match code {
-      0x22 => b.write_string("\\\"")
-      0x5C => b.write_string("\\\\")
-      0x08 => b.write_string("\\b")
-      0x0C => b.write_string("\\f")
-      0x0A => b.write_string("\\n")
-      0x0D => b.write_string("\\r")
-      0x09 => b.write_string("\\t")
-      _ =>
-        if code < 0x20 {
-          b.write_string("\\u00")
-          b.write_char(hex[code >> 4].to_int().unsafe_to_char())
-          b.write_char(hex[code & 0x0F].to_int().unsafe_to_char())
-        } else {
-          b.write_char(code.unsafe_to_char())
-        }
-    }
-  }
-  b.write_char('"')
-  b.to_string()
+  "\"" + @cert.json_escape(s) + "\""
 }
 
 ///|

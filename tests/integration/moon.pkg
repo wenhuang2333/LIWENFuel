@@ -6,9 +6,9 @@ import {
   "zhanshishan/liwenfuel/src/plan",
   "zhanshishan/liwenfuel/src/cert",
   "zhanshishan/liwenfuel/src/engine",
-  "zhanshishan/liwenfuel/src/lab",
   "zhanshishan/liwenfuel/src/symbolic",
   "zhanshishan/liwenfuel/src/identity",
+  "zhanshishan/liwenfuel/src/component",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/x/fs",
@@ -16,6 +16,11 @@ import {
   "moonbitlang/core/random",
   "moonbitlang/async/process" @process,
 } for "test"
+
+// `symbolic`, `component` 与 `moonbitlang/async(/process)` 只被 native-only
+// 的测试文件使用；`moon` 不支持条件导入，非 native 目标上的
+// `unused_package` 告警按设计抑制（与 `src/engine/moon.pkg` 同一做法）。
+warnings = "-unused_package"
 
 pkgtype(kind: "library")
 
@@ -32,5 +37,6 @@ options(
     "under_bound_test.mbt": [ "native" ],
     "corpus_mutation_test.mbt": [ "native" ],
     "gc_phase_b_decode_test.mbt": [ "native" ],
+    "component_graph_test.mbt": [ "native" ],
   },
 )

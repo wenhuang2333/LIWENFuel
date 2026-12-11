@@ -19,6 +19,8 @@
     "report_bound",
     "expected_sites",
     "checked_sites",
+    "expected_core_sites",
+    "checked_core_sites",
     "mismatches",
     "check_sha256"
   ],
@@ -37,6 +39,8 @@
     "report_bound": { "const": false },
     "expected_sites": { "type": "integer", "minimum": 0 },
     "checked_sites": { "type": "integer", "minimum": 0 },
+    "expected_core_sites": { "type": "integer", "minimum": 0 },
+    "checked_core_sites": { "type": "integer", "minimum": 0 },
     "mismatches": {
       "type": "array",
       "items": { "type": "string", "minLength": 1 }

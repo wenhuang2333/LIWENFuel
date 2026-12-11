@@ -1,0 +1,1 @@
+gc-core-metering: ok (core sites 11, core cost 13, charged 12 under budget 10, class fuel_exhausted)

@@ -55,7 +55,7 @@ pub fn instrument_report_json(
   w.write_string("{\n")
   w.write_string("  \"schema_version\": \"report-v1\",\n")
   w.write_string("  \"spec\": \"LFS-1\",\n")
-  w.write_string("  \"tool\": \"liwenfuel@0.2.0\",\n")
+  w.write_string("  \"tool\": \"liwenfuel@0.3.0\",\n")
   w.write_string("  \"rule_id\": " + json_str(rule_id) + ",\n")
   w.write_string("  \"rule_sha256\": " + json_str(rule_sha256) + ",\n")
   w.write_string("  \"policy\": " + json_str(policy) + ",\n")

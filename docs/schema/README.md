@@ -47,6 +47,11 @@
 | `component-receipt.schema.json` | `component-receipt --json` / `-o` | C4 单层组件收据：契约、ABI 版本、组件制品、两套 Core 收据、接线与 CR 检查 |
 | `component-receipt-check.schema.json` | `check-component-receipt --json` | 收据摘要与逐字段重算结果；`verified` 要求绑定一致且双方均为 `complete` |
 | `component-receipt-error.schema.json` | `component-receipt`、`check-component-receipt` 的输入错误 | 作业/收据/契约/模块解析错误；被拒绝但可计算的收据仍输出完整对象 |
+| `component-graph.schema.json` | `component-inspect --json` | Component 外层图：Core Module 摘要与偏移、Core Instance 连线、Alias、Canon lift/lower 选项、导出与嵌套组件字节摘要 |
+| `component-graph-diff.schema.json` | `component-check --json` | 两份组件图的逐字段差异；路径定位到模块、连线、选项、导出或嵌套组件 |
+| `gc-bound.schema.json` | `gc-bound --json` | 直线型导出的保守静态上界，或无上界原因；`bound` 在 `unbounded` 时为 `null` |
+| `gc-receipt.schema.json` | `gc-run --receipt FILE` | 首个 Wasm-GC 运行期收据：Profile/成本/布局身份、三个模块摘要、运行期分类与燃料账本 |
+| `gc-receipt-check.schema.json` | `gc-check-receipt --json` | 重放检查：身份、模块绑定、余额算术与重跑观测的分类计数 |
 | `future-context-job.schema.json` | `run-future` 的输入 | C5 作业：预算、轮询上限、外层 start/resume、内层 poll、可选取消阈值与释放 |
 | `future-context-report.schema.json` | `run-future --json` / `-o` | C5 单续体报告：帧余额、就绪值、取消/释放、宿主等待、归属与 CV 检查 |
 | `future-context-error.schema.json` | `run-future --json` 的解析、验证或执行失败 | 作业/模块/执行器错误对象；账本不完整仍输出完整报告 |
@@ -88,7 +93,7 @@
 
 `run-context` 读取 `invocation-context-v1` 作业，验证外层与可选内层插桩模块，并在 V8 同一进程内通过声明的导入把外层剩余余额交给内层、再把结算余额写回。报告按帧记录入口/出口/结算余额、状态、类别和自身归属，CT-301–CT-305 复核不重置预算、帧关闭、终止位置、总量守恒和账本完整性。`incomplete` 或检查失败的报告不允许 `total-consumption` 声明。该原型只支持单层内层调用，不解析组件图，也不覆盖 C5 续体。
 
-`component-receipt` 读取 `component-receipt-job-v1` 作业，对组件交付字节求摘要，从契约描述重算 C0 身份，要求两个 Core 模块都达到 `original-bound`，并把证书规范字节摘要、规则/Profile/ABI 身份和外层导入点写入 `component-receipt-v1`。`check-component-receipt` 不信任声明收据：它用同一作业和制品重建收据，逐字段比对并重算规范编码摘要。`receipt_sha256` 覆盖固定字段顺序、两空格缩进的规范编码（不含自身），因此 JSON 键顺序和空白不影响重算。该原型只做单层绑定，组件二进制不作结构解析。
+`component-receipt` 读取 `component-receipt-job-v1` 作业，对组件交付字节求摘要，从契约描述重算 C0 身份，要求两个 Core 模块都达到 `original-bound`，并把证书规范字节摘要、规则/Profile/ABI 身份和外层导入点写入 `component-receipt-v1`。`check-component-receipt` 不信任声明收据：它用同一作业和制品重建收据，逐字段比对并重算规范编码摘要。`receipt_sha256` 覆盖固定字段顺序、两空格缩进的规范编码（不含自身），因此 JSON 键顺序和空白不影响重算。该原型只做单层绑定，组件二进制不作结构解析；结构读取由独立的 `component-inspect` 提供，收据尚未消费组件图。
 
 `run-future` 读取 `future-context-v1` 作业，验证外层与内层插桩模块，并在 V8 同一进程内让 start、多次 poll 和一次 resume 共享同一预算。待定轮询之后记录一条计费为 0 的宿主等待；轮询和恢复都按 `cost-v1` 独立扣费。作业可声明在第 K 个待定轮询后由宿主取消，并在终止后释放一次；取消和释放各记录一条 0 计费事件。报告按帧记录角色、轮询序号、余额、状态、类别和就绪值，CV-501–CV-507 复核预算链、帧关闭、唯一就绪轮询与一次恢复、守恒、等待计费、取消因果和释放唯一性。该原型只支持单续体、单层，取消由宿主发起，不覆盖续体迁移或 guest 内部取消；Stream 见下一条。
 

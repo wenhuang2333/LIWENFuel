@@ -1,0 +1,9 @@
+Finished. moon: no work to do
+Artifacts:
+  example/facade_consumer  native  /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/facade_consumer/_build/native/debug/build/example/facade_consumer/facade_consumer.exe
+bound_exports=1
+charge_points=1
+metered_bytes=1387
+verified=true
+verification_level=original-bound
+identity_entries=15

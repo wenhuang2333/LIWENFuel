@@ -60,6 +60,10 @@ pub fn InstrDecoder::decode_instr(
       let (name, imm) = decode_gc_mem_op_imm(sub, r)
       return { opcode: 0xFB00 + sub, name, imm, offset }
     }
+    if self.gc_types && sub >= 0x18 && sub <= 0x1E {
+      let (name, imm) = decode_gc_mem_op_imm(sub, r)
+      return { opcode: 0xFB00 + sub, name, imm, offset }
+    }
     if self.gc_casts && sub >= 0x14 && sub <= 0x17 {
       let heap = r.read_byte()
       if heap == b'\x70' || heap == b'\x6f' {
@@ -132,9 +136,40 @@ fn decode_blocktype(r : Reader, gc_types : Bool) -> Imm raise LfError {
     let _ = read_heaptype_imm(r)
     return Imm::BlockTypeBytes(r.slice(off, r.offset()))
   }
+  if gc_types && ((v >= 0x6A && v <= 0x6E) || (v >= 0x71 && v <= 0x73)) {
+    // 抽象 GC 引用类型的单字节块类型（anyref/eqref/i31ref/structref/
+    // arrayref/nullref/nullexternref/nullfuncref），按原字节保存。
+    return Imm::BlockType(b)
+  }
   match gc_type_diagnostic(v) {
     Some(diagnostic) => raise LfError::Unsupported(diagnostic, off)
     None => Imm::BlockTypeIdx(read_blocktype_index(r, v, off))
+  }
+}
+
+///|
+/// 读一个值类型的原编码字节，`gc_types` 为真时接受抽象 GC 引用与
+/// `0x63/0x64 <heaptype>` 具体引用。
+fn read_valtype_bytes_gc(r : Reader, gc_types : Bool) -> Bytes raise LfError {
+  let off = r.offset()
+  let b = r.read_byte()
+  let v = b.to_int()
+  if v == 0x7B {
+    raise LfError::Unsupported("SIMD v128 value type", off)
+  }
+  if v == 0x7F || v == 0x7E || v == 0x7D || v == 0x7C || v == 0x70 || v == 0x6F {
+    return r.slice(off, r.offset())
+  }
+  if gc_types && (v == 0x63 || v == 0x64) {
+    let _ = read_heaptype_imm(r)
+    return r.slice(off, r.offset())
+  }
+  if gc_types && ((v >= 0x6A && v <= 0x6E) || (v >= 0x71 && v <= 0x73)) {
+    return r.slice(off, r.offset())
+  }
+  match gc_type_diagnostic(v) {
+    Some(diagnostic) => raise LfError::Unsupported(diagnostic, off)
+    None => raise LfError::Malformed("unknown value type 0x" + hex_of(v), off)
   }
 }
 
@@ -185,6 +220,18 @@ pub fn decode_gc_mem_op_imm(
     }
     0x0F => Imm::None
     0x14 | 0x15 | 0x16 | 0x17 => Imm::HeapType(read_heaptype_imm(r))
+    0x18 | 0x19 => {
+      let flags_off = r.offset()
+      let flags = r.read_byte().to_int()
+      if flags > 0x03 {
+        raise LfError::Malformed("invalid br_on_cast flags", flags_off)
+      }
+      let label = u32_index(read_uleb32(r))
+      let source = read_heaptype_imm(r)
+      let target = read_heaptype_imm(r)
+      Imm::BrOnCast(flags, label, source, target)
+    }
+    0x1A | 0x1B | 0x1C | 0x1D | 0x1E => Imm::None
     _ => Imm::None
   }
   (name, imm)
@@ -348,20 +395,34 @@ fn decode_imm(
       }
     }
     ImmKind::SelectT => {
-      // select：vec(valtype)，每个 valtype 一个字节（本项目支持的 valtype 都是单字节）。
-      // 规范要求类型向量恰好一个元素；0 个或多个结果类型是畸形。
+      // select：vec(valtype)。规范要求类型向量恰好一个元素；0 个或多个
+      // 结果类型是畸形。GC 模式下 valtype 可以是多字节具体引用或抽象 GC
+      // 引用，整段原编码保存以便无损往返。
       let arity_off = r.offset()
-      let n = u32_index(read_uleb32(r))
-      if n != 1 {
-        raise LfError::Malformed("select result arity must be 1", arity_off)
+      if gc_types {
+        let n = u32_index(read_uleb32(r))
+        if n != 1 {
+          raise LfError::Malformed("select result arity must be 1", arity_off)
+        }
+        let mut i = 0
+        while i < n {
+          let _ = read_valtype_bytes_gc(r, gc_types)
+          i = i + 1
+        }
+        Imm::SelectTypeBytes(r.slice(arity_off, r.offset()))
+      } else {
+        let n = u32_index(read_uleb32(r))
+        if n != 1 {
+          raise LfError::Malformed("select result arity must be 1", arity_off)
+        }
+        let types = []
+        let mut i = 0
+        while i < n {
+          types.push(read_valtype(r))
+          i = i + 1
+        }
+        Imm::ValTypes(types)
       }
-      let types = []
-      let mut i = 0
-      while i < n {
-        types.push(read_valtype(r))
-        i = i + 1
-      }
-      Imm::ValTypes(types)
     }
   }
 }

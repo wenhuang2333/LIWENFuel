@@ -1,3 +1,3 @@
 gc-phase-c104: external wasm-tools validate 2/2 modules accepted
-gc-phase-c104: corpus 4439 bytes, 44 GC instructions, 39 resolved / 5 runtime-length, digest c6c33d2d9572
+gc-phase-c104: corpus 4439 bytes, 44 GC instructions, 39 resolved / 5 runtime-length, digest 9862b84370e0
 gc-phase-c104: 54/54 cases passed

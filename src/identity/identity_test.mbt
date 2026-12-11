@@ -1,35 +1,55 @@
 ///|
-test "manifest has eight distinct identities bound to authoritative digests" {
+test "manifest identities are distinct by kind and id, bound to authoritative digests" {
   let m = @identity.identity_manifest()
   assert_eq(m.schema_version, "identity-manifest-v1")
-  assert_eq(m.identities.length(), 9)
+  assert_eq(m.identities.length(), 15)
   let rs = @cost.ruleset(@cost.default_cost_model())
   let gc_cost = @gcprofile.gc_cost_model_report()
+  let gc_cost_v2 = @gcprofile.gc_cost_model_report_v2()
   let seen = []
   for item in m.identities {
     assert_eq(item.sha256.length(), 64)
-    assert_false(seen.contains(item.kind))
-    seen.push(item.kind)
+    let key = item.kind + ":" + item.id
+    assert_false(seen.contains(key))
+    seen.push(key)
   }
-  assert_eq(seen.length(), 9)
-  let by_kind = fn(kind : String) -> String {
+  assert_eq(seen.length(), 15)
+  let by_id = fn(kind : String, id : String) -> String {
     let mut out = ""
     for item in m.identities {
-      if item.kind == kind {
+      if item.kind == kind && item.id == id {
         out = item.sha256
       }
     }
     out
   }
-  assert_eq(by_kind("cost_model"), rs.rule_sha256)
-  assert_eq(by_kind("dynamic_cost"), rs.dynamic_cost_sha256)
-  assert_eq(by_kind("enforcement_policy"), rs.policy_sha256)
-  assert_eq(by_kind("core_abi"), rs.abi_sha256)
-  assert_eq(by_kind("feature_profile"), rs.support_profile_sha256)
-  assert_eq(by_kind("ruleset"), rs.ruleset_sha256)
-  assert_eq(by_kind("metering_layout"), @identity.metering_layout_sha256())
-  assert_eq(by_kind("gc_profile"), @gcprofile.gc_profile_sha256())
-  assert_eq(by_kind("gc_cost_model"), gc_cost.model_sha256)
+  assert_eq(by_id("cost_model", "cost-v1"), rs.rule_sha256)
+  assert_eq(by_id("dynamic_cost", "cost-v1"), rs.dynamic_cost_sha256)
+  assert_eq(by_id("enforcement_policy", "LFS-1"), rs.policy_sha256)
+  assert_eq(by_id("core_abi", rs.abi_version), rs.abi_sha256)
+  assert_eq(by_id("feature_profile", rs.profile_version), rs.support_profile_sha256)
+  assert_eq(by_id("ruleset", "ruleset-v1"), rs.ruleset_sha256)
+  assert_eq(
+    by_id("metering_layout", "metering-layout-v1"),
+    @identity.metering_layout_sha256(),
+  )
+  assert_eq(
+    by_id("gc_profile", @gcprofile.GC_PROFILE_VERSION),
+    @gcprofile.gc_profile_sha256(),
+  )
+  assert_eq(
+    by_id("gc_profile_v2", @gcprofile.GC_PROFILE_V2_VERSION),
+    @gcprofile.gc_profile_v2_sha256(),
+  )
+  assert_eq(
+    by_id("gc_cost_model_v2", @gcprofile.GC_COST_V2_MODEL_ID),
+    gc_cost_v2.model_sha256,
+  )
+  assert_eq(
+    by_id("gc_metering_layout_v2", @gcprofile.GC_METERING_LAYOUT_V2_ID),
+    @gcprofile.gc_metering_layout_v2_sha256(),
+  )
+  assert_eq(by_id("gc_cost_model", gc_cost.cost_model), gc_cost.model_sha256)
 }
 
 ///|
@@ -57,7 +77,7 @@ test "manifest digest is recomputable from its canonical text" {
 ///|
 test "manifest lists public formats and verification levels" {
   let m = @identity.identity_manifest()
-  assert_eq(m.formats.length(), 17)
+  assert_eq(m.formats.length(), 33)
   assert_eq(m.verification_levels.length(), 4)
   let ids = []
   for item in m.formats {
@@ -69,6 +89,10 @@ test "manifest lists public formats and verification levels" {
     "canonical-abi-map-v1",
     "proof-gate-policy-v1",
     "component-receipt-v1",
+    "component-graph-v1",
+    "component-graph-diff-v1",
+    "gc-reference-receipt-check-v1",
+    "provenance-statement-v1",
     "invocation-context-report-v1",
     "future-context-report-v1",
     "stream-context-report-v1",

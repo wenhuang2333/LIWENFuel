@@ -424,9 +424,6 @@ fn second_coverage_liveness(instrs : Array[@wasm.Instr]) -> Array[Bool] {
       } else if code == 0x0B {
         if dead_depth > 0 {
           dead_depth = dead_depth - 1
-          if dead_depth == 0 {
-            dead = false
-          }
         } else {
           dead = false
         }
@@ -657,9 +654,6 @@ fn second_coverage_scan(
           } else if code == 0x0B {
             if dead_depth > 0 {
               dead_depth = dead_depth - 1
-              if dead_depth == 0 {
-                dead = false
-              }
             } else {
               dead = false
             }
@@ -871,9 +865,6 @@ fn second_coverage_rescan(
       seg_has_instr = false
       if dead_depth > 0 {
         dead_depth = dead_depth - 1
-        if dead_depth == 0 {
-          dead = false
-        }
       } else {
         dead = false
       }

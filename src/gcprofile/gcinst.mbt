@@ -597,6 +597,7 @@ fn gc3_imm_eq(a : @wasm.Imm, b : @wasm.Imm) -> Bool {
       x == y && xt == yt
     }
     (@wasm.Imm::RefType(x), @wasm.Imm::RefType(y)) => x == y
+    (@wasm.Imm::SelectTypeBytes(xs), @wasm.Imm::SelectTypeBytes(ys)) => xs == ys
     (@wasm.Imm::ValTypes(xs), @wasm.Imm::ValTypes(ys)) => {
       if xs.length() != ys.length() {
         false

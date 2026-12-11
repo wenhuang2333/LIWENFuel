@@ -35,8 +35,8 @@ PROBE = ROOT / "examples/moonbit_gc/probe.wasm"
 PROBE_SHA256 = "04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493"
 PROBE_SIZE = 4053
 V2_PROFILE = "gc-restricted-2"
-V2_PROFILE_SHA = "40463522ae46b06092f290ee74c4800bc8ac71da318a0aac99a2a4225044e98a"
-V2_COST_SHA = "50a86cc61172ea84b37b9dd89c70f5928a5dc11787ffb3d1c6b7a58a75f06aa0"
+V2_PROFILE_SHA = "e6c4ff91ec16b70b655b826d0d68fd433e0cbf6d6a5a55a7a43c0b2061f00222"
+V2_COST_SHA = "0f942b9e8eed783ff6192e86231e02e51f408857a33fbe29b46857285823dd97"
 V1_PROFILE_SHA = "14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc"
 
 WAT = {
@@ -138,7 +138,7 @@ EXPECT = {
     "pos-ops": ("accepted-decode", 8, 2),
     "pos-ops2": ("accepted-decode", 4, 2),
     "pos-core": ("not-gc", None, None),
-    "neg-refi31": ("rejected", "GC ref.i31", None),
+    "neg-refi31": ("accepted-decode", 1, 0),
     "neg-badtable": ("rejected", "GC (ref null type)", None),
 }
 
@@ -328,8 +328,8 @@ def main():
     if profile is not None:
         check("gc-profile v2 status", profile.get("status") == "defined-decode")
         check("gc-profile v2 cost model", profile.get("cost_model") == "gc-cost-v2")
-        check("gc-profile v2 supported instructions 24",
-              len(profile.get("supported_instructions", [])) == 24,
+        check("gc-profile v2 supported instructions 31",
+              len(profile.get("supported_instructions", [])) == 31,
               str(len(profile.get("supported_instructions", []))))
         check("gc-profile v2 supported types 13",
               len(profile.get("supported_types", [])) == 13,
@@ -339,7 +339,7 @@ def main():
     check("gc-cost v2 exit", rc == 0, err.strip()[:120])
     if cost is not None:
         check("gc-cost v2 status", cost.get("status") == "defined-decode")
-        check("gc-cost v2 defined rules 24", cost.get("defined_rules") == 24, str(cost.get("defined_rules")))
+        check("gc-cost v2 defined rules 31", cost.get("defined_rules") == 31, str(cost.get("defined_rules")))
         check("gc-cost v2 no receipt-ready rule", cost.get("receipt_ready_rules") == 0)
         check("gc-cost v2 model sha", cost.get("model_sha256") == V2_COST_SHA,
               str(cost.get("model_sha256")))

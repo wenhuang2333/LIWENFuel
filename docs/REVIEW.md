@@ -4,7 +4,7 @@
 
 ```sh
 moon build --target native cmd/liwenfuel
-sh script/demo.sh        # 五个演示
+sh script/demo.sh        # 七个演示
 sh script/check.sh       # 完整门禁与证据
 ```
 

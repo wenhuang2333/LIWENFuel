@@ -1,1 +1,1 @@
-gc-vector-v2: 652/652 checks passed (11 cases, sha256 bound)
+gc-vector-v2: 718/718 checks passed (11 cases, sha256 bound)

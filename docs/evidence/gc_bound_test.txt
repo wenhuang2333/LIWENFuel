@@ -1,0 +1,45 @@
+  ok resolved-fixed-rc: rc=0
+  ok resolved-fixed-kind: straight-line-static
+  ok resolved-fixed-bound: 9
+  ok resolved-zero-rc: rc=0
+  ok resolved-zero-kind: straight-line-static
+  ok resolved-zero-bound: 6
+  ok resolved-array-new-rc: rc=0
+  ok resolved-array-new-kind: straight-line-static
+  ok resolved-array-new-bound: 11
+  ok resolved-fill-rc: rc=0
+  ok resolved-fill-kind: straight-line-static
+  ok resolved-fill-bound: 11
+  ok ref-i31-rc: rc=0
+  ok ref-i31-kind: straight-line-static
+  ok ref-i31-bound: 2
+  ok unresolved-rc: rc=3
+  ok unresolved-reason: runtime-length-site
+  ok acyclic-rc: rc=0
+  ok acyclic-kind: acyclic-static
+  ok acyclic-bound: 5
+  ok acyclic-instrument-rc: rc=0
+  ok acyclic-run: riginal.trap_class (original module does not export the metering ABI; the trap class is compared on the metered side only)
+  run_sha256=343a2d5e9851915009cf7960ac03025558e4e2ea92b42ef7a44849cecbf55c3c
+  ok call-rc: rc=0
+  ok call-kind: acyclic-static
+  ok call-bound: 5
+  ok call-gc-bound: 9
+  ok call-gc-instrument-rc: rc=0
+  ok call-gc-run: riginal.trap_class (original module does not export the metering ABI; the trap class is compared on the metered side only)
+  run_sha256=e58aac59b236f9f65197ed0679cd1091072a69af78492bfbc0e89c7d75b1deaa
+  ok double-call-bound: 18
+  ok call-cycle-rc: rc=3
+  ok call-cycle-reason: call-cycle
+  ok import-call-rc: rc=3
+  ok import-call-reason: import-call
+  ok probe-rc: rc=3
+  ok probe-reason: control-flow
+  ok missing-rc: rc=3
+  ok missing-reason: export-not-found
+  ok instrument-rc: rc=0
+  ok run-exact:  not export the metering ABI; the trap class is compared on the metered side only)
+  run_sha256=84ab21237202696e7013c8e89469e6be9595486a8d7942c34f9fa7b13837fb85
+  ok run-below: riginal.trap_class (original module does not export the metering ABI; the trap class is compared on the metered side only)
+  run_sha256=5e4ada285550fa6ccd3881732f1af874087593ada1c89e68bc2da0e93c43da37
+gc-bound: 40/40 cases passed

@@ -437,6 +437,8 @@ pub(all) enum Imm {
   RefType(Byte)
   HeapType(Int32)
   ValTypes(Array[Byte])
+  SelectTypeBytes(Bytes)
+  BrOnCast(Int32, Int32, Int32, Int32)
 }
 
 pub(all) enum ImmKind {

@@ -35,7 +35,7 @@ inputs:
   cli-version:
     description: LIWENFuel version installed from mooncakes.io.
     required: false
-    default: "0.2.0"
+    default: "0.3.0"
   out:
     description: Directory for JSON reports and the instrumented module.
     required: false

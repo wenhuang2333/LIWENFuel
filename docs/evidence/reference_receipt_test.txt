@@ -1,0 +1,1 @@
+reference-receipt: 22/22 cases passed

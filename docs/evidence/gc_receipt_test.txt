@@ -1,0 +1,1 @@
+gc-receipt: 23/23 cases passed

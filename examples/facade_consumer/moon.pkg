@@ -1,0 +1,13 @@
+import {
+  "zhanshishan/liwenfuel/src/liwenfuel" @facade,
+  "moonbitlang/x/fs",
+  "moonbitlang/core/env",
+}
+
+options(
+  targets: {
+    "main.mbt": [ "native" ],
+  },
+)
+
+pkgtype(kind: "executable")

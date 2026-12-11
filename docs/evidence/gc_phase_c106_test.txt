@@ -1,3 +1,3 @@
 gc-phase-c106: external wasm-tools validate 11/11 modules accepted
-gc-phase-c106: probe and corpus verified; plan digests abeacd0a079c / c075f3ba20c3
+gc-phase-c106: probe and corpus verified; plan digests 4d88db9719d5 / 768c4954d865
 gc-phase-c106: 84/84 cases passed

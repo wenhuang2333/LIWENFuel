@@ -294,6 +294,12 @@ async fn run_vector(
     Some(v) => v.to_string()
     None => "100000"
   }
+  // 向量声明插桩期 start_fuel 时，执行器据此扣除 `start` 已消耗的燃料；
+  // 未声明则保持旧口径，不扣 start。
+  let start_fuel = match json_get_int(vec_text, "start_fuel") {
+    Some(v) => v.to_string()
+    None => ""
+  }
   let env : Map[String, String] = {
     "LF_BUDGET": if instrument_budget {
       ""
@@ -302,6 +308,7 @@ async fn run_vector(
     },
     "LF_SET_BUDGET": "0",
     "LF_EXPECT_SHA256": "",
+    "LF_START_FUEL": start_fuel,
   }
   let (code, out) = try
     @process.collect_stdout(

@@ -1,6 +1,15 @@
 import {
   "zhanshishan/liwenfuel/src/wasm",
   "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/plan",
   "zhanshishan/liwenfuel/src/instrument",
   "zhanshishan/liwenfuel/src/verify",
+  "zhanshishan/liwenfuel/src/proof",
+  "zhanshishan/liwenfuel/src/identity",
+  "zhanshishan/liwenfuel/src/gcprofile",
+  "zhanshishan/liwenfuel/src/component",
 }
+
+import {
+  "zhanshishan/liwenfuel/src/plan",
+} for "test"

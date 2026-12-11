@@ -79,13 +79,28 @@ const V8_EXEC_SOURCE : String =
   "}\n" +
   "\n" +
   "let inst;\n" +
+  "// spectest output is an observable: capture it so a printing module without a\n" +
+  "// return value is still compared across engines. The metered and original\n" +
+  "// modules must print the same bytes; the string is also returned verbatim.\n" +
+  "// Each print_char call delivers one UTF-8 byte (MoonBit prints through\n" +
+  "// `spectest.print_char`). Collect bytes and decode once so multi-byte\n" +
+  "// characters (e.g. Chinese) survive instead of being masked to `& 0xff`.\n" +
+  "const printed = [];\n" +
+  "const printedText = (value) => printed.push(Buffer.from(String(value), \"utf8\"));\n" +
   "const hostImports = {\n" +
   "  spectest: {\n" +
-  "    print_char: () => {},\n" +
-  "    print_i32: () => {},\n" +
-  "    print_i64: () => {},\n" +
-  "    print_f32: () => {},\n" +
-  "    print_f64: () => {},\n" +
+  "    print_char: (c) => {\n" +
+  "      const value = Number(c);\n" +
+  "      if (!Number.isInteger(value) || value < 0 || value > 0xff) {\n" +
+  "        printed.push(Buffer.from(\"�\", \"utf8\"));\n" +
+  "      } else {\n" +
+  "        printed.push(Buffer.from([value & 0xff]));\n" +
+  "      }\n" +
+  "    },\n" +
+  "    print_i32: printedText,\n" +
+  "    print_i64: printedText,\n" +
+  "    print_f32: printedText,\n" +
+  "    print_f64: printedText,\n" +
   "  },\n" +
   "};\n" +
   "try {\n" +
@@ -101,12 +116,41 @@ const V8_EXEC_SOURCE : String =
   "out.exported = Object.keys(inst.exports);\n" +
   "\n" +
   "// 调用前：若调用方给了预算，在同一实例上写入。\n" +
-  "let fuelBefore = null;\n" +
-  "if (typeof inst.exports.__lf_fuel_get === \"function\") {\n" +
+  "//\n" +
+  "// `WebAssembly.instantiate` 会立即执行模块的 `start`，此时使用的是模块内\n" +
+  "// 硬编码的 GC_INSTRUMENT_START_FUEL，而不是调用方的 `--fuel`。因此先读取\n" +
+  "// 实例化后的余额、算出 start 已消耗的燃料，再从 `--fuel` 中扣除；预算不足\n" +
+  "// 时直接判 `fuel_exhausted` 并跳过导出调用。\n" +
+  "// 调用方通过 LF_START_FUEL 告知模块的插桩期初始燃料（v1 默认 1e8，向量可\n" +
+  "// 用 `--start-fuel` 指定更小的值）。未提供时退化为旧行为：直接把预算写入\n" +
+  "// 实例，不扣除 start 的消耗。\n" +
+  "const startFuelEnv = process.env.LF_START_FUEL;\n" +
+  "let declaredStartFuel = null;\n" +
+  "if (startFuelEnv !== undefined && startFuelEnv !== \"\") {\n" +
   "  try {\n" +
-  "    fuelBefore = String(inst.exports.__lf_fuel_get());\n" +
-  "  } catch (e) {}\n" +
+  "    declaredStartFuel = BigInt(startFuelEnv);\n" +
+  "  } catch (e) {\n" +
+  "    declaredStartFuel = null;\n" +
+  "  }\n" +
   "}\n" +
+  "const hasLedger = typeof inst.exports.__lf_fuel_get === \"function\";\n" +
+  "let initialFuel = null;\n" +
+  "if (hasLedger) {\n" +
+  "  try {\n" +
+  "    initialFuel = BigInt(inst.exports.__lf_fuel_get());\n" +
+  "  } catch (e) {\n" +
+  "    initialFuel = null;\n" +
+  "  }\n" +
+  "}\n" +
+  "let startCharged = 0n;\n" +
+  "if (declaredStartFuel !== null && initialFuel !== null && initialFuel >= 0n &&\n" +
+  "    initialFuel < declaredStartFuel) {\n" +
+  "  startCharged = declaredStartFuel - initialFuel;\n" +
+  "}\n" +
+  "let fuelBefore = initialFuel === null\n" +
+  "  ? null\n" +
+  "  : String(declaredStartFuel === null ? initialFuel : declaredStartFuel);\n" +
+  "out.startCharged = String(startCharged);\n" +
   "if (requireBudget && typeof inst.exports.__lf_fuel_set !== \"function\") {\n" +
   "  out.stage = \"budget\";\n" +
   "  out.error = \"budget requested but the module does not export __lf_fuel_set\";\n" +
@@ -115,9 +159,25 @@ const V8_EXEC_SOURCE : String =
   "}\n" +
   "if (budgetEnv !== undefined && budgetEnv !== \"\" && typeof inst.exports.__lf_fuel_set === \"function\") {\n" +
   "  try {\n" +
-  "    inst.exports.__lf_fuel_set(BigInt(budgetEnv));\n" +
+  "    const budget = BigInt(budgetEnv);\n" +
+  "    if (budget < startCharged) {\n" +
+  "      out.trapped = true;\n" +
+  "      out.printed = Buffer.concat(printed).toString(\"utf8\");\n" +
+  "      out.printed_hex = Buffer.concat(printed).toString(\"hex\");\n" +
+  "      out.result = null;\n" +
+  "      out.status = 1;\n" +
+  "      out.class = \"fuel_exhausted\";\n" +
+  "      out.budgetSet = true;\n" +
+  "      out.fuelBefore = String(budget);\n" +
+  "      out.fuel = String(budget - startCharged);\n" +
+  "      out.skippedByStart = true;\n" +
+  "      out.error = \"budget is smaller than the fuel consumed by the start function\";\n" +
+  "      console.log(JSON.stringify(out));\n" +
+  "      process.exit(0);\n" +
+  "    }\n" +
+  "    inst.exports.__lf_fuel_set(budget - startCharged);\n" +
   "    out.budgetSet = true;\n" +
-  "    fuelBefore = String(inst.exports.__lf_fuel_get());\n" +
+  "    fuelBefore = String(budget);\n" +
   "  } catch (e) {\n" +
   "    out.ok = false;\n" +
   "    out.error = \"__lf_fuel_set failed: \" + String(e);\n" +
@@ -159,7 +219,13 @@ const V8_EXEC_SOURCE : String =
   "} catch (e) {}\n" +
   "\n" +
   "out.trapped = trapped;\n" +
-  "out.result = result;\n" +
+  "out.printed = Buffer.concat(printed).toString(\"utf8\");\n" +
+  "out.printed_hex = Buffer.concat(printed).toString(\"hex\");\n" +
+  "if ((result === null || result === undefined) && printed.length > 0) {\n" +
+  "  // No return value: the printed stream is the semantic result.\n" +
+  "  result = out.printed;\n" +
+  "}\n" +
+  "out.result = typeof result === \"bigint\" ? result.toString() : result;\n" +
   "out.status = status;\n" +
   "out.fuel = fuel;\n" +
   "out.class =\n" +

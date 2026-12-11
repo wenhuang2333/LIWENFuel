@@ -23,6 +23,8 @@
     "runtime_sites",
     "charge_points",
     "static_cost_total",
+    "core_charge_sites",
+    "core_static_cost_total",
     "runtime_operand",
     "receipt_ready",
     "sites",
@@ -43,10 +45,21 @@
     "body_count": { "type": "integer", "minimum": 1 },
     "instruction_count": { "type": "integer", "minimum": 0, "maximum": 1048576 },
     "site_count": { "type": "integer", "minimum": 1, "maximum": 1048576 },
-    "precharge_sites": { "type": "integer", "minimum": 0, "maximum": 1048576 },
+    "precharge_sites": {
+      "description": "GC static precharge points plus Core segment precharge points",
+      "type": "integer", "minimum": 0, "maximum": 1048576
+    },
     "runtime_sites": { "type": "integer", "minimum": 0, "maximum": 1048576 },
-    "charge_points": { "type": "integer", "minimum": 1, "maximum": 1048576 },
+    "charge_points": {
+      "description": "GC charge fragments plus Core segment precharge points",
+      "type": "integer", "minimum": 1, "maximum": 1048576
+    },
     "static_cost_total": { "type": ["integer", "null"], "minimum": 0 },
+    "core_charge_sites": {
+      "description": "Core precharge segment count (cost-v1 R1-R6, truncated at GC sites)",
+      "type": "integer", "minimum": 0, "maximum": 1048576
+    },
+    "core_static_cost_total": { "type": "integer", "minimum": 0 },
     "runtime_operand": { "enum": ["length", "count", "-"] },
     "receipt_ready": { "const": false },
     "sites": {

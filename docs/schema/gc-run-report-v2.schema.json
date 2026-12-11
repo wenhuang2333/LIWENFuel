@@ -298,6 +298,7 @@
         "class",
         "trapped",
         "result",
+        "printed",
         "status",
         "fuel_before",
         "fuel_after",
@@ -316,7 +317,8 @@
           ]
         },
         "trapped": { "type": "boolean" },
-        "result": { "$ref": "#/$defs/decimal_or_null" },
+        "result": { "type": "string", "maxLength": 4096 },
+        "printed": { "type": "string", "maxLength": 4096 },
         "status": { "$ref": "#/$defs/decimal_or_null" },
         "fuel_before": { "$ref": "#/$defs/decimal_or_null" },
         "fuel_after": { "$ref": "#/$defs/decimal_or_null" },

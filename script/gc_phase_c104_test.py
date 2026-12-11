@@ -30,9 +30,9 @@ PROBE = ROOT / "examples/moonbit_gc/probe.wasm"
 CORPUS = ROOT / "examples/moonbit_gc/corpus.wasm"
 CORPUS_SHA256 = "6269ec158e3a939b67c3541f562fa856379a397b3c42ffe29c8d3f78e39b9c4f"
 CORPUS_SIZE = 4439
-CORPUS_REPORT_SHA = "c6c33d2d957297c7cb1481b1cc6917ed0a1fa48d766c1d77082d0ab67469419a"
+CORPUS_REPORT_SHA = "9862b84370e01c8c4d23b8034f68ceaa833df270d0672b5cbc2a8f61d8f57413"
 CORPUS_GRAPH_SHA = "c09306a192c9586d2cc6f3c768cf94f8489150c0a56ee73a8a335bb6954709d6"
-PROBE_REPORT_SHA = "bee58a935e86c1be6428c76a27ef79411ecbab3cd75bf398f44ac15db35e8298"
+PROBE_REPORT_SHA = "52462e8c52118e95c12b8d8f73bb7ba7eba5c5d08e4abed7fd9a2f718a394651"
 SITE_COUNTS = {
     "array.set": 17, "struct.get": 8, "array.get_u": 6, "struct.new": 4,
     "array.new": 3, "array.get": 2, "array.len": 1, "array.new_data": 1,

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/component-graph-diff.schema.json",
+  "title": "LIWENFuel component graph diff",
+  "description": "Field-by-field comparison of two component-graph-v1 reads. Each difference names the boundary path, for example core_modules[0].sha256, aliases[0].name, canons[0].options or nested_component_digests[0].",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "status", "expected_sha256", "actual_sha256", "differences"],
+  "properties": {
+    "schema_version": { "const": "component-graph-diff-v1" },
+    "status": { "enum": ["identical", "changed"] },
+    "expected_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "actual_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "differences": {
+      "type": "array",
+      "maxItems": 1048576,
+      "items": { "type": "string", "minLength": 1, "maxLength": 8192 }
+    }
+  }
+}

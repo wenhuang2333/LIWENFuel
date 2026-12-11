@@ -104,11 +104,11 @@ test "T5 fuzz: verify and certificate parsing never panic" {
     // 单字节翻转后交给 verify（带原模块），只要求不 panic。
     let mut1 = bytes.copy()
     mut1[pos] = (mut1[pos].to_int() ^ 0xFF).to_byte()
-    let _r1 = try @verify.verify(Bytes::from_array(mut1), Some(input), @verify.VerifyConfig::default()) catch {
-      _ => 0
-    } noraise {
-      _rep => 1
-    }
+    let _r1 = @verify.verify(
+      Bytes::from_array(mut1),
+      Some(input),
+      @verify.VerifyConfig::default(),
+    )
     pos = pos + 1
   }
   // 证书解析：任意截断/篡改都只应返回 None，不得 panic。

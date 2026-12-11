@@ -315,7 +315,7 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
   }
   if opts.positional.length() != 2 {
     eprintln(
-      "usage: liwenfuel gc-run <original.wasm> <metered.wasm> --export NAME [--fuel N] [--arg V]... [--engine v8|wasm5|both] [--json] [-o FILE]",
+      "usage: liwenfuel gc-run <original.wasm> <metered.wasm> --export NAME [--fuel N] [--arg V]... [--engine v8|wasm5|both] [--receipt FILE] [--json] [-o FILE]",
     )
     return 1
   }
@@ -342,6 +342,13 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
     Some(value) =>
       if value < 0L {
         eprintln("--fuel must be non-negative")
+        return 1
+      } else if (opts.receipt is Some(_)) && value > 9007199254740991L {
+        // `gc-receipt-v1` 用 JSON number 承载余额；超过 2^53-1 的值无法无损
+        // 往返，签发出来的收据必然无法被独立检查器解析。
+        eprintln(
+          "--fuel exceeds the gc-receipt-v1 exact integer maximum 9007199254740991",
+        )
         return 1
       } else if value > 4611686018427387903L {
         eprintln(
@@ -399,21 +406,61 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
     } noraise {
       value => value
     }
+    let (core_sites, core_total) = try @gcprofile.gc_core_charge_summary_v2(original) catch {
+      error => {
+        eprintln("gc-run: " + error.describe())
+        return 2
+      }
+    } noraise {
+      value => value
+    }
+    let gc_total = match costs.total_cost {
+      Some(value) => value
+      None => 0L
+    }
+    let bound_info = try @gcprofile.gc_bound_v2(
+      original,
+      export_name=export_name,
+    ) catch {
+      _ => None
+    } noraise {
+      value => Some(value)
+    }
+    let mut run_bound_kind = @gcprofile.GC_RUN_BOUND_NONE
+    let mut run_bound = 0L
+    let mut run_expected = 0L
+    let mut run_reason = "gc-restricted-2 metering; no static shape analysis"
+    match bound_info {
+      Some(value) =>
+        match value.kind {
+          "straight-line-static" => {
+            run_bound_kind = @gcprofile.GC_RUN_BOUND_STRAIGHT_LINE_UPPER
+            run_bound = value.bound.unwrap_or(0L)
+            run_expected = run_bound
+            run_reason = @gcprofile.GC_RUN_BOUND_STRAIGHT_LINE_UPPER
+          }
+          "acyclic-static" => {
+            run_bound_kind = @gcprofile.GC_RUN_BOUND_ACYCLIC_UPPER
+            run_bound = value.bound.unwrap_or(0L)
+            run_expected = run_bound
+            run_reason = @gcprofile.GC_RUN_BOUND_ACYCLIC_UPPER
+          }
+          _ => ()
+        }
+      None => ()
+    }
     let shape : @gcprofile.GcRunShape = {
       export_name,
       func_index: -1,
       body_index: -1,
       shape: @gcprofile.GC_RUN_SHAPE_CONTROL_FLOW,
-      shape_reason: "gc-restricted-2 metering; no static shape analysis",
+      shape_reason: run_reason,
       body_count: decoded.codes.length(),
-      site_count: costs.gc_instruction_count,
-      static_cost_total: match costs.total_cost {
-        Some(value) => value
-        None => 0L
-      },
-      expected_charge: 0L,
-      bound_kind: "none",
-      bound: 0L,
+      site_count: costs.gc_instruction_count + core_sites,
+      static_cost_total: gc_total + core_total,
+      expected_charge: run_expected,
+      bound_kind: run_bound_kind,
+      bound: run_bound,
       reachable_body_count: 0,
       reachable_site_count: 0,
       call_edge_count: 0,
@@ -515,13 +562,15 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
         },
       )
     }
-    incomparable.push(
-      @gcprofile.GcRunIncomparable::{
-        engine: "static",
-        field: "bound",
-        reason: "gc-restricted-2 metering does not claim a static upper bound",
-      },
-    )
+    if run_bound_kind == @gcprofile.GC_RUN_BOUND_NONE {
+      incomparable.push(
+        @gcprofile.GcRunIncomparable::{
+          engine: "static",
+          field: "bound",
+          reason: "this export has no conservative static upper bound",
+        },
+      )
+    }
     let report = @gcprofile.gc_run_report_build_v2(
       shape,
       opts.args,
@@ -535,6 +584,62 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
       engines,
       incomparable,
     )
+    match opts.receipt {
+      Some(path) => {
+        if path == "-" {
+          eprintln("--receipt must be a file path; the report already uses stdout")
+          return 1
+        }
+        let mut v8 : @gcprofile.GcRunEngineReport? = None
+        for entry in report.engines {
+          if entry.engine == "v8" {
+            v8 = Some(entry)
+          }
+        }
+        let engine = match v8 {
+          Some(entry) => entry
+          None => {
+            eprintln("--receipt needs --engine v8 or both")
+            return 2
+          }
+        }
+        let receipt = try
+          @gcprofile.gc_receipt_build(
+            report.profile_version,
+            report.cost_model,
+            report.cost_model_sha256,
+            report.layout_id,
+            report.layout_sha256,
+            report.original_sha256,
+            report.metered_sha256,
+            report.erased_sha256,
+            report.erased_bytes_equal,
+            report.instrument_check,
+            report.export_name,
+            report.arguments,
+            report.budget,
+            report.budget_explicit,
+            report.start_fuel,
+            engine.engine_version,
+            engine.metered,
+            report.status,
+          )
+        catch {
+          error => {
+            eprintln("gc-run: cannot build the GC receipt: " + error.describe())
+            return 2
+          }
+        } noraise {
+          value => value
+        }
+        if !write_text_atomic(path, receipt.to_json()) {
+          eprintln("cannot write the GC receipt")
+          return 2
+        }
+        eprintln("receipt: " + path + " sha256=" + receipt.receipt_sha256)
+      }
+      None => ()
+    }
     let text = report.to_json()
     let to_stdout = match opts.output {
       Some("-") => true
@@ -787,7 +892,13 @@ async fn gc_run_v8_side(
   budget : Int64,
   require_budget : Bool,
 ) -> (@gcprofile.GcRunSide, String) {
-  let (code, text) = run_v8_exec(bytes, export_name, args, budget)
+  let (code, text) = run_v8_exec(
+    bytes,
+    export_name,
+    args,
+    budget,
+    Some(@gcprofile.GC_INSTRUMENT_START_FUEL),
+  )
   if code != 0 {
     return (
       @gcprofile.gc_run_side_not_executed("node exited " + code.to_string()),
@@ -820,6 +931,7 @@ async fn gc_run_v8_side(
     extract_scalar(text, "class"),
     trapped,
     extract_scalar(text, "result"),
+    gc_run_printed(text),
     extract_scalar(text, "status"),
     extract_scalar(text, "fuelBefore"),
     extract_scalar(text, "fuel"),
@@ -875,7 +987,7 @@ async fn gc_run_wasm5_side(
   let completed = class_name == "completed"
   let result = if completed && trimmed != "" { trimmed } else { "null" }
   let side = @gcprofile.gc_run_side_observed(
-    class_name, !completed, result, "null", "null", "null", "",
+    class_name, !completed, result, trimmed, "null", "null", "null", "",
   )
   (side, version)
 }
@@ -981,5 +1093,47 @@ fn print_gc_run_summary(report : @gcprofile.GcRunReport) -> Unit {
 ///|
 fn gc_run_side_text(side : @gcprofile.GcRunSide) -> String {
   let trapped = if side.trapped { "/trapped" } else { "" }
-  side.class_name + trapped + " result=" + side.result
+  side.class_name + trapped + " result=" + side.result + " printed=" + side.printed
+}
+
+///|
+/// 从 V8 输出还原打印流的原始字节。执行器以十六进制 UTF-8 传输打印流，
+/// 避免 JSON 字符串转义把控制字符或引号混入 `result` 的单字段编码。
+fn gc_run_printed(text : String) -> String {
+  let hex = extract_scalar(text, "printed_hex")
+  if hex == "null" || hex.length() % 2 != 0 {
+    return "null"
+  }
+  let out : Array[Byte] = []
+  let mut i = 0
+  let mut valid = true
+  while i + 1 < hex.length() {
+    let hi = gc_run_hex_digit(hex[i])
+    let lo = gc_run_hex_digit(hex[i + 1])
+    if hi < 0 || lo < 0 {
+      valid = false
+      break
+    }
+    out.push((hi * 16 + lo).to_byte())
+    i = i + 2
+  }
+  if !valid {
+    "null"
+  } else {
+    @utf8.decode_lossy(Bytes::from_array(out))
+  }
+}
+
+///|
+fn gc_run_hex_digit(c : UInt16) -> Int {
+  let code = c.to_int()
+  if code >= 0x30 && code <= 0x39 {
+    code - 0x30
+  } else if code >= 0x61 && code <= 0x66 {
+    code - 0x61 + 10
+  } else if code >= 0x41 && code <= 0x46 {
+    code - 0x41 + 10
+  } else {
+    -1
+  }
 }

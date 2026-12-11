@@ -74,5 +74,6 @@ release-bundle: ok
 
 - 当前只有 `core-mvp.1` 一个 bundle；GC 的 `gc-restricted-0` 与组件 Profile 不在此记录内。
 - bundle 绑定的是发布资产之间的记录关系，不验证当前构建与参考身份是否兼容；后者由 `check-identity` 单独判断。
-- 检查器不重放证明、不重新计算成本表、不验证签名或发布者身份。
+- 检查器不重放证明、不重新计算成本表、不验证签名或发布者身份。发布资产的摘要与
+  签名由 `docs/PROVENANCE.md` 的独立 statement 记录，bundle 检查器仍不验证它。
 - 文件摘要固定后，任何规范文本、示例、身份向量、证明向量或成本基线的有意更新都必须同步更新 bundle 并重新运行检查；检查器不会自动改写 bundle。

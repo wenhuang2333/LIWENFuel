@@ -34,8 +34,8 @@ FAILURES = []
 PROBE = ROOT / "examples/moonbit_gc/probe.wasm"
 PROBE_SHA256 = "04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493"
 PROBE_SIZE = 4053
-V2_COST_SHA = "50a86cc61172ea84b37b9dd89c70f5928a5dc11787ffb3d1c6b7a58a75f06aa0"
-PROBE_REPORT_SHA = "bee58a935e86c1be6428c76a27ef79411ecbab3cd75bf398f44ac15db35e8298"
+V2_COST_SHA = "0f942b9e8eed783ff6192e86231e02e51f408857a33fbe29b46857285823dd97"
+PROBE_REPORT_SHA = "52462e8c52118e95c12b8d8f73bb7ba7eba5c5d08e4abed7fd9a2f718a394651"
 
 WAT = {
     "resolved-array-new": """
@@ -330,9 +330,10 @@ def main():
     case("v1 profile message", "supports gc-restricted-2 only" in err, err.strip()[:120])
     ref_i31 = work / "ref-i31.wasm"
     if ref_i31.exists():
-        rc, _, err = run(cli, "gc-cost-sites", str(ref_i31))
-        case("ref.i31 refused", rc == 2, f"exit={rc}")
-        case("ref.i31 reason", "GC ref.i31" in err, err.strip()[:120])
+        rc, doc, out, err = json_command(cli, "gc-cost-sites", str(ref_i31), "--json")
+        case("ref.i31 accepted", rc == 0, f"exit={rc} {err.strip()[:120]}")
+        case("ref.i31 cost", doc is not None and doc.get("total_cost") == 1,
+             str(doc.get("total_cost")) if doc else out[:120])
     rc, _, err = run(cli, "gc-cost-sites", str(work / "missing.wasm"))
     case("missing input", rc == 2, f"exit={rc}")
     bad = work / "bad.wasm"

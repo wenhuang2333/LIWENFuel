@@ -1,0 +1,18 @@
+wasmoon-crosscheck: wasmoon-crosscheck-1
+wasmoon: 0.22.0 sha256=22ae2af92cb5c19762dc035203a9ecdb94ed1a7efaad2a2e9424d511e9947588 mode=interpreter
+cases: 9 executed, 4 skipped, 0 mismatch
+probe: agree agreement=text charged=615
+corpus: agree agreement=text charged=815
+resolved-array-new: agree agreement=text charged=11
+resolved-zero: agree agreement=text charged=6
+resolved-fixed: agree agreement=typed-ref charged=9
+resolved-fill: skipped reference parameters: Error: parsing arguments: expected 1 arguments, got 0
+unresolved-new: agree agreement=text charged=6
+negative-length: skipped instrument refused: gc-instrument: LF-E002 GC site cannot be precharged (negative-length): array.new (at byte 0x29)
+unresolved-copy: skipped reference parameters: Error: parsing arguments: expected 3 arguments, got 0
+no-gc: skipped admission=not-gc
+ref-i31: agree agreement=typed-ref charged=2
+acyclic-branch: agree agreement=void charged=5
+acyclic-call: agree agreement=void charged=9
+component: examples/component/moonbit-add.component.wasm sha256=ed5c0ffff64f988480f77fc1b5af497548f45161ce2f1ee4956d104dc1425447 validate=ok invoke=[6]
+summary: 9/9 executed cases agree on V8 and wasmoon

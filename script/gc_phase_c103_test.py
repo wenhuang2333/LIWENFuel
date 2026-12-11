@@ -28,7 +28,7 @@ FAILURES = []
 
 PROBE = ROOT / "examples/moonbit_gc/probe.wasm"
 PROBE_SHA256 = "04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493"
-PROBE_REPORT_SHA = "bee58a935e86c1be6428c76a27ef79411ecbab3cd75bf398f44ac15db35e8298"
+PROBE_REPORT_SHA = "52462e8c52118e95c12b8d8f73bb7ba7eba5c5d08e4abed7fd9a2f718a394651"
 WAT = run_path(str(ROOT / "script/gc_phase_c101_test.py"), run_name="not_main")["WAT"]
 
 
@@ -169,9 +169,10 @@ def main():
         if verdict.returncode == 0:
             valid_modules += 1
         if name == "ref-i31":
-            rc, _, err = run(cli, "gc-cost-sites", str(wasm_path), "--json")
-            case("ref.i31 publish refused", rc == 2, f"exit={rc}")
-            case("ref.i31 publish reason", "GC ref.i31" in err, err.strip()[:120])
+            rc, doc, out, err = json_command(cli, "gc-cost-sites", str(wasm_path), "--json")
+            case("ref.i31 publish accepted", rc == 0, f"exit={rc} {err.strip()[:120]}")
+            case("ref.i31 publish cost", doc is not None and doc.get("total_cost") == 1,
+                 str(doc.get("total_cost")) if doc else out[:120])
             continue
         report_path = work / f"{name}-report.json"
         rc, _, err = run(cli, "gc-cost-sites", str(wasm_path), "--json",

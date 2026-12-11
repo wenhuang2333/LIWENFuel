@@ -86,20 +86,23 @@ pub fn encode_instr(instr : Instr) -> Bytes {
       push_uleb(out, table)
     }
     Imm::RefType(b) => out.push(b)
-    Imm::HeapType(v) => {
-      if v < 0 {
-        out.push((-v).to_byte())
-      } else {
-        for b in encode_sleb32(v).to_array() {
-          out.push(b)
-        }
-      }
-    }
+    Imm::HeapType(v) => push_heaptype_imm(out, v)
     Imm::ValTypes(types) => {
       push_uleb(out, types.length())
       for t in types {
         out.push(t)
       }
+    }
+    Imm::SelectTypeBytes(bytes) => {
+      for b in bytes.to_array() {
+        out.push(b)
+      }
+    }
+    Imm::BrOnCast(flags, label, source, target) => {
+      out.push(flags.to_byte())
+      push_uleb(out, label)
+      push_heaptype_imm(out, source)
+      push_heaptype_imm(out, target)
     }
   }
   Bytes::from_array(out)
@@ -110,5 +113,17 @@ pub fn encode_instr(instr : Instr) -> Bytes {
 fn push_uleb(out : Array[Byte], v : Int) -> Unit {
   for b in encode_uleb32(v.reinterpret_as_uint()).to_array() {
     out.push(b)
+  }
+}
+
+///|
+/// 追加堆类型立即数：负值是抽象堆类型的单字节形式，正值是 s33 索引。
+fn push_heaptype_imm(out : Array[Byte], v : Int) -> Unit {
+  if v < 0 {
+    out.push((-v).to_byte())
+  } else {
+    for b in encode_sleb32(v).to_array() {
+      out.push(b)
+    }
   }
 }

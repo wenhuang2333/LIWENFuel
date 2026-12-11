@@ -58,9 +58,11 @@ test "gc c7: one cast instruments at v2 and erases" {
   assert_eq(report.layout_id, "gc-metering-layout-v2")
   assert_eq(report.status, "instrumented-static")
   assert_eq(report.site_count, 1)
-  assert_eq(report.precharge_sites, 1)
+  assert_eq(report.precharge_sites, 3)
   assert_eq(report.runtime_sites, 0)
   assert_eq(report.static_cost_total, Some(2L))
+  assert_eq(report.core_charge_sites, 2)
+  assert_eq(report.core_static_cost_total, 2L)
   assert_eq(report.sites[0].checkpoint, "precharge")
   assert_eq(report.sites[0].cost, Some(2L))
   assert_eq(report.sites[0].runtime_operand, None)
@@ -72,6 +74,8 @@ test "gc c7: one cast instruments at v2 and erases" {
   assert_true(check.erased_bytes_equal)
   assert_eq(check.expected_sites, 1)
   assert_eq(check.checked_sites, 1)
+  assert_eq(check.expected_core_sites, 2)
+  assert_eq(check.checked_core_sites, 2)
   assert_eq(check.mismatches.length(), 0)
 }
 
@@ -81,11 +85,15 @@ test "gc c7: four casts bind at v2" {
   let (metered, report) = gc_instrument_v2(original)
   assert_eq(report.site_count, 4)
   assert_eq(report.static_cost_total, Some(8L))
+  assert_eq(report.core_charge_sites, 5)
+  assert_eq(report.core_static_cost_total, 8L)
   let erased = gc_erase_v2(metered)
   assert_eq(erased, original)
   let check = gc_instrument_check_v2(original, metered)
   assert_eq(check.status, "verified")
   assert_eq(check.expected_sites, 4)
+  assert_eq(check.expected_core_sites, 5)
+  assert_eq(check.checked_core_sites, 5)
 }
 
 ///|
@@ -118,4 +126,160 @@ test "gc c7: a tampered metered module fails the check" {
     }
     None => fail("tampered metered module should produce a mismatch report")
   }
+}
+
+///|
+/// 构造一个含循环与正成本 Core 指令的函数体，供 v2 擦除状态机回归。
+fn gc5_test_loop_module() -> Bytes {
+  // locals=0; ref.null any; ref.test any; drop; loop; i32.const 42;
+  // drop; br 0; end; end
+  gc5_test_module(
+    b"\x00\xd0\x6e\xfb\x14\x6e\x1a\x03\x40\x41\x2a\x1a\x0c\x00\x0b\x0b",
+  )
+}
+
+///|
+fn gc5_test_metered_indices(metered : Bytes) -> (Array[@wasm.FuncBody], Gc5Indices) raise {
+  let m = @wasm.decode_module_gc_v2(metered)
+  let idx = gc5_indices(
+    m.imported_func_count(),
+    m.funcs.length() - 5,
+    m.imported_global_count(),
+    m.globals.length() - 3,
+  )
+  (m.codes, idx)
+}
+
+///|
+fn gc5_test_first_fragment(instrs : Array[@wasm.Instr], idx : Gc5Indices) -> Int {
+  let mut i = 0
+  while i < instrs.length() {
+    if gc3_match_fragment(instrs, i, idx.fuel_global, idx.exhaust_func) != None {
+      return i
+    }
+    i = i + 1
+  }
+  -1
+}
+
+///|
+/// 变异体：0 = 堆叠片段；1 = 删除片段；2 = 篡改片段金额；3 = 零成本指令
+/// 前插入游离片段。
+fn gc5_test_mutate(metered : Bytes, kind : Int) -> Bytes raise {
+  let (codes, idx) = gc5_test_metered_indices(metered)
+  let body = codes[0]
+  let instrs = body.instrs
+  let at = gc5_test_first_fragment(instrs, idx)
+  assert_true(at >= 0)
+  let out : Array[@wasm.Instr] = []
+  match kind {
+    0 => {
+      // 在第一个片段前再复制一个相同片段：擦除后字节不变但片段被堆叠。
+      let mut i = 0
+      while i < at {
+        out.push(instrs[i])
+        i = i + 1
+      }
+      let mut j = 0
+      while j < 10 {
+        out.push(instrs[at + j])
+        j = j + 1
+      }
+      while i < instrs.length() {
+        out.push(instrs[i])
+        i = i + 1
+      }
+    }
+    1 => {
+      // 删除片段本身，其后的正成本指令失去预扣。
+      let mut i = 0
+      while i < instrs.length() {
+        if i < at || i >= at + 10 {
+          out.push(instrs[i])
+        }
+        i = i + 1
+      }
+    }
+    2 => {
+      // 金额 +1，不再等于 cost-v1 静态成本。
+      let mut i = 0
+      while i < instrs.length() {
+        if i == at + 1 {
+          match instrs[i].imm {
+            @wasm.Imm::I64(value) =>
+              out.push({ ..instrs[i], imm: @wasm.Imm::I64(value + 1L) })
+            _ => abort("expected an i64 fragment amount")
+          }
+        } else {
+          out.push(instrs[i])
+        }
+        i = i + 1
+      }
+    }
+    _ => {
+      // 在函数末尾的零成本 `end` 前插入片段。
+      let last = instrs.length() - 1
+      let mut i = 0
+      while i < last {
+        out.push(instrs[i])
+        i = i + 1
+      }
+      let mut j = 0
+      while j < 10 {
+        out.push(instrs[at + j])
+        j = j + 1
+      }
+      out.push(instrs[last])
+    }
+  }
+  let new_codes : Array[@wasm.FuncBody] = [{ locals: body.locals, instrs: out }]
+  let mut k = 1
+  while k < codes.length() {
+    new_codes.push(codes[k])
+    k = k + 1
+  }
+  @wasm.encode_module({ ..@wasm.decode_module_gc_v2(metered), codes: new_codes })
+}
+
+///|
+test "gc c7: stacked, deleted, retuned and stray fragments all fail the check" {
+  let original = gc5_test_loop_module()
+  let (metered, report) = gc_instrument_v2(original)
+  assert_true(report.core_charge_sites > 0)
+  let clean = gc_instrument_check_v2(original, metered)
+  assert_eq(clean.status, "verified")
+  let kinds = [0, 1, 2, 3]
+  for kind in kinds {
+    let tampered = gc5_test_mutate(metered, kind)
+    let check = try gc_instrument_check_v2(original, tampered) catch {
+      _ => abort("tampered module should decode")
+    } noraise {
+      value => value
+    }
+    assert_eq(check.status, "mismatch")
+    assert_true(check.mismatches.length() > 0)
+  }
+}
+
+///|
+test "gc c7: abstract anyref blocktype instruments, erases and verifies" {
+  let original = gc5_test_module(
+    b"\x00\x02\x6e\xd0\x6e\x0b\x1a\xd0\x6e\xfb\x14\x6e\x1a\x0b",
+  )
+  let (metered, _report) = gc_instrument_v2(original)
+  assert_eq(gc_erase_v2(metered), original)
+  let check = gc_instrument_check_v2(original, metered)
+  assert_eq(check.status, "verified")
+}
+
+///|
+test "gc c7: select with anyref survives instrument, erase and check" {
+  let original = gc5_test_module(
+    b"\x00\xd0\x6e\xd0\x6e\x41\x01\x1c\x01\x6e\x1a" +
+    b"\xd0\x6e\xfb\x14\x6e\x1a\x0b",
+  )
+  let (metered, _report) = gc_instrument_v2(original)
+  assert_eq(gc_erase_v2(metered), original)
+  let check = gc_instrument_check_v2(original, metered)
+  assert_eq(check.status, "verified")
 }

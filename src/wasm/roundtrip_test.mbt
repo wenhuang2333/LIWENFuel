@@ -604,3 +604,82 @@ test "C97 ref.func element expression decodes and roundtrips" {
   let m = @wasm.decode_module(src)
   assert_eq(@wasm.encode_module(m), src)
 }
+
+///|
+/// C109：`0xFB 0x18`–`0x1E` 的立即数解码与逐字节还原。
+test "C109 br_on_cast and i31 opcodes decode and roundtrip" {
+  let cases : Array[(Bytes, String)] = [
+    (b"\xfb\x18\x00\x02\x6e\x6c", "br_on_cast"),
+    (b"\xfb\x19\x01\x00\x6e\x6f", "br_on_cast_fail"),
+    (b"\xfb\x1a", "any.convert_extern"),
+    (b"\xfb\x1b", "extern.convert_any"),
+    (b"\xfb\x1c", "ref.i31"),
+    (b"\xfb\x1d", "i31.get_s"),
+    (b"\xfb\x1e", "i31.get_u"),
+  ]
+  let decoder = @wasm.InstrDecoder::new_gc_types()
+  for case in cases {
+    let reader = @wasm.Reader::new(case.0)
+    let instr = decoder.decode_instr(reader, 0)
+    assert_eq(instr.name, case.1)
+    assert_eq(@wasm.encode_instr(instr), case.0)
+  }
+}
+
+///|
+/// Wasm-GC 块类型/select 的抽象引用与原编码往返（B-05）。
+test "gc v5: abstract anyref blocktype decodes and re-encodes losslessly" {
+  let src : Bytes =
+    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x0a\x0a\x01\x08\x00\x02\x6e\xd0\x6e\x0b\x1a\x0b"
+  let m = @wasm.decode_module_gc_v2(src)
+  assert_eq(@wasm.encode_module(m), src)
+  match m.codes[0].instrs[0].imm {
+    @wasm.Imm::BlockType(value) => assert_eq(value, b'\x6e')
+    _ => fail("blocktype was not preserved as a single byte")
+  }
+}
+
+///|
+test "gc v5: select with abstract anyref decodes and re-encodes losslessly" {
+  let src : Bytes =
+    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x0a\x0e\x01\x0c\x00\xd0\x6e\xd0\x6e\x41\x01\x1c\x01\x6e\x1a\x0b"
+  let m = @wasm.decode_module_gc_v2(src)
+  assert_eq(@wasm.encode_module(m), src)
+  match m.codes[0].instrs[3].imm {
+    @wasm.Imm::SelectTypeBytes(bytes) => assert_eq(bytes.length(), 2)
+    _ => fail("select type vector was not preserved")
+  }
+}
+
+///|
+test "gc v5: select with concrete (ref null any) decodes and re-encodes" {
+  let src : Bytes =
+    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x0a\x0f\x01\x0d\x00\xd0\x6e\xd0\x6e\x41\x01\x1c\x01\x63\x6e\x1a\x0b"
+  let m = @wasm.decode_module_gc_v2(src)
+  assert_eq(@wasm.encode_module(m), src)
+}
+
+///|
+test "gc v5: br_on_cast rejects flags above 0x03" {
+  let src : Bytes =
+    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x0a\x0d\x01\x0b\x00\xd0\x6e\xfb\x18\xff\x00\x6e\x6e\x1a\x0b"
+  let message = try @wasm.decode_module_gc_v2(src) catch {
+    @wasm.LfError::Malformed(msg, _) => msg
+    _ => ""
+  } noraise {
+    _ => ""
+  }
+  assert_true(message != "")
+}

@@ -1,16 +1,16 @@
 {
   "schema_version": "release-assets-v1",
-  "generated_at": "2026-12-09T13:50:14.118854+00:00",
+  "generated_at": "2026-12-09T22:47:43.418694+00:00",
   "source": {
-    "git_sha": "feae7625f3ea36bcdc7d9957fec4d2b22ef0b64f",
-    "dirty": false
+    "git_sha": "f78b0b35e56a435e2eaf6a5218ea554f8ceafe0a",
+    "dirty": true
   },
   "assets": [
     {
       "path": "docs/FEATURE-PROFILES.md",
       "role": "feature-profile",
-      "bytes": 70278,
-      "sha256": "0745ac2564ec5f02c11d0b727f71bd94cc45f2626cc96265f91aa24017c01799"
+      "bytes": 71028,
+      "sha256": "b447ba6af61a81d2cb435e1f86f8e2883c6636feabff88889f0faa7cfba060f5"
     },
     {
       "path": "docs/LFS-1.md",
@@ -27,20 +27,20 @@
     {
       "path": "docs/MWCBS.md",
       "role": "corpus-guide",
-      "bytes": 11697,
-      "sha256": "f8e1dbcac08adfb9f6f8232179d54abebb91041b5eb8c5bb65f4667fedb2c18f"
+      "bytes": 12888,
+      "sha256": "60498d3344c78b6321efeeae45f6faacb8d07d5d42ca4fed5f997b852a67549e"
     },
     {
       "path": "docs/evidence/corpus.json",
       "role": "corpus-results",
-      "bytes": 469340,
-      "sha256": "7d159c6e955b2c19fc881829f6cd13d63c7419387a5b437969674eab5779db21"
+      "bytes": 469348,
+      "sha256": "7e888c6773c45915a2f96fa4d84b473fe23acf17e7b72448637bced97ecb6760"
     },
     {
       "path": "docs/evidence/corpus.md",
       "role": "corpus-summary",
       "bytes": 50812,
-      "sha256": "cc9c9bbbf6b2adc2b6c6bfe6b430940d01cf96795ac536d3649ba0e862786d6f"
+      "sha256": "35516416847660ff3108d11f069837f1b807791b96ed73da68b4eae4e8c2fef2"
     },
     {
       "path": "docs/schema/audit-summary.schema.json",
@@ -107,6 +107,18 @@
       "role": "cli-json-schema",
       "bytes": 3302,
       "sha256": "b7bfca793a9915e2c00fd06493a108fd5ae7d2db84cd1efa9c9bd3ccce4e15ec"
+    },
+    {
+      "path": "docs/schema/component-graph-diff.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 1032,
+      "sha256": "be63b0eafa5272ac30a19fd6d1c84e93a762921b7724564dfbb8b24c04b39cd2"
+    },
+    {
+      "path": "docs/schema/component-graph.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 4767,
+      "sha256": "49754fda3c69b6ea0fd467e128741c6db3d538638c4e0e01da9f62657cf22c1c"
     },
     {
       "path": "docs/schema/component-receipt-check.schema.json",
@@ -211,6 +223,12 @@
       "sha256": "a982b71860c8ffff05fd24080f01c4e3ae291995da310808a0e4f3a813d7130e"
     },
     {
+      "path": "docs/schema/gc-bound.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 1641,
+      "sha256": "7eebcb9bc50b4fe4bef7588df14ceb415076ec50d7d8b8940404aa090b21d9b1"
+    },
+    {
       "path": "docs/schema/gc-cost-model.schema.json",
       "role": "cli-json-schema",
       "bytes": 5007,
@@ -249,8 +267,8 @@
     {
       "path": "docs/schema/gc-instrument-check-v2.schema.json",
       "role": "cli-json-schema",
-      "bytes": 1943,
-      "sha256": "ee0bd950363e2333d97a8b2a8db84da514db004c0e1f2030a2e64de4f12d63e7"
+      "bytes": 2123,
+      "sha256": "5a4e5865e93a910694b2f381fc0eb2ad2bfa482037084b64565912919ac1d199"
     },
     {
       "path": "docs/schema/gc-instrument-check.schema.json",
@@ -261,8 +279,8 @@
     {
       "path": "docs/schema/gc-instrument-v2.schema.json",
       "role": "cli-json-schema",
-      "bytes": 4596,
-      "sha256": "87b27fa0c60d6017a80d41ea53463e6b26f8a74434a8a9734130f528f501b427"
+      "bytes": 4800,
+      "sha256": "2df6219444626f3c3a45898a240a800a4a1344d87d004a733ab93ede7b604854"
     },
     {
       "path": "docs/schema/gc-instrument.schema.json",
@@ -307,16 +325,28 @@
       "sha256": "95e44c69d46160d5a05405ace98065bed29e76358845ec1a01bfa1af3c4e713f"
     },
     {
+      "path": "docs/schema/gc-receipt-check.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 1848,
+      "sha256": "29ee27ccf3befd8c0a19332990349637088a7fcc202efc0a0b97c51fb844808d"
+    },
+    {
+      "path": "docs/schema/gc-receipt.schema.json",
+      "role": "cli-json-schema",
+      "bytes": 2836,
+      "sha256": "94a00e5e700a8a51c93fcad461479bcb2c8f89c95f0f3b3dd68c456562f7d924"
+    },
+    {
       "path": "docs/schema/gc-run-report-v2.schema.json",
       "role": "cli-json-schema",
-      "bytes": 12075,
-      "sha256": "6eaed26c3187a5e6eba6f5ac16906086e5ddba4ee70bbca0d583fdfbf1c629e7"
+      "bytes": 12077,
+      "sha256": "1179b27bcce8b9183a566d7bc1f3f9b589b715609a7769605bfc2ab5646fbc2c"
     },
     {
       "path": "docs/schema/gc-run-report-v3.schema.json",
       "role": "cli-json-schema",
-      "bytes": 10907,
-      "sha256": "900913d8739e503938897a5aef9d922872c307b316fb3728e1daa4304e83bd35"
+      "bytes": 11126,
+      "sha256": "e2a27fa7255d14a66317c447e461eee8bc2dbebc44c25468e674b49526bf9c49"
     },
     {
       "path": "docs/schema/gc-run-report.schema.json",
@@ -351,8 +381,8 @@
     {
       "path": "docs/schema/identity-manifest.schema.json",
       "role": "cli-json-schema",
-      "bytes": 8890,
-      "sha256": "379adee53307e5cd1612180ad75b323e3d6603b7d90abdc740d65e44624e6ea2"
+      "bytes": 11500,
+      "sha256": "2287892342001e19522e095f47fb14ba2e72cb82eb495a93d7ac435d807adfa2"
     },
     {
       "path": "docs/schema/inspect-report.schema.json",
@@ -502,7 +532,7 @@
       "path": "docs/vectors/release/bundle-v1.json",
       "role": "release-bundle",
       "bytes": 2797,
-      "sha256": "d2a0020a804aadce3a5d0cea5098266d5e7d4b4d0fd7613fdc34efdf3ce90a5c"
+      "sha256": "6114120b1d7405ca2c52ccef1931c91affe1bbe2181e6112b4dc57f994313903"
     },
     {
       "path": "docs/vectors/version/baseline-0.2.0.json",
@@ -525,8 +555,8 @@
     {
       "path": "examples/ci_action_demo/.github/workflows/audit.yml",
       "role": "consumer-workflow",
-      "bytes": 1083,
-      "sha256": "471077ee1508ffabbe2d1c83c54c2add498fd4639ba8006a3b6e3753d18b9ea7"
+      "bytes": 1049,
+      "sha256": "3b0f4995c93ca4564f291eba130b6469692830f22fa302407f03d08369b92e0f"
     },
     {
       "path": "examples/ci_action_demo/lib/lib.mbt",
@@ -580,7 +610,7 @@
       "path": "examples/lia/public-vectors.json",
       "role": "interoperability-results",
       "bytes": 231144,
-      "sha256": "990496fab0e25545c4da4f6a21624b34c3b70366b95d65643b3ab87855c1b63e"
+      "sha256": "b56da3ea06822df4906163b27c2ae9875472b672c4c656a9da6b17f7da53026c"
     },
     {
       "path": "examples/lia/public-vectors.md",

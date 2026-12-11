@@ -17,19 +17,20 @@ LIWENFuel 是引擎无关（engine-agnostic）的 WebAssembly 指令级燃料计
 ## 安装
 
 需要锁定版本的 MoonBit 工具链；源码仓库可用 `script/install_moonbit.sh` 安装并校验摘要。
-公开 Mooncakes `0.2.0` 包实测回显 `liwenfuel 0.2.0 (LFS-1)`，与包版本一致；历史 `0.1.1`
-包回显 `0.1.0`，消费者 Action 对它 fail-closed。
+公开 Mooncakes 最新包是 `0.3.0`，安装后回显 `liwenfuel 0.3.0 (LFS-1)`，与包版本一致；
+历史 `0.2.0` 包回显 `liwenfuel 0.2.0 (LFS-1)`，`0.1.1` 包回显 `liwenfuel 0.1.0 (LFS-1)`，
+消费者 Action 对版本不符的包 fail-closed。
 
 从 mooncakes.io 安装固定 CLI 版本：
 
 ```sh
-moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.2.0
+moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.3.0
 ```
 
 在其它 MoonBit 项目中作为库使用：
 
 ```sh
-moon add zhanshishan/liwenfuel@0.2.0
+moon add zhanshishan/liwenfuel@0.3.0
 ```
 
 ## 快速开始
@@ -80,6 +81,40 @@ sh examples/moonbit_gc/run.sh
 # types=22 bodies=17 instructions=36
 ```
 
+`gc-restricted-2` 把同一份产物接入 GC 站点与 Core 指令的统一预扣：
+
+```sh
+$BIN gc-instrument examples/moonbit_gc/probe.wasm \
+  --profile gc-restricted-2 -o /tmp/probe.metered.wasm
+# instrumented-dynamic sites=36 precharge=32 runtime=4 core=674
+
+$BIN gc-check-instrument examples/moonbit_gc/probe.wasm /tmp/probe.metered.wasm \
+  --profile gc-restricted-2
+# verified sites=36/36 core=674/674 erased_bytes_equal=true
+
+$BIN gc-run examples/moonbit_gc/probe.wasm /tmp/probe.metered.wasm \
+  --profile gc-restricted-2 --export _start --engine v8 --fuel 100000000
+# passed; result=5\n6\n; charged=615; bound_kind=none
+```
+# core_charge_sites=674 core_static_cost_total=960
+
+$BIN gc-check-instrument examples/moonbit_gc/probe.wasm \
+  /tmp/probe.metered.wasm --profile gc-restricted-2
+# verified, erased_bytes_equal=true, core sites 674/674
+
+$BIN gc-run examples/moonbit_gc/probe.wasm /tmp/probe.metered.wasm \
+  --export _start --profile gc-restricted-2 --fuel 100 --engine both
+```
+
+Core 计费的验收用例不依赖外部 wasm 工具，直接生成一个含 100 万次 Core 循环
+的 Wasm-GC 模块，并要求预算 10 下必须耗尽：
+
+```sh
+python3 script/gc_core_metering_test.py
+# gc-core-metering: ok (core sites 11, core cost 13, charged 12 under budget 10,
+# class fuel_exhausted)
+```
+
 在真实产物上生成计量计划：
 
 ```sh
@@ -105,6 +140,31 @@ $BIN run /tmp/add.metered.wasm --invoke run --fuel 100
 宿主侧的使用约定：每次调用导出函数前先 `__lf_fuel_set(budget)`；
 调用返回后用 `budget − __lf_fuel_get()` 读取实际消耗；捕获 trap 后读
 `__lf_status`，为 1 即耗尽，并丢弃该实例。
+
+## MoonBit 库 API
+
+`zhanshishan/liwenfuel/src/liwenfuel` 是宿主侧门面，只接收和返回 `Bytes` 与
+结构化类型，不读文件、不起进程：
+
+```moonbit
+let report = @liwenfuel.bound(module_bytes)
+let metered = @liwenfuel.instrument_default(module_bytes)
+let check = @liwenfuel.verify(metered.bytes, original=module_bytes)
+let proof = @liwenfuel.prove_coverage(module_bytes, metered.bytes)
+let manifest = @liwenfuel.identity_manifest()
+```
+
+| 分组 | 函数 |
+| --- | --- |
+| 计量与验证 | `default_cost_model`、`default_config`、`instrument`、`instrument_default`、`instrument_checked`、`instrument_checked_default`、`verify`、`rule_id` |
+| 静态上界 | `bound`、`analyse` |
+| 证明与身份 | `identity_manifest`、`prove_coverage`、`check_coverage` |
+| 实验性 GC | `gc_instrument`、`gc_check_instrument`、`gc_core_charge_summary`、`gc_bound` |
+| 实验性 Component | `component_graph`、`component_graph_diff` |
+
+独立消费布局见 `examples/facade_consumer/`：它是单独的 `moon.mod`，通过
+`moon.work` 把根模块作为工作区成员解析，只导入门面包；发布后可改成
+`moon add zhanshishan/liwenfuel@0.3.0`。
 
 ## 完整门禁
 
@@ -160,20 +220,51 @@ LIWENFUEL_WASM5="$PWD/_build/wasm5/wasm5" sh script/check.sh
 `wasm`、`wasm-gc`、`js`、`native` 四后端通过测试；CLI 与引擎适配器限 native。
 同一输入在四后端产出逐字节相同的插桩模块（黄金摘要一致）。
 
-2026-11-29 的候选树验证使用仓库构建的 wasm5 实际执行了引擎级测试。
-候选树验证已通过四后端检查、151 项集成、16 项 Schema、变异、示例、演示、LIA、
-语料和外部验证；本地 Action 契约已通过。消费者工作流的 Action pin 固定在候选提交
-`e53077fc59d1c4c2dbe5922d4d3e9ca4197211c9`，CLI 版本取 `0.2.0`；该提交尚未推送到远端。完整 Gate 的当次判定以
-`docs/evidence/check-summary.md` 与 `docs/evidence/release-identity.json` 为准。
+`0.3.0` 发布 Gate 在干净源码提交上运行，使用仓库构建的 wasm5 实际执行引擎级测试，
+并覆盖四后端检查、集成测试、Schema、变异、示例、演示、LIA、语料和外部验证；本地
+Action 契约已通过。消费者工作流的 Action 引用 `v0.3.0` 标签，CLI 版本取 `0.3.0`。
+完整 Gate 的当次判定以 `docs/evidence/check-summary.md` 与
+`docs/evidence/release-identity.json` 为准。
 
-- **引擎测试**：集成测试 151/151 执行通过，0 条因缺 wasm5 跳过。
+- **引擎测试**：集成测试 157/157 执行通过，0 条因缺 wasm5 跳过。
 - **T5 / T6**：原始与插桩模块在 wasm5 上返回相同结果；`fuel=N` 通过且余量 0，
   `fuel=N−1` 在调用前耗尽，无限循环在插桩后有界时间 trap。
 - **双运行时对照**：`conform` 3/3 向量通过；conformance lab 的 2 个向量在
   wasm5 与 V8 上语义结果一致（2/2 comparable），Trap 与 Fuel Ledger 因观测
   阶段不同单列为 not_comparable。
+- **wasmoon 第二运行时**：`script/wasmoon_crosscheck_test.py` 在 V8 与 wasmoon
+  0.22.0 解释器上跑 GC 向量包并追加无环分支与无环调用夹具，9 个执行案例 0 分歧、4 个按原因跳过；真实
+  MoonBit `wasm-gc` 产物生成的 499 字节组件由 wasmoon 校验并通过
+  `add3(1,2,3) -> [6]`。wasmoon 不暴露 Fuel 账本，这一列只对照 stdout、完成与
+  Trap，不替代 V8 账本。当次输出见 `docs/evidence/wasmoon-crosscheck.txt`，
+  用法与边界见 `docs/WASMOON-CROSSCHECK.md`。
+- **Component 外层图**：`component-inspect` 对上述真实组件读出 Core Module
+  偏移/长度/摘要、Core Instance 连线、Alias、Canonical `lift` 选项与导出，
+  越界实例、重复导出与畸形段 fail-closed；它不执行 Canonical ABI，也不递归
+  解析嵌套组件。`component-check` 比较两份组件图并输出
+  `component-graph-diff-v1`，把内层模块替换、连线/别名改动、字符串编码或
+  `post-return` 选项变化、嵌套组件字节变化定位到具体字段路径；相同退出 0，
+  有差异退出 3。`script/component_check_test.py` 21/21 通过。字段与边界见 `docs/COMPONENT-GRAPH.md`。
+- **GC 运行期收据**：`gc-run --receipt` 在 V8 执行后签发 `gc-receipt-v1`，
+  记录原始/插桩模块摘要、预算、起止 Fuel、扣费、结果、Trap 与引擎版本，并对
+  规范正文取 SHA-256；`gc-check-receipt` 从收据独立重放这次执行，逐项核对
+  Profile/成本模型/布局绑定、模块摘要与插桩关系、账本算术和运行期观测。
+  `script/gc_receipt_test.py` 23/23 通过，覆盖耗尽时 `fuel_after=-2` 的负余额与
+  四处字段篡改拒绝。`examples/reference_checker/receipt_check.py` 用 Python
+  标准库独立重算同一组不变量（不导入 LIWENFuel），`script/reference_receipt_test.py`
+  22/22 通过；它不执行 V8，运行期重放仍由 `gc-check-receipt` 负责。字段见
+  `docs/GC-RECEIPT.md`。
+- **GC 静态上界**：`gc-bound` 对全模块无循环、无运行期长度站点且全部可静态
+  定价的导出函数给出 `gc-bound-v1` 上界；扫描覆盖所有函数体，避免非导出循环
+  漏计。无分支、块、`return` 或调用报告 `straight-line-static`；含前向分支或
+  无环直接调用图时报告 `acyclic-static`。调用图按调用点重数累加被调函数体，
+  递归、间接调用与导入调用 fail-closed。`gc-run` 消费同一结果并报告
+  `straight-line-static-upper` 或 `acyclic-static-upper`。5 个静态夹具的上界
+  分别为 9、6、11、11、2；无环调用夹具的上界为 9，双重调用夹具为 18，预算
+  等于上界时通过、低 1 时判为 `expected-difference`；探针与语料含循环，仍为
+  `unbounded`。`script/gc_bound_test.py` 40/40 通过。
 - **C0–C4**：在 V8 运行时上 C0 2/2、C1 2/2、C2 1/1、C3 3/3、C4 30/30 全部通过。
-- **官方套件**：98 个官方 `.wast` 中 65 个完成 instrument → verify，9 个按
+- **官方套件**：98 个官方 `.wast` 中 66 个完成 instrument → verify，8 个按
   LF-E002 拒绝，23 个无法由 WABT 转成二进制，1 个抽不出模块，0 失败。
 - **消费者审计**：本地 Action 契约与 `audit-v1` Schema 通过；发布 pin 审计拒绝旧提交，
   完整 Gate 因此停止。Action 对安装失败、run 串用、模块快照变化和不完整报告均拒绝并保留本次诊断。
@@ -182,12 +273,12 @@ LIWENFUEL_WASM5="$PWD/_build/wasm5/wasm5" sh script/check.sh
   非 `admitted` 时步骤失败，报告归档为 `proof-gate.json`。CI 还可显式要求
   `required-profile`、`required-rule`、`required-proof-format` 与
   `required-verification-level`；准入后逐项核对，任一不等或格式非法即拒绝；
-  `proof_gate_action_test` 106 项通过。该门禁要求所选 CLI 提供 `proof-gate`，
-  公开 `0.2.0` 帮助中无该命令，当前需用 `cli-path` 指向候选构建。
+  `proof_gate_action_test` 106 项通过。公开 `0.3.0` 已提供 `proof-gate`，默认安装路径
+  可直接使用，`cli-path` 仍可用于本地候选构建。
 - **Action 身份门禁**：同一 Action 新增可选 `identity-vector` 输入；审计后调用
   `check-identity`，要求 `status=compatible` 且三个不兼容计数为零，报告归档为
-  `identity-compat.json`；`identity_gate_action_test` 37 项通过。该门禁同样要求
-  候选 CLI 提供 `check-identity`，公开 `0.2.0` 不含该命令。
+  `identity-compat.json`；`identity_gate_action_test` 37 项通过。公开 `0.3.0` 已提供
+  `check-identity`，默认安装路径可直接使用。
 - **Action 版本回放门禁**：同一 Action 新增可选 `version-baseline` 与
   `version-vector-pack` 输入；审计后调用 `version_gate.sh`，用候选 CLI 重放向量包并
   对照历史基线，全部一致输出 `agree`，任一观察分歧或输入畸形即失败，报告归档为
@@ -318,10 +409,10 @@ LIWENFUEL_WASM5="$PWD/_build/wasm5/wasm5" sh script/check.sh
 
 ## 发布
 
-- 发布源码版本 0.2.0，Apache-2.0；发布标签、证据提交与受测源码提交记录在
+- 已发布源码版本 0.3.0，Apache-2.0；发布标签、证据提交与受测源码提交记录在
   `docs/evidence/release-identity.json`。
-- 发布入口见 `docs/RELEASE-INDEX.md`；身份清单未标记 `released` 时不能当作正式发布。
-- 公开 Mooncakes `0.2.0` 包安装后回显 `liwenfuel 0.2.0 (LFS-1)`，与候选 CLI 一致。
+- 发布入口见 `docs/RELEASE-INDEX.md`；身份清单标记 `released` 且无阻断项。
+- 公开 Mooncakes `0.3.0` 包安装后回显 `liwenfuel 0.3.0 (LFS-1)`，与当次 Gate 的 CLI 一致。
 - GitHub: <https://github.com/wenhuang2333/LIWENFuel>
 - mooncakes: <https://mooncakes.io/docs/zhanshishan/liwenfuel>
 
@@ -336,12 +427,11 @@ LIWENFUEL_WASM5="$PWD/_build/wasm5/wasm5" sh script/check.sh
 - `proof-gate` 只把独立检查器已验证的证明对照显式策略；策略不重算证明，也不
   证明发布者身份或 Runtime Adapter 兼容性（见 `docs/PROOF-CARRYING.md` §5）。
 - Action 的 `proof`/`proof-policy`、`identity-vector` 与
-  `version-baseline`/`version-vector-pack` 输入分别要求候选 CLI 提供 `proof-gate`、
-  `check-identity` 与可重放的 `instrument`/`verify`/`run`；`cost-baseline` 只要求
-  `spec`/`cost-table`，公开 `0.2.0` 已提供；`required-*` 输入只把
-  CI 的 Profile、规则、格式和等级要求与已准入报告比对，不重算证明。公开 `0.2.0`
-  不含前两个命令，需用 `cli-path` 指向候选构建；版本回放另需工作区提供基线、
-  向量包、模块与 `node`。
+  `version-baseline`/`version-vector-pack` 输入分别要求 CLI 提供 `proof-gate`、
+  `check-identity` 与可重放的 `instrument`/`verify`/`run`；`cost-baseline` 要求
+  `spec`/`cost-table`；`required-*` 输入只把 CI 的 Profile、规则、格式和等级要求与
+  已准入报告比对，不重算证明。公开 `0.3.0` 已包含这些命令，默认安装路径可直接使用，
+  `cli-path` 仍可用于本地候选构建；版本回放另需工作区提供基线、向量包、模块与 `node`。
 - `calibration-observatory` 只比较 Node/V8 同实例的 Fuel 与墙钟；wasm5 的进程级
   适配器不暴露 Fuel 账本，因此不参与 Fuel/Wall 比值。校准记录不改变 `cost-v1`，
   也不自动生成成本提案。

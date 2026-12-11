@@ -1,3 +1,3 @@
 gc-phase-c103: external wasm-tools validate 10/10 modules accepted
-gc-phase-c103: published probe report binds to 36 sites and digest bee58a935e86
+gc-phase-c103: published probe report binds to 36 sites and digest 52462e8c5211
 gc-phase-c103: 125/125 cases passed

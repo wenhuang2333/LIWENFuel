@@ -1,0 +1,161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/component-graph.schema.json",
+  "title": "LIWENFuel component graph",
+  "description": "Outer Component Model graph read from a version 13, layer 1 component: core module digests, core instance wiring, aliases, canonical lift/lower options and exports. It does not execute the component or admit the inner core modules.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "sha256", "version", "layer", "sections", "core_modules", "core_instances", "aliases", "canons", "exports", "opaque_sections", "nested_components", "nested_component_digests"],
+  "properties": {
+    "schema_version": { "const": "component-graph-v1" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "version": { "const": 13 },
+    "layer": { "const": 1 },
+    "sections": {
+      "type": "array",
+      "maxItems": 65536,
+      "items": {
+        "enum": ["custom", "core-module", "core-instance", "core-type", "component", "instance", "alias", "type", "canon", "start", "import", "export"]
+      }
+    },
+    "core_modules": {
+      "type": "array",
+      "maxItems": 65536,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["index", "offset", "bytes", "sha256"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "offset": { "type": "integer", "minimum": 0, "maximum": 67108864 },
+          "bytes": { "type": "integer", "minimum": 8, "maximum": 67108864 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" }
+        }
+      }
+    },
+    "core_instances": {
+      "type": "array",
+      "maxItems": 65536,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["index", "kind", "module_index", "arguments", "argument_items", "exports", "export_items"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "kind": { "enum": ["instantiate", "export-items"] },
+          "module_index": { "type": "integer", "minimum": -1 },
+          "arguments": { "type": "integer", "minimum": 0 },
+          "argument_items": {
+            "type": "array",
+            "maxItems": 65536,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "instance_index"],
+              "properties": {
+                "name": { "type": "string", "maxLength": 4096 },
+                "instance_index": { "type": "integer", "minimum": 0 }
+              }
+            }
+          },
+          "exports": { "type": "integer", "minimum": 0 },
+          "export_items": {
+            "type": "array",
+            "maxItems": 65536,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "sort", "index"],
+              "properties": {
+                "name": { "type": "string", "maxLength": 4096 },
+                "sort": { "enum": ["func", "table", "memory", "global", "tag", "core-type", "module", "instance"] },
+                "index": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "aliases": {
+      "type": "array",
+      "maxItems": 65536,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["index", "scope", "sort", "instance_index", "name", "outer_count", "outer_index"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "scope": { "enum": ["core-export", "export", "outer"] },
+          "sort": { "enum": ["func", "table", "memory", "global", "tag", "module", "core-type", "type", "value", "component", "instance"] },
+          "instance_index": { "type": "integer", "minimum": -1 },
+          "name": { "type": "string", "maxLength": 4096 },
+          "outer_count": { "type": "integer", "minimum": -1 },
+          "outer_index": { "type": "integer", "minimum": -1 }
+        }
+      }
+    },
+    "canons": {
+      "type": "array",
+      "maxItems": 65536,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["index", "kind", "core_func_index", "func_index", "type_index", "options"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "kind": { "enum": ["lift", "lower"] },
+          "core_func_index": { "type": "integer", "minimum": -1 },
+          "func_index": { "type": "integer", "minimum": -1 },
+          "type_index": { "type": "integer", "minimum": -1 },
+          "options": {
+            "type": "array",
+            "maxItems": 16,
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^(utf8|utf16|compact-utf16|async|gc|(memory|realloc|post-return|callback|core-type)=[0-9]+)(?![\\s\\S])"
+            }
+          }
+        }
+      }
+    },
+    "exports": {
+      "type": "array",
+      "maxItems": 65536,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["index", "name", "kind", "item_index", "has_type"],
+        "properties": {
+          "index": { "type": "integer", "minimum": 0 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "kind": { "enum": ["func", "module", "value", "type", "instance", "component"] },
+          "item_index": { "type": "integer", "minimum": 0 },
+          "has_type": { "type": "boolean" }
+        }
+      }
+    },
+    "opaque_sections": {
+      "type": "array",
+      "maxItems": 65536,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "offset", "bytes", "sha256"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 0, "maximum": 255 },
+          "name": { "enum": ["custom", "core-type", "instance", "type", "start", "import"] },
+          "offset": { "type": "integer", "minimum": 0, "maximum": 67108864 },
+          "bytes": { "type": "integer", "minimum": 0, "maximum": 67108864 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" }
+        }
+      }
+    },
+    "nested_components": { "type": "integer", "minimum": 0 },
+    "nested_component_digests": {
+      "type": "array",
+      "maxItems": 65536,
+      "items": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" }
+    }
+  }
+}

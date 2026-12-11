@@ -215,11 +215,7 @@ fn classify_input(input : Bytes) -> String {
   for c in cm.customs {
     if c.name == @cert.CERT_SECTION_NAME {
       saw_cert = true
-      let _ = try @cert.parse_certificate(c.payload) catch {
-        _ => 0
-      } noraise {
-        _ => 1
-      }
+      let _ = @cert.parse_certificate(c.payload)
     }
   }
   if !saw_cert {
@@ -245,7 +241,7 @@ test "T5 fuzz corpus: no crash, no hang, reasons accounted" {
     None => "disabled"
   }
   println("FUZZ_SAVE=" + save_label)
-  let counts : Map[String, Int] = Map::new()
+  let counts : Map[String, Int] = Map([])
   let mut i = 0
   while i < iters {
     let kind = rng.int(limit=6)

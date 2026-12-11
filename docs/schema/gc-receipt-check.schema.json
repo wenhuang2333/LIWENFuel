@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/gc-receipt-check.schema.json",
+  "title": "LIWENFuel GC receipt check",
+  "description": "Independent replay of a gc-receipt-v1: identity digests, module binding, ledger arithmetic and the re-executed V8 observation. A rejected report lists every mismatch by category.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "status", "receipt_sha256", "receipt_verified", "checks", "mismatches", "observed"],
+  "properties": {
+    "schema_version": { "const": "gc-receipt-check-v1" },
+    "status": { "enum": ["verified", "rejected"] },
+    "receipt_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "receipt_verified": { "type": "boolean" },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["identity", "modules", "ledger", "replay"],
+      "properties": {
+        "identity": { "type": "boolean" },
+        "modules": { "type": "boolean" },
+        "ledger": { "type": "boolean" },
+        "replay": { "type": "boolean" }
+      }
+    },
+    "mismatches": { "type": "array", "maxItems": 64, "items": { "type": "string", "maxLength": 512 } },
+    "observed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine", "engine_version", "class", "result", "printed", "fuel_before", "fuel_after"],
+      "properties": {
+        "engine": { "const": "v8" },
+        "engine_version": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "class": { "type": "string", "maxLength": 64 },
+        "result": { "type": "string", "maxLength": 4096 },
+        "printed": { "type": "string", "maxLength": 4096 },
+        "fuel_before": { "type": "string", "maxLength": 32 },
+        "fuel_after": { "type": "string", "maxLength": 32 }
+      }
+    }
+  }
+}

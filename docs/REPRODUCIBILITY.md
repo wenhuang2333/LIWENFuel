@@ -26,7 +26,8 @@ test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
 test -z "$(git status --porcelain)"
 ```
 
-当前候选源码已提交，发布标签 `v0.2.0` 指向本轮受测源码提交；受测 SHA 以
+`v0.3.0` 标签指向本轮受测源码提交并已推送到公开远端；`v0.2.0` 是上一轮公开包
+标签，不指向本轮源码。受测 SHA 以
 `docs/evidence/evidence-manifest.json` 的 `source.git_sha` 与
 `docs/evidence/release-identity.json` 的 `source.tested_commit` 为准。
 
@@ -54,7 +55,7 @@ LIWENFUEL_WASM5="$PWD/_build/wasm5/wasm5" \
 ```
 
 Gate 覆盖四后端检查与测试、native 集成、JSON Schema、变异、fuzz、官方套件、外部
-Validator、语料、LIA、五个演示、wasm5/V8 一致性、规模与校准，最后生成并核验
+Validator、语料、LIA、七个演示、wasm5/V8 一致性、规模与校准，最后生成并核验
 `docs/evidence/evidence-manifest.json` 与候选发布身份。任一 Gate 阻断项失败或未执行
 即停止；benchmark 与 calibration 是 evidence-only，其失败单独记录，不改变核心 Gate
 判定。环境缺失项必须显示 `not executed`，不能进入通过分母。核心 Gate 全绿与发布身份
@@ -77,8 +78,8 @@ cat docs/evidence/check-summary.md
 3. `check-summary.md` 的每个数字能在对应原始日志中找到，并分别列出执行、未执行、
    不支持、拒绝和失败。
 4. 四后端黄金摘要相同；集成测试的 `not executed` 为零才可写成全量执行。
-5. `demos.txt` 含 01–05 的真实输出；`moonbit-example.txt` 含构建、分析、插桩、验证和执行。
-6. `release-assets.json` 的 92 个文件摘要一致；证据清单同时覆盖目录外发布资产。
+5. `demos.txt` 含 01–07 的真实输出；`moonbit-example.txt` 含构建、分析、插桩、验证和执行。
+6. `release-assets.json` 的 108 个文件摘要一致；证据清单同时覆盖目录外发布资产。
 7. 发布验收还必须让 `release-identity.json` 成为 `released`；候选树的 `blocked` 或
    `candidate` 不能作为发布完成证据。
 
@@ -102,11 +103,11 @@ sh .github/actions/liwenfuel-audit/audit.sh \
 
 发布后从公开入口重新安装 Action 指定的包版本，记录包名、版本、CLI 回显、自描述输出
 摘要和可执行文件摘要，再与发布索引逐项比较。身份不符时停止晋级，不用放宽版本检查掩盖差异。
-公开 Mooncakes `0.2.0` 回显 `liwenfuel 0.2.0 (LFS-1)`，`cost-table` 与 `spec` 合成摘要与
-当次候选 CLI 一致；可执行文件字节因构建目录不同而不做等值比较。
+公开 Mooncakes `0.3.0` 回显 `liwenfuel 0.3.0 (LFS-1)`，`cost-table` 与 `spec` 合成摘要与
+当次 Gate 的 CLI 一致；可执行文件字节因构建目录不同而不做等值比较。
 
 ## 8. 记录模板
 
 复现记录至少包含：源码 SHA、标签解引用、平台、工具链版本、依赖摘要、Gate 日志、
-证据清单摘要、CLI 回显与 SHA-256、五个演示结果、自有模块 SHA-256、预算与处理决定。
+证据清单摘要、CLI 回显与 SHA-256、七个演示结果、自有模块 SHA-256、预算与处理决定。
 缺少外部运行链接时，只能写成项目内复现，不能写成第三方采用。

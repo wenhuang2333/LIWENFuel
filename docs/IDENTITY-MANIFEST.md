@@ -67,7 +67,7 @@ indices|original-prefix-preserved
 
 ```
 identity-manifest-v1
-tool=liwenfuel@0.2.0
+tool=liwenfuel@0.3.0
 spec=LFS-1
 identity|<kind>|<id>|<status>|<sha256>
 format|<id>|<purpose>
@@ -82,14 +82,15 @@ incomparable|<label>
 
 ## 5 公开格式
 
-`formats` 列出**承担身份绑定的格式**，不是全部 CLI 报告；普通运行报告的统一版本 `report-v1` 不在其中。共 17 项：
+`formats` 列出**承担身份绑定的格式**，不是全部 CLI 报告；普通运行报告的统一版本 `report-v1` 不在其中。共 29 项：
 
 | 组 | 格式 |
 | --- | --- |
 | 契约与组件 | `contract-description-v1`、`canonical-abi-map-v1`、`canonical-abi-report-v1`、`canonical-abi-boundary-v1`、`component-receipt-v1` |
 | 证明与门禁 | `proof-gate-policy-v1`、`liwenfuel-proof-v1` |
 | 预算上下文 | `invocation-context-report-v1`、`future-context-report-v1`、`stream-context-report-v1` |
-| GC 分析 | `gc-profile-v1`、`gc-admission-v1`、`gc-type-graph-v1`、`gc-instruction-inventory-v1`、`gc-cost-model-v1`、`gc-metering-plan-v1`、`gc-plan-check-v1` |
+| GC 分析 | `gc-profile-v1`、`gc-admission-v1`、`gc-type-graph-v1`、`gc-instruction-inventory-v1`、`gc-cost-model-v1`、`gc-metering-plan-v1`、`gc-plan-check-v1`、`gc-cost-sites-v1`、`gc-precharge-plan-v1` |
+| GC 插桩与运行期 | `gc-instrument-v1`、`gc-instrument-check-v1`、`gc-instrument-v2`、`gc-instrument-check-v2`、`gc-run-report-v2`、`gc-run-report-v3`、`gc-receipt-v1`、`gc-receipt-check-v1`、`gc-bound-v1`、`gc-vector-pack-v2` |
 
 `evidence_capabilities` 把证明能力映射到具体证明格式：`coverage` → `liwenfuel-proof-v1/coverage-v1`，`bound` → `liwenfuel-proof-v1/bound-v1`。验证层级沿用现有 V1–V4：
 
@@ -140,7 +141,9 @@ liwenfuel check-identity docs/vectors/identity/identity-manifest-v1.json --json
 liwenfuel check-identity docs/vectors/identity/identity-manifest-v1.json -o FILE
 ```
 
-审计 Action 的 `identity-vector` 输入把同一检查接入 CI：预算审计通过后，Action 从本次 run 目录调用 `identity_gate.sh`，运行 `check-identity` 并要求报告 `status=compatible` 且三个不兼容计数全为零；兼容报告写为 `identity-compat.json`，以独立 artifact 上传。该步骤是可选的，未提供 `identity-vector` 时 Action 行为不变。所选 CLI 必须包含 `check-identity`；公开 `0.2.0` 尚未包含该命令，因此当前需用 `cli-path` 指向候选构建，默认安装路径会 fail-closed。
+审计 Action 的 `identity-vector` 输入把同一检查接入 CI：预算审计通过后，Action 从本次 run 目录调用 `identity_gate.sh`，运行 `check-identity` 并要求报告 `status=compatible` 且三个不兼容计数全为零；兼容报告写为 `identity-compat.json`，以独立 artifact 上传。该步骤是可选的，未提供
+`identity-vector` 时 Action 行为不变。公开 `0.3.0` 已包含 `check-identity`，默认安装
+路径可直接使用，`cli-path` 仍可用于本地候选构建。
 
 ## 8 命令与 Schema
 
@@ -150,7 +153,7 @@ liwenfuel identity-manifest --json     # identity-manifest-v1
 liwenfuel identity-manifest -o FILE    # 原子写入报告，同时打印摘要或 JSON
 ```
 
-`docs/schema/identity-manifest.schema.json` 是封闭 Schema：固定 9 个身份、17 个格式、4 个层级、2 项证据能力、2 个适配器、3 个观测阶段和 6 个不可比较类别；身份数组按 kind 固定顺序，适配器数组固定顺序和六位能力；摘要字段使用严格结尾的 SHA-256 模式。`docs/schema/identity-compat.schema.json` 约束兼容性报告：`compatible` 必须三个不兼容计数全为零，`incompatible` 至少一个计数非零；`added` 行的参考侧字段为 `null`，`removed` 行的当前侧字段为 `null`，未变化行两侧 ID 必须存在；格式行只记 `added` / `removed`，适配器行在 `capability-changed` 时必须列出至少一个 `<能力位>=<旧值>-><新值>`。
+`docs/schema/identity-manifest.schema.json` 是封闭 Schema：固定 9 个身份、29 个格式、4 个层级、2 项证据能力、2 个适配器、3 个观测阶段和 6 个不可比较类别；身份数组按 kind 固定顺序，适配器数组固定顺序和六位能力；摘要字段使用严格结尾的 SHA-256 模式。`docs/schema/identity-compat.schema.json` 约束兼容性报告：`compatible` 必须三个不兼容计数全为零，`incompatible` 至少一个计数非零；`added` 行的参考侧字段为 `null`，`removed` 行的当前侧字段为 `null`，未变化行两侧 ID 必须存在；格式行只记 `added` / `removed`，适配器行在 `capability-changed` 时必须列出至少一个 `<能力位>=<旧值>-><新值>`。
 
 ## 9 不变量
 
@@ -180,4 +183,4 @@ python3 script/schema_check.py
 
 ## 11 边界
 
-清单只汇总已有身份与契约，不实现规范治理：变更、弃用、旧版本验证与外部工具兼容规则尚未发布。它不校验证书或收据，不替代 `proof-gate`，也不把 LFS-1 声明为其他工具必须采用的公共标准。GC 与 Component 的支持状态仍由各自 Profile 与命令决定。Action 的 `identity-vector` 门禁要求所选 CLI 提供 `check-identity`；公开 `0.2.0` 不含该命令，需用 `cli-path` 指向候选构建。
+清单只汇总已有身份与契约，不实现规范治理：变更、弃用、旧版本验证与外部工具兼容规则尚未发布。它不校验证书或收据，不替代 `proof-gate`，也不把 LFS-1 声明为其他工具必须采用的公共标准。GC 与 Component 的支持状态仍由各自 Profile 与命令决定。Action 的 `identity-vector` 门禁要求 CLI 提供 `check-identity`；公开 `0.3.0` 已包含该命令，默认安装路径可直接使用。

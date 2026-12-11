@@ -2,24 +2,57 @@
 package "zhanshishan/liwenfuel/src/liwenfuel"
 
 import {
+  "zhanshishan/liwenfuel/src/component",
   "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/gcprofile",
+  "zhanshishan/liwenfuel/src/identity",
   "zhanshishan/liwenfuel/src/instrument",
+  "zhanshishan/liwenfuel/src/plan",
+  "zhanshishan/liwenfuel/src/proof",
   "zhanshishan/liwenfuel/src/verify",
   "zhanshishan/liwenfuel/src/wasm",
 }
 
 // Values
+pub fn analyse(Bytes) -> Array[@plan.BoundResult] raise @wasm.LfError
+
+pub fn bound(Bytes, export_name? : String) -> @plan.BoundReport raise @wasm.LfError
+
 pub fn bound_bounded_json(String, Int64, Int64) -> String
 
 pub fn bound_unbounded_json(String, String, Int32, Int32, Array[Int32]) -> String
 
+pub fn check_coverage(@proof.CoverageProof, Bytes, Bytes) -> @proof.ProofCheck
+
+pub fn component_graph(Bytes) -> @component.ComponentGraph raise @component.ComponentError
+
+pub fn component_graph_diff(Bytes, Bytes) -> @component.ComponentGraphDiff raise @component.ComponentError
+
+pub fn default_config() -> @instrument.Config
+
 pub fn default_cost_model() -> @cost.CostModel
+
+pub fn gc_bound(Bytes, export_name? : String) -> @gcprofile.GcBoundReport raise @wasm.LfError
+
+pub fn gc_check_instrument(Bytes, Bytes) -> @gcprofile.GcInstrument2CheckReport raise @wasm.LfError
+
+pub fn gc_core_charge_summary(Bytes) -> (Int32, Int64) raise @wasm.LfError
+
+pub fn gc_instrument(Bytes) -> (Bytes, @gcprofile.GcInstrument2Report) raise @wasm.LfError
+
+pub fn identity_manifest() -> @identity.IdentityManifest
 
 pub fn instrument(Bytes, @instrument.Config) -> @instrument.InstrumentResult raise @wasm.LfError
 
 pub fn instrument_checked(Bytes, @instrument.Config) -> (@instrument.InstrumentResult, @verify.VerifyReport) raise @wasm.LfError
 
+pub fn instrument_checked_default(Bytes) -> (@instrument.InstrumentResult, @verify.VerifyReport) raise @wasm.LfError
+
+pub fn instrument_default(Bytes) -> @instrument.InstrumentResult raise @wasm.LfError
+
 pub fn instrument_report_json(String, String, String, String, String, Int64, Int32, Int32, String, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Array[String]) -> String
+
+pub fn prove_coverage(Bytes, Bytes) -> @proof.CoverageProof raise @proof.ProveError
 
 pub fn rule_id(@cost.CostModel) -> String
 

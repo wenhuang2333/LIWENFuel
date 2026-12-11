@@ -31,7 +31,7 @@ fn prepare_metered(tag : String) -> String {
   }
   let path = fixture_tmp("liwenfuel_run_" + tag + ".wasm")
   let _ = try @fs.write_bytes_to_file(path, out.bytes) catch {
-    e => {
+    _ => {
       println("write failed")
     }
   } noraise {
@@ -59,7 +59,7 @@ async test "Phase3 run --fuel sets a budget on one V8 instance" {
   let (code, out) = try @process.collect_stdout(run_cli_path(), [
     "run", path, "--invoke", "run", "--engine", "v8", "--fuel", "100", "--json",
   ]) catch {
-    e => {
+    _ => {
       println("spawn failed")
       return
     }
@@ -88,7 +88,7 @@ async test "Phase3 exhausted budget is classified fuel_exhausted" {
   let (code, out) = try @process.collect_stdout(run_cli_path(), [
     "run", path, "--invoke", "run", "--engine", "v8", "--fuel", "0", "--json",
   ]) catch {
-    e => {
+    _ => {
       println("spawn failed")
       return
     }
@@ -112,7 +112,7 @@ async test "Phase3 wasm5 refuses --fuel instead of ignoring it" {
   let (code, out) = try @process.collect_stdout(run_cli_path(), [
     "run", path, "--invoke", "run", "--fuel", "100",
   ]) catch {
-    e => {
+    _ => {
       println("spawn failed")
       return
     }

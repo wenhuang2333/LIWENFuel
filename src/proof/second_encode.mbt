@@ -124,6 +124,25 @@ fn second_encode_instr(instr : @wasm.Instr) -> Bytes {
         out.push(t)
       }
     }
+    @wasm.Imm::SelectTypeBytes(bytes) => {
+      for b in bytes.to_array() {
+        out.push(b)
+      }
+    }
+    @wasm.Imm::BrOnCast(flags, label, source, target) => {
+      out.push(flags.to_byte())
+      second_push_uleb(out, label)
+      if source < 0 {
+        out.push((-source).to_byte())
+      } else {
+        second_push_sleb32(out, source)
+      }
+      if target < 0 {
+        out.push((-target).to_byte())
+      } else {
+        second_push_sleb32(out, target)
+      }
+    }
   }
   Bytes::from_array(out)
 }

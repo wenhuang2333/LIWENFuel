@@ -1,3 +1,3 @@
 gc-phase-c108: 11 vector cases replayed; probe and corpus instrument deterministically
 gc-phase-c108: external wasm-tools validate 11/11 modules accepted
-gc-phase-c108: 57/57 cases passed
+gc-phase-c108: 58/58 cases passed

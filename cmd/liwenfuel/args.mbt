@@ -63,6 +63,8 @@ pub struct Opts {
   mut under_bound : String?
   /// Check one verified invocation without instantiating the module.
   mut admission_only : Bool
+  /// `--receipt`：gc-run 额外写出的 GC 运行期收据
+  mut receipt : String?
 }
 
 ///|
@@ -100,6 +102,7 @@ fn empty_opts() -> Opts {
     params: [],
     under_bound: None,
     admission_only: false,
+    receipt: None,
   }
 }
 
@@ -186,6 +189,9 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
     } else if a == "--param" {
       i = i + 1
       o.params.push(need(argv, i, "--param"))
+    } else if a == "--receipt" {
+      i = i + 1
+      o.receipt = Some(need(argv, i, "--receipt"))
     } else if a == "--under-bound" {
       i = i + 1
       o.under_bound = Some(need(argv, i, "--under-bound"))

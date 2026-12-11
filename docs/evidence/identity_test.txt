@@ -4,7 +4,7 @@
   deterministic output: ok
   -o writes the same JSON: ok
   positional rejected: ok
-  nine distinct kinds: ok
+  fifteen distinct kinds: ok
   cost model frozen: ok
   gc profile status: ok
   gc cost evaluating: ok

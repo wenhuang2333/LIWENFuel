@@ -7,15 +7,15 @@
 
 | 项 | 当前值 / 入口 | 状态 |
 | --- | --- | --- |
-| 受测源码提交 | `docs/evidence/release-identity.json` 的 `source.tested_commit` | 候选源码已提交并推送到远端 `main`；与证据清单 `source.git_sha` 一致 |
-| 现有 `v0.1.1` 解引用 | `b64d439145a9d5b0df49fccfbea34c1b6c2218b3` | 已有；不是本轮候选修复 |
-| 新发布标签 | `v0.2.0`，解引用值见 `docs/evidence/release-identity.json` | 指向本轮受测源码提交，与证据提交分开 |
-| 公开包 | `zhanshishan/liwenfuel/cmd/liwenfuel@0.2.0` | 安装成功且 CLI 回显 `liwenfuel 0.2.0 (LFS-1)`；历史 `0.1.1` 回显 `0.1.0`；记录见 `docs/evidence/public-install.txt` 与 `consumer-install.json` |
+| 受测源码提交 | `docs/evidence/release-identity.json` 的 `source.tested_commit` | 已推送到 `origin/main`；与证据清单 `source.git_sha` 一致 |
+| 现有 `v0.1.1` 解引用 | `b64d439145a9d5b0df49fccfbea34c1b6c2218b3` | 已有；不是本轮修复 |
+| 新发布标签 | `v0.3.0`；`docs/evidence/release-identity.json` 的 `tag` | 已创建并推送，指向受测源码提交 |
+| 公开包 | `zhanshishan/liwenfuel/cmd/liwenfuel@0.3.0` | 已发布并从公开注册表安装，CLI 回显 `liwenfuel 0.3.0 (LFS-1)`；历史 `0.1.1` 回显 `0.1.0`，记录见 `docs/evidence/consumer-install.json` |
 | 候选 CLI 身份 | `docs/evidence/cli-identity.txt` | 当次构建版本、路径、可执行文件 SHA-256 与自描述输出摘要 |
 | 工具链与依赖 | `script/toolchain.lock`、`moon.mod`、`docs/evidence/toolchain-lock.txt` | 已锁定并验证 |
-| 发布身份 | `docs/RELEASE-INDEX.md`、`docs/evidence/release-identity.json` | 清单已建立；消费者记录须来自公开注册表，否则保持 fail-closed |
-| 发布资产 | `docs/evidence/release-assets.json` | 92 个文件，10 项反例通过 |
-| 安装说明 | `README.mbt.md`、`docs/REPRODUCIBILITY.md` | 已提供；公开 `0.2.0` 重取身份已核对 |
+| 发布身份 | `docs/RELEASE-INDEX.md`、`docs/evidence/release-identity.json` | 当次清单为 `released`，阻断项为空 |
+| 发布资产 | `docs/evidence/release-assets.json` | 资产清单、反例检查与溯源 statement 均为当次 Gate 产物 |
+| 安装说明 | `README.mbt.md`、`docs/REPRODUCIBILITY.md` | 已提供；公开 `0.3.0` 重取身份已核对 |
 
 ## 证据与规格
 
@@ -36,6 +36,9 @@
 | 性能基线与趋势 | `docs/PERF-TREND.md`、`docs/evidence/perf-baseline.json`、`docs/evidence/perf-trend.json`；7 模块三阶段共 42 项比较，41 在 10% 带内、1 项小模块计时越界，0 增删 |
 | 校准观测与趋势 | `docs/CALIBRATION-OBSERVATORY.md`、`docs/evidence/calibration-observatory.json`、`docs/evidence/calibration-trend.json`；11 个 workload 共 33 项比较，22 在带内、11 项变化，Fuel 11/11 稳定 |
 | C5 Future/Stream 生命周期 | `docs/FUTURE-CONTEXT.md`、`docs/STREAM-CONTEXT.md`、`docs/evidence/schema-check.txt`；两条路径都按待定轮询计数由宿主取消并在终帧后释放一次，CV-506/507 与 SV-606/607 复核；Future 单测 32/32、集成 64/64；Stream 单测 30/30、集成 68/68；Schema 67 项 |
+| 独立收据参考检查器 | `examples/reference_checker/receipt_check.py`、`docs/evidence/reference_receipt_test.txt`；Python 标准库实现，22/22 |
+| 真实 GC / Component 资产 | `examples/moonbit_gc/probe.wasm`、`examples/component/moonbit-add.component.wasm`、`script/gc_real_corpus_test.py`、`docs/evidence/gc_real_corpus_test.txt`；真实产物计量、独立复查与组件图比较，20 项 |
+| 发布溯源 | `docs/PROVENANCE.md`、`script/provenance.py`、`docs/evidence/provenance.json`、`docs/evidence/provenance-test.txt`；in-toto/SLSA 结构、108 个 subject 与本地 OpenSSH 签名，20/20 契约 |
 | 性能、变异、fuzz | `docs/evidence/benchmark.md`、`calibration.md`、`fuzz.txt`、`docs/evidence/check-summary.md` |
 | AI 辅助记录 | `docs/ai-log.md` |
 | 来源与许可 | `docs/SOURCES.md` |
@@ -43,7 +46,8 @@
 ## 示例、演示与评审
 
 - 真实 MoonBit 示例：`examples/moonbit_add/`、`docs/evidence/moonbit-example.txt`。
-- 五个演示：`demo/README.md`、`demo/01-instrument-verify.sh` 至 `demo/05-ci-action.sh`。
+- 门面库消费示例：`examples/facade_consumer/`、`docs/evidence/facade-consumer.txt`；独立模块只导入门面包。
+- 七个演示：`demo/README.md`、`demo/01-instrument-verify.sh` 至 `demo/07-component-graph.sh`。
 - 独立消费者夹具：`examples/ci_action_demo/`；真实本地预算 7 通过、6 阻断。
 - 技术贡献：`docs/TECHNICAL-CONTRIBUTIONS.md`。
 - 一页说明：`docs/ONE-PAGE.md`。

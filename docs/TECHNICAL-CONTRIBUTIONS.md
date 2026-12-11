@@ -36,7 +36,7 @@ UnclassifiedTrap。wasm5 进程适配器不提供调用后余额，V8 同实例�
 eager 提供精确基线，bounded-lazy 在检查布局与运行开销之间取舍。
 
 函数粒度的进一步消除仍是后续工作，不把当前结果外推为任意 Wasm 的静态上界。
-Component Model 与 Wasm-GC 当前只建立 Feature Profile 和拒绝边界，不宣称支持。
+Component Model 由 `component-inspect` / `component-check` 读取并比较外层图，Wasm-GC 在 `gc-restricted-2` 下准入并统一计量 Core 与 GC 站点；两者均未达到稳定支持。真实 MoonBit `wasm-gc` 产物 `examples/moonbit_gc/probe.wasm` 实测 36 个 GC 站点与 674 个 Core 计费点，独立复查 36/36、674/674 且逐字节擦除回原模块；V8 上原模块与插桩模块都输出 `5`、`6`，插桩侧扣费 615，导出 `_start` 无静态上界。组件夹具 `examples/component/moonbit-add.component.wasm` 读出 1 个 Core 模块、1 个实例、1 个 `lift` 与 `add3` 导出，自比较为 `identical`。
 
 ## 工程与生态贡献
 
@@ -50,12 +50,16 @@ Component Model 与 Wasm-GC 当前只建立 Feature Profile 和拒绝边界，�
   六维测试和运行时能力矩阵分开。不可比较项不进入通过率。
 - **消费者接入**：复合 Action 执行 Bound、Instrument、Verify，按显式预算阻断；独立
   消费者夹具不导入 LIWENFuel 包，可复制到其他 MoonBit 仓库。
+- **发布溯源**：in-toto Statement v1 与 SLSA provenance v1 predicate 绑定 108 个发布
+  资产、源码提交、Gate 退出码和工具链摘要；subject 摘要逐项从磁盘重算，OpenSSH
+  Ed25519 分离签名与计量检查分开报告。契约测试 20/20，见 `docs/PROVENANCE.md`。
 
 ## 设计取舍
 
 - 不新增 Wasm import，ABI 使用内部全局与导出函数：见 ADR-002。
 - 自研 decoder 与 SHA-256 以控制格式和摘要口径：见 ADR-003、ADR-010。
 - 验证器独立于规划器：见 ADR-008。
+- 收据提供第二语言实现：`examples/reference_checker/receipt_check.py` 只按规范核对静态不变量，不导入 LIWENFuel；V8 重放仍由 `gc-check-receipt` 承担，两者不互相替代。
 - wasm5 采用进程适配器，不用其 internal API：见 ADR-011。
 - 不把 Fuel 当作 CPU 时间、内存或 I/O 的统一替代，也不在缺少共同环境时做绝对性能排名。
 

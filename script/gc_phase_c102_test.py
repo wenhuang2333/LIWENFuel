@@ -30,7 +30,7 @@ FAILURES = []
 
 PROBE = ROOT / "examples/moonbit_gc/probe.wasm"
 PROBE_SHA256 = "04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493"
-PROBE_REPORT_SHA = "bee58a935e86c1be6428c76a27ef79411ecbab3cd75bf398f44ac15db35e8298"
+PROBE_REPORT_SHA = "52462e8c52118e95c12b8d8f73bb7ba7eba5c5d08e4abed7fd9a2f718a394651"
 WAT = run_path(str(ROOT / "script/gc_phase_c101_test.py"), run_name="not_main")["WAT"]
 
 
@@ -152,9 +152,10 @@ def main():
     case("v1 profile message", "supports gc-restricted-2 only" in err, err.strip()[:120])
     ref_i31 = work / "ref-i31.wasm"
     if ref_i31.exists():
-        rc, _, err = run(cli, "gc-check-cost-sites", str(ref_i31))
-        case("ref.i31 refused", rc == 2, f"exit={rc}")
-        case("ref.i31 reason", "GC ref.i31" in err, err.strip()[:120])
+        rc, doc, out, err = json_command(cli, "gc-check-cost-sites", str(ref_i31), "--json")
+        case("ref.i31 accepted", rc == 0, f"exit={rc} {err.strip()[:120]}")
+        case("ref.i31 verified", doc is not None and doc.get("status") == "verified",
+             str(doc.get("status")) if doc else out[:120])
     rc, _, err = run(cli, "gc-check-cost-sites", str(work / "missing.wasm"))
     case("missing input", rc == 2, f"exit={rc}")
     bad = work / "bad.wasm"

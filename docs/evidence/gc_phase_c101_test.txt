@@ -1,3 +1,3 @@
 gc-phase-c101: external wasm-tools validate 10/10 modules accepted
-gc-phase-c101: probe costs 32 resolved / 4 unresolved; model 50a86cc61172
+gc-phase-c101: probe costs 32 resolved / 4 unresolved; model 0f942b9e8eed
 gc-phase-c101: 109/109 cases passed

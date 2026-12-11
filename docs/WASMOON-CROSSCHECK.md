@@ -1,0 +1,84 @@
+# wasmoon 第二运行时差分
+
+`script/wasmoon_crosscheck_test.py` 把 `gc-restricted-2` 向量包同时放到 V8 与
+[`Milky2018/wasmoon`](https://github.com/Milky2018/wasmoon) 上执行。V8 由
+`liwenfuel gc-run` 提供燃料账本；wasmoon 提供第二个 Wasm-GC 运行时的语义观测：
+stdout、正常完成与 Trap 分类。
+
+这不是第二份燃料账本。wasmoon CLI 不暴露 Fuel 计数，因此账本比较仍只在 V8 内
+（original 与 metered 的结果一致、`charged` 由插桩片段记录）。wasmoon 的作用是
+排除“只有 V8 能跑”的语义偏差，并为 Component Model 制品提供独立的
+解析、校验与调用。
+
+## 安装
+
+```sh
+moon install Milky2018/wasmoon/cmd/wasmoon@0.22.0 --bin "$PWD/temp/wasmoon_bin"
+export LIWENFUEL_WASMOON="$PWD/temp/wasmoon_bin/wasmoon"
+```
+
+wasmoon 是外部工具，不进入 `moon.mod` 依赖，也不参与发布身份。未安装时脚本与
+门禁返回 77（not executed），不影响核心门禁。
+
+## 运行
+
+```sh
+python3 script/wasmoon_crosscheck_test.py
+python3 script/wasmoon_crosscheck_test.py --json
+python3 script/wasmoon_crosscheck_test.py --out docs/evidence/wasmoon-crosscheck.txt
+```
+
+工具路径来自 `--cli` / `--wasmoon` 或 `LIWENFUEL_WASMOON`，缺省为
+`_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe` 与 `PATH` 中的 `wasmoon`。
+
+## 覆盖矩阵
+
+`docs/vectors/gc/vector-pack-v2.json` 的 11 个案例，加上脚本内置的无环分支与
+无环直接调用夹具，共 13 个：9 个执行并在两个引擎上一致，4 个按原因跳过。
+
+| 案例 | 结果 | 说明 |
+| --- | --- | --- |
+| `probe` | agree (text) | 两行 stdout `5`、`6`；V8 charged 615 |
+| `corpus` | agree (text) | 两行 stdout `8`、`2`；V8 charged 815 |
+| `resolved-array-new` | agree (text) | `5`；charged 11 |
+| `resolved-zero` | agree (text) | `0`；charged 6 |
+| `resolved-fixed` | agree (typed-ref) | V8 结果为 null，wasmoon 打印 `array:0` |
+| `unresolved-new` | agree (text) | 传参 `0`；charged 6 |
+| `ref-i31` | agree (typed-ref) | V8 `5`，wasmoon 打印 `i31:5`，数值一致 |
+| `resolved-fill` | skipped | 形参是 `(ref $a)`，CLI 无法从 JSON 构造 GC 引用 |
+| `unresolved-copy` | skipped | 三个形参均为 GC 引用 |
+| `negative-length` | skipped | `gc-instrument` 按 `LF-E002` 拒绝负长度预扣 |
+| `no-gc` | skipped | 准入状态 `not-gc` |
+
+## 组件制品
+
+`examples/component/moonbit-add.component.wasm` 由真实 MoonBit `wasm-gc` 产物
+（`examples/moonbit_add` 的 `add3`）经 `wasm-tools component embed` 与
+`component new` 生成，不是手写字节。`examples/component/build.sh` 可重建：
+
+```sh
+WASM_TOOLS=wasm-tools sh examples/component/build.sh
+```
+
+当前制品 499 字节，sha256
+`ed5c0ffff64f988480f77fc1b5af497548f45161ce2f1ee4956d104dc1425447`。差分脚本检查：
+
+- `wasmoon component --validate` 输出 `component validated ok`；
+- `wasmoon component --invoke add3 --arg 1 --arg 2 --arg 3` 返回 `[6]`。
+
+这证明制品是 wasmoon 能解析并执行的合法 Component，但不替代 LIWENFuel 的组件图
+检查；`component-inspect` 解析外层图（Core 模块、实例连线、alias、canon 选项与
+导出），`component-receipt` 仍只校验 8 字节头并绑定摘要。
+
+## 解释器与 JIT
+
+差分固定使用 `wasmoon run --no-jit`。同一批 GC 模块在 JIT 路径报
+`Function '_start' not found in JIT module`（`probe`、`corpus`），而解释器输出
+正确。该差异作为上游反馈记录，不改变本仓库的计量语义；等 wasmoon JIT 支持这些
+GC 产物后，可在脚本中去掉 `--no-jit` 再跑同一矩阵。
+
+## 退出码
+
+- 0：所有执行案例一致，组件校验与调用通过；
+- 1：任一案例不一致，或组件校验/调用失败；
+- 77：CLI 或 wasmoon 不可用，未执行。

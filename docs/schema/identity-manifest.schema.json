@@ -23,14 +23,14 @@
     "spec": { "const": "LFS-1" },
     "identities": {
       "type": "array",
-      "minItems": 9,
-      "maxItems": 9,
+      "minItems": 15,
+      "maxItems": 15,
       "items": { "$ref": "#/$defs/identity" }
     },
     "formats": {
       "type": "array",
-      "minItems": 17,
-      "maxItems": 17,
+      "minItems": 33,
+      "maxItems": 33,
       "items": { "$ref": "#/$defs/format" }
     },
     "verification_levels": {
@@ -87,7 +87,13 @@
             { "$ref": "#/$defs/identity_ruleset" },
             { "$ref": "#/$defs/identity_metering_layout" },
             { "$ref": "#/$defs/identity_gc_profile" },
-            { "$ref": "#/$defs/identity_gc_cost_model" }
+            { "$ref": "#/$defs/identity_gc_cost_model" },
+            { "$ref": "#/$defs/identity_gc_profile_v1" },
+            { "$ref": "#/$defs/identity_gc_profile_v2" },
+            { "$ref": "#/$defs/identity_gc_cost_model_v1" },
+            { "$ref": "#/$defs/identity_gc_cost_model_v2" },
+            { "$ref": "#/$defs/identity_gc_metering_layout_v1" },
+            { "$ref": "#/$defs/identity_gc_metering_layout_v2" }
           ]
         }
       }
@@ -120,12 +126,25 @@
             "ruleset",
             "metering_layout",
             "gc_profile",
-            "gc_cost_model"
+            "gc_cost_model",
+            "gc_profile_v1",
+            "gc_profile_v2",
+            "gc_cost_model_v1",
+            "gc_cost_model_v2",
+            "gc_metering_layout_v1",
+            "gc_metering_layout_v2"
           ]
         },
         "id": { "type": "string", "minLength": 1 },
         "status": {
-          "enum": ["frozen", "defined", "defined-unsupported", "evaluating"]
+          "enum": [
+            "frozen",
+            "defined",
+            "defined-unsupported",
+            "evaluating",
+            "defined-analysis",
+            "defined-decode"
+          ]
         },
         "sha256": { "$ref": "#/$defs/hex" }
       }
@@ -233,6 +252,78 @@
             "kind": { "const": "gc_cost_model" },
             "id": { "const": "gc-cost-v0" },
             "status": { "const": "evaluating" }
+          }
+        }
+      ]
+    },
+    "identity_gc_profile_v1": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "gc_profile_v1" },
+            "id": { "const": "gc-restricted-1" },
+            "status": { "const": "defined-analysis" }
+          }
+        }
+      ]
+    },
+    "identity_gc_profile_v2": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "gc_profile_v2" },
+            "id": { "const": "gc-restricted-2" },
+            "status": { "const": "defined-decode" }
+          }
+        }
+      ]
+    },
+    "identity_gc_cost_model_v1": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "gc_cost_model_v1" },
+            "id": { "const": "gc-cost-v1" },
+            "status": { "const": "defined-analysis" }
+          }
+        }
+      ]
+    },
+    "identity_gc_cost_model_v2": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "gc_cost_model_v2" },
+            "id": { "const": "gc-cost-v2" },
+            "status": { "const": "defined-decode" }
+          }
+        }
+      ]
+    },
+    "identity_gc_metering_layout_v1": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "gc_metering_layout_v1" },
+            "id": { "const": "gc-metering-layout-v1" },
+            "status": { "const": "defined" }
+          }
+        }
+      ]
+    },
+    "identity_gc_metering_layout_v2": {
+      "allOf": [
+        { "$ref": "#/$defs/identity" },
+        {
+          "properties": {
+            "kind": { "const": "gc_metering_layout_v2" },
+            "id": { "const": "gc-metering-layout-v2" },
+            "status": { "const": "defined" }
           }
         }
       ]

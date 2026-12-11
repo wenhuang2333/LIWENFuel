@@ -39,7 +39,7 @@ test "identical manifests are compatible with no changes" {
   let m = @identity.identity_manifest()
   let report = @identity.identity_compat_report(m, m)
   assert_eq(report.status, "compatible")
-  assert_eq(report.unchanged_entries, 9)
+  assert_eq(report.unchanged_entries, 15)
   assert_eq(report.added_entries, 0)
   assert_eq(report.incompatible_entries, 0)
   for entry in report.entries {
@@ -102,7 +102,7 @@ test "reference JSON roundtrips through the canonical digest" {
   assert_eq(report.reference_manifest_sha256, m.manifest_sha256)
   assert_eq(report.current_manifest_sha256, m.manifest_sha256)
   assert_eq(report.status, "compatible")
-  assert_eq(report.unchanged_entries, 9)
+  assert_eq(report.unchanged_entries, 15)
 }
 
 ///|

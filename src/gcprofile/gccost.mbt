@@ -215,15 +215,9 @@ pub fn gc_cost_rules_v1() -> Array[GcCostRule] {
 }
 
 ///|
-/// `gc-restricted-2` 解码范围（0x00–0x17）的成本规则。
+/// `gc-restricted-2` 解码范围（0x00–0x1E）的成本规则。
 pub fn gc_cost_rules_v2() -> Array[GcCostRule] {
-  let out : Array[GcCostRule] = []
-  for rule in gc_cost_rules() {
-    if rule.subopcode <= 0x17 {
-      out.push(rule)
-    }
-  }
-  out
+  gc_cost_rules()
 }
 
 ///|

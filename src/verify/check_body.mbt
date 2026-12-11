@@ -456,6 +456,7 @@ fn imm_equal(a : @wasm.Imm, b : @wasm.Imm) -> Bool {
     (@wasm.Imm::CallIndirect(x1, x2), @wasm.Imm::CallIndirect(y1, y2)) => x1 == y1 && x2 == y2
     (@wasm.Imm::RefType(x), @wasm.Imm::RefType(y)) => x == y
     (@wasm.Imm::ValTypes(x), @wasm.Imm::ValTypes(y)) => byte_arrays_equal(x, y)
+    (@wasm.Imm::SelectTypeBytes(x), @wasm.Imm::SelectTypeBytes(y)) => x == y
     (@wasm.Imm::BrTable(t1, d1), @wasm.Imm::BrTable(t2, d2)) =>
       d1 == d2 && int_arrays_equal(t1, t2)
     _ => false

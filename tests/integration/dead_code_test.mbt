@@ -52,3 +52,57 @@ test "verify: dead dynamic instruction does not yield VF-205" {
   }
   assert_true(report.ok)
 }
+
+///|
+/// 断言模块能插桩并通过验证。
+fn dead_code_assert_ok(body : Bytes, with_memory : Bool) -> Unit raise {
+  let report = instrument_and_verify(body, with_memory) catch {
+    _ => abort("instrument/verify failed")
+  }
+  if !report.ok {
+    for v in report.violations {
+      println(v.code + " " + v.message)
+    }
+  }
+  assert_true(report.ok)
+}
+
+///|
+/// 回归：`block; unreachable; block; nop; end; i32.const 1; drop; end; end`
+/// 中内层 block 的 end 只关闭嵌套层，外层块仍在死区；`i32.const` 与 `drop`
+/// 不得被要求计量点。
+test "verify: one-level dead block does not clear the outer dead flag" {
+  // block; unreachable; block; nop; end; i32.const 1; drop; end; end
+  dead_code_assert_ok(b"\x02\x40\x00\x02\x40\x01\x0b\x41\x01\x1a\x0b\x0b", false)
+}
+
+///|
+/// 回归：两层嵌套 `block`/`loop` 的死区，内层 end 依次关闭后仍保持死区，
+/// 直到最外层 end 才恢复可达。
+test "verify: two-level dead nesting keeps the dead flag until the outer end" {
+  // block; unreachable; block; loop; nop; end; end; i32.const 1; drop; end; end
+  dead_code_assert_ok(
+    b"\x02\x40\x00\x02\x40\x03\x40\x01\x0b\x0b\x41\x01\x1a\x0b\x0b",
+    false,
+  )
+}
+
+///|
+/// 回归：死区内的 `if`/`else` 嵌套，else 与内层 end 都不能清掉外层死区。
+test "verify: dead if-else nesting does not revive the outer block" {
+  // block; unreachable; if; nop; else; nop; end; i32.const 1; drop; end; end
+  dead_code_assert_ok(
+    b"\x02\x40\x00\x04\x40\x01\x05\x01\x0b\x41\x01\x1a\x0b\x0b",
+    false,
+  )
+}
+
+///|
+/// 回归：死区内嵌套 `block` 且含 `memory.grow`，不得因误判可达而产生 VF-205。
+test "verify: dead memory.grow inside nested block yields no VF-205" {
+  // block; unreachable; block; i32.const 0; memory.grow; drop; end; end; end
+  dead_code_assert_ok(
+    b"\x02\x40\x00\x02\x40\x41\x00\x40\x00\x1a\x0b\x0b\x0b",
+    true,
+  )
+}

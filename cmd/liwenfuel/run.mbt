@@ -181,7 +181,7 @@ async fn run_v8(
     Some(v) => v
     None => -1L
   }
-  let (code, out) = run_v8_exec(input, invoke, opts.args, budget)
+  let (code, out) = run_v8_exec(input, invoke, opts.args, budget, opts.start_fuel)
   if code != 0 {
     eprintln("node exited " + code.to_string())
     return 4
@@ -411,6 +411,7 @@ async fn run_v8_exec(
   invoke : String,
   args : Array[String],
   budget : Int64,
+  start_fuel : Int64?,
 ) -> (Int32, String) {
   let digest = @cert.sha256_hex(input)
   let stage_dir = make_stage_dir("liwenfuel-run")
@@ -438,10 +439,15 @@ async fn run_v8_exec(
     "LF_SET_BUDGET": "0",
     "LF_BUDGET": "",
     "LF_EXPECT_SHA256": digest,
+    "LF_START_FUEL": "",
   }
   if budget >= 0L {
     env["LF_SET_BUDGET"] = "1"
     env["LF_BUDGET"] = budget.to_string()
+  }
+  match start_fuel {
+    Some(value) => env["LF_START_FUEL"] = value.to_string()
+    None => ()
   }
   let argv : Array[String] = [script, staged, invoke]
   for a in args {

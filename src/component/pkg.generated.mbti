@@ -6,6 +6,10 @@ pub const COMPONENT_CHECK_SCHEMA_VERSION : String = "component-receipt-check-v1"
 
 pub const COMPONENT_ERROR_SCHEMA_VERSION : String = "component-receipt-error-v1"
 
+pub const COMPONENT_GRAPH_DIFF_SCHEMA_VERSION : String = "component-graph-diff-v1"
+
+pub const COMPONENT_GRAPH_SCHEMA_VERSION : String = "component-graph-v1"
+
 pub const COMPONENT_JOB_SCHEMA_VERSION : String = "component-receipt-job-v1"
 
 pub const COMPONENT_MAX_COMPONENT_BYTES : Int32 = 67108864
@@ -24,7 +28,11 @@ pub fn component_error_json(String, String, String) -> String
 
 pub fn component_header_error(Bytes) -> String
 
+pub fn diff_component_graph(ComponentGraph, ComponentGraph) -> ComponentGraphDiff
+
 pub fn make_component_receipt(ComponentJob, Bytes, String, Bytes, Bytes, Bytes, Bytes) -> ComponentReceipt raise ComponentError
+
+pub fn parse_component_graph(Bytes) -> ComponentGraph raise ComponentError
 
 pub fn parse_component_job(String) -> ComponentJob raise ComponentError
 
@@ -79,6 +87,82 @@ pub(all) struct ComponentCoreReceipt {
   start_fuel : Int64
   max_segment_cost : Int64
   max_overrun_fuel : Int64
+}
+
+pub(all) struct ComponentGraph {
+  sha256 : String
+  version : Int32
+  layer : Int32
+  sections : Array[String]
+  core_modules : Array[ComponentGraphModule]
+  core_instances : Array[ComponentGraphInstance]
+  aliases : Array[ComponentGraphAlias]
+  canons : Array[ComponentGraphCanon]
+  exports : Array[ComponentGraphExport]
+  opaque_sections : Array[ComponentGraphSection]
+  mut nested_components : Int32
+  nested_component_digests : Array[String]
+}
+pub fn ComponentGraph::to_json(Self) -> String
+
+pub(all) struct ComponentGraphAlias {
+  index : Int32
+  scope : String
+  sort : String
+  instance_index : Int32
+  name : String
+  outer_count : Int32
+  outer_index : Int32
+}
+
+pub(all) struct ComponentGraphCanon {
+  index : Int32
+  kind : String
+  core_func_index : Int32
+  func_index : Int32
+  type_index : Int32
+  options : Array[String]
+}
+
+pub(all) struct ComponentGraphDiff {
+  status : String
+  expected_sha256 : String
+  actual_sha256 : String
+  differences : Array[String]
+}
+pub fn ComponentGraphDiff::to_json(Self) -> String
+
+pub(all) struct ComponentGraphExport {
+  index : Int32
+  name : String
+  kind : String
+  item_index : Int32
+  has_type : Bool
+}
+
+pub(all) struct ComponentGraphInstance {
+  index : Int32
+  kind : String
+  module_index : Int32
+  arguments : Int32
+  argument_items : Array[(String, Int32)]
+  exports : Int32
+  export_items : Array[(String, String, Int32)]
+}
+
+pub(all) struct ComponentGraphModule {
+  index : Int32
+  offset : Int32
+  bytes : Int32
+  sha256 : String
+}
+
+pub(all) struct ComponentGraphSection {
+  id : Int32
+  name : String
+  offset : Int32
+  bytes : Int32
+  sha256 : String
 }
 
 pub(all) struct ComponentJob {

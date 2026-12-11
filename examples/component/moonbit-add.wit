@@ -1,0 +1,5 @@
+package demo:add;
+
+world add {
+  export add3: func(a: s32, b: s32, c: s32) -> s32;
+}

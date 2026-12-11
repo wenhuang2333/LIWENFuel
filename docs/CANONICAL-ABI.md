@@ -7,7 +7,7 @@
 - 核对契约身份（C0）、原件与插桩件摘要、规则身份、验证等级和账本分区；
 - 列出未标注函数与宿主导入，不把未覆盖部分算作已归属。
 
-这是研究原型，不是 Component Model 支持声明。LIWENFuel 不解析 WIT 或 Component 二进制，不重建绑定生成器，也不把宿主内部分配、调度与等待时间计入确定性燃料。C5 的 Future/Stream 续体预算传播按 DOC-16 的异步扩展单独发布 Profile：Future 见 `docs/FUTURE-CONTEXT.md`，Stream 见 `docs/STREAM-CONTEXT.md`。
+这是研究原型，不是 Component Model 支持声明。C0–C4 不解析 WIT 文本或 Canonical ABI 选项语义，也不重建绑定生成器；`component-inspect` 另行读取组件外层图（见 `docs/COMPONENT-GRAPH.md`）。两者都不把宿主内部分配、调度与等待时间计入确定性燃料。C5 的 Future/Stream 续体预算传播按 DOC-16 的异步扩展单独发布 Profile：Future 见 `docs/FUTURE-CONTEXT.md`，Stream 见 `docs/STREAM-CONTEXT.md`。
 
 ## 1 命令
 
@@ -237,7 +237,7 @@ checks[6]
 
 ## 7 边界
 
-- 不解析 WIT、Component 二进制或 Canonical ABI；`contract-id`、`abi-meter` 与 `abi-boundary` 都只消费外部工具的规范化输出。
+- `contract-id`、`abi-meter` 与 `abi-boundary` 不解析 WIT 或 Component 二进制，只消费外部工具的规范化输出；`component-inspect` 另行读取组件外层图，但不解析 Canonical ABI 选项语义。
 - 不生成可证明组件图完整的收据；`component-receipt` 只绑定单层制品身份、契约、ABI 版本和两套 Core 收据，不解析组件图、实例连线或 Canonical ABI 选项。`abi-boundary` 的 `invocation_id` 与 `run-context` 的 `context_id` 仍不是组件收据。Component header 仍按 `LF-E002` 拒绝。
 - 组件二进制在 C4 中只校验 8 字节头并求 SHA-256 与字节数，不校验组件图或内部结构；契约导出与 Core 导出名的映射由外部工具链负责。
 - 不证明标注本身正确。外部工具把业务函数标成 `guest-lower`，本原型只按标注分账；错误的标注会在账本里反映成错误归属。

@@ -465,3 +465,34 @@ fn find_char(s : String, from : Int, ch : Char) -> Int? {
   }
   None
 }
+
+///|
+/// RFC 8259 字符串转义（不含外层引号）。
+///
+/// 转义 `"`、`\` 与全部 C0 控制字符（`< 0x20`）；其余字符原样输出。
+/// 全仓 JSON 与规范文本编码共用这一个实现。
+pub fn json_escape(value : String) -> String {
+  let b = StringBuilder()
+  let hex = "0123456789abcdef"
+  for i in 0..<value.length() {
+    let code = value[i].to_int()
+    match code {
+      0x22 => b.write_string("\\\"")
+      0x5C => b.write_string("\\\\")
+      0x08 => b.write_string("\\b")
+      0x0C => b.write_string("\\f")
+      0x0A => b.write_string("\\n")
+      0x0D => b.write_string("\\r")
+      0x09 => b.write_string("\\t")
+      _ =>
+        if code < 0x20 {
+          b.write_string("\\u00")
+          b.write_char(hex[code >> 4].to_int().unsafe_to_char())
+          b.write_char(hex[code & 0x0F].to_int().unsafe_to_char())
+        } else {
+          b.write_char(code.unsafe_to_char())
+        }
+    }
+  }
+  b.to_string()
+}

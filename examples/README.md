@@ -25,3 +25,38 @@ sh examples/moonbit_add/run.sh
 ```
 
 没有 `node` 时执行步骤会明确标为 `not executed`。
+
+## moonbit_gc（真实 MoonBit wasm-gc 产物）
+
+`moonbit_gc/` 构建真实 `wasm-gc` 模块。`run.sh` 展示关闭 Profile 的
+`LF-E002` 拒绝、类型结构图与指令清单；`probe.wasm` 与 `corpus.wasm` 也在
+`gc-restricted-2` 下用于成本、计划、插桩、擦除与运行期差分。
+
+```sh
+sh examples/moonbit_gc/run.sh
+```
+
+## facade_consumer（门面库消费模块）
+
+`facade_consumer/` 是一个独立的 MoonBit 模块，只导入
+`zhanshishan/liwenfuel/src/liwenfuel` 门面包，演示上界、默认插桩、独立验证与
+身份清单读取。`moon.work` 把仓库根模块放进工作区，因此本地解析到 `0.3.0`
+候选源码；发布后同一布局可改用 `moon add zhanshishan/liwenfuel@0.3.0`。
+
+```sh
+sh examples/facade_consumer/run.sh
+```
+
+## component（真实 MoonBit 组件）
+
+`component/build.sh` 用 `moon build --target wasm-gc lib` 构建 `add3`，再经
+`wasm-tools component embed` / `component new` 生成
+`moonbit-add.component.wasm`。`component-inspect` 读取外层图，
+`component-check` 比较两份组件并定位模块、连线、Canonical 选项或嵌套组件
+的差异。
+
+```sh
+WASM_TOOLS=wasm-tools sh examples/component/build.sh
+liwenfuel component-inspect examples/component/moonbit-add.component.wasm --json
+liwenfuel component-check GOOD.wasm ACTUAL.wasm --json
+```

@@ -2,6 +2,7 @@
 
 本目录是发布资产的入口，深度材料仍在 `doc/`（DOC-01…DOC-16）。
 
+- [验收.md](验收.md) — 赛事验收、1209 评审差距对照与发布阻断
 - [PRODUCT.md](PRODUCT.md) — 产品定位与能力边界
 - [ARCHITECTURE.md](ARCHITECTURE.md) — 包结构、可信链路、不变量
 - [SECURITY.md](SECURITY.md) — 信任模型与已覆盖威胁
@@ -123,8 +124,14 @@
 - [GC-PHASE-C105-BASELINE.md](GC-PHASE-C105-BASELINE.md) — Phase B C105 预扣检查点基线：`gc-precharge-plan` 把 `gc-cost-v2` 的规则口径展开为 `precharge` / `runtime-precharge` 检查点，显式给出 `charge-base`、`checked-i64` 与 `precharge-then-trap`；probe 32/4、corpus 39/5，运行期总额 `null`；98/98 契约与逐站点金额交叉核对
 - [GC-PHASE-C106-BASELINE.md](GC-PHASE-C106-BASELINE.md) — Phase B C106 预扣计划独立重建基线：`gc-check-precharge-plan` 的第二实现从独立成本站点出发自行判定检查点、单位、规则字段与总额，probe 36/36、corpus 44/44 均 `verified`、0 差异，预期与实际摘要一致；84/84 契约、差异路径单元测试与 11 个模块的外部差分
 - [GC-PHASE-C107-BASELINE.md](GC-PHASE-C107-BASELINE.md) — Phase B C107 运行期预扣插桩基线：`gc-metering-layout-v2` 用暂存全局读取运行期长度、按 `checked-i64` 检查溢出、先扣费再执行并把操作数放回栈顶；probe 32/4、corpus 39/5，擦除逐字节相等，v8 扣费 39/67 且 wasm5 语义一致；159/159 契约与 93 个 schema 案例
-- [GC-PHASE-C108-BASELINE.md](GC-PHASE-C108-BASELINE.md) — Phase B C108 可重放向量基线：`gc-vector-pack-v2` 固定两个真实产物与九个夹具的准入、成本、计划、插桩、复查与擦除，11 个案例、652/652 项复放检查、`wasm-tools` 11/11 接受；57/57 契约与 11 个模块的外部差分- [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
-- [RELEASE-DECLARATIONS.md](RELEASE-DECLARATIONS.md) — CLI 目标声明与工作区检查边界：补齐 5 个 native-only 声明，工作区 wasm/wasm-gc/js 检查错误从 12/15/15 降到各自的唯一预期 `[4067]`，45/45 文件双向映射由 `script/declaration_test.py` 固定- [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
+- [GC-PHASE-C108-BASELINE.md](GC-PHASE-C108-BASELINE.md) — Phase B C108 可重放向量基线：`gc-vector-pack-v2` 固定两个真实产物与九个夹具的准入、成本、计划、插桩、复查与擦除，11 个案例、652/652 项复放检查、`wasm-tools` 11/11 接受；57/57 契约与 11 个模块的外部差分
+- [GC-PHASE-C109-BASELINE.md](GC-PHASE-C109-BASELINE.md) — Phase B C109 运行期收据基线：`gc-receipt-v1` 的密封观测与 `gc-check-receipt` 独立重放
+- [GC-RECEIPT.md](GC-RECEIPT.md) — GC 运行期收据格式、密封字段与独立检查器契约
+- [COMPONENT-GRAPH.md](COMPONENT-GRAPH.md) — 外层组件图读取与 `component-graph-diff-v1` 字段差异定位
+- [MWCBS-PACK.md](MWCBS-PACK.md) — MWCBS 可验证语料包与离线重放
+- [RELEASE-DECLARATIONS.md](RELEASE-DECLARATIONS.md) — CLI 目标声明与工作区检查边界：补齐 5 个 native-only 声明，工作区 wasm/wasm-gc/js 检查错误从 12/15/15 降到各自的唯一预期 `[4067]`，45/45 文件双向映射由 `script/declaration_test.py` 固定
+- [PROVENANCE.md](PROVENANCE.md) — 发布资产的 in-toto Statement v1、SLSA provenance v1 predicate、OpenSSH Ed25519 签名与复核边界
+- [CORPUS-HISTORY.md](CORPUS-HISTORY.md) — 两份语料报告的逐案例差异、六类归档与环境矩阵
 - [FAILURE-VECTORS.md](FAILURE-VECTORS.md) — 声明不支持向量的导出、摘要核对与重放状态
 - [PERF-TREND.md](PERF-TREND.md) — 机器可读性能基线、报告带与两次采集的趋势比较
 - [CALIBRATION-OBSERVATORY.md](CALIBRATION-OBSERVATORY.md) — Fuel/Wall 原始观测、比值与两次采集的趋势比较
@@ -135,4 +142,6 @@
 - [schema/](schema/) — CLI JSON Schema 与版本说明
 - [evidence/](evidence/) — 门禁证据与清单
 - [adr/](adr/) — 架构决策记录
+- [WASMOON-CROSSCHECK.md](WASMOON-CROSSCHECK.md) — wasmoon 解释器差分与真实组件夹具
+- [DEPRECATION-POLICY.md](DEPRECATION-POLICY.md) — 版本兼容、弃用与旧版本验证政策
 - [SOURCES.md](SOURCES.md) — 第三方来源与许可证

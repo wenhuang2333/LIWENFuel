@@ -42,6 +42,8 @@ async fn run_cli(argv : Array[String]) -> Int32 {
     "proof-gate" => cmd_proof_gate(argv)
     "run-context" => cmd_run_context(argv)
     "component-receipt" => cmd_component_receipt(argv)
+    "component-inspect" => cmd_component_inspect(argv)
+    "component-check" => cmd_component_check(argv)
     "check-component-receipt" => cmd_check_component_receipt(argv)
     "run-future" => cmd_run_future(argv)
     "run-stream" => cmd_run_stream(argv)
@@ -62,6 +64,8 @@ async fn run_cli(argv : Array[String]) -> Int32 {
     "gc-erase" => cmd_gc_erase(argv)
     "gc-check-instrument" => cmd_gc_check_instrument(argv)
     "gc-run" => cmd_gc_run(argv)
+    "gc-bound" => cmd_gc_bound(argv)
+    "gc-check-receipt" => cmd_gc_check_receipt(argv)
     "gc-check-plan" => cmd_gc_check_plan(argv)
     "gc-check-inventory" => cmd_gc_check_inventory(argv)
     "gc-check-graph" => cmd_gc_check_graph(argv)
@@ -77,7 +81,7 @@ async fn run_cli(argv : Array[String]) -> Int32 {
       0
     }
     "--version" | "-V" => {
-      println("liwenfuel 0.2.0 (LFS-1)")
+      println("liwenfuel 0.3.0 (LFS-1)")
       0
     }
     _ => {
@@ -141,6 +145,12 @@ fn print_usage() -> Unit {
     "  component-receipt <job.json>          bind contract, ABI, Core receipts and component artifact",
   )
   println(
+    "  component-inspect <component.wasm>    read core modules, wiring, canon options and exports",
+  )
+  println(
+    "  component-check <expected> <actual>   locate graph changes between two components",
+  )
+  println(
     "  check-component-receipt <receipt> <job>  recompute and compare a component receipt",
   )
   println(
@@ -199,6 +209,12 @@ fn print_usage() -> Unit {
   )
   println(
     "  gc-run <original.wasm> <metered.wasm> --export NAME [--profile gc-restricted-1|gc-restricted-2] [--fuel N] [--engine v8|wasm5|both]  runtime differential and static upper bound",
+  )
+  println(
+    "  gc-check-receipt <receipt.json> <original.wasm> <metered.wasm>  independently replay and check a GC receipt",
+  )
+  println(
+    "  gc-bound <module.wasm> [--export NAME]  conservative static bound for a loop-free GC export",
   )
   println(
     "  gc-check-plan <module.wasm> [--profile VERSION] [--plan FILE]  independently rebuild and compare the plan",

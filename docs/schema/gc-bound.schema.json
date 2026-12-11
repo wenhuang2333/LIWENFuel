@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/docs/schema/gc-bound.schema.json",
+  "title": "LIWENFuel GC static bound",
+  "description": "Conservative static bound for a gc-restricted-2 export. straight-line-static means no function body in the module has a branch, block, call, loop or try instruction. acyclic-static allows blocks, forward branches and direct calls when the direct-call graph is acyclic; each call site is weighted by the number of times its caller executes. Both kinds require no loop, no indirect/tail/imported call, no runtime-length site and statically priced GC/Core instructions. unbounded carries a reason.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "profile", "export", "module_sha256", "kind", "bound", "reason", "gc_sites", "gc_cost", "core_sites", "core_cost"],
+  "properties": {
+    "schema_version": { "const": "gc-bound-v1" },
+    "profile": { "const": "gc-restricted-2" },
+    "export": { "type": "string", "minLength": 1, "maxLength": 4096 },
+    "module_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}(?![\\s\\S])" },
+    "kind": { "enum": ["straight-line-static", "acyclic-static", "unbounded"] },
+    "bound": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "reason": { "type": "string", "maxLength": 128 },
+    "gc_sites": { "type": "integer", "minimum": 0 },
+    "gc_cost": { "type": "integer", "minimum": 0 },
+    "core_sites": { "type": "integer", "minimum": 0 },
+    "core_cost": { "type": "integer", "minimum": 0 }
+  }
+}

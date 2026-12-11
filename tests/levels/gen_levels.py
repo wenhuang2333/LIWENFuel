@@ -90,7 +90,11 @@ def instrument(src_bytes, name, start_fuel, policy="strict"):
     return name + ".metered.wasm"
 
 
-def write_vec(name, meta):
+def write_vec(name, meta, start_fuel=None):
+    # `start_fuel` 是插桩期写入模块的初始燃料，执行器需要它扣减 `start`
+    # 已消耗的部分；放在对象首位，便于按字段名直接读取。
+    if start_fuel is not None:
+        meta = {"start_fuel": start_fuel, **meta}
     with open(os.path.join(OUT, name + ".json"), "w") as f:
         json.dump(meta, f, indent=2)
         f.write("\n")
@@ -109,20 +113,20 @@ write_vec("c0_const_original", {
 write_vec("c0_const_metered", {
     "level": "C0", "module": c0_m, "invoke": "run",
     "expect": {"loads": True},
-})
+}, start_fuel=1000)
 
 # --- C1: guest semantics ---------------------------------------------------
 c1_m = instrument(module(b"\x41\x01\x41\x02\x6a\x0b"), "c1_add", 1000)
 write_vec("c1_add", {
     "level": "C1", "module": c1_m, "invoke": "run",
     "expect": {"result": "3", "trapped": False},
-})
+}, start_fuel=1000)
 # 业务 trap：unreachable
 c1_trap_m = instrument(module(b"\x00\x0b", ret=False), "c1_trap", 1000)
 write_vec("c1_trap", {
     "level": "C1", "module": c1_trap_m, "invoke": "run",
     "expect": {"trapped": True, "class": "guest_trap"},
-})
+}, start_fuel=1000)
 
 # --- C2: fuel ledger -------------------------------------------------------
 # 直线模块成本 3；预算 1000 ⇒ 剩余 997。
@@ -130,7 +134,7 @@ c2_m = instrument(module(b"\x41\x01\x41\x02\x6a\x0b"), "c2_ledger", 1000)
 write_vec("c2_ledger", {
     "level": "C2", "module": c2_m, "invoke": "run",
     "expect": {"fuel_before": 1000, "fuel_after": 997, "status": 0, "class": "completed"},
-})
+}, start_fuel=1000)
 
 # --- C3: exhaustion semantics ---------------------------------------------
 # 直线成本 3：预算 3 刚好够；预算 2 少 1；预算 0 为 0。
@@ -145,7 +149,7 @@ for tag, fuel, exp_class in [
         "level": "C3", "module": m, "invoke": "run",
         "budget": {"mode": "instrument", "start_fuel": fuel},
         "expect": {"class": exp_class},
-    })
+    }, start_fuel=fuel)
 
 # --- C4: dynamic-cost vectors ---------------------------------------------
 # 覆盖 cost-v1 声明的**每一类**动态成本公式，而不只是 memory.fill：
@@ -204,7 +208,7 @@ def add_c4(op, n, src, want, fuel=100000):
         "level": "C4", "module": m, "invoke": "run",
         "dynamic": {"op": op, "n": n},
         "expect": {"fuel_used": want},
-    })
+    }, start_fuel=fuel)
     c4_ops.setdefault(op, 0)
     c4_ops[op] += 1
 

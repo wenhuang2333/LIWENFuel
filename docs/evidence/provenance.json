@@ -1,0 +1,685 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "name": "docs/FEATURE-PROFILES.md",
+      "digest": {
+        "sha256": "b447ba6af61a81d2cb435e1f86f8e2883c6636feabff88889f0faa7cfba060f5"
+      }
+    },
+    {
+      "name": "docs/LFS-1.md",
+      "digest": {
+        "sha256": "dddf2440959176190194c0157144e3b0c38142e4d00d923364a816e9c2b9a87b"
+      }
+    },
+    {
+      "name": "docs/LIA-0.1.md",
+      "digest": {
+        "sha256": "21e671a1923f30c365067acea7aae5515453c60cf3f595e64cec814baa0ae62c"
+      }
+    },
+    {
+      "name": "docs/MWCBS.md",
+      "digest": {
+        "sha256": "60498d3344c78b6321efeeae45f6faacb8d07d5d42ca4fed5f997b852a67549e"
+      }
+    },
+    {
+      "name": "docs/evidence/corpus.json",
+      "digest": {
+        "sha256": "7e888c6773c45915a2f96fa4d84b473fe23acf17e7b72448637bced97ecb6760"
+      }
+    },
+    {
+      "name": "docs/evidence/corpus.md",
+      "digest": {
+        "sha256": "35516416847660ff3108d11f069837f1b807791b96ed73da68b4eae4e8c2fef2"
+      }
+    },
+    {
+      "name": "docs/schema/audit-summary.schema.json",
+      "digest": {
+        "sha256": "34b8a40d114911c900dedb39d0d759c5723c07bd8819235f8b690104e2c4b00a"
+      }
+    },
+    {
+      "name": "docs/schema/bound-admission.schema.json",
+      "digest": {
+        "sha256": "724c7c3cc2faef958077c5f44c8467ffe653dd1c20d73d46b81b925f1b383e00"
+      }
+    },
+    {
+      "name": "docs/schema/bound-proof.schema.json",
+      "digest": {
+        "sha256": "a157adbfdddc14a235d34cce0c6488f560e5570b57c99f1403bc777cae2f90a6"
+      }
+    },
+    {
+      "name": "docs/schema/bound-report.schema.json",
+      "digest": {
+        "sha256": "6ec1ba53715567f3f06893919bd043b8d3271a9991d592505adc0ec3daf958c7"
+      }
+    },
+    {
+      "name": "docs/schema/calibration-observatory.schema.json",
+      "digest": {
+        "sha256": "9a37e00b03e3de144afaba45d8e54382b1112e03dc2d8a2a5e3c245d1dc24a11"
+      }
+    },
+    {
+      "name": "docs/schema/calibration-trend.schema.json",
+      "digest": {
+        "sha256": "e9ab2cf603c4365ff4874761e5ef7c0bb746f3560235a2835391b15807768212"
+      }
+    },
+    {
+      "name": "docs/schema/canonical-abi-boundary.schema.json",
+      "digest": {
+        "sha256": "ab4ea34e3b876763c2f4b8545622a4c8d2849381833b70ce1e6a65c516c43400"
+      }
+    },
+    {
+      "name": "docs/schema/canonical-abi-error.schema.json",
+      "digest": {
+        "sha256": "365edb768ab2ed47deeb3062c03d6d2f559a2f76d1f744b0c98d9185c7c92c91"
+      }
+    },
+    {
+      "name": "docs/schema/canonical-abi-map.schema.json",
+      "digest": {
+        "sha256": "1665b6547b9493082739f2696fbbc96a53bb0ad8f771805081b51f46f362056d"
+      }
+    },
+    {
+      "name": "docs/schema/canonical-abi-report.schema.json",
+      "digest": {
+        "sha256": "29beced5ad0dfe847a2e094a1eb650043f4a58f65e4b48329c72d6c17597aba6"
+      }
+    },
+    {
+      "name": "docs/schema/capabilities.schema.json",
+      "digest": {
+        "sha256": "b7bfca793a9915e2c00fd06493a108fd5ae7d2db84cd1efa9c9bd3ccce4e15ec"
+      }
+    },
+    {
+      "name": "docs/schema/component-graph-diff.schema.json",
+      "digest": {
+        "sha256": "be63b0eafa5272ac30a19fd6d1c84e93a762921b7724564dfbb8b24c04b39cd2"
+      }
+    },
+    {
+      "name": "docs/schema/component-graph.schema.json",
+      "digest": {
+        "sha256": "49754fda3c69b6ea0fd467e128741c6db3d538638c4e0e01da9f62657cf22c1c"
+      }
+    },
+    {
+      "name": "docs/schema/component-receipt-check.schema.json",
+      "digest": {
+        "sha256": "4a3765b4fa1deff8c8d8614b6a2746f507c0697a67a82fc9be8f4f4a42c2a041"
+      }
+    },
+    {
+      "name": "docs/schema/component-receipt-error.schema.json",
+      "digest": {
+        "sha256": "b5e43d4d0cd6c79174edb955319257d6c43aca38ae15f555a4e08efa3a70800f"
+      }
+    },
+    {
+      "name": "docs/schema/component-receipt.schema.json",
+      "digest": {
+        "sha256": "bf53499d234a5b40e462f65dde45be42894dcf9af89a5d20430c4807ae71502c"
+      }
+    },
+    {
+      "name": "docs/schema/conform-report.schema.json",
+      "digest": {
+        "sha256": "bfb4184653cfc26461026ea3f905533e2254351148e67e83cd8d3eee1270d1d5"
+      }
+    },
+    {
+      "name": "docs/schema/conformance-levels.schema.json",
+      "digest": {
+        "sha256": "0a5f59778c76708461a6fafd0b86ebbd076a6bbac5ef8c9260efce5971be181f"
+      }
+    },
+    {
+      "name": "docs/schema/conformance-report.schema.json",
+      "digest": {
+        "sha256": "cdc8f2fd995cff6c53fa39f11a20a6cea012b472ca7edd52ee38849229551e90"
+      }
+    },
+    {
+      "name": "docs/schema/contract-description.schema.json",
+      "digest": {
+        "sha256": "8ad4ae53cb2dc68326688ba6bcf8e7c0bc3bbdcf5fba8328315b7c1ab063fbee"
+      }
+    },
+    {
+      "name": "docs/schema/contract-report.schema.json",
+      "digest": {
+        "sha256": "21ca59ce865f06cd71050192ce3bfa7e15eb8214c02ba495dcbd0e6d48318ae3"
+      }
+    },
+    {
+      "name": "docs/schema/corpus-history.schema.json",
+      "digest": {
+        "sha256": "db7035c8fc23ab296c90c3ec96a73c628cb48ea084815b8952c9407bd2933f2e"
+      }
+    },
+    {
+      "name": "docs/schema/cost-table.schema.json",
+      "digest": {
+        "sha256": "57d6b1151da6ce70c99848bd4686cf53483ef2be4e48670f1160c8b0a9fb3073"
+      }
+    },
+    {
+      "name": "docs/schema/coverage-proof.schema.json",
+      "digest": {
+        "sha256": "64f85152e39a19f06fa27c77d12e858593b9f85a42a5c51535556d719adb3e2a"
+      }
+    },
+    {
+      "name": "docs/schema/failure-vector-pack.schema.json",
+      "digest": {
+        "sha256": "9df53e2afa5b4e8b51a36bf48acb5028716149e9eef49227f077fae09d388f93"
+      }
+    },
+    {
+      "name": "docs/schema/failure-vector-replay.schema.json",
+      "digest": {
+        "sha256": "3a7c086fee7bf574d813751bf1994df507eb400964238e7d8cc91a18ac5b5c11"
+      }
+    },
+    {
+      "name": "docs/schema/future-context-error.schema.json",
+      "digest": {
+        "sha256": "3cf4405f5607710368e6c4b0fc9c4f77c226449fd0f3af242f37d28e3f0cfd56"
+      }
+    },
+    {
+      "name": "docs/schema/future-context-job.schema.json",
+      "digest": {
+        "sha256": "d2a5f3ed9782409987b713922c3c47a50b0567647a32620a7ac4a66f45a3cfcf"
+      }
+    },
+    {
+      "name": "docs/schema/future-context-report.schema.json",
+      "digest": {
+        "sha256": "7e1cae79012b9372d2a9f5f2d8d12fc90309f046b57864e5f198878b728e6fbe"
+      }
+    },
+    {
+      "name": "docs/schema/gc-admission.schema.json",
+      "digest": {
+        "sha256": "a982b71860c8ffff05fd24080f01c4e3ae291995da310808a0e4f3a813d7130e"
+      }
+    },
+    {
+      "name": "docs/schema/gc-bound.schema.json",
+      "digest": {
+        "sha256": "7eebcb9bc50b4fe4bef7588df14ceb415076ec50d7d8b8940404aa090b21d9b1"
+      }
+    },
+    {
+      "name": "docs/schema/gc-cost-model.schema.json",
+      "digest": {
+        "sha256": "3d9590105aee3b09f94fe68ba21258d96e4246170abd893a621ba7e4fadb6e91"
+      }
+    },
+    {
+      "name": "docs/schema/gc-cost-recheck.schema.json",
+      "digest": {
+        "sha256": "b7a520408d1f0cecdab0e418b8915ee20175199b86b38055c86ad3511655c61b"
+      }
+    },
+    {
+      "name": "docs/schema/gc-cost-sites-check.schema.json",
+      "digest": {
+        "sha256": "a08b192e245a12e81a890ef32765cd0a2a85d9dfa7bafabe032304eb56536a25"
+      }
+    },
+    {
+      "name": "docs/schema/gc-cost-sites.schema.json",
+      "digest": {
+        "sha256": "7c0571763621da1c1aa6363ce915b31a53f8fb492ae46e01e2d4de8ec1696227"
+      }
+    },
+    {
+      "name": "docs/schema/gc-graph-check.schema.json",
+      "digest": {
+        "sha256": "abcfdb1f829337dbea92adebcc3e0bbb87b6ed98a702d004680a9f0808303a4b"
+      }
+    },
+    {
+      "name": "docs/schema/gc-instruction-inventory.schema.json",
+      "digest": {
+        "sha256": "0ac6dcc94d728751b0bf417844412706163f50f6a7f9ccd16f7902c42bbee07c"
+      }
+    },
+    {
+      "name": "docs/schema/gc-instrument-check-v2.schema.json",
+      "digest": {
+        "sha256": "5a4e5865e93a910694b2f381fc0eb2ad2bfa482037084b64565912919ac1d199"
+      }
+    },
+    {
+      "name": "docs/schema/gc-instrument-check.schema.json",
+      "digest": {
+        "sha256": "b431e2aa885b2c433979f35e25158937168938333797afbcc7665c875426ef19"
+      }
+    },
+    {
+      "name": "docs/schema/gc-instrument-v2.schema.json",
+      "digest": {
+        "sha256": "2df6219444626f3c3a45898a240a800a4a1344d87d004a733ab93ede7b604854"
+      }
+    },
+    {
+      "name": "docs/schema/gc-instrument.schema.json",
+      "digest": {
+        "sha256": "fdbdc0cc74d094baf0d1bbd3f98e40f6e9906d3806a8697bd1e68c023e8402a4"
+      }
+    },
+    {
+      "name": "docs/schema/gc-inventory-check.schema.json",
+      "digest": {
+        "sha256": "9b59b43788e07e874a957fe0f2df8df85775e319abfd407ab6ab4f38d7c2be41"
+      }
+    },
+    {
+      "name": "docs/schema/gc-metering-plan.schema.json",
+      "digest": {
+        "sha256": "62718fff261e6d9b16e2e40174658f5fa71ec9f4039e45a891115c384bebfbf2"
+      }
+    },
+    {
+      "name": "docs/schema/gc-plan-check.schema.json",
+      "digest": {
+        "sha256": "b17a9a7fe28cbba4f59297b4716dd9199f5c92d838998bcca70a94eb3117c367"
+      }
+    },
+    {
+      "name": "docs/schema/gc-precharge-check.schema.json",
+      "digest": {
+        "sha256": "8b70921d6dab962c350293835d6d2e89c17f4508a5bef67ec719935416f1b614"
+      }
+    },
+    {
+      "name": "docs/schema/gc-precharge-plan.schema.json",
+      "digest": {
+        "sha256": "7d11d1e688ed00f36fc7281153fc571543bbb53a0cb553e5529eec87337df486"
+      }
+    },
+    {
+      "name": "docs/schema/gc-profile.schema.json",
+      "digest": {
+        "sha256": "95e44c69d46160d5a05405ace98065bed29e76358845ec1a01bfa1af3c4e713f"
+      }
+    },
+    {
+      "name": "docs/schema/gc-receipt-check.schema.json",
+      "digest": {
+        "sha256": "29ee27ccf3befd8c0a19332990349637088a7fcc202efc0a0b97c51fb844808d"
+      }
+    },
+    {
+      "name": "docs/schema/gc-receipt.schema.json",
+      "digest": {
+        "sha256": "94a00e5e700a8a51c93fcad461479bcb2c8f89c95f0f3b3dd68c456562f7d924"
+      }
+    },
+    {
+      "name": "docs/schema/gc-run-report-v2.schema.json",
+      "digest": {
+        "sha256": "1179b27bcce8b9183a566d7bc1f3f9b589b715609a7769605bfc2ab5646fbc2c"
+      }
+    },
+    {
+      "name": "docs/schema/gc-run-report-v3.schema.json",
+      "digest": {
+        "sha256": "e2a27fa7255d14a66317c447e461eee8bc2dbebc44c25468e674b49526bf9c49"
+      }
+    },
+    {
+      "name": "docs/schema/gc-run-report.schema.json",
+      "digest": {
+        "sha256": "32afe67c74d90952ac3f1a5cd7b866c28072ce95669176cdf22094fa68514aef"
+      }
+    },
+    {
+      "name": "docs/schema/gc-type-check.schema.json",
+      "digest": {
+        "sha256": "5a8e8f749e0e700f3e404c958394b107d0d4a3aaa5f9fa6abe856186d4c78fb7"
+      }
+    },
+    {
+      "name": "docs/schema/gc-type-graph.schema.json",
+      "digest": {
+        "sha256": "5c7f76fec66f7c31c5f9cdf109b5232a321a037250179be3ef4091a7b225ea70"
+      }
+    },
+    {
+      "name": "docs/schema/gc-type-recheck.schema.json",
+      "digest": {
+        "sha256": "e70a30042add36097d6b37c0acf26884a893cf571d145a728e1449e3c1633a4b"
+      }
+    },
+    {
+      "name": "docs/schema/identity-compat.schema.json",
+      "digest": {
+        "sha256": "87c8b90adfee4c27aac3c25c30f2b423883b39dfb5e5a4903023fadb009d215c"
+      }
+    },
+    {
+      "name": "docs/schema/identity-manifest.schema.json",
+      "digest": {
+        "sha256": "2287892342001e19522e095f47fb14ba2e72cb82eb495a93d7ac435d807adfa2"
+      }
+    },
+    {
+      "name": "docs/schema/inspect-report.schema.json",
+      "digest": {
+        "sha256": "3d419f2473843586e8c25690ed264ecebeaf14eb493762678bddf9fb38f31c99"
+      }
+    },
+    {
+      "name": "docs/schema/instrument-report.schema.json",
+      "digest": {
+        "sha256": "a7c793b304b9209d051fd7a5301f04c992b7a9b42c226b290015242d67a5553d"
+      }
+    },
+    {
+      "name": "docs/schema/invocation-context-error.schema.json",
+      "digest": {
+        "sha256": "b881c50e106ddf33a79a07fe6da4133d44fead7eea331c1cae39764d30a7b03b"
+      }
+    },
+    {
+      "name": "docs/schema/invocation-context-report.schema.json",
+      "digest": {
+        "sha256": "ddfb514d182d29663747bacdbac123060385ab507e7f9fb2b86b715e442c7423"
+      }
+    },
+    {
+      "name": "docs/schema/lia-manifest.schema.json",
+      "digest": {
+        "sha256": "3ae42712ccad1e80c2140fa1737ef53dd2d867276641fdbea9c6fcef490ab902"
+      }
+    },
+    {
+      "name": "docs/schema/perf-baseline.schema.json",
+      "digest": {
+        "sha256": "94dc5ee32e6d5e15d4be0f21f79780f8fd75ca348b5a0edfa6a87b2a2910a450"
+      }
+    },
+    {
+      "name": "docs/schema/perf-trend.schema.json",
+      "digest": {
+        "sha256": "9da073dc8c8114d691e210cd2f79375b70250c140309eb63ef1421aaa0ea53b7"
+      }
+    },
+    {
+      "name": "docs/schema/proof-check.schema.json",
+      "digest": {
+        "sha256": "a396def442ef4c214d747411231cc9db1719776fa48f9931a75e566964848004"
+      }
+    },
+    {
+      "name": "docs/schema/proof-gate-error.schema.json",
+      "digest": {
+        "sha256": "f9deb401c73f217556c21b0ad089c1f0784f6440fb7f0e1db280900eac70ae8a"
+      }
+    },
+    {
+      "name": "docs/schema/proof-gate-policy.schema.json",
+      "digest": {
+        "sha256": "0f67f60abfd959924dbb5cf1c7644c5a6c0c8fdb4c960096ea2fe0df09a5b2ee"
+      }
+    },
+    {
+      "name": "docs/schema/proof-gate-report.schema.json",
+      "digest": {
+        "sha256": "7da0afbebd5eabe1e9936f3691d112a80cc03becef7088657bbdae3d3a21bc19"
+      }
+    },
+    {
+      "name": "docs/schema/receipt-status.schema.json",
+      "digest": {
+        "sha256": "9a976bf0780752be213d8f05a0e837647d3e3f15638fc8e9457d8b8b799209a2"
+      }
+    },
+    {
+      "name": "docs/schema/release-bundle.schema.json",
+      "digest": {
+        "sha256": "a8bdc3d140cd1182421a86e87745c1bc68c4f9cad5a61ec2883f72d46513dd1b"
+      }
+    },
+    {
+      "name": "docs/schema/run-report.schema.json",
+      "digest": {
+        "sha256": "adf9e7fdac406c16a5c2ed9ff27d76484afc8bcf45902e029922187e9f7eda44"
+      }
+    },
+    {
+      "name": "docs/schema/spec.schema.json",
+      "digest": {
+        "sha256": "60358b1778ffa608fd3547b34365740eb34c8ebb03f62650ad40a1148c086c19"
+      }
+    },
+    {
+      "name": "docs/schema/stream-context-error.schema.json",
+      "digest": {
+        "sha256": "1ae68ac74029a8d2837514c3aaee626ae32dc7fa8beb6b2fdf5f1b61f5da451e"
+      }
+    },
+    {
+      "name": "docs/schema/stream-context-job.schema.json",
+      "digest": {
+        "sha256": "567b492d0d3ea918e534d0c39a3063c70eb5374f5bcfb95d9a2a42e76ea6393b"
+      }
+    },
+    {
+      "name": "docs/schema/stream-context-report.schema.json",
+      "digest": {
+        "sha256": "c9d407fcc081008c46bcf552477fed1d54204a89f6f8269d290aaf66baeea22e"
+      }
+    },
+    {
+      "name": "docs/schema/tool-divergence-record.schema.json",
+      "digest": {
+        "sha256": "3e3ce54ec09d538b53f53638d1f335e3136582581aa4cfb7b27711fb0a840165"
+      }
+    },
+    {
+      "name": "docs/schema/verify-report.schema.json",
+      "digest": {
+        "sha256": "463178986f2f124b66a9e2ed2e9eec5970177c1bd0518b84741eaa7d72d38e6c"
+      }
+    },
+    {
+      "name": "docs/schema/version-replay-comparison.schema.json",
+      "digest": {
+        "sha256": "4f7f78102085e846ce0d6225bf62bb909247244f154f632c35638177ed001adc"
+      }
+    },
+    {
+      "name": "docs/schema/version-replay-record.schema.json",
+      "digest": {
+        "sha256": "22296598db63e84a1ae067b07ebde0972c37756786cd5611289bdfb97a3ad4d2"
+      }
+    },
+    {
+      "name": "docs/schema/version-vector-pack.schema.json",
+      "digest": {
+        "sha256": "28547abfc5ba63c42649411f4afbf447c33e0b634e66a30ef63c85ba6120afb2"
+      }
+    },
+    {
+      "name": "docs/vectors/failures/vector-pack-v1.json",
+      "digest": {
+        "sha256": "830e9c978338d99163f79920a8b9878c9926b0cf582e4d6cad9bb5249c835a9b"
+      }
+    },
+    {
+      "name": "docs/vectors/release/bundle-v1.json",
+      "digest": {
+        "sha256": "6114120b1d7405ca2c52ccef1931c91affe1bbe2181e6112b4dc57f994313903"
+      }
+    },
+    {
+      "name": "docs/vectors/version/baseline-0.2.0.json",
+      "digest": {
+        "sha256": "5ecb3bee0529ca0e90ee36ee273c91df21d1fb047efb5c35c7608cc00bcaafee"
+      }
+    },
+    {
+      "name": "docs/vectors/version/vector-pack-v1.json",
+      "digest": {
+        "sha256": "650d3bf552b1ef37ce9b645466424a2ef45ed9d0632f96577f186e663825ba58"
+      }
+    },
+    {
+      "name": "examples/add.wasm",
+      "digest": {
+        "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18"
+      }
+    },
+    {
+      "name": "examples/ci_action_demo/.github/workflows/audit.yml",
+      "digest": {
+        "sha256": "3b0f4995c93ca4564f291eba130b6469692830f22fa302407f03d08369b92e0f"
+      }
+    },
+    {
+      "name": "examples/ci_action_demo/lib/lib.mbt",
+      "digest": {
+        "sha256": "0af8798b23ed22b3d6b676160d7b22706225f3ebd422ce76a89b8c81b3caf52a"
+      }
+    },
+    {
+      "name": "examples/ci_action_demo/lib/moon.pkg",
+      "digest": {
+        "sha256": "ca761e5fa0c9001bce7d5b8f33147c1e7b96d7b86d15495fe9256a6eee6b0836"
+      }
+    },
+    {
+      "name": "examples/ci_action_demo/moon.mod",
+      "digest": {
+        "sha256": "3eb6aa9faff9e6c2d53d662aa4666fdb7b3843ec761629596f7ea7c7a694967a"
+      }
+    },
+    {
+      "name": "examples/ci_action_demo/toolchain/script/check-toolchain.sh",
+      "digest": {
+        "sha256": "98893e731d49bb15bde8b3a4d3db2115d9b07655d096b7eda112ed25c8e95e05"
+      }
+    },
+    {
+      "name": "examples/ci_action_demo/toolchain/script/install_moonbit.sh",
+      "digest": {
+        "sha256": "d4ee8d7846e9a589857947aedce73c94bcfd75c9917bdb2b57fd9b9faaad0f29"
+      }
+    },
+    {
+      "name": "examples/ci_action_demo/toolchain/script/toolchain.lock",
+      "digest": {
+        "sha256": "14245f44dddafb16bbcc94d84cd4c4ea4b6e684ef11a809af7a957d2a6079c20"
+      }
+    },
+    {
+      "name": "examples/lia/build_report.py",
+      "digest": {
+        "sha256": "6bab7525588f3ac4a3d205507c5939c2cab4037c9fdcb67d58ebedee5d93220e"
+      }
+    },
+    {
+      "name": "examples/lia/lia_adapter.py",
+      "digest": {
+        "sha256": "bf138c26b06f323108e45466dded518714030a0d1507c9f290ee4a91079b22e8"
+      }
+    },
+    {
+      "name": "examples/lia/public-vectors.json",
+      "digest": {
+        "sha256": "b56da3ea06822df4906163b27c2ae9875472b672c4c656a9da6b17f7da53026c"
+      }
+    },
+    {
+      "name": "examples/lia/public-vectors.md",
+      "digest": {
+        "sha256": "be036e41417039ef61f0840daa0fbcc100dc92ab11dd300a63ccd5e0ba951498"
+      }
+    },
+    {
+      "name": "examples/lia/vectors/fill.wasm",
+      "digest": {
+        "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984"
+      }
+    },
+    {
+      "name": "examples/lia/vectors/loop.wasm",
+      "digest": {
+        "sha256": "2e45e8f775cfe3fd8bffb43879f8b61843df68edac8b9e38db191fcf0d448262"
+      }
+    },
+    {
+      "name": "examples/lia/vectors/trap.wasm",
+      "digest": {
+        "sha256": "3d02ed928cb526a2d05bc5675f29c349a3344be8e59c58d64203e009d0818900"
+      }
+    },
+    {
+      "name": "examples/moonbit_add/lib/lib.mbt",
+      "digest": {
+        "sha256": "b5322a4b9e4f0eb265e8ec6de0b88b70aa7ba496f097b3aa6f2b116f75af30fa"
+      }
+    },
+    {
+      "name": "examples/moonbit_add/lib/moon.pkg",
+      "digest": {
+        "sha256": "ca761e5fa0c9001bce7d5b8f33147c1e7b96d7b86d15495fe9256a6eee6b0836"
+      }
+    },
+    {
+      "name": "examples/moonbit_add/moon.mod",
+      "digest": {
+        "sha256": "d10edfc4e5eaf000c42ce9168c66fd3aa1e2b3392fa4fe2f50340f8e0502cc79"
+      }
+    }
+  ],
+  "predicateType": "https://slsa.dev/provenance/v1",
+  "predicate": {
+    "buildDefinition": {
+      "buildType": "https://liwenfuel.dev/build/release-gate/v1",
+      "externalParameters": {
+        "gateCommand": "sh script/check.sh",
+        "gateExitCode": 0,
+        "sourceCommit": "f78b0b35e56a435e2eaf6a5218ea554f8ceafe0a"
+      },
+      "internalParameters": {
+        "assetsSchema": "release-assets-v1",
+        "assetsSourceDirty": true,
+        "toolchainEvidenceSha256": "8ddac140df969843c6b82ad2cd86c7243c2f21dca66dc95cba62403dc8a70e56"
+      },
+      "resolvedDependencies": [
+        {
+          "uri": "git+https://github.com/wenhuang2333/LIWENFuel",
+          "digest": {
+            "gitCommit": "f78b0b35e56a435e2eaf6a5218ea554f8ceafe0a"
+          }
+        }
+      ]
+    },
+    "runDetails": {
+      "builder": {
+        "id": "https://liwenfuel.dev/builder/local-gate"
+      },
+      "metadata": {
+        "invocationId": "4550a1b57aad53b57dc4a9fa1fad0abbe87a67030c8cfdf1bb880054140706dd"
+      }
+    }
+  }
+}

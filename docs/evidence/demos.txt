@@ -2,7 +2,7 @@
 == 1. 静态上界 ==
 run: Bounded(3)
 == 2. 插桩 ==
-instrumented /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//lf_demo1.96510/add.metered.wasm
+instrumented /Users/zhanshishan/Desktop/LIWEN/LIWENFUEL/code/examples/add.wasm -> /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//lf_demo1.33216/add.metered.wasm
   rule_id=29c4f2e4f979920a
   enforcement=strict max_overrun_fuel=0
   charge_points=1 max_segment_cost=3
@@ -20,11 +20,11 @@ ok: 1 functions, 1 charge points, max_segment_cost=3
 限制：单函数固定夹具；共享 decoder/cost 仍需外部向量与差分验证。
 
 ######## demo/02-tamper-detect.sh
-{"case": "delete-charge", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.96523/tampered/delete-charge.wasm", "bytes": 1371}
-{"case": "dynamic-helper", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.96523/tampered/dynamic-helper.wasm", "bytes": 1401}
-{"case": "business", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.96523/tampered/business.wasm", "bytes": 1387}
-{"case": "rule", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.96523/tampered/rule.wasm", "bytes": 1387}
-{"case": "fuel", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.96523/tampered/fuel.wasm", "bytes": 1387}
+{"case": "delete-charge", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.33243/tampered/delete-charge.wasm", "bytes": 1371}
+{"case": "dynamic-helper", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.33243/tampered/dynamic-helper.wasm", "bytes": 1401}
+{"case": "business", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.33243/tampered/business.wasm", "bytes": 1387}
+{"case": "rule", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.33243/tampered/rule.wasm", "bytes": 1387}
+{"case": "fuel", "path": "/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/lf_demo2.33243/tampered/fuel.wasm", "bytes": 1387}
 demo/02-tamper-detect.sh: line 22: case_name�: unbound variable
 
 ######## demo/03-conditional-bound.sh
@@ -60,19 +60,19 @@ refused: conditional bound 142 exceeds the invocation budget 141
 
 
 ######## demo/05-ci-action.sh
-== 输入：独立 MoonBit 消费者 /Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/ci_action_demo ==
+== 输入：独立 MoonBit 消费者 /Users/zhanshishan/Desktop/LIWEN/LIWENFUEL/code/examples/ci_action_demo ==
 Finished. moon: no work to do
-cli=liwenfuel 0.2.0 (LFS-1)
+cli=liwenfuel 0.3.0 (LFS-1)
 module_sha256=0bb6960bfc5745bbe3ae61cba6846325d6beaacac4d6b28b167713e76ac52989
 == 预算 7：应通过 ==
   "bound": 7,
   "decision": "pass",
     "bound": {
-    "bound": "runs/run-a5mxu_5y/bound.json",
+    "bound": "runs/run-p5e2zmnr/bound.json",
     "bound": "baa1827231ce8ac79aa7a92d9fbfe7ed6f694c078f523fae36a71eee735867a1",
 == 预算 6：应阻断 ==
   "stage": "decision",
-  "module": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/ci_action_demo/_build/wasm/debug/build/lib/lib.wasm",
+  "module": "/Users/zhanshishan/Desktop/LIWEN/LIWENFUEL/code/examples/ci_action_demo/_build/wasm/debug/build/lib/lib.wasm",
   "module_sha256": "0bb6960bfc5745bbe3ae61cba6846325d6beaacac4d6b28b167713e76ac52989",
 --
   "bound": 7,
@@ -81,3 +81,46 @@ module_sha256=0bb6960bfc5745bbe3ae61cba6846325d6beaacac4d6b28b167713e76ac52989
   "problems": [
 结论：预算 7 准入，预算 6 阻断；两次审计使用独立 run 目录。
 限制：这是项目内独立消费者夹具的真实本地审计；公开包身份与外部团队采用仍待发布复核。
+######## demo/06-gc-bound-receipt.sh
+== 静态上界（array.new_fixed 3）==
+gc-bound: straight-line-static export=run reason=straight-line-static bound=9 gc=6/1 core=3/3
+== 无环分支上界（block + br_if）==
+gc-bound: acyclic-static export=run reason=acyclic-static bound=5 gc=2/1 core=3/2
+  bound: acyclic-static-upper = 5
+  v8 13.6.233.17-node.48: original completed result=null; metered completed result=null; charged=5 -> passed
+== 无环直接调用上界（run 调用一次 helper）==
+gc-bound: acyclic-static export=run reason=acyclic-static bound=9 gc=2/1 core=7/3
+  bound: acyclic-static-upper = 9
+  v8 13.6.233.17-node.48: original completed result=null; metered completed result=null; charged=9 -> passed
+== 无上界对照（循环）==
+gc-bound: unbounded export=run reason=control-flow bound=- gc=0/0 core=0/0
+== 插桩与独立复查 ==
+gc-check-instrument: verified (gc-restricted-2)
+  expected_sites=1 checked_sites=1
+  erased_bytes_equal=true
+== 预算 9：完成且扣费 9 ==
+receipt: /var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T//lf_demo6.33369/receipt.json sha256=8520753590dafa1917774c096e1ea1dca80b3b26048900ab4b7dd5ab99e58440
+  bound: straight-line-static-upper = 9
+  v8 13.6.233.17-node.48: original completed result=null; metered completed result=null; charged=9 -> passed
+== 预算 8：预期燃料耗尽（expected-difference）==
+gc-run: expected-difference (gc-restricted-2)
+    expected: budget 8 is below the static charge 9; the metered run exhausted after charging 9
+== 独立收据复查 ==
+  "status": "verified",
+  "receipt_verified": true,
+    "ledger": true,
+    "replay": true
+结论：上界是执行前可核对的静态值，预算边界与收据重放给出同一扣费。
+限制：只覆盖全模块无循环的导出（直线、前向分支或无环直接调用图）；间接/导入调用与递归仍无上界。
+
+######## demo/07-component-graph.sh
+== 外层图 ==
+component ed5c0ffff64f988480f77fc1b5af497548f45161ce2f1ee4956d104dc1425447 version=13 layer=1 modules=1 instances=1 aliases=1 canons=1 exports=1 nested_components=0
+== 相同组件 ==
+component-check: identical expected=ed5c0ffff64f988480f77fc1b5af497548f45161ce2f1ee4956d104dc1425447 actual=ed5c0ffff64f988480f77fc1b5af497548f45161ce2f1ee4956d104dc1425447
+== 改写内层模块 ==
+component-check: changed expected=ed5c0ffff64f988480f77fc1b5af497548f45161ce2f1ee4956d104dc1425447 actual=d889f305d4112a30e8c42ea1da80d6486a48fe99a53fada1321750e0e4d7987f
+  core_modules[0].sha256: 04d0fb980cfbd9c9bd0c0cf01adb43abba36000c576c470648d51ccef19937eb -> 7875701ae984b560fadd8c43346343c2d247a191083717f006100b82bc707efa
+结论：组件图比较把内层模块替换定位到具体字段，而不是只报告整体摘要变化。
+限制：不执行 Canonical ABI；预算重置等运行期语义不由图比较判定。
+

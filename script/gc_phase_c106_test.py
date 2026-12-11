@@ -27,8 +27,8 @@ PROBE = ROOT / "examples/moonbit_gc/probe.wasm"
 CORPUS = ROOT / "examples/moonbit_gc/corpus.wasm"
 PROBE_SHA256 = "04ab268be8f47696ae15c0de15d2dfabef49ae1a7cba7f0b55e8747c60039493"
 CORPUS_SHA256 = "6269ec158e3a939b67c3541f562fa856379a397b3c42ffe29c8d3f78e39b9c4f"
-PROBE_PLAN_SHA = "abeacd0a079c702dbd31d4fc2bfd0c319fe883c830de5c88fe3adadf120ab158"
-CORPUS_PLAN_SHA = "c075f3ba20c3f9b176d00f768d3ab592b635c3155d0515a7bcc0f0d990cbd1fa"
+PROBE_PLAN_SHA = "4d88db9719d528e4baff715cc1d8fd116213c72568abcb64dafd563645b005f3"
+CORPUS_PLAN_SHA = "768c4954d86531fa1596761d60e53989833fbc50891772200361baab1d19ad9a"
 WAT = run_path(str(ROOT / "script/gc_phase_c101_test.py"), run_name="not_main")["WAT"]
 
 
@@ -124,9 +124,12 @@ def main():
         if verdict.returncode == 0:
             accepted += 1
         if name == "ref-i31":
-            rc, _, err = run(cli, "gc-check-precharge-plan", str(wasm_path))
-            case("ref.i31 refused", rc == 2, f"exit={rc}")
-            case("ref.i31 reason", "GC ref.i31" in err, err.strip()[:120])
+            rc, doc, out, err = json_command(
+                cli, "gc-check-precharge-plan", str(wasm_path), "--json"
+            )
+            case("ref.i31 accepted", rc == 0, f"exit={rc} {err.strip()[:120]}")
+            case("ref.i31 verified", doc is not None and doc.get("status") == "verified",
+                 str(doc.get("status")) if doc else out[:120])
             continue
         rc, fixture_check, out, err = json_command(
             cli, "gc-check-precharge-plan", str(wasm_path), "--json"

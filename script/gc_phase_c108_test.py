@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACK = ROOT / "docs/vectors/gc/vector-pack-v2.json"
 PROBE = ROOT / "examples/moonbit_gc/probe.wasm"
 CORPUS = ROOT / "examples/moonbit_gc/corpus.wasm"
-PACK_SHA256 = "483fa925cd7be8fd9116e0fbbdb260d2396dd2259407baee3ed8bbbb57d7e28e"
+PACK_SHA256 = "d16784d49ec640a807e68218e3b6a00c33f631e10761d41c4a62876584cc5870"
 PROFILE = "gc-restricted-2"
 CASES = 0
 FAILURES = []
@@ -118,7 +118,7 @@ def main():
                           replay.stdout)
         check("replay line", match is not None, replay.stdout.strip()[:160])
         if match:
-            check("replay checks", match.group(1) == match.group(2) == "652", match.group(0))
+            check("replay checks", match.group(1) == match.group(2) == "718", match.group(0))
             check("replay case count", match.group(3) == "11", match.group(0))
 
         for module, label in ((PROBE, "probe"), (CORPUS, "corpus")):

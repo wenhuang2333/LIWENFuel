@@ -1,193 +1,75 @@
 {
   "schema_version": "identity-manifest-v1",
-  "tool": "liwenfuel@0.2.0",
+  "tool": "liwenfuel@0.3.0",
   "spec": "LFS-1",
   "identities": [
-    {
-      "kind": "cost_model",
-      "id": "cost-v1",
-      "status": "frozen",
-      "sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055"
-    },
-    {
-      "kind": "dynamic_cost",
-      "id": "cost-v1",
-      "status": "frozen",
-      "sha256": "47e972fdf4edd0c3e844aaf60566f0062b8dc2bda0dc53c9e94740b8386d7582"
-    },
-    {
-      "kind": "enforcement_policy",
-      "id": "LFS-1",
-      "status": "defined",
-      "sha256": "e2cec1d2956d6850c6c5ab3b370cc147e412a3cc8a7521fd916df6a39f57f741"
-    },
-    {
-      "kind": "core_abi",
-      "id": "LFS-1.abi.1",
-      "status": "defined",
-      "sha256": "298dd2798a8a81ce8dc34e93a14ea3981dd9b1485d623cc3800a58be9a12c51b"
-    },
-    {
-      "kind": "feature_profile",
-      "id": "core-mvp.1",
-      "status": "defined",
-      "sha256": "dbb7d352f3823ef7c9a174e4661ac967137da3a9cdbe055cbb9a3efce83c5c63"
-    },
-    {
-      "kind": "ruleset",
-      "id": "ruleset-v1",
-      "status": "defined",
-      "sha256": "4176a305ea4cae7a79e55bd40056f0db83d4cde51969905026e743767b206792"
-    },
-    {
-      "kind": "metering_layout",
-      "id": "metering-layout-v1",
-      "status": "defined",
-      "sha256": "d50dca33f269a101c0bc1d0a8c93201f9f94c48d5f71e62921e2fadc77956f51"
-    },
-    {
-      "kind": "gc_profile",
-      "id": "gc-restricted-0",
-      "status": "defined-unsupported",
-      "sha256": "e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd"
-    },
-    {
-      "kind": "gc_cost_model",
-      "id": "gc-cost-v0",
-      "status": "evaluating",
-      "sha256": "ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1"
-    }
+    { "kind": "cost_model", "id": "cost-v1", "status": "frozen", "sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055" },
+    { "kind": "dynamic_cost", "id": "cost-v1", "status": "frozen", "sha256": "47e972fdf4edd0c3e844aaf60566f0062b8dc2bda0dc53c9e94740b8386d7582" },
+    { "kind": "enforcement_policy", "id": "LFS-1", "status": "defined", "sha256": "e2cec1d2956d6850c6c5ab3b370cc147e412a3cc8a7521fd916df6a39f57f741" },
+    { "kind": "core_abi", "id": "LFS-1.abi.1", "status": "defined", "sha256": "298dd2798a8a81ce8dc34e93a14ea3981dd9b1485d623cc3800a58be9a12c51b" },
+    { "kind": "feature_profile", "id": "core-mvp.1", "status": "defined", "sha256": "dbb7d352f3823ef7c9a174e4661ac967137da3a9cdbe055cbb9a3efce83c5c63" },
+    { "kind": "ruleset", "id": "ruleset-v1", "status": "defined", "sha256": "4176a305ea4cae7a79e55bd40056f0db83d4cde51969905026e743767b206792" },
+    { "kind": "metering_layout", "id": "metering-layout-v1", "status": "defined", "sha256": "d50dca33f269a101c0bc1d0a8c93201f9f94c48d5f71e62921e2fadc77956f51" },
+    { "kind": "gc_profile", "id": "gc-restricted-0", "status": "defined-unsupported", "sha256": "e3b483bd247b9528988e715395df92445ba0863c48121ce5b4ca0bd28aa635cd" },
+    { "kind": "gc_cost_model", "id": "gc-cost-v0", "status": "evaluating", "sha256": "ed44393322f24a14647a1392fbb846de4e9e16eb7015f0227f376bea8a4599d1" },
+    { "kind": "gc_profile_v1", "id": "gc-restricted-1", "status": "defined-analysis", "sha256": "14d52844bcf801e963ace37b92b0a2198f67003a0bd4b64a0900d6b2849150fc" },
+    { "kind": "gc_profile_v2", "id": "gc-restricted-2", "status": "defined-decode", "sha256": "e6c4ff91ec16b70b655b826d0d68fd433e0cbf6d6a5a55a7a43c0b2061f00222" },
+    { "kind": "gc_cost_model_v1", "id": "gc-cost-v1", "status": "defined-analysis", "sha256": "82e36e0f7677dfb2d35ec036b98be575d2fb2bfd9a7ef9474a9779d3b5e90559" },
+    { "kind": "gc_cost_model_v2", "id": "gc-cost-v2", "status": "defined-decode", "sha256": "0f942b9e8eed783ff6192e86231e02e51f408857a33fbe29b46857285823dd97" },
+    { "kind": "gc_metering_layout_v1", "id": "gc-metering-layout-v1", "status": "defined", "sha256": "28729867740375861127945a727fb5abe2126bd01d8fe9bf70ff155e731d572e" },
+    { "kind": "gc_metering_layout_v2", "id": "gc-metering-layout-v2", "status": "defined", "sha256": "309fe98320c39916c0086168082af654ff781b5ab48bf26356b9efc26c603f81" }
   ],
   "formats": [
-    {
-      "id": "contract-description-v1",
-      "purpose": "WIT contract identity"
-    },
-    {
-      "id": "canonical-abi-map-v1",
-      "purpose": "Canonical ABI function map"
-    },
-    {
-      "id": "canonical-abi-report-v1",
-      "purpose": "Canonical ABI cost ledger"
-    },
-    {
-      "id": "canonical-abi-boundary-v1",
-      "purpose": "Canonical ABI boundary check"
-    },
-    {
-      "id": "proof-gate-policy-v1",
-      "purpose": "proof admission policy"
-    },
-    {
-      "id": "invocation-context-report-v1",
-      "purpose": "invocation budget context"
-    },
-    {
-      "id": "component-receipt-v1",
-      "purpose": "component receipt"
-    },
-    {
-      "id": "future-context-report-v1",
-      "purpose": "future continuation context"
-    },
-    {
-      "id": "stream-context-report-v1",
-      "purpose": "stream continuation context"
-    },
-    {
-      "id": "liwenfuel-proof-v1",
-      "purpose": "coverage and bound proofs"
-    },
-    {
-      "id": "gc-profile-v1",
-      "purpose": "closed GC profile"
-    },
-    {
-      "id": "gc-admission-v1",
-      "purpose": "GC admission decision"
-    },
-    {
-      "id": "gc-type-graph-v1",
-      "purpose": "GC type graph"
-    },
-    {
-      "id": "gc-instruction-inventory-v1",
-      "purpose": "GC instruction inventory"
-    },
-    {
-      "id": "gc-cost-model-v1",
-      "purpose": "GC cost model"
-    },
-    {
-      "id": "gc-metering-plan-v1",
-      "purpose": "GC metering plan"
-    },
-    {
-      "id": "gc-plan-check-v1",
-      "purpose": "GC plan check"
-    }
+    { "id": "contract-description-v1", "purpose": "WIT contract identity" },
+    { "id": "canonical-abi-map-v1", "purpose": "Canonical ABI function map" },
+    { "id": "canonical-abi-report-v1", "purpose": "Canonical ABI cost ledger" },
+    { "id": "canonical-abi-boundary-v1", "purpose": "Canonical ABI boundary check" },
+    { "id": "proof-gate-policy-v1", "purpose": "proof admission policy" },
+    { "id": "invocation-context-report-v1", "purpose": "invocation budget context" },
+    { "id": "component-receipt-v1", "purpose": "component receipt" },
+    { "id": "component-graph-v1", "purpose": "component graph" },
+    { "id": "component-graph-diff-v1", "purpose": "component graph diff" },
+    { "id": "future-context-report-v1", "purpose": "future continuation context" },
+    { "id": "stream-context-report-v1", "purpose": "stream continuation context" },
+    { "id": "liwenfuel-proof-v1", "purpose": "coverage and bound proofs" },
+    { "id": "gc-profile-v1", "purpose": "closed GC profile" },
+    { "id": "gc-admission-v1", "purpose": "GC admission decision" },
+    { "id": "gc-type-graph-v1", "purpose": "GC type graph" },
+    { "id": "gc-instruction-inventory-v1", "purpose": "GC instruction inventory" },
+    { "id": "gc-cost-model-v1", "purpose": "GC cost model" },
+    { "id": "gc-metering-plan-v1", "purpose": "GC metering plan" },
+    { "id": "gc-plan-check-v1", "purpose": "GC plan check" },
+    { "id": "gc-cost-sites-v1", "purpose": "GC per-site cost report" },
+    { "id": "gc-precharge-plan-v1", "purpose": "GC precharge plan" },
+    { "id": "gc-instrument-v1", "purpose": "gc-restricted-1 precharge artifact" },
+    { "id": "gc-instrument-check-v1", "purpose": "gc-restricted-1 independent check" },
+    { "id": "gc-instrument-v2", "purpose": "gc-restricted-2 precharge artifact with Core charges" },
+    { "id": "gc-instrument-check-v2", "purpose": "gc-restricted-2 independent check" },
+    { "id": "gc-run-report-v2", "purpose": "gc-restricted-1 runtime differential" },
+    { "id": "gc-run-report-v3", "purpose": "gc-restricted-2 runtime differential" },
+    { "id": "gc-receipt-v1", "purpose": "gc-restricted-2 runtime receipt" },
+    { "id": "gc-receipt-check-v1", "purpose": "independent GC receipt replay check" },
+    { "id": "gc-reference-receipt-check-v1", "purpose": "reference Python receipt check" },
+    { "id": "gc-bound-v1", "purpose": "conservative acyclic GC static bound with direct calls" },
+    { "id": "gc-vector-pack-v2", "purpose": "public GC Phase B vector pack" },
+    { "id": "provenance-statement-v1", "purpose": "release provenance statement" }
   ],
   "verification_levels": [
-    {
-      "id": "V1",
-      "scope": "ABI and instrumentation template"
-    },
-    {
-      "id": "V2",
-      "scope": "coverage and accounting"
-    },
-    {
-      "id": "V3",
-      "scope": "erase equivalence"
-    },
-    {
-      "id": "V4",
-      "scope": "original-bound or conditional-bound"
-    }
+    { "id": "V1", "scope": "ABI and instrumentation template" },
+    { "id": "V2", "scope": "coverage and accounting" },
+    { "id": "V3", "scope": "erase equivalence" },
+    { "id": "V4", "scope": "original-bound or conditional-bound" }
   ],
   "evidence_capabilities": [
-    {
-      "id": "coverage",
-      "format": "liwenfuel-proof-v1/coverage-v1"
-    },
-    {
-      "id": "bound",
-      "format": "liwenfuel-proof-v1/bound-v1"
-    }
+    { "id": "coverage", "format": "liwenfuel-proof-v1/coverage-v1" },
+    { "id": "bound", "format": "liwenfuel-proof-v1/bound-v1" }
   ],
   "adapters": [
-    {
-      "id": "v8-same-instance",
-      "same_instance_execution": true,
-      "pre_execution_budget": true,
-      "post_execution_ledger": true,
-      "trap_classification": true,
-      "memory_limit": false,
-      "wall_clock_limit": false
-    },
-    {
-      "id": "wasm5-process-per-call",
-      "same_instance_execution": false,
-      "pre_execution_budget": false,
-      "post_execution_ledger": false,
-      "trap_classification": false,
-      "memory_limit": false,
-      "wall_clock_limit": false
-    }
+    { "id": "v8-same-instance", "same_instance_execution": true, "pre_execution_budget": true, "post_execution_ledger": true, "trap_classification": true, "memory_limit": false, "wall_clock_limit": false },
+    { "id": "wasm5-process-per-call", "same_instance_execution": false, "pre_execution_budget": false, "post_execution_ledger": false, "trap_classification": false, "memory_limit": false, "wall_clock_limit": false }
   ],
-  "observation_phases": [
-    "pre-execution",
-    "post-execution",
-    "trap-classification"
-  ],
-  "incomparability": [
-    "passed",
-    "failed",
-    "declared-unsupported",
-    "not-executed",
-    "not-applicable",
-    "not-comparable"
-  ],
-  "manifest_sha256": "b35f2fa1a63a8b3480d3441cbf66819c2806f1d5a60f62721d6105740f1b48a2"
+  "observation_phases": ["pre-execution", "post-execution", "trap-classification"],
+  "incomparability": ["passed", "failed", "declared-unsupported", "not-executed", "not-applicable", "not-comparable"],
+  "manifest_sha256": "acae680b34e660659310de4b45e63b3a76982cc4eb2ae9d3b22f4879f38d7cf4"
 }
+

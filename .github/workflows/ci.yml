@@ -57,11 +57,17 @@ jobs:
         run: |
           for t in wasm wasm-gc js native; do
             moon check --target "$t" --deny-warn \
-              src/wasm src/cost src/plan src/instrument src/verify src/cert src/liwenfuel \
-              src/proof src/contract src/abi src/gate src/invocation src/component src/future src/stream src/gcprofile
+              src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab \
+              src/symbolic src/engine src/identity src/liwenfuel src/proof src/contract \
+              src/abi src/gate src/invocation src/component src/future src/stream src/gcprofile
           done
       - name: Check native-only packages
-        run: moon check --target native --deny-warn src/engine src/lab src/symbolic cmd/liwenfuel
+        run: moon check --target native --deny-warn cmd/liwenfuel
+      - name: Check integration tests (four backends)
+        run: |
+          for t in wasm wasm-gc js native; do
+            moon check --target "$t" --deny-warn tests/integration
+          done
       - name: Test (four backends)
         run: sh script/check.sh
       - name: Verify and replay portable MWCBS corpus

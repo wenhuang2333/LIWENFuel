@@ -236,9 +236,6 @@ pub fn scan_function(
           } else if code == 0x0B {
             if dead_depth > 0 {
               dead_depth = dead_depth - 1
-              if dead_depth == 0 {
-                dead = false
-              }
             } else {
               dead = false
             }
@@ -363,9 +360,6 @@ fn rescan(
       // 关闭一层死区嵌套；只有最外层 `end` 才真正退出死区。
       if dead_depth > 0 {
         dead_depth = dead_depth - 1
-        if dead_depth == 0 {
-          dead = false
-        }
       } else {
         dead = false
       }

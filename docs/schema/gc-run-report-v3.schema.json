@@ -65,6 +65,8 @@
     "shape_reason": {
       "enum": [
         "straight-line",
+        "straight-line-static-upper",
+        "acyclic-static-upper",
         "acyclic-calls",
         "acyclic-branches",
         "bounded-loop",
@@ -95,6 +97,8 @@
         "reachable-call-cost",
         "reachable-call-upper-bound",
         "branch-upper-bound",
+        "straight-line-static-upper",
+        "acyclic-static-upper",
         "none"
       ]
     },
@@ -180,7 +184,12 @@
       }
     },
     {
-      "if": { "properties": { "shape": { "const": "control-flow" } } },
+      "if": {
+        "properties": {
+          "shape": { "const": "control-flow" },
+          "bound_kind": { "const": "none" }
+        }
+      },
       "then": {
         "properties": {
           "bound_kind": { "const": "none" },
@@ -250,6 +259,7 @@
         "class",
         "trapped",
         "result",
+        "printed",
         "status",
         "fuel_before",
         "fuel_after",
@@ -268,7 +278,8 @@
           ]
         },
         "trapped": { "type": "boolean" },
-        "result": { "$ref": "#/$defs/decimal_or_null" },
+        "result": { "type": "string", "maxLength": 4096 },
+        "printed": { "type": "string", "maxLength": 4096 },
         "status": { "$ref": "#/$defs/decimal_or_null" },
         "fuel_before": { "$ref": "#/$defs/decimal_or_null" },
         "fuel_after": { "$ref": "#/$defs/decimal_or_null" },

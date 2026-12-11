@@ -147,6 +147,14 @@ pub const GC_RUN_BOUND_CALL_GRAPH_UPPER : String = "reachable-call-upper-bound"
 pub const GC_RUN_BOUND_BRANCH_GRAPH : String = "branch-upper-bound"
 
 ///|
+/// `gc-bound` 的直线型静态上界：模块全部静态成本，覆盖一次无控制流调用。
+pub const GC_RUN_BOUND_STRAIGHT_LINE_UPPER : String = "straight-line-static-upper"
+
+///|
+/// 无循环、无调用但含分支的导出：模块静态成本之和是完成扣费的上界。
+pub const GC_RUN_BOUND_ACYCLIC_UPPER : String = "acyclic-static-upper"
+
+///|
 pub const GC_RUN_BOUND_NONE : String = "none"
 
 ///|
@@ -253,6 +261,8 @@ pub(all) struct GcRunSide {
   trapped : Bool
   /// 十进制文本；不可得为 `null`
   result : String
+  /// 打印流文本；不可得为 `null`
+  printed : String
   /// 十进制文本；不可得为 `null`
   status : String
   /// 调用前余额；不可得为 `null`
@@ -7505,6 +7515,7 @@ pub fn gc_run_side_completed(result : String) -> GcRunSide {
     class_name: GC_RUN_CLASS_COMPLETED,
     trapped: false,
     result,
+    printed: "null",
     status: "null",
     fuel_before: "null",
     fuel_after: "null",
@@ -7524,6 +7535,7 @@ pub fn gc_run_side_completed_with_ledger(
     class_name: GC_RUN_CLASS_COMPLETED,
     trapped: false,
     result,
+    printed: "null",
     status: "0",
     fuel_before,
     fuel_after,
@@ -7544,6 +7556,7 @@ pub fn gc_run_side_trap(
     class_name,
     trapped: true,
     result: "null",
+    printed: "null",
     status,
     fuel_before,
     fuel_after,
@@ -7557,6 +7570,7 @@ pub fn gc_run_side_observed(
   class_name : String,
   trapped : Bool,
   result : String,
+  printed : String,
   status : String,
   fuel_before : String,
   fuel_after : String,
@@ -7567,6 +7581,7 @@ pub fn gc_run_side_observed(
     class_name,
     trapped,
     result,
+    printed,
     status,
     fuel_before,
     fuel_after,
@@ -7582,6 +7597,7 @@ pub fn gc_run_side_not_executed(error : String) -> GcRunSide {
     class_name: GC_RUN_STATUS_NOT_EXECUTED,
     trapped: false,
     result: "null",
+    printed: "null",
     status: "null",
     fuel_before: "null",
     fuel_after: "null",
@@ -7593,7 +7609,14 @@ pub fn gc_run_side_not_executed(error : String) -> GcRunSide {
 /// 观测的简短描述，用于差分不一致文本。
 fn gc_run_side_brief(side : GcRunSide) -> String {
   let trapped = if side.trapped { "trapped" } else { "completed" }
-  side.class_name + "(" + trapped + ", result=" + side.result + ")"
+  side.class_name +
+  "(" +
+  trapped +
+  ", result=" +
+  side.result +
+  ", printed=" +
+  side.printed +
+  ")"
 }
 
 ///|
@@ -7617,7 +7640,9 @@ fn gc_run_exact_bound(shape : GcRunShape) -> Bool {
 fn gc_run_upper_bound(shape : GcRunShape) -> Bool {
   gc_run_exact_bound(shape) ||
   shape.bound_kind == GC_RUN_BOUND_CALL_GRAPH_UPPER ||
-  shape.bound_kind == GC_RUN_BOUND_BRANCH_GRAPH
+  shape.bound_kind == GC_RUN_BOUND_BRANCH_GRAPH ||
+  shape.bound_kind == GC_RUN_BOUND_STRAIGHT_LINE_UPPER ||
+  shape.bound_kind == GC_RUN_BOUND_ACYCLIC_UPPER
 }
 
 ///|
@@ -7654,7 +7679,9 @@ pub fn gc_run_assess(
   } else {
     let charged = gc_run_parse_i64(metered.charged_text())
     let sem_match = original.trapped == metered.trapped &&
-      (original.trapped || original.result == metered.result)
+      (original.trapped ||
+        (original.result == metered.result &&
+          original.printed == metered.printed))
     if metered.class_name == GC_RUN_CLASS_FUEL_EXHAUSTED {
       if gc_run_upper_bound(shape) && budget < shape.expected_charge {
         match charged {
@@ -7760,6 +7787,11 @@ pub fn gc_run_assess(
                   "the static charge"
                 } else if shape.bound_kind == GC_RUN_BOUND_BRANCH_GRAPH {
                   "the branch upper bound"
+                } else if shape.bound_kind ==
+                  GC_RUN_BOUND_STRAIGHT_LINE_UPPER {
+                  "the straight-line upper bound"
+                } else if shape.bound_kind == GC_RUN_BOUND_ACYCLIC_UPPER {
+                  "the acyclic upper bound"
                 } else {
                   "the call upper bound"
                 }
@@ -7786,6 +7818,11 @@ pub fn gc_run_assess(
               assessment = GC_RUN_STATUS_FAILED
               let label = if shape.bound_kind == GC_RUN_BOUND_BRANCH_GRAPH {
                 "the branch upper bound"
+              } else if shape.bound_kind ==
+                GC_RUN_BOUND_STRAIGHT_LINE_UPPER {
+                "the straight-line upper bound"
+              } else if shape.bound_kind == GC_RUN_BOUND_ACYCLIC_UPPER {
+                "the acyclic upper bound"
               } else {
                 "the call upper bound"
               }
@@ -7922,6 +7959,8 @@ fn gc_run_side_canonical(side : GcRunSide) -> String {
   "|" +
   side.result +
   "|" +
+  @cert.json_escape(side.printed) +
+  "|" +
   side.status +
   "|" +
   side.fuel_before +
@@ -8039,6 +8078,7 @@ fn gc_run_side_json(b : StringBuilder, indent : String, side : GcRunSide) -> Uni
   b.write_string(indent + "  \"class\": " + json_q(side.class_name) + ",\n")
   b.write_string(indent + "  \"trapped\": " + trapped + ",\n")
   b.write_string(indent + "  \"result\": " + json_q(side.result) + ",\n")
+  b.write_string(indent + "  \"printed\": " + json_q(side.printed) + ",\n")
   b.write_string(indent + "  \"status\": " + json_q(side.status) + ",\n")
   b.write_string(indent + "  \"fuel_before\": " + json_q(side.fuel_before) + ",\n")
   b.write_string(indent + "  \"fuel_after\": " + json_q(side.fuel_after) + ",\n")

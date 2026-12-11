@@ -75,13 +75,28 @@ if (expectSha) {
 }
 
 let inst;
+// spectest output is an observable: capture it so a printing module without a
+// return value is still compared across engines. The metered and original
+// modules must print the same bytes; the string is also returned verbatim.
+// Each print_char call delivers one UTF-8 byte (MoonBit prints through
+// `spectest.print_char`). Collect bytes and decode once so multi-byte
+// characters (e.g. Chinese) survive instead of being masked to `& 0xff`.
+const printed = [];
+const printedText = (value) => printed.push(Buffer.from(String(value), "utf8"));
 const hostImports = {
   spectest: {
-    print_char: () => {},
-    print_i32: () => {},
-    print_i64: () => {},
-    print_f32: () => {},
-    print_f64: () => {},
+    print_char: (c) => {
+      const value = Number(c);
+      if (!Number.isInteger(value) || value < 0 || value > 0xff) {
+        printed.push(Buffer.from("�", "utf8"));
+      } else {
+        printed.push(Buffer.from([value & 0xff]));
+      }
+    },
+    print_i32: printedText,
+    print_i64: printedText,
+    print_f32: printedText,
+    print_f64: printedText,
   },
 };
 try {
@@ -97,12 +112,41 @@ out.ok = true;
 out.exported = Object.keys(inst.exports);
 
 // 调用前：若调用方给了预算，在同一实例上写入。
-let fuelBefore = null;
-if (typeof inst.exports.__lf_fuel_get === "function") {
+//
+// `WebAssembly.instantiate` 会立即执行模块的 `start`，此时使用的是模块内
+// 硬编码的 GC_INSTRUMENT_START_FUEL，而不是调用方的 `--fuel`。因此先读取
+// 实例化后的余额、算出 start 已消耗的燃料，再从 `--fuel` 中扣除；预算不足
+// 时直接判 `fuel_exhausted` 并跳过导出调用。
+// 调用方通过 LF_START_FUEL 告知模块的插桩期初始燃料（v1 默认 1e8，向量可
+// 用 `--start-fuel` 指定更小的值）。未提供时退化为旧行为：直接把预算写入
+// 实例，不扣除 start 的消耗。
+const startFuelEnv = process.env.LF_START_FUEL;
+let declaredStartFuel = null;
+if (startFuelEnv !== undefined && startFuelEnv !== "") {
   try {
-    fuelBefore = String(inst.exports.__lf_fuel_get());
-  } catch (e) {}
+    declaredStartFuel = BigInt(startFuelEnv);
+  } catch (e) {
+    declaredStartFuel = null;
+  }
 }
+const hasLedger = typeof inst.exports.__lf_fuel_get === "function";
+let initialFuel = null;
+if (hasLedger) {
+  try {
+    initialFuel = BigInt(inst.exports.__lf_fuel_get());
+  } catch (e) {
+    initialFuel = null;
+  }
+}
+let startCharged = 0n;
+if (declaredStartFuel !== null && initialFuel !== null && initialFuel >= 0n &&
+    initialFuel < declaredStartFuel) {
+  startCharged = declaredStartFuel - initialFuel;
+}
+let fuelBefore = initialFuel === null
+  ? null
+  : String(declaredStartFuel === null ? initialFuel : declaredStartFuel);
+out.startCharged = String(startCharged);
 if (requireBudget && typeof inst.exports.__lf_fuel_set !== "function") {
   out.stage = "budget";
   out.error = "budget requested but the module does not export __lf_fuel_set";
@@ -111,9 +155,25 @@ if (requireBudget && typeof inst.exports.__lf_fuel_set !== "function") {
 }
 if (budgetEnv !== undefined && budgetEnv !== "" && typeof inst.exports.__lf_fuel_set === "function") {
   try {
-    inst.exports.__lf_fuel_set(BigInt(budgetEnv));
+    const budget = BigInt(budgetEnv);
+    if (budget < startCharged) {
+      out.trapped = true;
+      out.printed = Buffer.concat(printed).toString("utf8");
+      out.printed_hex = Buffer.concat(printed).toString("hex");
+      out.result = null;
+      out.status = 1;
+      out.class = "fuel_exhausted";
+      out.budgetSet = true;
+      out.fuelBefore = String(budget);
+      out.fuel = String(budget - startCharged);
+      out.skippedByStart = true;
+      out.error = "budget is smaller than the fuel consumed by the start function";
+      console.log(JSON.stringify(out));
+      process.exit(0);
+    }
+    inst.exports.__lf_fuel_set(budget - startCharged);
     out.budgetSet = true;
-    fuelBefore = String(inst.exports.__lf_fuel_get());
+    fuelBefore = String(budget);
   } catch (e) {
     out.ok = false;
     out.error = "__lf_fuel_set failed: " + String(e);
@@ -155,7 +215,13 @@ try {
 } catch (e) {}
 
 out.trapped = trapped;
-out.result = result;
+out.printed = Buffer.concat(printed).toString("utf8");
+out.printed_hex = Buffer.concat(printed).toString("hex");
+if ((result === null || result === undefined) && printed.length > 0) {
+  // No return value: the printed stream is the semantic result.
+  result = out.printed;
+}
+out.result = typeof result === "bigint" ? result.toString() : result;
 out.status = status;
 out.fuel = fuel;
 out.class =

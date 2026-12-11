@@ -1,1 +1,1 @@
-corpus-history: 38 case(s), 34 unchanged, 4 changed, 0 added, 0 removed; environment changes: 3; categories: unsupported=1, diagnostic-change=3
+corpus-history: 38 case(s), 34 unchanged, 4 changed, 0 added, 0 removed; environment changes: 4; categories: unsupported=1, diagnostic-change=3
