@@ -28,13 +28,13 @@
     {
       "name": "docs/evidence/corpus.json",
       "digest": {
-        "sha256": "e7883ce4c6e170c9ec13b28555701ec5a358eb01ca3db17c88c4dea37221ea42"
+        "sha256": "d113c921c567ed8ee89c373d41c5ff0960db2f33aca1ea9bcc33054b4c639db6"
       }
     },
     {
       "name": "docs/evidence/corpus.md",
       "digest": {
-        "sha256": "be7726cb7fff55884d2c3c5330ccbe4e685bfea6010941175f6321b62995f3cf"
+        "sha256": "bf0b775644759986046b283a4446f4d258d892c4d89e86992954575f8d1e40e6"
       }
     },
     {
@@ -550,7 +550,7 @@
     {
       "name": "examples/ci_action_demo/.github/workflows/audit.yml",
       "digest": {
-        "sha256": "97aab0746d8b1c4fe0a4dbd3fa4f4101594be38910e6a3735cbc3508f2b5430c"
+        "sha256": "0fd1ab27a4a25cd63d01e78710b599ec85ca9bc1da05eed307dfe209abbf0650"
       }
     },
     {
@@ -657,7 +657,7 @@
       "externalParameters": {
         "gateCommand": "sh script/check.sh",
         "gateExitCode": 0,
-        "sourceCommit": "22411e87408cf084f5cd1a60ebcc7c3b3869db5f"
+        "sourceCommit": "1c28a8cb2036bd33f0e3ae31a5c71ae2e2866637"
       },
       "internalParameters": {
         "assetsSchema": "release-assets-v1",
@@ -668,7 +668,7 @@
         {
           "uri": "git+https://github.com/wenhuang2333/LIWENFuel",
           "digest": {
-            "gitCommit": "22411e87408cf084f5cd1a60ebcc7c3b3869db5f"
+            "gitCommit": "1c28a8cb2036bd33f0e3ae31a5c71ae2e2866637"
           }
         }
       ]
@@ -678,7 +678,7 @@
         "id": "https://liwenfuel.dev/builder/local-gate"
       },
       "metadata": {
-        "invocationId": "cc5156e62ec103bd71cc181ac0df30a70480d6a1e11cdd361504ce72d41c4249"
+        "invocationId": "46f599640f5dfd1ad8d764f571d007537dfc3e8c66b654790dd7a5b87c449b31"
       }
     }
   }

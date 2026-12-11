@@ -1,8 +1,8 @@
 {
   "schema_version": "release-assets-v1",
-  "generated_at": "2026-12-11T10:31:34.308126+00:00",
+  "generated_at": "2026-12-11T11:18:44.922234+00:00",
   "source": {
-    "git_sha": "22411e87408cf084f5cd1a60ebcc7c3b3869db5f",
+    "git_sha": "1c28a8cb2036bd33f0e3ae31a5c71ae2e2866637",
     "dirty": false
   },
   "assets": [
@@ -33,14 +33,14 @@
     {
       "path": "docs/evidence/corpus.json",
       "role": "corpus-results",
-      "bytes": 469694,
-      "sha256": "e7883ce4c6e170c9ec13b28555701ec5a358eb01ca3db17c88c4dea37221ea42"
+      "bytes": 469743,
+      "sha256": "d113c921c567ed8ee89c373d41c5ff0960db2f33aca1ea9bcc33054b4c639db6"
     },
     {
       "path": "docs/evidence/corpus.md",
       "role": "corpus-summary",
       "bytes": 50827,
-      "sha256": "be7726cb7fff55884d2c3c5330ccbe4e685bfea6010941175f6321b62995f3cf"
+      "sha256": "bf0b775644759986046b283a4446f4d258d892c4d89e86992954575f8d1e40e6"
     },
     {
       "path": "docs/schema/audit-summary.schema.json",
@@ -555,8 +555,8 @@
     {
       "path": "examples/ci_action_demo/.github/workflows/audit.yml",
       "role": "consumer-workflow",
-      "bytes": 981,
-      "sha256": "97aab0746d8b1c4fe0a4dbd3fa4f4101594be38910e6a3735cbc3508f2b5430c"
+      "bytes": 1049,
+      "sha256": "0fd1ab27a4a25cd63d01e78710b599ec85ca9bc1da05eed307dfe209abbf0650"
     },
     {
       "path": "examples/ci_action_demo/lib/lib.mbt",
