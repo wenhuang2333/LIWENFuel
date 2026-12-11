@@ -17,8 +17,8 @@ cp main.mbt moon.pkg moon.mod "$TMP"/
 cd "$TMP"
 
 "$MOON" build --target native .
-BIN="_build/native/debug/build/example/facade_consumer/facade_consumer.exe"
-[ -x "$BIN" ] || { echo "missing consumer executable: $BIN" >&2; exit 1; }
+BIN=$(find _build -name 'facade_consumer.exe' ! -path '*.dSYM*' | head -n 1)
+[ -n "$BIN" ] && [ -x "$BIN" ] || { echo "missing consumer executable under _build" >&2; exit 1; }
 
 OUT=$("$BIN" "$MODULE")
 printf '%s\n' "$OUT"
