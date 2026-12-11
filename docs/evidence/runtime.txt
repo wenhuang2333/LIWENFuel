@@ -26,8 +26,8 @@ large-module: in=1070954 out=1113032
 wasmoon-crosscheck: wasmoon-crosscheck-1
 wasmoon: 0.22.0 sha256=22ae2af92cb5c19762dc035203a9ecdb94ed1a7efaad2a2e9424d511e9947588 mode=interpreter
 cases: 9 executed, 4 skipped, 0 mismatch
-probe: agree agreement=text charged=615
-corpus: agree agreement=text charged=815
+probe: agree agreement=text charged=595
+corpus: agree agreement=text charged=795
 resolved-array-new: agree agreement=text charged=11
 resolved-zero: agree agreement=text charged=6
 resolved-fixed: agree agreement=typed-ref charged=9

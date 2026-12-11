@@ -20,14 +20,14 @@
   ok acyclic-bound: 5
   ok acyclic-instrument-rc: rc=0
   ok acyclic-run: riginal.trap_class (original module does not export the metering ABI; the trap class is compared on the metered side only)
-  run_sha256=343a2d5e9851915009cf7960ac03025558e4e2ea92b42ef7a44849cecbf55c3c
+  run_sha256=2d2ed90c0b75542fdcf8384c7da6cc8d83453dabaf989a58dac2c3bc86c37c82
   ok call-rc: rc=0
   ok call-kind: acyclic-static
   ok call-bound: 5
   ok call-gc-bound: 9
   ok call-gc-instrument-rc: rc=0
   ok call-gc-run: riginal.trap_class (original module does not export the metering ABI; the trap class is compared on the metered side only)
-  run_sha256=e58aac59b236f9f65197ed0679cd1091072a69af78492bfbc0e89c7d75b1deaa
+  run_sha256=28731202597394d646683e4259e8e0d1e1297fcbb6b71ddc65c92be3599fb714
   ok double-call-bound: 18
   ok call-cycle-rc: rc=3
   ok call-cycle-reason: call-cycle
@@ -39,7 +39,7 @@
   ok missing-reason: export-not-found
   ok instrument-rc: rc=0
   ok run-exact:  not export the metering ABI; the trap class is compared on the metered side only)
-  run_sha256=84ab21237202696e7013c8e89469e6be9595486a8d7942c34f9fa7b13837fb85
+  run_sha256=e6a3925f61ad8f94fb0b07b5d73aa3b4d56352f1606de399f793449fbe25de63
   ok run-below: riginal.trap_class (original module does not export the metering ABI; the trap class is compared on the metered side only)
-  run_sha256=5e4ada285550fa6ccd3881732f1af874087593ada1c89e68bc2da0e93c43da37
+  run_sha256=ce00a6955e5f1c52563d55ca35c011130dc93cb5cd9896505879db0d2de7506b
 gc-bound: 40/40 cases passed

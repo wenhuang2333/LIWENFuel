@@ -1,0 +1,13 @@
+Using cached zhanshishan/liwenfuel@0.3.0
+Using cached moonbitlang/async@0.22.10
+Using cached moonbitlang/x@0.5.6
+Using cached moonbitlang/wasm5@0.1.1
+Finished. moon: ran 52 tasks, now up to date
+Artifacts:
+  example/facade_consumer  native  /private/var/folders/kz/gbzj_xpx437_lf9zfpk5dvf00000gn/T/liwenfuel-facade.dvEqxt/_build/native/debug/build/facade_consumer.exe
+bound_exports=1
+charge_points=1
+metered_bytes=1387
+verified=true
+verification_level=original-bound
+identity_entries=15

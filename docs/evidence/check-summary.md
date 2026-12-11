@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-10 06:47:52
+生成时间：2026-12-11 09:18:01
 
 ## 规则指纹
 
@@ -11,9 +11,9 @@ cost-v1  rule_id=29c4f2e4f979920a
 ## CLI 身份
 
 cli-identity: ok
-path=/Users/zhanshishan/Desktop/LIWEN/LIWENFUEL/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+path=_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
 version=liwenfuel 0.3.0 (LFS-1)
-sha256=557d0f530569076397930750db8801733cf12f7e25fa500348848cb96cb51dcf
+sha256=f2d21a80bcf06446c436abcae638272f0b67a1602f68ab18530a8803bd99c23f
 self_identity_sha256=83d4d8caca784e6d9caada76bc086349377c93457768fd0cc3dfe2e57512d956
 
 ## 跨后端黄金摘要（NFR-02）
@@ -29,9 +29,9 @@ native 81e7e7f989e88a17710d4d669c11cce565bc23a72748638c91668e30ed6ad895
 
 ## 集成测试执行分母（G-03）
 
-- total: 157
+- total: 161
 - not executed: 0
-- executed and passed: 157
+- executed and passed: 161
 
 ## 工具链锁定
 
@@ -179,16 +179,18 @@ gc-phase-c102: 75/75 cases passed
 gc-phase-c101: 109/109 cases passed
 gc-phase-c100: 69/69 cases passed
 gc-vector-v2: 718/718 checks passed (11 cases, sha256 bound)
-gc-core-metering: ok (core sites 11, core cost 13, charged 12 under budget 10, class fuel_exhausted)
+gc-core-metering: ok (core sites 4, core cost 13, charged 12 under budget 10, class fuel_exhausted)
 gc-vector: 3605/3605 checks passed (47 cases, sha256 bound)
 gc-type-diff: 1688/1688 checks passed (324 modules, our-invalid 145)
 ref-control: 60/60 checks passed (4 modules, segment-exact fuel on V8)
 identity: 33/33 checks passed
+v8-printed: 5/5 cases passed
+help-coverage: 51/51 subcommands documented
 identity-gate-action: 37/37 checks passed
-gc-receipt: 23/23 cases passed
+gc-receipt: 24/24 cases passed
 component-check: 21/21 cases passed
 gc-bound: 40/40 cases passed
-reference-receipt: 22/22 cases passed
+reference-receipt: 24/24 cases passed
 gc-real-corpus: 20 cases passed (real MoonBit wasm-gc probe and component)
 ```
 
@@ -243,12 +245,12 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 release-assets: ok
 release-assets: wrote 108 file(s) to docs/evidence/release-assets.json
-release-assets: 108 file(s) match sha256; source f78b0b35e56a435e2eaf6a5218ea554f8ceafe0a
+release-assets: 108 file(s) match sha256; source 688c09b4aa69ceb7f98147c3342f23eec3aa361a
 
 ## 发布溯源（SLSA / in-toto）
 
 provenance: ok
-provenance: emitted 108 subject(s) for f78b0b35e56a435e2eaf6a5218ea554f8ceafe0a
+provenance: emitted 108 subject(s) for 688c09b4aa69ceb7f98147c3342f23eec3aa361a
 provenance: verified 108 subject(s)
 
 ## 外部验证器（P0-4）
@@ -264,8 +266,8 @@ large-module: in=1070954 out=1113032
 ## 第二执行环境
 
 wasm5-engine: ok
-path=/Users/zhanshishan/.moon/bin/wasm5
-sha256=77bf5488f536c43cfc6621eed4beb27a9ca931b0bdace539bac91a6a77ef582a
+path=_build/wasm5/wasm5
+sha256=0a8860421bdf82359909a66ed5f3d03eef0b9ec5dca16eaa2babb96fa788fae0
 smoke=42
 
 ## 第三执行环境（wasmoon）

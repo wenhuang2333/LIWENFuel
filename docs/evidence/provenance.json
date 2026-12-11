@@ -28,13 +28,13 @@
     {
       "name": "docs/evidence/corpus.json",
       "digest": {
-        "sha256": "7e888c6773c45915a2f96fa4d84b473fe23acf17e7b72448637bced97ecb6760"
+        "sha256": "41475ab1c5ab278900987d345027683e283798766a43b50091234a1fb364e62f"
       }
     },
     {
       "name": "docs/evidence/corpus.md",
       "digest": {
-        "sha256": "35516416847660ff3108d11f069837f1b807791b96ed73da68b4eae4e8c2fef2"
+        "sha256": "40bc2f15264fee27073a3613bd3d96ddaa1f96277d333bf7cfb7a8fc76a09b35"
       }
     },
     {
@@ -112,7 +112,7 @@
     {
       "name": "docs/schema/component-graph.schema.json",
       "digest": {
-        "sha256": "49754fda3c69b6ea0fd467e128741c6db3d538638c4e0e01da9f62657cf22c1c"
+        "sha256": "8d75d083d21ab4a04cd7f049286697d9e5d5fbc13c635a147799bb87135add34"
       }
     },
     {
@@ -274,7 +274,7 @@
     {
       "name": "docs/schema/gc-instrument-v2.schema.json",
       "digest": {
-        "sha256": "2df6219444626f3c3a45898a240a800a4a1344d87d004a733ab93ede7b604854"
+        "sha256": "e683ebf00921d491d9dcc981d27efa41c5888921a92943d8d98fc5d19d584fad"
       }
     },
     {
@@ -322,31 +322,31 @@
     {
       "name": "docs/schema/gc-receipt-check.schema.json",
       "digest": {
-        "sha256": "29ee27ccf3befd8c0a19332990349637088a7fcc202efc0a0b97c51fb844808d"
+        "sha256": "d96b52c125f67cf6bd9c07940ab0d60f656d2e3094c03840515b1ea79c627c5e"
       }
     },
     {
       "name": "docs/schema/gc-receipt.schema.json",
       "digest": {
-        "sha256": "94a00e5e700a8a51c93fcad461479bcb2c8f89c95f0f3b3dd68c456562f7d924"
+        "sha256": "a5b01d2ed124bb2daaa7de6dd7300b277476ee4c8987136e8b6264be01d3eaf7"
       }
     },
     {
       "name": "docs/schema/gc-run-report-v2.schema.json",
       "digest": {
-        "sha256": "1179b27bcce8b9183a566d7bc1f3f9b589b715609a7769605bfc2ab5646fbc2c"
+        "sha256": "5d4a86e0bd560854670b09c0ec21013b9f4f3dfb79cd20646f9e73563c77acf2"
       }
     },
     {
       "name": "docs/schema/gc-run-report-v3.schema.json",
       "digest": {
-        "sha256": "e2a27fa7255d14a66317c447e461eee8bc2dbebc44c25468e674b49526bf9c49"
+        "sha256": "19ecfea3aa11b2270d52cfc7e6959034c73a89eaa3d11959938a917ec8266341"
       }
     },
     {
       "name": "docs/schema/gc-run-report.schema.json",
       "digest": {
-        "sha256": "32afe67c74d90952ac3f1a5cd7b866c28072ce95669176cdf22094fa68514aef"
+        "sha256": "b9a6439c2de957156389fb684f614b49ba346294cdfd60043878554c06f8d54a"
       }
     },
     {
@@ -376,7 +376,7 @@
     {
       "name": "docs/schema/identity-manifest.schema.json",
       "digest": {
-        "sha256": "2287892342001e19522e095f47fb14ba2e72cb82eb495a93d7ac435d807adfa2"
+        "sha256": "98ef1a9b80140295cfb03f09d7acc8ab21bb04751a1c2539d869d711272747bb"
       }
     },
     {
@@ -526,7 +526,7 @@
     {
       "name": "docs/vectors/release/bundle-v1.json",
       "digest": {
-        "sha256": "6114120b1d7405ca2c52ccef1931c91affe1bbe2181e6112b4dc57f994313903"
+        "sha256": "3b264b32f6f514ca97064a209f5ba035fed18e61c16bc1f604e6058c08b10f76"
       }
     },
     {
@@ -550,7 +550,7 @@
     {
       "name": "examples/ci_action_demo/.github/workflows/audit.yml",
       "digest": {
-        "sha256": "3b0f4995c93ca4564f291eba130b6469692830f22fa302407f03d08369b92e0f"
+        "sha256": "72b482ee6b6449d52fe187b662ce51e987a5d5b1130fdca20dc1d7feef47beb6"
       }
     },
     {
@@ -657,18 +657,18 @@
       "externalParameters": {
         "gateCommand": "sh script/check.sh",
         "gateExitCode": 0,
-        "sourceCommit": "f78b0b35e56a435e2eaf6a5218ea554f8ceafe0a"
+        "sourceCommit": "688c09b4aa69ceb7f98147c3342f23eec3aa361a"
       },
       "internalParameters": {
         "assetsSchema": "release-assets-v1",
-        "assetsSourceDirty": true,
-        "toolchainEvidenceSha256": "8ddac140df969843c6b82ad2cd86c7243c2f21dca66dc95cba62403dc8a70e56"
+        "assetsSourceDirty": false,
+        "toolchainEvidenceSha256": "5dea0810274bf695191cc78f89e1ea118996f05612686b10af7076842a94a53b"
       },
       "resolvedDependencies": [
         {
           "uri": "git+https://github.com/wenhuang2333/LIWENFuel",
           "digest": {
-            "gitCommit": "f78b0b35e56a435e2eaf6a5218ea554f8ceafe0a"
+            "gitCommit": "688c09b4aa69ceb7f98147c3342f23eec3aa361a"
           }
         }
       ]
@@ -678,7 +678,7 @@
         "id": "https://liwenfuel.dev/builder/local-gate"
       },
       "metadata": {
-        "invocationId": "4550a1b57aad53b57dc4a9fa1fad0abbe87a67030c8cfdf1bb880054140706dd"
+        "invocationId": "552738c0d9142cd1a5a29513f950fc1872898da989360cc68aa6fc34b09b724b"
       }
     }
   }

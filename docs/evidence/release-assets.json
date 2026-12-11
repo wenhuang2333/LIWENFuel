@@ -1,9 +1,9 @@
 {
   "schema_version": "release-assets-v1",
-  "generated_at": "2026-12-09T22:47:43.418694+00:00",
+  "generated_at": "2026-12-11T01:17:47.639639+00:00",
   "source": {
-    "git_sha": "f78b0b35e56a435e2eaf6a5218ea554f8ceafe0a",
-    "dirty": true
+    "git_sha": "688c09b4aa69ceb7f98147c3342f23eec3aa361a",
+    "dirty": false
   },
   "assets": [
     {
@@ -33,14 +33,14 @@
     {
       "path": "docs/evidence/corpus.json",
       "role": "corpus-results",
-      "bytes": 469348,
-      "sha256": "7e888c6773c45915a2f96fa4d84b473fe23acf17e7b72448637bced97ecb6760"
+      "bytes": 469367,
+      "sha256": "41475ab1c5ab278900987d345027683e283798766a43b50091234a1fb364e62f"
     },
     {
       "path": "docs/evidence/corpus.md",
       "role": "corpus-summary",
       "bytes": 50812,
-      "sha256": "35516416847660ff3108d11f069837f1b807791b96ed73da68b4eae4e8c2fef2"
+      "sha256": "40bc2f15264fee27073a3613bd3d96ddaa1f96277d333bf7cfb7a8fc76a09b35"
     },
     {
       "path": "docs/schema/audit-summary.schema.json",
@@ -117,8 +117,8 @@
     {
       "path": "docs/schema/component-graph.schema.json",
       "role": "cli-json-schema",
-      "bytes": 4767,
-      "sha256": "49754fda3c69b6ea0fd467e128741c6db3d538638c4e0e01da9f62657cf22c1c"
+      "bytes": 6574,
+      "sha256": "8d75d083d21ab4a04cd7f049286697d9e5d5fbc13c635a147799bb87135add34"
     },
     {
       "path": "docs/schema/component-receipt-check.schema.json",
@@ -279,8 +279,8 @@
     {
       "path": "docs/schema/gc-instrument-v2.schema.json",
       "role": "cli-json-schema",
-      "bytes": 4800,
-      "sha256": "2df6219444626f3c3a45898a240a800a4a1344d87d004a733ab93ede7b604854"
+      "bytes": 5087,
+      "sha256": "e683ebf00921d491d9dcc981d27efa41c5888921a92943d8d98fc5d19d584fad"
     },
     {
       "path": "docs/schema/gc-instrument.schema.json",
@@ -327,32 +327,32 @@
     {
       "path": "docs/schema/gc-receipt-check.schema.json",
       "role": "cli-json-schema",
-      "bytes": 1848,
-      "sha256": "29ee27ccf3befd8c0a19332990349637088a7fcc202efc0a0b97c51fb844808d"
+      "bytes": 1919,
+      "sha256": "d96b52c125f67cf6bd9c07940ab0d60f656d2e3094c03840515b1ea79c627c5e"
     },
     {
       "path": "docs/schema/gc-receipt.schema.json",
       "role": "cli-json-schema",
-      "bytes": 2836,
-      "sha256": "94a00e5e700a8a51c93fcad461479bcb2c8f89c95f0f3b3dd68c456562f7d924"
+      "bytes": 2958,
+      "sha256": "a5b01d2ed124bb2daaa7de6dd7300b277476ee4c8987136e8b6264be01d3eaf7"
     },
     {
       "path": "docs/schema/gc-run-report-v2.schema.json",
       "role": "cli-json-schema",
-      "bytes": 12077,
-      "sha256": "1179b27bcce8b9183a566d7bc1f3f9b589b715609a7769605bfc2ab5646fbc2c"
+      "bytes": 12156,
+      "sha256": "5d4a86e0bd560854670b09c0ec21013b9f4f3dfb79cd20646f9e73563c77acf2"
     },
     {
       "path": "docs/schema/gc-run-report-v3.schema.json",
       "role": "cli-json-schema",
-      "bytes": 11126,
-      "sha256": "e2a27fa7255d14a66317c447e461eee8bc2dbebc44c25468e674b49526bf9c49"
+      "bytes": 11205,
+      "sha256": "19ecfea3aa11b2270d52cfc7e6959034c73a89eaa3d11959938a917ec8266341"
     },
     {
       "path": "docs/schema/gc-run-report.schema.json",
       "role": "cli-json-schema",
-      "bytes": 8480,
-      "sha256": "32afe67c74d90952ac3f1a5cd7b866c28072ce95669176cdf22094fa68514aef"
+      "bytes": 8559,
+      "sha256": "b9a6439c2de957156389fb684f614b49ba346294cdfd60043878554c06f8d54a"
     },
     {
       "path": "docs/schema/gc-type-check.schema.json",
@@ -382,7 +382,7 @@
       "path": "docs/schema/identity-manifest.schema.json",
       "role": "cli-json-schema",
       "bytes": 11500,
-      "sha256": "2287892342001e19522e095f47fb14ba2e72cb82eb495a93d7ac435d807adfa2"
+      "sha256": "98ef1a9b80140295cfb03f09d7acc8ab21bb04751a1c2539d869d711272747bb"
     },
     {
       "path": "docs/schema/inspect-report.schema.json",
@@ -532,7 +532,7 @@
       "path": "docs/vectors/release/bundle-v1.json",
       "role": "release-bundle",
       "bytes": 2797,
-      "sha256": "6114120b1d7405ca2c52ccef1931c91affe1bbe2181e6112b4dc57f994313903"
+      "sha256": "3b264b32f6f514ca97064a209f5ba035fed18e61c16bc1f604e6058c08b10f76"
     },
     {
       "path": "docs/vectors/version/baseline-0.2.0.json",
@@ -555,8 +555,8 @@
     {
       "path": "examples/ci_action_demo/.github/workflows/audit.yml",
       "role": "consumer-workflow",
-      "bytes": 1049,
-      "sha256": "3b0f4995c93ca4564f291eba130b6469692830f22fa302407f03d08369b92e0f"
+      "bytes": 981,
+      "sha256": "72b482ee6b6449d52fe187b662ce51e987a5d5b1130fdca20dc1d7feef47beb6"
     },
     {
       "path": "examples/ci_action_demo/lib/lib.mbt",
