@@ -95,3 +95,13 @@ stdout；`invoke_classified` 在非零退出或 `Error:` 输出时返回
 `wasmoon_capabilities` 一致。CLI 在设置 `LIWENFUEL_WASMOON` 时把
 `wasmoon` 加入 `engines` 列表；跨运行时差分仍由本文件描述的脚本完成，
 `WasmoonEngine` 不提供第二份燃料账本。
+
+## 门禁与发布资产的运行时边界
+
+LIA 的 `examples/lia/public-vectors.json` 会把 `capabilities` 观测到的适配器和
+引擎原样记录进发布资产。设置 `LIWENFUEL_WASMOON` 会让该文件多出 wasmoon 引擎，
+从而在门禁的 release-assets/provenance 阶段留下未提交改动。CI 与发布门禁因此
+不设置该变量：`check.sh` 记录 `wasmoon-engine: not executed`，wasmoon 对接由
+`script/wasmoon_crosscheck_test.py` 单独验证并写入独立证据。需要在本机重跑
+wasmoon 差分时，先提交该脚本生成的向量，再运行门禁，避免把本地运行时差异带入
+发布 statement。
