@@ -93,6 +93,12 @@ export MOON_HOME
 {
   sh script/install_moonbit.sh
   PATH="$MOON_HOME/bin:$PATH" sh script/check-toolchain.sh
+  # A freshly installed MOON_HOME has no registry index; dependency
+  # resolution needs one, so populate it once here.
+  if [ ! -d "$MOON_HOME/registry/index" ]; then
+    echo "   updating registry index for a fresh toolchain"
+    PATH="$MOON_HOME/bin:$PATH" moon update
+  fi
 } > docs/evidence/toolchain-lock.txt 2>&1
 PATH="$MOON_HOME/bin:$PATH"
 export PATH
