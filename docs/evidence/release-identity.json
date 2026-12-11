@@ -1,33 +1,27 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-12-11T01:18:03.120536+00:00",
+  "generated_at": "2026-12-11T01:23:49.936138+00:00",
   "release": {
-    "status": "candidate",
-    "blockers": [
-      "release tag not provided",
-      "evidence commit not provided",
-      "consumer package identity does not match moon.mod",
-      "consumer CLI identity does not match the tested CLI",
-      "consumer CLI functional identity does not match the tested CLI"
-    ],
+    "status": "released",
+    "blockers": [],
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
     "tested_commit": "688c09b4aa69ceb7f98147c3342f23eec3aa361a",
-    "current_commit": "688c09b4aa69ceb7f98147c3342f23eec3aa361a",
+    "current_commit": "11879160027c66b20e70763911af5d710e037c84",
     "dirty": false
   },
   "evidence": {
-    "commit": null,
-    "status": "not provided",
+    "commit": "11879160027c66b20e70763911af5d710e037c84",
+    "status": "verified",
     "manifest": "docs/evidence/evidence-manifest.json",
-    "manifest_sha256": "4980b34403dde359cda3b1214ec406ce933aff8b35890dd1abfa6816c10906da",
+    "manifest_sha256": "ef276c818ebed4c10dc40ed56c55e17d7f3d857418ff448aae0fd861a07a88b6",
     "asset_inventory": "docs/evidence/release-assets.json",
     "asset_inventory_sha256": "870bcc3d0b3d885b68f2a38f0b5ec01c455b2f45c101a6c428e75c2f89c067f5"
   },
   "tag": {
-    "name": null,
-    "commit": null
+    "name": "v0.3.0",
+    "commit": "688c09b4aa69ceb7f98147c3342f23eec3aa361a"
   },
   "package": {
     "name": "zhanshishan/liwenfuel/cmd/liwenfuel",
@@ -45,24 +39,24 @@
     "record": {
       "schema_version": "consumer-install-v2",
       "package": "zhanshishan/liwenfuel/cmd/liwenfuel",
-      "version": "0.2.0",
-      "cli_identity": "liwenfuel 0.2.0 (LFS-1)",
-      "cli_output_sha256": "6046380b9c6a03461571c71969fbd1bc9974f14f9b981dfe5bdc61fdd07a23b9",
-      "executable_sha256": "a1bb851b64e1d5f9b9ffbb10b7bc7a3070c328e9f7737b7baaceb395c94bbad5",
-      "installation_command": "moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.2.0 --bin <isolated-temp-bin>",
+      "version": "0.3.0",
+      "cli_identity": "liwenfuel 0.3.0 (LFS-1)",
+      "cli_output_sha256": "83d4d8caca784e6d9caada76bc086349377c93457768fd0cc3dfe2e57512d956",
+      "executable_sha256": "86802325fa51f1657c9ce170026b4277251cb9a0eb9b6be7935591b770b35ebe",
+      "installation_command": "moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.3.0 --bin <isolated-temp-bin>",
       "command_status": "ok",
-      "executed_at": "2026-11-29T07:42:08Z",
+      "executed_at": "2026-12-11T01:19:53Z",
       "source": "public-registry",
       "evidence": "docs/evidence/consumer-install.json",
-      "evidence_sha256": "4cb0eca506e22b8ad51c284de73822e56e1465b60b0cf29f6d597a26179a358c"
+      "evidence_sha256": "6e042da521eddc20e4e07814228ed418bad498a86808f096471832e17a717e46"
     },
     "evidence": "docs/evidence/consumer-install.json"
   },
   "toolchain": {
     "raw": [
-      "moon 0.1.20261126 (ccd306a 2026-11-26) temp/gate_moon/bin/moon",
-      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) temp/gate_moon/bin/moonc",
-      "moonrun 0.1.20261126 (ccd306a 2026-11-26) temp/gate_moon/bin/moonrun"
+      "moon 0.1.20261126 (ccd306a 2026-11-26) <external>/moon",
+      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) <external>/moonc",
+      "moonrun 0.1.20261126 (ccd306a 2026-11-26) <external>/moonrun"
     ],
     "moon": "0.1.20261126",
     "moonc": "v1.0.0-rc1+3c0520448",
