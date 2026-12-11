@@ -31,6 +31,15 @@ package and the CLI `--version` string.
   `gc-restricted-1` and `gc-metering-layout-v1`: no new instructions,
   heap-type operands or cost rules; security and correctness fixes that keep
   the accepted input set and digest unchanged remain allowed.
+- `.github/workflows/release-sign.yml` signs the SLSA statement with cosign
+  keyless OIDC on release published or manual dispatch, verifies the
+  Sigstore bundle against the workflow certificate identity, and attaches
+  `provenance.json` plus `provenance.sigstore.json` to the release.
+  `script/release_sign_test.py` pins triggers, permissions, cosign version
+  and checksum, bundle signing and verification.
+- `gc-phase-c100` records GC table initializers as accepted under
+  `gc-restricted-2` (0 GC instructions, 1 type entry), matching the decoder's
+  table and element support; closed profiles still reject them.
 - Grouped CLI entry points: `liwenfuel gc <subcommand>` and
   `liwenfuel component <subcommand>` dispatch to the existing `gc-*` and
   `component-*` commands. Flat names remain aliases; grouped and flat

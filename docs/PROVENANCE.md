@@ -57,10 +57,43 @@ python3 script/provenance.py verify --root . \
 - `docs/evidence/provenance.json`：本轮生成的未签名 statement。它引用当前工作树，
   不包含发布者身份。
 
+## GitHub Release 无密钥签名
+
+`.github/workflows/release-sign.yml` 在 release published 时（也可由
+`workflow_dispatch` 指定一个已有 tag）执行以下步骤：
+
+1. 检出发布 tag，要求 `docs/evidence/check-summary.md`、
+   `release-assets.json` 与 `provenance.json` 存在，且摘要不记录 `gate: FAILED`；
+2. 从 tag 树重新生成 `release-assets.json`，以 `--require-clean` 复核工作树，再用
+   `provenance.py emit` 生成 statement 并 `verify` 逐项复核全部资产摘要；
+3. 下载固定版本 cosign `v3.1.6`，校验 SHA-256
+   `318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6`；
+4. `cosign sign-blob --yes --bundle provenance.sigstore.json` 用 GitHub Actions
+   OIDC 身份做 keyless 签名，bundle 含签名、证书与透明日志证明；
+5. `cosign verify-blob` 以本工作流的证书身份
+   `https://github.com/<owner>/<repo>/.github/workflows/release-sign.yml@<ref>` 与
+   issuer `https://token.actions.githubusercontent.com` 复核 bundle；
+6. 把 `provenance.json` 与 `provenance.sigstore.json` 上传到该 Release。
+
+发布消费者按以下顺序复核：
+
+```sh
+cosign verify-blob --bundle provenance.sigstore.json \
+  --certificate-identity "https://github.com/<owner>/<repo>/.github/workflows/release-sign.yml@refs/tags/<tag>" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  provenance.json
+python3 script/provenance.py verify --root . --statement provenance.json
+```
+
+第一条命令验证 statement 的签名与签名者身份，第二条命令重算 statement 中每个资产的
+SHA-256。两者都通过才得到完整结论。statement 在 tag 树上重新生成，因此
+`sourceCommit` 是 tag 指向的提交；`invocationId` 仍由资产、提交、Gate 命令与工具链
+摘要决定，不依赖运行时间或 CI 运行编号。
+
 ## 边界
 
-- 已实现的是本地 OpenSSH 签名与 SLSA/in-toto 结构验证；cosign keyless、GitHub OIDC
-  或任何公开透明日志尚未执行，签名密钥没有发布。
+- v0.3.0 的签名是本地 OpenSSH Ed25519；cosign keyless、GitHub OIDC 与公开透明日志
+  从下一个 release 开始使用，尚未用于任何已发布版本。
 - `v0.3.0` 已推送并创建发布标签，statement 绑定的是该标签指向的受测源码提交；
   发布身份以 `docs/evidence/release-identity.json` 的 `released` 状态为准。
 - `release-assets.json` 的 `source.dirty` 反映生成时工作树状态；`emit` 会把它写入

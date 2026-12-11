@@ -125,7 +125,7 @@ WAT = {
     "neg-refi31": """
 (module (func (export "_start") i32.const 1 ref.i31 drop))
 """,
-    "neg-badtable": """
+    "pos-gctable": """
 (module (type $s (struct (field i32))) (table 1 (ref null $s)) (func (export "_start")))
 """,
 }
@@ -139,7 +139,8 @@ EXPECT = {
     "pos-ops2": ("accepted-decode", 4, 2),
     "pos-core": ("not-gc", None, None),
     "neg-refi31": ("accepted-decode", 1, 0),
-    "neg-badtable": ("rejected", "GC (ref null type)", None),
+    # gc-restricted-2 accepts GC reference table initializers; metering stays off.
+    "pos-gctable": ("accepted-decode", 0, 1),
 }
 
 

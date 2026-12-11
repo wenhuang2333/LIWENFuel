@@ -1,0 +1,96 @@
+name: release-sign
+
+# Keyless Sigstore signing for published releases. The workflow re-emits the
+# SLSA/in-toto statement from the tagged tree, signs the canonical bytes with
+# cosign using the GitHub Actions OIDC identity, verifies the bundle against
+# that identity, and attaches statement + bundle to the release.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to sign
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release-sign-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      COSIGN_VERSION: v3.1.6
+      COSIGN_SHA256: 318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+
+      - name: Require gate evidence
+        run: |
+          test -s docs/evidence/check-summary.md
+          test -s docs/evidence/release-assets.json
+          test -s docs/evidence/provenance.json
+          if grep -q '^gate: FAILED' docs/evidence/check-summary.md; then
+            echo "checked-in gate evidence records a failure" >&2
+            exit 1
+          fi
+
+      - name: Regenerate and verify provenance from the tagged tree
+        run: |
+          python3 -B script/release_assets.py --require-clean
+          python3 -B script/provenance.py emit --root . \
+            --assets docs/evidence/release-assets.json \
+            --gate-command "sh script/check.sh" --gate-exit 0 \
+            --out "$RUNNER_TEMP/provenance.json"
+          python3 -B script/provenance.py verify --root . \
+            --statement "$RUNNER_TEMP/provenance.json"
+
+      - name: Install pinned cosign
+        run: |
+          curl -fsSL --retry 3 --retry-all-errors \
+            "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64" \
+            -o "$RUNNER_TEMP/cosign"
+          printf '%s  %s\n' "$COSIGN_SHA256" "$RUNNER_TEMP/cosign" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m 0755 "$RUNNER_TEMP/cosign" "$RUNNER_TEMP/bin/cosign"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Sign the canonical statement keyless
+        run: |
+          cosign sign-blob --yes \
+            --bundle "$RUNNER_TEMP/provenance.sigstore.json" \
+            "$RUNNER_TEMP/provenance.json"
+
+      - name: Verify the bundle against this workflow identity
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            expected_ref="refs/tags/${RELEASE_TAG}"
+          else
+            expected_ref="$GITHUB_REF"
+          fi
+          cosign verify-blob \
+            --bundle "$RUNNER_TEMP/provenance.sigstore.json" \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release-sign.yml@${expected_ref}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$RUNNER_TEMP/provenance.json"
+
+      - name: Attach signed provenance to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            "$RUNNER_TEMP/provenance.json" \
+            "$RUNNER_TEMP/provenance.sigstore.json" \
+            --clobber
