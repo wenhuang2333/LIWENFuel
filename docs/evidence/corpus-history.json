@@ -11,9 +11,9 @@
   },
   "current": {
     "path": "docs/evidence/corpus.json",
-    "sha256": "e4a90b2697afd539625ec459a9b4740962e7646afbe8155e5d2d222c5dedc5cc",
+    "sha256": "b334ec4c5916f3248c08a1ec15f358f1c70aa093a8ec6312cf5aed64efa6b1f4",
     "schema_version": "mwcb-report-v1",
-    "generated_at": "2026-12-11T03:14:30Z",
+    "generated_at": "2026-12-11T04:36:43Z",
     "case_count": 38,
     "summary": "corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)"
   },
@@ -33,12 +33,12 @@
       {
         "field": "cli.version",
         "previous": "liwenfuel 0.2.0 (LFS-1)",
-        "current": "liwenfuel 0.3.0 (LFS-1)"
+        "current": "liwenfuel 0.4.0 (LFS-1)"
       },
       {
         "field": "cli.sha256",
         "previous": "9237dc2759a490a368e7c64b346e5dfbecf93c3b8ef7f60f57f28d76cc836029",
-        "current": "a41a9bff21bbf0e3e97a3b39a0bcde713e2615dcffa0e72e29db170d29d056d8"
+        "current": "f384f8631cbdc1f0567a422bc960311145682ff1093539f2332c02a391d46f2a"
       },
       {
         "field": "tools.moon",

@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-11 11:16:09
+生成时间：2026-12-11 12:37:23
 
 ## 规则指纹
 
@@ -12,17 +12,17 @@ cost-v1  rule_id=29c4f2e4f979920a
 
 cli-identity: ok
 path=_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
-version=liwenfuel 0.3.0 (LFS-1)
-sha256=a41a9bff21bbf0e3e97a3b39a0bcde713e2615dcffa0e72e29db170d29d056d8
-self_identity_sha256=83d4d8caca784e6d9caada76bc086349377c93457768fd0cc3dfe2e57512d956
+version=liwenfuel 0.4.0 (LFS-1)
+sha256=f384f8631cbdc1f0567a422bc960311145682ff1093539f2332c02a391d46f2a
+self_identity_sha256=8cf2311a3ea9280e56c06fc89859f4bdd438ab55a354c65b2dad2fa4f1f422ae
 
 ## 跨后端黄金摘要（NFR-02）
 
 ```
-wasm 81e7e7f989e88a17710d4d669c11cce565bc23a72748638c91668e30ed6ad895
-wasm-gc 81e7e7f989e88a17710d4d669c11cce565bc23a72748638c91668e30ed6ad895
-js 81e7e7f989e88a17710d4d669c11cce565bc23a72748638c91668e30ed6ad895
-native 81e7e7f989e88a17710d4d669c11cce565bc23a72748638c91668e30ed6ad895
+wasm a2ac8072fa546584b912f850d00d635862ed01b520bb5d183edd44d528af18e9
+wasm-gc a2ac8072fa546584b912f850d00d635862ed01b520bb5d183edd44d528af18e9
+js a2ac8072fa546584b912f850d00d635862ed01b520bb5d183edd44d528af18e9
+native a2ac8072fa546584b912f850d00d635862ed01b520bb5d183edd44d528af18e9
 ```
 
 并集：1 个不同值 / 4 个后端
@@ -248,12 +248,12 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 release-assets: ok
 release-assets: wrote 108 file(s) to docs/evidence/release-assets.json
-release-assets: 108 file(s) match sha256; source ee3ca2d514a201aa9196b58f4c561b92dfa3eb62
+release-assets: 108 file(s) match sha256; source 4cbfbb10593e524bfe98c1c8c29584eb676e56ef
 
 ## 发布溯源（SLSA / in-toto）
 
 provenance: ok
-provenance: emitted 108 subject(s) for ee3ca2d514a201aa9196b58f4c561b92dfa3eb62
+provenance: emitted 108 subject(s) for 4cbfbb10593e524bfe98c1c8c29584eb676e56ef
 provenance: verified 108 subject(s)
 
 ## 外部验证器（P0-4）

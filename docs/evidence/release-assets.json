@@ -1,8 +1,8 @@
 {
   "schema_version": "release-assets-v1",
-  "generated_at": "2026-12-11T03:15:05.783176+00:00",
+  "generated_at": "2026-12-11T04:39:21.398044+00:00",
   "source": {
-    "git_sha": "ee3ca2d514a201aa9196b58f4c561b92dfa3eb62",
+    "git_sha": "4cbfbb10593e524bfe98c1c8c29584eb676e56ef",
     "dirty": false
   },
   "assets": [
@@ -33,14 +33,14 @@
     {
       "path": "docs/evidence/corpus.json",
       "role": "corpus-results",
-      "bytes": 469669,
-      "sha256": "e4a90b2697afd539625ec459a9b4740962e7646afbe8155e5d2d222c5dedc5cc"
+      "bytes": 469729,
+      "sha256": "b334ec4c5916f3248c08a1ec15f358f1c70aa093a8ec6312cf5aed64efa6b1f4"
     },
     {
       "path": "docs/evidence/corpus.md",
       "role": "corpus-summary",
       "bytes": 50812,
-      "sha256": "4458528d949d2e22531784b768830523419cec44ef66aeb2d7de23759075bb63"
+      "sha256": "7fdc440f829b97dfd32833dbffda6b877c68b76d1f2e60a52fcc4f2ca768eef6"
     },
     {
       "path": "docs/schema/audit-summary.schema.json",
@@ -532,7 +532,7 @@
       "path": "docs/vectors/release/bundle-v1.json",
       "role": "release-bundle",
       "bytes": 2797,
-      "sha256": "3b264b32f6f514ca97064a209f5ba035fed18e61c16bc1f604e6058c08b10f76"
+      "sha256": "02f0099bd0d47f95b50ac61e58612d36c0b19bde89407c34aea54a51d6b81ab0"
     },
     {
       "path": "docs/vectors/version/baseline-0.2.0.json",
@@ -556,7 +556,7 @@
       "path": "examples/ci_action_demo/.github/workflows/audit.yml",
       "role": "consumer-workflow",
       "bytes": 981,
-      "sha256": "72b482ee6b6449d52fe187b662ce51e987a5d5b1130fdca20dc1d7feef47beb6"
+      "sha256": "97aab0746d8b1c4fe0a4dbd3fa4f4101594be38910e6a3735cbc3508f2b5430c"
     },
     {
       "path": "examples/ci_action_demo/lib/lib.mbt",
@@ -610,7 +610,7 @@
       "path": "examples/lia/public-vectors.json",
       "role": "interoperability-results",
       "bytes": 236457,
-      "sha256": "90e619c22dd25c073386d98445ae3f88faab1f060ffc7df00baa772228cb8bc0"
+      "sha256": "764d62c79ee6a0bbfc0f0ffbb55be0d32b28961c0b10a68c383f0ca53aa00c21"
     },
     {
       "path": "examples/lia/public-vectors.md",
