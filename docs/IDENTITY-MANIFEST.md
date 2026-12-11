@@ -67,7 +67,7 @@ indices|original-prefix-preserved
 
 ```
 identity-manifest-v1
-tool=liwenfuel@0.3.0
+tool=liwenfuel@0.4.0
 spec=LFS-1
 identity|<kind>|<id>|<status>|<sha256>
 format|<id>|<purpose>
@@ -143,7 +143,7 @@ liwenfuel check-identity docs/vectors/identity/identity-manifest-v1.json -o FILE
 ```
 
 审计 Action 的 `identity-vector` 输入把同一检查接入 CI：预算审计通过后，Action 从本次 run 目录调用 `identity_gate.sh`，运行 `check-identity` 并要求报告 `status=compatible` 且三个不兼容计数全为零；兼容报告写为 `identity-compat.json`，以独立 artifact 上传。该步骤是可选的，未提供
-`identity-vector` 时 Action 行为不变。公开 `0.3.0` 已包含 `check-identity`，默认安装
+`identity-vector` 时 Action 行为不变。公开 `0.4.0` 已包含 `check-identity`，默认安装
 路径可直接使用，`cli-path` 仍可用于本地候选构建。
 
 ## 8 命令与 Schema
@@ -184,4 +184,4 @@ python3 script/schema_check.py
 
 ## 11 边界
 
-清单只汇总已有身份与契约，不实现规范治理：变更、弃用、旧版本验证与外部工具兼容规则尚未发布。它不校验证书或收据，不替代 `proof-gate`，也不把 LFS-1 声明为其他工具必须采用的公共标准。GC 与 Component 的支持状态仍由各自 Profile 与命令决定。Action 的 `identity-vector` 门禁要求 CLI 提供 `check-identity`；公开 `0.3.0` 已包含该命令，默认安装路径可直接使用。
+清单只汇总已有身份与契约，不实现规范治理：变更、弃用、旧版本验证与外部工具兼容规则尚未发布。它不校验证书或收据，不替代 `proof-gate`，也不把 LFS-1 声明为其他工具必须采用的公共标准。GC 与 Component 的支持状态仍由各自 Profile 与命令决定。Action 的 `identity-vector` 门禁要求 CLI 提供 `check-identity`；公开 `0.4.0` 已包含该命令，默认安装路径可直接使用。

@@ -15,7 +15,7 @@ sh run.sh
 ```
 
 `moon.work` 把仓库根模块与这个消费模块放进同一工作区，因此 `moon.mod` 里声明的
-`zhanshishan/liwenfuel@0.3.0` 在本地解析到同源源码。`run_published.sh` 把同一份
+`zhanshishan/liwenfuel@0.4.0` 在本地解析到同源源码。`run_published.sh` 把同一份
 清单和源码复制到空目录、去掉工作区，让依赖从公开注册表解析：
 
 ```sh
@@ -25,7 +25,7 @@ MOON_HOME=<工具链> sh examples/facade_consumer/run_published.sh
 也可以在新目录直接：
 
 ```sh
-moon add zhanshishan/liwenfuel@0.3.0
+moon add zhanshishan/liwenfuel@0.4.0
 ```
 
 `main.mbt` 只调用 `bound`、`instrument_default`、`verify` 与

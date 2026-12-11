@@ -1,7 +1,7 @@
 #!/bin/sh
 # Reproduce the consumer layout against the public registry: copy the manifest and
 # sources into an empty directory without moon.work, resolve
-# `zhanshishan/liwenfuel@0.3.0` from the registry, then build and run.
+# `zhanshishan/liwenfuel@0.4.0` from the registry, then build and run.
 set -eu
 cd "$(dirname "$0")"
 MOON="${MOON:-moon}"

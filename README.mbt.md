@@ -17,20 +17,20 @@ LIWENFuel 是引擎无关（engine-agnostic）的 WebAssembly 指令级燃料计
 ## 安装
 
 需要锁定版本的 MoonBit 工具链；源码仓库可用 `script/install_moonbit.sh` 安装并校验摘要。
-公开 Mooncakes 最新包是 `0.3.0`，安装后回显 `liwenfuel 0.3.0 (LFS-1)`，与包版本一致；
+公开 Mooncakes 最新包是 `0.4.0`，安装后回显 `liwenfuel 0.4.0 (LFS-1)`，与包版本一致；
 历史 `0.2.0` 包回显 `liwenfuel 0.2.0 (LFS-1)`，`0.1.1` 包回显 `liwenfuel 0.1.0 (LFS-1)`，
 消费者 Action 对版本不符的包 fail-closed。
 
 从 mooncakes.io 安装固定 CLI 版本：
 
 ```sh
-moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.3.0
+moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.4.0
 ```
 
 在其它 MoonBit 项目中作为库使用：
 
 ```sh
-moon add zhanshishan/liwenfuel@0.3.0
+moon add zhanshishan/liwenfuel@0.4.0
 ```
 
 ## 快速开始
@@ -164,7 +164,7 @@ let manifest = @liwenfuel.identity_manifest()
 
 独立消费布局见 `examples/facade_consumer/`：它是单独的 `moon.mod`，通过
 `moon.work` 把根模块作为工作区成员解析，只导入门面包；发布后可改成
-`moon add zhanshishan/liwenfuel@0.3.0`。
+`moon add zhanshishan/liwenfuel@0.4.0`。
 
 ## 完整门禁
 
@@ -220,9 +220,9 @@ LIWENFUEL_WASM5="$PWD/_build/wasm5/wasm5" sh script/check.sh
 `wasm`、`wasm-gc`、`js`、`native` 四后端通过测试；CLI 与引擎适配器限 native。
 同一输入在四后端产出逐字节相同的插桩模块（黄金摘要一致）。
 
-`0.3.0` 发布 Gate 在干净源码提交上运行，使用仓库构建的 wasm5 实际执行引擎级测试，
+`0.4.0` 发布 Gate 在干净源码提交上运行，使用仓库构建的 wasm5 实际执行引擎级测试，
 并覆盖四后端检查、集成测试、Schema、变异、示例、演示、LIA、语料和外部验证；本地
-Action 契约已通过。消费者工作流的 Action 引用 `v0.3.0` 标签，CLI 版本取 `0.3.0`。
+Action 契约已通过。消费者工作流的 Action 引用 `v0.4.0` 标签，CLI 版本取 `0.4.0`。
 完整 Gate 的当次判定以 `docs/evidence/check-summary.md` 与
 `docs/evidence/release-identity.json` 为准。
 
@@ -273,11 +273,11 @@ Action 契约已通过。消费者工作流的 Action 引用 `v0.3.0` 标签，C
   非 `admitted` 时步骤失败，报告归档为 `proof-gate.json`。CI 还可显式要求
   `required-profile`、`required-rule`、`required-proof-format` 与
   `required-verification-level`；准入后逐项核对，任一不等或格式非法即拒绝；
-  `proof_gate_action_test` 106 项通过。公开 `0.3.0` 已提供 `proof-gate`，默认安装路径
+  `proof_gate_action_test` 106 项通过。公开 `0.4.0` 已提供 `proof-gate`，默认安装路径
   可直接使用，`cli-path` 仍可用于本地候选构建。
 - **Action 身份门禁**：同一 Action 新增可选 `identity-vector` 输入；审计后调用
   `check-identity`，要求 `status=compatible` 且三个不兼容计数为零，报告归档为
-  `identity-compat.json`；`identity_gate_action_test` 37 项通过。公开 `0.3.0` 已提供
+  `identity-compat.json`；`identity_gate_action_test` 37 项通过。公开 `0.4.0` 已提供
   `check-identity`，默认安装路径可直接使用。
 - **Action 版本回放门禁**：同一 Action 新增可选 `version-baseline` 与
   `version-vector-pack` 输入；审计后调用 `version_gate.sh`，用候选 CLI 重放向量包并
@@ -409,10 +409,10 @@ Action 契约已通过。消费者工作流的 Action 引用 `v0.3.0` 标签，C
 
 ## 发布
 
-- 已发布源码版本 0.3.0，Apache-2.0；发布标签、证据提交与受测源码提交记录在
+- 已发布源码版本 0.4.0，Apache-2.0；发布标签、证据提交与受测源码提交记录在
   `docs/evidence/release-identity.json`。
 - 发布入口见 `docs/RELEASE-INDEX.md`；身份清单标记 `released` 且无阻断项。
-- 公开 Mooncakes `0.3.0` 包安装后回显 `liwenfuel 0.3.0 (LFS-1)`，与当次 Gate 的 CLI 一致。
+- 公开 Mooncakes `0.4.0` 包安装后回显 `liwenfuel 0.4.0 (LFS-1)`，与当次 Gate 的 CLI 一致。
 - GitHub: <https://github.com/wenhuang2333/LIWENFuel>
 - mooncakes: <https://mooncakes.io/docs/zhanshishan/liwenfuel>
 
@@ -430,7 +430,7 @@ Action 契约已通过。消费者工作流的 Action 引用 `v0.3.0` 标签，C
   `version-baseline`/`version-vector-pack` 输入分别要求 CLI 提供 `proof-gate`、
   `check-identity` 与可重放的 `instrument`/`verify`/`run`；`cost-baseline` 要求
   `spec`/`cost-table`；`required-*` 输入只把 CI 的 Profile、规则、格式和等级要求与
-  已准入报告比对，不重算证明。公开 `0.3.0` 已包含这些命令，默认安装路径可直接使用，
+  已准入报告比对，不重算证明。公开 `0.4.0` 已包含这些命令，默认安装路径可直接使用，
   `cli-path` 仍可用于本地候选构建；版本回放另需工作区提供基线、向量包、模块与 `node`。
 - `calibration-observatory` 只比较 Node/V8 同实例的 Fuel 与墙钟；wasm5 的进程级
   适配器不暴露 Fuel 账本，因此不参与 Fuel/Wall 比值。校准记录不改变 `cost-v1`，

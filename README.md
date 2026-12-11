@@ -86,7 +86,7 @@ let check = @liwenfuel.verify(metered.bytes, original=module_bytes)
 
 ## 当前状态
 
-`0.3.0` 已作为源码标签、Mooncakes 包与 GitHub Release 发布，发布身份清单由当次 Gate
+`0.4.0` 已作为源码标签、Mooncakes 包与 GitHub Release 发布，发布身份清单由当次 Gate
 证据、公开注册表安装记录和标签共同生成。独立外部仓库采用仍尚未发生，按
 [`docs/SUBMISSION.md`](docs/SUBMISSION.md) 和
 [`docs/evidence/release-identity.json`](docs/evidence/release-identity.json) 的原样

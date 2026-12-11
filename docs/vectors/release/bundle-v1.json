@@ -15,8 +15,8 @@
   "identity": {
     "manifest": {
       "path": "docs/vectors/identity/identity-manifest-v1.json",
-      "sha256": "eca9b6d2cbe25351e77b4d0589cf68316efee496fc1c99c4508af9b96e26aa34",
-      "manifest_sha256": "acae680b34e660659310de4b45e63b3a76982cc4eb2ae9d3b22f4879f38d7cf4"
+      "sha256": "721684a788cba6f89ce131216c8cfb84a1ecde7e402e0f6fd23045d1d6eb7c68",
+      "manifest_sha256": "75faf7632444d2ff24c4d16e41e77cdc6a43bb8421ce72a325d1df17211d33c0"
     },
     "identities": [
       {

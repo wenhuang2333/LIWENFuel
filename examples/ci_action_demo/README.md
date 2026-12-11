@@ -34,14 +34,14 @@ MOON_HOME="$PWD/_build/toolchain-content-test" sh examples/ci_action_demo/toolch
 
 ## GitHub 工作流
 
-`.github/workflows/audit.yml` 将 checkout 固定在完整提交，Action 引用 `v0.3.0` 标签，
+`.github/workflows/audit.yml` 将 checkout 固定在完整提交，Action 引用 `v0.4.0` 标签，
 不使用浮动分支。工具链由夹具内的锁定脚本安装，归档 SHA-256、core SHA-256、精确版本和
-逐文件内容清单任一不符都会失败。Action 的默认 CLI 版本与工作流都取 `0.3.0`；公开入口
-安装 `zhanshishan/liwenfuel/cmd/liwenfuel@0.3.0`。
+逐文件内容清单任一不符都会失败。Action 的默认 CLI 版本与工作流都取 `0.4.0`；公开入口
+安装 `zhanshishan/liwenfuel/cmd/liwenfuel@0.4.0`。
 
 ## 状态与限制
 
 - 这是项目内的独立消费者布局和真实本地审计，不是外部团队已经采用的记录。
-- 公开 `0.3.0` 包安装后回显 `liwenfuel 0.3.0 (LFS-1)`；历史 `0.1.1` 包回显 `0.1.0`，
+- 公开 `0.4.0` 包安装后回显 `liwenfuel 0.4.0 (LFS-1)`；历史 `0.1.1` 包回显 `0.1.0`，
   Action 的精确版本检查会拒绝它。外部仓库的真实运行链接仍待产生。
 - 真实外部采用需要独立仓库、公开运行链接、分支保护和处理决定；本目录不预填这些证据。

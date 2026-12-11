@@ -2,7 +2,7 @@
 # Consumer-layout example: a separate MoonBit module imports the facade package
 # and never imports LIWENFuel's internal packages. In a workspace the dependency
 # resolves to the local source; run_published.sh copies the same manifest into an
-# empty directory so `zhanshishan/liwenfuel@0.3.0` resolves from the registry.
+# empty directory so `zhanshishan/liwenfuel@0.4.0` resolves from the registry.
 set -eu
 cd "$(dirname "$0")"
 MOON="${MOON:-moon}"

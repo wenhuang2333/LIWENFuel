@@ -12,7 +12,7 @@
 pub const IDENTITY_MANIFEST_SCHEMA_VERSION : String = "identity-manifest-v1"
 
 ///|
-pub const IDENTITY_TOOL_VERSION : String = "liwenfuel@0.3.0"
+pub const IDENTITY_TOOL_VERSION : String = "liwenfuel@0.4.0"
 
 ///|
 pub const IDENTITY_SPEC : String = "LFS-1"

@@ -40,8 +40,8 @@ sh examples/moonbit_gc/run.sh
 
 `facade_consumer/` 是一个独立的 MoonBit 模块，只导入
 `zhanshishan/liwenfuel/src/liwenfuel` 门面包，演示上界、默认插桩、独立验证与
-身份清单读取。`moon.work` 把仓库根模块放进工作区，因此本地解析到 `0.3.0`
-候选源码；发布后同一布局可改用 `moon add zhanshishan/liwenfuel@0.3.0`。
+身份清单读取。`moon.work` 把仓库根模块放进工作区，因此本地解析到 `0.4.0`
+候选源码；发布后同一布局可改用 `moon add zhanshishan/liwenfuel@0.4.0`。
 
 ```sh
 sh examples/facade_consumer/run.sh

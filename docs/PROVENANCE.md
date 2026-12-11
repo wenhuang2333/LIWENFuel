@@ -92,12 +92,12 @@ SHA-256。两者都通过才得到完整结论。statement 在 tag 树上重新�
 
 ## 边界
 
-- v0.3.0 的签名是本地 OpenSSH Ed25519；cosign keyless、GitHub OIDC 与公开透明日志
-  从下一个 release 开始使用，尚未用于任何已发布版本。
-- 当前树的 `docs/evidence/provenance.sig` 仍是 v0.3.0 statement 的 OpenSSH 签名。
-  门禁重新 emit `provenance.json` 后，该签名不对应新 statement；下一次发布必须由
-  持有 release key 的维护者重新签名，或由 `release-sign` 工作流生成 keyless bundle，
-  两种签名不要混用。
+- v0.3.0 及以前的签名是本地 OpenSSH Ed25519；cosign keyless、GitHub OIDC 与公开透明
+  日志从 0.4.0 开始使用。
+- 0.4.0 Release 的 provenance 由 `release-sign` 工作流重新生成并以
+  `provenance.sigstore.json` 签名；该 Release 不再附本地 OpenSSH 签名，两种签名不混用。
+- 仓库中 0.3.0 时期的 `docs/evidence/provenance.sig` 只覆盖当时标签树的 statement，
+  不覆盖此后重新 emit 的 `provenance.json`；它作为历史证据保留，不再用于当前制品。
 - `v0.3.0` 已推送并创建发布标签，statement 绑定的是该标签指向的受测源码提交；
   发布身份以 `docs/evidence/release-identity.json` 的 `released` 状态为准。
 - `release-assets.json` 的 `source.dirty` 反映生成时工作树状态；`emit` 会把它写入

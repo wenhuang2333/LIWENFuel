@@ -9,13 +9,13 @@
 | --- | --- | --- |
 | 受测源码提交 | `docs/evidence/release-identity.json` 的 `source.tested_commit` | 已推送到 `origin/main`；与证据清单 `source.git_sha` 一致 |
 | 现有 `v0.1.1` 解引用 | `b64d439145a9d5b0df49fccfbea34c1b6c2218b3` | 已有；不是本轮修复 |
-| 新发布标签 | `v0.3.0`；`docs/evidence/release-identity.json` 的 `tag` | 已创建并推送，指向受测源码提交 |
-| 公开包 | `zhanshishan/liwenfuel/cmd/liwenfuel@0.3.0` | 已发布并从公开注册表安装，CLI 回显 `liwenfuel 0.3.0 (LFS-1)`；历史 `0.1.1` 回显 `0.1.0`，记录见 `docs/evidence/consumer-install.json` |
+| 新发布标签 | `v0.4.0`；`docs/evidence/release-identity.json` 的 `tag` | 已创建并推送，指向受测源码提交 |
+| 公开包 | `zhanshishan/liwenfuel/cmd/liwenfuel@0.4.0` | 已发布并从公开注册表安装，CLI 回显 `liwenfuel 0.4.0 (LFS-1)`；历史 `0.1.1` 回显 `0.1.0`，记录见 `docs/evidence/consumer-install.json` |
 | 候选 CLI 身份 | `docs/evidence/cli-identity.txt` | 当次构建版本、路径、可执行文件 SHA-256 与自描述输出摘要 |
 | 工具链与依赖 | `script/toolchain.lock`、`moon.mod`、`docs/evidence/toolchain-lock.txt` | 已锁定并验证 |
 | 发布身份 | `docs/RELEASE-INDEX.md`、`docs/evidence/release-identity.json` | 当次清单为 `released`，阻断项为空 |
 | 发布资产 | `docs/evidence/release-assets.json` | 资产清单、反例检查与溯源 statement 均为当次 Gate 产物 |
-| 安装说明 | `README.mbt.md`、`docs/REPRODUCIBILITY.md` | 已提供；公开 `0.3.0` 重取身份已核对 |
+| 安装说明 | `README.mbt.md`、`docs/REPRODUCIBILITY.md` | 已提供；公开 `0.4.0` 重取身份已核对 |
 
 ## 证据与规格
 

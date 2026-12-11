@@ -18,10 +18,12 @@
 
 ## 当前发布状态
 
-受测源码提交、证据提交和发布标签分别记录在发布身份清单中。本轮 `v0.3.0` 标签指向
-受测源码提交，`zhanshishan/liwenfuel/cmd/liwenfuel@0.3.0` 已从公开注册表安装并核对：
-包版本、CLI 回显 `liwenfuel 0.3.0 (LFS-1)` 与自描述输出摘要都与当次 Gate 的 CLI 一致，
-记录见 `evidence/consumer-install.json`。历史 `0.2.0` 与 `0.1.1` 包保留为回放入口；
+受测源码提交、证据提交和发布标签分别记录在发布身份清单中。本轮 `v0.4.0` 标签指向
+受测源码提交，`zhanshishan/liwenfuel/cmd/liwenfuel@0.4.0` 已从公开注册表安装并核对：
+包版本、CLI 回显 `liwenfuel 0.4.0 (LFS-1)` 与自描述输出摘要都与当次 Gate 的 CLI 一致，
+记录见 `evidence/consumer-install.json`。`0.4.0` 的 provenance 由
+`.github/workflows/release-sign.yml` 从标签树重新生成并以 Sigstore bundle 签名，签名身份
+绑定该工作流与发布标签。历史 `0.3.0`、`0.2.0` 与 `0.1.1` 包保留为回放入口；
 `0.1.1` 包回显 `0.1.0`，`v0.1.1` 标签指向
 `b64d439145a9d5b0df49fccfbea34c1b6c2218b3`。
 

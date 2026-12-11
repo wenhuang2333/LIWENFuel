@@ -158,7 +158,7 @@ Bound：
 
 策略文件不是证明，也不扩大证明的命题。`proof-gate` 调用 `check-proof` / `check-bound-proof` 同一个独立检查器；它不重算覆盖或上界，只在检查器已确认证明有效后做策略比较。CI 应把 `required_identities` 固定到发布时登记的规则、Profile 与 ABI 身份，而不是在运行时从被检查的证明里回填。当前策略不绑定 Runtime Adapter 能力、观测阶段或发布签名；这些需要各自的证据，不能由证明通过替代。
 
-审计 Action 的 `proof` 与 `proof-policy` 输入把同一策略接入 CI：预算审计通过后，Action 从本次 run 目录读取 `module.metered.wasm`，调用 `proof-gate` 并写成 `proof-gate.json`。覆盖证明因此必须绑定 Action 本次插桩的同一制品；策略或证明不匹配时步骤失败，证明报告仍作为独立 artifact 上传。该步骤是可选的，两个输入都未提供时 Action 行为不变。公开 `0.3.0` 已包含 `proof-gate`，默认安装路径可直接使用，`cli-path` 仍可用于本地候选构建。
+审计 Action 的 `proof` 与 `proof-policy` 输入把同一策略接入 CI：预算审计通过后，Action 从本次 run 目录读取 `module.metered.wasm`，调用 `proof-gate` 并写成 `proof-gate.json`。覆盖证明因此必须绑定 Action 本次插桩的同一制品；策略或证明不匹配时步骤失败，证明报告仍作为独立 artifact 上传。该步骤是可选的，两个输入都未提供时 Action 行为不变。公开 `0.4.0` 已包含 `proof-gate`，默认安装路径可直接使用，`cli-path` 仍可用于本地候选构建。
 
 CI 还可以在工作流层显式写出本轮要求的 Profile、规则、证明格式和证明等级，而不只依赖策略文件：
 

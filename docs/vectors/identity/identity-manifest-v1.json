@@ -1,6 +1,6 @@
 {
   "schema_version": "identity-manifest-v1",
-  "tool": "liwenfuel@0.3.0",
+  "tool": "liwenfuel@0.4.0",
   "spec": "LFS-1",
   "identities": [
     { "kind": "cost_model", "id": "cost-v1", "status": "frozen", "sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055" },
@@ -66,10 +66,11 @@
   ],
   "adapters": [
     { "id": "v8-same-instance", "same_instance_execution": true, "pre_execution_budget": true, "post_execution_ledger": true, "trap_classification": true, "memory_limit": false, "wall_clock_limit": false },
-    { "id": "wasm5-process-per-call", "same_instance_execution": false, "pre_execution_budget": false, "post_execution_ledger": false, "trap_classification": false, "memory_limit": false, "wall_clock_limit": false }
+    { "id": "wasm5-process-per-call", "same_instance_execution": false, "pre_execution_budget": false, "post_execution_ledger": false, "trap_classification": false, "memory_limit": false, "wall_clock_limit": false },
+    { "id": "wasmoon-process-per-call", "same_instance_execution": false, "pre_execution_budget": false, "post_execution_ledger": false, "trap_classification": false, "memory_limit": false, "wall_clock_limit": false }
   ],
   "observation_phases": ["pre-execution", "post-execution", "trap-classification"],
   "incomparability": ["passed", "failed", "declared-unsupported", "not-executed", "not-applicable", "not-comparable"],
-  "manifest_sha256": "acae680b34e660659310de4b45e63b3a76982cc4eb2ae9d3b22f4879f38d7cf4"
+  "manifest_sha256": "75faf7632444d2ff24c4d16e41e77cdc6a43bb8421ce72a325d1df17211d33c0"
 }
 

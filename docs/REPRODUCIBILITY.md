@@ -26,7 +26,7 @@ test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
 test -z "$(git status --porcelain)"
 ```
 
-`v0.3.0` 标签指向本轮受测源码提交并已推送到公开远端；`v0.2.0` 是上一轮公开包
+`v0.4.0` 标签指向本轮受测源码提交并已推送到公开远端；`v0.2.0` 是上一轮公开包
 标签，不指向本轮源码。受测 SHA 以
 `docs/evidence/evidence-manifest.json` 的 `source.git_sha` 与
 `docs/evidence/release-identity.json` 的 `source.tested_commit` 为准。
@@ -103,7 +103,7 @@ sh .github/actions/liwenfuel-audit/audit.sh \
 
 发布后从公开入口重新安装 Action 指定的包版本，记录包名、版本、CLI 回显、自描述输出
 摘要和可执行文件摘要，再与发布索引逐项比较。身份不符时停止晋级，不用放宽版本检查掩盖差异。
-公开 Mooncakes `0.3.0` 回显 `liwenfuel 0.3.0 (LFS-1)`，`cost-table` 与 `spec` 合成摘要与
+公开 Mooncakes `0.4.0` 回显 `liwenfuel 0.4.0 (LFS-1)`，`cost-table` 与 `spec` 合成摘要与
 当次 Gate 的 CLI 一致；可执行文件字节因构建目录不同而不做等值比较。
 
 ## 8. 记录模板
