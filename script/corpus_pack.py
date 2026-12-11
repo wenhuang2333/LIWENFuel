@@ -315,7 +315,7 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("--root", default=".")
         command.add_argument("--moon", default=os.environ.get("MOON", "moon"))
         command.add_argument("--wat2wasm", default=os.environ.get("WAT2WASM", "wat2wasm"))
-        command.add_argument("--wasm-tools", default=os.environ.get("WASM_TOOLS", "wasm-tools"))
+        command.add_argument("--wasm-tools", default=(os.environ.get("WASM_TOOLS") or "wasm-tools"))
     verify.add_argument("--rebuild", action="store_true")
     for command in (verify, replay):
         command.add_argument("--sha256", help="expected SHA-256 obtained separately from the ZIP")

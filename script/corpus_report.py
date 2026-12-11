@@ -1947,7 +1947,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--source-root", default=os.environ.get("LIWENFUEL_CORPUS_SOURCE_ROOT", ".mooncakes/moonbitlang/wasm5"))
     parser.add_argument("--moon", default=os.environ.get("MOON", "moon"))
     parser.add_argument("--wat2wasm", default=os.environ.get("WAT2WASM", "wat2wasm"))
-    parser.add_argument("--wasm-tools", default=os.environ.get("WASM_TOOLS", "wasm-tools"))
+    parser.add_argument("--wasm-tools", default=(os.environ.get("WASM_TOOLS") or "wasm-tools"))
     parser.add_argument("--node", default=os.environ.get("NODE", "node"))
     parser.add_argument("--wasm5", default=os.environ.get("LIWENFUEL_WASM5", "_build/wasm5/wasm5"))
     parser.add_argument("--self-test", action="store_true")

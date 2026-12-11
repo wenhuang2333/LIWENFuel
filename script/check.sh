@@ -448,6 +448,9 @@ fi
 GATE_STAGE="LIA interoperability"
 echo "== 5d. LIA 0.1 reference mapping =="
 LIA_WT="${WASM_TOOLS:-}"
+if [ -z "$LIA_WT" ] && command -v wasm-tools >/dev/null 2>&1; then
+  LIA_WT=$(command -v wasm-tools)
+fi
 if [ -z "$LIA_WT" ] && [ -x "$PWD/temp/tools/cargo-bin/bin/wasm-tools" ]; then
   LIA_WT="$PWD/temp/tools/cargo-bin/bin/wasm-tools"
 fi
