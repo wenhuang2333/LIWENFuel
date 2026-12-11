@@ -11,9 +11,9 @@
   },
   "current": {
     "path": "docs/evidence/corpus.json",
-    "sha256": "d113c921c567ed8ee89c373d41c5ff0960db2f33aca1ea9bcc33054b4c639db6",
+    "sha256": "f8ab63225adc9242c639c013094f2ce8c2d6291112e82552807fdcca30556502",
     "schema_version": "mwcb-report-v1",
-    "generated_at": "2026-12-11T11:18:10Z",
+    "generated_at": "2026-12-11T11:58:21Z",
     "case_count": 38,
     "summary": "corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)"
   },

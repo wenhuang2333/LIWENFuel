@@ -1,8 +1,8 @@
 {
   "schema_version": "release-assets-v1",
-  "generated_at": "2026-12-11T11:18:44.922234+00:00",
+  "generated_at": "2026-12-11T11:58:53.768041+00:00",
   "source": {
-    "git_sha": "1c28a8cb2036bd33f0e3ae31a5c71ae2e2866637",
+    "git_sha": "c43d241a3e44b69123106ff5b0c80b6cece84ad8",
     "dirty": false
   },
   "assets": [
@@ -33,14 +33,14 @@
     {
       "path": "docs/evidence/corpus.json",
       "role": "corpus-results",
-      "bytes": 469743,
-      "sha256": "d113c921c567ed8ee89c373d41c5ff0960db2f33aca1ea9bcc33054b4c639db6"
+      "bytes": 469709,
+      "sha256": "f8ab63225adc9242c639c013094f2ce8c2d6291112e82552807fdcca30556502"
     },
     {
       "path": "docs/evidence/corpus.md",
       "role": "corpus-summary",
       "bytes": 50827,
-      "sha256": "bf0b775644759986046b283a4446f4d258d892c4d89e86992954575f8d1e40e6"
+      "sha256": "44cce0a0361d6cae2e001ca7b9b8a0ba4e2f22dc8a364bd7d17e97d728b7130a"
     },
     {
       "path": "docs/schema/audit-summary.schema.json",
