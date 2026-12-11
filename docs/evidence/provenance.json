@@ -28,13 +28,13 @@
     {
       "name": "docs/evidence/corpus.json",
       "digest": {
-        "sha256": "b334ec4c5916f3248c08a1ec15f358f1c70aa093a8ec6312cf5aed64efa6b1f4"
+        "sha256": "6eede21f3bd4860b41f8db87ae501cce1e17aea6d9fa91c89effdd997671c6f6"
       }
     },
     {
       "name": "docs/evidence/corpus.md",
       "digest": {
-        "sha256": "7fdc440f829b97dfd32833dbffda6b877c68b76d1f2e60a52fcc4f2ca768eef6"
+        "sha256": "691289c73536a4ac3a7a5243bddf2690601bc391e30fa604103a0aa30461edf2"
       }
     },
     {
@@ -586,7 +586,7 @@
     {
       "name": "examples/ci_action_demo/toolchain/script/toolchain.lock",
       "digest": {
-        "sha256": "14245f44dddafb16bbcc94d84cd4c4ea4b6e684ef11a809af7a957d2a6079c20"
+        "sha256": "67b2d1211940a506ba74cf1447704ce927b1bc9b1938eb3383e33c1cf4a24a35"
       }
     },
     {
@@ -657,18 +657,18 @@
       "externalParameters": {
         "gateCommand": "sh script/check.sh",
         "gateExitCode": 0,
-        "sourceCommit": "4cbfbb10593e524bfe98c1c8c29584eb676e56ef"
+        "sourceCommit": "729ba2ff5ab0e730f3eadbcfa7fefd1b2c2453e9"
       },
       "internalParameters": {
         "assetsSchema": "release-assets-v1",
         "assetsSourceDirty": false,
-        "toolchainEvidenceSha256": "5dea0810274bf695191cc78f89e1ea118996f05612686b10af7076842a94a53b"
+        "toolchainEvidenceSha256": "a2285a5f05b40ce2d0bd0e2dec111e8dff63f7b87c3fbd60fca06516634d50cc"
       },
       "resolvedDependencies": [
         {
           "uri": "git+https://github.com/wenhuang2333/LIWENFuel",
           "digest": {
-            "gitCommit": "4cbfbb10593e524bfe98c1c8c29584eb676e56ef"
+            "gitCommit": "729ba2ff5ab0e730f3eadbcfa7fefd1b2c2453e9"
           }
         }
       ]
@@ -678,7 +678,7 @@
         "id": "https://liwenfuel.dev/builder/local-gate"
       },
       "metadata": {
-        "invocationId": "6076251f5e3defc21f7687087a057364cefc6460d876aef7be2aed9e8a05fa22"
+        "invocationId": "acda3a9b45d49743565dba258ce034ac664726b33538874fe900c4910f2a3447"
       }
     }
   }

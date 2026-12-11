@@ -1,27 +1,30 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-12-11T04:39:48.443275+00:00",
+  "generated_at": "2026-12-11T09:51:09.420771+00:00",
   "release": {
-    "status": "released",
-    "blockers": [],
+    "status": "candidate",
+    "blockers": [
+      "release tag not provided",
+      "evidence commit not provided"
+    ],
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
-    "tested_commit": "4cbfbb10593e524bfe98c1c8c29584eb676e56ef",
-    "current_commit": "f8af755d7c644947042c2184b5e622ab3b2d207b",
+    "tested_commit": "729ba2ff5ab0e730f3eadbcfa7fefd1b2c2453e9",
+    "current_commit": "729ba2ff5ab0e730f3eadbcfa7fefd1b2c2453e9",
     "dirty": false
   },
   "evidence": {
-    "commit": "f8af755d7c644947042c2184b5e622ab3b2d207b",
-    "status": "verified",
+    "commit": null,
+    "status": "not provided",
     "manifest": "docs/evidence/evidence-manifest.json",
-    "manifest_sha256": "07aaaa98efb6a829e327cb9dc3df842df8b16b02e80fb7fc3c84d18325789b81",
+    "manifest_sha256": "391587790f7a84f4cf40f796478355a6c3cb6a50dba31360e6fe6379bd704679",
     "asset_inventory": "docs/evidence/release-assets.json",
-    "asset_inventory_sha256": "b54e967f9c4eb9392528c48032ca94c525f5fc7d55c0e6a288074d3144246264"
+    "asset_inventory_sha256": "56cd570590ae8c6e11b907d1addba2d0553e2fb361a00ac23231c1166b25bbfc"
   },
   "tag": {
-    "name": "v0.4.0",
-    "commit": "4cbfbb10593e524bfe98c1c8c29584eb676e56ef"
+    "name": null,
+    "commit": null
   },
   "package": {
     "name": "zhanshishan/liwenfuel/cmd/liwenfuel",
@@ -30,7 +33,7 @@
   "cli": {
     "evidence": "docs/evidence/cli-identity.txt",
     "version": "liwenfuel 0.4.0 (LFS-1)",
-    "sha256": "f384f8631cbdc1f0567a422bc960311145682ff1093539f2332c02a391d46f2a",
+    "sha256": "715929a5c927005b0f9709b2fb1a4512a4f42389e94ea36fe0a3bf084ab05b8d",
     "binary_matches_evidence": true,
     "self_identity_sha256": "8cf2311a3ea9280e56c06fc89859f4bdd438ab55a354c65b2dad2fa4f1f422ae"
   },
@@ -54,13 +57,13 @@
   },
   "toolchain": {
     "raw": [
-      "moon 0.1.20261126 (ccd306a 2026-11-26) <external>/moon",
-      "moonc v1.0.0-rc1+3c0520448 (2026-11-26) <external>/moonc",
-      "moonrun 0.1.20261126 (ccd306a 2026-11-26) <external>/moonrun"
+      "moon 0.1.20261207 (454d7df 2026-12-07) temp/gate_moon_1207/bin/moon",
+      "moonc v1.0.0-rc2+ca74ebe6d (2026-12-04) temp/gate_moon_1207/bin/moonc",
+      "moonrun 0.1.20261207 (454d7df 2026-12-07) temp/gate_moon_1207/bin/moonrun"
     ],
-    "moon": "0.1.20261126",
-    "moonc": "v1.0.0-rc1+3c0520448",
-    "moonrun": "0.1.20261126",
+    "moon": "0.1.20261207",
+    "moonc": "v1.0.0-rc2+ca74ebe6d",
+    "moonrun": "0.1.20261207",
     "platform": "macOS-26.5.1-arm64-arm-64bit",
     "machine": "arm64"
   },

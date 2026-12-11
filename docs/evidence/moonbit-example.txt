@@ -13,7 +13,7 @@ module: 325 bytes
 == instrument + verify ==
 ok: 1 functions, 1 charge points, max_segment_cost=7
   verification_level=original-bound
-  erased_sha256=3014acea1e90314a54b1b873749ffc7e74d81c8caaeece3443c4fa089dc24af2
+  erased_sha256=3f2ac664236a20c2cd50bb792e4b65b62195d6c2c66f5f36bb8b722106418860
 == execute on V8 with a 100-fuel budget ==
 {
   "schema_version": "report-v1",

@@ -11,19 +11,20 @@
   },
   "current": {
     "path": "docs/evidence/corpus.json",
-    "sha256": "b334ec4c5916f3248c08a1ec15f358f1c70aa093a8ec6312cf5aed64efa6b1f4",
+    "sha256": "6eede21f3bd4860b41f8db87ae501cce1e17aea6d9fa91c89effdd997671c6f6",
     "schema_version": "mwcb-report-v1",
-    "generated_at": "2026-12-11T04:36:43Z",
+    "generated_at": "2026-12-11T09:50:23Z",
     "case_count": 38,
     "summary": "corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)"
   },
   "summary": {
     "case_count": 38,
-    "unchanged": 34,
-    "changed": 4,
+    "unchanged": 33,
+    "changed": 5,
     "added": 0,
     "removed": 0,
     "by_category": {
+      "upstream-evolution": 1,
       "unsupported": 1,
       "diagnostic-change": 3
     }
@@ -38,12 +39,12 @@
       {
         "field": "cli.sha256",
         "previous": "9237dc2759a490a368e7c64b346e5dfbecf93c3b8ef7f60f57f28d76cc836029",
-        "current": "f384f8631cbdc1f0567a422bc960311145682ff1093539f2332c02a391d46f2a"
+        "current": "715929a5c927005b0f9709b2fb1a4512a4f42389e94ea36fe0a3bf084ab05b8d"
       },
       {
         "field": "tools.moon",
         "previous": "moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/.moon/bin/moonc\nmoonrun 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moonrun",
-        "current": "moon 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moon\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonc\nmoonrun 0.1.20261126 (ccd306a 2026-11-26) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon/bin/moonrun"
+        "current": "moon 0.1.20261207 (454d7df 2026-12-07) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon_1207/bin/moon\nmoonc v1.0.0-rc2+ca74ebe6d (2026-12-04) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon_1207/bin/moonc\nmoonrun 0.1.20261207 (454d7df 2026-12-07) ~/Desktop/LIWEN/LIWENFuel/code/temp/gate_moon_1207/bin/moonrun"
       },
       {
         "field": "tools.wasm5",
@@ -53,7 +54,6 @@
     ]
   },
   "unchanged": [
-    "moonbit:example:add3",
     "wasm5:bench:bulk-ops",
     "wasm5:bench:counter",
     "wasm5:bench:fib.iterative",
@@ -91,6 +91,21 @@
   "added": [],
   "removed": [],
   "cases": [
+    {
+      "id": "moonbit:example:add3",
+      "kind": "changed",
+      "categories": [
+        "upstream-evolution"
+      ],
+      "changes": [
+        {
+          "field": "original_sha256",
+          "category": "upstream-evolution",
+          "previous": "4604bc63ff2420dede98f34f10665956915f8234f39c9bc71dd4c6ae12db70b6",
+          "current": "1e623b7c5899bdd2c3125aca7632ce744322175ab6db3dc9f2dc7bff7ce4e5eb"
+        }
+      ]
+    },
     {
       "id": "wasm5:smith:coverage_import_export",
       "kind": "changed",
