@@ -22,6 +22,8 @@ DEFAULT = ROOT / ".github/workflows/release-sign.yml"
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--workflow", default=str(DEFAULT))
+    # The gate passes --cli to every assurance script; this check is static.
+    parser.add_argument("--cli", default=None)
     args = parser.parse_args()
     path = pathlib.Path(args.workflow)
     if not path.is_file():
