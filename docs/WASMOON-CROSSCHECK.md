@@ -82,3 +82,16 @@ GC 产物后，可在脚本中去掉 `--no-jit` 再跑同一矩阵。
 - 0：所有执行案例一致，组件校验与调用通过；
 - 1：任一案例不一致，或组件校验/调用失败；
 - 77：CLI 或 wasmoon 不可用，未执行。
+
+## `src/engine` 适配器（0.4.0 M3.2）
+
+`src/engine/wasmoon.mbt` 提供 `WasmoonEngine`：`invoke` 以
+`wasmoon run --no-jit <module> --invoke <export> --arg ...` 执行，语义结果来自
+stdout；`invoke_classified` 在非零退出或 `Error:` 输出时返回
+`UnclassifiedTrap`。适配器能力声明为
+`wasmoon-process-per-call`：`same_instance_execution`、`pre_execution_budget`、
+`post_execution_ledger`、`trap_classification`、`memory_limit` 与
+`wall_clock_limit` 全为假，与 `capabilities` 命令输出的
+`wasmoon_capabilities` 一致。CLI 在设置 `LIWENFUEL_WASMOON` 时把
+`wasmoon` 加入 `engines` 列表；跨运行时差分仍由本文件描述的脚本完成，
+`WasmoonEngine` 不提供第二份燃料账本。

@@ -53,3 +53,15 @@ test "Phase4 adapter capability governs trap classification" {
     "completed",
   )
 }
+
+///|
+test "wasmoon adapter declares no budget, ledger or trap classification" {
+  let c = @engine.wasmoon_capabilities()
+  assert_false(c.same_instance_execution)
+  assert_false(c.pre_execution_budget)
+  assert_false(c.post_execution_ledger)
+  assert_false(c.trap_classification)
+  assert_false(c.memory_limit)
+  assert_false(c.wall_clock_limit)
+  assert_false(@engine.AdapterCapability::NoBudget.can_classify_traps())
+}

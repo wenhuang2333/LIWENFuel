@@ -109,6 +109,19 @@ pub fn wasm5_capabilities() -> AdapterCapabilities {
 }
 
 ///|
+/// wasmoon 子进程适配器：只有语义执行，没有预算、后置账本或 Trap 分类。
+pub fn wasmoon_capabilities() -> AdapterCapabilities {
+  {
+    same_instance_execution: false,
+    pre_execution_budget: false,
+    post_execution_ledger: false,
+    trap_classification: false,
+    memory_limit: false,
+    wall_clock_limit: false,
+  }
+}
+
+///|
 /// 能力对象是否满足某一测试等级的最低要求。
 ///
 /// 这是 C0–C4 分级的判据：达不到就报 `NOT_APPLICABLE`，而不是硬跑再判失败。

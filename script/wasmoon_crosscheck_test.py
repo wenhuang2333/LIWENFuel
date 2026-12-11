@@ -32,9 +32,9 @@ def sha256_file(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def run(argv):
+def run(argv, env=None):
     return subprocess.run(
-        [str(x) for x in argv], capture_output=True, text=True, check=False
+        [str(x) for x in argv], capture_output=True, text=True, check=False, env=env
     )
 
 
@@ -86,6 +86,30 @@ def main():
 
     version_proc = run([wasmoon, "--version"])
     wasmoon_version = (version_proc.stdout or version_proc.stderr).splitlines()[0].strip()
+
+    # The src/engine adapter must declare wasmoon as process-per-call with no
+    # budget, ledger or trap-classification capability.
+    env = dict(os.environ, LIWENFUEL_WASMOON=str(wasmoon))
+    cap_proc = run([cli, "capabilities"], env=env)
+    if cap_proc.returncode != 0:
+        print("wasmoon-crosscheck: capabilities failed: " + cap_proc.stderr.strip()[:200])
+        return 1
+    capabilities = json.loads(cap_proc.stdout)
+    adapters = {item["adapter_id"]: item["capabilities"] for item in capabilities["adapters"]}
+    engine_rows = {item["name"]: item for item in capabilities["engines"]}
+    expected = adapters.get("wasmoon-process-per-call")
+    if (
+        expected is None
+        or any(expected.values())
+        or engine_rows.get("wasmoon", {}).get("capability") != "no_budget"
+    ):
+        print("wasmoon-crosscheck: wasmoon adapter capability declaration is wrong")
+        return 1
+    print(
+        "wasmoon-crosscheck: adapter wasmoon-process-per-call reported with no "
+        "budget/ledger/trap capabilities"
+    )
+
     pack = json.loads(pack_path.read_text())
     # Two shapes added after the frozen vector pack: an acyclic branch and an
     # acyclic direct call. Both carry one ref.test site so they instrument.

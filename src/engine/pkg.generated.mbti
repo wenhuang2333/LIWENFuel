@@ -16,6 +16,8 @@ pub fn v8_capabilities() -> AdapterCapabilities
 
 pub fn wasm5_capabilities() -> AdapterCapabilities
 
+pub fn wasmoon_capabilities() -> AdapterCapabilities
+
 // Errors
 pub(all) suberror EngineError {
   InstantiateFailed(String)
@@ -104,6 +106,14 @@ pub(all) enum Value {
   F32(Int32)
   F64(Int64)
 }
+
+pub struct WasmoonEngine {
+  wasmoon_path : String
+}
+pub fn WasmoonEngine::info(Self) -> AdapterInfo
+pub async fn WasmoonEngine::invoke(Self, String, String, Array[String]) -> InvokeResult
+pub async fn WasmoonEngine::invoke_classified(Self, String, String, Array[String]) -> BudgetOutcome
+pub fn WasmoonEngine::new(String) -> Self
 
 // Type aliases
 

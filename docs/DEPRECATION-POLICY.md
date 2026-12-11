@@ -32,3 +32,15 @@ liwenfuel check-identity manifest.json --json
 
 `status: compatible` means every reference identity is present with the same
 digest. New entries are reported as `added` and do not break old readers.
+
+## Frozen feature profiles
+
+`gc-restricted-1` is feature-frozen as of 2026-12-11. It keeps its canonical
+descriptor, digest, `gc-cost-v1` rules and replay vectors, and remains
+verifiable for old modules, but accepts no new GC instructions, heap-type
+operands or cost rules. New GC work targets `gc-restricted-2`.
+`gc-metering-layout-v1` is frozen for the same reason; new layouts are
+published as `gc-metering-layout-v2` or later. A security or correctness fix
+may still change the implementation of a frozen profile, but it must not
+widen the accepted input set or silently change a published digest; if it
+does, it is a new profile identity.

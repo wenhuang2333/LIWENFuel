@@ -1377,15 +1377,38 @@ fn cmd_capabilities(argv : Array[String]) -> Int32 {
   )
   w.write_string("\"memory_limit\": " + bool_json(w5c.memory_limit) + ", ")
   w.write_string(
-    "\"wall_clock_limit\": " + bool_json(w5c.wall_clock_limit) + " } }\n",
+    "\"wall_clock_limit\": " + bool_json(w5c.wall_clock_limit) + " } },\n",
+  )
+  let wmc = @engine.wasmoon_capabilities()
+  w.write_string(
+    "    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { ",
+  )
+  w.write_string(
+    "\"same_instance_execution\": " +
+    bool_json(wmc.same_instance_execution) +
+    ", ",
+  )
+  w.write_string(
+    "\"pre_execution_budget\": " + bool_json(wmc.pre_execution_budget) + ", ",
+  )
+  w.write_string(
+    "\"post_execution_ledger\": " + bool_json(wmc.post_execution_ledger) + ", ",
+  )
+  w.write_string(
+    "\"trap_classification\": " + bool_json(wmc.trap_classification) + ", ",
+  )
+  w.write_string("\"memory_limit\": " + bool_json(wmc.memory_limit) + ", ")
+  w.write_string(
+    "\"wall_clock_limit\": " + bool_json(wmc.wall_clock_limit) + " } }\n",
   )
   w.write_string("  ],\n")
   w.write_string(
     "  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n",
   )
   w.write_string("  \"engines\": [")
-  // 引擎适配器：按 LIWENFUEL_WASM5 是否配置给出。
-  let engines = match @env.get_env_var("LIWENFUEL_WASM5") {
+  // 引擎适配器：按 LIWENFUEL_WASM5 / LIWENFUEL_WASMOON 是否配置给出。
+  let mut engines = 0
+  match @env.get_env_var("LIWENFUEL_WASM5") {
     Some(exe) => {
       let eng = @engine.ProcessEngine::new(exe)
       let info = eng.info()
@@ -1397,9 +1420,28 @@ fn cmd_capabilities(argv : Array[String]) -> Int32 {
         "\", \"capability\": \"process_per_call\", \"can_classify_traps\": false, " +
         "\"can_set_runtime_budget\": false }",
       )
-      1
+      engines = engines + 1
     }
-    None => 0
+    None => ()
+  }
+  match @env.get_env_var("LIWENFUEL_WASMOON") {
+    Some(exe) => {
+      let eng = @engine.WasmoonEngine::new(exe)
+      let info = eng.info()
+      if engines > 0 {
+        w.write_string(",")
+      }
+      w.write_string(
+        "\n    { \"name\": \"" +
+        info.name +
+        "\", \"version\": \"" +
+        info.version +
+        "\", \"capability\": \"no_budget\", \"can_classify_traps\": false, " +
+        "\"can_set_runtime_budget\": false }",
+      )
+      engines = engines + 1
+    }
+    None => ()
   }
   let _ = engines
   w.write_string("\n  ]\n")
