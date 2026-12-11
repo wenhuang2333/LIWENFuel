@@ -65,7 +65,10 @@ def main():
               rc == 1 and len(errors) == 1 and errors[0] == "Error: [4067]",
               f"rc={rc} errors={errors[:3]}")
         check(f"{target} missing main is reported",
-              "Missing main function in the main package." in output,
+              any(phrase in output for phrase in (
+                  "Missing main function in the main package.",
+                  "Executable packages must define a `fn main` entry point.",
+              )),
               target)
 
     rc, output = run(args.moon, "check", "--target", "native", "cmd/liwenfuel")

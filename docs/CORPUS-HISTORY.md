@@ -57,18 +57,18 @@ python3 -B script/corpus_history_test.py
 
 ## 4 当次结果
 
-上一份报告由公开 `0.2.0` 源码构建的 CLI 生成，当前报告由候选构建生成。在仓库根执行上述命令，本机实测：
+上一份报告由公开 `0.2.0` 源码构建的 CLI 生成，当前报告由 `0.4.0` 源码和锁定的 `moon 0.1.20261207` / `moonc v1.0.0-rc2+ca74ebe6d` 构建的 CLI 生成。在仓库根执行上述命令，本机实测：
 
 ```
-corpus-history: 38 case(s), 35 unchanged, 3 changed, 0 added, 0 removed; environment changes: 2; categories: unsupported=1, diagnostic-change=2
+corpus-history: 38 case(s), 33 unchanged, 5 changed, 0 added, 0 removed; environment changes: 4; categories: upstream-evolution=1, unsupported=1, diagnostic-change=3
 ```
 
 - 38 条案例全部按 `id` 配对，没有新增或删除。
+- `moonbit:example:add3`：同一份 MoonBit 源码在新的 `moonc` 下产出不同的 `lib.wasm`，`original_sha256` 由 `4604bc63…` 变为 `1e623b7c…`，归为 `upstream-evolution`；`add3(1,2,3)=6` 与 `instrument + verify` 结论不变。
 - `wasm5:smith:coverage_reference`：`ok` 变为 `declared-unsupported`，新增 `LF-E002 GC (any heap type) (at byte 0x25)`，归为 `unsupported`。0.2.0 接受该模块，候选版按 GC Profile fail-closed 拒绝；这一项使原始基线由 26 ok + 2 固定拒绝变为 25 ok + 3 固定拒绝。
-- `wasm5:smith:coverage_valtypes`：结论与错误码不变，偏移由 `0x1` 修正为 `0xb`，归为 `diagnostic-change`。
-- `wasm5:spec:type-rec:first-module`：结论与错误码不变，文本由 `value type 0x64` 改为 `GC (ref type)`，偏移由 `0x3` 修正为 `0xd`，归为 `diagnostic-change`。
-- 环境段记录 2 项差异：`cli.sha256` 从 `9237dc27…` 变为 `efde4fd6…`，版本与规则身份不变，说明是候选构建的二进制变化；`tools.wasm5` 从 `not configured` 变为 `SHA-256 77bf5488…`，说明当次比较启用了第二个运行时的可执行文件。两项都不进入案例类别。
-- 其余 35 条案例在参与比较的字段上完全一致；7 个有 V8 计量观测的向量在 `result`、`fuelUsed`、Trap 与状态上也一致。
+- `wasm5:smith:coverage_import_export`、`wasm5:smith:coverage_valtypes` 与 `wasm5:spec:type-rec:first-module` 的结论与错误码不变，仅固定诊断的偏移或文本精确化（`0x24`→`0x37`、`0x1`→`0xb`、`value type 0x64`→`GC (ref type)`、`0x3`→`0xd`），归为 `diagnostic-change`。
+- 环境段记录 4 项差异：`cli.version` 从 `0.2.0` 变为 `0.4.0`；`cli.sha256` 从 `9237dc27…` 变为 `715929a5…`；`tools.moon` 从 `0.1.20261126` 变为 `0.1.20261207`（`moonc` rc2）；`tools.wasm5` 从 `not configured` 变为 `_build/wasm5/wasm5` 的 `SHA-256 0a886042…`，该引擎随新工具链重建。四项都不进入案例类别。
+- 其余 33 条案例在参与比较的字段上完全一致；7 个有 V8 计量观测的向量在 `result`、`fuelUsed`、Trap 与状态上也一致。
 - 上一份报告的插桩 `stdout` 含本机临时目录；检入前已把该目录统一替换为 `<work>`，参与比较的字段不受影响，记录绑定的是归一后的文件摘要。
 - `script/corpus_history_test.py` 本机 54/54 通过：覆盖一致、六类变化、环境差异、缺失环境、增删、重复 `id`、未知 disposition、畸形 JSON、错误 schema、确定性、只读输入、路径归一化与已检入记录重建。
 

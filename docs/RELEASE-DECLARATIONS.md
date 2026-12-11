@@ -10,12 +10,14 @@
 
 | 目标 | 修正前错误数 | 修正后错误数 | 修正后唯一错误 |
 | --- | --- | --- | --- |
-| `wasm` | 12 | 1 | `[4067]` `Missing main function in the main package.` |
+| `wasm` | 12 | 1 | `[4067]` `Executable packages must define a fn main entry point.` |
 | `wasm-gc` | 15 | 1 | 同上 |
 | `js` | 15 | 1 | 同上 |
 | `native`（`cmd/liwenfuel`） | 0 | 0 | 无 |
 
-计数口径是 `moon check --target <t>` 输出中匹配 `^Error: \[` 的行数；本轮在 `moon 0.1.20261126 (ccd306a 2026-11-26)` 上实测。
+计数口径是 `moon check --target <t>` 输出中匹配 `^Error: \[` 的行数；上述 2026-12-09 的数值在 `moon 0.1.20261126 (ccd306a 2026-11-26)` 上实测。
+
+2026-12-11 工具链升级到 `moon 0.1.20261207 (454d7df 2026-12-07)` / `moonc v1.0.0-rc2+ca74ebe6d` 后，`[4067]` 的正文由 `Missing main function in the main package.` 改为 `Executable packages must define a fn main entry point.`；错误码、每个目标的错误数和包级边界都不变，`script/declaration_test.py` 同时接受两种正文。
 
 ## 剩余错误的边界
 

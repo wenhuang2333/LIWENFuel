@@ -25,7 +25,7 @@ LIWENFuel 的计量、验证和静态上界实现由本项目编写。第三方�
 
 | 包 | 版本 | 用途 | 许可 |
 | --- | --- | --- | --- |
-| `moonbitlang/core` | `1.0.0-rc1+3c0520448` | 锁定工具链核心库 | Apache-2.0 |
+| `moonbitlang/core` | `1.0.0-rc2+ca74ebe6d` | 锁定工具链核心库 | Apache-2.0 |
 | `moonbitlang/async` | 0.22.10 | 进程、文件与标准输入输出 | Apache-2.0 |
 | `moonbitlang/x` | 0.5.6 | 项目与 wasm5 使用的扩展包 | Apache-2.0 |
 | `moonbitlang/wasm5` | 0.1.1 | 第二执行环境、官方测试语料与独立测试引擎 | Apache-2.0 |

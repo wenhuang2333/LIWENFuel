@@ -6,23 +6,23 @@ DOC-09 §9.2 要求记录 `moon version` 的完整输出；任何升级都要重
 
 | 项 | 值 |
 | --- | --- |
-| 基线 | `moon 0.1.20261126 (ccd306a 2026-11-26)` |
-| 编译器 | `moonc v1.0.0-rc1+3c0520448 (2026-11-26)` |
-| 记录日期 | 2026-11-29 |
+| 基线 | `moon 0.1.20261207 (454d7df 2026-12-07)` |
+| 编译器 | `moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)` |
+| 记录日期 | 2026-12-11 |
 | 测试引擎 | wasm5 0.1.1 源码；`script/build_wasm5.sh` 输出 `_build/wasm5/wasm5`，该 CLI 不提供 `--version` |
 
 `moon version --all` 原始输出：
 
 ```
-moon 0.1.20261126 (ccd306a 2026-11-26)
-moonc v1.0.0-rc1+3c0520448 (2026-11-26)
-moonrun 0.1.20261126 (ccd306a 2026-11-26)
+moon 0.1.20261207 (454d7df 2026-12-07)
+moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)
+moonrun 0.1.20261207 (454d7df 2026-12-07)
 ```
 
 ## 依赖
 
 见 `moon.mod`：`moonbitlang/wasm5@0.1.1`、`moonbitlang/x@0.5.6`、`moonbitlang/async@0.22.10`。
-MoonBit 核心库为 `1.0.0-rc1+3c0520448`，随锁定工具链安装。
+MoonBit 核心库为 `1.0.0-rc2+ca74ebe6d`，随锁定工具链安装。
 
 ## 目标
 
@@ -39,6 +39,13 @@ CLI 与引擎适配器限 native。
 - `cmd/liwenfuel` 不再直接依赖 `moonbitlang/async` 包，只保留
   `async/process`、`async/fs`、`async/stdio` 子包。
 - 迁移后 `script/check.sh` 全绿；证据见 `docs/evidence/check-summary.md`。
+
+## 2026-12-11 工具链迁移
+
+- 上游 `latest` 归档从 `0.1.20261126` 变为 `0.1.20261207 (454d7df 2026-12-07)`，`moonc` 从 `v1.0.0-rc1+3c0520448` 变为 `v1.0.0-rc2+ca74ebe6d`；版本化归档仍返回 403，无法按版本固定 URL，因此更新 `script/toolchain.lock` 中的三个平台归档与 core 摘要。
+- 新工具链的 `[4067]` 正文变为 “Executable packages must define a `fn main` entry point.”；`script/declaration_test.py` 同时接受新旧正文，错误码与包声明边界不变。
+- 同一份 `examples/moonbit_add` 源码在新 `moonc` 下产出不同的 `lib.wasm`；制品摘要从 `4604bc63…` 变为 `1e623b7c…`，`script/corpus_report.py` 同步更新该案例，语料回归为 34 ok + 4 declared-unsupported、0 regression。
+- 四个后端检查、集成测试、Schema、证明与发布资产在完整门禁中保持不变；证据见 `docs/evidence/check-summary.md`。
 
 ## CI 版本与内容锁定
 
@@ -57,6 +64,7 @@ CI、fuzz 工作流与消费者 Action 都调用 `script/install_moonbit.sh`，�
 ```sh
 MOON_HOME="$PWD/_build/moonbit" sh script/install_moonbit.sh
 export PATH="$PWD/_build/moonbit/bin:$PATH"
+moon update
 sh script/check-toolchain.sh
 ```
 
