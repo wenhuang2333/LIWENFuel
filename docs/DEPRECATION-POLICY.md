@@ -44,3 +44,16 @@ published as `gc-metering-layout-v2` or later. A security or correctness fix
 may still change the implementation of a frozen profile, but it must not
 widen the accepted input set or silently change a published digest; if it
 does, it is a new profile identity.
+
+## Grouped command entry points
+
+`liwenfuel gc <subcommand> [options]` and
+`liwenfuel component <subcommand> [options]` were added in 0.4.0 as grouped
+spellings of the existing commands, for example `gc instrument` for
+`gc-instrument` and `component check-receipt` for `check-component-receipt`.
+The grouping is additive: every flat command name keeps its 0.3.0 behaviour
+and argument order, and grouped invocation rewrites to the flat command before
+parsing, so output, exit codes and fail-closed errors are identical. Flat
+names are aliases and are not removed before a major release. New GC and
+component subcommands are documented under the grouped form first and receive
+a flat alias when the command becomes stable.

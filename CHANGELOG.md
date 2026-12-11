@@ -28,6 +28,12 @@ package and the CLI `--version` string.
   `gc-restricted-1` and `gc-metering-layout-v1`: no new instructions,
   heap-type operands or cost rules; security and correctness fixes that keep
   the accepted input set and digest unchanged remain allowed.
+- Grouped CLI entry points: `liwenfuel gc <subcommand>` and
+  `liwenfuel component <subcommand>` dispatch to the existing `gc-*` and
+  `component-*` commands. Flat names remain aliases; grouped and flat
+  invocations produce identical output and exit codes
+  (`script/cli_group_test.py`, 33/33). Unknown subcommands exit 1 with
+  `--help`.
 
 ## [0.3.0] 2026-12-11
 

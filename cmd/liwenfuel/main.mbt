@@ -69,6 +69,25 @@ async fn run_cli(argv : Array[String]) -> Int32 {
     "gc-check-plan" => cmd_gc_check_plan(argv)
     "gc-check-inventory" => cmd_gc_check_inventory(argv)
     "gc-check-graph" => cmd_gc_check_graph(argv)
+    "gc" => match gc_group_argv(argv) {
+      Some(sub_argv) => run_cli(sub_argv)
+      None => {
+        eprintln("unknown gc subcommand: " + (if argv.length() > 2 { argv[2] } else { "" }))
+        print_usage()
+        1
+      }
+    }
+    "component" => match component_group_argv(argv) {
+      Some(sub_argv) => run_cli(sub_argv)
+      None => {
+        eprintln(
+          "unknown component subcommand: " +
+          (if argv.length() > 2 { argv[2] } else { "" }),
+        )
+        print_usage()
+        1
+      }
+    }
     "identity-manifest" => cmd_identity_manifest(argv)
     "check-identity" => cmd_check_identity(argv)
     "run" => cmd_run(argv)
@@ -99,6 +118,10 @@ fn print_usage() -> Unit {
   println("liwenfuel - engine-agnostic WebAssembly fuel metering (LFS-1)")
   println("")
   println("Usage: liwenfuel <command> [options]")
+  println("")
+  println("Grouped commands:")
+  println("  gc <subcommand> ...                   gc-* commands grouped (old names remain aliases)")
+  println("  component <subcommand> ...            component-* commands grouped (old names remain aliases)")
   println("")
   println("Commands:")
   println("  instrument <in.wasm|dir|-> -o <out.wasm|dir|->   inject metering")
@@ -285,4 +308,69 @@ fn read_input(path : String) -> Bytes? {
     b => Some(b)
   }
   b
+}
+
+///|
+/// 把 `gc <sub>` 重组为旧的 `gc-<name>` 调用形式；未知子命令返回 `None`。
+fn gc_group_argv(argv : Array[String]) -> Array[String]? {
+  if argv.length() < 3 {
+    return None
+  }
+  let full : String = match argv[2] {
+    "profile" => "gc-profile"
+    "admit" => "gc-admit"
+    "type-graph" => "gc-type-graph"
+    "type-check" => "gc-type-check"
+    "check-type" => "gc-check-type"
+    "inventory" => "gc-inventory"
+    "cost" => "gc-cost"
+    "cost-sites" => "gc-cost-sites"
+    "precharge-plan" => "gc-precharge-plan"
+    "check-precharge-plan" => "gc-check-precharge-plan"
+    "check-cost-sites" => "gc-check-cost-sites"
+    "check-cost" => "gc-check-cost"
+    "metering-plan" => "gc-metering-plan"
+    "instrument" => "gc-instrument"
+    "erase" => "gc-erase"
+    "check-instrument" => "gc-check-instrument"
+    "run" => "gc-run"
+    "bound" => "gc-bound"
+    "check-receipt" => "gc-check-receipt"
+    "check-plan" => "gc-check-plan"
+    "check-inventory" => "gc-check-inventory"
+    "check-graph" => "gc-check-graph"
+    _ => return None
+  }
+  Some(regroup_argv(argv, full))
+}
+
+///|
+/// 把 `component <sub>` 重组为旧的组件命令形式；未知子命令返回 `None`。
+fn component_group_argv(argv : Array[String]) -> Array[String]? {
+  if argv.length() < 3 {
+    return None
+  }
+  let full : String = match argv[2] {
+    "inspect" => "component-inspect"
+    "check" => "component-check"
+    "receipt" => "component-receipt"
+    "check-receipt" => "check-component-receipt"
+    "run-context" => "run-context"
+    "run-future" => "run-future"
+    "run-stream" => "run-stream"
+    _ => return None
+  }
+  Some(regroup_argv(argv, full))
+}
+
+///|
+/// 生成 `[program, full_command, rest...]`。
+fn regroup_argv(argv : Array[String], full : String) -> Array[String] {
+  let out : Array[String] = [argv[0], full]
+  let mut i = 3
+  while i < argv.length() {
+    out.push(argv[i])
+    i = i + 1
+  }
+  out
 }
