@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-11 22:20:27
+生成时间：2026-12-13 14:00:11
 
 ## 规则指纹
 
@@ -13,7 +13,7 @@ cost-v1  rule_id=29c4f2e4f979920a
 cli-identity: ok
 path=_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
 version=liwenfuel 0.4.0 (LFS-1)
-sha256=e21dd4302b0db68c1b1e31fbd360d4ea64f87782617ff58f63114fbdf835cd57
+sha256=2cfbd59c585b41975d5707bf64fd33551a386ec99183a3829fa9e34275d4b7e8
 self_identity_sha256=8cf2311a3ea9280e56c06fc89859f4bdd438ab55a354c65b2dad2fa4f1f422ae
 
 ## 跨后端黄金摘要（NFR-02）
@@ -180,7 +180,7 @@ gc-phase-c101: 109/109 cases passed
 gc-phase-c100: 69/69 cases passed
 gc-vector-v2: 718/718 checks passed (11 cases, sha256 bound)
 gc-business-corpus: 102/102 checks passed
-gc-core-metering: ok (core sites 4, core cost 13, charged 12 under budget 10, class fuel_exhausted)
+gc-core-metering: ok (core sites 4, core cost 13, charged 12 under budget 10, class fuel_exhausted, zero-seg dynamic rejected)
 gc-vector: 3605/3605 checks passed (47 cases, sha256 bound)
 gc-type-diff: 1688/1688 checks passed (324 modules, our-invalid 145)
 ref-control: 60/60 checks passed (4 modules, segment-exact fuel on V8)
@@ -248,12 +248,12 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 release-assets: ok
 release-assets: wrote 108 file(s) to docs/evidence/release-assets.json
-release-assets: 108 file(s) match sha256; source afc1cc98998cb307f8f8a468f5844328df46e95d
+release-assets: 108 file(s) match sha256; source 9735efd218d64f71502a79f1970d4d36abff704f
 
 ## 发布溯源（SLSA / in-toto）
 
 provenance: ok
-provenance: emitted 108 subject(s) for afc1cc98998cb307f8f8a468f5844328df46e95d
+provenance: emitted 108 subject(s) for 9735efd218d64f71502a79f1970d4d36abff704f
 provenance: verified 108 subject(s)
 
 ## 外部验证器（P0-4）
@@ -269,13 +269,17 @@ large-module: in=1070954 out=1113032
 ## 第二执行环境
 
 wasm5-engine: ok
-path=<external>/wasm5
-sha256=77bf5488f536c43cfc6621eed4beb27a9ca931b0bdace539bac91a6a77ef582a
+path=_build/wasm5/wasm5
+sha256=0a8860421bdf82359909a66ed5f3d03eef0b9ec5dca16eaa2babb96fa788fae0
 smoke=42
 
 ## 第三执行环境（wasmoon）
 
-wasmoon-engine: not executed (LIWENFUEL_WASMOON unset)
+wasmoon-engine: ok
+wasmoon: 0.22.0 sha256=22ae2af92cb5c19762dc035203a9ecdb94ed1a7efaad2a2e9424d511e9947588 mode=interpreter
+cases: 9 executed, 4 skipped, 0 mismatch
+component: examples/component/moonbit-add.component.wasm sha256=ed5c0ffff64f988480f77fc1b5af497548f45161ce2f1ee4956d104dc1425447 validate=ok invoke=[6]
+summary: 9/9 executed cases agree on V8 and wasmoon
 
 ## 未执行项
 
