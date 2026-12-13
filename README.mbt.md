@@ -86,33 +86,40 @@ sh examples/moonbit_gc/run.sh
 ```sh
 $BIN gc-instrument examples/moonbit_gc/probe.wasm \
   --profile gc-restricted-2 -o /tmp/probe.metered.wasm
-# instrumented-dynamic sites=36 precharge=32 runtime=4 core=674
+# instrumented-dynamic sites=36 precharge=161 runtime=4
 
 $BIN gc-check-instrument examples/moonbit_gc/probe.wasm /tmp/probe.metered.wasm \
   --profile gc-restricted-2
-# verified sites=36/36 core=674/674 erased_bytes_equal=true
+# verified expected_sites=36 checked_sites=36 erased_bytes_equal=true (core 129/129)
 
 $BIN gc-run examples/moonbit_gc/probe.wasm /tmp/probe.metered.wasm \
   --profile gc-restricted-2 --export _start --engine v8 --fuel 100000000
-# passed; result=5\n6\n; charged=615; bound_kind=none
+# passed; sites=165 static_cost_total=950; printed=5\n6; charged=595; bound: none
 ```
-# core_charge_sites=674 core_static_cost_total=960
 
-$BIN gc-check-instrument examples/moonbit_gc/probe.wasm \
-  /tmp/probe.metered.wasm --profile gc-restricted-2
-# verified, erased_bytes_equal=true, core sites 674/674
+一键运行四幕 30 秒核心能力演示（符号上界 142/141 准入 → 5 类字节篡改瞬杀 → 真实 `wasm-gc` `Map` 计量与独立 Python 收据复核 → Component 1 字节定位）：
 
-$BIN gc-run examples/moonbit_gc/probe.wasm /tmp/probe.metered.wasm \
-  --export _start --profile gc-restricted-2 --fuel 100 --engine both
+```sh
+sh demo/00-killer-30s.sh
 ```
+
+五份真实 MoonBit `wasm-gc` 业务程序实测（`examples/moonbit_gc/business/*.wasm`）：
+
+| 业务程序 | 原始 → 插桩大小（膨胀） | GC 站点 / Core 分段 | 擦除等价 | V8 实扣 | 独立 Python 收据复核 |
+| --- | ---: | ---: | --- | ---: | --- |
+| `business_closure.wasm` | 4,407 B → 7,985 B（1.81×） | 49 / 143 | `verified` | 648 | `verified`（56 项） |
+| `business_enum.wasm` | 4,362 B → 7,773 B（1.78×） | 45 / 139 | `verified` | 445 | `verified`（56 项） |
+| `business_map.wasm` | 8,725 B → 16,794 B（1.92×） | 128 / 326 | `verified` | 3,741 | `verified`（56 项） |
+| `business_nested.wasm` | 4,136 B → 7,445 B（1.80×） | 46 / 132 | `verified` | 438 | `verified`（56 项） |
+| `business_string.wasm` | 3,737 B → 6,774 B（1.81×） | 34 / 128 | `verified` | 541 | `verified`（56 项） |
 
 Core 计费的验收用例不依赖外部 wasm 工具，直接生成一个含 100 万次 Core 循环
-的 Wasm-GC 模块，并要求预算 10 下必须耗尽：
+的 Wasm-GC 模块，并要求预算 10 下必须耗尽，同时验证零成本段中的动态 Core 指令拒收：
 
 ```sh
 python3 script/gc_core_metering_test.py
-# gc-core-metering: ok (core sites 11, core cost 13, charged 12 under budget 10,
-# class fuel_exhausted)
+# gc-core-metering: ok (core sites 4, core cost 13, charged 12 under budget 10,
+# class fuel_exhausted, zero-seg dynamic rejected)
 ```
 
 在真实产物上生成计量计划：

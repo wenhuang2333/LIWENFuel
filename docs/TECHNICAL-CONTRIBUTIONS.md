@@ -36,7 +36,7 @@ UnclassifiedTrap。wasm5 进程适配器不提供调用后余额，V8 同实例�
 eager 提供精确基线，bounded-lazy 在检查布局与运行开销之间取舍。
 
 函数粒度的进一步消除仍是后续工作，不把当前结果外推为任意 Wasm 的静态上界。
-Component Model 由 `component-inspect` / `component-check` 读取并比较外层图，Wasm-GC 在 `gc-restricted-2` 下准入并统一计量 Core 与 GC 站点；两者均未达到稳定支持。真实 MoonBit `wasm-gc` 产物 `examples/moonbit_gc/probe.wasm` 实测 36 个 GC 站点与 674 个 Core 计费点，独立复查 36/36、674/674 且逐字节擦除回原模块；V8 上原模块与插桩模块都输出 `5`、`6`，插桩侧扣费 615，导出 `_start` 无静态上界。组件夹具 `examples/component/moonbit-add.component.wasm` 读出 1 个 Core 模块、1 个实例、1 个 `lift` 与 `add3` 导出，自比较为 `identical`。
+Component Model 由 `component-inspect` / `component-check` 读取并比较外层图，Wasm-GC 在 `gc-restricted-2` 下准入并统一计量 Core 与 GC 站点；两者均未达到稳定支持。真实 MoonBit `wasm-gc` 产物 `examples/moonbit_gc/probe.wasm` 实测 36 个 GC 站点与 129 个 Core 分段计费点，独立复查 36/36、129/129 且逐字节擦除回原模块；V8 上原模块与插桩模块都输出 `5`、`6`，插桩侧扣费 595，导出 `_start` 无静态上界。组件夹具 `examples/component/moonbit-add.component.wasm` 读出 1 个 Core 模块、1 个实例、1 个 `lift` 与 `add3` 导出，自比较为 `identical`。
 
 ## 工程与生态贡献
 

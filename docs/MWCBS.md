@@ -47,7 +47,7 @@ GC 与 Component 资产与上面的 38 条 Core 语料分列，不计入 Core �
 
 | 资产 | 来源 | 观测 | 证据 |
 | --- | --- | --- | --- |
-| `examples/moonbit_gc/probe.wasm`（4053 B，`04ab268b…039493`） | 真实 MoonBit `wasm-gc` 构建，`examples/moonbit_gc/run.sh` 重新生成 | `gc-restricted-2` 解码准入；36 个 GC 站点（32 静态 + 4 运行期长度）与 674 个 Core 计费点插桩；独立复查 36/36、674/674 且逐字节擦除；V8 上原模块与插桩模块都打印 `5`、`6`，插桩侧扣费 615；无静态上界 | `docs/evidence/gc_real_corpus_test.txt` |
+| `examples/moonbit_gc/probe.wasm`（4053 B，`04ab268b…039493`） | 真实 MoonBit `wasm-gc` 构建，`examples/moonbit_gc/run.sh` 重新生成 | `gc-restricted-2` 解码准入；36 个 GC 站点（32 静态 + 4 运行期长度）与 129 个 Core 分段计费点插桩；独立复查 36/36、129/129 且逐字节擦除；V8 上原模块与插桩模块都打印 `5`、`6`，插桩侧扣费 595；无静态上界 | `docs/evidence/gc_real_corpus_test.txt` |
 | `examples/component/moonbit-add.component.wasm`（499 B，`ed5c0fff…425447`） | 真实 MoonBit 组件构建，`examples/component/build.sh` 重新生成 | 组件图读出 1 个 Core 模块、1 个实例、1 个 `lift` 与 `add3` 导出；与自身比较为 `identical` | 同上 |
 
 `script/gc_real_corpus_test.py` 固定两份产物的 SHA-256，重新运行准入、成本站点、插桩、独立复查、V8 差分与组件图比较，共 20 项断言；产物随工具链更新时先重新生成、再更新固定摘要。

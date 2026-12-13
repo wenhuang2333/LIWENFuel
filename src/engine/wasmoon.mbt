@@ -28,7 +28,7 @@ pub fn WasmoonEngine::new(wasmoon_path : String) -> WasmoonEngine {
 }
 
 ///|
-/// 执行 `wasmoon run --no-jit <module> --invoke <name> [--arg <value>]`。
+/// 执行 `wasmoon run --no-jit <module> --invoke <name> [--arg <value>]` 并同时收集 stdout 与 stderr。
 pub async fn WasmoonEngine::invoke(
   self : WasmoonEngine,
   module_path : String,
@@ -40,13 +40,13 @@ pub async fn WasmoonEngine::invoke(
     argv.push("--arg")
     argv.push(a)
   }
-  let (code, out) = @process.collect_stdout(self.wasmoon_path, argv)
-  { exit_code: code, stdout: out.text(), stderr: "" }
+  let (code, out, err) = @process.collect_output(self.wasmoon_path, argv)
+  { exit_code: code, stdout: out.text(), stderr: err.text() }
 }
 
 ///|
 /// 执行一次调用并按能力位分类。wasmoon 无同实例执行、无预算、无后置
-/// 账本，因此任何非零退出或 `Error:` 输出都记为 `UnclassifiedTrap`。
+/// 账本，因此任何非零退出或 `Error:` 输出（stdout/stderr）都记为 `UnclassifiedTrap`。
 pub async fn WasmoonEngine::invoke_classified(
   self : WasmoonEngine,
   module_path : String,
@@ -54,7 +54,9 @@ pub async fn WasmoonEngine::invoke_classified(
   args : Array[String],
 ) -> BudgetOutcome {
   let r = self.invoke(module_path, func, args)
-  let trapped = r.exit_code != 0 || r.stdout.trim().has_prefix("Error:")
+  let trapped = r.exit_code != 0 ||
+    r.stdout.trim().has_prefix("Error:") ||
+    r.stderr.trim().has_prefix("Error:")
   {
     class: classify_for(self.info().capability, trapped, None),
     exit_code: r.exit_code,

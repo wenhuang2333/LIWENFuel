@@ -283,3 +283,47 @@ test "gc c7: select with anyref survives instrument, erase and check" {
   let check = gc_instrument_check_v2(original, metered)
   assert_eq(check.status, "verified")
 }
+
+///|
+/// N-01 回归：位于零成本分段（block 内仅含 memory.grow）中的动态 Core 指令
+/// 不得绕过 gc-restricted-2 准入，插桩与独立复核均须 fail-closed。
+test "gc c7: dynamic Core opcode in zero-cost segment fails closed" {
+  // type 0: (i32)->(i32), type 1: ()->(i32); memory 0 (min=1)
+  // body: i32.const 10; block (type 0) memory.grow 0 end; drop; ref.null any; ref.test any; end
+  let mod_bytes = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x0a\x02\x60\x01\x7f\x01\x7f\x60\x00\x01\x7f" +
+    b"\x03\x02\x01\x01" +
+    b"\x05\x03\x01\x00\x01" +
+    b"\x0a\x11\x01\x0f\x00\x41\x0a\x02\x00\x40\x00\x0b\x1a\xd0\x6e\xfb\x14\x6e\x0b"
+  let inst_res = try gc_instrument_v2(mod_bytes) catch {
+    error => Err(error.describe())
+  } noraise {
+    _ => Ok(())
+  }
+  match inst_res {
+    Err(msg) => assert_true(msg.contains("memory.grow"))
+    Ok(_) => fail("expected gc_instrument_v2 to reject memory.grow in zero-cost segment")
+  }
+  let check_res = try gc_instrument_check_v2(mod_bytes, mod_bytes) catch {
+    error => Err(error.describe())
+  } noraise {
+    _ => Ok(())
+  }
+  match check_res {
+    Err(msg) => assert_true(msg.contains("memory.grow"))
+    Ok(_) => fail("expected gc_instrument_check_v2 to reject memory.grow in zero-cost segment")
+  }
+}
+
+///|
+/// N-01 / B-02 回归：嵌套死区与独立平铺线扫在 gc-restricted-2 上与树规划一致。
+test "gc c7: nested dead zone instruments and verifies cleanly" {
+  let original = gc5_test_module(
+    b"\x00\x02\x40\x00\x02\x40\x01\x0b\x41\x01\x1a\x0b\xd0\x6e\xfb\x14\x6e\x1a\x0b",
+  )
+  let (metered, _report) = gc_instrument_v2(original)
+  assert_eq(gc_erase_v2(metered), original)
+  let check = gc_instrument_check_v2(original, metered)
+  assert_eq(check.status, "verified")
+  assert_eq(check.checked_core_sites, check.expected_core_sites)
+}

@@ -32,16 +32,19 @@ async fn cmd_gc_check_cost_sites(argv : Array[String]) -> Int32 {
       return 1
     }
   }
+  match opts.report {
+    Some(path) if path == "-" && opts.positional[0] == "-" => {
+      eprintln("module and --report cannot both read standard input")
+      return 1
+    }
+    _ => ()
+  }
   let bytes = match read_input_or_stdin(opts.positional[0]) {
     Some(value) => value
     None => return 2
   }
   let check = match opts.report {
     Some(path) => {
-      if path == "-" && opts.positional[0] == "-" {
-        eprintln("module and --report cannot both read standard input")
-        return 1
-      }
       let report_text = match read_input_or_stdin(path) {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2

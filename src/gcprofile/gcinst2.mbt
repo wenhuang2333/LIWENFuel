@@ -413,10 +413,37 @@ fn gc5_core_runs(
   cm : @cost.CostModel,
   imported_funcs : Int,
 ) -> Array[Gc5CoreRun] raise @wasm.LfError {
+  for ins in instrs {
+    if !gc5_is_gc(ins) {
+      if ins.opcode >= 0xFB00 {
+        raise @wasm.LfError::Unsupported(
+          "GC instruction without a gc-cost-v2 rule: " + ins.name,
+          ins.offset,
+        )
+      }
+      match gc5_core_cost(cm, ins, imported_funcs) {
+        Some(_) => ()
+        None =>
+          raise @wasm.LfError::Unsupported(
+            "core instruction cannot be metered under gc-restricted-2: " +
+            ins.name,
+            ins.offset,
+          )
+      }
+    }
+  }
   // 先让树解析失败显式暴露，而不是被 `plan_func` 归为“无分段”。
   let _tree = @plan.build_tree(instrs)
   let body : @wasm.FuncBody = { locals: [], instrs }
   let plan = @plan.Planner::new(cm, imported_funcs).plan_func(0, body)
+  if plan.dynamic_sites.length() > 0 {
+    let (pos, _) = plan.dynamic_sites[0]
+    let ins = instrs[pos]
+    raise @wasm.LfError::Unsupported(
+      "core instruction cannot be metered under gc-restricted-2: " + ins.name,
+      ins.offset,
+    )
+  }
   let runs : Array[Gc5CoreRun] = []
   for seg in plan.segments {
     let mut run_start = seg.start_index
@@ -450,15 +477,149 @@ fn gc5_core_runs(
 }
 
 ///|
-/// 统计一个模块中应被 Core 预扣的分段数；任何不可静态计费的指令都拒绝。
-fn gc5_core_charge_count(
+fn gc5_is_core_terminator(code : Int) -> Bool {
+  match code {
+    0x0C | 0x0D | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 | 0xD5 | 0xD6 => true
+    _ => false
+  }
+}
+
+///|
+fn gc5_is_unconditional(code : Int) -> Bool {
+  match code {
+    0x0C | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 => true
+    _ => false
+  }
+}
+
+///|
+/// 独立验证器专用的平铺线扫 Core 分段重建（不依赖 `@plan` 树形规划器，避免共模错误）。
+fn gc5_rescan_core_runs(
+  instrs : Array[@wasm.Instr],
+  cm : @cost.CostModel,
+  imported_funcs : Int,
+) -> Array[Gc5CoreRun] raise @wasm.LfError {
+  let runs : Array[Gc5CoreRun] = []
+  let mut run_start = 0
+  let mut amount : Int64 = 0L
+  let mut seen = false
+  let mut dead = false
+  let mut dead_depth = 0
+  let mut i = 0
+  while i < instrs.length() {
+    let ins = instrs[i]
+    let code = ins.opcode
+    if !gc5_is_gc(ins) {
+      if code >= 0xFB00 {
+        raise @wasm.LfError::Unsupported(
+          "GC instruction without a gc-cost-v2 rule: " + ins.name,
+          ins.offset,
+        )
+      }
+      if gc5_core_cost(cm, ins, imported_funcs) is None {
+        raise @wasm.LfError::Unsupported(
+          "core instruction cannot be metered under gc-restricted-2: " +
+          ins.name,
+          ins.offset,
+        )
+      }
+    }
+    if gc5_is_gc(ins) {
+      if !dead && amount > 0L {
+        runs.push({ start: run_start, amount })
+      }
+      amount = 0L
+      seen = false
+    } else if code == 0x02 || code == 0x03 || code == 0x04 {
+      if !dead {
+        let cost = gc5_core_cost(cm, ins, imported_funcs).unwrap_or(0)
+        if !seen {
+          run_start = i
+          seen = true
+        }
+        amount = amount + cost.to_int64()
+      } else {
+        dead_depth = dead_depth + 1
+      }
+      if amount > 0L {
+        runs.push({ start: run_start, amount })
+      }
+      amount = 0L
+      seen = false
+    } else if code == 0x05 {
+      if !dead {
+        let cost = gc5_core_cost(cm, ins, imported_funcs).unwrap_or(0)
+        if !seen {
+          run_start = i
+          seen = true
+        }
+        amount = amount + cost.to_int64()
+      }
+      if amount > 0L {
+        runs.push({ start: run_start, amount })
+      }
+      amount = 0L
+      seen = false
+      if dead && dead_depth == 0 {
+        dead = false
+      }
+    } else if code == 0x0B {
+      if amount > 0L {
+        runs.push({ start: run_start, amount })
+      }
+      amount = 0L
+      seen = false
+      if dead {
+        if dead_depth > 0 {
+          dead_depth = dead_depth - 1
+        } else {
+          dead = false
+        }
+      }
+    } else if gc5_is_core_terminator(code) {
+      if !dead {
+        let cost = gc5_core_cost(cm, ins, imported_funcs).unwrap_or(0)
+        if !seen {
+          run_start = i
+          seen = true
+        }
+        amount = amount + cost.to_int64()
+      }
+      if amount > 0L {
+        runs.push({ start: run_start, amount })
+      }
+      amount = 0L
+      seen = false
+      if !dead && gc5_is_unconditional(code) {
+        dead = true
+        dead_depth = 0
+      }
+    } else if !dead {
+      let cost = gc5_core_cost(cm, ins, imported_funcs).unwrap_or(0)
+      if !seen {
+        run_start = i
+        seen = true
+      }
+      amount = amount + cost.to_int64()
+    }
+    i = i + 1
+  }
+  if amount > 0L {
+    runs.push({ start: run_start, amount })
+  }
+  runs
+}
+
+///|
+/// 独立验证器使用的 Core 分段计数（走平铺线扫）。
+fn gc5_core_charge_count_independent(
   m : @wasm.Module,
   cm : @cost.CostModel,
   imported_funcs : Int,
 ) -> Int raise @wasm.LfError {
   let mut count = 0
   for body in m.codes {
-    count = count + gc5_core_runs(body.instrs, cm, imported_funcs).length()
+    count = count + gc5_rescan_core_runs(body.instrs, cm, imported_funcs).length()
   }
   count
 }
@@ -969,7 +1130,7 @@ fn gc5_expect_charges(
   imported_funcs : Int,
 ) -> (Map[Int, Int64], Map[Int, Gc5ExpectedCharge]) raise @wasm.LfError {
   let core : Map[Int, Int64] = Map([])
-  for run in gc5_core_runs(instrs, cm, imported_funcs) {
+  for run in gc5_rescan_core_runs(instrs, cm, imported_funcs) {
     core.set(run.start, run.amount)
   }
   let gc : Map[Int, Gc5ExpectedCharge] = Map([])
@@ -1575,7 +1736,7 @@ pub fn gc_instrument_check_v2(
     mismatches.push("original module has no gc-restricted-2 cost sites")
   }
   let core_cm = @cost.default_cost_model()
-  let expected_core = gc5_core_charge_count(
+  let expected_core = gc5_core_charge_count_independent(
     orig, core_cm, orig.imported_func_count(),
   )
   let mut erased_bytes = b""

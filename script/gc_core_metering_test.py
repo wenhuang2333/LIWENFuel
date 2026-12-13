@@ -126,12 +126,40 @@ def main():
         metered_side = engines[0]["metered"]
         assert metered_side["class"] == "fuel_exhausted", metered_side
         assert metered_side["status"] == "1", metered_side
+
+        # N-01 regression: a dynamic Core instruction inside an otherwise
+        # zero-cost segment must still fail closed on both instrument and check.
+        grow_mod = work / "zero_seg_grow.wasm"
+        grow_body = bytes([
+            0x00, 0x41, 0x0A, 0x02, 0x00, 0x40, 0x00, 0x0B,
+            0x1A, 0xD0, 0x6E, 0xFB, 0x14, 0x6E, 0x0B,
+        ])
+        grow_mod.write_bytes(
+            b"\x00asm\x01\x00\x00\x00"
+            + section(1, vector([b"\x60\x01\x7f\x01\x7f", b"\x60\x00\x01\x7f"]))
+            + section(3, vector([uleb(1)]))
+            + section(5, vector([b"\x00\x01"]))
+            + section(7, vector([uleb(3) + b"run" + b"\x00" + uleb(0)]))
+            + section(10, vector([uleb(len(grow_body)) + grow_body]))
+        )
+        for subcmd in (
+            ["gc-instrument", grow_mod, "--profile", "gc-restricted-2", "-o", work / "grow.m.wasm"],
+            ["gc-check-instrument", grow_mod, grow_mod, "--profile", "gc-restricted-2"],
+        ):
+            proc = subprocess.run(
+                [str(cli), *map(str, subcmd), "--json"],
+                capture_output=True, text=True, check=False,
+            )
+            assert proc.returncode == 2, (subcmd, proc.returncode, proc.stdout, proc.stderr)
+            assert "memory.grow" in (proc.stderr + proc.stdout), (proc.stdout, proc.stderr)
+
         print(
             "gc-core-metering: ok "
             f"(core sites {report['core_charge_sites']}, "
             f"core cost {report['core_static_cost_total']}, "
             f"charged {metered_side['charged']} under budget 10, "
-            f"class {metered_side['class']})"
+            f"class {metered_side['class']}, "
+            "zero-seg dynamic rejected)"
         )
     return 0
 

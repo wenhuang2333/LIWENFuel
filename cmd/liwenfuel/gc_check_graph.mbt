@@ -21,16 +21,19 @@ async fn cmd_gc_check_graph(argv : Array[String]) -> Int32 {
     )
     return 1
   }
+  match opts.graph {
+    Some(path) if path == "-" && opts.positional[0] == "-" => {
+      eprintln("module and --graph cannot both read standard input")
+      return 1
+    }
+    _ => ()
+  }
   let bytes = match read_input_or_stdin(opts.positional[0]) {
     Some(b) => b
     None => return 2
   }
   let check = match opts.graph {
     Some(path) => {
-      if path == "-" && opts.positional[0] == "-" {
-        eprintln("module and --graph cannot both read standard input")
-        return 1
-      }
       let graph_text = match read_input_or_stdin(path) {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2

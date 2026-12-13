@@ -481,7 +481,8 @@ if command -v python3 >/dev/null 2>&1; then
     printf '%s\n' "$LIA_REPORT_STATUS" > docs/evidence/lia-report.txt
     echo "   $LIA_REPORT_STATUS"
   elif command -v node >/dev/null 2>&1 && [ -n "$LIA_WT" ] && [ -x "$LIA_WT" ]; then
-    if python3 examples/lia/build_report.py --cli "$CLI" --wasm-tools "$LIA_WT" \
+    if env -u LIWENFUEL_WASMOON -u LIWENFUEL_WASM5 \
+         python3 examples/lia/build_report.py --cli "$CLI" --wasm-tools "$LIA_WT" \
          > docs/evidence/lia-report.txt 2>&1; then
       cat docs/evidence/lia-report.txt
       LIA_REPORT_STATUS="ok"

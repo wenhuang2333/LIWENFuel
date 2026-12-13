@@ -31,16 +31,19 @@ async fn cmd_gc_check_plan(argv : Array[String]) -> Int32 {
       return 1
     }
   }
+  match opts.plan {
+    Some(path) if path == "-" && opts.positional[0] == "-" => {
+      eprintln("module and --plan cannot both read standard input")
+      return 1
+    }
+    _ => ()
+  }
   let bytes = match read_input_or_stdin(opts.positional[0]) {
     Some(value) => value
     None => return 2
   }
   let check = match opts.plan {
     Some(path) => {
-      if path == "-" && opts.positional[0] == "-" {
-        eprintln("module and --plan cannot both read standard input")
-        return 1
-      }
       let plan_text = match read_input_or_stdin(path) {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2
