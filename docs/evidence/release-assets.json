@@ -1,8 +1,8 @@
 {
   "schema_version": "release-assets-v1",
-  "generated_at": "2026-12-13T05:59:57.681761+00:00",
+  "generated_at": "2026-12-14T07:24:25.552494+00:00",
   "source": {
-    "git_sha": "9735efd218d64f71502a79f1970d4d36abff704f",
+    "git_sha": "b79203cf1a85244b6d9a88b3bdb486b79fa0b8e8",
     "dirty": false
   },
   "assets": [
@@ -33,14 +33,14 @@
     {
       "path": "docs/evidence/corpus.json",
       "role": "corpus-results",
-      "bytes": 469927,
-      "sha256": "1e74949c062e698e38458f4dbdcc100abc14b783dd3c8de8faedb8388665ba5b"
+      "bytes": 469429,
+      "sha256": "fe7ef801a8147d3d78f78ca763cfd246ff18b6ab4cb22255e4ec554adb9740b3"
     },
     {
       "path": "docs/evidence/corpus.md",
       "role": "corpus-summary",
-      "bytes": 50827,
-      "sha256": "bf386b1255e26ef51cf83b663655d47af93bf8126938b2da4bfa453a8ab58a56"
+      "bytes": 50822,
+      "sha256": "d5afd911b58bd12513052abd3da4b40ef8997d22b13a4ee77b72abdc917f7c50"
     },
     {
       "path": "docs/schema/audit-summary.schema.json",
@@ -279,8 +279,8 @@
     {
       "path": "docs/schema/gc-instrument-v2.schema.json",
       "role": "cli-json-schema",
-      "bytes": 5087,
-      "sha256": "e683ebf00921d491d9dcc981d27efa41c5888921a92943d8d98fc5d19d584fad"
+      "bytes": 5090,
+      "sha256": "a983778cd62026f6d0ac3192817c285963d285e046c3eebcf87bbf4e90d31a46"
     },
     {
       "path": "docs/schema/gc-instrument.schema.json",
@@ -465,8 +465,8 @@
     {
       "path": "docs/schema/run-report.schema.json",
       "role": "cli-json-schema",
-      "bytes": 2922,
-      "sha256": "adf9e7fdac406c16a5c2ed9ff27d76484afc8bcf45902e029922187e9f7eda44"
+      "bytes": 3215,
+      "sha256": "353bd63a856667f734ae72895a367d5b976f572de55d7447c0b7da3cfe16e0ef"
     },
     {
       "path": "docs/schema/spec.schema.json",
@@ -556,7 +556,7 @@
       "path": "examples/ci_action_demo/.github/workflows/audit.yml",
       "role": "consumer-workflow",
       "bytes": 1049,
-      "sha256": "0fd1ab27a4a25cd63d01e78710b599ec85ca9bc1da05eed307dfe209abbf0650"
+      "sha256": "1c9bbea7b89698b3a4fa5736788e2d9e7cd811aff18c11554d585fa9b1b4f2f4"
     },
     {
       "path": "examples/ci_action_demo/lib/lib.mbt",
@@ -609,8 +609,8 @@
     {
       "path": "examples/lia/public-vectors.json",
       "role": "interoperability-results",
-      "bytes": 236457,
-      "sha256": "764d62c79ee6a0bbfc0f0ffbb55be0d32b28961c0b10a68c383f0ca53aa00c21"
+      "bytes": 239759,
+      "sha256": "9c7b69fd31ebddf95eb1a1609977407e04cb03992732977dfea3cc71197eaf5e"
     },
     {
       "path": "examples/lia/public-vectors.md",

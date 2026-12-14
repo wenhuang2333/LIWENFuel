@@ -1,0 +1,452 @@
+{
+  "cli": {
+    "debug": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+    "stage": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/release/build/cmd/liwenfuel/liwenfuel.exe"
+  },
+  "engines": {
+    "cpu": "Apple M5",
+    "moon": "moon 0.1.20261207 (454d7df 2026-12-07)",
+    "node": "v24.15.0",
+    "os": "macOS-26.5.1-arm64-arm-64bit",
+    "wasm5": "available",
+    "wasmoon": "unavailable",
+    "wasmtime": "unavailable"
+  },
+  "generated_at": "2026-12-14T15:18:38.729242+08:00",
+  "schema_version": "benchmark-v2",
+  "suites": {
+    "B-1": {
+      "coalesced_b0": {
+        "p50": 5.8015,
+        "p95": 8.3002,
+        "samples": [
+          6.7178,
+          8.3002,
+          6.0255,
+          5.7234,
+          5.751,
+          5.8015,
+          5.8447,
+          5.7405,
+          5.8077,
+          5.7966,
+          5.759
+        ]
+      },
+      "coalesced_b16": {
+        "p50": 5.7258,
+        "p95": 8.5163,
+        "samples": [
+          6.4833,
+          8.5163,
+          5.8598,
+          5.6588,
+          5.6518,
+          5.6138,
+          5.7056,
+          5.7042,
+          5.7649,
+          5.7258,
+          5.7285
+        ]
+      },
+      "original": {
+        "p50": 6.2423,
+        "p95": 9.308,
+        "samples": [
+          6.187,
+          9.308,
+          6.2375,
+          6.3529,
+          6.2423,
+          6.5828,
+          6.136,
+          6.3345,
+          6.1332,
+          6.2022,
+          6.3843
+        ]
+      },
+      "ratio_b16": 0.917,
+      "ratio_strict": 0.928,
+      "strict": {
+        "p50": 5.7903,
+        "p95": 8.3659,
+        "samples": [
+          6.6345,
+          8.3659,
+          5.9693,
+          5.7903,
+          5.836,
+          5.7792,
+          5.7336,
+          5.8667,
+          5.7491,
+          5.7814,
+          5.7702
+        ]
+      },
+      "target": "V8 <= 1.55x (wasmoon <= 1.35x; wasmoon unavailable)"
+    },
+    "B-2": {
+      "loop_consolidated": {
+        "p50": 0.1392,
+        "p95": 0.1579,
+        "samples": [
+          0.1508,
+          0.144,
+          0.1393,
+          0.1455,
+          0.1579,
+          0.1391,
+          0.1392,
+          0.1392,
+          0.1392,
+          0.1419,
+          0.1391,
+          0.1392,
+          0.1391,
+          0.139,
+          0.1391
+        ]
+      },
+      "original": {
+        "p50": 0.139,
+        "p95": 0.2361,
+        "samples": [
+          0.2361,
+          0.225,
+          0.1419,
+          0.139,
+          0.1393,
+          0.1389,
+          0.1418,
+          0.1392,
+          0.1419,
+          0.1389,
+          0.139,
+          0.1389,
+          0.139,
+          0.139,
+          0.139
+        ]
+      },
+      "ratio_opt": 1.001,
+      "savings_vs_strict_pct": 93.1,
+      "strict": {
+        "p50": 0.1419,
+        "p95": 0.154,
+        "samples": [
+          0.1492,
+          0.1472,
+          0.1521,
+          0.154,
+          0.1395,
+          0.1392,
+          0.1391,
+          0.1393,
+          0.1473,
+          0.1507,
+          0.1391,
+          0.1391,
+          0.1419,
+          0.139,
+          0.1476
+        ]
+      },
+      "target": "overhead reduction 40%-65%, ratio <= 1.45x"
+    },
+    "B-3": {
+      "canonical_nan": {
+        "expected": 2143289344,
+        "v8": 2143289344,
+        "wasm5": 2143289344
+      },
+      "eliminated_pct": 50.0,
+      "lattice": {
+        "canon_calls": 4,
+        "elided_sites": 4,
+        "result": 0,
+        "runtime": {
+          "p50": 0.1027,
+          "p95": 0.1067,
+          "samples": [
+            0.1067,
+            0.1028,
+            0.1027,
+            0.1027,
+            0.1057,
+            0.1026,
+            0.1026,
+            0.1026,
+            0.1055,
+            0.1025,
+            0.1026
+          ]
+        }
+      },
+      "naive": {
+        "canon_calls": 8,
+        "elided_sites": 0,
+        "result": 0,
+        "runtime": {
+          "p50": 0.1026,
+          "p95": 0.1055,
+          "samples": [
+            0.1035,
+            0.1027,
+            0.1026,
+            0.1026,
+            0.1028,
+            0.1055,
+            0.1025,
+            0.1027,
+            0.1026,
+            0.1026,
+            0.1025
+          ]
+        }
+      },
+      "target": "eliminate 40%-65% of redundant canonicalization calls"
+    },
+    "B-4": {
+      "programs": [
+        {
+          "baseline_bytes": 7985,
+          "baseline_ratio": 1.812,
+          "exact_bytes": 6592,
+          "exact_ratio": 1.496,
+          "name": "closure",
+          "original_bytes": 4407,
+          "v5_check": {
+            "p50": 2.5607,
+            "p95": 2.6943,
+            "samples": [
+              2.5025,
+              2.6925,
+              2.4866,
+              2.5222,
+              2.5977,
+              2.5146,
+              2.5734,
+              2.5607,
+              2.6943
+            ]
+          }
+        },
+        {
+          "baseline_bytes": 7773,
+          "baseline_ratio": 1.782,
+          "exact_bytes": 6482,
+          "exact_ratio": 1.486,
+          "name": "enum",
+          "original_bytes": 4362,
+          "v5_check": {
+            "p50": 2.4458,
+            "p95": 2.9087,
+            "samples": [
+              2.4748,
+              2.9087,
+              2.6907,
+              2.4794,
+              2.4458,
+              2.3962,
+              2.4333,
+              2.4427,
+              2.3668
+            ]
+          }
+        },
+        {
+          "baseline_bytes": 16794,
+          "baseline_ratio": 1.925,
+          "exact_bytes": 12818,
+          "exact_ratio": 1.469,
+          "name": "map",
+          "original_bytes": 8725,
+          "v5_check": {
+            "p50": 2.7122,
+            "p95": 2.763,
+            "samples": [
+              2.744,
+              2.5638,
+              2.6988,
+              2.7122,
+              2.7129,
+              2.7172,
+              2.763,
+              2.6539,
+              2.6361
+            ]
+          }
+        },
+        {
+          "baseline_bytes": 7445,
+          "baseline_ratio": 1.8,
+          "exact_bytes": 6172,
+          "exact_ratio": 1.492,
+          "name": "nested",
+          "original_bytes": 4136,
+          "v5_check": {
+            "p50": 2.4997,
+            "p95": 3.1346,
+            "samples": [
+              2.4819,
+              2.4999,
+              2.4521,
+              2.3978,
+              3.1346,
+              2.9102,
+              2.634,
+              2.4895,
+              2.4997
+            ]
+          }
+        },
+        {
+          "baseline_bytes": 6774,
+          "baseline_ratio": 1.813,
+          "exact_bytes": 5840,
+          "exact_ratio": 1.563,
+          "name": "string",
+          "original_bytes": 3737,
+          "v5_check": {
+            "p50": 2.4434,
+            "p95": 2.5639,
+            "samples": [
+              2.5404,
+              2.5006,
+              2.5639,
+              2.4882,
+              2.4084,
+              2.4434,
+              2.4067,
+              2.3925,
+              2.3915
+            ]
+          }
+        }
+      ],
+      "target": "exact inflation 1.40x-1.55x, V5 check < 15 ms"
+    },
+    "B-5": {
+      "bound_v2": {
+        "p50": 24.9043,
+        "p95": 25.2519,
+        "samples": [
+          24.5593,
+          24.9055,
+          25.1954,
+          25.2519,
+          24.9043,
+          24.5122,
+          24.4957,
+          24.9315,
+          24.3895
+        ]
+      },
+      "cli": "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/release/build/cmd/liwenfuel/liwenfuel.exe",
+      "govern": {
+        "p50": 221.4365,
+        "p95": 245.163,
+        "samples": [
+          243.251,
+          227.9196,
+          245.163,
+          221.4365,
+          219.8516,
+          222.9775,
+          218.0198,
+          220.6317,
+          220.4514
+        ]
+      },
+      "governed_bytes": 1114652,
+      "inflation": 1.0408,
+      "module_bytes": 1070954,
+      "target": "govern <= 600 ms, verify_v2 <= 320 ms, inflation <= 1.08x",
+      "verify_v2": {
+        "p50": 126.6692,
+        "p95": 128.1921,
+        "samples": [
+          128.1921,
+          127.0483,
+          127.7087,
+          126.6692,
+          125.9319,
+          126.211,
+          126.3435,
+          127.7858,
+          126.0995
+        ]
+      }
+    },
+    "B-6": {
+      "govern": {
+        "p50": 38.804,
+        "p95": 49.335,
+        "samples": [
+          49.335,
+          40.86,
+          42.675,
+          38.804,
+          40.302,
+          36.86,
+          35.186,
+          35.675,
+          35.791
+        ]
+      },
+      "module_bytes": 50199,
+      "target": "govern + verify_v2 < 80 ms",
+      "total_p50": 56.413,
+      "verify_v2": {
+        "p50": 17.609,
+        "p95": 20.264,
+        "samples": [
+          19.565,
+          20.264,
+          18.008,
+          18.177,
+          17.448,
+          17.389,
+          17.609,
+          17.367,
+          17.492
+        ]
+      }
+    }
+  },
+  "verdicts": [
+    {
+      "detail": "coalesced B=16 ratio 0.92x vs <= 1.55x",
+      "status": "PASS",
+      "suite": "B-1"
+    },
+    {
+      "detail": "overhead reduction 93.1%, ratio 1.00x",
+      "status": "PASS",
+      "suite": "B-2"
+    },
+    {
+      "detail": "eliminated 50.0% of canonicalization calls",
+      "status": "PASS",
+      "suite": "B-3"
+    },
+    {
+      "detail": "exact inflation 1.469x-1.563x, V5 p50 <= 2.71 ms",
+      "status": "FAIL",
+      "suite": "B-4"
+    },
+    {
+      "detail": "govern 221.4 ms, verify_v2 126.7 ms, inflation 1.041x",
+      "status": "PASS",
+      "suite": "B-5"
+    },
+    {
+      "detail": "govern + verify_v2 56.4 ms vs < 80 ms",
+      "status": "PASS",
+      "suite": "B-6"
+    }
+  ]
+}

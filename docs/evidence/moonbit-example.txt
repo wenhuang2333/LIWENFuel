@@ -27,6 +27,10 @@ ok: 1 functions, 1 charge points, max_segment_cost=7
   "fuel_used": 7,
   "status": 0,
   "class": "completed",
+  "depth_limit": null,
+  "mem_pages": null,
+  "trace_hash": null,
+  "trace_edges": null,
   "trapped": false,
   "result": "6"
 }

@@ -1,26 +1,29 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-12-13T06:00:13.455220+00:00",
+  "generated_at": "2026-12-14T07:24:40.672077+00:00",
   "release": {
     "status": "candidate",
     "blockers": [
       "release tag not provided",
-      "evidence commit not provided"
+      "evidence commit not provided",
+      "consumer package identity does not match moon.mod",
+      "consumer CLI identity does not match the tested CLI",
+      "consumer CLI functional identity does not match the tested CLI"
     ],
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
-    "tested_commit": "9735efd218d64f71502a79f1970d4d36abff704f",
-    "current_commit": "9735efd218d64f71502a79f1970d4d36abff704f",
+    "tested_commit": "b79203cf1a85244b6d9a88b3bdb486b79fa0b8e8",
+    "current_commit": "b79203cf1a85244b6d9a88b3bdb486b79fa0b8e8",
     "dirty": false
   },
   "evidence": {
     "commit": null,
     "status": "not provided",
     "manifest": "docs/evidence/evidence-manifest.json",
-    "manifest_sha256": "c92483ff5fbdd8632ed3fcf9fa76a89725320594d839c38a21f376559d67c704",
+    "manifest_sha256": "c5378a2c32e04d99e74c9f8fc2650380c8892eddd8e41884b49a96c342c5828b",
     "asset_inventory": "docs/evidence/release-assets.json",
-    "asset_inventory_sha256": "db51ef9822061a5bb374c3df13f3bb148c33aad01da23845844821d5601bf471"
+    "asset_inventory_sha256": "21faa8f21fb977e151ff119573094eb09de4b532043ae38a48f6cb9e7e16f964"
   },
   "tag": {
     "name": null,
@@ -28,14 +31,14 @@
   },
   "package": {
     "name": "zhanshishan/liwenfuel/cmd/liwenfuel",
-    "version": "0.4.0"
+    "version": "0.5.0"
   },
   "cli": {
     "evidence": "docs/evidence/cli-identity.txt",
-    "version": "liwenfuel 0.4.0 (LFS-1)",
-    "sha256": "2cfbd59c585b41975d5707bf64fd33551a386ec99183a3829fa9e34275d4b7e8",
+    "version": "liwenfuel 0.5.0 (LFS-1)",
+    "sha256": "727de9c8174e925f26a8b24c998ac39f0bd487c87d4c52f9c260c37b06790dc2",
     "binary_matches_evidence": true,
-    "self_identity_sha256": "8cf2311a3ea9280e56c06fc89859f4bdd438ab55a354c65b2dad2fa4f1f422ae"
+    "self_identity_sha256": "fd2d0a9c2da7ddd04f91b743add7989ae94bf0aaafaabc4a5e2eee10c48b811c"
   },
   "consumer_installation": {
     "status": "recorded",
@@ -57,9 +60,9 @@
   },
   "toolchain": {
     "raw": [
-      "moon 0.1.20261207 (454d7df 2026-12-07) temp/gate_moon_1207/bin/moon",
-      "moonc v1.0.0-rc2+ca74ebe6d (2026-12-04) temp/gate_moon_1207/bin/moonc",
-      "moonrun 0.1.20261207 (454d7df 2026-12-07) temp/gate_moon_1207/bin/moonrun"
+      "moon 0.1.20261207 (454d7df 2026-12-07) _build/moonbit/bin/moon",
+      "moonc v1.0.0-rc2+ca74ebe6d (2026-12-04) _build/moonbit/bin/moonc",
+      "moonrun 0.1.20261207 (454d7df 2026-12-07) _build/moonbit/bin/moonrun"
     ],
     "moon": "0.1.20261207",
     "moonc": "v1.0.0-rc2+ca74ebe6d",
@@ -79,7 +82,7 @@
       "moonbitlang/wasm5@0.1.1",
       "moonbitlang/x@0.5.6"
     ],
-    "moon_mod_sha256": "46777be5e864a12421c2bb98292c59b33608feb03e4cffd68b991c409b1dd5e9",
+    "moon_mod_sha256": "e103c52036166a7e239942aa6d223fb4222e1a6be804087b907355d5cd42629d",
     "lock_digest_sha256": "52aa070d98168915a73d513132c3317f2a1e6cf23322a73c4d55ceea9798a0d5",
     "lock_digest_basis": "sorted resolved moon.mod name@version lines"
   },

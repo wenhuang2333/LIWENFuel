@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-13 14:00:11
+生成时间：2026-12-14 15:24:38
 
 ## 规则指纹
 
@@ -12,17 +12,17 @@ cost-v1  rule_id=29c4f2e4f979920a
 
 cli-identity: ok
 path=_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
-version=liwenfuel 0.4.0 (LFS-1)
-sha256=2cfbd59c585b41975d5707bf64fd33551a386ec99183a3829fa9e34275d4b7e8
-self_identity_sha256=8cf2311a3ea9280e56c06fc89859f4bdd438ab55a354c65b2dad2fa4f1f422ae
+version=liwenfuel 0.5.0 (LFS-1)
+sha256=727de9c8174e925f26a8b24c998ac39f0bd487c87d4c52f9c260c37b06790dc2
+self_identity_sha256=fd2d0a9c2da7ddd04f91b743add7989ae94bf0aaafaabc4a5e2eee10c48b811c
 
 ## 跨后端黄金摘要（NFR-02）
 
 ```
-wasm a2ac8072fa546584b912f850d00d635862ed01b520bb5d183edd44d528af18e9
-wasm-gc a2ac8072fa546584b912f850d00d635862ed01b520bb5d183edd44d528af18e9
-js a2ac8072fa546584b912f850d00d635862ed01b520bb5d183edd44d528af18e9
-native a2ac8072fa546584b912f850d00d635862ed01b520bb5d183edd44d528af18e9
+wasm 4f0f34a1efb453f557c1e442fbb4e466ae66f7995895f1eacd2581add65cbe47
+wasm-gc 4f0f34a1efb453f557c1e442fbb4e466ae66f7995895f1eacd2581add65cbe47
+js 4f0f34a1efb453f557c1e442fbb4e466ae66f7995895f1eacd2581add65cbe47
+native 4f0f34a1efb453f557c1e442fbb4e466ae66f7995895f1eacd2581add65cbe47
 ```
 
 并集：1 个不同值 / 4 个后端
@@ -186,8 +186,8 @@ gc-type-diff: 1688/1688 checks passed (324 modules, our-invalid 145)
 ref-control: 60/60 checks passed (4 modules, segment-exact fuel on V8)
 identity: 33/33 checks passed
 v8-printed: 5/5 cases passed
-help-coverage: 53/53 subcommands documented
-cli-group: 33/33 checks passed
+help-coverage: 57/57 subcommands documented
+cli-group: 35/35 checks passed
 release-sign: static contract holds
 identity-gate-action: 37/37 checks passed
 gc-receipt: 24/24 cases passed
@@ -248,12 +248,12 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 release-assets: ok
 release-assets: wrote 108 file(s) to docs/evidence/release-assets.json
-release-assets: 108 file(s) match sha256; source 9735efd218d64f71502a79f1970d4d36abff704f
+release-assets: 108 file(s) match sha256; source b79203cf1a85244b6d9a88b3bdb486b79fa0b8e8
 
 ## 发布溯源（SLSA / in-toto）
 
 provenance: ok
-provenance: emitted 108 subject(s) for 9735efd218d64f71502a79f1970d4d36abff704f
+provenance: emitted 108 subject(s) for b79203cf1a85244b6d9a88b3bdb486b79fa0b8e8
 provenance: verified 108 subject(s)
 
 ## 外部验证器（P0-4）
@@ -275,11 +275,7 @@ smoke=42
 
 ## 第三执行环境（wasmoon）
 
-wasmoon-engine: ok
-wasmoon: 0.22.0 sha256=22ae2af92cb5c19762dc035203a9ecdb94ed1a7efaad2a2e9424d511e9947588 mode=interpreter
-cases: 9 executed, 4 skipped, 0 mismatch
-component: examples/component/moonbit-add.component.wasm sha256=ed5c0ffff64f988480f77fc1b5af497548f45161ce2f1ee4956d104dc1425447 validate=ok invoke=[6]
-summary: 9/9 executed cases agree on V8 and wasmoon
+wasmoon-engine: not executed (LIWENFUEL_WASMOON unset)
 
 ## 未执行项
 
