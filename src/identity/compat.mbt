@@ -677,7 +677,10 @@ pub fn parse_identity_manifest(text : String) -> IdentityManifest raise Identity
   let phases = compat_parse_strings(top, "observation_phases", "identity vector")
   let incomparable = compat_parse_strings(top, "incomparability", "identity vector")
   let digest = compat_hex64(top, "manifest_sha256", "identity vector")
-  let canonical = identity_canonical(
+  let canonical = identity_canonical_for(
+    schema,
+    tool,
+    spec,
     identities,
     formats,
     levels,

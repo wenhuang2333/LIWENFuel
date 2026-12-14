@@ -359,10 +359,37 @@ fn identity_canonical(
   phases : Array[String],
   incomparable : Array[String],
 ) -> String {
+  identity_canonical_for(
+    IDENTITY_MANIFEST_SCHEMA_VERSION,
+    IDENTITY_TOOL_VERSION,
+    IDENTITY_SPEC,
+    identities,
+    formats,
+    levels,
+    evidence,
+    adapters,
+    phases,
+    incomparable,
+  )
+}
+
+///|
+fn identity_canonical_for(
+  schema_version : String,
+  tool : String,
+  spec : String,
+  identities : Array[IdentityEntry],
+  formats : Array[FormatEntry],
+  levels : Array[VerificationLevel],
+  evidence : Array[EvidenceCapability],
+  adapters : Array[AdapterEntry],
+  phases : Array[String],
+  incomparable : Array[String],
+) -> String {
   let b = StringBuilder()
-  b.write_string(IDENTITY_MANIFEST_SCHEMA_VERSION + "\n")
-  b.write_string("tool=" + IDENTITY_TOOL_VERSION + "\n")
-  b.write_string("spec=" + IDENTITY_SPEC + "\n")
+  b.write_string(schema_version + "\n")
+  b.write_string("tool=" + tool + "\n")
+  b.write_string("spec=" + spec + "\n")
   for item in identities {
     b.write_string(
       "identity|" +

@@ -56,37 +56,49 @@ async fn cmd_gc_instrument(argv : Array[String]) -> Int32 {
     None => return 2
   }
   let metered = if v2 {
-    let gc_opts : @gcprofile.GcV2Options = {
-      exact_coalesce: opts.exact,
-      stack_depth: match opts.stack_depth_guard {
-        Some(limit) =>
-          Some(@cost.StackDepthPolicy::{
-            mode: @cost.StackLimitMode::UnitDepth,
-            max_limit: limit,
-            elide_leaf: true,
+    let has_v2_opts = opts.exact ||
+      opts.stack_depth_guard is Some(_) ||
+      opts.nan_canon
+    let (artifact, report) = if has_v2_opts {
+      let gc_opts : @gcprofile.GcV2Options = {
+        exact_coalesce: opts.exact,
+        stack_depth: match opts.stack_depth_guard {
+          Some(limit) =>
+            Some(@cost.StackDepthPolicy::{
+              mode: @cost.StackLimitMode::UnitDepth,
+              max_limit: limit,
+              elide_leaf: true,
+            })
+          None => None
+        },
+        determinism: if opts.nan_canon {
+          Some(@cost.DeterminismPolicy::{
+            canonicalize_nan: true,
+            reject_nondet_imports: false,
+            reject_mutable_imported_globals: false,
+            forbid_floats: false,
           })
-        None => None
-      },
-      determinism: if opts.nan_canon {
-        Some(@cost.DeterminismPolicy::{
-          canonicalize_nan: true,
-          reject_nondet_imports: false,
-          reject_mutable_imported_globals: false,
-          forbid_floats: false,
-        })
-      } else {
-        None
-      },
-    }
-    let (artifact, report) = try
-      @gcprofile.instrument_gc_restricted_2_v2(bytes, gc_opts)
-    catch {
-      error => {
-        eprintln("gc-instrument: " + error.describe())
-        return 2
+        } else {
+          None
+        },
       }
-    } noraise {
-      value => value
+      try @gcprofile.instrument_gc_restricted_2_v2(bytes, gc_opts) catch {
+        error => {
+          eprintln("gc-instrument: " + error.describe())
+          return 2
+        }
+      } noraise {
+        value => value
+      }
+    } else {
+      try @gcprofile.gc_instrument_v2(bytes) catch {
+        error => {
+          eprintln("gc-instrument: " + error.describe())
+          return 2
+        }
+      } noraise {
+        value => value
+      }
     }
     let text = report.to_json() + "\n"
     match opts.report {

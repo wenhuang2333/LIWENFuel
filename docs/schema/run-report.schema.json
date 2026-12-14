@@ -18,8 +18,12 @@
     "fuel_used": { "type": ["integer", "null"] },
     "status": { "type": ["integer", "null"] },
     "class": {
-      "enum": ["completed", "fuel_exhausted", "guest_trap", "unclassified_trap"]
+      "enum": ["completed", "fuel_exhausted", "guest_trap", "unclassified_trap", "stack_exceeded", "memory_quota", "table_quota", "policy_trap"]
     },
+    "depth_limit": { "type": ["integer", "null"] },
+    "mem_pages": { "type": ["integer", "null"] },
+    "trace_hash": { "type": ["integer", "string", "null"] },
+    "trace_edges": { "type": ["integer", "string", "null"] },
     "trapped": { "type": "boolean" },
     "result": { "type": ["string", "null"] },
     "stdout": { "type": "string" },
