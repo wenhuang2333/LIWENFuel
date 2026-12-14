@@ -1,0 +1,79 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/cfg"
+
+import {
+  "zhanshishan/liwenfuel/src/wasm",
+}
+
+// Values
+pub fn build_call_graph(Int32, Array[@wasm.FuncBody]) -> CallGraph
+
+pub fn build_region_tree(Array[@wasm.Instr]) -> RegionTree
+
+pub fn compute_region_costs(RegionTree, Array[@wasm.Instr], (@wasm.Instr) -> Int64) -> Unit
+
+pub fn region_slack(RegionNode) -> Int64
+
+// Errors
+
+// Types and methods
+pub(all) struct CallEdge {
+  caller : Int32
+  callee : Int32
+  is_tail : Bool
+  instr_idx : Int32
+}
+
+pub(all) struct CallGraph {
+  num_imports : Int32
+  num_defined : Int32
+  edges : Array[CallEdge]
+  has_indirect_call : Array[Bool]
+  has_any_call : Array[Bool]
+  sccs : Array[Array[Int32]]
+  scc_of : Array[Int32]
+  is_recursive_scc : Array[Bool]
+  topo_bottom_up : Array[Int32]
+}
+pub fn CallGraph::func_is_recursive(Self, Int32) -> Bool
+pub fn CallGraph::is_pure_leaf(Self, Int32) -> Bool
+
+#derive(Eq)
+pub(all) enum RegionKind {
+  FuncRoot
+  Block
+  Loop
+  IfThenElse
+}
+pub fn RegionKind::name(Self) -> String
+
+pub(all) struct RegionNode {
+  id : Int32
+  kind : RegionKind
+  parent : Int32
+  start_idx : Int32
+  mut end_idx : Int32
+  mut else_idx : Int32
+  mut has_inner_loop : Bool
+  mut has_dynamic_op : Bool
+  mut has_side_effect : Bool
+  mut has_call : Bool
+  mut static_min_cost : Int64
+  mut static_max_cost : Int64
+  children : Array[Int32]
+}
+
+pub(all) struct RegionTree {
+  nodes : Array[RegionNode]
+  root : Int32
+}
+pub fn RegionTree::ancestors(Self, Int32) -> Array[Int32]
+pub fn RegionTree::depth(Self, Int32) -> Int32
+pub fn RegionTree::dominates(Self, Int32, Int32) -> Bool
+pub fn RegionTree::enclosing_loop(Self, Int32) -> Int32?
+pub fn RegionTree::lca(Self, Int32, Int32) -> Int32
+pub fn RegionTree::loop_depth(Self, Int32) -> Int32
+
+// Type aliases
+
+// Traits

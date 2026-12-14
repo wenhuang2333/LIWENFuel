@@ -1,16 +1,19 @@
 import {
   "moonbitlang/async/process",
+  "moonbitlang/async/fs",
 }
 
-// `adapter.mbt` is native-only, so on wasm/wasm-gc/js the import above is
-// unused by design. Suppress the package-level unused_package warning there
-// instead of dropping the process adapter from the library.
+// `adapter.mbt` / `wasmoon.mbt` / `wasmtime.mbt` are native-only, so on
+// wasm/wasm-gc/js the imports above are unused by design. Suppress the
+// package-level unused_package warning there instead of dropping the
+// process adapters from the library.
 warnings = "-unused_package"
 
 options(
   targets: {
     "adapter.mbt": [ "native" ],
     "wasmoon.mbt": [ "native" ],
+    "wasmtime.mbt": [ "native" ],
   },
 )
 

@@ -8,13 +8,33 @@ pub const CERT_SCHEMA_VERSION : String = "cert-v1"
 
 pub const CERT_SECTION_NAME : String = "liwenfuel.cert"
 
+pub const CERT_V2_MAX_BYTES : Int32 = 32768
+
+pub const CERT_V2_SCHEMA_VERSION : String = "cert-v2"
+
+pub const CERT_V2_SECTION_NAME : String = "liwenfuel.cert.v2"
+
+pub const OPT_WITNESS_SCHEMA_VERSION : String = "opt-witness-v1"
+
+pub fn compute_ruleset_v2_sha256(String, String, String, String, String, String) -> String
+
 pub fn digest_hex(Bytes) -> String
 
+pub fn encode_certificate_v2(CertificateV2) -> String
+
+pub fn encode_opt_witness(OptWitness) -> String
+
 pub fn json_escape(String) -> String
+
+pub fn opt_witness_sha256(OptWitness) -> String
 
 pub fn parse_certificate(Bytes) -> Certificate?
 
 pub fn parse_certificate_strict(Bytes) -> Certificate raise CertError
+
+pub fn parse_certificate_v2_strict(String) -> CertificateV2 raise CertError
+
+pub fn parse_opt_witness_strict(String) -> OptWitness raise CertError
 
 pub fn sha256(Bytes) -> Bytes
 
@@ -59,6 +79,62 @@ pub(all) struct Certificate {
   tool : String
 }
 pub fn Certificate::to_bytes(Self) -> Bytes
+
+pub(all) struct CertificateV2 {
+  schema_version : String
+  spec : String
+  spec_version : String
+  cost_model_id : String
+  rule_sha256 : String
+  support_profile : String
+  support_profile_sha256 : String
+  abi_version : String
+  abi_sha256 : String
+  policy_sha256 : String
+  opt_profile_sha256 : String
+  opt_witness_sha256 : String
+  trace_profile_sha256 : String
+  ruleset_v2_sha256 : String
+  enabled_passes : Array[String]
+  start_fuel : Int64
+  max_segment_cost : Int64
+  max_overrun_fuel : Int64
+  max_coalesce_slack : Int64
+  max_stack_limit : Int32
+  max_mem_pages : Int32
+  max_tbl_elems : Int32
+  charge_points : Int64
+  orig_sha256 : String
+  erased_sha256 : String
+  tool : String
+}
+
+pub(all) struct CoalesceRegion {
+  start_idx : Int32
+  end_idx : Int32
+  hoisted_cost : Int64
+  min_cost : Int64
+  max_cost : Int64
+}
+
+pub(all) struct ElidedNanSite {
+  instr_idx : Int32
+  reason : String
+}
+
+pub(all) struct FuncOptWitness {
+  func_index : Int32
+  coalesced_regions : Array[CoalesceRegion]
+  elided_leaf_stack : Bool
+  leaf_callee_margin : Int32
+  elided_nan_sites : Array[ElidedNanSite]
+}
+
+pub(all) struct OptWitness {
+  schema_version : String
+  max_coalesce_slack : Int64
+  functions : Array[FuncOptWitness]
+}
 
 pub struct Sha256 {
   h : Array[Int32]

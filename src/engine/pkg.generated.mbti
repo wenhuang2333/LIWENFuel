@@ -2,9 +2,27 @@
 package "zhanshishan/liwenfuel/src/engine"
 
 // Values
+pub const STATUS_FUEL_EXHAUSTED : Int32 = 1
+
+pub const STATUS_MEMORY_QUOTA : Int32 = 3
+
+pub const STATUS_OK : Int32 = 0
+
+pub const STATUS_POLICY_TRAP : Int32 = 5
+
+pub const STATUS_STACK_EXCEEDED : Int32 = 2
+
+pub const STATUS_TABLE_QUOTA : Int32 = 4
+
 pub fn classify(Bool, Int32?) -> CallClass
 
 pub fn classify_for(AdapterCapability, Bool, Int32?) -> CallClass
+
+pub fn classify_status_v2(Bool, Int32?) -> CallClassV2
+
+pub fn compare_observations(Array[EngineObservation]) -> ConformanceReport
+
+pub fn disagreements(ConformanceReport) -> Array[DimensionCheck]
 
 pub fn needs_same_instance_ledger() -> AdapterCapabilities
 
@@ -73,9 +91,44 @@ pub(all) enum CallClass {
 pub fn CallClass::must_discard(Self) -> Bool
 pub fn CallClass::name(Self) -> String
 
+pub(all) enum CallClassV2 {
+  Completed
+  FuelExhausted
+  GuestTrap
+  StackDepthExceeded
+  MemoryQuotaExceeded
+  TableQuotaExceeded
+  PolicyViolationTrap
+  UnclassifiedTrap
+}
+pub fn CallClassV2::must_discard(Self) -> Bool
+pub fn CallClassV2::name(Self) -> String
+pub fn CallClassV2::to_call_class(Self) -> CallClass
+
 pub(all) enum CallOutcome {
   Returned(Array[Value])
   Trapped(String)
+}
+
+pub(all) struct ConformanceReport {
+  checks : Array[DimensionCheck]
+  all_agree : Bool
+}
+
+pub(all) struct DimensionCheck {
+  dimension : String
+  comparable : Bool
+  agrees : Bool
+  detail : String
+}
+
+pub(all) struct EngineObservation {
+  engine : String
+  return_bits : Array[Int64]
+  fuel_used : Int64?
+  stack_cutoff_status : Int32?
+  quota_status : Int32?
+  trace_hash : Int64?
 }
 
 pub(all) struct InvokeResult {
@@ -111,9 +164,23 @@ pub struct WasmoonEngine {
   wasmoon_path : String
 }
 pub fn WasmoonEngine::info(Self) -> AdapterInfo
+pub async fn WasmoonEngine::info_probed(Self) -> AdapterInfo
 pub async fn WasmoonEngine::invoke(Self, String, String, Array[String]) -> InvokeResult
 pub async fn WasmoonEngine::invoke_classified(Self, String, String, Array[String]) -> BudgetOutcome
+pub async fn WasmoonEngine::is_available(Self) -> Bool
 pub fn WasmoonEngine::new(String) -> Self
+pub async fn WasmoonEngine::probe_version(Self) -> String?
+
+pub struct WasmtimeEngine {
+  wasmtime_path : String
+}
+pub fn WasmtimeEngine::info(Self) -> AdapterInfo
+pub async fn WasmtimeEngine::info_probed(Self) -> AdapterInfo
+pub async fn WasmtimeEngine::invoke(Self, String, String, Array[String]) -> InvokeResult
+pub async fn WasmtimeEngine::invoke_classified(Self, String, String, Array[String]) -> BudgetOutcome
+pub async fn WasmtimeEngine::is_available(Self) -> Bool
+pub fn WasmtimeEngine::new(String) -> Self
+pub async fn WasmtimeEngine::probe_version(Self) -> String?
 
 // Type aliases
 

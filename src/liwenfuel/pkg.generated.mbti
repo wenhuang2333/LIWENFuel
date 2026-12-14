@@ -2,18 +2,25 @@
 package "zhanshishan/liwenfuel/src/liwenfuel"
 
 import {
+  "zhanshishan/liwenfuel/src/cert",
   "zhanshishan/liwenfuel/src/component",
   "zhanshishan/liwenfuel/src/cost",
   "zhanshishan/liwenfuel/src/gcprofile",
   "zhanshishan/liwenfuel/src/identity",
   "zhanshishan/liwenfuel/src/instrument",
   "zhanshishan/liwenfuel/src/plan",
+  "zhanshishan/liwenfuel/src/policy",
   "zhanshishan/liwenfuel/src/proof",
+  "zhanshishan/liwenfuel/src/trace",
   "zhanshishan/liwenfuel/src/verify",
+  "zhanshishan/liwenfuel/src/verify_v2",
   "zhanshishan/liwenfuel/src/wasm",
+  "zhanshishan/liwenfuel/src/wcet",
 }
 
 // Values
+pub fn admit_v2(@wcet.BoundV2Report, Bytes, Array[Int64], @wcet.AdmitV2Budget) -> @wcet.AdmitV2Report
+
 pub fn analyse(Bytes) -> Array[@plan.BoundResult] raise @wasm.LfError
 
 pub fn bound(Bytes, export_name? : String) -> @plan.BoundReport raise @wasm.LfError
@@ -21,6 +28,10 @@ pub fn bound(Bytes, export_name? : String) -> @plan.BoundReport raise @wasm.LfEr
 pub fn bound_bounded_json(String, Int64, Int64) -> String
 
 pub fn bound_unbounded_json(String, String, Int32, Int32, Array[Int32]) -> String
+
+pub fn bound_v2(Bytes, String, Array[@wcet.ParamConstraint], stack_mode? : @cost.StackLimitMode) -> @wcet.BoundV2Report raise @wcet.WcetError
+
+pub fn cfg_overview(Bytes) -> CfgOverview raise @wasm.LfError
 
 pub fn check_coverage(@proof.CoverageProof, Bytes, Bytes) -> @proof.ProofCheck
 
@@ -32,6 +43,10 @@ pub fn default_config() -> @instrument.Config
 
 pub fn default_cost_model() -> @cost.CostModel
 
+pub fn default_policy() -> @cost.PolicyIdentity
+
+pub fn enabled_passes(@cost.PolicyIdentity) -> Array[String]
+
 pub fn gc_bound(Bytes, export_name? : String) -> @gcprofile.GcBoundReport raise @wasm.LfError
 
 pub fn gc_check_instrument(Bytes, Bytes) -> @gcprofile.GcInstrument2CheckReport raise @wasm.LfError
@@ -39,6 +54,8 @@ pub fn gc_check_instrument(Bytes, Bytes) -> @gcprofile.GcInstrument2CheckReport 
 pub fn gc_core_charge_summary(Bytes) -> (Int32, Int64) raise @wasm.LfError
 
 pub fn gc_instrument(Bytes) -> (Bytes, @gcprofile.GcInstrument2Report) raise @wasm.LfError
+
+pub fn govern(Bytes, @cost.PolicyIdentity) -> @instrument.InstrumentV2Result raise @instrument.InstrumentV2Error
 
 pub fn identity_manifest() -> @identity.IdentityManifest
 
@@ -52,19 +69,35 @@ pub fn instrument_default(Bytes) -> @instrument.InstrumentResult raise @wasm.LfE
 
 pub fn instrument_report_json(String, String, String, String, String, Int64, Int32, Int32, String, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Int32, Array[String]) -> String
 
+pub fn nan_elision_sites(Array[@wasm.Instr]) -> Array[@cert.ElidedNanSite]
+
+pub fn policy_from_json(String) -> @cost.PolicyIdentity raise @policy.PolicyError
+
 pub fn prove_coverage(Bytes, Bytes) -> @proof.CoverageProof raise @proof.ProveError
 
 pub fn rule_id(@cost.CostModel) -> String
 
+pub fn trace_options(@cost.PolicyIdentity, Int32) -> @trace.TraceOptions?
+
 pub fn verify(Bytes, original? : Bytes, cost? : @cost.CostModel) -> @verify.VerifyReport
 
+pub fn verify_gc_independent(Bytes, Bytes) -> @verify_v2.VerifyV2Report
+
 pub fn verify_report_json(Bool, String, Array[String], Int32, Int32, Int32, String) -> String
+
+pub fn verify_v2(Bytes, @cost.PolicyIdentity, original? : Bytes, witness? : @cert.OptWitness) -> @verify_v2.VerifyV2Report
 
 pub fn violation_json(String, Int32, Int32, String) -> String
 
 // Errors
 
 // Types and methods
+pub(all) struct CfgOverview {
+  functions : Int32
+  regions : Int32
+  loops : Int32
+  recursive_sccs : Int32
+}
 
 // Type aliases
 

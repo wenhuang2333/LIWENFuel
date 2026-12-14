@@ -20,6 +20,8 @@ pub const BOUND_MAX_PARAMETERS : Int32 = 1000
 
 pub const BOUND_PROOF_FORMAT : String = "bound-v1"
 
+pub const BOUND_PROOF_V2_SCHEMA : String = "bound-proof-v2"
+
 pub const COVERAGE_PROOF_FORMAT : String = "coverage-v1"
 
 pub const PROOF_MAX_BYTES : Int32 = 1048576
@@ -36,15 +38,21 @@ pub fn check_coverage(CoverageProof, Bytes, Bytes) -> ProofCheck
 
 pub fn coverage_assumptions() -> ProofAssumptions
 
+pub fn encode_bound_proof_v2(BoundProofV2) -> String
+
 pub fn find_certificate(@wasm.Module) -> @cert.Certificate?
 
 pub fn parse_bound_proof(String) -> BoundProof raise ProofError
+
+pub fn parse_bound_proof_v2(String) -> BoundProofV2 raise ProofError
 
 pub fn parse_coverage_proof(String) -> CoverageProof raise ProofError
 
 pub fn prove_bound(Bytes, String, Array[@symbolic.ParamConstraint]) -> BoundProof raise ProveError
 
 pub fn prove_coverage(Bytes, Bytes) -> CoverageProof raise ProveError
+
+pub fn verify_bound_proof_v2(Bytes, BoundProofV2) -> BoundProofV2Check
 
 // Errors
 pub(all) suberror ProofError {
@@ -123,6 +131,31 @@ pub fn BoundProof::canonical_body(Self) -> String
 pub fn BoundProof::seal(Self) -> Self
 pub fn BoundProof::to_json(Self) -> String
 
+pub(all) struct BoundProofV2 {
+  schema_version : String
+  export_name : String
+  orig_sha256 : String
+  fuel_upper : Int64
+  max_depth : Int32
+  max_mem_pages : Int64
+  loops : Array[LoopCertV2]
+  calls : Array[CallSubstCertV2]
+}
+
+pub(all) struct BoundProofV2Check {
+  ok : Bool
+  result : String
+  code : String
+  message : String
+  checks : Array[String]
+}
+
+pub(all) struct CallSubstCertV2 {
+  caller_func : Int32
+  callee_func : Int32
+  is_tail : Bool
+}
+
 pub(all) struct CoverageProof {
   artifact : ProofArtifact
   functions : Array[ProofFunction]
@@ -136,6 +169,18 @@ pub(all) struct CoverageProof {
 pub fn CoverageProof::canonical_body(Self) -> String
 pub fn CoverageProof::seal(Self) -> Self
 pub fn CoverageProof::to_json(Self) -> String
+
+pub(all) struct LoopCertV2 {
+  func_index : Int32
+  loop_offset : Int32
+  iv_local : Int32
+  step : Int64
+  is_increment : Bool
+  cmp_op : String
+  upper_bound : Int64
+  iter_upper : Int64
+  wrap_free_proved : Bool
+}
 
 pub(all) struct ProofArtifact {
   cost_model_id : String

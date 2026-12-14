@@ -1,0 +1,385 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/verify_v2"
+
+import {
+  "zhanshishan/liwenfuel/src/cert",
+  "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/wasm",
+}
+
+// Values
+pub const MAX_FRAME_WEIGHT_V2 : Int32 = 65536
+
+pub const VF_101 : String = "VF-101"
+
+pub const VF_102 : String = "VF-102"
+
+pub const VF_103 : String = "VF-103"
+
+pub const VF_104 : String = "VF-104"
+
+pub const VF_105 : String = "VF-105"
+
+pub const VF_106 : String = "VF-106"
+
+pub const VF_107 : String = "VF-107"
+
+pub const VF_108 : String = "VF-108"
+
+pub const VF_201 : String = "VF-201"
+
+pub const VF_202 : String = "VF-202"
+
+pub const VF_203 : String = "VF-203"
+
+pub const VF_204 : String = "VF-204"
+
+pub const VF_205 : String = "VF-205"
+
+pub const VF_301 : String = "VF-301"
+
+pub const VF_302 : String = "VF-302"
+
+pub const VF_303 : String = "VF-303"
+
+pub const VF_401 : String = "VF-401"
+
+pub const VF_402 : String = "VF-402"
+
+pub const VF_403 : String = "VF-403"
+
+pub const VF_501 : String = "VF-501"
+
+pub const VF_502 : String = "VF-502"
+
+pub const VF_503 : String = "VF-503"
+
+pub const VF_504 : String = "VF-504"
+
+pub const VF_505 : String = "VF-505"
+
+pub const VF_506 : String = "VF-506"
+
+pub const VF_601 : String = "VF-601"
+
+pub const VF_602 : String = "VF-602"
+
+pub const VF_603 : String = "VF-603"
+
+pub const VF_604 : String = "VF-604"
+
+pub const VF_605 : String = "VF-605"
+
+pub const VF_606 : String = "VF-606"
+
+pub const VF_701 : String = "VF-701"
+
+pub const VF_702 : String = "VF-702"
+
+pub const VF_703 : String = "VF-703"
+
+pub const VF_704 : String = "VF-704"
+
+pub const VF_801 : String = "VF-801"
+
+pub const VF_802 : String = "VF-802"
+
+pub const VF_803 : String = "VF-803"
+
+pub const VF_804 : String = "VF-804"
+
+pub const VF_901 : String = "VF-901"
+
+pub const VF_902 : String = "VF-902"
+
+pub const VF_903 : String = "VF-903"
+
+pub const VF_904 : String = "VF-904"
+
+pub const VF_905 : String = "VF-905"
+
+pub fn a_end() -> @wasm.Instr
+
+pub fn a_i32(Int32) -> @wasm.Instr
+
+pub fn a_i64(Int64) -> @wasm.Instr
+
+pub fn a_idx(Int32, Int32) -> @wasm.Instr
+
+pub fn a_if_void() -> @wasm.Instr
+
+pub fn a_op(Int32) -> @wasm.Instr
+
+pub fn append_uleb(Array[Byte], Int32) -> Unit
+
+pub fn build_struct_map_v2(Array[@wasm.Instr]) -> StructMapV2
+
+pub fn bytes_eq(Bytes, Bytes) -> Bool
+
+pub fn canon_f32_v2() -> @wasm.FuncBody
+
+pub fn canon_f64_v2() -> @wasm.FuncBody
+
+pub fn check_coverage_v2(Array[@wasm.Instr], FuelScanV2, @cert.FuncOptWitness?, @cost.PolicyIdentity, PolicyFlags, AbiV2, @cost.CostModel, Array[ViolationV2], Int32) -> CoverageV2
+
+pub fn check_leaf_stack_v2(Array[@wasm.FuncBody], AbiV2, Bytes, @cert.OptWitness, PolicyFlags, Array[StackInfoV2?], @cost.PolicyIdentity, Array[ViolationV2]) -> Unit
+
+pub fn check_nan_elision_v2(Array[@wasm.Instr], Array[@cert.ElidedNanSite], Array[ViolationV2], Int32) -> Unit
+
+pub fn classify_region_v2(Array[@wasm.Instr], StructMapV2, Int32, Int32) -> RegionClassV2
+
+pub fn depth_get_v2(Int32) -> @wasm.FuncBody
+
+pub fn depth_set_v2(Int32) -> @wasm.FuncBody
+
+pub fn dyn_bulk1_v2(Int32, Int32) -> @wasm.FuncBody
+
+pub fn dyn_bulk8_v2(Int32, Int32) -> @wasm.FuncBody
+
+pub fn dyn_grow_v2(Int32, Int32) -> @wasm.FuncBody
+
+pub fn dyn_kind_v2_verify(Int32) -> Int32
+
+pub fn dyn_table_v2(Int32, Int32) -> @wasm.FuncBody
+
+pub fn estimate_operand_depth_v2(@wasm.FuncBody) -> Int32
+
+pub fn exhaust_v2(Int32) -> @wasm.FuncBody
+
+pub fn frame_weight_v2(@wasm.FuncBody, @cost.StackLimitMode) -> Int32
+
+pub fn fuel_get_v2(Int32) -> @wasm.FuncBody
+
+pub fn fuel_set_v2(Int32, Int32) -> @wasm.FuncBody
+
+pub fn func_type_v2(Array[Byte], Array[Byte]) -> Bytes
+
+pub fn gc_core_runs_v2(Array[@wasm.Instr], @cost.CostModel, Int32) -> Array[GcCoreRunV2] raise @wasm.LfError
+
+pub fn gc_core_runs_v2_mode(Array[@wasm.Instr], @cost.CostModel, Int32, Bool) -> Array[GcCoreRunV2] raise @wasm.LfError
+
+pub fn gc_rule_v2(Int32) -> GcRuleV2?
+
+pub fn i32_global_v2(Int32) -> Bytes
+
+pub fn i64_global_v2(Int64) -> Bytes
+
+pub fn identify_abi_v2(@wasm.Module, @cost.PolicyIdentity, Array[ViolationV2]) -> AbiV2?
+
+pub fn imm_equal(@wasm.Imm, @wasm.Imm) -> Bool
+
+pub fn instrs_equal(Array[@wasm.Instr], Array[@wasm.Instr]) -> Bool
+
+pub fn locals_equal(Array[@wasm.LocalDecl], Array[@wasm.LocalDecl]) -> Bool
+
+pub fn matching_end_v2(Array[@wasm.Instr], Int32) -> Int32
+
+pub fn mem_cap_set_v2(Int32) -> @wasm.FuncBody
+
+pub fn mem_guard_v2(Int32, Int32, @cost.QuotaExceedAction, Int32) -> @wasm.FuncBody
+
+pub fn policy_flags(@cost.PolicyIdentity) -> PolicyFlags
+
+pub fn push_violation(Array[ViolationV2], String, Int32, Int32, String) -> Unit
+
+pub fn region_minmax_v2(Array[@wasm.Instr], StructMapV2, @cost.CostModel, Int32, Int32, Int32, RegionClassV2) -> (Int64, Int64, Bool)
+
+pub fn rescan_v2(Array[@wasm.Instr], @cost.CostModel, Int32) -> Array[SegV2]
+
+pub fn segment_cost_v2(@cost.CostModel, Int32, @wasm.Instr) -> Int32
+
+pub fn status_reset_v2(Int32, Int32) -> @wasm.FuncBody
+
+pub fn status_v2(Int32) -> @wasm.FuncBody
+
+pub fn strip_fuel_v2(Array[@wasm.Instr], AbiV2, @cost.CostModel, PolicyFlags) -> FuelScanV2
+
+pub fn strip_nan_v2(Array[@wasm.Instr], AbiV2, PolicyFlags, Array[Bool], Array[ViolationV2], Int32) -> Array[@wasm.Instr]
+
+pub fn strip_quota_v2(Array[@wasm.Instr], AbiV2, PolicyFlags, Array[ViolationV2], Int32) -> Array[@wasm.Instr]
+
+pub fn strip_stack_v2(Array[@wasm.Instr], AbiV2, PolicyFlags, Bool, Array[ViolationV2], Int32) -> (Array[@wasm.Instr], StackInfoV2?)
+
+pub fn strip_trace_v2(Array[@wasm.Instr], AbiV2, PolicyFlags, Array[ViolationV2], Int32) -> Array[@wasm.Instr]
+
+pub fn tbl_cap_set_v2(Int32) -> @wasm.FuncBody
+
+pub fn tbl_guard_v2(Int32, Int32, Int32, @cost.QuotaExceedAction, Int32) -> @wasm.FuncBody
+
+pub fn trace_edges_get_v2(Int32) -> @wasm.FuncBody
+
+pub fn trace_get_v2(Int32) -> @wasm.FuncBody
+
+pub fn trace_reset_v2(Int32, Int32) -> @wasm.FuncBody
+
+pub fn verify_gc_v2(Bytes, Bytes?, Array[ViolationV2]) -> GcVerifyResultV2
+
+pub fn verify_gc_v2_mode(Bytes, Bytes?, Array[ViolationV2], Bool) -> GcVerifyResultV2
+
+pub fn verify_v2(Bytes, Bytes?, @cost.PolicyIdentity, @cert.OptWitness?, Bool) -> VerifyV2Report
+
+pub fn verify_v2_gc_mode(Bytes, Bytes?, @cost.PolicyIdentity, Bool) -> VerifyV2Report
+
+pub fn verify_v2_structural(Bytes, @cost.PolicyIdentity, @cert.OptWitness?) -> VerifyV2Report
+
+pub fn violation_v2_name(String) -> String
+
+// Errors
+
+// Types and methods
+pub(all) struct AbiV2 {
+  n_imp_f : Int32
+  n_imp_g : Int32
+  orig_def_funcs : Int32
+  orig_globals : Int32
+  orig_exports : Int32
+  orig_types : Int32
+  f_base : Int32
+  need_canon : Bool
+  f_canon_f32 : Int32
+  f_canon_f64 : Int32
+  need_mem_guard : Bool
+  f_mem_guard : Int32
+  tbl_indices : Array[Int32]
+  f_tbl_guards : Array[Int32]
+  f_status_reset : Int32
+  f_depth_get : Int32
+  f_depth_limit_set : Int32
+  f_mem_cap_set : Int32
+  f_tbl_cap_set : Int32
+  f_dyn_grow : Int32
+  f_dyn_bulk8 : Int32
+  f_dyn_bulk1 : Int32
+  f_dyn_table : Int32
+  f_exhaust : Int32
+  f_fuel_get : Int32
+  f_fuel_set : Int32
+  f_status : Int32
+  f_trace_get : Int32
+  f_trace_edges_get : Int32
+  f_trace_reset : Int32
+  g_fuel : Int32
+  g_status : Int32
+  g_depth : Int32
+  g_depth_max : Int32
+  g_mem_cap : Int32
+  g_tbl_cap : Int32
+  g_trace_hash : Int32
+  g_trace_edges : Int32
+}
+
+pub(all) struct CoverageV2 {
+  charge_points : Int64
+  max_segment_cost : Int64
+}
+
+pub(all) struct FuelScanV2 {
+  m3 : Array[@wasm.Instr]
+  charges : Array[(Int32, Int64, Bool)]
+  segments : Array[SegV2]
+  max_segment_cost : Int64
+  dyn_calls : Array[(Int32, Int32)]
+  dyn_sites : Array[(Int32, Int32)]
+}
+
+pub(all) struct GcCoreRunV2 {
+  start : Int32
+  amount : Int64
+}
+
+pub(all) enum GcExpectedV2 {
+  Static(Int64)
+  Runtime(Int32, Int32, Int64)
+}
+
+pub(all) struct GcIndicesV2 {
+  fuel_global : Int32
+  status_global : Int32
+  len_global : Int32
+  exhaust_func : Int32
+  overflow_func : Int32
+  fuel_get : Int32
+  fuel_set : Int32
+  status_fget : Int32
+}
+
+pub(all) struct GcRuleV2 {
+  subopcode : Int32
+  source : Int32
+  base : Int32
+  per_unit : Int32
+}
+
+pub(all) struct GcVerifyResultV2 {
+  checked : Bool
+  sites : Int32
+  core_runs : Int32
+  erased_sha256 : String
+}
+
+pub(all) struct PolicyFlags {
+  has_fuel : Bool
+  needs_status : Bool
+  has_stack : Bool
+  has_mem : Bool
+  has_tbl : Bool
+  has_nan : Bool
+  has_trace_digest : Bool
+  has_trace_bitmap : Bool
+  is_lazy : Bool
+  elide_leaf : Bool
+  forbid_floats : Bool
+}
+
+#derive(Eq)
+pub(all) enum RegionClassV2 {
+  BlockRegion
+  LoopBody
+  Invalid
+}
+
+pub(all) struct SegV2 {
+  start : Int32
+  length : Int32
+  cost : Int32
+  is_loop_head : Bool
+  is_entry : Bool
+  call_target : Int32
+}
+
+pub(all) struct StackInfoV2 {
+  commit_weight : Int32
+  check_weight : Int32
+  wrapper_start : Int32
+  wrapper_end : Int32
+}
+
+pub(all) struct StructMapV2 {
+  end_of : Array[Int32]
+  else_of : Array[Int32]
+  depth_at : Array[Int32]
+  frame_starts : Array[Array[Int32]]
+}
+
+pub(all) struct VerifyV2Report {
+  ok : Bool
+  level : String
+  violations : Array[ViolationV2]
+  functions_checked : Int32
+  charge_points : Int64
+  max_segment_cost : Int64
+  erased_sha256 : String
+  cert : @cert.CertificateV2?
+  gc_checked : Bool
+}
+
+pub(all) struct ViolationV2 {
+  code : String
+  func_index : Int32
+  instr_offset : Int32
+  detail : String
+}
+
+// Type aliases
+
+// Traits

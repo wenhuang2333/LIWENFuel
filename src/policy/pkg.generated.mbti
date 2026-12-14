@@ -1,0 +1,127 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/policy"
+
+import {
+  "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/wasm",
+}
+
+// Values
+pub const MAX_FRAME_WEIGHT : Int32 = 65536
+
+pub fn apply_policy_bytes(Bytes, PolicySpec) -> PolicyResult raise PolicyError
+
+pub fn apply_policy_bytes_gc(Bytes, PolicySpec) -> PolicyResult raise PolicyError
+
+pub fn apply_policy_passes(@wasm.Module, PolicySpec, PolicyBases) -> PolicyResult raise PolicyError
+
+pub fn audit_capability(@wasm.Module, @cost.CapabilityPolicy?, @cost.DeterminismPolicy?) -> CapabilityAuditResult raise PolicyError
+
+pub fn build_canon_f32_body() -> @wasm.FuncBody
+
+pub fn build_canon_f64_body() -> @wasm.FuncBody
+
+pub fn build_depth_get_body(Int32) -> @wasm.FuncBody
+
+pub fn build_depth_limit_set_body(Int32) -> @wasm.FuncBody
+
+pub fn build_mem_cap_set_body(Int32) -> @wasm.FuncBody
+
+pub fn build_mem_grow_guard_body(Int32, Int32, @cost.QuotaExceedAction) -> @wasm.FuncBody
+
+pub fn build_status_reset_body(Int32, Int32?) -> @wasm.FuncBody
+
+pub fn build_tbl_cap_set_body(Int32) -> @wasm.FuncBody
+
+pub fn build_tbl_grow_guard_body(Int32, Int32, Int32, @cost.QuotaExceedAction) -> @wasm.FuncBody
+
+pub fn check_static_quotas(@wasm.Module, @cost.MemoryQuotaPolicy?, @cost.TableQuotaPolicy?) -> Unit raise PolicyError
+
+pub fn compute_frame_weight(@wasm.FuncBody, @cost.StackLimitMode) -> Int32
+
+pub fn compute_leaf_margins(Int32, Array[@wasm.FuncBody], Array[Int32]) -> Array[Int32]
+
+pub fn default_nondet_import_patterns() -> Array[String]
+
+pub fn enabled_passes_canonical(@cost.PolicyIdentity) -> Array[String]
+
+pub fn encode_policy_json(@cost.PolicyIdentity) -> String
+
+pub fn estimate_max_operand_depth(@wasm.FuncBody) -> Int32
+
+pub fn func_type_entry(Array[Byte], Array[Byte]) -> Bytes
+
+pub fn i32_global_entry(Int32, Bool) -> Bytes
+
+pub fn parse_policy_json(String) -> @cost.PolicyIdentity raise PolicyError
+
+pub fn push_uleb_bytes(Array[Byte], Int32) -> Unit
+
+pub fn result_blocktype(Array[Byte], Int32) -> @wasm.Imm
+
+pub fn rewrite_body_nan_canon(@wasm.FuncBody, Int32, Int32, Map[Int32, Bool]) -> (@wasm.FuncBody, Int32)
+
+pub fn rewrite_body_quota(@wasm.FuncBody, Int32?, Map[Int32, Int32]) -> (@wasm.FuncBody, Int32, Int32)
+
+pub fn rewrite_body_stack_depth(@wasm.FuncBody, @wasm.Imm, Int32, Int32, Int32, Int32, Int32) -> @wasm.FuncBody
+
+// Errors
+pub(all) suberror PolicyError {
+  InvalidPolicy(String)
+  CapabilityDenied(String)
+  StaticLimitExceeded(String)
+  FloatForbidden(String)
+  UnsupportedFeature(String)
+}
+pub fn PolicyError::code(Self) -> String
+pub fn PolicyError::describe(Self) -> String
+pub fn PolicyError::reason(Self) -> String
+
+// Types and methods
+pub(all) struct CapabilityAuditResult {
+  imported_functions : Int32
+  imported_globals : Int32
+  imported_memories : Int32
+  imported_tables : Int32
+  has_start : Bool
+  has_floats : Bool
+  imports : Array[String]
+  capability_digest : String
+}
+
+pub(all) struct PolicyBases {
+  next_type : Int32
+  next_func : Int32
+  next_global : Int32
+}
+pub fn PolicyBases::from_module(@wasm.Module) -> Self
+
+pub(all) struct PolicyResult {
+  rewritten : @wasm.Module
+  audit : CapabilityAuditResult
+  enabled_passes : Array[String]
+  nan_inserts : Int32
+  mem_rewrites : Int32
+  tbl_rewrites : Int32
+  stack_guarded : Int32
+  appended_globals : Int32
+  appended_functions : Int32
+  appended_types : Int32
+}
+
+pub(all) struct PolicySpec {
+  identity : @cost.PolicyIdentity
+}
+pub fn PolicySpec::all_dimensions() -> Self
+pub fn PolicySpec::default_lfs2() -> Self
+pub fn PolicySpec::disabled() -> Self
+pub fn PolicySpec::enabled_passes(Self) -> Array[String]
+pub fn PolicySpec::parse_json(String) -> Self raise PolicyError
+pub fn PolicySpec::policy_sha256(Self) -> String
+pub fn PolicySpec::strict_sandbox() -> Self
+pub fn PolicySpec::to_identity(Self) -> @cost.PolicyIdentity
+pub fn PolicySpec::to_json(Self) -> String
+
+// Type aliases
+
+// Traits

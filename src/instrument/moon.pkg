@@ -3,8 +3,13 @@ import {
   "zhanshishan/liwenfuel/src/cost",
   "zhanshishan/liwenfuel/src/plan",
   "zhanshishan/liwenfuel/src/cert",
+  "zhanshishan/liwenfuel/src/cfg",
+  "zhanshishan/liwenfuel/src/policy",
+  "zhanshishan/liwenfuel/src/opt",
+  "zhanshishan/liwenfuel/src/trace",
+  "moonbitlang/core/encoding/utf8",
 }
 
 import {
-  "moonbitlang/core/encoding/utf8",
+  "zhanshishan/liwenfuel/src/verify_v2",
 } for "test"

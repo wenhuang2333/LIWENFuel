@@ -477,6 +477,159 @@ fn gc5_core_runs(
 }
 
 ///|
+/// 精确零松弛合并（`B_max = 0`）的 Core 分段：静态 GC 站点成本并入所在
+/// 分段的单一预扣，运行期站点与原有控制流边界仍然切段。重建规则与
+/// `src/verify_v2` 的独立线扫一一对应。
+fn gc5_core_runs_coalesced(
+  instrs : Array[@wasm.Instr],
+  cm : @cost.CostModel,
+  imported_funcs : Int,
+  static_costs : Map[Int, Int64],
+) -> Array[Gc5CoreRun] raise @wasm.LfError {
+  for ins in instrs {
+    if !gc5_is_gc(ins) {
+      if ins.opcode >= 0xFB00 {
+        raise @wasm.LfError::Unsupported(
+          "GC instruction without a gc-cost-v2 rule: " + ins.name,
+          ins.offset,
+        )
+      }
+      match gc5_core_cost(cm, ins, imported_funcs) {
+        Some(_) => ()
+        None =>
+          raise @wasm.LfError::Unsupported(
+            "core instruction cannot be metered under gc-restricted-2: " +
+            ins.name,
+            ins.offset,
+          )
+      }
+    }
+  }
+  let runs : Array[Gc5CoreRun] = []
+  let mut run_start = 0
+  let mut amount : Int64 = 0L
+  let mut seen = false
+  let mut dead = false
+  let mut dead_depth = 0
+  let mut i = 0
+  while i < instrs.length() {
+    let ins = instrs[i]
+    let code = ins.opcode
+    if gc5_is_gc(ins) {
+      let mut folded = false
+      if !dead {
+        match static_costs.get(i) {
+          Some(cost) => {
+            if !seen {
+              run_start = i
+              seen = true
+            }
+            amount = amount + cost
+            folded = true
+          }
+          None => ()
+        }
+      }
+      if !folded {
+        if !dead && amount > 0L {
+          runs.push({ start: run_start, amount })
+        }
+        amount = 0L
+        seen = false
+      }
+    } else if code == 0x02 || code == 0x03 || code == 0x04 {
+      if !dead {
+        let cost = match gc5_core_cost(cm, ins, imported_funcs) {
+          Some(v) => v
+          None => 0
+        }
+        if !seen {
+          run_start = i
+          seen = true
+        }
+        amount = amount + cost.to_int64()
+      } else {
+        dead_depth = dead_depth + 1
+      }
+      if amount > 0L {
+        runs.push({ start: run_start, amount })
+      }
+      amount = 0L
+      seen = false
+    } else if code == 0x05 {
+      if !dead {
+        let cost = match gc5_core_cost(cm, ins, imported_funcs) {
+          Some(v) => v
+          None => 0
+        }
+        if !seen {
+          run_start = i
+          seen = true
+        }
+        amount = amount + cost.to_int64()
+      }
+      if amount > 0L {
+        runs.push({ start: run_start, amount })
+      }
+      amount = 0L
+      seen = false
+      if dead && dead_depth == 0 {
+        dead = false
+      }
+    } else if code == 0x0B {
+      if amount > 0L {
+        runs.push({ start: run_start, amount })
+      }
+      amount = 0L
+      seen = false
+      if dead {
+        if dead_depth > 0 {
+          dead_depth = dead_depth - 1
+        } else {
+          dead = false
+        }
+      }
+    } else if gc5_is_core_terminator(code) {
+      if !dead {
+        let cost = match gc5_core_cost(cm, ins, imported_funcs) {
+          Some(v) => v
+          None => 0
+        }
+        if !seen {
+          run_start = i
+          seen = true
+        }
+        amount = amount + cost.to_int64()
+      }
+      if amount > 0L {
+        runs.push({ start: run_start, amount })
+      }
+      amount = 0L
+      seen = false
+      if !dead && gc5_is_unconditional(code) {
+        dead = true
+        dead_depth = 0
+      }
+    } else if !dead {
+      let cost = match gc5_core_cost(cm, ins, imported_funcs) {
+        Some(v) => v
+        None => 0
+      }
+      if !seen {
+        run_start = i
+        seen = true
+      }
+      amount = amount + cost.to_int64()
+    }
+    i = i + 1
+  }
+  if amount > 0L {
+    runs.push({ start: run_start, amount })
+  }
+  runs
+}
+
+///|
 fn gc5_is_core_terminator(code : Int) -> Bool {
   match code {
     0x0C | 0x0D | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 | 0xD5 | 0xD6 => true
@@ -712,6 +865,15 @@ fn gc5_site_from_cost(site : GcCostSite) -> GcInstrument2Site raise @wasm.LfErro
 ///|
 /// 插桩 `gc-restricted-2` 模块；输入必须是规范编码。
 pub fn gc_instrument_v2(bytes : Bytes) -> (Bytes, GcInstrument2Report) raise @wasm.LfError {
+  gc_instrument_v2_opts(bytes, false)
+}
+
+///|
+/// `gc-restricted-2` 插桩核心；`coalesce` 开启零松弛精确合并。
+pub fn gc_instrument_v2_opts(
+  bytes : Bytes,
+  coalesce : Bool,
+) -> (Bytes, GcInstrument2Report) raise @wasm.LfError {
   let m = @wasm.decode_module_gc_v2(bytes)
   let canonical = @wasm.encode_module(m)
   if canonical != bytes {
@@ -772,7 +934,26 @@ pub fn gc_instrument_v2(bytes : Bytes) -> (Bytes, GcInstrument2Report) raise @wa
   let mut fi = 0
   while fi < m.codes.length() {
     let body = m.codes[fi]
-    let core_runs = gc5_core_runs(body.instrs, cm, imported_funcs)
+    let static_costs : Map[Int, Int64] = Map([])
+    if coalesce {
+      let mut sj = 0
+      for ins in body.instrs {
+        match site_index.get(gc5_site_key(fi, ins.offset)) {
+          Some(k) =>
+            match sites[k].cost {
+              Some(cost) => static_costs.set(sj, cost)
+              None => ()
+            }
+          None => ()
+        }
+        sj = sj + 1
+      }
+    }
+    let core_runs = if coalesce {
+      gc5_core_runs_coalesced(body.instrs, cm, imported_funcs, static_costs)
+    } else {
+      gc5_core_runs(body.instrs, cm, imported_funcs)
+    }
     let precharge : Array[Int64] = Array::make(body.instrs.length(), 0L)
     for run in core_runs {
       precharge[run.start] = run.amount
@@ -801,10 +982,12 @@ pub fn gc_instrument_v2(bytes : Bytes) -> (Bytes, GcInstrument2Report) raise @wa
           }
           match site.cost {
             Some(amount) =>
-              for fragment in gc5_eager_fragment(
-                idx.fuel_global, idx.exhaust_func, amount, ins.offset,
-              ) {
-                instrs.push(fragment)
+              if !coalesce {
+                for fragment in gc5_eager_fragment(
+                  idx.fuel_global, idx.exhaust_func, amount, ins.offset,
+                ) {
+                  instrs.push(fragment)
+                }
               }
             None => {
               let rule = match gc_cost_rule_v2(site.subopcode) {
@@ -888,9 +1071,17 @@ pub fn gc_instrument_v2(bytes : Bytes) -> (Bytes, GcInstrument2Report) raise @wa
     body_count: m.codes.length(),
     instruction_count,
     site_count: sites.length(),
-    precharge_sites: sites.length() - runtime_count + core_sites,
+    precharge_sites: if coalesce {
+      core_sites
+    } else {
+      sites.length() - runtime_count + core_sites
+    },
     runtime_sites: runtime_count,
-    charge_points: sites.length() + core_sites,
+    charge_points: if coalesce {
+      core_sites + runtime_count
+    } else {
+      sites.length() + core_sites
+    },
     static_cost_total,
     core_charge_sites: core_sites,
     core_static_cost_total: core_total,
@@ -1783,6 +1974,14 @@ pub fn gc_instrument_check_v2(
     }
   }
   gc5_check_prefix(orig, met, mismatches)
+  // V5：独立于 `@plan.Planner` 的扁平线扫复核。任何 VF-801..VF-804 都必须
+  // 让检查失败，防止插桩器与检查器共享同一规划器而共模失明。
+  let v5 = check_gc_instrument_v2_independent(original, metered)
+  if !v5.ok {
+    for v in v5.violations {
+      mismatches.push("V5 " + v.code + ": " + v.detail)
+    }
+  }
   let model = gc_cost_model_report_v2()
   let erased_sha = if erase_ok {
     @cert.sha256_hex(erased_bytes)

@@ -2,6 +2,11 @@
 package "zhanshishan/liwenfuel/src/instrument"
 
 import {
+  "zhanshishan/liwenfuel/src/cert",
+  "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/opt",
+  "zhanshishan/liwenfuel/src/policy",
+  "zhanshishan/liwenfuel/src/trace",
   "zhanshishan/liwenfuel/src/wasm",
 }
 
@@ -38,11 +43,23 @@ pub fn fuel_set_body(Indices) -> Array[@wasm.Instr]
 
 pub fn instrument(Bytes, Config) -> InstrumentResult raise @wasm.LfError
 
+pub fn instrument_v2(Bytes, @cost.PolicyIdentity) -> InstrumentV2Result raise InstrumentV2Error
+
+pub fn instrument_v2_with_config(Bytes, @cost.PolicyIdentity, InstrumentV2Config) -> InstrumentV2Result raise InstrumentV2Error
+
 pub fn policy_name(Policy) -> String
 
 pub fn status_body(Indices) -> Array[@wasm.Instr]
 
 // Errors
+pub(all) suberror InstrumentV2Error {
+  DecodeFailed(String)
+  PolicyFailed(String)
+  ExportCollision(String)
+  Unsupported(String)
+}
+pub fn InstrumentV2Error::code(Self) -> String
+pub fn InstrumentV2Error::describe(Self) -> String
 
 // Types and methods
 pub(all) struct Config {
@@ -64,6 +81,17 @@ pub(all) enum DynamicMode {
 pub(all) enum Emit {
   Inline
   Call
+}
+
+pub(all) struct FunctionV2Stats {
+  func_index : Int32
+  base_charge_points : Int32
+  opt_charge_points : Int32
+  max_segment_cost : Int64
+  coalesced_regions : Int32
+  elided_nan_sites : Int32
+  elided_leaf : Bool
+  points : Array[@opt.FuelPoint]
 }
 
 pub struct Indices {
@@ -89,6 +117,39 @@ pub(all) struct InstrumentResult {
   flat_table_ops : Int32
   warnings : Array[String]
   input_functions : Int32
+  output_bytes : Int32
+}
+
+pub(all) struct InstrumentV2Config {
+  keep_debug : Bool
+  strict_exact_trap : Bool
+  emit_cert : Bool
+}
+pub fn InstrumentV2Config::default() -> Self
+
+pub(all) struct InstrumentV2Result {
+  bytes : Bytes
+  cert : @cert.CertificateV2
+  witness : @cert.OptWitness
+  capability_audit : @policy.CapabilityAuditResult
+  trace_edges : Array[@trace.TraceEdgeMeta]
+  edge_table : @trace.EdgeTable?
+  stats : InstrumentV2Stats
+  functions : Array[FunctionV2Stats]
+}
+
+pub(all) struct InstrumentV2Stats {
+  orig_charge_points : Int32
+  opt_charge_points : Int32
+  coalesced_regions : Int32
+  elided_leaf_funcs : Int32
+  elided_nan_sites : Int32
+  nan_inserts : Int32
+  mem_rewrites : Int32
+  tbl_rewrites : Int32
+  stack_guarded : Int32
+  trace_sites : Int32
+  input_bytes : Int32
   output_bytes : Int32
 }
 

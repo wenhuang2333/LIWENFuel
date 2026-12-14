@@ -1,0 +1,17 @@
+import {
+  "zhanshishan/liwenfuel/src/wasm",
+  "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/cert",
+  "zhanshishan/liwenfuel/src/policy",
+  "zhanshishan/liwenfuel/src/instrument",
+  "zhanshishan/liwenfuel/src/opt",
+  "zhanshishan/liwenfuel/src/trace",
+  "zhanshishan/liwenfuel/src/verify_v2",
+  "zhanshishan/liwenfuel/src/wcet",
+  "zhanshishan/liwenfuel/src/cfg",
+  "zhanshishan/liwenfuel/src/liwenfuel",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+}
+
+pkgtype(kind: "foreign_library")

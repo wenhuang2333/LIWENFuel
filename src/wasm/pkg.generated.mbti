@@ -2,6 +2,10 @@
 package "zhanshishan/liwenfuel/src/wasm"
 
 // Values
+pub const CANON_NAN_F32_BITS : Int32 = 0x7FC00000
+
+pub const CANON_NAN_F64_BITS : Int64 = 0x7FF8000000000000
+
 pub const MAX_FUNC_BODY_BYTES : Int32 = 8388608
 
 pub const MAX_GC_FIELDS : Int32 = 65536
@@ -42,15 +46,21 @@ pub const SEC_TYPE : Int32 = 1
 
 pub fn canonical_section_order() -> Array[Int32]
 
+pub fn classify_float_op(Int32) -> FloatOpClass
+
 pub fn classify_prefix(Byte) -> String?
 
 pub fn decode_gc_mem_op_imm(Int32, Reader) -> (String, Imm) raise LfError
+
+pub fn decode_memory_limits(Module) -> Array[Limits] raise LfError
 
 pub fn decode_module(Bytes) -> Module raise LfError
 
 pub fn decode_module_gc_casts(Bytes) -> Module raise LfError
 
 pub fn decode_module_gc_v2(Bytes) -> Module raise LfError
+
+pub fn decode_table_limits(Module) -> Array[Limits] raise LfError
 
 pub fn empty_sha256() -> String
 
@@ -67,6 +77,10 @@ pub fn encode_sleb64(Int64) -> Bytes
 pub fn encode_uleb32(UInt32) -> Bytes
 
 pub fn encode_uleb64(UInt64) -> Bytes
+
+pub fn func_local_count(FuncBody) -> Int32
+
+pub fn func_type_of(Module, Int32) -> FuncType? raise LfError
 
 pub fn gc_heap_type_name(Int32) -> String?
 
@@ -85,6 +99,16 @@ pub fn gc_type_form_table() -> Array[GcTypeForm]
 pub fn hex_of(Int32) -> String
 
 pub fn import_kind_diagnostic(Int32) -> String?
+
+pub fn is_float_cmp(Int32) -> Bool
+
+pub fn is_float_opcode(Int32) -> Bool
+
+pub fn module_all_func_types(Module) -> Array[FuncType?] raise LfError
+
+pub fn needs_nan_canon_f32(Int32) -> Bool
+
+pub fn needs_nan_canon_f64(Int32) -> Bool
 
 pub fn op_table() -> Array[OpInfo]
 
@@ -137,6 +161,10 @@ pub fn skip_const_expr(Reader) -> Unit raise LfError
 pub fn skip_const_expr_at(Reader, Int32) -> Unit raise LfError
 
 pub fn skip_const_expr_ext_at(Reader, Int32) -> Unit raise LfError
+
+pub fn tighten_memory_section_max(Bytes, Int32) -> Bytes raise LfError
+
+pub fn tighten_table_section_max(Bytes, Int32) -> Bytes raise LfError
 
 pub fn type_index_count(Array[Bytes]) -> Int32
 
@@ -198,9 +226,27 @@ pub(all) enum Feature {
   TailCall
 }
 
+#derive(Eq)
+pub(all) enum FloatOpClass {
+  ArithF32
+  ArithF64
+  BitExact
+  IntConvert
+  Passthrough
+  FloatCmp
+  FloatStoreOrReinterpret
+  NonFloat
+}
+pub fn FloatOpClass::name(Self) -> String
+
 pub(all) struct FuncBody {
   locals : Array[LocalDecl]
   instrs : Array[Instr]
+}
+
+pub(all) struct FuncType {
+  params : Array[Byte]
+  results : Array[Byte]
 }
 
 pub(all) struct GcCallUse {
@@ -486,6 +532,12 @@ pub fn InstrDecoder::decode_instr(Self, Reader, Int32) -> Instr raise LfError
 pub fn InstrDecoder::new() -> Self
 pub fn InstrDecoder::new_gc_casts() -> Self
 pub fn InstrDecoder::new_gc_types() -> Self
+
+pub(all) struct Limits {
+  min : Int32
+  max : Int32?
+  is_mem64 : Bool
+}
 
 pub(all) struct LocalDecl {
   count : Int32

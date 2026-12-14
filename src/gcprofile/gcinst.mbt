@@ -990,45 +990,6 @@ pub fn GcInstrumentReport::to_json(self : GcInstrumentReport) -> String {
 }
 
 ///|
-/// 构造复核报告并计算摘要。
-fn gc3_check_build(
-  mismatches : Array[String],
-  erased_bytes_equal : Bool,
-  report_bound : Bool,
-  expected_sites : Int,
-  checked_sites : Int,
-  original_sha : String,
-  instrumented_sha : String,
-  erased_sha : String,
-  model_sha : String,
-) -> GcInstrumentCheckReport {
-  let status = if mismatches.length() == 0 && erased_bytes_equal {
-    GC_INSTRUMENT_CHECK_STATUS
-  } else {
-    GC_INSTRUMENT_MISMATCH_STATUS
-  }
-  let draft : GcInstrumentCheckReport = {
-    schema_version: GC_INSTRUMENT_CHECK_SCHEMA_VERSION,
-    profile_version: GC_PROFILE_V1_VERSION,
-    cost_model: GC_COST_V1_MODEL_ID,
-    cost_model_sha256: model_sha,
-    layout_id: GC_METERING_LAYOUT_V1_ID,
-    layout_sha256: gc_metering_layout_v1_sha256(),
-    status,
-    original_sha256: original_sha,
-    instrumented_sha256: instrumented_sha,
-    erased_sha256: erased_sha,
-    erased_bytes_equal,
-    report_bound,
-    expected_sites,
-    checked_sites,
-    mismatches,
-    check_sha256: "",
-  }
-  { ..draft, check_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())) }
-}
-
-///|
 /// 复核报告的规范文本。
 pub fn GcInstrumentCheckReport::canonical(self : GcInstrumentCheckReport) -> String {
   let b = StringBuilder()
@@ -1092,4 +1053,44 @@ pub fn GcInstrumentCheckReport::to_json(self : GcInstrumentCheckReport) -> Strin
   b.write_string("  \"check_sha256\": " + json_q(self.check_sha256) + "\n")
   b.write_string("}\n")
   b.to_string()
+}
+
+///|
+/// 导入条目逐字段相等（`gc-restricted-2` 独立复核复用）。
+fn gc3_import_equal(a : @wasm.Import, b : @wasm.Import) -> Bool {
+  a.module_name == b.module_name && a.field_name == b.field_name &&
+  a.kind == b.kind && a.desc == b.desc
+}
+
+///|
+/// 导出条目逐字段相等。
+fn gc3_export_equal(a : @wasm.Export, b : @wasm.Export) -> Bool {
+  a.name == b.name && a.kind == b.kind && a.index == b.index
+}
+
+///|
+/// 自定义节逐字段相等。
+fn gc3_custom_equal(a : @wasm.Custom, b : @wasm.Custom) -> Bool {
+  a.name == b.name && a.payload == b.payload
+}
+
+///|
+/// 透传节（内存/表/元素/数据）逐条相等。
+fn gc3_passthrough_equal(
+  a : Array[(Int, Bytes)],
+  b : Array[(Int, Bytes)],
+) -> Bool {
+  if a.length() != b.length() {
+    return false
+  }
+  let mut i = 0
+  while i < a.length() {
+    let (aid, apayload) = a[i]
+    let (bid, bpayload) = b[i]
+    if aid != bid || apayload != bpayload {
+      return false
+    }
+    i = i + 1
+  }
+  true
 }

@@ -1,0 +1,32 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/web_abi"
+
+// Values
+pub fn base64_decode(String) -> Bytes?
+
+pub fn base64_encode(Bytes) -> String
+
+pub fn tamper_attacks() -> Array[TamperAttack]
+
+pub fn web_bound_v2(String, String, String) -> String
+
+pub fn web_demo_samples() -> String
+
+pub fn web_govern(String, String) -> String
+
+pub fn web_tamper_mutate(String, String, String) -> String
+
+pub fn web_verify_v2(String, String, String, String) -> String
+
+// Errors
+
+// Types and methods
+pub(all) struct TamperAttack {
+  id : String
+  description : String
+  expected_code : String
+}
+
+// Type aliases
+
+// Traits

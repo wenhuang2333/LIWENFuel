@@ -1,0 +1,84 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/opt"
+
+import {
+  "zhanshishan/liwenfuel/src/cert",
+  "zhanshishan/liwenfuel/src/cfg",
+  "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/wasm",
+}
+
+// Values
+pub fn make_cost_fn(@cost.CostModel, Int32) -> (@wasm.Instr) -> Int64
+
+pub fn plan_coalesce(@cfg.RegionTree, Array[@wasm.Instr], (@wasm.Instr) -> Int64, Int64, Int64, Bool) -> Array[@cert.CoalesceRegion]
+
+pub fn plan_fuel(Array[@wasm.Instr], @cost.CostModel, Int32, Int64, Int64, Bool, Bool, Bool, Bool) -> OptFuelPlan
+
+pub fn plan_leaf_stack(@wasm.Module, Array[Int32], Bytes) -> LeafStackPlan
+
+pub fn plan_loop_regions(@cfg.RegionTree, Array[@wasm.Instr], (@wasm.Instr) -> Int64, Int64, Int64, Bool) -> Array[@cert.CoalesceRegion]
+
+pub fn plan_nan_elision(Array[@wasm.Instr]) -> Array[@cert.ElidedNanSite]
+
+pub fn plan_optimizations(@wasm.Module, @cost.PolicyIdentity, Array[@wasm.FuncBody], Array[@wasm.FuncBody], Array[Int32], LeafStackPlan, @cost.CostModel, strict_exact_trap? : Bool) -> OptPlanResult
+
+pub fn producer_lattice(@wasm.Instr) -> FloatLattice
+
+pub fn select_block_regions(@cfg.RegionTree, Array[@wasm.Instr], (@wasm.Instr) -> Int64, Int64, Int64, Bool, Array[(Int32, Int32)]) -> Array[@cert.CoalesceRegion]
+
+pub fn slice_minmax(Array[@wasm.Instr], (@wasm.Instr) -> Int64) -> (Int64, Int64)
+
+// Errors
+
+// Types and methods
+#derive(Eq)
+pub(all) enum FloatLattice {
+  Bot
+  NonNaN
+  CanonNaN
+  Top
+}
+pub fn FloatLattice::join(Self, Self) -> Self
+pub fn FloatLattice::name(Self) -> String
+
+pub(all) struct FuelPoint {
+  instr_idx : Int32
+  cost : Int64
+  is_check_only : Bool
+  is_charge_only : Bool
+}
+
+pub(all) struct FuncOptPlan {
+  func_index : Int32
+  fuel : OptFuelPlan
+  nan_sites : Array[@cert.ElidedNanSite]
+  elided_leaf : Bool
+  leaf_margin : Int32
+}
+
+pub(all) struct LeafStackPlan {
+  elided : Array[Bool]
+  weights : Array[Int32]
+  check_weights : Array[Int32]
+  leaf_margins : Array[Int32]
+}
+pub fn LeafStackPlan::identity(Int32, Array[Int32]) -> Self
+
+pub(all) struct OptFuelPlan {
+  points : Array[FuelPoint]
+  regions : Array[@cert.CoalesceRegion]
+  max_segment_cost : Int64
+  max_overrun_fuel : Int64
+  base_charge_points : Int32
+}
+
+pub(all) struct OptPlanResult {
+  witness : @cert.OptWitness
+  per_func : Array[FuncOptPlan]
+  enabled_passes : Array[String]
+}
+
+// Type aliases
+
+// Traits

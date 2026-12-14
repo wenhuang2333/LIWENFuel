@@ -2,7 +2,9 @@ import {
   "zhanshishan/liwenfuel/src/cert",
   "zhanshishan/liwenfuel/src/cost",
   "zhanshishan/liwenfuel/src/plan",
+  "zhanshishan/liwenfuel/src/policy",
   "zhanshishan/liwenfuel/src/wasm",
+  "zhanshishan/liwenfuel/src/verify_v2",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/json",
 }

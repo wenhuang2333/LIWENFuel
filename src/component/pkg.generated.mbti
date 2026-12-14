@@ -6,6 +6,8 @@ pub const COMPONENT_CHECK_SCHEMA_VERSION : String = "component-receipt-check-v1"
 
 pub const COMPONENT_ERROR_SCHEMA_VERSION : String = "component-receipt-error-v1"
 
+pub const COMPONENT_FRAME_OPEN : Int64 = -1
+
 pub const COMPONENT_GRAPH_DIFF_SCHEMA_VERSION : String = "component-graph-diff-v1"
 
 pub const COMPONENT_GRAPH_SCHEMA_VERSION : String = "component-graph-v1"
@@ -22,21 +24,31 @@ pub const COMPONENT_MAX_RECEIPT_BYTES : Int32 = 262144
 
 pub const COMPONENT_RECEIPT_SCHEMA_VERSION : String = "component-receipt-v1"
 
+pub const COMPONENT_RECEIPT_V2_CHECK_SCHEMA_VERSION : String = "component-receipt-v2-check"
+
+pub const COMPONENT_RECEIPT_V2_SCHEMA_VERSION : String = "component-receipt-v2"
+
 pub fn check_component_receipt(ComponentReceipt, ComponentReceipt) -> ComponentCheckReport
 
 pub fn component_error_json(String, String, String) -> String
 
 pub fn component_header_error(Bytes) -> String
 
+pub fn compute_component_receipt_v2_sha256(ComponentReceiptV2) -> String
+
 pub fn diff_component_graph(ComponentGraph, ComponentGraph) -> ComponentGraphDiff
 
 pub fn make_component_receipt(ComponentJob, Bytes, String, Bytes, Bytes, Bytes, Bytes) -> ComponentReceipt raise ComponentError
+
+pub fn make_component_receipt_v2(String, InvocationBudgetContext, Array[ComponentModuleBinding]) -> ComponentReceiptV2
 
 pub fn parse_component_graph(Bytes) -> ComponentGraph raise ComponentError
 
 pub fn parse_component_job(String) -> ComponentJob raise ComponentError
 
 pub fn parse_component_receipt(String) -> ComponentReceipt raise ComponentError
+
+pub fn verify_component_receipt_v2(ComponentReceiptV2) -> ComponentReceiptV2Check
 
 // Errors
 pub(all) suberror ComponentError {
@@ -46,9 +58,35 @@ pub(all) suberror ComponentError {
 }
 
 // Types and methods
+pub(all) enum BudgetError {
+  NegativeCost(String, Int64)
+  FuelExhausted(Int64, Int64)
+  StackDepthExceeded(Int32, Int32)
+  NoOpenFrame
+  FrameMismatch(Int32, Int32, String, String)
+  FuelInflation(Int64, Int64)
+  NegativeFuel(Int64)
+  LowerCostExceedsRemaining(Int64, Int64)
+}
+
+pub(all) struct BudgetGrant {
+  initial_fuel : Int64
+  depth_limit : Int32
+}
+
 pub(all) struct ComponentArtifact {
   sha256 : String
   size_bytes : Int64
+}
+
+pub(all) struct ComponentCallFrame {
+  component_instance : Int32
+  export_name : String
+  entry_fuel : Int64
+  exit_fuel : Int64
+  canonical_abi_lift_cost : Int64
+  canonical_abi_lower_cost : Int64
+  status : Int32
 }
 
 pub(all) struct ComponentCheck {
@@ -188,6 +226,12 @@ pub(all) struct ComponentMismatch {
   recomputed : String
 }
 
+pub(all) struct ComponentModuleBinding {
+  module_sha256 : String
+  policy_sha256 : String
+  ruleset_v2_sha256 : String
+}
+
 pub(all) struct ComponentReceipt {
   result : String
   contract_sha256 : String
@@ -203,10 +247,50 @@ pub fn ComponentReceipt::canonical_body(Self) -> String
 pub fn ComponentReceipt::seal(Self) -> Self
 pub fn ComponentReceipt::to_json(Self) -> String
 
+pub(all) struct ComponentReceiptV2 {
+  schema_version : String
+  component_graph_sha256 : String
+  root_fuel_budget : Int64
+  final_remaining_fuel : Int64
+  policy_sha256 : String
+  context : InvocationBudgetContext
+  modules : Array[ComponentModuleBinding]
+  receipt_sha256 : String
+}
+pub fn ComponentReceiptV2::canonical_body(Self) -> String
+pub fn ComponentReceiptV2::seal(Self) -> Self
+pub fn ComponentReceiptV2::to_json(Self) -> String
+
+pub(all) struct ComponentReceiptV2Check {
+  schema_version : String
+  status : String
+  ok : Bool
+  checks : Array[String]
+  mismatches : Array[String]
+  receipt_sha256 : String
+  recomputed_sha256 : String
+}
+
 pub(all) struct ComponentWiringReceipt {
   import_module : String
   import_field : String
 }
+
+pub(all) struct InvocationBudgetContext {
+  invocation_id : String
+  root_fuel_budget : Int64
+  mut remaining_fuel : Int64
+  max_stack_depth : Int32
+  mut current_depth : Int32
+  policy_sha256 : String
+  frames : Array[ComponentCallFrame]
+}
+pub fn InvocationBudgetContext::consumed(Self) -> Int64
+pub fn InvocationBudgetContext::enter_frame(Self, Int32, String, Int64) -> Result[BudgetGrant, BudgetError]
+pub fn InvocationBudgetContext::exit_frame(Self, Int32, String, Int64, Int64, Int32) -> Result[ComponentCallFrame, BudgetError]
+pub fn InvocationBudgetContext::exit_frame_trap(Self, Int32, String, Int32) -> Result[ComponentCallFrame, BudgetError]
+pub fn InvocationBudgetContext::new(String, Int64, Int32, String) -> Self
+pub fn InvocationBudgetContext::open_frames(Self) -> Int32
 
 // Type aliases
 

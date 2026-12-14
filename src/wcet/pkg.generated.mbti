@@ -1,0 +1,228 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/wcet"
+
+import {
+  "zhanshishan/liwenfuel/src/cfg",
+  "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/wasm",
+}
+
+// Values
+pub const ADMIT_EXIT_OK : Int32 = 0
+
+pub const ADMIT_EXIT_REJECT : Int32 = 20
+
+pub const ADMIT_V2_SCHEMA : String = "admit-v2"
+
+pub const BOUND_V2_SCHEMA : String = "bound-v2"
+
+pub fn admit_v2(BoundV2Report, Bytes, Array[Int64], AdmitV2Budget) -> AdmitV2Report
+
+pub fn analyze_bound_v2(Bytes, String, Array[ParamConstraint], stack_mode? : @cost.StackLimitMode) -> BoundV2Report raise WcetError
+
+pub fn ceil_div_nonneg(Int64, Int64) -> Int64 raise PolyError
+
+pub fn checked_add_i64(Int64, Int64) -> Int64 raise PolyError
+
+pub fn checked_mul_i64(Int64, Int64) -> Int64 raise PolyError
+
+pub fn encode_admit_v2_json(AdmitV2Report) -> String
+
+pub fn encode_bound_v2_json(BoundV2Report) -> String
+
+pub fn eval_upper(PolyExpr, Map[Int32, Int64]) -> Int64 raise PolyError
+
+pub fn format_poly(PolyExpr) -> String
+
+pub fn max_i64() -> Int64
+
+pub fn monomial_compare(Monomial, Monomial) -> Int32
+
+pub fn monomial_degree(Monomial) -> Int32
+
+pub fn monomial_mul(Monomial, Monomial) -> Monomial raise PolyError
+
+pub fn parse_bound_v2_json(String) -> BoundV2Report raise WcetError
+
+pub fn parse_poly(String) -> PolyExpr raise PolyError
+
+pub fn poly_add(PolyExpr, PolyExpr) -> PolyExpr raise PolyError
+
+pub fn poly_ceil_div(SymAtom, Int64) -> PolyExpr raise PolyError
+
+pub fn poly_compare(PolyExpr, PolyExpr) -> Int32
+
+pub fn poly_const(Int64) -> PolyExpr raise PolyError
+
+pub fn poly_const_value(PolyExpr) -> Int64?
+
+pub fn poly_max(PolyExpr, PolyExpr) -> PolyExpr
+
+pub fn poly_mul(PolyExpr, PolyExpr) -> PolyExpr raise PolyError
+
+pub fn poly_param(Int32) -> PolyExpr
+
+pub fn poly_params(PolyExpr) -> Array[Int32]
+
+pub fn poly_subst(PolyExpr, Array[PolyExpr]) -> PolyExpr raise PolyError
+
+pub fn poly_zero() -> PolyExpr
+
+pub fn prove_affine_loop(@cfg.RegionTree, Array[@wasm.Instr], Int32, Int32, Array[Byte], Array[Int32], Array[ParamRange?]) -> LoopAnalysis raise AffineFailReason
+
+pub fn resolve_label(@cfg.RegionTree, Int32, Int32) -> Int32
+
+pub fn sym_atom_compare(SymAtom, SymAtom) -> Int32
+
+pub fn sym_atom_eq(SymAtom, SymAtom) -> Bool
+
+pub fn sym_atom_to_string(SymAtom) -> String
+
+// Errors
+pub(all) suberror AffineFailReason {
+  LoopWrapAroundUnproven(String)
+  LoopNonAffine(String)
+  LoopMultiDef(String)
+  LoopFreeBackedge(String)
+  LoopVariantBound(String)
+}
+pub fn AffineFailReason::code(Self) -> String
+pub fn AffineFailReason::detail(Self) -> String
+pub fn AffineFailReason::suggestion(Self) -> String
+
+pub(all) suberror PolyError {
+  Overflow
+  DegreeExceeded
+  InvalidDivisor
+  NegativeCoeff
+  MissingParam(Int32)
+  Syntax(String)
+}
+pub fn PolyError::describe(Self) -> String
+
+pub(all) suberror WcetError {
+  WcetDecode(String)
+  WcetExportNotFound(String)
+  WcetAnalysisFailed(String)
+  WcetJson(String)
+}
+
+pub(all) suberror WcetUnbounded {
+  WcetUnbounded(UnboundedExplanation)
+  WcetPoly(PolyError)
+}
+pub fn WcetUnbounded::describe(Self) -> String
+
+// Types and methods
+pub(all) struct AdmitV2Budget {
+  fuel : Int64
+  depth : Int32
+  mem_pages : Int64
+}
+
+pub(all) struct AdmitV2Report {
+  schema_version : String
+  decision : String
+  exit_code : Int32
+  export_name : String
+  orig_sha256 : String
+  args : Array[Int64]
+  req_fuel : Int64
+  budget_fuel : Int64
+  req_depth : Int32
+  budget_depth : Int32
+  req_mem_pages : Int64
+  budget_mem_pages : Int64
+  violations : Array[String]
+}
+
+pub(all) struct AffineLoopProof {
+  func_index : Int32
+  loop_idx : Int32
+  loop_offset : Int32
+  iv_local : Int32
+  init_expr : String
+  bound_expr : String
+  step : Int64
+  is_increment : Bool
+  cmp_op : String
+  wrap_free_proved : Bool
+  iter_poly : PolyExpr
+}
+
+pub(all) struct BoundV2Report {
+  schema_version : String
+  export_name : String
+  orig_sha256 : String
+  status : String
+  fuel_poly : String?
+  fuel_upper : Int64?
+  max_depth : Int32?
+  max_mem_pages : Int64?
+  param_constraints : Array[ParamConstraint]
+  loop_proofs : Array[AffineLoopProof]
+  explanation : UnboundedExplanation?
+}
+
+pub(all) struct FuncSummaryV2 {
+  func_index : Int32
+  bounded : Bool
+  fuel_poly : PolyExpr?
+  max_depth : Int32
+  max_mem_pages : Int64
+  loop_proofs : Array[AffineLoopProof]
+  unbounded : UnboundedExplanation?
+}
+
+pub(all) struct LoopAnalysis {
+  proof : AffineLoopProof
+  top_tested : Bool
+}
+
+#derive(Eq)
+pub(all) struct Monomial {
+  coeff : Int64
+  factors : Array[(SymAtom, Int32)]
+}
+
+pub(all) struct ParamConstraint {
+  param_idx : Int32
+  min : Int64
+  max : Int64
+}
+
+pub(all) struct ParamRange {
+  min : Int64
+  max : Int64
+}
+
+#derive(Eq)
+pub(all) enum PolyExpr {
+  Sum(Array[Monomial])
+  Max(PolyExpr, PolyExpr)
+}
+
+pub(all) struct SourceLocation {
+  func_index : Int32
+  func_name : String
+  instr_offset : Int32
+  opcode : String
+}
+
+#derive(Eq)
+pub(all) enum SymAtom {
+  Param(Int32)
+  CeilDiv(SymAtom, Int64)
+}
+
+pub(all) struct UnboundedExplanation {
+  reason_code : String
+  location : SourceLocation
+  call_chain : Array[String]
+  detail : String
+  suggestion : String
+}
+
+// Type aliases
+
+// Traits

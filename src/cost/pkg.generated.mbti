@@ -20,13 +20,27 @@ pub const GROW_PER_PAGE : Int32 = 8192
 
 pub const IMPORT_CALL_COST : Int32 = 20
 
+pub const LFS_ABI_V2_VERSION : String = "lfs-abi-v2"
+
+pub const POLICY_V1_SCHEMA_VERSION : String = "policy-v1"
+
+pub const SUPPORT_PROFILE_LFS2 : String = "core-lfs2.1"
+
 pub const SUPPORT_PROFILE_VERSION : String = "core-mvp.1"
 
 pub const TABLE_FIXED_COST : Int32 = 100
 
 pub fn abi_sha256() -> String
 
+pub fn abi_v2_sha256() -> String
+
 pub fn canonical_encoding(CostModel) -> Bytes
+
+pub fn canonical_opt_profile(OptPolicyIdentity) -> String
+
+pub fn canonical_policy(PolicyIdentity) -> String
+
+pub fn canonical_trace_profile(TracePolicyIdentity) -> String
 
 pub fn cost_model_versions() -> Array[CostModelVersion]
 
@@ -40,7 +54,13 @@ pub fn dynamic_cost_sha256() -> String
 
 pub fn fixed_dynamic_cost(Int32) -> Int32
 
+pub fn opt_profile_sha256(OptPolicyIdentity?) -> String
+
+pub fn opt_profile_sha256_absent() -> String
+
 pub fn policy_sha256() -> String
+
+pub fn policy_v2_sha256(PolicyIdentity) -> String
 
 pub fn receipt_cost_model(String) -> String?
 
@@ -50,11 +70,21 @@ pub fn rule_sha256(CostModel) -> String
 
 pub fn ruleset(CostModel) -> RuleSet
 
+pub fn ruleset_v2_sha256(String, PolicyIdentity) -> String
+
+pub fn ruleset_v2_sha256_from_parts(String, String, String, String, String, String) -> String
+
 pub fn support_profile() -> Array[FeatureRecord]
+
+pub fn support_profile_lfs2_sha256() -> String
 
 pub fn support_profile_sha256() -> String
 
 pub fn support_status(String) -> String
+
+pub fn trace_profile_sha256(TracePolicyIdentity?) -> String
+
+pub fn trace_profile_sha256_absent() -> String
 
 pub fn validate_cost_model(CostModel) -> Unit raise @wasm.LfError
 
@@ -63,6 +93,15 @@ pub fn verifier_supports(String) -> Bool
 // Errors
 
 // Types and methods
+pub(all) struct CapabilityPolicy {
+  allow_modules : Array[String]
+  deny_modules : Array[String]
+  deny_patterns : Array[String]
+  max_imported_functions : Int32
+  forbid_start_function : Bool
+  forbid_mutable_imported_globals : Bool
+}
+
 pub struct CostModel {
   static_costs : Array[Int32?]
   import_call_cost : Int32
@@ -85,6 +124,13 @@ pub(all) struct CostModelVersion {
   table_fee : String
 }
 
+pub(all) struct DeterminismPolicy {
+  canonicalize_nan : Bool
+  reject_nondet_imports : Bool
+  reject_mutable_imported_globals : Bool
+  forbid_floats : Bool
+}
+
 pub(all) struct FeatureRecord {
   id : String
   proposal : String
@@ -98,6 +144,44 @@ pub(all) enum FeatureStatus {
 }
 pub fn FeatureStatus::name(Self) -> String
 
+pub(all) struct FuelPolicyIdentity {
+  enforcement : String
+  start_fuel : Int64
+  max_segment_cost : Int64
+}
+
+pub(all) struct MemoryQuotaPolicy {
+  max_pages : Int32
+  on_exceed : QuotaExceedAction
+  enforce_static_initial : Bool
+}
+
+pub(all) struct OptPolicyIdentity {
+  coalesce : Bool
+  max_coalesce_slack : Int64
+  loop_consolidate : Bool
+  leaf_stack_elision : Bool
+  nan_lattice_elision : Bool
+}
+
+pub(all) struct PolicyIdentity {
+  schema_version : String
+  fuel : FuelPolicyIdentity?
+  memory_quota : MemoryQuotaPolicy?
+  table_quota : TableQuotaPolicy?
+  stack_depth : StackDepthPolicy?
+  determinism : DeterminismPolicy?
+  capability : CapabilityPolicy?
+  opt : OptPolicyIdentity?
+  trace : TracePolicyIdentity?
+}
+
+pub(all) enum QuotaExceedAction {
+  TrapStatus
+  ReturnNegOne
+}
+pub fn QuotaExceedAction::name(Self) -> String
+
 pub(all) struct RuleSet {
   cost_model_id : String
   profile_version : String
@@ -109,6 +193,29 @@ pub(all) struct RuleSet {
   support_profile_sha256 : String
   abi_sha256 : String
   ruleset_sha256 : String
+}
+
+pub(all) struct StackDepthPolicy {
+  mode : StackLimitMode
+  max_limit : Int32
+  elide_leaf : Bool
+}
+
+pub(all) enum StackLimitMode {
+  UnitDepth
+  WeightedFrame
+}
+pub fn StackLimitMode::name(Self) -> String
+
+pub(all) struct TableQuotaPolicy {
+  max_elems : Int32
+  on_exceed : QuotaExceedAction
+}
+
+pub(all) struct TracePolicyIdentity {
+  enabled : Bool
+  mode : String
+  include_edges : Bool
 }
 
 // Type aliases

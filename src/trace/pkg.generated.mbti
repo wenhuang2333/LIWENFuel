@@ -1,0 +1,107 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/trace"
+
+import {
+  "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/wasm",
+}
+
+// Values
+pub const BITMAP_PAGE_BYTES : Int32 = 65536
+
+pub const TRACE_HASH_INIT : Int64 = -7046029288634856825
+
+pub const TRACE_SPLITMIX_MUL : Int64 = -4658895280553007687
+
+pub fn bitmap_base_offset(@wasm.Module) -> Int32?
+
+pub fn build_bitmap_snippet(Int32, Int32) -> Array[@wasm.Instr]
+
+pub fn build_digest_snippet(Int32, Int32, Int64) -> Array[@wasm.Instr]
+
+pub fn build_trace_edges_get_body(Int32) -> @wasm.FuncBody
+
+pub fn build_trace_get_body(Int32) -> @wasm.FuncBody
+
+pub fn build_trace_reset_body(Int32, Int32) -> @wasm.FuncBody
+
+pub fn decode_edge_bitmap(Bytes, EdgeTable) -> CoverageSummary
+
+pub fn instrument_body_bitmap(@wasm.FuncBody, Int32, Int32, Int32) -> (@wasm.FuncBody, EdgeTable)
+
+pub fn instrument_body_trace_digest(@wasm.FuncBody, Int32, Int32, Int32) -> (@wasm.FuncBody, Array[TraceEdgeMeta])
+
+pub fn make_edge_id(Int32, Int32) -> Int64
+
+pub fn render_coverage_json(CoverageSummary) -> String
+
+pub fn render_lcov(CoverageSummary, String) -> String
+
+// Errors
+
+// Types and methods
+pub(all) struct CoverageSummary {
+  source_file : String
+  edges : Array[EdgeCoverage]
+  functions : Array[FuncCoverage]
+  lines : Array[LineCoverage]
+  edges_total : Int32
+  edges_hit : Int32
+  lines_total : Int32
+  lines_hit : Int32
+}
+
+pub(all) struct EdgeCoverage {
+  edge_ordinal : Int32
+  func_idx : Int32
+  instr_offset : Int32
+  region_id : Int32
+  hit : Bool
+}
+
+pub(all) struct EdgeTable {
+  base_offset : Int32
+  entries : Array[EdgeTableEntry]
+}
+
+pub(all) struct EdgeTableEntry {
+  edge_ordinal : Int32
+  func_idx : Int32
+  instr_offset : Int32
+  region_id : Int32
+}
+
+pub(all) struct FuncCoverage {
+  func_idx : Int32
+  edges_total : Int32
+  edges_hit : Int32
+  first_instr_offset : Int32
+}
+
+pub(all) struct LineCoverage {
+  offset : Int32
+  hit : Bool
+}
+
+pub(all) struct TraceEdgeMeta {
+  func_index : Int32
+  block_ordinal : Int32
+  instr_index : Int32
+  edge_id : Int64
+}
+
+pub(all) enum TraceMode {
+  Digest
+  Bitmap
+}
+
+pub(all) struct TraceOptions {
+  mode : TraceMode
+  base_offset : Int32
+  include_edges : Bool
+}
+pub fn TraceOptions::from_policy(@cost.TracePolicyIdentity, Int32) -> Self
+
+// Type aliases
+
+// Traits

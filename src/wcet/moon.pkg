@@ -1,0 +1,27 @@
+import {
+  "zhanshishan/liwenfuel/src/wasm",
+  "zhanshishan/liwenfuel/src/cost",
+  "zhanshishan/liwenfuel/src/cfg",
+  "zhanshishan/liwenfuel/src/plan",
+  "zhanshishan/liwenfuel/src/symbolic",
+  "zhanshishan/liwenfuel/src/policy",
+  "zhanshishan/liwenfuel/src/cert",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+}
+
+import {
+  "zhanshishan/liwenfuel/src/instrument",
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+  "moonbitlang/async",
+  "moonbitlang/async/process" @process,
+} for "test"
+
+warnings = "-unused_package"
+
+options(
+  targets: {
+    "e2e_test.mbt": [ "native" ],
+  },
+)

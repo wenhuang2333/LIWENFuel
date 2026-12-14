@@ -8,6 +8,13 @@ import {
   "zhanshishan/liwenfuel/src/identity",
   "zhanshishan/liwenfuel/src/gcprofile",
   "zhanshishan/liwenfuel/src/component",
+  "zhanshishan/liwenfuel/src/cfg",
+  "zhanshishan/liwenfuel/src/policy",
+  "zhanshishan/liwenfuel/src/opt",
+  "zhanshishan/liwenfuel/src/trace",
+  "zhanshishan/liwenfuel/src/verify_v2",
+  "zhanshishan/liwenfuel/src/wcet",
+  "zhanshishan/liwenfuel/src/cert",
 }
 
 import {
