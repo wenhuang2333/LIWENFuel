@@ -288,7 +288,7 @@ MAP=examples/moonbit_gc/business/business_map.wasm
 [ -f "$MAP" ] || die "missing $MAP"
 "$CLI" gc-instrument "$MAP" --profile gc-restricted-2 -o "$WORK/map.base.wasm" --json >/dev/null
 "$CLI" gc-instrument "$MAP" --profile gc-restricted-2 --exact -o "$WORK/map.exact.wasm" --json >/dev/null
-ORIG=$(stat -f '%z' "$MAP"); BASE=$(stat -f '%z' "$WORK/map.base.wasm"); EXACT=$(stat -f '%z' "$WORK/map.exact.wasm")
+ORIG=$(wc -c < "$MAP" | tr -d ' '); BASE=$(wc -c < "$WORK/map.base.wasm" | tr -d ' '); EXACT=$(wc -c < "$WORK/map.exact.wasm" | tr -d ' ')
 python3 -c "print('  sizes: %d B -> baseline %d B (%.3fx) -> exact %d B (%.3fx)'%($ORIG,$BASE,$BASE/$ORIG,$EXACT,$EXACT/$ORIG))"
 "$CLI" gc-check-instrument "$MAP" "$WORK/map.exact.wasm" --profile gc-restricted-2 --exact --json > "$WORK/map.check.json" \
   || die "V5 check rejected the exact module"
