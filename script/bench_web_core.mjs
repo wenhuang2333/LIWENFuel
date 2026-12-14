@@ -12,7 +12,7 @@ if (!wasmPath || !policyPath) {
   console.error("usage: node script/bench_web_core.mjs <module.wasm> <policy.json> [samples]");
   process.exit(2);
 }
-const core = await import(new URL("../../desktopCode/vendor/liwenfuel-web.js", import.meta.url));
+const core = await import(new URL("../studio/vendor/liwenfuel-web.js", import.meta.url));
 const wasmB64 = readFileSync(wasmPath).toString("base64");
 const policy = readFileSync(policyPath, "utf8");
 const samples = Number(samplesArg);

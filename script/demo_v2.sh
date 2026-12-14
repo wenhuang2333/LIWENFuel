@@ -127,7 +127,7 @@ if (!s) { console.error("missing sample"); process.exit(2); }
 writeFileSync(process.argv[4], Buffer.from(s.wasm_base64, "base64"));
 writeFileSync(process.argv[5], s.policy_json);
 JS
-"$NODE" "$WORK/extract.mjs" "$ROOT/../desktopCode/vendor/liwenfuel-web.js" branch_loop_opt "$WORK/sample.wasm" "$WORK/sample.policy.json"
+"$NODE" "$WORK/extract.mjs" "$ROOT/studio/vendor/liwenfuel-web.js" branch_loop_opt "$WORK/sample.wasm" "$WORK/sample.policy.json"
 python3 - "$WORK" <<'PY'
 import json, pathlib, sys
 work = pathlib.Path(sys.argv[1])
@@ -352,7 +352,7 @@ for (const [attack, expected] of attacks) {
 }
 process.exit(bad ? 1 : 0);
 JS
-"$NODE" "$WORK/attacks.mjs" "$ROOT/../desktopCode/vendor/liwenfuel-web.js" \
+"$NODE" "$WORK/attacks.mjs" "$ROOT/studio/vendor/liwenfuel-web.js" \
   || die "a web tamper attack was not caught"
 sh examples/agent_sandbox_demo/run_demo_ci.sh --cli "$CLI" --out "$WORK/agent" > "$WORK/agent.log" 2>&1 \
   || { tail -20 "$WORK/agent.log"; die "agent sandbox demo failed"; }
