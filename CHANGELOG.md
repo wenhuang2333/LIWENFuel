@@ -3,7 +3,7 @@
 All notable changes are recorded here. Versions follow the published Mooncakes
 package and the CLI `--version` string.
 
-## [1.0.0] 2026-12-14
+## [0.5.0] 2026-12-14
 
 ### Added
 

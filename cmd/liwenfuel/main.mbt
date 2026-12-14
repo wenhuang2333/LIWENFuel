@@ -114,7 +114,7 @@ async fn run_cli(argv : Array[String]) -> Int32 {
       0
     }
     "--version" | "-V" => {
-      println("liwenfuel 1.0.0 (LFS-1)")
+      println("liwenfuel 0.5.0 (LFS-1)")
       0
     }
     _ => {

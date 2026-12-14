@@ -10,10 +10,10 @@ Engine-agnostic, independently verifiable WebAssembly execution governance, proo
 
 ```sh
 # Install CLI binary
-moon install zhanshishan/liwenfuel/cmd/liwenfuel@1.0.0
+moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0
 
 # Add library dependency
-moon add zhanshishan/liwenfuel@1.0.0
+moon add zhanshishan/liwenfuel@0.5.0
 ```
 
 Requires `moonc >= v1.0.0-rc1`.

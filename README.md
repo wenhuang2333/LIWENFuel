@@ -10,7 +10,7 @@ LIWENFuel turns WebAssembly resource metering and execution governance from runt
 
 ---
 
-## Core Capabilities (v1.0.0 · LFS-1 & LFS-2)
+## Core Capabilities (v0.5.0 · LFS-1 & LFS-2)
 
 1. **Govern (`src/policy` / `policy-v1`)** — Zero-import ABI v2 instrumentation across 5 dimensions:
    - **CPU Fuel**: `cost-v1` (209 opcodes, `Strict` and `BoundedLazy` enforcement).
@@ -55,13 +55,13 @@ LIWENFuel turns WebAssembly resource metering and execution governance from runt
 - MoonBit toolchain (`moonc >= v1.0.0-rc1`)
 - Optional runtime/validators for full verification: `node` (`>= 22`, tested on `24.15.0`), `python3`, `wasm-tools`, `wabt` (`wasm-validate`)
 
-### Install from Mooncakes.io (`1.0.0`)
+### Install from Mooncakes.io (`0.5.0`)
 ```sh
 # Install CLI
-moon install zhanshishan/liwenfuel/cmd/liwenfuel@1.0.0
+moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0
 
 # Or add the pure-Bytes library facade to a MoonBit project
-moon add zhanshishan/liwenfuel@1.0.0
+moon add zhanshishan/liwenfuel@0.5.0
 ```
 
 ### Build from Source
