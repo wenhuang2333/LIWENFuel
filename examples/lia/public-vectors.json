@@ -116,7 +116,7 @@
               "bytes": 39
             },
             "instrumented_module": {
-              "sha256": "2e3578c5f2d7a2fc4627732762b14d73e43c01a8b993688ea3ca59bd1c26d17c",
+              "sha256": "6543bb51463b9bb0c5bf8dbd5dba5561738aa02297816b31fc544602558a924b",
               "bytes": 1387,
               "export": null
             },
@@ -130,7 +130,7 @@
             "sources": [
               {
                 "source_id": "liwenfuel",
-                "tool": "liwenfuel@0.4.0",
+                "tool": "liwenfuel@1.0.0",
                 "module": {
                   "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
                   "bytes": 39
@@ -274,12 +274,12 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
-                "stdout_sha256": "43b0def1063efd0debf3c34b566f2a64b23e199969fe6f902764a472bde184eb",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
+                "stdout_sha256": "a9cab636a44b19eda12d9bf16e1340742249c297590c67110ebe7793d8963102",
                 "report": {
                   "schema_version": "report-v1",
                   "spec": "LFS-1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "cost_model": "cost-v1",
                   "rule_id": "29c4f2e4f979920a",
                   "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
@@ -401,11 +401,11 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
-                "stdout_sha256": "b2471e5261a706a63eee9644a9f769952431fca4053eb1c5a35a610463ebbdc4",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
+                "stdout_sha256": "1ef47519c1c495b7bb0b7f2d3184bcc8fea96ea6f2b8a932d95621f2d892cc67",
                 "report": {
                   "schema_version": "report-v1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "spec": "LFS-1",
                   "cost_model": "cost-v1",
                   "rule_id": "29c4f2e4f979920a",
@@ -493,12 +493,12 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"policy\": \"eager\",\n  \"enforcement\": \"strict\",\n  \"emit\": \"inline\",\n  \"start_fuel\": 100000000,\n  \"input\": {\n    \"bytes\": 39,\n    \"functions\": 1,\n    \"sha256\": \"f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18\"\n  },\n  \"output\": {\n    \"bytes\": 1387,\n    \"growth_permille\": 35564\n  },\n  \"plan\": {\n    \"charge_points\": 1,\n    \"max_segment_cost\": 3,\n    \"max_overrun_fuel\": 0,\n    \"dynamic_sites\": {\n      \"grow\": 0,\n      \"bulk8\": 0,\n      \"bulk1\": 0\n    },\n    \"flat_table_ops\": 0\n  },\n  \"warnings\": []\n}\n\n",
-                "stdout_sha256": "341ad46584c24be12cfc2eb48bf1f058d386dfc2c7c761c80509ad52b7af4b14",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"policy\": \"eager\",\n  \"enforcement\": \"strict\",\n  \"emit\": \"inline\",\n  \"start_fuel\": 100000000,\n  \"input\": {\n    \"bytes\": 39,\n    \"functions\": 1,\n    \"sha256\": \"f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18\"\n  },\n  \"output\": {\n    \"bytes\": 1387,\n    \"growth_permille\": 35564\n  },\n  \"plan\": {\n    \"charge_points\": 1,\n    \"max_segment_cost\": 3,\n    \"max_overrun_fuel\": 0,\n    \"dynamic_sites\": {\n      \"grow\": 0,\n      \"bulk8\": 0,\n      \"bulk1\": 0\n    },\n    \"flat_table_ops\": 0\n  },\n  \"warnings\": []\n}\n\n",
+                "stdout_sha256": "d29c69d9496d139d75d5686a005eeba348fdc0adda2eca3169d8c31d11876823",
                 "report": {
                   "schema_version": "report-v1",
                   "spec": "LFS-1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "rule_id": "29c4f2e4f979920a",
                   "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
                   "policy": "eager",
@@ -603,8 +603,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": false,\n  \"fuel_before\": null,\n  \"fuel_after\": null,\n  \"fuel_used\": null,\n  \"status\": null,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"3\"\n}\n\n",
-                "stdout_sha256": "60c260826d1e07550af83c2754869a25d00273ed022657d49c8b6cb3f124ab3e",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": false,\n  \"fuel_before\": null,\n  \"fuel_after\": null,\n  \"fuel_used\": null,\n  \"status\": null,\n  \"class\": \"completed\",\n  \"depth_limit\": null,\n  \"mem_pages\": null,\n  \"trace_hash\": null,\n  \"trace_edges\": null,\n  \"trapped\": false,\n  \"result\": \"3\"\n}\n\n",
+                "stdout_sha256": "0019dfe2a3d19c0dd4b054a58e5ce052908db3a90be3cf798473718bf1e23a1c",
                 "report": {
                   "schema_version": "report-v1",
                   "engine": "v8",
@@ -617,6 +617,10 @@
                   "fuel_used": null,
                   "status": null,
                   "class": "completed",
+                  "depth_limit": null,
+                  "mem_pages": null,
+                  "trace_hash": null,
+                  "trace_edges": null,
                   "trapped": false,
                   "result": "3"
                 },
@@ -639,8 +643,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 100,\n  \"fuel_after\": 97,\n  \"fuel_used\": 3,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"3\"\n}\n\n",
-                "stdout_sha256": "97cd14a27002702f3c235c98c037602af80fb9ca3792b054e0d1a6523bf0a9f1",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 100,\n  \"fuel_after\": 97,\n  \"fuel_used\": 3,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"depth_limit\": null,\n  \"mem_pages\": null,\n  \"trace_hash\": null,\n  \"trace_edges\": null,\n  \"trapped\": false,\n  \"result\": \"3\"\n}\n\n",
+                "stdout_sha256": "ca187249fd27ef95ced00283cd75ce27d071c69fda3f6875e04d169697223433",
                 "report": {
                   "schema_version": "report-v1",
                   "engine": "v8",
@@ -653,6 +657,10 @@
                   "fuel_used": 3,
                   "status": 0,
                   "class": "completed",
+                  "depth_limit": null,
+                  "mem_pages": null,
+                  "trace_hash": null,
+                  "trace_edges": null,
                   "trapped": false,
                   "result": "3"
                 },
@@ -800,7 +808,7 @@
               "bytes": 51
             },
             "instrumented_module": {
-              "sha256": "c076e233fb9754f2607f90d823178d1481b6e29c2228120c59d14ead051c115b",
+              "sha256": "29c541b24209391c95ef3842bc7ebfc32bbb3dc2bc0c5c53b19f2ca230c77751",
               "bytes": 1401,
               "export": null
             },
@@ -814,7 +822,7 @@
             "sources": [
               {
                 "source_id": "liwenfuel",
-                "tool": "liwenfuel@0.4.0",
+                "tool": "liwenfuel@1.0.0",
                 "module": {
                   "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
                   "bytes": 51
@@ -959,12 +967,12 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
-                "stdout_sha256": "43b0def1063efd0debf3c34b566f2a64b23e199969fe6f902764a472bde184eb",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
+                "stdout_sha256": "a9cab636a44b19eda12d9bf16e1340742249c297590c67110ebe7793d8963102",
                 "report": {
                   "schema_version": "report-v1",
                   "spec": "LFS-1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "cost_model": "cost-v1",
                   "rule_id": "29c4f2e4f979920a",
                   "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
@@ -1106,11 +1114,11 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
-                "stdout_sha256": "b2471e5261a706a63eee9644a9f769952431fca4053eb1c5a35a610463ebbdc4",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
+                "stdout_sha256": "1ef47519c1c495b7bb0b7f2d3184bcc8fea96ea6f2b8a932d95621f2d892cc67",
                 "report": {
                   "schema_version": "report-v1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "spec": "LFS-1",
                   "cost_model": "cost-v1",
                   "rule_id": "29c4f2e4f979920a",
@@ -1198,12 +1206,12 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"policy\": \"eager\",\n  \"enforcement\": \"strict\",\n  \"emit\": \"inline\",\n  \"start_fuel\": 100000000,\n  \"input\": {\n    \"bytes\": 51,\n    \"functions\": 1,\n    \"sha256\": \"9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984\"\n  },\n  \"output\": {\n    \"bytes\": 1401,\n    \"growth_permille\": 27470\n  },\n  \"plan\": {\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4,\n    \"max_overrun_fuel\": 0,\n    \"dynamic_sites\": {\n      \"grow\": 0,\n      \"bulk8\": 1,\n      \"bulk1\": 0\n    },\n    \"flat_table_ops\": 0\n  },\n  \"warnings\": []\n}\n\n",
-                "stdout_sha256": "5121ce2c5f3ad3672e3487e916f8ea4b9a6efd0a573c5663a5972c1405cf702c",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"policy\": \"eager\",\n  \"enforcement\": \"strict\",\n  \"emit\": \"inline\",\n  \"start_fuel\": 100000000,\n  \"input\": {\n    \"bytes\": 51,\n    \"functions\": 1,\n    \"sha256\": \"9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984\"\n  },\n  \"output\": {\n    \"bytes\": 1401,\n    \"growth_permille\": 27470\n  },\n  \"plan\": {\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4,\n    \"max_overrun_fuel\": 0,\n    \"dynamic_sites\": {\n      \"grow\": 0,\n      \"bulk8\": 1,\n      \"bulk1\": 0\n    },\n    \"flat_table_ops\": 0\n  },\n  \"warnings\": []\n}\n\n",
+                "stdout_sha256": "0c7d54f98e4e1fa608853ba36e09cb4351ac12707aca3a9327dd4ad4cb4a084a",
                 "report": {
                   "schema_version": "report-v1",
                   "spec": "LFS-1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "rule_id": "29c4f2e4f979920a",
                   "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
                   "policy": "eager",
@@ -1310,8 +1318,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": false,\n  \"fuel_before\": null,\n  \"fuel_after\": null,\n  \"fuel_used\": null,\n  \"status\": null,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
-                "stdout_sha256": "d4453570e5c6b5c49d9fc97c87e93e674132568fa9b3f32192be4fa8e3dd45a0",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": false,\n  \"fuel_before\": null,\n  \"fuel_after\": null,\n  \"fuel_used\": null,\n  \"status\": null,\n  \"class\": \"completed\",\n  \"depth_limit\": null,\n  \"mem_pages\": null,\n  \"trace_hash\": null,\n  \"trace_edges\": null,\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
+                "stdout_sha256": "68d12d51ccce493968ce516664178e8e7659db2c35e9452062cf92d52158786c",
                 "report": {
                   "schema_version": "report-v1",
                   "engine": "v8",
@@ -1324,6 +1332,10 @@
                   "fuel_used": null,
                   "status": null,
                   "class": "completed",
+                  "depth_limit": null,
+                  "mem_pages": null,
+                  "trace_hash": null,
+                  "trace_edges": null,
                   "trapped": false,
                   "result": "0"
                 },
@@ -1348,8 +1360,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 1000,\n  \"fuel_after\": 986,\n  \"fuel_used\": 14,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
-                "stdout_sha256": "625a287620d125483652dfb915c9c47b1b3789b753a7aedd43cf15b40dd03b4b",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 1000,\n  \"fuel_after\": 986,\n  \"fuel_used\": 14,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"depth_limit\": null,\n  \"mem_pages\": null,\n  \"trace_hash\": null,\n  \"trace_edges\": null,\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
+                "stdout_sha256": "8f468c0537784df239a6efad82be359cf895ea11dfeba1e9129239d2677fa1a7",
                 "report": {
                   "schema_version": "report-v1",
                   "engine": "v8",
@@ -1362,6 +1374,10 @@
                   "fuel_used": 14,
                   "status": 0,
                   "class": "completed",
+                  "depth_limit": null,
+                  "mem_pages": null,
+                  "trace_hash": null,
+                  "trace_edges": null,
                   "trapped": false,
                   "result": "0"
                 },
@@ -1501,7 +1517,7 @@
               "bytes": 51
             },
             "instrumented_module": {
-              "sha256": "c076e233fb9754f2607f90d823178d1481b6e29c2228120c59d14ead051c115b",
+              "sha256": "29c541b24209391c95ef3842bc7ebfc32bbb3dc2bc0c5c53b19f2ca230c77751",
               "bytes": 1401,
               "export": null
             },
@@ -1515,7 +1531,7 @@
             "sources": [
               {
                 "source_id": "liwenfuel",
-                "tool": "liwenfuel@0.4.0",
+                "tool": "liwenfuel@1.0.0",
                 "module": {
                   "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
                   "bytes": 51
@@ -1660,12 +1676,12 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
-                "stdout_sha256": "43b0def1063efd0debf3c34b566f2a64b23e199969fe6f902764a472bde184eb",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
+                "stdout_sha256": "a9cab636a44b19eda12d9bf16e1340742249c297590c67110ebe7793d8963102",
                 "report": {
                   "schema_version": "report-v1",
                   "spec": "LFS-1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "cost_model": "cost-v1",
                   "rule_id": "29c4f2e4f979920a",
                   "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
@@ -1807,11 +1823,11 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
-                "stdout_sha256": "b2471e5261a706a63eee9644a9f769952431fca4053eb1c5a35a610463ebbdc4",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
+                "stdout_sha256": "1ef47519c1c495b7bb0b7f2d3184bcc8fea96ea6f2b8a932d95621f2d892cc67",
                 "report": {
                   "schema_version": "report-v1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "spec": "LFS-1",
                   "cost_model": "cost-v1",
                   "rule_id": "29c4f2e4f979920a",
@@ -1899,12 +1915,12 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"policy\": \"eager\",\n  \"enforcement\": \"strict\",\n  \"emit\": \"inline\",\n  \"start_fuel\": 100000000,\n  \"input\": {\n    \"bytes\": 51,\n    \"functions\": 1,\n    \"sha256\": \"9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984\"\n  },\n  \"output\": {\n    \"bytes\": 1401,\n    \"growth_permille\": 27470\n  },\n  \"plan\": {\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4,\n    \"max_overrun_fuel\": 0,\n    \"dynamic_sites\": {\n      \"grow\": 0,\n      \"bulk8\": 1,\n      \"bulk1\": 0\n    },\n    \"flat_table_ops\": 0\n  },\n  \"warnings\": []\n}\n\n",
-                "stdout_sha256": "5121ce2c5f3ad3672e3487e916f8ea4b9a6efd0a573c5663a5972c1405cf702c",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"policy\": \"eager\",\n  \"enforcement\": \"strict\",\n  \"emit\": \"inline\",\n  \"start_fuel\": 100000000,\n  \"input\": {\n    \"bytes\": 51,\n    \"functions\": 1,\n    \"sha256\": \"9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984\"\n  },\n  \"output\": {\n    \"bytes\": 1401,\n    \"growth_permille\": 27470\n  },\n  \"plan\": {\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4,\n    \"max_overrun_fuel\": 0,\n    \"dynamic_sites\": {\n      \"grow\": 0,\n      \"bulk8\": 1,\n      \"bulk1\": 0\n    },\n    \"flat_table_ops\": 0\n  },\n  \"warnings\": []\n}\n\n",
+                "stdout_sha256": "0c7d54f98e4e1fa608853ba36e09cb4351ac12707aca3a9327dd4ad4cb4a084a",
                 "report": {
                   "schema_version": "report-v1",
                   "spec": "LFS-1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "rule_id": "29c4f2e4f979920a",
                   "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
                   "policy": "eager",
@@ -2011,8 +2027,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": false,\n  \"fuel_before\": null,\n  \"fuel_after\": null,\n  \"fuel_used\": null,\n  \"status\": null,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
-                "stdout_sha256": "d4453570e5c6b5c49d9fc97c87e93e674132568fa9b3f32192be4fa8e3dd45a0",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": false,\n  \"fuel_before\": null,\n  \"fuel_after\": null,\n  \"fuel_used\": null,\n  \"status\": null,\n  \"class\": \"completed\",\n  \"depth_limit\": null,\n  \"mem_pages\": null,\n  \"trace_hash\": null,\n  \"trace_edges\": null,\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
+                "stdout_sha256": "68d12d51ccce493968ce516664178e8e7659db2c35e9452062cf92d52158786c",
                 "report": {
                   "schema_version": "report-v1",
                   "engine": "v8",
@@ -2025,6 +2041,10 @@
                   "fuel_used": null,
                   "status": null,
                   "class": "completed",
+                  "depth_limit": null,
+                  "mem_pages": null,
+                  "trace_hash": null,
+                  "trace_edges": null,
                   "trapped": false,
                   "result": "0"
                 },
@@ -2049,8 +2069,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 1000,\n  \"fuel_after\": 985,\n  \"fuel_used\": 15,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
-                "stdout_sha256": "e0873973af1c6209df9ceed6e7e5ae3554adc4d0aa2dc5d173ee70439bdfce9f",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 1000,\n  \"fuel_after\": 985,\n  \"fuel_used\": 15,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"depth_limit\": null,\n  \"mem_pages\": null,\n  \"trace_hash\": null,\n  \"trace_edges\": null,\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
+                "stdout_sha256": "8517d8f84b618eacc30a77413e129d26b28e9e8bfa3c05862f545e959ed42076",
                 "report": {
                   "schema_version": "report-v1",
                   "engine": "v8",
@@ -2063,6 +2083,10 @@
                   "fuel_used": 15,
                   "status": 0,
                   "class": "completed",
+                  "depth_limit": null,
+                  "mem_pages": null,
+                  "trace_hash": null,
+                  "trace_edges": null,
                   "trapped": false,
                   "result": "0"
                 },
@@ -2202,7 +2226,7 @@
               "bytes": 51
             },
             "instrumented_module": {
-              "sha256": "c076e233fb9754f2607f90d823178d1481b6e29c2228120c59d14ead051c115b",
+              "sha256": "29c541b24209391c95ef3842bc7ebfc32bbb3dc2bc0c5c53b19f2ca230c77751",
               "bytes": 1401,
               "export": null
             },
@@ -2216,7 +2240,7 @@
             "sources": [
               {
                 "source_id": "liwenfuel",
-                "tool": "liwenfuel@0.4.0",
+                "tool": "liwenfuel@1.0.0",
                 "module": {
                   "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
                   "bytes": 51
@@ -2361,12 +2385,12 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
-                "stdout_sha256": "43b0def1063efd0debf3c34b566f2a64b23e199969fe6f902764a472bde184eb",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
+                "stdout_sha256": "a9cab636a44b19eda12d9bf16e1340742249c297590c67110ebe7793d8963102",
                 "report": {
                   "schema_version": "report-v1",
                   "spec": "LFS-1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "cost_model": "cost-v1",
                   "rule_id": "29c4f2e4f979920a",
                   "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
@@ -2508,11 +2532,11 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
-                "stdout_sha256": "b2471e5261a706a63eee9644a9f769952431fca4053eb1c5a35a610463ebbdc4",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
+                "stdout_sha256": "1ef47519c1c495b7bb0b7f2d3184bcc8fea96ea6f2b8a932d95621f2d892cc67",
                 "report": {
                   "schema_version": "report-v1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "spec": "LFS-1",
                   "cost_model": "cost-v1",
                   "rule_id": "29c4f2e4f979920a",
@@ -2600,12 +2624,12 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"policy\": \"eager\",\n  \"enforcement\": \"strict\",\n  \"emit\": \"inline\",\n  \"start_fuel\": 100000000,\n  \"input\": {\n    \"bytes\": 51,\n    \"functions\": 1,\n    \"sha256\": \"9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984\"\n  },\n  \"output\": {\n    \"bytes\": 1401,\n    \"growth_permille\": 27470\n  },\n  \"plan\": {\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4,\n    \"max_overrun_fuel\": 0,\n    \"dynamic_sites\": {\n      \"grow\": 0,\n      \"bulk8\": 1,\n      \"bulk1\": 0\n    },\n    \"flat_table_ops\": 0\n  },\n  \"warnings\": []\n}\n\n",
-                "stdout_sha256": "5121ce2c5f3ad3672e3487e916f8ea4b9a6efd0a573c5663a5972c1405cf702c",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"policy\": \"eager\",\n  \"enforcement\": \"strict\",\n  \"emit\": \"inline\",\n  \"start_fuel\": 100000000,\n  \"input\": {\n    \"bytes\": 51,\n    \"functions\": 1,\n    \"sha256\": \"9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984\"\n  },\n  \"output\": {\n    \"bytes\": 1401,\n    \"growth_permille\": 27470\n  },\n  \"plan\": {\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4,\n    \"max_overrun_fuel\": 0,\n    \"dynamic_sites\": {\n      \"grow\": 0,\n      \"bulk8\": 1,\n      \"bulk1\": 0\n    },\n    \"flat_table_ops\": 0\n  },\n  \"warnings\": []\n}\n\n",
+                "stdout_sha256": "0c7d54f98e4e1fa608853ba36e09cb4351ac12707aca3a9327dd4ad4cb4a084a",
                 "report": {
                   "schema_version": "report-v1",
                   "spec": "LFS-1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "rule_id": "29c4f2e4f979920a",
                   "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
                   "policy": "eager",
@@ -2712,8 +2736,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": false,\n  \"fuel_before\": null,\n  \"fuel_after\": null,\n  \"fuel_used\": null,\n  \"status\": null,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
-                "stdout_sha256": "d4453570e5c6b5c49d9fc97c87e93e674132568fa9b3f32192be4fa8e3dd45a0",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": false,\n  \"fuel_before\": null,\n  \"fuel_after\": null,\n  \"fuel_used\": null,\n  \"status\": null,\n  \"class\": \"completed\",\n  \"depth_limit\": null,\n  \"mem_pages\": null,\n  \"trace_hash\": null,\n  \"trace_edges\": null,\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
+                "stdout_sha256": "68d12d51ccce493968ce516664178e8e7659db2c35e9452062cf92d52158786c",
                 "report": {
                   "schema_version": "report-v1",
                   "engine": "v8",
@@ -2726,6 +2750,10 @@
                   "fuel_used": null,
                   "status": null,
                   "class": "completed",
+                  "depth_limit": null,
+                  "mem_pages": null,
+                  "trace_hash": null,
+                  "trace_edges": null,
                   "trapped": false,
                   "result": "0"
                 },
@@ -2750,8 +2778,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 1000,\n  \"fuel_after\": 984,\n  \"fuel_used\": 16,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
-                "stdout_sha256": "b0829657ab506c10ae7cb8579fad85f07ecb2991575fd8518effe5c20e728113",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 1000,\n  \"fuel_after\": 984,\n  \"fuel_used\": 16,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"depth_limit\": null,\n  \"mem_pages\": null,\n  \"trace_hash\": null,\n  \"trace_edges\": null,\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
+                "stdout_sha256": "68c3b64604481d03b76b7162b6baf23e7cc512fce193afc7baf6e7c2fe8dc396",
                 "report": {
                   "schema_version": "report-v1",
                   "engine": "v8",
@@ -2764,6 +2792,10 @@
                   "fuel_used": 16,
                   "status": 0,
                   "class": "completed",
+                  "depth_limit": null,
+                  "mem_pages": null,
+                  "trace_hash": null,
+                  "trace_edges": null,
                   "trapped": false,
                   "result": "0"
                 },
@@ -2903,7 +2935,7 @@
               "bytes": 51
             },
             "instrumented_module": {
-              "sha256": "c076e233fb9754f2607f90d823178d1481b6e29c2228120c59d14ead051c115b",
+              "sha256": "29c541b24209391c95ef3842bc7ebfc32bbb3dc2bc0c5c53b19f2ca230c77751",
               "bytes": 1401,
               "export": null
             },
@@ -2917,7 +2949,7 @@
             "sources": [
               {
                 "source_id": "liwenfuel",
-                "tool": "liwenfuel@0.4.0",
+                "tool": "liwenfuel@1.0.0",
                 "module": {
                   "sha256": "9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984",
                   "bytes": 51
@@ -3062,12 +3094,12 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
-                "stdout_sha256": "43b0def1063efd0debf3c34b566f2a64b23e199969fe6f902764a472bde184eb",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
+                "stdout_sha256": "a9cab636a44b19eda12d9bf16e1340742249c297590c67110ebe7793d8963102",
                 "report": {
                   "schema_version": "report-v1",
                   "spec": "LFS-1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "cost_model": "cost-v1",
                   "rule_id": "29c4f2e4f979920a",
                   "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
@@ -3209,11 +3241,11 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
-                "stdout_sha256": "b2471e5261a706a63eee9644a9f769952431fca4053eb1c5a35a610463ebbdc4",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
+                "stdout_sha256": "1ef47519c1c495b7bb0b7f2d3184bcc8fea96ea6f2b8a932d95621f2d892cc67",
                 "report": {
                   "schema_version": "report-v1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "spec": "LFS-1",
                   "cost_model": "cost-v1",
                   "rule_id": "29c4f2e4f979920a",
@@ -3301,12 +3333,12 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"policy\": \"eager\",\n  \"enforcement\": \"strict\",\n  \"emit\": \"inline\",\n  \"start_fuel\": 100000000,\n  \"input\": {\n    \"bytes\": 51,\n    \"functions\": 1,\n    \"sha256\": \"9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984\"\n  },\n  \"output\": {\n    \"bytes\": 1401,\n    \"growth_permille\": 27470\n  },\n  \"plan\": {\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4,\n    \"max_overrun_fuel\": 0,\n    \"dynamic_sites\": {\n      \"grow\": 0,\n      \"bulk8\": 1,\n      \"bulk1\": 0\n    },\n    \"flat_table_ops\": 0\n  },\n  \"warnings\": []\n}\n\n",
-                "stdout_sha256": "5121ce2c5f3ad3672e3487e916f8ea4b9a6efd0a573c5663a5972c1405cf702c",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"policy\": \"eager\",\n  \"enforcement\": \"strict\",\n  \"emit\": \"inline\",\n  \"start_fuel\": 100000000,\n  \"input\": {\n    \"bytes\": 51,\n    \"functions\": 1,\n    \"sha256\": \"9eaee64f03152d3cd3c19c5ef742ba63e6794d4ce6c35c5bfc5920a6c5641984\"\n  },\n  \"output\": {\n    \"bytes\": 1401,\n    \"growth_permille\": 27470\n  },\n  \"plan\": {\n    \"charge_points\": 1,\n    \"max_segment_cost\": 4,\n    \"max_overrun_fuel\": 0,\n    \"dynamic_sites\": {\n      \"grow\": 0,\n      \"bulk8\": 1,\n      \"bulk1\": 0\n    },\n    \"flat_table_ops\": 0\n  },\n  \"warnings\": []\n}\n\n",
+                "stdout_sha256": "0c7d54f98e4e1fa608853ba36e09cb4351ac12707aca3a9327dd4ad4cb4a084a",
                 "report": {
                   "schema_version": "report-v1",
                   "spec": "LFS-1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "rule_id": "29c4f2e4f979920a",
                   "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
                   "policy": "eager",
@@ -3413,8 +3445,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": false,\n  \"fuel_before\": null,\n  \"fuel_after\": null,\n  \"fuel_used\": null,\n  \"status\": null,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
-                "stdout_sha256": "d4453570e5c6b5c49d9fc97c87e93e674132568fa9b3f32192be4fa8e3dd45a0",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": false,\n  \"fuel_before\": null,\n  \"fuel_after\": null,\n  \"fuel_used\": null,\n  \"status\": null,\n  \"class\": \"completed\",\n  \"depth_limit\": null,\n  \"mem_pages\": null,\n  \"trace_hash\": null,\n  \"trace_edges\": null,\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
+                "stdout_sha256": "68d12d51ccce493968ce516664178e8e7659db2c35e9452062cf92d52158786c",
                 "report": {
                   "schema_version": "report-v1",
                   "engine": "v8",
@@ -3427,6 +3459,10 @@
                   "fuel_used": null,
                   "status": null,
                   "class": "completed",
+                  "depth_limit": null,
+                  "mem_pages": null,
+                  "trace_hash": null,
+                  "trace_edges": null,
                   "trapped": false,
                   "result": "0"
                 },
@@ -3451,8 +3487,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 1000,\n  \"fuel_after\": 858,\n  \"fuel_used\": 142,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
-                "stdout_sha256": "a84a7d1a103305f711f0ae106b03957a18c8a06fad956e23811062c00e3af111",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 1000,\n  \"fuel_after\": 858,\n  \"fuel_used\": 142,\n  \"status\": 0,\n  \"class\": \"completed\",\n  \"depth_limit\": null,\n  \"mem_pages\": null,\n  \"trace_hash\": null,\n  \"trace_edges\": null,\n  \"trapped\": false,\n  \"result\": \"0\"\n}\n\n",
+                "stdout_sha256": "1c69f0ef6f64c3cf101eaacd933680cc25f98cc8f5a33e688f32ed56d031c9f3",
                 "report": {
                   "schema_version": "report-v1",
                   "engine": "v8",
@@ -3465,6 +3501,10 @@
                   "fuel_used": 142,
                   "status": 0,
                   "class": "completed",
+                  "depth_limit": null,
+                  "mem_pages": null,
+                  "trace_hash": null,
+                  "trace_edges": null,
                   "trapped": false,
                   "result": "0"
                 },
@@ -3617,7 +3657,7 @@
               "bytes": 41
             },
             "instrumented_module": {
-              "sha256": "fe1ec4d1a65cc195c175734a7ec8ffa35479123ee8d814e19e996dc755cf986f",
+              "sha256": "9435750df6ea5380916a2eb7a83bffd990958b5a87a56c7f5914f5f7c26266c8",
               "bytes": 1406,
               "export": null
             },
@@ -3631,7 +3671,7 @@
             "sources": [
               {
                 "source_id": "liwenfuel",
-                "tool": "liwenfuel@0.4.0",
+                "tool": "liwenfuel@1.0.0",
                 "module": {
                   "sha256": "2e45e8f775cfe3fd8bffb43879f8b61843df68edac8b9e38db191fcf0d448262",
                   "bytes": 41
@@ -3776,12 +3816,12 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
-                "stdout_sha256": "43b0def1063efd0debf3c34b566f2a64b23e199969fe6f902764a472bde184eb",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
+                "stdout_sha256": "a9cab636a44b19eda12d9bf16e1340742249c297590c67110ebe7793d8963102",
                 "report": {
                   "schema_version": "report-v1",
                   "spec": "LFS-1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "cost_model": "cost-v1",
                   "rule_id": "29c4f2e4f979920a",
                   "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
@@ -3907,11 +3947,11 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
-                "stdout_sha256": "b2471e5261a706a63eee9644a9f769952431fca4053eb1c5a35a610463ebbdc4",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
+                "stdout_sha256": "1ef47519c1c495b7bb0b7f2d3184bcc8fea96ea6f2b8a932d95621f2d892cc67",
                 "report": {
                   "schema_version": "report-v1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "spec": "LFS-1",
                   "cost_model": "cost-v1",
                   "rule_id": "29c4f2e4f979920a",
@@ -3999,12 +4039,12 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"policy\": \"eager\",\n  \"enforcement\": \"strict\",\n  \"emit\": \"inline\",\n  \"start_fuel\": 100000000,\n  \"input\": {\n    \"bytes\": 41,\n    \"functions\": 1,\n    \"sha256\": \"2e45e8f775cfe3fd8bffb43879f8b61843df68edac8b9e38db191fcf0d448262\"\n  },\n  \"output\": {\n    \"bytes\": 1406,\n    \"growth_permille\": 34292\n  },\n  \"plan\": {\n    \"charge_points\": 2,\n    \"max_segment_cost\": 2,\n    \"max_overrun_fuel\": 0,\n    \"dynamic_sites\": {\n      \"grow\": 0,\n      \"bulk8\": 0,\n      \"bulk1\": 0\n    },\n    \"flat_table_ops\": 0\n  },\n  \"warnings\": []\n}\n\n",
-                "stdout_sha256": "5812cc378e41c3774b91a0633ce0ca3e8ec83974791088b37f3e1a4d82ba3176",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"policy\": \"eager\",\n  \"enforcement\": \"strict\",\n  \"emit\": \"inline\",\n  \"start_fuel\": 100000000,\n  \"input\": {\n    \"bytes\": 41,\n    \"functions\": 1,\n    \"sha256\": \"2e45e8f775cfe3fd8bffb43879f8b61843df68edac8b9e38db191fcf0d448262\"\n  },\n  \"output\": {\n    \"bytes\": 1406,\n    \"growth_permille\": 34292\n  },\n  \"plan\": {\n    \"charge_points\": 2,\n    \"max_segment_cost\": 2,\n    \"max_overrun_fuel\": 0,\n    \"dynamic_sites\": {\n      \"grow\": 0,\n      \"bulk8\": 0,\n      \"bulk1\": 0\n    },\n    \"flat_table_ops\": 0\n  },\n  \"warnings\": []\n}\n\n",
+                "stdout_sha256": "2113d00899d8da6c829a6840afd54f92681426fb446347b9ecf64e68d0999e2d",
                 "report": {
                   "schema_version": "report-v1",
                   "spec": "LFS-1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "rule_id": "29c4f2e4f979920a",
                   "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
                   "policy": "eager",
@@ -4111,8 +4151,8 @@
                 "status": "fuel-exhausted",
                 "exit_code": 20,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 20,\n  \"fuel_after\": -2,\n  \"fuel_used\": 22,\n  \"status\": 1,\n  \"class\": \"fuel_exhausted\",\n  \"trapped\": true,\n  \"result\": \"null\"\n}\n\n",
-                "stdout_sha256": "3bfaa0c7e6732a5fe0d8bef2f52b1a1290e682b74a38ff070d9a71ac0cab6f06",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 20,\n  \"fuel_after\": -2,\n  \"fuel_used\": 22,\n  \"status\": 1,\n  \"class\": \"fuel_exhausted\",\n  \"depth_limit\": null,\n  \"mem_pages\": null,\n  \"trace_hash\": null,\n  \"trace_edges\": null,\n  \"trapped\": true,\n  \"result\": \"null\"\n}\n\n",
+                "stdout_sha256": "372e34158a873e81a81bc0774bcc626a6af957a3116455e0440a8298c350af6e",
                 "report": {
                   "schema_version": "report-v1",
                   "engine": "v8",
@@ -4125,6 +4165,10 @@
                   "fuel_used": 22,
                   "status": 1,
                   "class": "fuel_exhausted",
+                  "depth_limit": null,
+                  "mem_pages": null,
+                  "trace_hash": null,
+                  "trace_edges": null,
                   "trapped": true,
                   "result": "null"
                 },
@@ -4259,7 +4303,7 @@
               "bytes": 37
             },
             "instrumented_module": {
-              "sha256": "8993098694991864375a99b6f7b109eff6d1f14c29c17a0788ad618f89f6d603",
+              "sha256": "3902bd27eb48504ac2afdc2ae0412398cbe61310322bf09219d06e568168eece",
               "bytes": 1385,
               "export": null
             },
@@ -4273,7 +4317,7 @@
             "sources": [
               {
                 "source_id": "liwenfuel",
-                "tool": "liwenfuel@0.4.0",
+                "tool": "liwenfuel@1.0.0",
                 "module": {
                   "sha256": "3d02ed928cb526a2d05bc5675f29c349a3344be8e59c58d64203e009d0818900",
                   "bytes": 37
@@ -4417,12 +4461,12 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
-                "stdout_sha256": "43b0def1063efd0debf3c34b566f2a64b23e199969fe6f902764a472bde184eb",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"fuel\": { \"signed\": true, \"bits\": 64, \"fuel_max\": 4611686018427387903,\n            \"exhausted_when\": \"F < 0\" },\n  \"opcodes_covered\": 209,\n  \"import_call_cost\": 20,\n  \"dynamic\": [\n    { \"op\": \"memory.grow\", \"formula\": \"200 + 8192 * delta\",\n      \"operand\": \"delta (u32, unsigned), multiply in i64\",\n      \"charged_by\": \"F_DYN_GROW before the instruction\" },\n    { \"op\": \"memory.fill|copy\", \"formula\": \"10 + ceil(n / 8)\",\n      \"operand\": \"n (u32, unsigned); ceil via (n + 7) >> 3\",\n      \"boundary\": \"base only when n = 0\",\n      \"charged_by\": \"F_DYN_BULK8 before the instruction\" },\n    { \"op\": \"memory.init|table.init|table.copy\", \"formula\": \"10 + n\",\n      \"operand\": \"n (u32, unsigned)\",\n      \"charged_by\": \"F_DYN_BULK1 before the instruction\" },\n    { \"op\": \"table.grow|fill\", \"formula\": \"100\",\n      \"note\": \"fixed weight, not scaled with n (LIM-3)\",\n      \"charged_by\": \"folded into the segment pre-charge (no helper)\" }\n  ],\n  \"charging\": {\n    \"granularity\": \"segment (basic block)\",\n    \"rule\": \"pre-charge the whole segment before executing its first instruction\",\n    \"fixed_dynamic\": \"table.grow/fill's constant 100 is part of the segment cost\",\n    \"failure\": \"grow/size charges are by requested work, independent of success\",\n    \"guest_trap\": \"a mid-segment trap keeps the whole segment pre-charge\"\n  },\n  \"enforcement\": {\n    \"strict\": { \"check\": \"after every segment charge\", \"max_overrun\": 0 },\n    \"bounded_lazy\": {\n      \"check\": \"after charge at check points only\",\n      \"check_points\": \"loop head, function entry, call-bearing segment\",\n      \"max_overrun\": \"max cumulative cost between check points; refused if unprovable\"\n    }\n  },\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n}\n\n",
+                "stdout_sha256": "a9cab636a44b19eda12d9bf16e1340742249c297590c67110ebe7793d8963102",
                 "report": {
                   "schema_version": "report-v1",
                   "spec": "LFS-1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "cost_model": "cost-v1",
                   "rule_id": "29c4f2e4f979920a",
                   "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
@@ -4544,11 +4588,11 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
-                "stdout_sha256": "b2471e5261a706a63eee9644a9f769952431fca4053eb1c5a35a610463ebbdc4",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
+                "stdout_sha256": "1ef47519c1c495b7bb0b7f2d3184bcc8fea96ea6f2b8a932d95621f2d892cc67",
                 "report": {
                   "schema_version": "report-v1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "spec": "LFS-1",
                   "cost_model": "cost-v1",
                   "rule_id": "29c4f2e4f979920a",
@@ -4636,12 +4680,12 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@0.4.0\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"policy\": \"eager\",\n  \"enforcement\": \"strict\",\n  \"emit\": \"inline\",\n  \"start_fuel\": 100000000,\n  \"input\": {\n    \"bytes\": 37,\n    \"functions\": 1,\n    \"sha256\": \"3d02ed928cb526a2d05bc5675f29c349a3344be8e59c58d64203e009d0818900\"\n  },\n  \"output\": {\n    \"bytes\": 1385,\n    \"growth_permille\": 37432\n  },\n  \"plan\": {\n    \"charge_points\": 1,\n    \"max_segment_cost\": 1,\n    \"max_overrun_fuel\": 0,\n    \"dynamic_sites\": {\n      \"grow\": 0,\n      \"bulk8\": 0,\n      \"bulk1\": 0\n    },\n    \"flat_table_ops\": 0\n  },\n  \"warnings\": []\n}\n\n",
-                "stdout_sha256": "87fc8831834d85349386948bd2fd0a0cd8239c6b9456e8f109aa44ccf6ab43bd",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"spec\": \"LFS-1\",\n  \"tool\": \"liwenfuel@1.0.0\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"policy\": \"eager\",\n  \"enforcement\": \"strict\",\n  \"emit\": \"inline\",\n  \"start_fuel\": 100000000,\n  \"input\": {\n    \"bytes\": 37,\n    \"functions\": 1,\n    \"sha256\": \"3d02ed928cb526a2d05bc5675f29c349a3344be8e59c58d64203e009d0818900\"\n  },\n  \"output\": {\n    \"bytes\": 1385,\n    \"growth_permille\": 37432\n  },\n  \"plan\": {\n    \"charge_points\": 1,\n    \"max_segment_cost\": 1,\n    \"max_overrun_fuel\": 0,\n    \"dynamic_sites\": {\n      \"grow\": 0,\n      \"bulk8\": 0,\n      \"bulk1\": 0\n    },\n    \"flat_table_ops\": 0\n  },\n  \"warnings\": []\n}\n\n",
+                "stdout_sha256": "f77628c750851c173c32cf011e500a63eda2e57cfb033bdeed8cd9209c8fbc40",
                 "report": {
                   "schema_version": "report-v1",
                   "spec": "LFS-1",
-                  "tool": "liwenfuel@0.4.0",
+                  "tool": "liwenfuel@1.0.0",
                   "rule_id": "29c4f2e4f979920a",
                   "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
                   "policy": "eager",
@@ -4746,8 +4790,8 @@
                 "status": "unclassified-trap",
                 "exit_code": 22,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": false,\n  \"fuel_before\": null,\n  \"fuel_after\": null,\n  \"fuel_used\": null,\n  \"status\": null,\n  \"class\": \"unclassified_trap\",\n  \"trapped\": true,\n  \"result\": \"null\"\n}\n\n",
-                "stdout_sha256": "2d3331b46d081e8bb3ce2cc61eb9a54df80283a75247e4087bc77a7b6fc6f4a5",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": false,\n  \"fuel_before\": null,\n  \"fuel_after\": null,\n  \"fuel_used\": null,\n  \"status\": null,\n  \"class\": \"unclassified_trap\",\n  \"depth_limit\": null,\n  \"mem_pages\": null,\n  \"trace_hash\": null,\n  \"trace_edges\": null,\n  \"trapped\": true,\n  \"result\": \"null\"\n}\n\n",
+                "stdout_sha256": "3874457201414fa001dbbe3f1d21c006131cbb2b2d6d86bf07e4a1b401243170",
                 "report": {
                   "schema_version": "report-v1",
                   "engine": "v8",
@@ -4760,6 +4804,10 @@
                   "fuel_used": null,
                   "status": null,
                   "class": "unclassified_trap",
+                  "depth_limit": null,
+                  "mem_pages": null,
+                  "trace_hash": null,
+                  "trace_edges": null,
                   "trapped": true,
                   "result": "null"
                 },
@@ -4782,8 +4830,8 @@
                 "status": "guest-trap",
                 "exit_code": 21,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 100,\n  \"fuel_after\": 99,\n  \"fuel_used\": 1,\n  \"status\": 0,\n  \"class\": \"guest_trap\",\n  \"trapped\": true,\n  \"result\": \"null\"\n}\n\n",
-                "stdout_sha256": "b874d693b643e14702afc2d69ee031f4897cf233abacd841947749fef11fa95c",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"engine\": \"v8\",\n  \"engine_version\": \"13.6.233.17-node.48\",\n  \"adapter_capability\": \"same_instance\",\n  \"instance_lifecycle\": \"set_and_call_and_get_on_one_instance\",\n  \"budget_set\": true,\n  \"fuel_before\": 100,\n  \"fuel_after\": 99,\n  \"fuel_used\": 1,\n  \"status\": 0,\n  \"class\": \"guest_trap\",\n  \"depth_limit\": null,\n  \"mem_pages\": null,\n  \"trace_hash\": null,\n  \"trace_edges\": null,\n  \"trapped\": true,\n  \"result\": \"null\"\n}\n\n",
+                "stdout_sha256": "244116ee7ffcb6d25e530e0a856d64f09e7c1243d77e033f88c0ae6f9b7667cb",
                 "report": {
                   "schema_version": "report-v1",
                   "engine": "v8",
@@ -4796,6 +4844,10 @@
                   "fuel_used": 1,
                   "status": 0,
                   "class": "guest_trap",
+                  "depth_limit": null,
+                  "mem_pages": null,
+                  "trace_hash": null,
+                  "trace_edges": null,
                   "trapped": true,
                   "result": "null"
                 },
