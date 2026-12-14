@@ -32,7 +32,7 @@ async fn cmd_gc_check_precharge_plan(argv : Array[String]) -> Int32 {
     Some(value) => value
     None => return 2
   }
-  let expected = try @gcprofile.gc_precharge_plan_v2(bytes) catch {
+  let expected = try @gcprofile_legacy.gc_precharge_plan_v2(bytes) catch {
     error => {
       eprintln("gc-check-precharge-plan: " + error.describe())
       return 2
@@ -40,7 +40,7 @@ async fn cmd_gc_check_precharge_plan(argv : Array[String]) -> Int32 {
   } noraise {
     value => value
   }
-  let actual = try @gcprofile.gc_precharge_plan_second_v2(bytes) catch {
+  let actual = try @gcprofile_legacy.gc_precharge_plan_second_v2(bytes) catch {
     error => {
       eprintln("gc-check-precharge-plan: " + error.describe())
       return 2
@@ -48,7 +48,7 @@ async fn cmd_gc_check_precharge_plan(argv : Array[String]) -> Int32 {
   } noraise {
     value => value
   }
-  let check = @gcprofile.gc_precharge_compare(expected, actual)
+  let check = @gcprofile_legacy.gc_precharge_compare(expected, actual)
   let text = check.to_json() + "\n"
   match opts.output {
     Some(path) if path != "-" => {
@@ -78,7 +78,7 @@ async fn cmd_gc_check_precharge_plan(argv : Array[String]) -> Int32 {
 
 ///|
 fn print_gc_precharge_check_summary(
-  report : @gcprofile.GcPrechargeCheck,
+  report : @gcprofile_legacy.GcPrechargeCheck,
 ) -> Unit {
   println(
     "gc-check-precharge-plan: " +

@@ -200,6 +200,9 @@ async fn cmd_verify(argv : Array[String]) -> Int32 {
       return 1
     }
   }
+  if opts.v2 {
+    return cmd_verify_v2(argv)
+  }
   if opts.positional.length() < 1 {
     eprintln("usage: liwenfuel verify <m.wasm> [--original in.wasm]")
     return 1
@@ -603,6 +606,9 @@ async fn cmd_bound(argv : Array[String]) -> Int32 {
   let input = match read_input(opts.positional[0]) {
     Some(b) => b
     None => return 2
+  }
+  if opts.v2 {
+    return cmd_bound_v2(input, opts)
   }
   let m = @wasm.decode_module(input) catch {
     e => {
@@ -1162,7 +1168,7 @@ fn cmd_spec(argv : Array[String]) -> Int32 {
   w.write_string("{\n")
   w.write_string("  \"schema_version\": \"report-v1\",\n")
   w.write_string("  \"spec\": \"LFS-1\",\n")
-  w.write_string("  \"tool\": \"liwenfuel@0.4.0\",\n")
+  w.write_string("  \"tool\": \"liwenfuel@1.0.0\",\n")
   w.write_string("  \"cost_model\": \"cost-v1\",\n")
   w.write_string("  \"rule_id\": " + json_q(@cost.rule_id(cm)) + ",\n")
   w.write_string("  \"rule_sha256\": " + json_q(@cost.rule_sha256(cm)) + ",\n")
@@ -1296,7 +1302,7 @@ fn cmd_capabilities(argv : Array[String]) -> Int32 {
   let w = StringBuilder()
   w.write_string("{\n")
   w.write_string("  \"schema_version\": \"report-v1\",\n")
-  w.write_string("  \"tool\": \"liwenfuel@0.4.0\",\n")
+  w.write_string("  \"tool\": \"liwenfuel@1.0.0\",\n")
   w.write_string("  \"spec\": \"LFS-1\",\n")
   w.write_string("  \"cost_model\": \"cost-v1\",\n")
   w.write_string("  \"rule_id\": " + json_q(@cost.rule_id(cm)) + ",\n")

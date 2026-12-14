@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/contracts/cost-table.v1.schema.json",
+  "title": "LIWENFuel cost table v1",
+  "description": "Shape emitted by `liwenfuel cost-table --json`. entry.cost is the instruction cost; segment_cost is the round-up cost used at a segment boundary and is present only when it differs.",
+  "type": "object",
+  "required": ["spec", "name", "rule_id", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "report-v1" },
+    "spec": { "const": "LFS-1" },
+    "name": { "type": "string" },
+    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "note": { "type": "string" },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["opcode", "name", "cost"],
+        "additionalProperties": false,
+        "properties": {
+          "opcode": { "type": "integer", "minimum": 0 },
+          "name": { "type": "string" },
+          "cost": { "type": "integer", "minimum": 0 },
+          "segment_cost": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

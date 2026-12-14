@@ -3,6 +3,47 @@
 All notable changes are recorded here. Versions follow the published Mooncakes
 package and the CLI `--version` string.
 
+## [1.0.0] 2026-12-14
+
+### Added
+
+- **LFS-2 Multi-Dimensional Execution Governance (`src/policy` / `policy-v1`)**:
+  Zero-import ABI v2 guards for 64-bit wrap-free Memory & Table quotas
+  (`G_STATUS = 3 / 4`), deterministic `UnitDepth` / `WeightedFrame` stack depth
+  with `return` preservation and `return_call*` tail-call accounting
+  (`G_STATUS = 2`), branchless IEEE-754 `eq + select` NaN canonicalization, and
+  fail-closed static Capability Gate (`allow_modules`, `deny_patterns`,
+  `forbid_floats`, `forbid_start_function`, mutable imported globals).
+- **Proof-Carrying Metering Optimization (`src/cfg`, `src/opt`, `src/instrument/instrument_v2.mbt`)**:
+  $O(N)$ Wasm structured region/dominator tree and Tarjan SCC call graph;
+  bounded-slack acyclic coalescing (`B_max >= 0`), loop-body check
+  consolidation, leaf-function stack guard elision, and 3-point float lattice
+  NaN elision emitting canonical `OptWitness` (`opt-witness-v1`) and `cert-v2`.
+- **Zero-Trust Verifier V1–V5 & GC De-Common-Moding (`src/verify_v2`, `src/gcprofile`)**:
+  Mechanically isolated TCB (`script/check-deps.sh`) performing ABI v2
+  template checks, $O(N)$ `OptWitness` verification, 5-step reverse-order
+  erasure equivalence, `cert-v2` full hash recomputation, and V5 independent
+  linear GC verification (`VF-801`–`VF-804`). Isolated legacy `gc-restricted-1`
+  into `src/gcprofile_legacy` (`src/gcprofile` reduced from 46,618 to 8,672 LOC),
+  added Exact Coalescing (`B_max = 0`) to `gc-restricted-2`, and killed 62/62
+  adversarial security mutations.
+- **Static WCET & Multi-Dimensional Admission (`src/wcet`, `src/proof/bound_proof_v2.mbt`)**:
+  Overflow-checked monotone `PolyExpr` algebra, 4-condition wrap-free affine
+  loop inference with actionable `UnboundedExplanation`, bottom-up Tarjan SCC
+  interprocedural `(Fuel, Depth, MemPages)` bounds, 0-instruction `admit-v2`
+  (`exit 20`), and independently checkable `BoundProofV2`.
+- **Trace, Component C3/C4, Engine & Checker Upgrades**:
+  `src/trace` (`trace-v1` SplitMix64 `DigestMode` & `EdgeBitmapMode` LCOV);
+  `src/component` (`InvocationBudgetContext` & `component-receipt-v2`);
+  `src/engine` (`WasmoonEngine` dual stdout/stderr capture & version probe,
+  `WasmtimeEngine`, 4-dimensional `CallClassV2`); and zero-dependency Python
+  `receipt_check.py v2` (`cert-v2` + `admit-v2`).
+- **CLI v2, Schemas, Sandbox Demo, CI Action & Static HTML Studio v2**:
+  Grouped CLI v2 (`govern`, `verify`, `bound`, `admit`, `run`, `trace`, `gc`,
+  `component`), `contracts/v2/*.schema.json`, `examples/agent_sandbox_demo/`,
+  `examples/lia/policy-vectors-v2.json`, `src/web_abi`, and `studio/` (14-view
+  local zero-upload HTML app with Web Worker live verifier and 6 tamper attacks).
+
 ## [0.4.0] 2026-12-11
 
 ### Added

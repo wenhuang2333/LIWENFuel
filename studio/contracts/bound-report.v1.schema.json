@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/contracts/bound-report.v1.schema.json",
+  "title": "LIWENFuel static bound report v1",
+  "description": "Shape emitted by `liwenfuel bound <module> --export <name> --json` and by the --symbolic conditional form. Three mutually exclusive shapes: a constant upper bound, an honest refusal with the blocking call chain, or a conditional bound with an expression and parameter domain. schema_version is accepted when present so both 0.1.0 and 0.2.0 reports can be opened; unknown versions remain preserved rather than reinterpreted.",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["export", "result", "bound", "import_call_cost", "host_work"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": { "const": "report-v1" },
+        "export": { "type": "string" },
+        "result": { "const": "Bounded" },
+        "bound": { "type": "integer", "minimum": 0 },
+        "import_call_cost": { "type": "integer", "minimum": 0 },
+        "host_work": { "const": "excluded" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["export", "result", "reason", "func", "offset", "chain", "host_work"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": { "const": "report-v1" },
+        "export": { "type": "string" },
+        "result": { "const": "Unbounded" },
+        "reason": { "type": "string" },
+        "func": { "type": "integer" },
+        "offset": { "type": "integer" },
+        "chain": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
+        "host_work": { "const": "excluded" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["export", "module_sha256", "bound_type", "expression", "expression_hash", "verification_level", "constraints", "constraint_hash", "parameters", "precondition_enforced", "host_work"],
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": { "const": "report-v1" },
+        "export": { "type": "string" },
+        "module_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "rule_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "analysis_rule": { "const": "symbolic-v2" },
+        "bound_type": { "const": "conditional" },
+        "expression": { "type": "string" },
+        "expression_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "verification_level": { "const": "conditional-bound" },
+        "constraints": { "type": "string" },
+        "constraint_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["index", "wasm_type", "bit_width", "interpretation", "minimum", "maximum"],
+            "additionalProperties": false,
+            "properties": {
+              "index": { "type": "integer", "minimum": 0 },
+              "wasm_type": { "type": "string" },
+              "bit_width": { "type": "integer", "minimum": 0 },
+              "interpretation": { "type": "string" },
+              "minimum": { "type": "integer", "minimum": 0 },
+              "maximum": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "precondition_enforced": { "const": false },
+        "loop_proofs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rule", "func", "offset", "counter_param", "step", "max_iterations", "max_over_domain", "zero_check_cost", "iteration_cost"],
+            "properties": {
+              "rule": { "const": "i32-u32-countdown-v1" },
+              "func": { "type": "integer", "minimum": 0 },
+              "offset": { "type": "integer", "minimum": 0 },
+              "counter_param": { "type": "integer", "minimum": 0 },
+              "step": { "const": -1 },
+              "max_iterations": { "type": "string", "minLength": 1 },
+              "max_over_domain": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+              "zero_check_cost": { "type": "integer", "minimum": 0 },
+              "iteration_cost": { "type": "integer", "minimum": 1 }
+            }
+          }
+        },
+        "host_work": { "const": "excluded" }
+      }
+    }
+  ]
+}

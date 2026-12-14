@@ -1,0 +1,16 @@
+{
+  "schema_version": "report-v1",
+  "spec": "LFS-1",
+  "bytes": 39,
+  "functions": 1,
+  "imported_functions": 0,
+  "globals": 0,
+  "exports": 1,
+  "charge_points": 1,
+  "max_segment_cost": 3,
+  "rule_id": "29c4f2e4f979920a",
+  "analysis": {"source_sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18", "policy": "strict", "functions": [
+    {"code_index": 0, "segments": [{"start_index": 0, "length": 4, "cost": 3, "offset": 33, "is_entry": true, "is_loop_head": false, "check_after_charge": true}], "dynamic_sites": [], "worst_path": {"result": "Bounded", "bound": 3, "import_call_cost": 0}}
+  ]}
+}
+

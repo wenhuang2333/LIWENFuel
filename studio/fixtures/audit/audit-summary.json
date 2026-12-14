@@ -1,0 +1,51 @@
+{
+  "schema_version": "audit-v1",
+  "run_id": "run-y5516hku",
+  "run_dir": "runs/run-y5516hku",
+  "stage": "decision",
+  "module": "examples/add.wasm",
+  "module_sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+  "metered_sha256": "b6c1149beea9dca6125dcd5f23f44fe2df6c5f2099670043a3051a866ec2f25b",
+  "metered_bytes": 1387,
+  "export": "run",
+  "budget": 2,
+  "bound": 3,
+  "verification_ok": true,
+  "decision": "fail",
+  "problems": [
+    "bound 3 exceeds budget 2"
+  ],
+  "rule_id": "29c4f2e4f979920a",
+  "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
+  "growth_permille": 35564,
+  "baseline": {
+    "status": "comparable",
+    "run_id": "run-thr9sfd0",
+    "module_sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+    "rule_id": "29c4f2e4f979920a",
+    "bound": 3,
+    "growth_permille": 35564,
+    "bound_delta": 0,
+    "growth_delta": 0,
+    "reason": ""
+  },
+  "commands": {
+    "bound": {
+      "status": "ok",
+      "exit_code": 0
+    },
+    "instrument": {
+      "status": "ok",
+      "exit_code": 0
+    },
+    "verify": {
+      "status": "ok",
+      "exit_code": 0
+    }
+  },
+  "artifacts": {
+    "bound": "runs/run-y5516hku/bound.json",
+    "instrument": "runs/run-y5516hku/instrument.json",
+    "verify": "runs/run-y5516hku/verify.json"
+  }
+}

@@ -38,7 +38,7 @@ async fn cmd_gc_check_graph(argv : Array[String]) -> Int32 {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2
       }
-      try @gcprofile.gc_graph_report_check(bytes, graph_text) catch {
+      try @gcprofile_legacy.gc_graph_report_check(bytes, graph_text) catch {
         e => {
           eprintln("cannot check the published GC type graph: " + e.describe())
           return 2
@@ -48,7 +48,7 @@ async fn cmd_gc_check_graph(argv : Array[String]) -> Int32 {
       }
     }
     None => {
-      let report = @gcprofile.gc_type_graph_report(bytes) catch {
+      let report = @gcprofile_legacy.gc_type_graph_report(bytes) catch {
         e => {
           eprintln("cannot parse the GC type graph: " + e.describe())
           return 2
@@ -56,7 +56,7 @@ async fn cmd_gc_check_graph(argv : Array[String]) -> Int32 {
       } noraise {
         r => r
       }
-      try @gcprofile.gc_graph_check(bytes, report) catch {
+      try @gcprofile_legacy.gc_graph_check(bytes, report) catch {
         e => {
           eprintln("cannot check the GC type graph: " + e.describe())
           return 2
@@ -85,7 +85,7 @@ async fn cmd_gc_check_graph(argv : Array[String]) -> Int32 {
 }
 
 ///|
-fn print_gc_graph_check_summary(report : @gcprofile.GcGraphCheck) -> Unit {
+fn print_gc_graph_check_summary(report : @gcprofile_legacy.GcGraphCheck) -> Unit {
   let expected_first = match report.expected_first_gc_offset {
     Some(value) => value.to_string()
     None => "none"

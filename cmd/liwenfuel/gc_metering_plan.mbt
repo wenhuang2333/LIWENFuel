@@ -35,9 +35,9 @@ async fn cmd_gc_metering_plan(argv : Array[String]) -> Int32 {
   }
   let plan = try {
     if selector == 1 {
-      @gcprofile.gc_metering_plan_v1(bytes)
+      @gcprofile_legacy.gc_metering_plan_v1(bytes)
     } else {
-      @gcprofile.gc_metering_plan(bytes)
+      @gcprofile_legacy.gc_metering_plan(bytes)
     }
   } catch {
     error => {
@@ -66,7 +66,7 @@ async fn cmd_gc_metering_plan(argv : Array[String]) -> Int32 {
 }
 
 ///|
-fn print_gc_metering_summary(plan : @gcprofile.GcMeteringPlan) -> Unit {
+fn print_gc_metering_summary(plan : @gcprofile_legacy.GcMeteringPlan) -> Unit {
   println("gc-metering-plan: " + plan.status + " (" + plan.profile_version + ")")
   println("  module_sha256=" + plan.module_sha256)
   println(

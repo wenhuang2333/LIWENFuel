@@ -1,0 +1,126 @@
+{
+  "format": "liwenfuel-studio-analysis/1",
+  "tool": "liwenfuel@0.1.0",
+  "generated_at": "2026-11-29T17:38:58.679Z",
+  "source": {
+    "name": "add.wasm",
+    "bytes": 39,
+    "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18"
+  },
+  "rule": {
+    "id": "29c4f2e4f979920a",
+    "sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055"
+  },
+  "module": {
+    "bytes": 39,
+    "functions": 1,
+    "imported_functions": 0,
+    "defined_functions": 1,
+    "globals": 0,
+    "exports": 1,
+    "charge_points": 1,
+    "max_segment_cost": 3
+  },
+  "functions": [
+    {
+      "code_index": 0,
+      "index": 0,
+      "type_index": 0,
+      "instr_count": 4,
+      "segments": [
+        {
+          "start_index": 0,
+          "cost": 3,
+          "offset": 34,
+          "decoded_offset": 33,
+          "offset_delta": 1
+        }
+      ],
+      "segment_source": "cli-inspect-text"
+    }
+  ],
+  "limitations": [
+    "segment lengths are inferred from the next segment start (the current CLI text format omits length)",
+    "checkpoints, dynamic-site positions and precharge paths are not exposed by the current CLI report; they stay not-executed until the core emits a machine-readable analysis report",
+    "bound reports and verification reports carry no module digest in their current shape; identity is limited to file pairing and the instrument report's input.sha256",
+    "the current CLI reports segment offsets shifted by the function's locals-prefix size; Studio maps segments by instruction index and records both offsets"
+  ],
+  "commands": [
+    {
+      "label": "inspect",
+      "argv": [
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "inspect",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "--json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "label": "cost-table",
+      "argv": [
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "cost-table",
+        "--json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "label": "instrument",
+      "argv": [
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "instrument",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "-o",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/desktopCode/fixtures/add/metered.wasm",
+        "--report",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/desktopCode/fixtures/add/instrument.json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "label": "verify",
+      "argv": [
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "verify",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/desktopCode/fixtures/add/metered.wasm",
+        "--original",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "--json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "label": "segments[0]",
+      "argv": [
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "inspect",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "--segments",
+        "0"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "label": "bound[run]",
+      "argv": [
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "bound",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "--export",
+        "run",
+        "--json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    }
+  ],
+  "warnings": [
+    "segment offsets from `inspect --segments` are shifted by the function's locals prefix; segment start_index is used for instruction mapping and decoded_offset is shown alongside the report offset"
+  ]
+}

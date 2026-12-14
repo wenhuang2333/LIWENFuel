@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/contracts/analysis.v1.schema.json",
+  "title": "LIWENFuel Studio analysis bundle v1",
+  "description": "Studio-local aggregation produced by tools/collect.mjs from CLI output. It is not a core CLI report and must not be used as a Fuel or verification source. decoded_offset/offset_delta expose the current CLI segment-offset shift instead of hiding it.",
+  "type": "object",
+  "required": ["format", "tool", "generated_at", "source", "rule", "module", "functions", "limitations", "commands", "warnings"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "liwenfuel-studio-analysis/1" },
+    "tool": { "type": "string" },
+    "generated_at": { "type": "string" },
+    "source": {
+      "type": "object",
+      "required": ["name", "bytes", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "module": {
+      "type": "object",
+      "required": ["bytes", "functions", "imported_functions", "defined_functions", "globals", "exports", "charge_points", "max_segment_cost"],
+      "additionalProperties": false,
+      "properties": {
+        "bytes": { "type": "integer", "minimum": 0 },
+        "functions": { "type": "integer", "minimum": 0 },
+        "imported_functions": { "type": "integer", "minimum": 0 },
+        "defined_functions": { "type": "integer", "minimum": 0 },
+        "globals": { "type": "integer", "minimum": 0 },
+        "exports": { "type": "integer", "minimum": 0 },
+        "charge_points": { "type": "integer", "minimum": 0 },
+        "max_segment_cost": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "functions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code_index", "index", "type_index", "instr_count", "segments"],
+        "additionalProperties": false,
+        "properties": {
+          "code_index": { "type": "integer", "minimum": 0 },
+          "index": { "type": "integer", "minimum": 0 },
+          "type_index": { "type": "integer", "minimum": 0 },
+          "instr_count": { "type": "integer", "minimum": 0 },
+          "segment_source": { "type": "string" },
+          "dynamic_sites": {"type":"array","items":{"type":"object","required":["index","offset","helper"],"additionalProperties":false,"properties":{"index":{"type":"integer","minimum":0},"offset":{"type":"integer","minimum":0},"helper":{"enum":["grow","bulk8","bulk1"]}}}},
+          "worst_path": {"oneOf":[{"type":"object","required":["result","bound","import_call_cost"],"additionalProperties":false,"properties":{"result":{"const":"Bounded"},"bound":{"type":"integer","minimum":0},"import_call_cost":{"type":"integer","minimum":0}}},{"type":"object","required":["result","reason","offset"],"additionalProperties":false,"properties":{"result":{"const":"Unbounded"},"reason":{"type":"string"},"offset":{"type":"integer","minimum":-1}}}]},
+          "segments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["start_index", "cost", "offset"],
+              "additionalProperties": false,
+              "properties": {
+                "start_index": { "type": "integer", "minimum": 0 },
+                "cost": { "type": "integer", "minimum": 0 },
+                "offset": { "type": "integer", "minimum": 0 },
+                "decoded_offset": { "type": "integer", "minimum": 0 },
+                "offset_delta": { "type": "integer" },
+                "length": { "type": "integer", "minimum": 1 },
+                "is_entry": { "type": "boolean" },
+                "is_loop_head": { "type": "boolean" },
+                "check_after_charge": { "const": true }
+              }
+            }
+          }
+        }
+      }
+    },
+    "limitations": { "type": "array", "items": { "type": "string" } },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "commands": { "type": "array", "items": { "$ref": "#/$defs/command" } }
+  },
+  "$defs": {
+    "command": {
+      "type": "object",
+      "required": ["label", "argv", "exit"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string" },
+        "argv": { "type": "array", "items": { "type": "string" } },
+        "exit": { "type": "integer" },
+        "stderr": { "type": "string" }
+      }
+    }
+  }
+}

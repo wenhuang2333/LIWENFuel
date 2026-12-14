@@ -44,6 +44,11 @@ const requireBudget = process.env.LF_SET_BUDGET === "1";
 // LF_EXPECT_SHA256：调用方校验过的字节摘要。执行器在实例化前重算一次，
 // 不一致就拒绝——临时文件即使被替换，被执行的也不会是未经校验的内容。
 const expectSha = process.env.LF_EXPECT_SHA256;
+// 多维预算：栈深 / 内存页 / 表元素，以及 trace-v1 摘要读取。
+const depthEnv = process.env.LF_DEPTH;
+const memPagesEnv = process.env.LF_MEM_PAGES;
+const tblElemsEnv = process.env.LF_TBL_ELEMS;
+const traceReq = process.env.LF_TRACE === "1";
 const out = {
   engine: "v8",
   engineVersion: process.versions.v8,
@@ -183,6 +188,38 @@ if (budgetEnv !== undefined && budgetEnv !== "" && typeof inst.exports.__lf_fuel
 }
 out.fuelBefore = fuelBefore;
 
+// 多维配额：在同一实例上、调用前写入。没有对应 ABI 导出时显式记录未设置，
+// 不静默假装配额生效。
+const setQuota = (label, env, exportName) => {
+  if (env === undefined || env === "") return null;
+  if (typeof inst.exports[exportName] !== "function") {
+    out.quotaError = label + " requested but " + exportName + " is missing";
+    return null;
+  }
+  try {
+    const value = Number(env);
+    if (!Number.isInteger(value) || value < 0) {
+      out.quotaError = label + " is not a non-negative i32: " + env;
+      return null;
+    }
+    inst.exports[exportName](value);
+    return value;
+  } catch (e) {
+    out.quotaError = exportName + " failed: " + String(e);
+    return null;
+  }
+};
+out.depthLimit = setQuota("depth", depthEnv, "__lf_depth_limit_set");
+out.memPages = setQuota("mem-pages", memPagesEnv, "__lf_mem_cap_set");
+out.tblElems = setQuota("tbl-elems", tblElemsEnv, "__lf_tbl_cap_set");
+if (out.quotaError !== undefined) {
+  out.ok = false;
+  out.stage = "quota";
+  out.error = out.quotaError;
+  console.log(JSON.stringify(out));
+  process.exit(0);
+}
+
 let trapped = false;
 let result = null;
 try {
@@ -224,14 +261,37 @@ if ((result === null || result === undefined) && printed.length > 0) {
 out.result = typeof result === "bigint" ? result.toString() : result;
 out.status = status;
 out.fuel = fuel;
+// trace-v1：同一实例上读取摘要与边计数。没有 trace 注入时字段保持 null。
+if (traceReq) {
+  try {
+    if (typeof inst.exports.__lf_trace_get === "function") {
+      out.traceHash = String(inst.exports.__lf_trace_get());
+    }
+  } catch (e) {}
+  try {
+    if (typeof inst.exports.__lf_trace_edges_get === "function") {
+      out.traceEdges = String(inst.exports.__lf_trace_edges_get());
+    }
+  } catch (e) {}
+}
+// G_STATUS 0..5：0 为普通 guest trap，1 燃料，2 栈深，3 内存配额，
+// 4 表配额，5 策略拒绝。未识别的状态保持 unclassified_trap。
 out.class =
   !trapped
     ? "completed"
     : status === 1
       ? "fuel_exhausted"
-      : status === 0
-        ? "guest_trap"
-        : "unclassified_trap";
+      : status === 2
+        ? "stack_exceeded"
+        : status === 3
+          ? "memory_quota"
+          : status === 4
+            ? "table_quota"
+            : status === 5
+              ? "policy_trap"
+              : status === 0
+                ? "guest_trap"
+                : "unclassified_trap";
 console.log(JSON.stringify(out));
 
 // ---------------------------------------------------------------------------

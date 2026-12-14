@@ -1,0 +1,1001 @@
+// LIWENFuel Studio application shell.
+//
+// All work happens in this browser tab: files are read with the File API,
+// decoded locally and never sent anywhere. Reports are the only source of
+// Fuel and verification claims; the app never recomputes either.
+
+import { decodeModule } from "./wasm.js";
+import { classifyReport } from "./reports.js";
+import { esc } from "./format.js";
+import { getLang, langTag, setLang, t } from "./i18n.js";
+import { ROUTES, ROUTE_KEYS, renderView } from "./views/index.js";
+import { reportKindShort, reportKindText } from "./views/shared.js";
+import { WebCoreClient, TAMPER_ATTACKS, base64ToBytes, bytesToBase64 } from "./web-core-client.js";
+import { buildLivePolicy, optionsFromPolicy, DEFAULT_LIVE_OPTIONS } from "./views/live_verifier.js";
+
+const THEME_KEY = "liwenfuel-studio-theme";
+const LANG_KEY = "liwenfuel-studio-lang";
+const SAMPLE_BASE = "./fixtures/add/";
+const SAMPLE_MANIFEST = "manifest.json";
+
+const state = {
+  artifacts: [],
+  activeId: null,
+  view: "overview",
+  selectedFunction: 0,
+  selectedExport: null,
+  instructionQuery: "",
+  costQuery: "",
+  compareLeft: null,
+  compareRight: null,
+  importGeneration: 0,
+  status: null,
+  statusError: false,
+  lang: "zh",
+  live: null,
+  liveInput: null,
+  liveOptions: { ...DEFAULT_LIVE_OPTIONS },
+  liveBusy: false,
+  liveError: "",
+  liveTransport: "pending",
+  demoSamples: null,
+  demoLoading: false,
+  cfgToggles: { worst: true, coalesced: true, trace: true },
+};
+
+const ui = {
+  nav: document.querySelector("#nav"),
+  artifacts: document.querySelector("#artifact-list"),
+  artifactCount: document.querySelector("#artifact-count"),
+  view: document.querySelector("#view"),
+  statusText: document.querySelector("#status-text"),
+  statusRule: document.querySelector("#status-rule"),
+  fileInput: document.querySelector("#file-input"),
+  overlay: document.querySelector("#drop-overlay"),
+  themeToggle: document.querySelector("#theme-toggle"),
+};
+
+// ---------------------------------------------------------------- utilities
+
+function randomId() {
+  return globalThis.crypto?.randomUUID?.() ?? `a-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+async function sha256Hex(bytes) {
+  const buf = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ---------------------------------------------------------------- live core
+
+let webCore = null;
+
+function coreClient() {
+  if (!webCore) webCore = new WebCoreClient();
+  return webCore;
+}
+
+async function ensureDemoSamples() {
+  if (state.demoSamples || state.demoLoading) return state.demoSamples;
+  state.demoLoading = true;
+  render();
+  try {
+    const client = coreClient();
+    state.demoSamples = await client.getDemoSamples();
+    state.liveTransport = client.transport;
+  } catch (error) {
+    state.liveError = error.message;
+  } finally {
+    state.demoLoading = false;
+    render();
+  }
+  return state.demoSamples;
+}
+
+function boundParamsFor(module, exportEntry) {
+  if (!module || !exportEntry) return [[0, 0, 1024]];
+  const fn = module.definedFunctions.find((f) => f.index === exportEntry.index);
+  const type = fn ? module.types[fn.typeIndex] : null;
+  const params = type?.params ?? [];
+  if (params.length === 0) return [];
+  return params.map((_, i) => [i, 0, 1024]);
+}
+
+function parseWitness(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+async function runGovernRequest({ base64, name, source, policy, sampleId = null }) {
+  if (state.liveBusy) return;
+  state.liveBusy = true;
+  state.liveError = "";
+  setStatus("app.status.liveRunning", { name });
+  render();
+  const client = coreClient();
+  const started = performance.now();
+  try {
+    const policyJson = JSON.stringify(policy);
+    const govern = await client.govern(base64, policyJson);
+    if (!govern.ok) throw new Error(govern.error ?? "web_govern failed");
+    const verify = await client.verifyV2(govern.governed_base64, base64, policyJson, govern.opt_witness);
+    if (verify.ok === undefined) throw new Error(verify.error ?? "web_verify_v2 failed");
+    let module = null;
+    try {
+      module = decodeModule(base64ToBytes(base64));
+    } catch {
+      module = null;
+    }
+    let bound = null;
+    let boundMs = 0;
+    const exportEntry = module?.exports?.find((e) => e.kind === 0) ?? null;
+    if (exportEntry) {
+      const result = await client.boundV2(base64, exportEntry.name, boundParamsFor(module, exportEntry));
+      bound = result;
+      boundMs = result.elapsedMs;
+    }
+    const governedBytes = base64ToBytes(govern.governed_base64);
+    const total = performance.now() - started;
+    state.live = {
+      status: "ready",
+      source,
+      sampleId,
+      name,
+      originalBase64: base64,
+      governedBase64: govern.governed_base64,
+      originalBytes: base64ToBytes(base64).length,
+      governedBytes: governedBytes.length,
+      policy,
+      policyJson,
+      cert: govern.cert_v2,
+      policySummary: govern.policy_summary,
+      witness: parseWitness(govern.opt_witness),
+      witnessJson: govern.opt_witness,
+      stats: govern.stats,
+      functions: govern.functions ?? [],
+      capability: govern.capability_audit ?? null,
+      traceEdges: govern.trace_edges ?? [],
+      cfg: govern.cfg_summary ?? null,
+      verify,
+      verifyInitial: govern.verify_initial,
+      bound,
+      module,
+      sha256: await sha256Hex(base64ToBytes(base64)),
+      elapsed: {
+        govern: govern.elapsedMs,
+        verify: verify.elapsedMs,
+        bound: boundMs,
+        total,
+      },
+      tampered: null,
+      updatedAt: Date.now(),
+    };
+    state.liveInput = { base64, name, source, sampleId };
+    state.liveTransport = client.transport;
+    state.liveOptions = optionsFromPolicy(policy);
+    setStatus("app.status.liveReady", { name, ms: total.toFixed(1) });
+  } catch (error) {
+    state.liveError = error.message;
+    setStatus("app.status.liveFailed", { msg: error.message }, true);
+  } finally {
+    state.liveBusy = false;
+    render();
+  }
+}
+
+async function runLiveSample(id) {
+  const samples = await ensureDemoSamples();
+  const sample = samples?.find((s) => s.id === id);
+  if (!sample) {
+    state.liveError = t("live.demoUnavailable");
+    render();
+    return;
+  }
+  let samplePolicy = null;
+  try {
+    samplePolicy = JSON.parse(sample.policy_json);
+  } catch {
+    samplePolicy = null;
+  }
+  const options = samplePolicy ? optionsFromPolicy(samplePolicy) : { ...DEFAULT_LIVE_OPTIONS };
+  state.liveOptions = options;
+  await runGovernRequest({
+    base64: sample.wasm_base64,
+    name: `${sample.id}.wasm`,
+    source: "demo",
+    policy: buildLivePolicy(options),
+    sampleId: sample.id,
+  });
+}
+
+async function handleLiveFile(file) {
+  if (!file) return;
+  if (!/\.wasm$/i.test(file.name)) {
+    state.liveError = t("app.status.onlyTypes");
+    render();
+    return;
+  }
+  setStatus("app.status.liveReading", { name: file.name });
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    await runGovernRequest({
+      base64: bytesToBase64(bytes),
+      name: file.name,
+      source: "file",
+      policy: buildLivePolicy(state.liveOptions),
+    });
+  } catch (error) {
+    state.liveError = error.message;
+    setStatus("app.status.liveFailed", { msg: error.message }, true);
+    render();
+  }
+}
+
+async function governCurrentLive() {
+  if (state.liveBusy) return;
+  if (!state.liveInput) {
+    await runLiveSample("sandbox_all");
+    return;
+  }
+  await runGovernRequest({
+    ...state.liveInput,
+    policy: buildLivePolicy(state.liveOptions),
+  });
+}
+
+async function runLiveAttack(attackId) {
+  const live = state.live;
+  if (!live || live.status !== "ready" || state.liveBusy) return;
+  const client = coreClient();
+  state.liveBusy = true;
+  state.liveError = "";
+  render();
+  try {
+    const tampered = await client.tamperMutate(live.governedBase64, live.witnessJson, attackId);
+    if (!tampered.ok) throw new Error(tampered.error ?? "web_tamper_mutate failed");
+    const verify = await client.verifyV2(
+      tampered.tampered_base64,
+      live.originalBase64,
+      live.policyJson,
+      tampered.tampered_witness_json,
+    );
+    const elapsed = (tampered.elapsedMs ?? 0) + (verify.elapsedMs ?? 0);
+    state.live = {
+      ...live,
+      tampered: {
+        attackId,
+        description: tampered.description,
+        expectedCode: tampered.expected_code,
+        tamperedBase64: tampered.tampered_base64,
+        tamperedWitnessJson: tampered.tampered_witness_json,
+        verify,
+        elapsedMs: elapsed,
+      },
+    };
+    state.liveTransport = client.transport;
+    const codes = [...new Set((verify.violations ?? []).map((v) => v.code))];
+    setStatus("app.status.liveAttack", {
+      attack: t(`live.attack.${attackId}`),
+      codes: codes.join(", ") || "ok",
+      ms: elapsed.toFixed(1),
+    });
+  } catch (error) {
+    state.liveError = error.message;
+    setStatus("app.status.liveFailed", { msg: error.message }, true);
+  } finally {
+    state.liveBusy = false;
+    render();
+  }
+}
+
+async function resetLive() {
+  const live = state.live;
+  if (!live || live.status !== "ready" || state.liveBusy) return;
+  const client = coreClient();
+  state.liveBusy = true;
+  render();
+  try {
+    const verify = await client.verifyV2(live.governedBase64, live.originalBase64, live.policyJson, live.witnessJson);
+    state.live = {
+      ...live,
+      verify,
+      tampered: null,
+      elapsed: { ...live.elapsed, verify: verify.elapsedMs },
+    };
+    state.liveTransport = client.transport;
+    setStatus("app.status.liveReset");
+  } catch (error) {
+    state.liveError = error.message;
+    setStatus("app.status.liveFailed", { msg: error.message }, true);
+  } finally {
+    state.liveBusy = false;
+    render();
+  }
+}
+
+async function copyJson(targetId) {
+  const node = document.getElementById(targetId);
+  if (!node) return;
+  const text = node.textContent ?? "";
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    setStatus("app.status.liveCopied");
+  } catch {
+    setStatus("app.status.liveCopyFailed", null, true);
+  }
+}
+
+const LIVE_FIELDS = {
+  "live-fuel": ["fuel", "number"],
+  "live-segment": ["maxSegmentCost", "number"],
+  "live-coalesce": ["coalesce", "boolean"],
+  "live-slack": ["slack", "number"],
+  "live-depth": ["maxDepth", "number"],
+  "live-elide": ["elideLeaf", "boolean"],
+  "live-pages": ["maxPages", "number"],
+  "live-nan": ["canonicalNan", "boolean"],
+  "live-trace": ["trace", "boolean"],
+};
+
+let statusTimer = null;
+
+function statusText() {
+  if (!state.status?.parts?.length) return "";
+  return state.status.parts.map((p) => t(p.key, p.vars)).join(" · ");
+}
+
+function setStatusParts(parts, isError = false) {
+  state.status = parts.length ? { parts, error: isError } : null;
+  state.statusError = isError;
+  if (statusTimer) clearTimeout(statusTimer);
+  if (state.status && !isError) {
+    statusTimer = setTimeout(() => {
+      state.status = null;
+      state.statusError = false;
+      statusTimer = null;
+      renderStatus();
+    }, 8000);
+  }
+  renderStatus();
+}
+
+function setStatus(key, vars = null, isError = false) {
+  setStatusParts(key ? [{ key, vars }] : [], isError);
+}
+
+function setView(key, { push = true } = {}) {
+  const next = ROUTE_KEYS.has(key) ? key : "overview";
+  state.view = next;
+  if (push && location.hash !== `#/${next}`) history.replaceState(null, "", `#/${next}`);
+  ui.view.scrollTop = 0;
+  render();
+  if (next === "live" && !state.demoSamples && !state.demoLoading) ensureDemoSamples();
+}
+
+function readHash() {
+  const raw = location.hash.replace(/^#\/?/, "");
+  return ROUTE_KEYS.has(raw) ? raw : "overview";
+}
+
+function initialLang() {
+  try {
+    const stored = localStorage.getItem(LANG_KEY);
+    if (stored === "zh" || stored === "en") return stored;
+  } catch {
+    /* storage disabled */
+  }
+  return (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+}
+
+function isDark() {
+  const explicit = document.documentElement.dataset.theme;
+  if (explicit === "dark") return true;
+  if (explicit === "light") return false;
+  return globalThis.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? false;
+}
+
+// ---------------------------------------------------------------- artifacts
+
+async function makeWasm(name, bytes, source) {
+  const sha = await sha256Hex(bytes);
+  let module = null;
+  let decodeError = "";
+  try {
+    module = decodeModule(bytes);
+  } catch (err) {
+    decodeError = err.message;
+  }
+  return {
+    id: randomId(),
+    type: "wasm",
+    name,
+    source,
+    sha256: sha,
+    bytes,
+    module,
+    decodeError,
+    role: null,
+    bundle: null,
+  };
+}
+
+async function makeReport(name, bytes, source) {
+  const text = new TextDecoder().decode(bytes);
+  const sha = await sha256Hex(bytes);
+  return {
+    id: randomId(),
+    type: "report",
+    name,
+    source,
+    sha256: sha,
+    bytes,
+    rawText: text,
+    report: classifyReport(text, name),
+    bundle: null,
+  };
+}
+
+function dedicatedWasm(a) {
+  return a.module?.exports?.some((e) => e.name.startsWith("__lf_")) ?? false;
+}
+
+function assignRoles(list) {
+  for (const a of list) {
+    a.bundle = null;
+    a.bundles = [];
+    if (a.type === "wasm") a.role = null;
+  }
+  const manifests = list.filter((a) => a.report?.kind === "manifest" && !a.report.fatal);
+  for (const manifest of manifests) {
+    const files = manifest.report.json.files ?? [];
+    const prefix = manifest.name.slice(0, manifest.name.lastIndexOf("/") + 1);
+    const byName = new Map(list.filter((a) => a !== manifest).map((a) => [`${a.name}\0${a.sha256}`, a]));
+    for (const f of files) {
+      const a = byName.get(`${prefix}${f.file}\0${f.sha256}`);
+      if (!a || a.bytes.length !== f.bytes) continue;
+      const expectedType = f.kind === "wasm" || f.kind === "wasm-metered" ? "wasm" : "report";
+      if (a.type !== expectedType || (a.type === "report" && (a.report.fatal || a.report.kind !== f.kind))) continue;
+      a.bundle ??= manifest.id;
+      a.bundles.push(manifest.id);
+      if (f.kind === "wasm") a.role = "original";
+      if (f.kind === "wasm-metered") a.role = "metered";
+    }
+  }
+  const wasms = list.filter((a) => a.type === "wasm" && a.module);
+  if (wasms.length === 0) return;
+  if (!wasms.some((w) => w.role === "original")) {
+    const pick =
+      wasms.find((w) => !dedicatedWasm(w) && !/meter/i.test(w.name)) ??
+      wasms.find((w) => !dedicatedWasm(w));
+    if (pick) pick.role = "original";
+  }
+  if (!wasms.some((w) => w.role === "metered")) {
+    const pick = wasms.find(
+      (w) => w.role !== "original" && (dedicatedWasm(w) || /meter/i.test(w.name)),
+    );
+    if (pick) pick.role = "metered";
+  }
+}
+
+function addArtifacts(batch) {
+  const added = [];
+  for (const a of batch) {
+    const duplicate = state.artifacts.find(
+      (x) => x.name === a.name && x.sha256 === a.sha256 && x.type === a.type,
+    );
+    if (duplicate) continue;
+    state.artifacts.push(a);
+    added.push(a);
+  }
+  assignRoles(state.artifacts);
+  if (!state.activeId || !state.artifacts.some((a) => a.id === state.activeId)) {
+    const original = state.artifacts.find((a) => a.type === "wasm" && a.role === "original");
+    state.activeId = original?.id ?? state.artifacts[0]?.id ?? null;
+  }
+  render();
+  return added;
+}
+
+function removeArtifact(id) {
+  const index = state.artifacts.findIndex((a) => a.id === id);
+  if (index < 0) return;
+  state.artifacts.splice(index, 1);
+  assignRoles(state.artifacts);
+  if (state.activeId === id) {
+    const original = state.artifacts.find((a) => a.type === "wasm" && a.role === "original");
+    state.activeId = original?.id ?? state.artifacts[0]?.id ?? null;
+  }
+  if (state.compareLeft === id) state.compareLeft = null;
+  if (state.compareRight === id) state.compareRight = null;
+  render();
+}
+
+function downloadArtifact(id) {
+  const a = state.artifacts.find((x) => x.id === id);
+  if (!a) return;
+  const isWasm = a.type === "wasm";
+  const blob = new Blob([a.bytes], {
+    type: isWasm ? "application/wasm" : "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = a.name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus("app.status.exported", { name: a.name });
+}
+
+function clearWorkspace() {
+  state.importGeneration += 1;
+  state.artifacts = [];
+  state.activeId = null;
+  state.compareLeft = null;
+  state.compareRight = null;
+  state.selectedFunction = 0;
+  state.selectedExport = null;
+  state.instructionQuery = "";
+  state.costQuery = "";
+  setStatus("app.status.cleared");
+  render();
+}
+
+// ---------------------------------------------------------------- loading
+
+async function handleFiles(fileList) {
+  const files = [...fileList];
+  if (files.length === 0) return;
+  if (files.length > 200) {
+    setStatus("app.status.tooMany", null, true);
+    return;
+  }
+  const generation = state.importGeneration;
+  setStatus("app.status.reading", { n: files.length });
+  const batch = [];
+  const failures = [];
+  for (const file of files) {
+    if (generation !== state.importGeneration) return;
+    try {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      if (generation !== state.importGeneration) return;
+      const name = file.webkitRelativePath || file.name;
+      if (/\.wasm$/i.test(file.name) || /\.wasm$/i.test(name)) {
+        const a = await makeWasm(name, buf, "file");
+        if (!a.module) failures.push(`${name}: ${a.decodeError}`);
+        batch.push(a);
+      } else if (/\.json$/i.test(file.name)) {
+        batch.push(await makeReport(name, buf, "file"));
+      } else {
+        failures.push(`${name}: ${t("app.status.onlyTypes")}`);
+      }
+    } catch (err) {
+      failures.push(`${file.name}: ${err.message}`);
+    }
+  }
+  if (generation !== state.importGeneration) return;
+  for (const f of failures) console.warn("[liwenfuel-studio] import failed:", f);
+  const added = addArtifacts(batch);
+  const failed = batch.filter((a) => a.type === "report" && a.report.fatal).length;
+  const parts = [
+    added.length ? { key: "app.status.added", vars: { n: added.length } } : { key: "app.status.none" },
+  ];
+  if (failures.length) parts.push({ key: "app.status.failed", vars: { n: failures.length } });
+  if (failed) parts.push({ key: "app.status.unrecognized", vars: { n: failed } });
+  setStatusParts(parts, failures.length > 0);
+  if (added.some((a) => a.type === "wasm" && a.module)) setView("overview");
+}
+
+async function loadSample() {
+  const generation = state.importGeneration;
+  setStatus("app.status.loadingSample");
+  try {
+    const manifestRes = await fetch(SAMPLE_BASE + SAMPLE_MANIFEST, { cache: "no-store" });
+    if (!manifestRes.ok) throw new Error(`manifest.json HTTP ${manifestRes.status}`);
+    const manifest = await makeReport(SAMPLE_MANIFEST, new Uint8Array(await manifestRes.arrayBuffer()), "fixture");
+    if (manifest.report.kind !== "manifest" || manifest.report.fatal) {
+      throw new Error("fixtures/add/manifest.json is not a valid bundle manifest");
+    }
+    const files = manifest.report.json.files ?? [];
+    const batch = [manifest];
+    for (const f of files) {
+      if (generation !== state.importGeneration) return;
+      const res = await fetch(SAMPLE_BASE + encodeURIComponent(f.file), { cache: "no-store" });
+      if (!res.ok) throw new Error(`${f.file} HTTP ${res.status}`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (generation !== state.importGeneration) return;
+      const isWasm = f.kind === "wasm" || f.kind === "wasm-metered";
+      const artifact = isWasm ? await makeWasm(f.file, bytes, "fixture") : await makeReport(f.file, bytes, "fixture");
+      if (bytes.length !== f.bytes || artifact.sha256 !== f.sha256 ||
+          (isWasm ? !artifact.module : artifact.report.fatal || artifact.report.kind !== f.kind)) {
+        throw new Error(`${f.file} does not match the bundle manifest`);
+      }
+      batch.push(artifact);
+    }
+    if (generation !== state.importGeneration) return;
+    const added = addArtifacts(batch);
+    const main = manifest.report.json.module;
+    const original = state.artifacts.find((a) => a.type === "wasm" && a.name === main.file && a.sha256 === main.sha256);
+    if (original) state.activeId = original.id;
+    setStatus("app.status.sampleLoaded", { n: added.length });
+    setView("overview");
+  } catch (err) {
+    if (generation === state.importGeneration) setStatus("app.status.sampleFailed", { msg: err.message }, true);
+  }
+}
+
+// ---------------------------------------------------------------- rendering
+
+const NAV_ICONS = {
+  overview: '<path d="M4 11.2 12 4l8 7.2"/><path d="M6.2 10v9h11.6v-9"/><path d="M10.2 19v-5h3.6v5"/>',
+  module: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5"/><path d="M12 12v9"/>',
+  instructions:
+    '<path d="M8 7h11M8 12h11M8 17h7"/><path d="M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>',
+  control:
+    '<circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M6 8v2.5A3.5 3.5 0 0 0 9.5 14H12M18 8v2.5A3.5 3.5 0 0 1 14.5 14H12"/>',
+  metering:
+    '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+  cost: '<path d="M4 19V11M10 19V5M16 19v-6M20 19H3"/>',
+  bound:
+    '<path d="M12 3l7 3v5c0 4.6-3 7.8-7 10-4-2.2-7-5.4-7-10V6l7-3Z"/><path d="M12 7v5"/>',
+  verify: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.7-5"/>',
+  compare:
+    '<path d="M4 8h13M14 5l3 3-3 3M20 16H7M10 13l-3 3 3 3"/>',
+  data: '<ellipse cx="12" cy="5.5" rx="7" ry="3"/><path d="M5 5.5v13c0 1.7 3.1 3 7 3s7-1.3 7-3v-13"/><path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+  policy:
+    '<path d="M12 3l7 3v5.5c0 4.3-2.9 7.4-7 9.5-4.1-2.1-7-5.2-7-9.5V6l7-3Z"/><path d="M9 12l2 2 4-4.5"/>',
+  opt: '<path d="M4 6h9M4 12h13M4 18h7"/><path d="M16 5l4 4-4 4"/>',
+  cfg: '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="5" cy="18" r="2"/><path d="M7 6h4a4 4 0 0 1 4 4v0a4 4 0 0 0 2 2M7 18h4a4 4 0 0 0 4-4v-2"/>',
+  live: '<path d="M13 3 5 14h6l-1 7 8-11h-6l1-7Z"/>',
+};
+
+const PAW_SVG = `<svg class="nav-paw" viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="13.4" rx="4.4" ry="3.6"/><circle cx="4.4" cy="8.2" r="1.7"/><circle cx="8.4" cy="5.8" r="1.7"/><circle cx="12.8" cy="6.1" r="1.7"/><circle cx="15.8" cy="9.2" r="1.5"/></svg>`;
+
+function navButton(route, current) {
+  const n = route.count(state);
+  return `<button class="nav-item" type="button" data-go="${route.key}" aria-current="${route.key === current ? "page" : "false"}">
+    <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICONS[route.key] ?? ""}</svg>
+    <span>${esc(t(route.labelKey))}</span>${PAW_SVG}${n ? `<span class="nav-count">${esc(String(n))}</span>` : ""}
+  </button>`;
+}
+
+function renderNav() {
+  const current = state.view;
+  const overview = ROUTES.find((r) => !r.groupKey);
+  const groups = [];
+  for (const route of ROUTES) {
+    if (!route.groupKey) continue;
+    let group = groups.find((g) => g.key === route.groupKey);
+    if (!group) {
+      group = { key: route.groupKey, items: [] };
+      groups.push(group);
+    }
+    group.items.push(route);
+  }
+  ui.nav.innerHTML = `${overview ? `<div class="nav-overview">${navButton(overview, current)}</div>` : ""}${groups
+    .map(
+      (g) =>
+        `<div class="nav-group"><div class="nav-group-label">${esc(t(g.key))}</div>${g.items.map((r) => navButton(r, current)).join("")}</div>`,
+    )
+    .join("")}`;
+}
+
+function artifactDot(a) {
+  if (a.type === "wasm") return "kind-wasm";
+  const kind = a.report?.kind ?? "unknown";
+  if (kind === "instrument") return "kind-instrument";
+  if (kind === "verify") return "kind-verify";
+  if (kind === "bound" || kind === "admission") return "kind-bound";
+  if (kind === "costTable") return "kind-cost";
+  if (kind === "analysis") return "kind-analysis";
+  if (kind === "manifest") return "kind-manifest";
+  return "kind-unknown";
+}
+
+function artifactKind(a) {
+  if (a.type === "wasm") return a.role ? t(`kind.${a.role}`) : t("kind.wasm");
+  return reportKindShort(a.report?.kind ?? "unknown");
+}
+
+function renderArtifacts() {
+  ui.artifactCount.textContent = state.artifacts.length === 0 ? "" : String(state.artifacts.length);
+  if (state.artifacts.length === 0) {
+    ui.artifacts.innerHTML = `<li><span class="muted small" style="padding:6px 9px;display:block">${esc(t("app.emptyArtifacts"))}</span></li>`;
+    return;
+  }
+  ui.artifacts.innerHTML = state.artifacts
+    .map((a) => {
+      const warnings = a.type === "wasm" ? (a.module?.diagnostics.length ?? 0) : (a.report.issues.length ?? 0);
+      const title = a.type === "wasm" ? `${a.name} · ${a.sha256}` : `${a.name} · ${reportKindText(a.report.kind)}`;
+      return `<li><button class="artifact" type="button" data-artifact-id="${esc(a.id)}" aria-current="${a.id === state.activeId}" title="${esc(title)}">
+        <span class="kind-dot ${artifactDot(a)}" aria-hidden="true"></span>
+        <span class="artifact-name">${esc(a.name)}</span>
+        ${warnings ? `<span class="badge warn" title="${esc(t("app.diagnostics", { n: warnings }))}">${warnings}</span>` : ""}
+        <span class="artifact-kind">${esc(artifactKind(a))}</span>
+      </button></li>`;
+    })
+    .join("");
+}
+
+function renderStatus() {
+  if (state.artifacts.length === 0) {
+    ui.statusText.textContent = statusText() || t("app.waiting");
+  } else {
+    const wasms = state.artifacts.filter((a) => a.type === "wasm").length;
+    const reports = state.artifacts.length - wasms;
+    const base = t("app.status.artifacts", { n: state.artifacts.length, m: wasms, r: reports });
+    const extra = statusText();
+    ui.statusText.textContent = extra ? `${base} · ${extra}` : base;
+  }
+  ui.statusText.classList.toggle("err", state.statusError);
+  const rules = new Set();
+  for (const a of state.artifacts) {
+    const rid = a.report?.json?.rule_id ?? a.report?.json?.rule?.id;
+    if (rid) rules.add(rid);
+  }
+  ui.statusRule.textContent =
+    rules.size === 0 ? t("app.ruleNone") : rules.size === 1 ? t("app.ruleOne", { id: [...rules][0] }) : t("app.ruleMismatch", { n: rules.size });
+}
+
+function render() {
+  setLang(state.lang);
+  renderNav();
+  renderArtifacts();
+  ui.view.innerHTML = renderView(state);
+  renderStatus();
+}
+
+// ---------------------------------------------------------------- chrome (i18n)
+
+function updateThemeLabel() {
+  const dark = isDark();
+  ui.themeToggle.setAttribute("aria-label", t(dark ? "app.themeLight" : "app.themeDark"));
+  ui.themeToggle.title = t(dark ? "app.themeLight" : "app.themeDark");
+}
+
+function applyChrome() {
+  setLang(state.lang);
+  document.documentElement.lang = langTag(state.lang);
+  document.title = t("app.documentTitle");
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+    el.title = t(el.dataset.i18nTitle);
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+    el.setAttribute("aria-label", t(el.dataset.i18nAria));
+  });
+  document.querySelectorAll("[data-lang]").forEach((el) => {
+    el.setAttribute("aria-pressed", String(el.dataset.lang === state.lang));
+  });
+  updateThemeLabel();
+}
+
+function setLanguage(lang) {
+  state.lang = lang === "en" ? "en" : "zh";
+  try {
+    localStorage.setItem(LANG_KEY, state.lang);
+  } catch {
+    /* storage disabled: language still applies for this tab */
+  }
+  applyChrome();
+  render();
+}
+
+// ---------------------------------------------------------------- events
+
+document.addEventListener("click", (event) => {
+  const langButton = event.target.closest("[data-lang]");
+  if (langButton) {
+    setLanguage(langButton.dataset.lang);
+    return;
+  }
+
+  const artifactButton = event.target.closest("[data-artifact-id]");
+  if (artifactButton) {
+    const a = state.artifacts.find((x) => x.id === artifactButton.dataset.artifactId);
+    if (a) {
+      state.activeId = a.id;
+      const target = a.type === "wasm" ? "overview" : ({ instrument: "metering", verify: "verify", bound: "bound", admission: "bound", costTable: "cost", analysis: "metering", manifest: "data", inspect: "module", audit: "overview" }[a.report?.kind] ?? "data");
+      setView(target, { push: true });
+    }
+    return;
+  }
+
+  const navButton = event.target.closest("[data-go]");
+  if (navButton) {
+    setView(navButton.dataset.go);
+    return;
+  }
+
+  const dropZone = event.target.closest("[data-live-drop]");
+  if (dropZone && !event.target.closest("[data-action]")) {
+    document.getElementById("live-file-input")?.click();
+    return;
+  }
+
+  const el = event.target.closest("[data-action]");
+  if (!el) return;
+  const action = el.dataset.action;
+  if (action === "open") {
+    ui.fileInput.click();
+  } else if (action === "sample") {
+    loadSample();
+  } else if (action === "clear") {
+    clearWorkspace();
+  } else if (action === "remove-artifact") {
+    removeArtifact(el.dataset.id);
+  } else if (action === "download-artifact") {
+    downloadArtifact(el.dataset.id);
+  } else if (action === "open-instructions") {
+    state.selectedFunction = Number(el.dataset.code) || 0;
+    state.instructionQuery = "";
+    setView("instructions");
+    if (el.dataset.instrIndex !== undefined) {
+      document.getElementById(`instruction-${el.dataset.instrIndex}`)?.focus();
+    }
+  } else if (action === "go-live") {
+    setView("live");
+  } else if (action === "live-open") {
+    document.getElementById("live-file-input")?.click();
+  } else if (action === "live-sample") {
+    runLiveSample(el.dataset.sampleId);
+  } else if (action === "live-govern") {
+    governCurrentLive();
+  } else if (action === "live-reset") {
+    resetLive();
+  } else if (action === "live-attack") {
+    runLiveAttack(el.dataset.attack);
+  } else if (action === "copy-json") {
+    copyJson(el.dataset.copyTarget);
+  } else if (action.startsWith("go-")) {
+    setView(action.slice(3));
+  }
+});
+
+document.addEventListener("change", (event) => {
+  const el = event.target;
+  if (el.id === "function-select") {
+    state.selectedFunction = Number(el.value) || 0;
+    render();
+  } else if (el.id === "export-select") {
+    state.selectedExport = el.value || null;
+    render();
+  } else if (el.id === "compare-left") {
+    state.compareLeft = el.value || null;
+    render();
+  } else if (el.id === "compare-right") {
+    state.compareRight = el.value || null;
+    render();
+  } else if (el === ui.fileInput) {
+    handleFiles(el.files);
+    el.value = "";
+  } else if (el.id === "live-file-input") {
+    handleLiveFile(el.files?.[0]);
+    el.value = "";
+  } else if (LIVE_FIELDS[el.id]) {
+    const [key, kind] = LIVE_FIELDS[el.id];
+    state.liveOptions = {
+      ...state.liveOptions,
+      [key]: kind === "boolean" ? Boolean(el.checked) : Number(el.value) || 0,
+    };
+    render();
+  } else if (el.id === "cfg-worst" || el.id === "cfg-coalesced" || el.id === "cfg-trace") {
+    const key = el.id.slice(4);
+    state.cfgToggles = { ...state.cfgToggles, [key]: Boolean(el.checked) };
+    render();
+  }
+});
+
+document.addEventListener("input", (event) => {
+  const el = event.target;
+  if (el.id !== "instruction-search" && el.id !== "cost-search") return;
+  const key = el.id === "instruction-search" ? "instructionQuery" : "costQuery";
+  state[key] = el.value;
+  render();
+  const again = document.getElementById(el.id);
+  if (again) {
+    again.focus();
+    const end = again.value.length;
+    again.setSelectionRange?.(end, end);
+  }
+});
+
+ui.themeToggle.addEventListener("click", () => {
+  const root = document.documentElement;
+  const next = isDark() ? "light" : "dark";
+  root.dataset.theme = next;
+  try {
+    localStorage.setItem(THEME_KEY, next);
+  } catch {
+    /* storage disabled: theme is still applied for this tab */
+  }
+  updateThemeLabel();
+});
+
+window.addEventListener("hashchange", () => {
+  const key = readHash();
+  if (key !== state.view) setView(key, { push: false });
+});
+
+let dragDepth = 0;
+window.addEventListener("dragenter", (event) => {
+  if (!event.dataTransfer?.types?.includes("Files")) return;
+  event.preventDefault();
+  dragDepth++;
+  ui.overlay.hidden = false;
+});
+window.addEventListener("dragover", (event) => {
+  if (event.dataTransfer?.types?.includes("Files")) event.preventDefault();
+});
+window.addEventListener("dragleave", (event) => {
+  if (!event.dataTransfer?.types?.includes("Files")) return;
+  dragDepth = Math.max(0, dragDepth - 1);
+  if (dragDepth === 0) ui.overlay.hidden = true;
+});
+window.addEventListener("drop", (event) => {
+  if (!event.dataTransfer?.files?.length) return;
+  event.preventDefault();
+  dragDepth = 0;
+  ui.overlay.hidden = true;
+  const files = [...event.dataTransfer.files];
+  const wasm = files.find((file) => /\.wasm$/i.test(file.name));
+  if (state.view === "live" && wasm) {
+    handleLiveFile(wasm);
+    return;
+  }
+  handleFiles(files);
+});
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") ui.overlay.hidden = true;
+});
+
+// ---------------------------------------------------------------- boot
+
+function boot() {
+  try {
+    const stored = localStorage.getItem(THEME_KEY);
+    if (stored === "light" || stored === "dark") document.documentElement.dataset.theme = stored;
+  } catch {
+    /* ignore */
+  }
+  state.lang = initialLang();
+  setLang(state.lang);
+  applyChrome();
+  state.view = readHash();
+  render();
+  if (state.view === "live") ensureDemoSamples();
+}
+
+globalThis.__studio = {
+  state,
+  loadSample,
+  setView,
+  setLanguage,
+  handleFiles,
+  handleLiveFile,
+  runLiveSample,
+  runLiveAttack,
+  resetLive,
+  getCoreClient: coreClient,
+  getLang,
+};
+
+boot();

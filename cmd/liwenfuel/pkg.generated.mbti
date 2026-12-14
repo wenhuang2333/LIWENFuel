@@ -85,6 +85,24 @@ pub struct Opts {
   mut under_bound : String?
   mut admission_only : Bool
   mut receipt : String?
+  mut stack_depth_guard : Int32?
+  mut nan_canon : Bool
+  mut v2 : Bool
+  mut opt_slack : Int64?
+  mut no_opt : Bool
+  mut witness : String?
+  mut cert_out : String?
+  mut stack_mode : String?
+  mut mem_pages : Int64?
+  mut tbl_elems : Int64?
+  mut forbid_floats : Bool
+  mut trace : String?
+  mut trace_out : String?
+  mut bound_file : String?
+  mut depth_limit : Int32?
+  mut independent : Bool
+  mut mode : String?
+  mut lcov : String?
 }
 
 type VecObs

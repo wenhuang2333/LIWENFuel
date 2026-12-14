@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/contracts/v2/bound-v2.schema.json",
+  "title": "LIWENFuel bound-v2 report",
+  "description": "Output of `liwenfuel bound <in.wasm> --v2 --export NAME --json`.",
+  "type": "object",
+  "required": ["schema_version", "export", "orig_sha256", "status", "fuel_poly", "fuel_upper", "max_depth", "max_mem_pages", "param_constraints", "loop_proofs", "explanation"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "bound-v2" },
+    "export": { "type": "string" },
+    "orig_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "status": { "enum": ["bounded", "unbounded"] },
+    "fuel_poly": {
+      "type": ["string", "null"],
+      "description": "Non-negative integer polynomial over ceil_div(pN, k)."
+    },
+    "fuel_upper": { "type": ["integer", "null"], "minimum": 0 },
+    "max_depth": { "type": ["integer", "null"], "minimum": 0 },
+    "max_mem_pages": { "type": ["integer", "null"], "minimum": 0 },
+    "param_constraints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["param", "min", "max"],
+        "additionalProperties": false,
+        "properties": {
+          "param": { "type": "integer", "minimum": 0 },
+          "min": { "type": "integer" },
+          "max": { "type": "integer" }
+        }
+      }
+    },
+    "loop_proofs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["func_index", "loop_idx", "loop_offset", "iv_local", "init_expr", "bound_expr", "step", "is_increment", "cmp_op", "wrap_free_proved"],
+        "additionalProperties": true
+      }
+    },
+    "explanation": {
+      "type": ["object", "null"],
+      "description": "Present only when status is unbounded."
+    }
+  }
+}

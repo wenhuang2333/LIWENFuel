@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/contracts/v2/gc-check-instrument-v2.schema.json",
+  "title": "LIWENFuel gc-restricted-2 independent check",
+  "description": "Output of `liwenfuel gc check-instrument <original> <metered> --profile gc-restricted-2 --independent --json`.",
+  "type": "object",
+  "required": ["schema_version", "ok", "level", "functions_checked", "charge_points", "erased_sha256", "violations"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "gc-check-instrument-v2" },
+    "ok": { "type": "boolean" },
+    "level": { "const": "original-bound" },
+    "functions_checked": { "type": "integer", "minimum": 0 },
+    "charge_points": { "type": "integer", "minimum": 0 },
+    "erased_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "name", "func_index", "instr_offset", "detail"],
+        "additionalProperties": false,
+        "properties": {
+          "code": { "type": "string", "pattern": "^VF-[0-9]{3}$" },
+          "name": { "type": "string" },
+          "func_index": { "type": "integer" },
+          "instr_offset": { "type": "integer" },
+          "detail": { "type": "string" }
+        }
+      }
+    }
+  }
+}

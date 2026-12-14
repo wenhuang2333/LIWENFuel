@@ -65,7 +65,9 @@ jobs:
             moon check --target "$t" --deny-warn \
               src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab \
               src/symbolic src/engine src/identity src/liwenfuel src/proof src/contract \
-              src/abi src/gate src/invocation src/component src/future src/stream src/gcprofile
+              src/abi src/gate src/invocation src/component src/future src/stream \
+              src/gcprofile src/gcprofile_legacy src/wcet src/cfg src/policy src/opt \
+              src/trace src/verify_v2 src/web_abi
           done
       - name: Check native-only packages
         run: moon check --target native --deny-warn cmd/liwenfuel
@@ -76,6 +78,18 @@ jobs:
           done
       - name: Test (four backends)
         run: sh script/check.sh
+      - name: Verify LFS-2 contracts, properties, 4-backend determinism, sandbox demo & Studio v2
+        run: |
+          CLI="$GITHUB_WORKSPACE/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"
+          python3 -B script/check_contracts_v2.py
+          python3 -IB script/reference_v2_test.py
+          python3 -B examples/lia/check_policy_vectors_v2.py --cli "$CLI"
+          sh examples/agent_sandbox_demo/run_demo_ci.sh
+          python3 -B script/fuzz_v2_e2e.py
+          sh script/check_v2_four_backends.sh
+          python3 -B script/crosscheck_v2.py
+          sh script/demo_v2.sh
+          (cd studio && npm run verify:all)
       - name: Verify and replay portable MWCBS corpus
         run: |
           pack_dir="$RUNNER_TEMP/mwcbs"

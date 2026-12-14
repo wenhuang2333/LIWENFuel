@@ -35,9 +35,9 @@ async fn cmd_gc_inventory(argv : Array[String]) -> Int32 {
   }
   let report = try {
     if selector == 1 {
-      @gcprofile.gc_instruction_inventory_report_v1(bytes)
+      @gcprofile_legacy.gc_instruction_inventory_report_v1(bytes)
     } else {
-      @gcprofile.gc_instruction_inventory_report(bytes)
+      @gcprofile_legacy.gc_instruction_inventory_report(bytes)
     }
   } catch {
     error => {
@@ -67,7 +67,7 @@ async fn cmd_gc_inventory(argv : Array[String]) -> Int32 {
 
 ///|
 fn print_gc_inventory_summary(
-  report : @gcprofile.GcInstructionInventoryReport,
+  report : @gcprofile_legacy.GcInstructionInventoryReport,
 ) -> Unit {
   println("gc-inventory: " + report.status + " (" + report.profile_version + ")")
   println("  module_sha256=" + report.module_sha256)

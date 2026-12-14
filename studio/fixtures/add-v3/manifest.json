@@ -1,0 +1,132 @@
+{
+  "format": "liwenfuel-studio-bundle/1",
+  "generated_at": "2026-12-10T18:41:15.550Z",
+  "tool": "liwenfuel@0.3.0",
+  "module": {
+    "file": "module.wasm",
+    "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+    "bytes": 39
+  },
+  "rule_id": "29c4f2e4f979920a",
+  "files": [
+    {
+      "file": "module.wasm",
+      "kind": "wasm",
+      "bytes": 39,
+      "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18"
+    },
+    {
+      "file": "metered.wasm",
+      "kind": "wasm-metered",
+      "bytes": 1387,
+      "sha256": "819aec6589936bd44964e9d2df97e7b51d53f7c7c47cdcfae61d56783b432dfb"
+    },
+    {
+      "file": "instrument.json",
+      "kind": "instrument",
+      "bytes": 719,
+      "sha256": "23e58520ecc28c863705e30d235530f6a0c7311c15957dec454c68b94a72f78b"
+    },
+    {
+      "file": "verify.json",
+      "kind": "verify",
+      "bytes": 296,
+      "sha256": "d774b4817f1898eb200ab810c6801ed2a53f09e8870e6060fa2fe800c8f623fa"
+    },
+    {
+      "file": "inspect.json",
+      "kind": "inspect",
+      "bytes": 625,
+      "sha256": "89060b63337684b707d2480ee979fd38305194e67192d45682af657ee0940b73"
+    },
+    {
+      "file": "cost-table.json",
+      "kind": "costTable",
+      "bytes": 15845,
+      "sha256": "a44d286bd7398d538657144943dccdaf3fb1318bbabb080937b5cea863997443"
+    },
+    {
+      "file": "analysis.json",
+      "kind": "analysis",
+      "bytes": 2531,
+      "sha256": "f25e91aaaacee9d95b1d6772fecb28b90b3706c781ac080c7a184d315d73f4bc"
+    },
+    {
+      "file": "bound-0-run.json",
+      "kind": "bound",
+      "bytes": 132,
+      "sha256": "973431b9e5613920a79dc8e1d60e97b1cd893368a73bd8f43f472e736154f652",
+      "export": "run"
+    }
+  ],
+  "limitations": [
+    "bound reports and verification reports carry no module digest in their current shape; identity is limited to file pairing and the instrument report's input.sha256"
+  ],
+  "commands": [
+    {
+      "label": "inspect",
+      "argv": [
+        "<cli>",
+        "inspect",
+        "<bundle>/module.wasm",
+        "--analysis",
+        "--json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "label": "cost-table",
+      "argv": [
+        "<cli>",
+        "cost-table",
+        "--json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "label": "instrument",
+      "argv": [
+        "<cli>",
+        "instrument",
+        "<bundle>/module.wasm",
+        "-o",
+        "<bundle>/metered.wasm",
+        "--report",
+        "<bundle>/instrument.json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "label": "verify",
+      "argv": [
+        "<cli>",
+        "verify",
+        "<bundle>/metered.wasm",
+        "--original",
+        "<bundle>/module.wasm",
+        "--json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "label": "bound[run]",
+      "argv": [
+        "<cli>",
+        "bound",
+        "<bundle>/module.wasm",
+        "--export",
+        "run",
+        "--json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    }
+  ],
+  "warnings": [],
+  "issues": [],
+  "bound_errors": []
+}

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/contracts/verify-report.v1.schema.json",
+  "title": "LIWENFuel verify report v1",
+  "description": "Shape emitted by `liwenfuel verify <metered> --original <module> --json`. The report carries no module digest; erased_sha256 is the post-erasure digest and must not be compared to the original module hash.",
+  "type": "object",
+  "required": ["ok", "verification_level", "erased_sha256", "violations", "stats"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "report-v1" },
+    "ok": { "type": "boolean" },
+    "verification_level": { "enum": ["structural", "original-bound", "conditional-bound"] },
+    "erased_sha256": { "type": "string", "pattern": "^([0-9a-f]{64})?$" },
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "func", "offset", "message"],
+        "additionalProperties": false,
+        "properties": {
+          "code": { "type": "string", "pattern": "^VF-[0-9]{3}$" },
+          "func": { "type": ["integer", "null"], "minimum": 0 },
+          "offset": { "type": ["integer", "null"], "minimum": 0 },
+          "message": { "type": "string" }
+        }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "required": ["functions_checked", "charge_points", "max_segment_cost"],
+      "additionalProperties": false,
+      "properties": {
+        "functions_checked": { "type": "integer", "minimum": 0 },
+        "charge_points": { "type": "integer", "minimum": 0 },
+        "max_segment_cost": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

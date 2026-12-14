@@ -37,7 +37,7 @@ async fn cmd_gc_check_cost(argv : Array[String]) -> Int32 {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2
       }
-      try @gcprofile.gc_cost_report_check_for(text, profile) catch {
+      try @gcprofile_legacy.gc_cost_report_check_for(text, profile) catch {
         error => {
           eprintln("gc-check-cost: " + error.describe())
           return 2
@@ -48,10 +48,10 @@ async fn cmd_gc_check_cost(argv : Array[String]) -> Int32 {
     }
     None => {
       let model = match opts.profile {
-        Some("gc-restricted-1") => @gcprofile.gc_cost_model_report_v1()
-        _ => @gcprofile.gc_cost_model_report()
+        Some("gc-restricted-1") => @gcprofile_legacy.gc_cost_model_report_v1()
+        _ => @gcprofile_legacy.gc_cost_model_report()
       }
-      @gcprofile.gc_cost_check_for(model, profile)
+      @gcprofile_legacy.gc_cost_check_for(model, profile)
     }
   }
   let text = check.to_json() + "\n"
@@ -82,7 +82,7 @@ async fn cmd_gc_check_cost(argv : Array[String]) -> Int32 {
 }
 
 ///|
-fn print_gc_cost_check_summary(check : @gcprofile.GcCostCheckReport) -> Unit {
+fn print_gc_cost_check_summary(check : @gcprofile_legacy.GcCostCheckReport) -> Unit {
   println("gc-check-cost: " + check.status + " (" + check.profile_version + ")")
   println("  cost_model=" + check.cost_model)
   println("  expected_model_sha256=" + check.expected_model_sha256)

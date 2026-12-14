@@ -48,6 +48,11 @@ const V8_EXEC_SOURCE : String =
   "// LF_EXPECT_SHA256：调用方校验过的字节摘要。执行器在实例化前重算一次，\n" +
   "// 不一致就拒绝——临时文件即使被替换，被执行的也不会是未经校验的内容。\n" +
   "const expectSha = process.env.LF_EXPECT_SHA256;\n" +
+  "// 多维预算：栈深 / 内存页 / 表元素，以及 trace-v1 摘要读取。\n" +
+  "const depthEnv = process.env.LF_DEPTH;\n" +
+  "const memPagesEnv = process.env.LF_MEM_PAGES;\n" +
+  "const tblElemsEnv = process.env.LF_TBL_ELEMS;\n" +
+  "const traceReq = process.env.LF_TRACE === \"1\";\n" +
   "const out = {\n" +
   "  engine: \"v8\",\n" +
   "  engineVersion: process.versions.v8,\n" +
@@ -187,6 +192,38 @@ const V8_EXEC_SOURCE : String =
   "}\n" +
   "out.fuelBefore = fuelBefore;\n" +
   "\n" +
+  "// 多维配额：在同一实例上、调用前写入。没有对应 ABI 导出时显式记录未设置，\n" +
+  "// 不静默假装配额生效。\n" +
+  "const setQuota = (label, env, exportName) => {\n" +
+  "  if (env === undefined || env === \"\") return null;\n" +
+  "  if (typeof inst.exports[exportName] !== \"function\") {\n" +
+  "    out.quotaError = label + \" requested but \" + exportName + \" is missing\";\n" +
+  "    return null;\n" +
+  "  }\n" +
+  "  try {\n" +
+  "    const value = Number(env);\n" +
+  "    if (!Number.isInteger(value) || value < 0) {\n" +
+  "      out.quotaError = label + \" is not a non-negative i32: \" + env;\n" +
+  "      return null;\n" +
+  "    }\n" +
+  "    inst.exports[exportName](value);\n" +
+  "    return value;\n" +
+  "  } catch (e) {\n" +
+  "    out.quotaError = exportName + \" failed: \" + String(e);\n" +
+  "    return null;\n" +
+  "  }\n" +
+  "};\n" +
+  "out.depthLimit = setQuota(\"depth\", depthEnv, \"__lf_depth_limit_set\");\n" +
+  "out.memPages = setQuota(\"mem-pages\", memPagesEnv, \"__lf_mem_cap_set\");\n" +
+  "out.tblElems = setQuota(\"tbl-elems\", tblElemsEnv, \"__lf_tbl_cap_set\");\n" +
+  "if (out.quotaError !== undefined) {\n" +
+  "  out.ok = false;\n" +
+  "  out.stage = \"quota\";\n" +
+  "  out.error = out.quotaError;\n" +
+  "  console.log(JSON.stringify(out));\n" +
+  "  process.exit(0);\n" +
+  "}\n" +
+  "\n" +
   "let trapped = false;\n" +
   "let result = null;\n" +
   "try {\n" +
@@ -228,14 +265,37 @@ const V8_EXEC_SOURCE : String =
   "out.result = typeof result === \"bigint\" ? result.toString() : result;\n" +
   "out.status = status;\n" +
   "out.fuel = fuel;\n" +
+  "// trace-v1：同一实例上读取摘要与边计数。没有 trace 注入时字段保持 null。\n" +
+  "if (traceReq) {\n" +
+  "  try {\n" +
+  "    if (typeof inst.exports.__lf_trace_get === \"function\") {\n" +
+  "      out.traceHash = String(inst.exports.__lf_trace_get());\n" +
+  "    }\n" +
+  "  } catch (e) {}\n" +
+  "  try {\n" +
+  "    if (typeof inst.exports.__lf_trace_edges_get === \"function\") {\n" +
+  "      out.traceEdges = String(inst.exports.__lf_trace_edges_get());\n" +
+  "    }\n" +
+  "  } catch (e) {}\n" +
+  "}\n" +
+  "// G_STATUS 0..5：0 为普通 guest trap，1 燃料，2 栈深，3 内存配额，\n" +
+  "// 4 表配额，5 策略拒绝。未识别的状态保持 unclassified_trap。\n" +
   "out.class =\n" +
   "  !trapped\n" +
   "    ? \"completed\"\n" +
   "    : status === 1\n" +
   "      ? \"fuel_exhausted\"\n" +
-  "      : status === 0\n" +
-  "        ? \"guest_trap\"\n" +
-  "        : \"unclassified_trap\";\n" +
+  "      : status === 2\n" +
+  "        ? \"stack_exceeded\"\n" +
+  "        : status === 3\n" +
+  "          ? \"memory_quota\"\n" +
+  "          : status === 4\n" +
+  "            ? \"table_quota\"\n" +
+  "            : status === 5\n" +
+  "              ? \"policy_trap\"\n" +
+  "              : status === 0\n" +
+  "                ? \"guest_trap\"\n" +
+  "                : \"unclassified_trap\";\n" +
   "console.log(JSON.stringify(out));\n" +
   "\n" +
   "// ---------------------------------------------------------------------------\n" +

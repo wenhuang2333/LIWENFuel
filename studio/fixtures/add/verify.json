@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "verification_level": "original-bound",
+  "erased_sha256": "0ccb3fd27ff69aba36a140aaec0c8b9fdf1a766e8cecb515eeaa4b36fe8baac0",
+  "violations": [],
+  "stats": {
+    "functions_checked": 1,
+    "charge_points": 1,
+    "max_segment_cost": 3
+  }
+}
+

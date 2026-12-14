@@ -18,7 +18,11 @@ import {
   "zhanshishan/liwenfuel/src/future",
   "zhanshishan/liwenfuel/src/stream",
   "zhanshishan/liwenfuel/src/gcprofile",
+  "zhanshishan/liwenfuel/src/gcprofile_legacy",
   "zhanshishan/liwenfuel/src/identity",
+  "zhanshishan/liwenfuel/src/policy",
+  "zhanshishan/liwenfuel/src/verify_v2",
+  "zhanshishan/liwenfuel/src/wcet",
   "moonbitlang/x/fs",
   "moonbitlang/x/sys",
   "moonbitlang/async/process",
@@ -80,6 +84,7 @@ options(
     "io.mbt": [ "native" ],
     "conformance.mbt": [ "native" ],
     "levels.mbt": [ "native" ],
+    "v2_commands.mbt": [ "native" ],
   },
 )
 

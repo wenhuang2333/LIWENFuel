@@ -1,0 +1,20 @@
+{
+  "name": "liwenfuel-studio",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "LIWENFuel Studio: local-only WebAssembly cost and verification analysis UI",
+  "license": "Apache-2.0",
+  "scripts": {
+    "serve": "node tools/serve.mjs",
+    "sync:web-core": "node tools/sync-web-core.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "verify:bundle": "node tools/verify-bundle.mjs --bundle fixtures/add",
+    "verify:bundle:v2": "node tools/verify-bundle.mjs --bundle fixtures/add-v2",
+    "verify:contracts": "node tools/validate-contracts.mjs && node tools/validate-contracts.mjs --fixtures fixtures/add-v2 && node tools/validate-contracts.mjs --fixtures fixtures/add-v3",
+    "verify:all": "npm test && npm run verify:bundle && npm run verify:bundle:v2 && npm run verify:bundle:v3 && npm run verify:contracts && npm run check:opcodes",
+    "gen:opcodes": "node tools/gen-opcodes.mjs --source ../src/wasm/optable.mbt --out src/opcode-table.js",
+    "check:opcodes": "node tools/gen-opcodes.mjs --source ../src/wasm/optable.mbt --out src/opcode-table.js --check",
+    "verify:bundle:v3": "node tools/verify-bundle.mjs --bundle fixtures/add-v3"
+  }
+}

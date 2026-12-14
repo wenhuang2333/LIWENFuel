@@ -42,7 +42,7 @@ async fn cmd_gc_check_type(argv : Array[String]) -> Int32 {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2
       }
-      try @gcprofile.gc_type_report_check(bytes, text) catch {
+      try @gcprofile_legacy.gc_type_report_check(bytes, text) catch {
         e => {
           eprintln("cannot check the published GC type check: " + e.describe())
           return 2
@@ -52,7 +52,7 @@ async fn cmd_gc_check_type(argv : Array[String]) -> Int32 {
       }
     }
     None => {
-      let report = try @gcprofile.gc_type_check_report(bytes) catch {
+      let report = try @gcprofile_legacy.gc_type_check_report(bytes) catch {
         e => {
           eprintln("cannot run the GC type check: " + e.describe())
           return 2
@@ -60,7 +60,7 @@ async fn cmd_gc_check_type(argv : Array[String]) -> Int32 {
       } noraise {
         value => value
       }
-      try @gcprofile.gc_type_recheck(bytes, report) catch {
+      try @gcprofile_legacy.gc_type_recheck(bytes, report) catch {
         e => {
           eprintln("cannot recheck the GC type check: " + e.describe())
           return 2
@@ -89,7 +89,7 @@ async fn cmd_gc_check_type(argv : Array[String]) -> Int32 {
 }
 
 ///|
-fn print_gc_check_type_summary(report : @gcprofile.GcTypeRecheck) -> Unit {
+fn print_gc_check_type_summary(report : @gcprofile_legacy.GcTypeRecheck) -> Unit {
   println(
     "gc-check-type: " +
     report.status +

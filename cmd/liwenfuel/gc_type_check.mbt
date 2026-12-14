@@ -22,7 +22,7 @@ async fn cmd_gc_type_check(argv : Array[String]) -> Int32 {
     Some(value) => value
     None => return 2
   }
-  let report = try @gcprofile.gc_type_check_report(bytes) catch {
+  let report = try @gcprofile_legacy.gc_type_check_report(bytes) catch {
     @wasm.LfError::Malformed(reason, offset) => {
       eprintln("gc-type-check: LF-E001 " + reason + " at byte " + offset.to_string())
       return 2
@@ -65,7 +65,7 @@ async fn cmd_gc_type_check(argv : Array[String]) -> Int32 {
 }
 
 ///|
-fn print_gc_type_check_summary(report : @gcprofile.GcTypeCheckReport) -> Unit {
+fn print_gc_type_check_summary(report : @gcprofile_legacy.GcTypeCheckReport) -> Unit {
   println("gc-type-check: " + report.status + " (" + report.profile_version + ")")
   println("  module_sha256=" + report.module_sha256)
   println(

@@ -680,7 +680,7 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
     }
   }
   let check = try
-    @gcprofile.gc_instrument_check_v1(original, metered, None)
+    @gcprofile_legacy.gc_instrument_check_v1(original, metered, None)
   catch {
     error => {
       eprintln("gc-run: " + error.describe())
@@ -698,7 +698,7 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
     }
     return 2
   }
-  let shape = try @gcprofile.gc_run_shape_with_args(
+  let shape = try @gcprofile_legacy.gc_run_shape_with_args(
     original, export_name, opts.args,
   ) catch {
     error => {
@@ -706,10 +706,10 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
       return 2
     }
   } noraise {
-    value => value
+    value => gc_run_shape_from_legacy(value)
   }
   let export_param_kinds = try
-    @gcprofile.gc_run_export_param_kinds(original, export_name)
+    @gcprofile_legacy.gc_run_export_param_kinds(original, export_name)
   catch {
     error => {
       eprintln("gc-run: " + error.describe())
@@ -898,6 +898,10 @@ async fn gc_run_v8_side(
     args,
     budget,
     Some(@gcprofile.GC_INSTRUMENT_START_FUEL),
+    None,
+    None,
+    None,
+    false,
   )
   if code != 0 {
     return (
@@ -990,6 +994,31 @@ async fn gc_run_wasm5_side(
     class_name, !completed, result, trimmed, "null", "null", "null", "",
   )
   (side, version)
+}
+
+///|
+/// 把 `gc-restricted-1` 遗留包的形状结果转换为现行运行报告类型。
+fn gc_run_shape_from_legacy(
+  shape : @gcprofile_legacy.GcRunShape,
+) -> @gcprofile.GcRunShape {
+  {
+    export_name: shape.export_name,
+    func_index: shape.func_index,
+    body_index: shape.body_index,
+    shape: shape.shape,
+    shape_reason: shape.shape_reason,
+    body_count: shape.body_count,
+    site_count: shape.site_count,
+    static_cost_total: shape.static_cost_total,
+    expected_charge: shape.expected_charge,
+    bound_kind: shape.bound_kind,
+    bound: shape.bound,
+    reachable_body_count: shape.reachable_body_count,
+    reachable_site_count: shape.reachable_site_count,
+    call_edge_count: shape.call_edge_count,
+    max_body_executions: shape.max_body_executions,
+    control_flow_opcodes: shape.control_flow_opcodes,
+  }
 }
 
 ///|

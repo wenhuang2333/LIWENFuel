@@ -1,0 +1,31 @@
+{
+  "spec": "LFS-1",
+  "tool": "liwenfuel@0.1.0",
+  "rule_id": "29c4f2e4f979920a",
+  "rule_sha256": "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055",
+  "policy": "eager",
+  "enforcement": "strict",
+  "emit": "inline",
+  "start_fuel": 100000000,
+  "input": {
+    "bytes": 39,
+    "functions": 1,
+    "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18"
+  },
+  "output": {
+    "bytes": 1387,
+    "growth_permille": 35564
+  },
+  "plan": {
+    "charge_points": 1,
+    "max_segment_cost": 3,
+    "max_overrun_fuel": 0,
+    "dynamic_sites": {
+      "grow": 0,
+      "bulk8": 0,
+      "bulk1": 0
+    },
+    "flat_table_ops": 0
+  },
+  "warnings": []
+}

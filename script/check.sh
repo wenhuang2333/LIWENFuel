@@ -199,7 +199,7 @@ echo "== 2. four-backend check --deny-warn =="
 for t in wasm wasm-gc js native; do
   echo "   [$t] check"
   moon check --target "$t" --deny-warn \
-    src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab src/symbolic src/engine src/identity src/liwenfuel src/proof src/contract src/abi src/gate src/invocation src/component src/future src/stream src/gcprofile
+    src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab src/symbolic src/engine src/identity src/liwenfuel src/proof src/contract src/abi src/gate src/invocation src/component src/future src/stream src/gcprofile src/gcprofile_legacy src/wcet src/cfg src/policy src/opt src/trace src/verify_v2 src/web_abi
 done
 echo "   [native] check cli"
 moon check --target native --deny-warn cmd/liwenfuel
@@ -210,7 +210,7 @@ done
 
 GATE_STAGE="four-backend unit tests"
 echo "== 3. four-backend test =="
-LIBPKGS="src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab src/symbolic src/engine src/identity src/liwenfuel src/proof src/contract src/abi src/gate src/invocation src/component src/future src/stream src/gcprofile"
+LIBPKGS="src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab src/symbolic src/engine src/identity src/liwenfuel src/proof src/contract src/abi src/gate src/invocation src/component src/future src/stream src/gcprofile src/gcprofile_legacy src/wcet src/cfg src/policy src/opt src/trace src/verify_v2 src/web_abi"
 for t in wasm wasm-gc js native; do
   for p in $LIBPKGS; do
     echo "   [$t] test $p"

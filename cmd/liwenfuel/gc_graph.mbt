@@ -23,7 +23,7 @@ async fn cmd_gc_type_graph(argv : Array[String]) -> Int32 {
     Some(value) => value
     None => return 2
   }
-  let report = try @gcprofile.gc_type_graph_report(bytes) catch {
+  let report = try @gcprofile_legacy.gc_type_graph_report(bytes) catch {
     @wasm.LfError::Malformed(reason, offset) => {
       eprintln("gc-type-graph: LF-E001 " + reason + " at byte " + offset.to_string())
       return 2
@@ -62,7 +62,7 @@ async fn cmd_gc_type_graph(argv : Array[String]) -> Int32 {
 }
 
 ///|
-fn print_gc_type_graph_summary(report : @gcprofile.GcTypeGraphReport) -> Unit {
+fn print_gc_type_graph_summary(report : @gcprofile_legacy.GcTypeGraphReport) -> Unit {
   println("gc-type-graph: " + report.status + " (" + report.profile_version + ")")
   println("  module_sha256=" + report.module_sha256)
   println(

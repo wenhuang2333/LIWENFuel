@@ -65,6 +65,42 @@ pub struct Opts {
   mut admission_only : Bool
   /// `--receipt`：gc-run 额外写出的 GC 运行期收据
   mut receipt : String?
+  /// `--stack-depth N`：gc-restricted-2 栈深守卫上限
+  mut stack_depth_guard : Int?
+  /// `--nan-canon`：gc-restricted-2 NaN 规范化
+  mut nan_canon : Bool
+  /// `--v2`：选择 LFS-2 命令路径（verify / bound）
+  mut v2 : Bool
+  /// `--opt-slack N`：证明守恒合并的有界松弛
+  mut opt_slack : Int64?
+  /// `--no-opt`：关闭 opt-v1 优化
+  mut no_opt : Bool
+  /// `--witness FILE`：读取或写出 OptWitness JSON
+  mut witness : String?
+  /// `--cert-out FILE`：写出 cert-v2 JSON
+  mut cert_out : String?
+  /// `--stack-mode`：unit_depth / weighted_frame
+  mut stack_mode : String?
+  /// `--mem-pages N`：内存页预算（govern policy / run / admit）
+  mut mem_pages : Int64?
+  /// `--tbl-elems N`：表元素预算
+  mut tbl_elems : Int64?
+  /// `--forbid-floats`
+  mut forbid_floats : Bool
+  /// `--trace digest|bitmap`：trace-v1 模式（trace instrument / run）
+  mut trace : String?
+  /// `--trace-out FILE`：写出 trace 摘要
+  mut trace_out : String?
+  /// `--bound FILE`：admit 读取的 bound-v2 报告
+  mut bound_file : String?
+  /// `--depth N`：栈深预算
+  mut depth_limit : Int?
+  /// `--independent`：V5 独立线扫验证
+  mut independent : Bool
+  /// `--mode`：trace 注入模式（digest / bitmap）
+  mut mode : String?
+  /// `--lcov FILE`：写出 LCOV 边覆盖率
+  mut lcov : String?
 }
 
 ///|
@@ -103,6 +139,24 @@ fn empty_opts() -> Opts {
     under_bound: None,
     admission_only: false,
     receipt: None,
+    stack_depth_guard: None,
+    nan_canon: false,
+    v2: false,
+    opt_slack: None,
+    no_opt: false,
+    witness: None,
+    cert_out: None,
+    stack_mode: None,
+    mem_pages: None,
+    tbl_elems: None,
+    forbid_floats: false,
+    trace: None,
+    trace_out: None,
+    bound_file: None,
+    depth_limit: None,
+    independent: false,
+    mode: None,
+    lcov: None,
   }
 }
 
@@ -192,6 +246,60 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
     } else if a == "--receipt" {
       i = i + 1
       o.receipt = Some(need(argv, i, "--receipt"))
+    } else if a == "--stack-depth" {
+      i = i + 1
+      o.stack_depth_guard = Some(parse_i64(need(argv, i, "--stack-depth")).to_int())
+    } else if a == "--nan-canon" {
+      o.nan_canon = true
+    } else if a == "--v2" {
+      o.v2 = true
+    } else if a == "--opt-slack" {
+      i = i + 1
+      o.opt_slack = Some(parse_i64(need(argv, i, "--opt-slack")))
+    } else if a == "--no-opt" {
+      o.no_opt = true
+    } else if a == "--witness" {
+      i = i + 1
+      o.witness = Some(need(argv, i, "--witness"))
+    } else if a == "--cert-out" {
+      i = i + 1
+      o.cert_out = Some(need(argv, i, "--cert-out"))
+    } else if a == "--stack-mode" {
+      i = i + 1
+      o.stack_mode = Some(need(argv, i, "--stack-mode"))
+    } else if a == "--mem-pages" {
+      i = i + 1
+      o.mem_pages = Some(parse_i64(need(argv, i, "--mem-pages")))
+    } else if a == "--tbl-elems" {
+      i = i + 1
+      o.tbl_elems = Some(parse_i64(need(argv, i, "--tbl-elems")))
+    } else if a == "--forbid-floats" {
+      o.forbid_floats = true
+    } else if a == "--trace" {
+      // `--trace` 可作开关（默认 digest），也可带一个模式值。
+      if i + 1 < argv.length() && !argv[i + 1].has_prefix("-") {
+        i = i + 1
+        o.trace = Some(need(argv, i, "--trace"))
+      } else {
+        o.trace = Some("digest")
+      }
+    } else if a == "--trace-out" {
+      i = i + 1
+      o.trace_out = Some(need(argv, i, "--trace-out"))
+    } else if a == "--bound" {
+      i = i + 1
+      o.bound_file = Some(need(argv, i, "--bound"))
+    } else if a == "--depth" {
+      i = i + 1
+      o.depth_limit = Some(parse_i64(need(argv, i, "--depth")).to_int())
+    } else if a == "--independent" {
+      o.independent = true
+    } else if a == "--mode" {
+      i = i + 1
+      o.mode = Some(need(argv, i, "--mode"))
+    } else if a == "--lcov" {
+      i = i + 1
+      o.lcov = Some(need(argv, i, "--lcov"))
     } else if a == "--under-bound" {
       i = i + 1
       o.under_bound = Some(need(argv, i, "--under-bound"))

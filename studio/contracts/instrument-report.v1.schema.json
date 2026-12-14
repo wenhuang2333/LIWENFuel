@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/contracts/instrument-report.v1.schema.json",
+  "title": "LIWENFuel instrument report v1",
+  "description": "Shape emitted by `liwenfuel instrument <module> -o <metered> --report <file>`. The report is the only source of the plan metadata Studio displays.",
+  "type": "object",
+  "required": ["spec", "tool", "rule_id", "policy", "emit", "start_fuel", "input", "output", "plan", "warnings"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "report-v1" },
+    "spec": { "const": "LFS-1" },
+    "tool": { "type": "string" },
+    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "rule_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "policy": { "type": "string" },
+    "enforcement": { "type": "string" },
+    "emit": { "type": "string" },
+    "start_fuel": { "type": "integer" },
+    "input": {
+      "type": "object",
+      "required": ["bytes", "functions", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "bytes": { "type": "integer", "minimum": 0 },
+        "functions": { "type": "integer", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "output": {
+      "type": "object",
+      "required": ["bytes", "growth_permille"],
+      "additionalProperties": false,
+      "properties": {
+        "bytes": { "type": "integer", "minimum": 0 },
+        "growth_permille": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "required": ["charge_points", "max_segment_cost", "dynamic_sites", "flat_table_ops"],
+      "additionalProperties": false,
+      "properties": {
+        "charge_points": { "type": "integer", "minimum": 0 },
+        "max_segment_cost": { "type": "integer", "minimum": 0 },
+        "max_overrun_fuel": { "type": "integer", "minimum": 0 },
+        "dynamic_sites": {
+          "type": "object",
+          "required": ["grow", "bulk8", "bulk1"],
+          "additionalProperties": false,
+          "properties": {
+            "grow": { "type": "integer", "minimum": 0 },
+            "bulk8": { "type": "integer", "minimum": 0 },
+            "bulk1": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "flat_table_ops": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "warnings": { "type": "array", "items": { "type": "string" } }
+  }
+}

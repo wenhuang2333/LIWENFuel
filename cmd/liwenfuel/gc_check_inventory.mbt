@@ -47,7 +47,7 @@ async fn cmd_gc_check_inventory(argv : Array[String]) -> Int32 {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2
       }
-      try @gcprofile.gc_inventory_report_check_for(
+      try @gcprofile_legacy.gc_inventory_report_check_for(
         bytes, inventory_text, profile,
       ) catch {
         e => {
@@ -59,7 +59,7 @@ async fn cmd_gc_check_inventory(argv : Array[String]) -> Int32 {
       }
     }
     None => {
-      let report = @gcprofile.gc_instruction_inventory_report_for(
+      let report = @gcprofile_legacy.gc_instruction_inventory_report_for(
         bytes, profile,
       ) catch {
         e => {
@@ -69,7 +69,7 @@ async fn cmd_gc_check_inventory(argv : Array[String]) -> Int32 {
       } noraise {
         r => r
       }
-      try @gcprofile.gc_inventory_check_for(bytes, report, profile) catch {
+      try @gcprofile_legacy.gc_inventory_check_for(bytes, report, profile) catch {
         e => {
           eprintln("cannot check the inventory: " + e.describe())
           return 2
@@ -98,7 +98,7 @@ async fn cmd_gc_check_inventory(argv : Array[String]) -> Int32 {
 }
 
 ///|
-fn print_gc_inventory_check_summary(report : @gcprofile.GcInventoryCheck) -> Unit {
+fn print_gc_inventory_check_summary(report : @gcprofile_legacy.GcInventoryCheck) -> Unit {
   println(
     "gc-check-inventory: " +
     report.status +

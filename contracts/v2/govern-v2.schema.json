@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/contracts/v2/govern-v2.schema.json",
+  "title": "LIWENFuel govern-v2 report",
+  "description": "Output of `liwenfuel govern <in.wasm> -o <out.wasm> --json`.",
+  "type": "object",
+  "required": ["schema_version", "ok", "output", "cert_v2", "opt_witness", "enabled_passes", "verify_initial"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "govern-v2" },
+    "ok": { "type": "boolean" },
+    "output": { "type": "string" },
+    "cert_v2": { "type": "object" },
+    "opt_witness": {
+      "type": "string",
+      "description": "A JSON string (double-encoded) so a browser can pass it back to web_verify_v2 unchanged."
+    },
+    "enabled_passes": {
+      "type": "array",
+      "items": { "type": "string" },
+      "minItems": 1
+    },
+    "verify_initial": { "$ref": "verify-v2.schema.json" }
+  }
+}

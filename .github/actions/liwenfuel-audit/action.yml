@@ -70,6 +70,30 @@ inputs:
   required-verification-level:
     description: Verification level the admitted proof must reach, as original-bound, conditional-bound or unconditional-bound. Requires proof-policy.
     required: false
+  mode:
+    description: Audit mode. core-v1 keeps the historical bound/instrument/verify flow; govern-v2, gc-restricted-2 and component-check select the LFS-2 branches.
+    required: false
+    default: core-v1
+  policy:
+    description: LFS-2 policy JSON for govern-v2 (and the determinism check). Optional.
+    required: false
+  max-fuel-bound:
+    description: Reject a bound-v2 fuel upper bound above this value. Also acts as the audit budget for v2 modes.
+    required: false
+  max-stack-depth:
+    description: Reject a bound-v2 static stack depth above this value.
+    required: false
+  max-mem-pages:
+    description: Reject a bound-v2 static memory-page bound above this value.
+    required: false
+  enforce-determinism:
+    description: Require the LFS-2 policy to canonicalize NaN outputs.
+    required: false
+    default: "false"
+  upload-certificate:
+    description: Upload the emitted cert-v2 JSON as a workflow artifact.
+    required: false
+    default: "false"
 outputs:
   bound:
     description: Static bound reported for the export.
@@ -148,6 +172,13 @@ runs:
         AUDIT_SYMBOLIC_PARAMS: ${{ inputs.symbolic-params }}
         AUDIT_INVOKE_ARGS: ${{ inputs.invoke-args-json }}
         AUDIT_CLI_PATH: ${{ inputs.cli-path }}
+        AUDIT_MODE: ${{ inputs.mode }}
+        AUDIT_POLICY: ${{ inputs.policy }}
+        AUDIT_MAX_FUEL_BOUND: ${{ inputs.max-fuel-bound }}
+        AUDIT_MAX_STACK_DEPTH: ${{ inputs.max-stack-depth }}
+        AUDIT_MAX_MEM_PAGES: ${{ inputs.max-mem-pages }}
+        AUDIT_ENFORCE_DETERMINISM: ${{ inputs.enforce-determinism }}
+        AUDIT_UPLOAD_CERTIFICATE: ${{ inputs.upload-certificate }}
       run: |
         AUDIT_CLI=""
         if [ "$ACTION_READY" = "true" ]; then
@@ -167,6 +198,13 @@ runs:
           --symbolic-params "$AUDIT_SYMBOLIC_PARAMS" \
           --invoke-args-json "$AUDIT_INVOKE_ARGS" \
           --cli "$AUDIT_CLI" \
+          --mode "${AUDIT_MODE:-core-v1}" \
+          --policy "$AUDIT_POLICY" \
+          --max-fuel-bound "$AUDIT_MAX_FUEL_BOUND" \
+          --max-stack-depth "$AUDIT_MAX_STACK_DEPTH" \
+          --max-mem-pages "$AUDIT_MAX_MEM_PAGES" \
+          --enforce-determinism "${AUDIT_ENFORCE_DETERMINISM:-false}" \
+          --upload-certificate "${AUDIT_UPLOAD_CERTIFICATE:-false}" \
           --out "$AUDIT_OUT"
         AUDIT_RC=$?
         set -e
@@ -635,6 +673,56 @@ runs:
       with:
         name: liwenfuel-audit-${{ steps.audit.outputs.run-id || 'unavailable' }}
         path: ${{ steps.audit.outputs.artifact-dir }}/
+        if-no-files-found: error
+    - name: Publish v2 step summary
+      if: always() && inputs.mode != 'core-v1'
+      shell: bash
+      env:
+        AUDIT_MODE: ${{ inputs.mode }}
+        AUDIT_OUT: ${{ inputs.out }}
+      run: |
+        python3 - <<'PY'
+        import json
+        import os
+        from pathlib import Path
+
+        path = Path(os.environ["AUDIT_OUT"]).expanduser() / "v2-summary.json"
+        mode = os.environ.get("AUDIT_MODE", "")
+        lines = [f"## LIWENFuel audit ({mode})", ""]
+        if not path.is_file():
+            lines.append("No v2 summary was produced.")
+        else:
+            try:
+                summary = json.loads(path.read_text(encoding="utf-8"))
+            except ValueError:
+                lines.append("The v2 summary is not valid JSON.")
+            else:
+                decision = summary.get("decision", "fail")
+                lines += [
+                    f"- Decision: **{decision}**",
+                    f"- Bound: {summary.get('bound')}",
+                    f"- Budget: {summary.get('budget')}",
+                    f"- Growth: {summary.get('growth_permille')} permille",
+                    "",
+                    "| Command | Status | Exit |",
+                    "| --- | --- | --- |",
+                ]
+                for name, command in (summary.get("commands") or {}).items():
+                    lines.append(f"| {name} | {command.get('status')} | {command.get('exit_code')} |")
+                problems = summary.get("problems") or []
+                if problems:
+                    lines += ["", "### Problems"]
+                    lines += [f"- {problem}" for problem in problems]
+        lines.append("")
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary_file:
+            summary_file.write("\n".join(lines))
+        PY
+    - name: Upload certificate
+      if: always() && inputs.upload-certificate == 'true'
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: liwenfuel-certificate-${{ steps.audit.outputs.run-id || 'unavailable' }}
+        path: ${{ inputs.out }}/certificate.json
         if-no-files-found: error
     - name: Enforce proof gate
       id: proof

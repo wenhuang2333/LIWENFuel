@@ -1,0 +1,372 @@
+{
+  "schema_version": "lia-policy-vectors-v2",
+  "policy_schema_version": "policy-v1",
+  "abi_version": "lfs-abi-v2",
+  "spec": "LFS-2",
+  "description": "Public LFS-2 safety vectors shared with the LIA ecosystem: memory-quota wraparound, stack-depth admission, NaN canonicalization, and dynamic fuel bounds. Each vector embeds its Wasm module and the policy-v1 document it is checked against.",
+  "vectors": [
+    {
+      "id": "memory-wraparound",
+      "category": "memory_quota",
+      "description": "A module whose declared initial memory exceeds the policy page quota is refused before any runtime growth can wrap the host allocation.",
+      "policy": {
+        "schema_version": "policy-v1",
+        "fuel": {
+          "enforcement": "strict",
+          "start_fuel": 1000000,
+          "max_segment_cost": 8
+        },
+        "memory_quota": {
+          "max_pages": 1,
+          "on_exceed": "trap_status",
+          "enforce_static_initial": true
+        },
+        "table_quota": {
+          "max_elems": 1024,
+          "on_exceed": "trap_status"
+        },
+        "stack_depth": {
+          "mode": "unit_depth",
+          "max_limit": 256,
+          "elide_leaf": false
+        },
+        "determinism": {
+          "canonicalize_nan": true,
+          "reject_nondet_imports": true,
+          "reject_mutable_imported_globals": true,
+          "forbid_floats": false
+        },
+        "capability": {
+          "allow_modules": [],
+          "deny_modules": [],
+          "deny_patterns": [],
+          "max_imported_functions": 1024,
+          "forbid_start_function": false,
+          "forbid_mutable_imported_globals": true
+        },
+        "opt": null,
+        "trace": {
+          "enabled": false,
+          "mode": "digest",
+          "include_edges": true
+        }
+      },
+      "module": {
+        "wat": "(module\n  (memory 2)\n  (func (export \"run\") (result i32) i32.const 0))",
+        "wasm_base64": "AGFzbQEAAAABBQFgAAF/AwIBAAUDAQACBwcBA3J1bgAACgYBBABBAAs=",
+        "bytes": 41,
+        "sha256": "be1846c54949701a540e921f6880229562e8e6c8ff4e02ba0b608aacaa88a4cf"
+      },
+      "cases": [
+        {
+          "name": "initial-memory-exceeds-max-pages",
+          "command": "govern",
+          "export": "run",
+          "expect": {
+            "exit_code": 2,
+            "stderr_contains": [
+              "LF-V202",
+              "LF-P003"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "tail-call-stack-depth",
+      "category": "stack_depth",
+      "description": "Static stack-depth analysis rejects unbounded recursion and reports the exact depth of a finite call chain so a policy can admit or refuse it.",
+      "policy": {
+        "schema_version": "policy-v1",
+        "fuel": {
+          "enforcement": "strict",
+          "start_fuel": 1000000,
+          "max_segment_cost": 8
+        },
+        "memory_quota": {
+          "max_pages": 64,
+          "on_exceed": "trap_status",
+          "enforce_static_initial": true
+        },
+        "table_quota": {
+          "max_elems": 1024,
+          "on_exceed": "trap_status"
+        },
+        "stack_depth": {
+          "mode": "unit_depth",
+          "max_limit": 8,
+          "elide_leaf": false
+        },
+        "determinism": {
+          "canonicalize_nan": true,
+          "reject_nondet_imports": true,
+          "reject_mutable_imported_globals": true,
+          "forbid_floats": false
+        },
+        "capability": {
+          "allow_modules": [],
+          "deny_modules": [],
+          "deny_patterns": [],
+          "max_imported_functions": 1024,
+          "forbid_start_function": false,
+          "forbid_mutable_imported_globals": true
+        },
+        "opt": null,
+        "trace": {
+          "enabled": false,
+          "mode": "digest",
+          "include_edges": true
+        }
+      },
+      "module": {
+        "wat": "(module\n  (func $d (param $n i32) (result i32)\n    local.get $n\n    i32.eqz\n    if (result i32)\n      i32.const 0\n    else\n      local.get $n\n      i32.const 1\n      i32.sub\n      call $d\n      i32.const 1\n      i32.add\n    end)\n  (func (export \"run\") (result i32) i32.const 64 call $d))",
+        "wasm_base64": "AGFzbQEAAAABCgJgAX8Bf2AAAX8DAwIAAQcHAQNydW4AAQofAhUAIABFBH9BAAUgAEEBaxAAQQFqCwsHAEHAABAACw==",
+        "bytes": 67,
+        "sha256": "3e55827fb1bae037e6b7fd82d0e890992a154e75bc4a65821983c4516385d412"
+      },
+      "cases": [
+        {
+          "name": "unbounded-recursion",
+          "command": "bound",
+          "export": "run",
+          "params": [],
+          "expect": {
+            "exit_code": 3,
+            "status": "unbounded",
+            "explanation_reason_code": "RECURSION_DETECTED"
+          }
+        }
+      ],
+      "companion_module": {
+        "wat": "(module\n  (func $f0 (result i32) call $f1)\n  (func $f1 (result i32) call $f2)\n  (func $f2 (result i32) call $f3)\n  (func $f3 (result i32) call $f4)\n  (func $f4 (result i32) call $f5)\n  (func $f5 (result i32) call $f6)\n  (func $f6 (result i32) call $f7)\n  (func $f7 (result i32) call $f8)\n  (func $f8 (result i32) call $f9)\n  (func $f9 (result i32) call $f10)\n  (func $f10 (result i32) call $f11)\n  (func $f11 (result i32) i32.const 11)\n  (func (export \"run\") (result i32) call $f0))",
+        "wasm_base64": "AGFzbQEAAAABBQFgAAF/Aw4NAAAAAAAAAAAAAAAAAAcHAQNydW4ADApCDQQAEAELBAAQAgsEABADCwQAEAQLBAAQBQsEABAGCwQAEAcLBAAQCAsEABAJCwQAEAoLBAAQCwsEAEELCwQAEAAL",
+        "bytes": 108,
+        "sha256": "9c2f1d79f1887da0064352d963f89e54881fc39a30c56ecf070e5e2137b31241"
+      },
+      "companion_cases": [
+        {
+          "name": "finite-call-chain",
+          "command": "bound",
+          "export": "run",
+          "params": [],
+          "expect": {
+            "exit_code": 0,
+            "status": "bounded",
+            "max_depth": 13,
+            "fuel_poly": "61",
+            "fuel_upper": 61
+          }
+        }
+      ]
+    },
+    {
+      "id": "nan-canonicalization",
+      "category": "determinism",
+      "description": "When canonicalize_nan is enabled the governor keeps the NaN canonicalization pass and records it in cert-v2; when floats are forbidden the same module is refused.",
+      "policy": {
+        "schema_version": "policy-v1",
+        "fuel": {
+          "enforcement": "strict",
+          "start_fuel": 1000000,
+          "max_segment_cost": 8
+        },
+        "memory_quota": {
+          "max_pages": 64,
+          "on_exceed": "trap_status",
+          "enforce_static_initial": true
+        },
+        "table_quota": {
+          "max_elems": 1024,
+          "on_exceed": "trap_status"
+        },
+        "stack_depth": {
+          "mode": "unit_depth",
+          "max_limit": 256,
+          "elide_leaf": false
+        },
+        "determinism": {
+          "canonicalize_nan": true,
+          "reject_nondet_imports": true,
+          "reject_mutable_imported_globals": true,
+          "forbid_floats": false
+        },
+        "capability": {
+          "allow_modules": [],
+          "deny_modules": [],
+          "deny_patterns": [],
+          "max_imported_functions": 1024,
+          "forbid_start_function": false,
+          "forbid_mutable_imported_globals": true
+        },
+        "opt": null,
+        "trace": {
+          "enabled": false,
+          "mode": "digest",
+          "include_edges": true
+        }
+      },
+      "module": {
+        "wat": "(module\n  (func (export \"run\") (result f32) f32.const nan))",
+        "wasm_base64": "AGFzbQEAAAABBQFgAAF9AwIBAAcHAQNydW4AAAoJAQcAQwAAwH8L",
+        "bytes": 39,
+        "sha256": "6ba1c35c15802ae71808aa51feb45cef86e3f093f0cb19d8f0faada8a49a78bf"
+      },
+      "cases": [
+        {
+          "name": "canonicalize-nan-enabled",
+          "command": "govern",
+          "export": "run",
+          "expect": {
+            "exit_code": 0,
+            "enabled_passes_contains": [
+              "nan"
+            ]
+          }
+        }
+      ],
+      "companion_policy": {
+        "schema_version": "policy-v1",
+        "fuel": {
+          "enforcement": "strict",
+          "start_fuel": 1000000,
+          "max_segment_cost": 8
+        },
+        "memory_quota": {
+          "max_pages": 64,
+          "on_exceed": "trap_status",
+          "enforce_static_initial": true
+        },
+        "table_quota": {
+          "max_elems": 1024,
+          "on_exceed": "trap_status"
+        },
+        "stack_depth": {
+          "mode": "unit_depth",
+          "max_limit": 256,
+          "elide_leaf": false
+        },
+        "determinism": {
+          "canonicalize_nan": true,
+          "reject_nondet_imports": true,
+          "reject_mutable_imported_globals": true,
+          "forbid_floats": true
+        },
+        "capability": {
+          "allow_modules": [],
+          "deny_modules": [],
+          "deny_patterns": [],
+          "max_imported_functions": 1024,
+          "forbid_start_function": false,
+          "forbid_mutable_imported_globals": true
+        },
+        "opt": null,
+        "trace": {
+          "enabled": false,
+          "mode": "digest",
+          "include_edges": true
+        }
+      },
+      "companion_cases": [
+        {
+          "name": "floats-forbidden",
+          "command": "govern",
+          "export": "run",
+          "expect": {
+            "exit_code": 2,
+            "stderr_contains": [
+              "LF-V202",
+              "LF-P004"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "dynamic-cost-bound",
+      "category": "fuel_bound",
+      "description": "A parameter-driven loop gets a symbolic fuel polynomial; the same module is then governed with the optimization policy and keeps a verifiable opt witness.",
+      "policy": {
+        "schema_version": "policy-v1",
+        "fuel": {
+          "enforcement": "strict",
+          "start_fuel": 1000000,
+          "max_segment_cost": 8
+        },
+        "memory_quota": {
+          "max_pages": 64,
+          "on_exceed": "trap_status",
+          "enforce_static_initial": true
+        },
+        "table_quota": {
+          "max_elems": 1024,
+          "on_exceed": "trap_status"
+        },
+        "stack_depth": {
+          "mode": "unit_depth",
+          "max_limit": 256,
+          "elide_leaf": false
+        },
+        "determinism": {
+          "canonicalize_nan": true,
+          "reject_nondet_imports": true,
+          "reject_mutable_imported_globals": true,
+          "forbid_floats": false
+        },
+        "capability": {
+          "allow_modules": [],
+          "deny_modules": [],
+          "deny_patterns": [],
+          "max_imported_functions": 1024,
+          "forbid_start_function": false,
+          "forbid_mutable_imported_globals": true
+        },
+        "opt": {
+          "coalesce": true,
+          "max_coalesce_slack": 16,
+          "loop_consolidate": true,
+          "leaf_stack_elision": true,
+          "nan_lattice_elision": true
+        },
+        "trace": {
+          "enabled": false,
+          "mode": "digest",
+          "include_edges": true
+        }
+      },
+      "module": {
+        "wat": "(module\n  (func (export \"sum\") (param $n i32) (result i32)\n    (local $s i32)\n    block $done\n      loop $l\n        local.get $n\n        i32.eqz\n        br_if $done\n        local.get $s\n        local.get $n\n        i32.add\n        local.set $s\n        local.get $n\n        i32.const 1\n        i32.sub\n        local.set $n\n        br $l\n      end\n    end\n    local.get $s))",
+        "wasm_base64": "AGFzbQEAAAABBgFgAX8BfwMCAQAHBwEDc3VtAAAKIwEhAQF/AkADQCAARQ0BIAEgAGohASAAQQFrIQAMAAsLIAEL",
+        "bytes": 66,
+        "sha256": "a3860279a5aab9b578b730e00a028a6c2fbc3dba5b712b342f633054409c21f5"
+      },
+      "cases": [
+        {
+          "name": "symbolic-loop-bound",
+          "command": "bound",
+          "export": "sum",
+          "params": [
+            "0:0:1024"
+          ],
+          "expect": {
+            "exit_code": 0,
+            "status": "bounded",
+            "fuel_poly": "15 + 14*ceil_div(p0, 1)",
+            "fuel_upper": 14351,
+            "max_depth": 1
+          }
+        },
+        {
+          "name": "govern-with-opt",
+          "command": "govern",
+          "export": "sum",
+          "expect": {
+            "exit_code": 0,
+            "enabled_passes_contains": [
+              "opt_coalesce"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

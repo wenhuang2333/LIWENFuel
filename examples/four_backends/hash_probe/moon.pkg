@@ -1,0 +1,9 @@
+import {
+  "zhanshishan/liwenfuel/src/cert",
+  "zhanshishan/liwenfuel/src/policy",
+  "zhanshishan/liwenfuel/src/liwenfuel",
+  "zhanshishan/liwenfuel/src/wcet",
+  "moonbitlang/core/encoding/utf8",
+}
+
+pkgtype(kind: "executable")

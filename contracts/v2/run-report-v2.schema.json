@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/contracts/v2/run-report-v2.schema.json",
+  "title": "LIWENFuel run report (multidimensional)",
+  "description": "Output of `liwenfuel run <m.wasm> --invoke NAME --engine v8 --json`, extended with stack/memory/table budgets and trace-v1.",
+  "type": "object",
+  "required": ["schema_version", "engine", "engine_version", "adapter_capability", "instance_lifecycle", "budget_set", "fuel_before", "fuel_after", "fuel_used", "status", "class", "depth_limit", "mem_pages", "trace_hash", "trace_edges", "trapped", "result"],
+  "additionalProperties": true,
+  "properties": {
+    "schema_version": { "const": "report-v1" },
+    "engine": { "enum": ["v8", "wasm5", "wasmoon", "wasmtime"] },
+    "engine_version": { "type": "string" },
+    "adapter_capability": { "type": "string" },
+    "instance_lifecycle": { "type": "string" },
+    "budget_set": { "type": "boolean" },
+    "fuel_before": { "type": ["integer", "null"] },
+    "fuel_after": { "type": ["integer", "null"] },
+    "fuel_used": { "type": ["integer", "null"] },
+    "status": { "type": ["integer", "null"], "minimum": 0, "maximum": 5 },
+    "class": {
+      "enum": ["completed", "fuel_exhausted", "stack_exceeded", "memory_quota", "table_quota", "policy_trap", "guest_trap", "unclassified_trap", "incomplete"]
+    },
+    "depth_limit": { "type": ["integer", "null"], "minimum": 0 },
+    "mem_pages": { "type": ["integer", "null"], "minimum": 0 },
+    "trace_hash": { "type": ["integer", "null"] },
+    "trace_edges": { "type": ["integer", "null"], "minimum": 0 },
+    "trapped": { "type": "boolean" },
+    "result": { "type": ["string", "number", "null"] }
+  }
+}

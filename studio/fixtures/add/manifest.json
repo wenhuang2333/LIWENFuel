@@ -1,0 +1,148 @@
+{
+  "format": "liwenfuel-studio-bundle/1",
+  "generated_at": "2026-11-29T17:38:58.681Z",
+  "tool": "liwenfuel@0.1.0",
+  "module": {
+    "file": "module.wasm",
+    "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18",
+    "bytes": 39
+  },
+  "rule_id": "29c4f2e4f979920a",
+  "files": [
+    {
+      "file": "module.wasm",
+      "kind": "wasm",
+      "bytes": 39,
+      "sha256": "f647d8f693ebda29eedfdcb54da1451651a6c79d207866937cd4bb4aa61b8d18"
+    },
+    {
+      "file": "metered.wasm",
+      "kind": "wasm-metered",
+      "bytes": 1387,
+      "sha256": "a2c6d06fa1a05560a15d97a59a21db404bf9f31ce7b8d5dba2cfc5822db115c2"
+    },
+    {
+      "file": "instrument.json",
+      "kind": "instrument",
+      "bytes": 686,
+      "sha256": "fcdeea4166e5965292352a996890a4017e2438b0fab4d067fef72a5407b1bd44"
+    },
+    {
+      "file": "verify.json",
+      "kind": "verify",
+      "bytes": 263,
+      "sha256": "cc904092950975fa173eb84459e69002205b3a5b3cfdba44c4b0a06efd2af115"
+    },
+    {
+      "file": "inspect.json",
+      "kind": "inspect",
+      "bytes": 195,
+      "sha256": "a4d2367c3ce46f19b8c3ef3cd4e0e3b74342161d3c3d55dd179203bc85868caa"
+    },
+    {
+      "file": "cost-table.json",
+      "kind": "costTable",
+      "bytes": 15812,
+      "sha256": "5b1b85927a98b19f880c49b7c583006981ba40b226929e4b343f16b0890eeb8c"
+    },
+    {
+      "file": "analysis.json",
+      "kind": "analysis",
+      "bytes": 4086,
+      "sha256": "a61b21b4f102604c90f73e490db9180026418f90988bb939cb16ee0a1a605dd7"
+    },
+    {
+      "file": "bound-0-run.json",
+      "kind": "bound",
+      "bytes": 101,
+      "sha256": "ead05374d7c7ce9736b230fd4e12846ebabddc1aede68630d30f5d2c2ffbde21",
+      "export": "run"
+    }
+  ],
+  "limitations": [
+    "segment lengths are inferred from the next segment start (the current CLI text format omits length)",
+    "checkpoints, dynamic-site positions and precharge paths are not exposed by the current CLI report; they stay not-executed until the core emits a machine-readable analysis report",
+    "bound reports and verification reports carry no module digest in their current shape; identity is limited to file pairing and the instrument report's input.sha256",
+    "the current CLI reports segment offsets shifted by the function's locals-prefix size; Studio maps segments by instruction index and records both offsets"
+  ],
+  "commands": [
+    {
+      "label": "inspect",
+      "argv": [
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "inspect",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "--json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "label": "cost-table",
+      "argv": [
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "cost-table",
+        "--json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "label": "instrument",
+      "argv": [
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "instrument",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "-o",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/desktopCode/fixtures/add/metered.wasm",
+        "--report",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/desktopCode/fixtures/add/instrument.json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "label": "verify",
+      "argv": [
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "verify",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/desktopCode/fixtures/add/metered.wasm",
+        "--original",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "--json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "label": "segments[0]",
+      "argv": [
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "inspect",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "--segments",
+        "0"
+      ],
+      "exit": 0,
+      "stderr": ""
+    },
+    {
+      "label": "bound[run]",
+      "argv": [
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "bound",
+        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "--export",
+        "run",
+        "--json"
+      ],
+      "exit": 0,
+      "stderr": ""
+    }
+  ],
+  "warnings": [
+    "segment offsets from `inspect --segments` are shifted by the function's locals prefix; segment start_index is used for instruction mapping and decoded_offset is shown alongside the report offset"
+  ],
+  "issues": [],
+  "bound_errors": []
+}

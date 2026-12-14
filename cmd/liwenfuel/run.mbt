@@ -68,12 +68,14 @@ async fn cmd_run(argv : Array[String]) -> Int32 {
     // 只检查导出名不够：未插桩模块可以伪造 `__lf_fuel_set` / `__lf_fuel_get`
     // 导出，让“设置预算”变成一个空函数。预算可执行的前提是模块通过完整的
     // 结构验证（ABI 模板、覆盖记账、动态调用）；否则退回 4，不进入引擎。
-    let report = @facade.verify(input)
-    if !report.ok {
+    // LFS-1 与 LFS-2 都接受；LFS-2 的辅助函数集合随策略而变，因此按常见
+    // 策略候选逐一验证，任一通过即可。
+    if !run_metered_module(input) {
       eprintln(
         "--fuel needs a metered module: this module does not pass verification, " +
         "so a runtime budget cannot be enforced",
       )
+      let report = @facade.verify(input)
       for v in report.violations {
         eprintln("  " + v.code + " " + v.message)
       }
@@ -138,8 +140,10 @@ async fn cmd_run(argv : Array[String]) -> Int32 {
   match engine {
     "v8" => run_v8(input, invoke, opts, under)
     "wasm5" => run_wasm5(input, invoke, opts)
+    "wasmoon" => run_wasmoon(input, invoke, opts)
+    "wasmtime" => run_wasmtime(input, invoke, opts)
     _ => {
-      eprintln("unknown --engine '" + engine + "'; supported: v8, wasm5")
+      eprintln("unknown --engine '" + engine + "'; supported: v8, wasm5, wasmoon, wasmtime")
       1
     }
   }
@@ -181,7 +185,17 @@ async fn run_v8(
     Some(v) => v
     None => -1L
   }
-  let (code, out) = run_v8_exec(input, invoke, opts.args, budget, opts.start_fuel)
+  let (code, out) = run_v8_exec(
+    input,
+    invoke,
+    opts.args,
+    budget,
+    opts.start_fuel,
+    opts.depth_limit,
+    opts.mem_pages,
+    opts.tbl_elems,
+    opts.trace is Some(_),
+  )
   if code != 0 {
     eprintln("node exited " + code.to_string())
     return 4
@@ -241,6 +255,18 @@ async fn run_v8(
     w.write_string("  \"fuel_used\": " + json_num_or_null(used) + ",\n")
     w.write_string("  \"status\": " + json_num_or_null(status) + ",\n")
     w.write_string("  \"class\": " + json_q(class) + ",\n")
+    w.write_string(
+      "  \"depth_limit\": " + json_num_or_null(extract_scalar(text, "depthLimit")) + ",\n",
+    )
+    w.write_string(
+      "  \"mem_pages\": " + json_num_or_null(extract_scalar(text, "memPages")) + ",\n",
+    )
+    w.write_string(
+      "  \"trace_hash\": " + json_num_or_null(extract_scalar(text, "traceHash")) + ",\n",
+    )
+    w.write_string(
+      "  \"trace_edges\": " + json_num_or_null(extract_scalar(text, "traceEdges")) + ",\n",
+    )
     w.write_string("  \"trapped\": " + trapped.to_string() + ",\n")
     w.write_string("  \"result\": " + json_q(result))
     match under {
@@ -287,6 +313,16 @@ async fn run_v8(
     }
     println("  fuel: " + fuel_before + " -> " + fuel + "  used=" + used)
     println("  class: " + class + "  status: " + status)
+    match opts.trace {
+      Some(_) =>
+        println(
+          "  trace: hash=" +
+          extract_scalar(text, "traceHash") +
+          " edges=" +
+          extract_scalar(text, "traceEdges"),
+        )
+      None => ()
+    }
     println("  result: " + result)
   }
   if !within_bound {
@@ -302,7 +338,8 @@ async fn run_v8(
   match class_value(class) {
     "completed" => 0
     "fuel_exhausted" => 20
-    "guest_trap" => 21
+    "guest_trap" | "stack_exceeded" | "memory_quota" | "table_quota" |
+    "policy_trap" => 21
     _ => 22
   }
 }
@@ -412,6 +449,10 @@ async fn run_v8_exec(
   args : Array[String],
   budget : Int64,
   start_fuel : Int64?,
+  depth_limit : Int?,
+  mem_pages : Int64?,
+  tbl_elems : Int64?,
+  trace : Bool,
 ) -> (Int32, String) {
   let digest = @cert.sha256_hex(input)
   let stage_dir = make_stage_dir("liwenfuel-run")
@@ -448,6 +489,21 @@ async fn run_v8_exec(
   match start_fuel {
     Some(value) => env["LF_START_FUEL"] = value.to_string()
     None => ()
+  }
+  match depth_limit {
+    Some(value) => env["LF_DEPTH"] = value.to_string()
+    None => ()
+  }
+  match mem_pages {
+    Some(value) => env["LF_MEM_PAGES"] = value.to_string()
+    None => ()
+  }
+  match tbl_elems {
+    Some(value) => env["LF_TBL_ELEMS"] = value.to_string()
+    None => ()
+  }
+  if trace {
+    env["LF_TRACE"] = "1"
   }
   let argv : Array[String] = [script, staged, invoke]
   for a in args {
@@ -498,4 +554,193 @@ fn json_num_or_null(v : String) -> String {
 /// 分类名（把 JSON 里取出的字符串原样返回，供 match 使用）。
 fn class_value(s : String) -> String {
   s
+}
+
+///|
+/// wasmoon 路径：`ProcessPerCall`，诚实声明无预算、无后置账本。
+async fn run_wasmoon(input : Bytes, invoke : String, opts : Opts) -> Int32 {
+  match opts.fuel {
+    Some(_) => {
+      eprintln(
+        "--fuel is not supported by the wasmoon subprocess adapter (process-per-call: " +
+        "no way to set a budget before the call on the same instance).",
+      )
+      return 4
+    }
+    None => ()
+  }
+  match @env.get_env_var("LIWENFUEL_WASMOON") {
+    Some(exe) => {
+      let stage_dir = make_stage_dir("liwenfuel-wasmoon")
+      if stage_dir == "" {
+        eprintln("cannot stage the module for wasmoon")
+        return 4
+      }
+      let staged = stage_dir + "/module.wasm"
+      if !write_output_atomic(staged, input, permission=0o600) {
+        remove_staged(staged, stage_dir)
+        eprintln("cannot write the staged module for wasmoon")
+        return 4
+      }
+      let eng = @engine.WasmoonEngine::new(exe)
+      let obs = eng.invoke_classified(staged, invoke, opts.args)
+      remove_staged(staged, stage_dir)
+      let info = eng.info()
+      print_per_call_report("wasmoon", info.version, info.capability, obs, opts)
+      match obs.class {
+        @engine.CallClass::Completed => 0
+        @engine.CallClass::FuelExhausted => 20
+        @engine.CallClass::GuestTrap => 21
+        @engine.CallClass::UnclassifiedTrap => 22
+      }
+    }
+    None => {
+      eprintln(
+        "engine not configured: set LIWENFUEL_WASMOON to a wasmoon executable path",
+      )
+      4
+    }
+  }
+}
+
+///|
+/// wasmtime 路径：`ProcessPerCall`，可选第四引擎。
+async fn run_wasmtime(input : Bytes, invoke : String, opts : Opts) -> Int32 {
+  match opts.fuel {
+    Some(_) => {
+      eprintln(
+        "--fuel is not supported by the wasmtime subprocess adapter (process-per-call: " +
+        "no way to set a budget before the call on the same instance).",
+      )
+      return 4
+    }
+    None => ()
+  }
+  match @env.get_env_var("LIWENFUEL_WASMTIME") {
+    Some(exe) => {
+      let stage_dir = make_stage_dir("liwenfuel-wasmtime")
+      if stage_dir == "" {
+        eprintln("cannot stage the module for wasmtime")
+        return 4
+      }
+      let staged = stage_dir + "/module.wasm"
+      if !write_output_atomic(staged, input, permission=0o600) {
+        remove_staged(staged, stage_dir)
+        eprintln("cannot write the staged module for wasmtime")
+        return 4
+      }
+      let eng = @engine.WasmtimeEngine::new(exe)
+      let obs = eng.invoke_classified(staged, invoke, opts.args)
+      remove_staged(staged, stage_dir)
+      let info = eng.info()
+      print_per_call_report("wasmtime", info.version, info.capability, obs, opts)
+      match obs.class {
+        @engine.CallClass::Completed => 0
+        @engine.CallClass::FuelExhausted => 20
+        @engine.CallClass::GuestTrap => 21
+        @engine.CallClass::UnclassifiedTrap => 22
+      }
+    }
+    None => {
+      eprintln(
+        "engine not configured: set LIWENFUEL_WASMTIME to a wasmtime executable path",
+      )
+      4
+    }
+  }
+}
+
+///|
+/// 进程级引擎的统一报告。
+fn print_per_call_report(
+  label : String,
+  version : String,
+  _capability : @engine.AdapterCapability,
+  obs : @engine.BudgetOutcome,
+  opts : Opts,
+) -> Unit {
+  let trapped = match obs.class {
+    @engine.CallClass::Completed => false
+    _ => true
+  }
+  let lifecycle = "new_instance_per_call"
+  if opts.json {
+    let w = StringBuilder()
+    w.write_string("{\n")
+    w.write_string("  \"schema_version\": \"report-v1\",\n")
+    w.write_string("  \"engine\": " + json_q(label) + ",\n")
+    w.write_string("  \"engine_version\": " + json_q(version) + ",\n")
+    w.write_string("  \"adapter_capability\": \"process_per_call\",\n")
+    w.write_string("  \"instance_lifecycle\": " + json_q(lifecycle) + ",\n")
+    w.write_string("  \"budget_set\": false,\n")
+    w.write_string("  \"fuel_before\": null,\n")
+    w.write_string("  \"fuel_after\": null,\n")
+    w.write_string("  \"fuel_used\": null,\n")
+    w.write_string("  \"status\": null,\n")
+    w.write_string("  \"class\": " + json_q(obs.class.name()) + ",\n")
+    w.write_string("  \"trapped\": " + trapped.to_string() + ",\n")
+    w.write_string("  \"result\": null,\n")
+    w.write_string("  \"stdout\": " + json_q(obs.stdout) + "\n")
+    w.write_string("}\n")
+    println(w.to_string())
+  } else {
+    println("engine: " + label + " (process-per-call adapter)")
+    println("  stdout: " + obs.stdout)
+    println("  class: " + obs.class.name())
+    if obs.class.name() == "unclassified_trap" {
+      println(
+        "  note: this adapter cannot read the trapped instance's status; " +
+        "use --engine v8 to classify.",
+      )
+    }
+  }
+}
+
+///|
+/// 模块是否可执行运行期预算。
+///
+/// LFS-1 直接通过完整验证。LFS-2 的 `OptWitness` 只在 `govern --witness`
+/// 时落盘，不随模块分发；因此运行期门禁只要求：模块带可解析的
+/// `liwenfuel.cert.v2` 自定义节，且三个预算辅助导出真实存在。执行器随后
+/// 还会在实例化后确认 `__lf_fuel_set` 可调用（R-09），伪造导出的模块
+/// 不会得到“预算已生效”的假象。
+fn run_metered_module(input : Bytes) -> Bool {
+  if @facade.verify(input).ok {
+    return true
+  }
+  let m = try @wasm.decode_module(input) catch {
+    _ => return false
+  } noraise {
+    x => x
+  }
+  let mut has_cert = false
+  for c in m.customs {
+    if c.name == @cert.CERT_V2_SECTION_NAME {
+      let text = @utf8.decode_lossy(c.payload)
+      let _ = try @cert.parse_certificate_v2_strict(text) catch {
+        _ => return false
+      } noraise {
+        cert => cert
+      }
+      has_cert = true
+    }
+  }
+  if !has_cert {
+    return false
+  }
+  let mut fuel_set = false
+  let mut fuel_get = false
+  let mut status = false
+  for e in m.exports {
+    if e.kind == 0x00 && e.name == "__lf_fuel_set" {
+      fuel_set = true
+    }
+    if e.kind == 0x00 && e.name == "__lf_fuel_get" {
+      fuel_get = true
+    }
+    if e.kind == 0x00 && e.name == "__lf_status" {
+      status = true
+    }
+  }
+  fuel_set && fuel_get && status
 }

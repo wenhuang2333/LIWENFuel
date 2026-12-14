@@ -1,0 +1,48 @@
+{
+  "capability": {
+    "allow_modules": [],
+    "deny_modules": [],
+    "deny_patterns": [],
+    "forbid_mutable_imported_globals": true,
+    "forbid_start_function": true,
+    "max_imported_functions": 0
+  },
+  "determinism": {
+    "canonicalize_nan": true,
+    "forbid_floats": false,
+    "reject_mutable_imported_globals": true,
+    "reject_nondet_imports": true
+  },
+  "fuel": {
+    "enforcement": "strict",
+    "max_segment_cost": 8,
+    "start_fuel": 100000
+  },
+  "memory_quota": {
+    "enforce_static_initial": true,
+    "max_pages": 16,
+    "on_exceed": "trap_status"
+  },
+  "opt": {
+    "coalesce": true,
+    "leaf_stack_elision": true,
+    "loop_consolidate": true,
+    "max_coalesce_slack": 16,
+    "nan_lattice_elision": true
+  },
+  "schema_version": "policy-v1",
+  "stack_depth": {
+    "elide_leaf": false,
+    "max_limit": 64,
+    "mode": "unit_depth"
+  },
+  "table_quota": {
+    "max_elems": 256,
+    "on_exceed": "trap_status"
+  },
+  "trace": {
+    "enabled": false,
+    "include_edges": true,
+    "mode": "digest"
+  }
+}

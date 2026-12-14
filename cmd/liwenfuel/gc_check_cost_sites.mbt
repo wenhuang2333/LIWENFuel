@@ -49,7 +49,7 @@ async fn cmd_gc_check_cost_sites(argv : Array[String]) -> Int32 {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2
       }
-      try @gcprofile.gc_cost_sites_report_check(report_text, bytes) catch {
+      try @gcprofile_legacy.gc_cost_sites_report_check(report_text, bytes) catch {
         error => {
           eprintln("gc-check-cost-sites: " + error.describe())
           return 2
@@ -59,7 +59,7 @@ async fn cmd_gc_check_cost_sites(argv : Array[String]) -> Int32 {
       }
     }
     None => {
-      let expected = try @gcprofile.gc_cost_sites_v2(bytes) catch {
+      let expected = try @gcprofile_legacy.gc_cost_sites_v2(bytes) catch {
         error => {
           eprintln("gc-check-cost-sites: " + error.describe())
           return 2
@@ -67,7 +67,7 @@ async fn cmd_gc_check_cost_sites(argv : Array[String]) -> Int32 {
       } noraise {
         value => value
       }
-      let actual = try @gcprofile.gc_cost_sites_second_v2(bytes) catch {
+      let actual = try @gcprofile_legacy.gc_cost_sites_second_v2(bytes) catch {
         error => {
           eprintln("gc-check-cost-sites: " + error.describe())
           return 2
@@ -75,7 +75,7 @@ async fn cmd_gc_check_cost_sites(argv : Array[String]) -> Int32 {
       } noraise {
         value => value
       }
-      @gcprofile.gc_cost_sites_compare(expected, actual)
+      @gcprofile_legacy.gc_cost_sites_compare(expected, actual)
     }
   }
   let text = check.to_json() + "\n"
@@ -106,7 +106,7 @@ async fn cmd_gc_check_cost_sites(argv : Array[String]) -> Int32 {
 }
 
 ///|
-fn print_gc_cost_sites_check_summary(report : @gcprofile.GcCostSitesCheck) -> Unit {
+fn print_gc_cost_sites_check_summary(report : @gcprofile_legacy.GcCostSitesCheck) -> Unit {
   println(
     "gc-check-cost-sites: " +
     report.status +

@@ -33,7 +33,7 @@ async fn cmd_gc_precharge_plan(argv : Array[String]) -> Int32 {
     Some(value) => value
     None => return 2
   }
-  let plan = try @gcprofile.gc_precharge_plan_v2(bytes) catch {
+  let plan = try @gcprofile_legacy.gc_precharge_plan_v2(bytes) catch {
     error => {
       eprintln("gc-precharge-plan: " + error.describe())
       return 2
@@ -60,7 +60,7 @@ async fn cmd_gc_precharge_plan(argv : Array[String]) -> Int32 {
 }
 
 ///|
-fn print_gc_precharge_summary(plan : @gcprofile.GcPrechargePlan) -> Unit {
+fn print_gc_precharge_summary(plan : @gcprofile_legacy.GcPrechargePlan) -> Unit {
   println(
     "gc-precharge-plan: " +
     plan.cost_model +

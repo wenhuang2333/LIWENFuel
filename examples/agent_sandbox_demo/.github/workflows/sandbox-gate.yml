@@ -1,0 +1,80 @@
+name: agent-sandbox-gate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  sandbox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Pin Node.js for the V8 run
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24.15.0"
+      - name: Install the locked MoonBit toolchain
+        env:
+          MOON_HOME: ${{ runner.temp }}/liwenfuel-moonbit
+        run: |
+          sh script/install_moonbit.sh
+          echo "$MOON_HOME/bin" >> "$GITHUB_PATH"
+      - name: Build the native CLI
+        run: moon build --target native cmd/liwenfuel
+      - name: Admit text_transform
+        uses: ./.github/actions/liwenfuel-audit
+        with:
+          module: examples/agent_sandbox_demo/plugins/text_transform.wasm
+          export: process
+          budget: "100000"
+          mode: govern-v2
+          policy: examples/agent_sandbox_demo/policy.json
+          max-fuel-bound: "1000"
+          max-stack-depth: "64"
+          max-mem-pages: "16"
+          enforce-determinism: "true"
+          upload-certificate: "true"
+          cli-path: _build/native/debug/build/cmd/liwenfuel/liwenfuel
+          cli-version: "0.4.0"
+      - name: Admit finance_nan
+        uses: ./.github/actions/liwenfuel-audit
+        with:
+          module: examples/agent_sandbox_demo/plugins/finance_nan.wasm
+          export: settle
+          budget: "100000"
+          mode: govern-v2
+          policy: examples/agent_sandbox_demo/policy.json
+          max-fuel-bound: "1000"
+          max-stack-depth: "64"
+          max-mem-pages: "16"
+          enforce-determinism: "true"
+          upload-certificate: "true"
+          cli-path: _build/native/debug/build/cmd/liwenfuel/liwenfuel
+          cli-version: "0.4.0"
+      - name: Run the end-to-end sandbox demo
+        run: >-
+          sh examples/agent_sandbox_demo/run_demo_ci.sh
+          --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel
+      - name: Refuse malicious_bomb
+        id: bomb
+        continue-on-error: true
+        uses: ./.github/actions/liwenfuel-audit
+        with:
+          module: examples/agent_sandbox_demo/plugins/malicious_bomb.wasm
+          export: run
+          budget: "100000"
+          mode: govern-v2
+          policy: examples/agent_sandbox_demo/policy.json
+          max-fuel-bound: "100000"
+          cli-path: _build/native/debug/build/cmd/liwenfuel/liwenfuel
+          cli-version: "0.4.0"
+      - name: Assert the bomb was refused
+        if: always()
+        run: |
+          if [ "${{ steps.bomb.outcome }}" != "failure" ]; then
+            echo "malicious_bomb was admitted; the sandbox gate is broken" >&2
+            exit 1
+          fi

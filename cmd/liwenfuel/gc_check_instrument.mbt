@@ -17,7 +17,7 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
   }
   if opts.positional.length() != 2 {
     eprintln(
-      "usage: liwenfuel gc-check-instrument <original.wasm> <metered.wasm> [--profile gc-restricted-1|gc-restricted-2] [--report FILE] [--json] [-o FILE]",
+      "usage: liwenfuel gc-check-instrument <original.wasm> <metered.wasm> [--profile gc-restricted-1|gc-restricted-2] [--exact] [--report FILE] [--json] [-o FILE]",
     )
     return 1
   }
@@ -42,6 +42,112 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
     let metered = match read_input_or_stdin(metered_path) {
       Some(value) => value
       None => return 2
+    }
+    if opts.independent {
+      let report = @gcprofile.verify_gc_restricted_2_independent(
+        metered, Some(original),
+      )
+      if opts.json {
+        println(
+          "{\"schema_version\":\"gc-check-instrument-v2\",\"ok\":" +
+          (if report.ok { "true" } else { "false" }) +
+          ",\"level\":\"" +
+          report.level +
+          "\",\"functions_checked\":" +
+          report.functions_checked.to_string() +
+          ",\"charge_points\":" +
+          report.charge_points.to_string() +
+          ",\"erased_sha256\":\"" +
+          report.erased_sha256 +
+          "\",\"violations\":[" +
+          gc_violations_json(report.violations) +
+          "]}",
+        )
+      } else {
+        println(
+          "gc-check-instrument: " +
+          (if report.ok { "verified" } else { "mismatch" }) +
+          " (gc-restricted-2 independent V5 line scan)",
+        )
+        println(
+          "  level=" +
+          report.level +
+          " functions=" +
+          report.functions_checked.to_string() +
+          " charge_points=" +
+          report.charge_points.to_string(),
+        )
+        for violation in report.violations {
+          println(
+            "  " +
+            violation.code +
+            " func[" +
+            violation.func_index.to_string() +
+            "] @" +
+            violation.instr_offset.to_string() +
+            " " +
+            violation.detail,
+          )
+        }
+      }
+      if report.ok {
+        return 0
+      }
+      return 3
+    }
+    if opts.exact {
+      let report = try
+        @gcprofile.verify_gc_restricted_2_coalesced(original, metered)
+      catch {
+        error => {
+          eprintln("gc-check-instrument: " + error.describe())
+          return 2
+        }
+      } noraise {
+        value => value
+      }
+      if opts.json {
+        println(
+          "{\"mode\":\"gc-restricted-2-exact\",\"ok\":" +
+          (if report.ok { "true" } else { "false" }) +
+          ",\"level\":\"" +
+          report.level +
+          "\",\"charge_points\":" +
+          report.charge_points.to_string() +
+          ",\"erased_sha256\":\"" +
+          report.erased_sha256 +
+          "\"}",
+        )
+      } else {
+        println(
+          "gc-check-instrument: " +
+          (if report.ok { "verified" } else { "mismatch" }) +
+          " (gc-restricted-2 exact-coalesced)",
+        )
+        println(
+          "  level=" +
+          report.level +
+          " charge_points=" +
+          report.charge_points.to_string(),
+        )
+        println("  erased_sha256=" + report.erased_sha256)
+        for violation in report.violations {
+          println(
+            "  " +
+            violation.code +
+            " func[" +
+            violation.func_index.to_string() +
+            "] @" +
+            violation.instr_offset.to_string() +
+            " " +
+            violation.detail,
+          )
+        }
+      }
+      if report.ok {
+        return 0
+      }
+      return 3
     }
     let check = try @gcprofile.gc_instrument_check_v2(original, metered) catch {
       error => {
@@ -106,7 +212,7 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2
       }
-      let parsed = try @gcprofile.parse_gc_instrument_report(text) catch {
+      let parsed = try @gcprofile_legacy.parse_gc_instrument_report(text) catch {
         error => {
           eprintln("gc-check-instrument: " + error.describe())
           return 2
@@ -118,7 +224,7 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
     }
     None => None
   }
-  let check = try @gcprofile.gc_instrument_check_v1(original, metered, report) catch {
+  let check = try @gcprofile_legacy.gc_instrument_check_v1(original, metered, report) catch {
     error => {
       eprintln("gc-check-instrument: " + error.describe())
       return 2
@@ -154,7 +260,7 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
 
 ///|
 fn print_gc_instrument_check_summary(
-  check : @gcprofile.GcInstrumentCheckReport,
+  check : @gcprofile_legacy.GcInstrumentCheckReport,
 ) -> Unit {
   println(
     "gc-check-instrument: " +

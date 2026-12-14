@@ -48,7 +48,7 @@ async fn cmd_gc_check_plan(argv : Array[String]) -> Int32 {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2
       }
-      try @gcprofile.gc_plan_report_check_for(bytes, plan_text, profile) catch {
+      try @gcprofile_legacy.gc_plan_report_check_for(bytes, plan_text, profile) catch {
         error => {
           eprintln("gc-check-plan: " + error.describe())
           return 2
@@ -58,7 +58,7 @@ async fn cmd_gc_check_plan(argv : Array[String]) -> Int32 {
       }
     }
     None => {
-      let plan = try @gcprofile.gc_metering_plan_for(bytes, profile) catch {
+      let plan = try @gcprofile_legacy.gc_metering_plan_for(bytes, profile) catch {
         error => {
           eprintln("gc-check-plan: " + error.describe())
           return 2
@@ -66,7 +66,7 @@ async fn cmd_gc_check_plan(argv : Array[String]) -> Int32 {
       } noraise {
         value => value
       }
-      try @gcprofile.gc_plan_check_for(bytes, plan, profile) catch {
+      try @gcprofile_legacy.gc_plan_check_for(bytes, plan, profile) catch {
         error => {
           eprintln("gc-check-plan: " + error.describe())
           return 2
@@ -104,7 +104,7 @@ async fn cmd_gc_check_plan(argv : Array[String]) -> Int32 {
 }
 
 ///|
-fn print_gc_plan_check_summary(check : @gcprofile.GcPlanCheck) -> Unit {
+fn print_gc_plan_check_summary(check : @gcprofile_legacy.GcPlanCheck) -> Unit {
   println("gc-check-plan: " + check.status + " (" + check.profile_version + ")")
   println("  module_sha256=" + check.module_sha256)
   println("  plan_sha256=" + check.plan_sha256)

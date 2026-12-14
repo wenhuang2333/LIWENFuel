@@ -48,6 +48,13 @@ values = {
     "require-baseline": "false",
     "symbolic-params": "",
     "invoke-args-json": "",
+    "mode": "core-v1",
+    "policy": "",
+    "max-fuel-bound": "",
+    "max-stack-depth": "",
+    "max-mem-pages": "",
+    "enforce-determinism": "false",
+    "upload-certificate": "false",
 }
 argument_errors = []
 argv = sys.argv[1:]
@@ -644,6 +651,228 @@ if values["run_id_file"]:
         atomic_write(metadata, json.dumps({"run_id": state["run_id"], "run_dir": state["run_dir"]}) + "\n")
     except OSError as error:
         state["problems"].append(f"cannot publish audit run identity: {error}")
+
+
+def _v2_sha256(path):
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _v2_int(text, label):
+    if text is None or text == "":
+        return None
+    value = parse_budget(str(text))
+    if value is None:
+        raise ValueError(f"{label} must be a non-negative 64-bit integer")
+    return value
+
+
+def run_v2_mode():
+    mode = values["mode"]
+    cli = values["cli"]
+    module = values["module"]
+    problems = []
+    commands = {name: {"status": "not_run", "exit_code": None}
+                for name in ("bound", "instrument", "verify")}
+    work = tempfile.mkdtemp(prefix="lf-audit-v2-", dir=str(out))
+    instrument_text = ""
+    verify_text = ""
+    bound_text = "{}"
+    bound_value = 0
+    budget_value = parse_budget(values["budget"]) if values["budget"] else None
+    metered = None
+    cert_path = out / "certificate.json"
+
+    def invoke(arguments, name):
+        result = subprocess.run([cli] + arguments, capture_output=True, text=True)
+        commands[name] = {
+            "status": "ok" if result.returncode == 0 else "failed",
+            "exit_code": result.returncode,
+        }
+        return result
+
+    def finish():
+        nonlocal budget_value
+        artifact_dir = run_dir.relative_to(out).as_posix()
+        if values["run_id_file"]:
+            try:
+                atomic_write(Path(values["run_id_file"]).expanduser(),
+                             json.dumps({"run_id": run_dir.name, "run_dir": artifact_dir}) + "\n")
+            except OSError as error:
+                problems.append(f"cannot publish audit run identity: {error}")
+        decision = "pass" if not problems else "fail"
+        run_sha = _v2_sha256(module) if module and Path(module).is_file() else None
+        metered_sha = _v2_sha256(metered) if metered and Path(metered).is_file() else None
+        metered_bytes = Path(metered).stat().st_size if metered and Path(metered).is_file() else None
+        original_bytes = Path(module).stat().st_size if module and Path(module).is_file() else 0
+        growth = 0 if not original_bytes or metered_bytes is None else round(metered_bytes * 1000 / original_bytes)
+        if decision == "pass" and budget_value is None:
+            budget_value = bound_value
+        artifacts = {}
+        if decision == "pass" and metered is not None:
+            artifacts = {
+                "bound": f"{artifact_dir}/bound.json",
+                "instrument": f"{artifact_dir}/instrument.json",
+                "metered_module": f"{artifact_dir}/module.metered.wasm",
+                "verify": f"{artifact_dir}/verify.json",
+            }
+        summary = {
+            "schema_version": "audit-v1",
+            "run_id": run_dir.name,
+            "run_dir": artifact_dir,
+            "stage": "complete" if decision == "pass" else "decision",
+            "module": module,
+            "module_sha256": run_sha,
+            "metered_sha256": metered_sha,
+            "metered_bytes": metered_bytes,
+            "export": values["export"],
+            "budget": budget_value if decision == "pass" else None,
+            "bound": bound_value if decision == "pass" else None,
+            "verification_ok": decision == "pass",
+            "decision": decision,
+            "problems": problems,
+            "commands": commands,
+            "artifacts": artifacts,
+        }
+        summary_text = json.dumps(summary, ensure_ascii=False, indent=2) + "\n"
+        atomic_write(run_dir / "audit-summary.json", summary_text)
+        atomic_write(out / "audit-summary.json", summary_text)
+        v2 = {
+            "schema_version": "audit-v2-summary",
+            "mode": mode,
+            "decision": decision,
+            "problems": problems,
+            "commands": commands,
+            "budget": budget_value if decision == "pass" else None,
+            "bound": bound_value if decision == "pass" else None,
+            "growth_permille": growth,
+        }
+        atomic_write(out / "v2-summary.json", json.dumps(v2, ensure_ascii=False, indent=2) + "\n")
+        return 0 if decision == "pass" else 1
+
+    try:
+        if not module or not Path(module).is_file():
+            problems.append("--module is required and must exist")
+            return finish()
+        if values["max-growth-permille"]:
+            problems.append("--max-growth-permille is only supported by the core-v1 audit mode")
+            return finish()
+        if mode == "govern-v2":
+            if not values["export"]:
+                problems.append("--export is required for govern-v2")
+                return finish()
+            governed = Path(work) / "module.gov.wasm"
+            witness = Path(work) / "witness.json"
+            arguments = ["govern", module, "-o", str(governed), "--json", "--witness", str(witness)]
+            if values["policy"]:
+                arguments += ["--policy", values["policy"]]
+            if values["upload-certificate"] == "true":
+                arguments += ["--cert-out", str(cert_path)]
+            result = invoke(arguments, "instrument")
+            instrument_text = result.stdout
+            if result.returncode == 0 and governed.is_file():
+                metered = governed
+                verify_args = ["verify", "--v2", str(governed), "--original", module,
+                               "--witness", str(witness), "--json"]
+                if values["policy"]:
+                    verify_args += ["--policy", values["policy"]]
+                verify_result = invoke(verify_args, "verify")
+                verify_text = verify_result.stdout
+                if verify_result.returncode != 0:
+                    problems.append(f"verify --v2 rejected the governed module (exit {verify_result.returncode})")
+                bound_args = ["bound", module, "--v2", "--export", values["export"], "--json"]
+                bound_result = invoke(bound_args, "bound")
+                bound_text = bound_result.stdout
+                if bound_result.returncode == 0:
+                    claim = json.loads(bound_result.stdout)
+                    if claim.get("status") != "bounded" or claim.get("fuel_upper") is None:
+                        problems.append(f"bound --v2 did not produce a bounded claim (status {claim.get('status')!r})")
+                    bound_value = claim.get("fuel_upper") or 0
+                    fuel_limit = _v2_int(values["max-fuel-bound"], "max-fuel-bound")
+                    if fuel_limit is not None and bound_value > fuel_limit:
+                        problems.append(f"fuel bound {bound_value} exceeds max-fuel-bound {fuel_limit}")
+                    depth_limit = _v2_int(values["max-stack-depth"], "max-stack-depth")
+                    depth = claim.get("max_depth")
+                    if depth_limit is not None and depth is not None and depth > depth_limit:
+                        problems.append(f"stack depth {depth} exceeds max-stack-depth {depth_limit}")
+                    mem_limit = _v2_int(values["max-mem-pages"], "max-mem-pages")
+                    pages = claim.get("max_mem_pages")
+                    if mem_limit is not None and pages is not None and pages > mem_limit:
+                        problems.append(f"mem pages {pages} exceeds max-mem-pages {mem_limit}")
+                    if budget_value is None:
+                        budget_value = fuel_limit if fuel_limit is not None else bound_value
+                    if budget_value is not None and bound_value > budget_value:
+                        problems.append(f"fuel bound {bound_value} exceeds budget {budget_value}")
+                else:
+                    problems.append(f"bound --v2 failed (exit {bound_result.returncode})")
+            else:
+                problems.append(f"govern failed (exit {result.returncode})")
+            if values["enforce-determinism"] == "true":
+                determinism_ok = True
+                if values["policy"]:
+                    try:
+                        document = json.loads(Path(values["policy"]).read_text(encoding="utf-8"))
+                        det = document.get("determinism") or {}
+                        determinism_ok = det.get("canonicalize_nan") is True
+                    except (OSError, ValueError):
+                        determinism_ok = False
+                if not determinism_ok:
+                    problems.append("policy does not canonicalize NaN outputs")
+        elif mode == "gc-restricted-2":
+            metered_path = Path(work) / "module.gc.wasm"
+            result = invoke(["gc", "instrument", module, "--profile", "gc-restricted-2",
+                             "-o", str(metered_path), "--json"], "instrument")
+            instrument_text = result.stdout
+            if result.returncode == 0 and metered_path.is_file():
+                metered = metered_path
+                check = invoke(["gc", "check-instrument", module, str(metered_path),
+                                "--profile", "gc-restricted-2", "--independent", "--json"], "verify")
+                verify_text = check.stdout
+                if check.returncode != 0:
+                    problems.append(f"gc check-instrument --independent rejected the module (exit {check.returncode})")
+            else:
+                problems.append(f"gc instrument failed (exit {result.returncode})")
+            fuel_limit = _v2_int(values["max-fuel-bound"], "max-fuel-bound")
+            if budget_value is None:
+                budget_value = fuel_limit if fuel_limit is not None else 0
+        elif mode == "component-check":
+            expected = values["baseline"] or module
+            check = invoke(["component", "check", expected, module, "--json"], "verify")
+            verify_text = check.stdout
+            if check.returncode != 0:
+                problems.append(f"component check reported changes (exit {check.returncode})")
+            metered = Path(work) / "module.component.wasm"
+            shutil.copyfile(module, metered)
+            fuel_limit = _v2_int(values["max-fuel-bound"], "max-fuel-bound")
+            if budget_value is None:
+                budget_value = fuel_limit if fuel_limit is not None else 0
+        else:
+            problems.append(f"unknown mode: {mode}")
+            return finish()
+
+        if problems:
+            return finish()
+        if metered is None or not Path(metered).is_file():
+            problems.append("no metered module was produced")
+            return finish()
+        shutil.copyfile(module, run_dir / "module.original.wasm")
+        shutil.copyfile(metered, run_dir / "module.metered.wasm")
+        atomic_write(run_dir / "instrument.json", instrument_text or "{}\n")
+        atomic_write(run_dir / "verify.json", verify_text or "{}\n")
+        atomic_write(run_dir / "bound.json", bound_text or "{}\n")
+        return finish()
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        problems.append(str(error))
+        return finish()
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+if values["mode"] not in ("", "core-v1"):
+    sys.exit(run_v2_mode())
 if argument_errors:
     sys.exit(finish(1))
 if not values["module"] or not values["export"]:

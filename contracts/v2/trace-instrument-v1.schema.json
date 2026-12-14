@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/contracts/v2/trace-instrument-v1.schema.json",
+  "title": "LIWENFuel trace instrument report",
+  "description": "Output of `liwenfuel trace instrument <in.wasm> -o <out.wasm> --json`.",
+  "type": "object",
+  "required": ["schema_version", "ok", "mode", "trace_sites", "output"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "trace-instrument-v1" },
+    "ok": { "type": "boolean" },
+    "mode": { "enum": ["digest", "bitmap"] },
+    "trace_sites": { "type": "integer", "minimum": 0 },
+    "output": { "type": "string" }
+  }
+}

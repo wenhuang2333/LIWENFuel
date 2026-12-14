@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/wenhuang2333/LIWENFuel/contracts/v2/admit-v2.schema.json",
+  "title": "LIWENFuel admit-v2 report",
+  "description": "Output of `liwenfuel admit --bound FILE --original FILE --arg V --json`. Exit 0 admits; exit 20 rejects with zero executed instructions.",
+  "type": "object",
+  "required": ["schema_version", "export", "orig_sha256", "args", "budget_fuel", "budget_depth", "budget_mem_pages", "req_fuel", "req_depth", "req_mem_pages", "decision", "exit_code", "violations"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "admit-v2" },
+    "export": { "type": "string" },
+    "orig_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "args": { "type": "array", "items": { "type": "integer" } },
+    "budget_fuel": { "type": "integer", "minimum": 0 },
+    "budget_depth": { "type": "integer", "minimum": 0 },
+    "budget_mem_pages": { "type": "integer", "minimum": 0 },
+    "req_fuel": { "type": "integer", "minimum": 0 },
+    "req_depth": { "type": "integer", "minimum": 0 },
+    "req_mem_pages": { "type": "integer", "minimum": 0 },
+    "decision": { "enum": ["admit", "reject"] },
+    "exit_code": { "enum": [0, 20] },
+    "violations": { "type": "array", "items": { "type": "string" } }
+  }
+}

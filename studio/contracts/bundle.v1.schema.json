@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://liwenfuel.local/contracts/bundle.v1.schema.json",
+  "title": "LIWENFuel Studio bundle manifest v1",
+  "description": "Manifest written by tools/collect.mjs. Files are relative to the manifest's directory; sha256 and bytes are of the exact bytes written. Studio uses file names and kinds to pair an original module with its metered artifact and reports.",
+  "type": "object",
+  "required": ["format", "tool", "generated_at", "module", "rule_id", "files", "limitations", "commands"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "liwenfuel-studio-bundle/1" },
+    "tool": { "type": "string" },
+    "generated_at": { "type": "string" },
+    "rule_id": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "module": {
+      "type": "object",
+      "required": ["file", "sha256", "bytes"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "kind", "bytes", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "file": { "type": "string" },
+          "kind": { "enum": ["wasm", "wasm-metered", "instrument", "verify", "inspect", "costTable", "analysis", "bound"] },
+          "bytes": { "type": "integer", "minimum": 0 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "export": { "type": "string" }
+        }
+      }
+    },
+    "limitations": { "type": "array", "items": { "type": "string" } },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "issues": { "type": "array", "items": { "type": "string" } },
+    "bound_errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["export", "exit"],
+        "additionalProperties": false,
+        "properties": {
+          "export": { "type": "string" },
+          "exit": { "type": "integer" },
+          "stderr": { "type": "string" }
+        }
+      }
+    },
+    "commands": { "type": "array", "items": { "$ref": "#/$defs/command" } }
+  },
+  "$defs": {
+    "command": {
+      "type": "object",
+      "required": ["label", "argv", "exit"],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string" },
+        "argv": { "type": "array", "items": { "type": "string" } },
+        "exit": { "type": "integer" },
+        "stderr": { "type": "string" }
+      }
+    }
+  }
+}

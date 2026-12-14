@@ -1,0 +1,12 @@
+{
+  "spec": "LFS-1",
+  "bytes": 39,
+  "functions": 1,
+  "imported_functions": 0,
+  "globals": 0,
+  "exports": 1,
+  "charge_points": 1,
+  "max_segment_cost": 3,
+  "rule_id": "29c4f2e4f979920a"
+}
+

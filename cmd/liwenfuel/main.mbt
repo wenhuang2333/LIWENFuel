@@ -25,6 +25,20 @@ async fn run_cli(argv : Array[String]) -> Int32 {
   }
   let cmd = argv[1]
   let result = match cmd {
+    "govern" => cmd_govern(argv)
+    "admit" => cmd_admit(argv)
+    "trace-instrument" => cmd_trace_instrument(argv)
+    "trace" => match trace_group_argv(argv) {
+      Some(sub_argv) => run_cli(sub_argv)
+      None => {
+        eprintln(
+          "unknown trace subcommand: " +
+          (if argv.length() > 2 { argv[2] } else { "" }),
+        )
+        print_usage()
+        1
+      }
+    }
     "instrument" => cmd_instrument(argv)
     "verify" => cmd_verify(argv)
     "receipt-status" => cmd_receipt_status(argv)
@@ -100,7 +114,7 @@ async fn run_cli(argv : Array[String]) -> Int32 {
       0
     }
     "--version" | "-V" => {
-      println("liwenfuel 0.4.0 (LFS-1)")
+      println("liwenfuel 1.0.0 (LFS-1)")
       0
     }
     _ => {
@@ -120,10 +134,17 @@ fn print_usage() -> Unit {
   println("Usage: liwenfuel <command> [options]")
   println("")
   println("Grouped commands:")
+  println("  trace <subcommand> ...                trace-* commands grouped (old names remain aliases)")
   println("  gc <subcommand> ...                   gc-* commands grouped (old names remain aliases)")
   println("  component <subcommand> ...            component-* commands grouped (old names remain aliases)")
   println("")
   println("Commands:")
+  println("  govern <in.wasm|-> -o <out.wasm>      LFS-2 policy instrument + opt + self-check")
+  println("    [--policy FILE] [--opt-slack N] [--no-opt] [--witness FILE] [--cert-out FILE] [--json]")
+  println("  admit --bound FILE --original FILE    zero-instruction multi-dimensional admission")
+  println("    [--arg V]... [--fuel N] [--depth N] [--mem-pages N]")
+  println("  trace instrument <in.wasm|-> -o <out.wasm> [--mode digest|bitmap]  inject trace-v1")
+  println("  trace-instrument <in.wasm|-> -o <out.wasm>  flat alias for trace instrument")
   println("  instrument <in.wasm|dir|-> -o <out.wasm|dir|->   inject metering")
   println("  verify <m.wasm|-> [--original in.wasm]   independently verify")
   println(
@@ -353,6 +374,8 @@ fn component_group_argv(argv : Array[String]) -> Array[String]? {
   let full : String = match argv[2] {
     "inspect" => "component-inspect"
     "check" => "component-check"
+    "diff" => "component-check"
+    "graph" => "component-inspect"
     "receipt" => "component-receipt"
     "check-receipt" => "check-component-receipt"
     "run-context" => "run-context"
@@ -373,4 +396,17 @@ fn regroup_argv(argv : Array[String], full : String) -> Array[String] {
     i = i + 1
   }
   out
+}
+
+///|
+/// 把 `trace <sub>` 重组为 `trace-<name>`；未知子命令返回 `None`。
+fn trace_group_argv(argv : Array[String]) -> Array[String]? {
+  if argv.length() < 3 {
+    return None
+  }
+  let full : String = match argv[2] {
+    "instrument" => "trace-instrument"
+    _ => return None
+  }
+  Some(regroup_argv(argv, full))
 }
