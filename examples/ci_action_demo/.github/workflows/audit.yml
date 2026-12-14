@@ -5,7 +5,7 @@ on:
   pull_request:
 
 env:
-  LIWENFUEL_ACTION_REF: b23115db5beeb5540ccd0f14136550eabc42b449
+  LIWENFUEL_ACTION_REF: 2dedcad7e799940e808f218a90fb2afd7b3212b1
   LIWENFUEL_CLI_VERSION: "1.0.0"
 
 jobs:
@@ -26,7 +26,7 @@ jobs:
       - name: Build the MoonBit library to Wasm
         run: moon build --target wasm lib
       - name: Audit add3 against budget 7
-        uses: wenhuang2333/LIWENFuel/.github/actions/liwenfuel-audit@b23115db5beeb5540ccd0f14136550eabc42b449
+        uses: wenhuang2333/LIWENFuel/.github/actions/liwenfuel-audit@2dedcad7e799940e808f218a90fb2afd7b3212b1
         with:
           module: _build/wasm/debug/build/lib/lib.wasm
           export: add3
