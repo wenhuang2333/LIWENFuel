@@ -2464,3 +2464,517 @@ details > *:not(summary) {
   cursor: not-allowed;
   transform: none;
 }
+
+/* ------------------------------------------------------------- expert viz & controls */
+
+.lf-pill-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.lf-pill {
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.lf-pill:hover:not(:disabled) {
+  border-color: var(--brown);
+  color: var(--text);
+}
+
+.lf-pill.is-active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+
+.lf-copy-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.lf-copy-pill:hover {
+  border-color: var(--accent);
+  background: var(--yellow-pale);
+}
+
+.lf-copy-pill em {
+  font-style: normal;
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.lf-action-strip,
+.lf-inline-idle,
+.lf-inline-ok {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.lf-prov-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding-top: 4px;
+}
+
+.lf-dim-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lf-wf-split {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.lf-gauge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.lf-gauge-svg {
+  width: var(--gauge-size, 84px);
+  height: var(--gauge-size, 84px);
+}
+
+.lf-gauge-track {
+  fill: none;
+  stroke: var(--neutral-soft);
+  stroke-width: 8;
+}
+
+.lf-gauge-fill {
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.lf-gauge-svg[data-tone='warn'] .lf-gauge-fill {
+  stroke: var(--warn);
+}
+
+.lf-gauge-svg[data-tone='accent'] .lf-gauge-fill {
+  stroke: var(--accent);
+}
+
+.lf-gauge-val {
+  fill: var(--text);
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.lf-gauge-label {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.lf-svg-chart {
+  flex: 1;
+  min-width: 240px;
+  max-height: 152px;
+}
+
+.lf-axis {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.lf-guide {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.lf-wf-strict {
+  fill: var(--faint);
+}
+
+.lf-wf-delta {
+  fill: var(--sakura);
+  opacity: 0.75;
+}
+
+.lf-wf-opt {
+  fill: var(--ok);
+}
+
+.lf-chart-num {
+  fill: var(--text);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.lf-chart-num.is-delta {
+  fill: var(--sakura-deep);
+}
+
+.lf-chart-num.is-opt {
+  fill: var(--ok);
+}
+
+.lf-chart-lbl {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.lf-stack-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lf-stack-bar {
+  display: flex;
+  width: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--neutral-soft);
+  gap: 1px;
+}
+
+.lf-seg {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+}
+
+.lf-seg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.lf-seg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lf-seg-item i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.lf-seg-item strong {
+  color: var(--text);
+  font-size: 11.5px;
+}
+
+.lf-seg-item em {
+  font-style: normal;
+  color: var(--faint);
+  font-size: 10.5px;
+}
+
+.lf-hbar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.lf-hbar-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 160px) 1fr minmax(56px, auto);
+  align-items: center;
+  gap: 10px;
+}
+
+.lf-hbar-name {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.lf-hbar-val {
+  font-size: 12px;
+  color: var(--text);
+  text-align: right;
+}
+
+.lf-radar-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.lf-radar {
+  width: 100%;
+  max-width: 260px;
+  height: auto;
+}
+
+.lf-radar-ring {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.lf-radar-axis {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.lf-radar-area {
+  fill: color-mix(in srgb, var(--ok) 22%, transparent);
+  stroke: var(--ok);
+  stroke-width: 2;
+}
+
+.lf-radar-dot.is-on {
+  fill: var(--ok);
+}
+
+.lf-radar-dot.is-off {
+  fill: var(--warn);
+}
+
+.lf-radar-lbl {
+  fill: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.lf-gates-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.lf-gate-node rect {
+  fill: var(--surface-2);
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+}
+
+.lf-gate-node.is-ok rect {
+  fill: var(--ok-soft);
+  stroke: var(--ok);
+}
+
+.lf-gate-node.is-bad rect {
+  fill: var(--bad-soft);
+  stroke: var(--bad);
+}
+
+.lf-gate-node.is-skip rect {
+  fill: var(--warn-soft);
+  stroke: var(--warn);
+  stroke-dasharray: 3 2;
+}
+
+.lf-gate-id {
+  fill: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.lf-gate-lbl {
+  fill: var(--muted);
+  font-family: var(--mono);
+  font-size: 9.5px;
+}
+
+.lf-gate-arrow {
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+}
+
+.lf-timeline {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.lf-tl-track {
+  fill: var(--neutral-soft);
+}
+
+.lf-tl-govern {
+  fill: var(--accent);
+}
+
+.lf-tl-verify {
+  fill: var(--ok);
+}
+
+.lf-tl-bound {
+  fill: var(--info);
+}
+
+.lf-tl-sla {
+  stroke: var(--bad);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+}
+
+.lf-curve-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.lf-curve-area {
+  fill: color-mix(in srgb, var(--info) 16%, transparent);
+}
+
+.lf-curve-line {
+  stroke: var(--info);
+  stroke-width: 2;
+}
+
+.lf-curve-budget {
+  stroke: var(--warn);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.lf-bound-bar,
+.lf-admit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.lf-bound-bar select {
+  padding: 4px 8px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.lf-mini-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.lf-mini-field input[type='number'] {
+  width: 78px;
+  padding: 3px 6px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.lf-dropzone-compact {
+  flex-direction: row;
+  justify-content: space-between;
+  text-align: left;
+  padding: 12px 14px;
+}
+
+.lf-demo.is-active {
+  border-color: var(--accent);
+  background: var(--yellow-soft);
+}
+
+.lf-attack.is-active {
+  border-color: var(--bad);
+  background: var(--bad-soft);
+  box-shadow: 0 0 0 1px var(--bad);
+}
+
+.lf-hex-diff {
+  background: color-mix(in srgb, var(--bad) 22%, transparent);
+  color: var(--bad);
+  padding: 0 2px;
+  border-radius: 3px;
+}
+
+.lf-cfg-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.cfg-block summary {
+  list-style: none;
+}
+
+.cfg-block summary::-webkit-details-marker {
+  display: none;
+}
+
+.lf-weight-pill {
+  font-size: 10.5px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 6px;
+}
+
+.cfg-instr.is-in-region {
+  background: color-mix(in srgb, var(--yellow) 24%, transparent);
+  border-left: 3px solid var(--yellow-deep);
+  border-radius: 4px;
+}
+
+.lf-klass-K0 { color: var(--faint); }
+.lf-klass-K1 { color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, transparent); }
+.lf-klass-K2 { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.lf-klass-K3 { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.lf-klass-K4,
+.lf-klass-K5 { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+
+.lf-lane-region.is-selected rect {
+  stroke: var(--ink);
+  stroke-width: 2.2;
+}
+
+.lf-heat-cell.is-low { fill: var(--info); }
+.lf-heat-cell.is-mid { fill: var(--yellow-deep); }
+.lf-heat-cell.is-high { fill: var(--bad); }

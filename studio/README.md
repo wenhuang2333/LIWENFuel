@@ -48,7 +48,7 @@ node tools/collect.mjs \
 | Policy Governance | 六维策略矩阵、证书身份哈希、静态导入能力审计、逐维守卫站点 | cert-v2 / govern bundle / 实时运行 |
 | Opt Waterfall | Strict 基线对比 opt-v1 计费点、体积、合并区域松弛、叶函数与 NaN 消除 | InstrumentV2Stats + OptWitness |
 | CFG Heatmap | 控制流树、结构最坏路径、CoalesceRegion 框、trace-v1 绿色边覆盖 | 解码 + witness + trace |
-| Live Verifier | 零上传拖放 / 三个示例、策略控件、治理与验证、六种实时攻击、bound-v2 与 cert-v2 检查器 | MoonBit 核心（Web Worker） |
+| Live Verifier | 零上传拖放 / 四个示例、策略控件、治理与验证、六种实时攻击、bound-v2 与 cert-v2 检查器 | MoonBit 核心（Web Worker） |
 
 来源标识固定为 Measured / Decoded / Report required / Not executed / Unsupported / Not comparable / Fixture（界面按当前语言显示对应译文）。缺失报告不会被绿色状态掩盖。
 
@@ -90,13 +90,13 @@ docs/                 数据契约与实现说明
 ## 检查
 
 ```sh
-npm test                                  # 72 项：词典、报告配对、路由、Studio v2 核心与视图
+npm test                                  # 76 项：词典、报告配对、路由、Studio v2 核心与视图
 npm run sync:web-core                     # 从 code/_build/js/release 同步 vendored 核心
 npm run sync:web-core -- --check          # 只检查 vendor/ 是否与发布版一致
 npm run verify:bundle                     # 0.1.0 fixture 的文件摘要、报告 shape、跨报告计数
 npm run verify:bundle:v2                  # 0.2.0 fixture，带 schema_version
 npm run verify:bundle:v3                  # 0.3.0 CLI 采集的 fixture
-npm run verify:contracts                  # 7 份 Schema 对两个 fixture 的校验
+npm run verify:contracts                  # 7 份 Schema 对三个 fixture 的校验
 npm run check:opcodes                     # opcode 表与 core 源一致（209 行）
 ```
 
@@ -113,7 +113,7 @@ npm run check:opcodes                     # opcode 表与 core 源一致（209 �
 
 ## Studio v2 实时验真
 
-打开 **Live Verifier**，三个内置示例（`sandbox_all`、`affine_loop`、`tail_recursive`）或任意本地 `.wasm` 都可以直接进入工作台。`Govern & Verify` 在模块 Web Worker 内依次调用 `web_govern`、`web_verify_v2` 和 `web_bound_v2`，把 `cert-v2`、`OptWitness`、统计与上界同步到 Policy Governance、Opt Waterfall 与 CFG Heatmap。六个攻击按钮分别制造 `delete_charge`、`forge_witness`、`inflate_mem_cap`、`delete_nan_canon`、`delete_stack_epilogue`、`tamper_guest_instr`，独立验证器必须在毫秒级给出对应的 `VF-*` 码；`Reset to Clean` 重新验证未篡改的治理模块。
+打开 **Live Verifier**，四个内置示例（`sandbox_all`、`affine_loop`、`tail_recursive`、`branch_loop_opt`）或任意本地 `.wasm` 都可以直接进入工作台。`Govern & Verify` 在模块 Web Worker 内依次调用 `web_govern`、`web_verify_v2` 和 `web_bound_v2`，把 `cert-v2`、`OptWitness`、统计与上界同步到 Policy Governance、Opt Waterfall 与 CFG Heatmap。六个攻击按钮分别制造 `delete_charge`、`forge_witness`、`inflate_mem_cap`、`delete_nan_canon`、`delete_stack_epilogue`、`tamper_guest_instr`，独立验证器必须在毫秒级给出对应的 `VF-*` 码；`Reset to Clean` 重新验证未篡改的治理模块。
 
 浏览器端到端目标（蓝图 B-6）为 `govern + verify_v2 < 80 ms`。本机 Chrome 实测约 28 ms（govern 23 ms + verify 3 ms + bound 1 ms），Node 直连核心实测约 9 ms。
 

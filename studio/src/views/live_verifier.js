@@ -1,13 +1,11 @@
-// View 14 — Live in-browser zero-upload verifier.
-//
-// The UI is a thin shell around `WebCoreClient`: the MoonBit core runs in a
-// module Web Worker, reads Base64/JSON, and returns JSON. Nothing is uploaded.
+// View 14 — Live in-browser zero-upload governance, attack sweep & WCET workbench.
 
 import { esc, fmtBytes, fmtInt, shortSha } from "../format.js";
 import { getLang, hasKey, t } from "../i18n.js";
 import { badge, card, chip, kvList, metric, notice, pageHead, table } from "./shared.js";
 import { TAMPER_ATTACKS } from "../web-core-client.js";
 import { num } from "./live_state.js";
+import { boundCurveSvg, copyPill, pipelineTimelineSvg, ringGauge, shaDiffHtml } from "./viz.js";
 
 export const DEFAULT_LIVE_OPTIONS = {
   fuel: 1000000,
@@ -116,11 +114,12 @@ function controls(options) {
 
 function inputCard(state) {
   const demos = state.demoSamples;
+  const activeSample = state.live?.sampleId ?? null;
   const demoButtons = demos
     ? demos
         .map(
           (s) =>
-            `<button class="lf-demo" type="button" data-action="live-sample" data-sample-id="${esc(s.id)}">
+            `<button class="lf-demo${activeSample === s.id ? " is-active" : ""}" type="button" data-action="live-sample" data-sample-id="${esc(s.id)}">
               <strong>${esc(t(`live.demo.${s.id}`))}</strong>
               <span>${esc(t(`live.demo.${s.id}.detail`))}</span>
             </button>`,
@@ -131,29 +130,31 @@ function inputCard(state) {
     title: t("live.inputTitle"),
     subtitle: t("live.inputSub"),
     span: 7,
-    body: `<div class="lf-dropzone" data-live-drop tabindex="0" role="button" aria-label="${esc(t("live.chooseFile"))}">
-      <svg viewBox="0 0 48 48" aria-hidden="true" class="lf-drop-icon"><path class="sheet" d="M13 5h14l8 8v26a2 2 0 0 1-2 2H15a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path class="fold" d="M27 5v8h8"/><path class="arrow" d="M24 20v12m-5-5 5 5 5-5"/></svg>
+    body: `<div class="lf-demo-grid">${demoButtons}</div>
+    <div class="lf-dropzone lf-dropzone-compact" style="margin-top:12px" data-live-drop tabindex="0" role="button" aria-label="${esc(t("live.chooseFile"))}">
       <strong>${esc(t("live.dropHere"))}</strong>
       <span>${esc(t("live.dropBody"))}</span>
-      <button class="btn btn-primary" type="button" data-action="live-open">${esc(t("live.chooseFile"))}</button>
+      <button class="btn btn-sm btn-primary" type="button" data-action="live-open">${esc(t("live.chooseFile"))}</button>
       <input id="live-file-input" type="file" accept=".wasm,application/wasm" hidden />
-    </div>
-    <div class="lf-demo-label">${esc(t("live.demoTitle"))}</div>
-    <div class="lf-demo-grid">${demoButtons}</div>`,
+    </div>`,
   });
 }
 
 function policyCard(options, busy, ready) {
+  const presets = ["balanced", "exact", "strict", "trace"]
+    .map((p) => `<button type="button" class="lf-pill" data-action="live-preset" data-preset="${p}"${busy ? " disabled" : ""}>${esc(t(`live.preset.${p}`))}</button>`)
+    .join("");
   return card({
     title: t("live.policyTitle"),
     subtitle: t("live.policySub"),
     span: 5,
+    actions: `<div class="lf-pill-bar">${presets}</div>`,
     body: `${controls(options)}
       <div class="lf-action-bar">
         <button class="btn btn-primary" data-action="live-govern"${busy ? " disabled" : ""}>${esc(t("live.govern"))}</button>
         <button class="btn" data-action="live-reset"${ready && !busy ? "" : " disabled"}>${esc(t("live.reset"))}</button>
-      </div>
-      <p class="small muted">${esc(t("live.policyNote"))}</p>`,
+        ${ready ? `<button class="btn" data-action="live-download-wasm">${esc(t("live.downloadGov"))}</button>` : ""}
+      </div>`,
   });
 }
 
@@ -166,7 +167,6 @@ function statusCard(state) {
   if (state.liveBusy) {
     return card({
       title: t("live.statusTitle"),
-      subtitle: t("live.statusSub"),
       span: 12,
       body: notice("warn", t("live.running"), esc(t("live.runningBody"))),
     });
@@ -174,7 +174,6 @@ function statusCard(state) {
   if (state.liveError) {
     return card({
       title: t("live.statusTitle"),
-      subtitle: t("live.statusSub"),
       span: 12,
       body: notice("bad", t("live.statusError"), esc(state.liveError)),
     });
@@ -184,7 +183,7 @@ function statusCard(state) {
       title: t("live.statusTitle"),
       subtitle: t("live.statusSub"),
       span: 12,
-      body: notice("warn", t("live.statusIdle"), esc(t("live.statusIdleBody"))),
+      body: `<div class="lf-inline-idle"><span class="badge">${esc(t("live.statusIdle"))}</span><span class="muted small">${esc(t("live.statusIdleBody"))}</span></div>`,
     });
   }
   const elapsed = live.elapsed ?? {};
@@ -202,43 +201,69 @@ function statusCard(state) {
   const verdict = verify.ok
     ? badge("ok", t("live.verifyOk"))
     : badge("bad", t("live.verifyFail", { n: (verify.violations ?? []).length }));
+  const ratio = live.originalBytes > 0 ? (live.governedBytes / live.originalBytes).toFixed(2) : "—";
   const rows = kvList([
-    [t("live.source"), `<span class="mono">${esc(live.source ?? "—")}</span>`],
-    [t("live.name"), `<span class="mono break">${esc(live.name ?? "—")}</span>`],
-    [t("live.transport"), `<span class="mono">${esc(state.liveTransport ?? "—")}</span>`],
-    [t("live.functionsChecked"), `<span class="mono">${esc(fmtInt(verify.functions_checked))}</span>`],
-    [t("live.chargePoints"), `<span class="mono">${esc(fmtInt(verify.charge_points))}</span>`],
+    [t("live.name"), `<span class="mono break">${esc(live.name ?? "—")}</span> · <span class="mono faint">${esc(live.source ?? "—")} (${esc(state.liveTransport ?? "—")})</span>`],
+    [t("live.functionsChecked"), `<span class="mono">${esc(fmtInt(verify.functions_checked))} · ${esc(t("live.chargePoints"))} ${esc(fmtInt(verify.charge_points))}</span>`],
     [t("live.level"), `<span class="mono">${esc(verify.level ?? "—")}</span>`],
-    [t("live.erasedSha"), `<span class="mono break">${esc(shortSha(verify.erased_sha256, 24))}</span>`],
-    [t("live.inputBytes"), `<span class="mono">${esc(fmtBytes(live.originalBytes))}</span>`],
-    [t("live.outputBytes"), `<span class="mono">${esc(fmtBytes(live.governedBytes))}</span>`],
+    [t("live.erasedSha"), copyPill(shortSha(verify.erased_sha256, 24), verify.erased_sha256 ?? "")],
+    [t("live.inputBytes"), `<span class="mono">${esc(fmtBytes(live.originalBytes))} → ${esc(fmtBytes(live.governedBytes))} (${ratio}×)</span>`],
   ]);
   return card({
     title: t("live.statusTitle"),
     subtitle: t("live.statusSub"),
     span: 12,
     actions: `${verdict}<span class="lf-latency" data-tone="${latencyTone(total)}">${b6}</span>`,
-    body: `<div class="metrics metrics-4">${cells
-      .map(([label, value]) => metric({ label, value: `<span class="mono">${esc(value)}</span>` }))
-      .join("")}</div>${rows}`,
+    body: `${pipelineTimelineSvg({ governMs: elapsed.govern, verifyMs: elapsed.verify, boundMs: elapsed.bound, slaMs: 80 })}
+      <div class="metrics metrics-4" style="margin:10px 0 12px">${cells
+        .map(([label, value]) => metric({ label, value: `<span class="mono">${esc(value)}</span>` }))
+        .join("")}</div>
+      ${rows}`,
   });
 }
 
 function attackCard(state) {
   const ready = state.live?.status === "ready" && !state.liveBusy;
+  const activeAttack = state.live?.tampered?.attackId ?? null;
   const buttons = TAMPER_ATTACKS.map(
-    (attack) => `<button class="lf-attack" type="button" data-action="live-attack" data-attack="${esc(attack.id)}"${ready ? "" : " disabled"}>
+    (attack) => `<button class="lf-attack${activeAttack === attack.id ? " is-active" : ""}" type="button" data-action="live-attack" data-attack="${esc(attack.id)}"${ready ? "" : " disabled"}>
       <span class="lf-attack-name">${esc(t(attack.labelKey))}</span>
       <span class="lf-attack-code">${esc(attack.code)}</span>
       <span class="lf-attack-detail">${esc(t(attack.detailKey))}</span>
     </button>`,
   ).join("");
+  const sweep = state.liveSweep;
+  const sweepRows = Array.isArray(sweep)
+    ? `<div style="margin-top:12px">${table(
+        [
+          { label: t("common.name") },
+          { label: t("live.assertedCode") },
+          { label: t("live.violationCode") },
+          { label: t("common.status") },
+          { label: "ms", num: true },
+        ],
+        sweep.map((r) => [
+          `<button type="button" class="link-btn" data-action="live-attack" data-attack="${esc(r.id)}">${esc(t(`live.attack.${r.id}`))}</button>`,
+          `<span class="mono">${esc(r.expectedCode)}</span>`,
+          r.codes.map((c) => badge("bad", c)).join(" ") || `<span class="faint">—</span>`,
+          r.caught ? badge("ok", t("common.pass")) : badge("bad", t("common.fail")),
+          `<span class="mono">${esc(num(r.elapsedMs).toFixed(2))}</span>`,
+        ]),
+      )}</div>`
+    : "";
+  const sweepSummary = Array.isArray(sweep)
+    ? badge("ok", t("live.sweepSummary", {
+        caught: sweep.filter((r) => r.caught).length,
+        total: sweep.length,
+        ms: sweep.reduce((s, r) => s + num(r.elapsedMs), 0).toFixed(1),
+      }))
+    : "";
   return card({
     title: t("live.attackTitle"),
     subtitle: t("live.attackSub"),
+    actions: `${sweepSummary}<button type="button" class="btn btn-sm btn-sakura" data-action="live-attack-sweep"${ready ? "" : " disabled"}>${esc(t("live.attackSweep"))}</button>`,
     span: 12,
-    body: `<div class="lf-attack-grid">${buttons}</div>
-      <p class="small muted">${esc(t("live.attackHint"))}</p>`,
+    body: `<div class="lf-attack-grid">${buttons}</div>${sweepRows}`,
   });
 }
 
@@ -284,29 +309,52 @@ function tcbAlert(live) {
     )}
     <div class="lf-tcb-sha">
       <div><span class="label">${esc(t("live.cleanErasedSha"))}</span><span class="mono break">${esc(shortSha(cleanSha, 28))}</span></div>
-      <div><span class="label">${esc(t("live.tamperedErasedSha"))}</span><span class="mono break lf-mismatch">${esc(shortSha(sha, 28))}</span></div>
+      <div><span class="label">${esc(t("live.tamperedErasedSha"))}</span><span class="mono break lf-mismatch">${shaDiffHtml(cleanSha, sha)}</span></div>
     </div>
   </div>`;
 }
 
-function boundCard(live) {
+function boundCard(state, live) {
   const bound = live?.bound;
+  const exports = live?.module?.exports?.filter((e) => e.kind === 0) ?? [];
+  const selectedExport = state.liveBoundExport ?? bound?.export ?? exports[0]?.name ?? "";
+  const bMin = state.liveBoundMin ?? 0;
+  const bMax = state.liveBoundMax ?? 1024;
+  const budget = num(state.liveAdmitBudget, 15000);
+
+  const controlsBar = live?.module && exports.length > 0
+    ? `<div class="lf-bound-bar">
+        <select id="live-bound-export" aria-label="${esc(t("live.boundExport"))}">
+          ${exports.map((e) => `<option value="${esc(e.name)}"${e.name === selectedExport ? " selected" : ""}>${esc(e.name)} (#${e.index})</option>`).join("")}
+        </select>
+        <label class="lf-mini-field"><span>${esc(t("live.domainMin"))}</span><input id="live-bound-min" type="number" value="${esc(String(bMin))}" /></label>
+        <label class="lf-mini-field"><span>${esc(t("live.domainMax"))}</span><input id="live-bound-max" type="number" value="${esc(String(bMax))}" /></label>
+        <button type="button" class="btn btn-sm" data-action="live-rebound">${esc(t("live.rebound"))}</button>
+      </div>`
+    : "";
+
   if (!bound || bound.ok === false) {
     return card({
       title: t("live.boundTitle"),
       subtitle: t("live.boundSub"),
       span: 6,
-      body: notice("warn", t("live.noBound"), esc(bound?.error ?? t("live.noBoundBody"))),
+      body: `${controlsBar}<div class="muted small" style="margin-top:8px">${esc(bound?.error ?? t("live.noBoundBody"))}</div>`,
     });
   }
   const status = bound.status === "bounded" ? badge("ok", t("live.boundBounded")) : badge("warn", t("live.boundUnbounded"));
+  const upper = num(bound.fuel_upper, 0);
+  const admitOk = bound.status === "bounded" && budget >= upper;
+  const admitBadge = bound.status === "bounded"
+    ? badge(admitOk ? "ok" : "bad", t(admitOk ? "live.admitPass" : "live.admitReject"))
+    : badge("bad", t("live.admitReject"));
+  const curve = bound.fuel_poly
+    ? boundCurveSvg({ expr: bound.fuel_poly, min: bMin, max: bMax, upper, budget: bound.status === "bounded" ? budget : null })
+    : "";
   const rows = [
-    [t("live.boundExport"), `<span class="mono">${esc(bound.export ?? "—")}</span>`],
-    [t("live.boundStatus"), status],
+    [t("live.boundExport"), `<span class="mono">${esc(bound.export ?? "—")}</span> · ${status}`],
     [t("live.fuelPoly"), bound.fuel_poly ? `<span class="mono break">${esc(bound.fuel_poly)}</span>` : `<span class="faint">—</span>`],
     [t("live.fuelUpper"), `<span class="mono">${esc(fmtInt(bound.fuel_upper))}</span>`],
-    [t("live.maxDepth"), `<span class="mono">${esc(fmtInt(bound.max_depth))}</span>`],
-    [t("live.maxMem"), `<span class="mono">${esc(fmtInt(bound.max_mem_pages))}</span>`],
+    [t("live.maxDepth"), `<span class="mono">${esc(fmtInt(bound.max_depth))}</span> · ${esc(t("live.maxMem"))} <span class="mono">${esc(fmtInt(bound.max_mem_pages))}</span>`],
     [t("live.params"), `<span class="mono">${esc((bound.param_constraints ?? []).map((p) => `p${num(p.param)}∈[${num(p.min)},${num(p.max)}]`).join(" "))}</span>`],
     [t("live.loopProofs"), `<span class="mono">${esc(fmtInt((bound.loop_proofs ?? []).length))}</span>`],
   ];
@@ -316,28 +364,89 @@ function boundCard(live) {
   return card({
     title: t("live.boundTitle"),
     subtitle: t("live.boundSub"),
+    actions: admitBadge,
     span: 6,
-    body: `${kvList(rows)}${explanation}`,
+    body: `${controlsBar}
+      <div class="lf-admit-row">
+        <label class="lf-mini-field"><span>${esc(t("live.admitBudget"))}</span><input id="live-admit-budget" type="number" min="0" value="${esc(String(budget))}" /></label>
+        <span class="mono small muted">${esc(fmtInt(budget))} ${admitOk ? "≥" : "<"} ${esc(fmtInt(upper))}</span>
+      </div>
+      ${curve ? `<div style="margin:8px 0">${curve}</div>` : ""}
+      ${kvList(rows)}${explanation}`,
   });
 }
 
-function certCard(live) {
+function statsCard(live) {
+  if (!live?.stats) {
+    return card({
+      title: t("live.statsTitle"),
+      subtitle: t("live.statsSub"),
+      span: 6,
+      body: `<div class="muted small">${esc(t("live.noStatsBody"))}</div>`,
+    });
+  }
+  const s = live.stats;
+  const orig = num(s.orig_charge_points);
+  const opt = num(s.opt_charge_points);
+  const saved = orig > 0 ? Math.max(0, ((orig - opt) / orig) * 100) : 0;
+  const ratio = live.originalBytes > 0 ? (live.governedBytes / live.originalBytes).toFixed(2) : "—";
+  return card({
+    title: t("live.statsTitle"),
+    subtitle: t("live.statsSub"),
+    actions: saved > 0 ? badge("ok", `-${saved.toFixed(1)}%`) : "",
+    span: 6,
+    body: `<div class="lf-wf-split" style="margin-bottom:12px">
+        ${ringGauge({ pct: saved, valueText: `${saved.toFixed(0)}%`, label: t("policy.stat.optPoints"), tone: saved > 0 ? "ok" : "accent", size: 78 })}
+        <div class="metrics" style="flex:1">
+          ${metric({ label: t("policy.stat.origPoints"), value: `<span class="mono">${esc(fmtInt(orig))}</span>` })}
+          ${metric({ label: t("policy.stat.optPoints"), value: `<span class="mono">${esc(fmtInt(opt))}</span>` })}
+          ${metric({ label: t("common.growth"), value: `<span class="mono">${esc(ratio)}×</span>` })}
+        </div>
+      </div>
+      ${kvList([
+        [t("policy.stat.regions"), `<span class="mono">${esc(fmtInt(s.coalesced_regions))}</span>`],
+        [t("policy.stat.nanInserts"), `<span class="mono">${esc(fmtInt(s.nan_inserts))} / -${esc(fmtInt(s.elided_nan_sites))}</span>`],
+        [t("policy.stat.memRewrites"), `<span class="mono">${esc(fmtInt(s.mem_rewrites))}</span>`],
+        [t("policy.stat.stackGuarded"), `<span class="mono">${esc(fmtInt(s.stack_guarded))} / -${esc(fmtInt(s.elided_leaf_funcs))}</span>`],
+      ])}`,
+  });
+}
+
+function certCard(state, live) {
   const cert = live?.cert;
   const witness = live?.witness;
-  const certJson = cert ? JSON.stringify(cert, null, 2) : "";
-  const witnessJson = witness ? JSON.stringify(witness, null, 2) : "";
+  const tab = state.liveCertTab || "cert";
+  const activeJson = tab === "witness"
+    ? (witness ? JSON.stringify(witness, null, 2) : "")
+    : tab === "policy"
+      ? (live?.policy ? JSON.stringify(live.policy, null, 2) : "")
+      : (cert ? JSON.stringify(cert, null, 2) : "");
+  const tabs = cert
+    ? `<div class="lf-pill-bar">
+        ${[
+          ["cert", t("live.tabCert")],
+          ["witness", t("live.tabWitness")],
+          ["policy", t("live.tabPolicy")],
+        ]
+          .map(([k, lbl]) => `<button type="button" class="lf-pill${tab === k ? " is-active" : ""}" data-action="live-cert-tab" data-tab="${k}">${esc(lbl)}</button>`)
+          .join("")}
+      </div>`
+    : "";
   return card({
     title: t("live.certTitle"),
     subtitle: t("live.certSub"),
+    actions: tabs,
     span: 12,
     body: cert
       ? `<div class="lf-json-head">
           <span class="mono small">${esc(t("live.certVersion", { version: cert.schema_version ?? "—" }))}</span>
-          <button class="btn btn-sm" data-action="copy-json" data-copy-target="live-cert-json">${esc(t("live.copyJson"))}</button>
+          <div class="page-actions">
+            <button class="btn btn-sm" data-action="copy-json" data-copy-target="live-cert-json">${esc(t("live.copyJson"))}</button>
+            <button class="btn btn-sm" data-action="live-download-json">${esc(t("live.downloadJson"))}</button>
+          </div>
         </div>
-        <pre id="live-cert-json" class="lf-json">${esc(certJson)}</pre>
-        <details><summary>${esc(t("live.witnessTitle"))}</summary><pre id="live-witness-json" class="lf-json">${esc(witnessJson)}</pre></details>`
-      : notice("warn", t("live.noCert"), esc(t("live.noCertBody"))),
+        <pre id="live-cert-json" class="lf-json">${esc(activeJson)}</pre>`
+      : `<div class="muted small">${esc(t("live.noCertBody"))}</div>`,
   });
 }
 
@@ -354,26 +463,9 @@ export function renderLiveVerifier(state) {
     <div class="span-5">${policyCard(options, Boolean(state.liveBusy), live?.status === "ready")}</div>
     <div class="span-12">${statusCard(state)}</div>
     <div class="span-12">${attackCard(state)}</div>
-    <div class="span-6">${boundCard(live)}</div>
-    <div class="span-6">${live?.stats ? card({
-      title: t("live.statsTitle"),
-      subtitle: t("live.statsSub"),
-      span: 6,
-      body: kvList([
-        [t("policy.stat.origPoints"), `<span class="mono">${esc(fmtInt(live.stats.orig_charge_points))}</span>`],
-        [t("policy.stat.optPoints"), `<span class="mono">${esc(fmtInt(live.stats.opt_charge_points))}</span>`],
-        [t("policy.stat.regions"), `<span class="mono">${esc(fmtInt(live.stats.coalesced_regions))}</span>`],
-        [t("policy.stat.nanInserts"), `<span class="mono">${esc(fmtInt(live.stats.nan_inserts))}</span>`],
-        [t("policy.stat.memRewrites"), `<span class="mono">${esc(fmtInt(live.stats.mem_rewrites))}</span>`],
-        [t("policy.stat.stackGuarded"), `<span class="mono">${esc(fmtInt(live.stats.stack_guarded))}</span>`],
-      ]),
-    }) : card({
-      title: t("live.statsTitle"),
-      subtitle: t("live.statsSub"),
-      span: 6,
-      body: notice("warn", t("live.noStats"), esc(t("live.noStatsBody"))),
-    })}</div>
-    <div class="span-12">${certCard(live)}</div>
+    <div class="span-6">${boundCard(state, live)}</div>
+    <div class="span-6">${statsCard(live)}</div>
+    <div class="span-12">${certCard(state, live)}</div>
   </div>`;
   return shell(t("route.live"), t("live.description"), body, chips);
 }

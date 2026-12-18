@@ -268,3 +268,30 @@ test("bound view shows loop evidence and the checked invocation separately", asy
   assert.match(html, /\[3\]/);
   assert.ok(classifyReport(JSON.stringify({ ...admission, budget: 40 })).fatal);
 });
+
+test("empty overview links directly to the live verifier in both languages", async () => {
+  const base = await fixtureState();
+  for (const [lang, label] of [["en", "Open Live Verifier"], ["zh", "打开实时验真"]]) {
+    const html = renderView({ ...base, artifacts: [], activeId: null, view: "overview", lang });
+    assert.ok(html.includes('data-action="go-live"'), `${lang} overview missing go-live CTA`);
+    assert.ok(html.includes(label), `${lang} overview missing localized label ${label}`);
+    assert.ok(html.includes('data-action="live-sample"'), `${lang} overview missing quick live samples`);
+  }
+});
+
+test("core views render expert visualizations and interactive filters", async () => {
+  const state = await fixtureState();
+  state.view = "overview";
+  const ov = renderView(state);
+  assert.match(ov, /lf-gates-svg/);
+  assert.match(ov, /lf-stack-bar/);
+
+  state.view = "instructions";
+  state.instrClassFilter = "charge";
+  const ins = renderView(state);
+  assert.match(ins, /data-action="instr-class-filter"/);
+
+  state.view = "verify";
+  const ver = renderView(state);
+  assert.match(ver, /lf-gates-svg/);
+});

@@ -32,7 +32,6 @@ import {
   featureLabel,
   functionSelector,
   kvList,
-  legend,
   metric,
   moduleRoleChip,
   notice,
@@ -44,15 +43,38 @@ import {
   table,
   verificationLevelText,
 } from "./shared.js";
+import { gatesFlowSvg, horizontalBarChart, stackedBar } from "./viz.js";
 
 const cmd = (text) => `<span class="mono">${esc(text)}</span>`;
+const DEMO_SAMPLE_IDS = ["sandbox_all", "affine_loop", "tail_recursive", "branch_loop_opt"];
 
-function openSampleEmpty() {
-  return emptyState({
-    title: t("overview.emptyTitle"),
-    body: t("overview.emptyBody"),
-    actions: `<button class="btn btn-primary" data-action="open">${esc(t("common.open"))}</button><button class="btn" data-action="sample">${esc(t("common.sampleBundle"))}</button><button class="btn btn-ghost" data-action="go-data">${esc(t("common.viewContracts"))}</button>`,
-  });
+function openSampleEmpty(state) {
+  const sampleButtons = DEMO_SAMPLE_IDS.map(
+    (id) => `<button class="lf-demo" type="button" data-action="live-sample" data-sample-id="${esc(id)}">
+      <strong>${esc(t(`live.demo.${id}`))}</strong>
+      <span>${esc(t(`live.demo.${id}.detail`))}</span>
+    </button>`,
+  ).join("");
+  return `<div class="grid">
+    <div class="span-7">${card({
+      title: t("overview.liveQuick"),
+      span: 7,
+      actions: `<button class="btn btn-primary" data-action="go-live">${esc(t("overview.openLive"))}</button>`,
+      body: `<div class="lf-demo-grid">${sampleButtons}</div>`,
+    })}</div>
+    <div class="span-5">${card({
+      title: t("overview.bundleQuick"),
+      span: 5,
+      body: `<div class="lf-empty-compact">
+        <p class="muted small" style="margin:0 0 12px">${esc(t("overview.emptyBody"))}</p>
+        <div class="page-actions">
+          <button class="btn btn-primary" data-action="open">${esc(t("common.open"))}</button>
+          <button class="btn" data-action="sample">${esc(t("common.sampleBundle"))}</button>
+          <button class="btn btn-ghost" data-action="go-data">${esc(t("common.viewContracts"))}</button>
+        </div>
+      </div>`,
+    })}</div>
+  </div>`;
 }
 
 function shell(state, title, description, body, chips = "", actions = "") {
@@ -176,7 +198,7 @@ function boundChip(b) {
 export function renderOverview(state) {
   const b = bindingFor(state);
   if (!b.hasWasm && b.reports.length === 0) {
-    return shell(state, t("overview.title"), t("overview.description"), openSampleEmpty());
+    return shell(state, t("overview.title"), t("overview.description"), openSampleEmpty(state));
   }
   if (!b.hasWasm) {
     const reportRows = b.reports.map((r) => [
@@ -318,32 +340,27 @@ export function renderOverview(state) {
     ])}${!rule.consistent ? notice("warn", t("rule.identityDiffers"), esc(t("rule.identityDiffersBody"))) : ""}`,
   });
 
-  const limits = [...new Set([
-    ...(analysis?.limitations ?? []),
-    ...(b.manifest?.report.json.limitations ?? []),
-  ])];
-  const limitsCard = card({
-    title: t("overview.limitsTitle"),
-    subtitle: t("overview.limitsSub"),
-    span: 12,
-    body: limits.length
-      ? `<ul style="margin:0;padding-left:20px">${limits.map((x) => `<li class="muted">${esc(x)}</li>`).join("")}</ul>`
-      : `<span class="muted">${esc(t("overview.limitsEmpty"))}</span>`,
+  const pipelineCard = card({
+    title: t("overview.pipelineGates"),
+    span: 6,
+    body: gatesFlowSvg([
+      { id: "Decode", label: fmtBytes(m.stats.bytes), state: "ok" },
+      { id: "Meter", label: inst ? fmtGrouped(inst.chargePoints) : "—", state: inst ? "ok" : "idle" },
+      { id: "Verify", label: verify ? (verify.ok ? "pass" : "fail") : "—", state: verify ? (verify.ok ? "ok" : "bad") : "idle" },
+      { id: "Bound", label: boundMap.size ? String(boundMap.size) : "—", state: boundMap.size ? "ok" : "idle" },
+      { id: "Audit", label: b.audit ? b.audit.report.json.decision : "—", state: b.audit ? (b.audit.report.json.decision === "pass" ? "ok" : "bad") : "idle" },
+    ]),
   });
 
-  const navCard = card({
-    title: t("overview.next"),
-    span: 12,
-    body: `<div class="page-actions">
-      <button class="btn" data-action="go-module">${esc(t("route.module"))}</button>
-      <button class="btn" data-action="go-instructions">${esc(t("route.instructions"))}</button>
-      <button class="btn" data-action="go-metering">${esc(t("route.metering"))}</button>
-      <button class="btn" data-action="go-control">${esc(t("route.control"))}</button>
-      <button class="btn" data-action="go-cost">${esc(t("route.cost"))}</button>
-      <button class="btn" data-action="go-verify">${esc(t("route.verify"))}</button>
-      <button class="btn" data-action="go-compare">${esc(t("route.compare"))}</button>
-    </div>`,
+  const sectionCard = card({
+    title: t("overview.sectionLayout"),
+    span: 6,
+    body: stackedBar(m.sections.map((s) => ({ label: s.name, value: s.size, display: fmtBytes(s.size) }))),
   });
+
+  const compactLegend = `<div class="lf-prov-strip">${["measured", "decoded", "missing", "notExecuted", "unsupported", "notComparable", "fixture"]
+    .map((k) => chip(k))
+    .join("")}</div>`;
 
   const version = reportVersion(b.instrument?.report ?? b.verify?.report ?? b.analysis?.report);
   const headChips = [
@@ -365,17 +382,17 @@ export function renderOverview(state) {
     t("overview.description"),
     `<div class="grid">
       <div class="span-12">${metrics}</div>
+      ${pipelineCard}
+      ${sectionCard}
       ${auditCard(b)}
       ${verificationCard}
       ${boundCard}
       ${instrumentCard}
       ${identityCard}
-      ${limitsCard}
-      ${navCard}
-      <div class="span-12">${card({ title: t("legend.title"), subtitle: t("legend.subtitle"), body: legend() })}</div>
+      <div class="span-12">${compactLegend}</div>
     </div>`,
     headChips,
-    `<button class="btn" data-action="open">${esc(t("common.openMore"))}</button>`,
+    `<button class="btn btn-primary" data-action="go-live">${esc(t("overview.openLive"))}</button><button class="btn" data-action="open">${esc(t("common.openMore"))}</button>`,
   );
 }
 
@@ -445,6 +462,18 @@ export function renderModule(state) {
       )
     : `<span class="muted">${esc(t("module.noDiagnostics"))}</span>`;
 
+  const classCounts = new Map();
+  for (const fn of m.definedFunctions) {
+    for (const ins of fn.body?.instrs ?? []) {
+      const k = ins.klass ?? "K0";
+      classCounts.set(k, (classCounts.get(k) ?? 0) + 1);
+    }
+  }
+  const classSegs = ["K0", "K1", "K2", "K3", "K4", "K5"]
+    .map((k) => ({ label: k, value: classCounts.get(k) ?? 0 }))
+    .filter((s) => s.value > 0);
+  const sectionSegs = m.sections.map((s) => ({ label: s.name, value: s.size, display: fmtBytes(s.size) }));
+
   const body = `<div class="grid">
     <div class="span-12">${card({
       title: t("module.summary"),
@@ -460,6 +489,8 @@ export function renderModule(state) {
         ${metric({ label: t("module.customSections"), value: esc(fmtGrouped(m.stats.customSections)), chipKey: "decoded" })}
       </div>`,
     })}</div>
+    <div class="span-6">${card({ title: t("module.sectionFootprint"), span: 6, body: stackedBar(sectionSegs) })}</div>
+    <div class="span-6">${card({ title: t("module.classDistribution"), span: 6, body: stackedBar(classSegs) })}</div>
     <div class="span-7">${card({ title: t("module.sections"), span: 7, body: table([{ label: t("module.id") }, { label: t("common.name") }, { label: t("common.offset") }, { label: t("common.hex") }, { label: t("common.bytes"), num: true }, { label: t("common.entries"), num: true }], sectionRows) })}</div>
     <div class="span-5">${card({
       title: t("module.featureProfile"),
@@ -521,6 +552,7 @@ export function renderInstructions(state) {
   const costTable = b.costTable?.report.json;
   const tableWeights = new Map((costTable?.entries ?? []).map((entry) => [entry.opcode, entry.segment_cost ?? entry.cost]));
   const query = (state.instructionQuery ?? "").trim().toLowerCase();
+  const classFilter = state.instrClassFilter || "all";
   const rows = [];
   let shown = 0;
   let segmentStarts = 0;
@@ -530,7 +562,13 @@ export function renderInstructions(state) {
     if (isStart) segmentStarts++;
     const text = `${instr.index} ${instr.offset} ${instr.name} ${instr.immText}`.toLowerCase();
     const matchQuery = !query || text.includes(query);
-    if (matchQuery) shown++;
+    const matchClass = classFilter === "all"
+      ? true
+      : classFilter === "charge"
+        ? Boolean(isStart)
+        : instr.klass === classFilter;
+    const visible = matchQuery && matchClass;
+    if (visible) shown++;
     const costCell = !analysisJson
       ? chip("missing", t("instr.noAnalysis"))
       : isStart
@@ -539,18 +577,23 @@ export function renderInstructions(state) {
           ? `<span class="faint">${esc(t("instr.inSegment", { n: fmtInt(seg.startIndex) }))}</span>`
           : `<span class="faint">${esc(t("instr.noChargePoint"))}</span>`;
     rows.push(
-      `<tr id="instruction-${instr.index}" tabindex="-1" data-instr="${instr.index}" data-search="${esc(text)}"${matchQuery ? "" : ' hidden'}${isStart ? ' class="seg-start"' : ""}>
+      `<tr id="instruction-${instr.index}" tabindex="-1" data-instr="${instr.index}" data-search="${esc(text)}"${visible ? "" : ' hidden'}${isStart ? ' class="seg-start"' : ""}>
         <td class="num mono">${esc(fmtInt(instr.index))}</td>
         <td class="num mono" title="${esc(fmtHex(instr.offset))}">${esc(fmtInt(instr.offset))}</td>
         <td class="code">${esc(fmtHex(instr.code, instr.opcode === 0xfc ? 4 : 2))}</td>
         <td class="code">${esc(instr.name)}</td>
         <td class="code">${esc(instr.immText || "—")}</td>
-        <td><span class="badge">${esc(instr.klass)}</span> <span class="badge info">${esc(instr.feature)}</span></td>
+        <td><span class="lf-klass lf-klass-${esc(instr.klass)}">${esc(instr.klass)}</span> <span class="badge info">${esc(instr.feature)}</span></td>
         ${costTable ? `<td class="num mono">${esc(fmtInt(tableWeights.get(instr.code)))}</td>` : ""}
         <td>${costCell}</td>
       </tr>`,
     );
   }
+  const classPills = `<div class="lf-pill-bar">
+    <button type="button" class="lf-pill${classFilter === "all" ? " is-active" : ""}" data-action="instr-class-filter" data-klass="all">${esc(t("instr.filterAll"))}</button>
+    ${analysisJson ? `<button type="button" class="lf-pill${classFilter === "charge" ? " is-active" : ""}" data-action="instr-class-filter" data-klass="charge">${esc(t("instr.filterCharge"))}</button>` : ""}
+    ${["K0", "K1", "K2", "K3", "K4", "K5"].map((k) => `<button type="button" class="lf-pill mono${classFilter === k ? " is-active" : ""}" data-action="instr-class-filter" data-klass="${k}">${k}</button>`).join("")}
+  </div>`;
   const deltas = segEntry?.segments.filter((s) => s.offsetDelta).length ?? 0;
   const offsetNotice =
     deltas > 0
@@ -571,9 +614,9 @@ export function renderInstructions(state) {
     })}</div>
     <div class="span-12">${card({
       title: t("instr.streamTitle"),
-      subtitle: costTable ? `${t("instr.streamSub")} ${t("instr.tableWeightNote")}` : t("instr.streamSub"),
+      subtitle: costTable ? `${t("instr.streamSub")} · ${t("instr.tableWeightNote")}` : t("instr.streamSub"),
       span: 12,
-      actions: `<div class="toolbar" style="margin:0"><input id="instruction-search" type="search" placeholder="${esc(t("instr.filterPlaceholder"))}" value="${esc(state.instructionQuery ?? "")}" /><span class="muted small" id="instruction-count">${esc(t("instr.count", { shown: fmtInt(shown), total: fmtInt(fn.body.instrs.length) }))}</span></div>`,
+      actions: `<div class="toolbar" style="margin:0">${classPills}<input id="instruction-search" type="search" placeholder="${esc(t("instr.filterPlaceholder"))}" value="${esc(state.instructionQuery ?? "")}" /><span class="muted small" id="instruction-count">${esc(t("instr.count", { shown: fmtInt(shown), total: fmtInt(fn.body.instrs.length) }))}</span></div>`,
       pad0: true,
       body: table([{ label: t("instr.colIndex"), num: true }, { label: t("common.offset"), num: true }, { label: t("instr.colOpcode") }, { label: t("instr.colMnemonic") }, { label: t("instr.colImmediates") }, { label: t("instr.colFeature") }, ...(costTable ? [{ label: t("instr.tableWeight"), num: true }] : []), { label: t("instr.colCharge") }], rows, { empty: t("instr.noInstructions") }),
     })}</div>
@@ -626,13 +669,16 @@ export function renderMetering(state) {
   ]);
   const helpers = entry.dynamicSites;
   const helperRows = helpers?.map((site) => [locate(site.index), esc(fmtOffset(site.offset)), esc(site.helper)]);
-  const bars = entry.segments
-    .map(
-      (s) =>
-        `<div class="bar" style="margin:4px 0"><span style="width:${Math.max(2, Math.round((Number(s.cost) / maxCost) * 100))}%" title="${esc(t("metering.segmentLabel", { n: s.startIndex, cost: s.cost, offset: s.offset }))}"></span></div>
-         <div class="small muted">${esc(t("metering.segmentLabel", { n: fmtInt(s.startIndex), cost: fmtInt(s.cost), offset: fmtInt(s.offset) }))}</div>`,
-    )
-    .join("");
+  const segChart = horizontalBarChart(
+    entry.segments.map((s) => ({
+      label: `#${s.startIndex} @${s.offset}`,
+      value: Number(s.cost),
+      display: fmtInt(s.cost),
+      tone: s.isLoopHead ? "warn" : "accent",
+      actionAttrs: `data-action="open-instructions" data-code="${codeIndex}" data-instr-index="${s.startIndex}"`,
+    })),
+    { onClickAction: true, maxBars: 16 },
+  );
   const dynamic = instrument?.plan?.dynamic_sites ?? null;
   const body = `<div class="grid">
     <div class="span-12">${card({
@@ -653,17 +699,15 @@ export function renderMetering(state) {
       span: 12,
       body: table([{ label: t("metering.startIdx"), num: true }, { label: t("metering.instrRange") }, { label: t("metering.reportOffset") }, { label: t("metering.decodedOffset") }, { label: t("metering.offsetCheck") }, { label: t("metering.cost"), num: true }, { label: t("metering.flags") }], segmentRows),
     })}</div>
-    <div class="span-5">${card({
-      title: t("metering.costDistribution"),
-      subtitle: t("metering.costDistributionSub"),
-      span: 5,
-      body: `<div>${bars}</div>`,
-    })}</div>
     <div class="span-7">${card({
-      title: t(helpers ? "metering.helpers" : "metering.notReportedTitle"),
+      title: t("metering.costDistribution"),
       span: 7,
-      body: `${helperRows ? table([{ label: t("metering.startIdx") }, { label: t("common.offset") }, { label: t("metering.helper") }], helperRows) : notice("warn", t("metering.chipCheckpoints"), esc(t("metering.checkpointsNotice")))}
-      ${notice("", t("metering.chipSegments"), esc(t("metering.prechargeNotice")))}`,
+      body: segChart || `<span class="muted small">${esc(t("common.noRows"))}</span>`,
+    })}</div>
+    <div class="span-5">${card({
+      title: t(helpers ? "metering.helpers" : "metering.notReportedTitle"),
+      span: 5,
+      body: helperRows ? table([{ label: t("metering.startIdx") }, { label: t("common.offset") }, { label: t("metering.helper") }], helperRows) : chip("notExecuted", t("metering.chipCheckpoints")),
     })}</div>
   </div>`;
   return shell(
@@ -766,21 +810,33 @@ export function renderCost(state) {
     for (const instr of f.body?.instrs ?? []) features.set(instr.code, instr.feature);
   }
   const costMap = new Map((costTable?.entries ?? []).map((e) => [e.opcode, e]));
+  const costSort = state.costSort || "uses";
   const rows = [...counts.entries()]
     .map(([code, count]) => {
       const entry = costMap.get(code);
+      const cost = entry?.cost ?? null;
       return {
         code,
         name: entry?.name ?? `0x${code.toString(16)}`,
         count,
-        cost: entry?.cost ?? null,
+        cost,
+        totalCost: cost === null ? 0 : count * Number(cost),
         segmentCost: entry?.segment_cost ?? null,
         feature: features.get(code) ?? "",
       };
     })
-    .sort((a, b2) => b2.count - a.count || a.code - b2.code);
+    .sort((a, b2) => {
+      if (costSort === "total") return b2.totalCost - a.totalCost || b2.count - a.count;
+      if (costSort === "code") return a.code - b2.code;
+      return b2.count - a.count || a.code - b2.code;
+    });
   const query = (state.costQuery ?? "").trim().toLowerCase();
   const filtered = rows.filter((r) => !query || `${r.name} ${r.code} ${r.count}`.toLowerCase().includes(query));
+  const topCostRows = [...rows]
+    .filter((r) => r.totalCost > 0)
+    .sort((a, b2) => b2.totalCost - a.totalCost)
+    .slice(0, 8)
+    .map((r) => ({ label: r.name, value: r.totalCost, display: `${fmtInt(r.totalCost)} (${r.count}×${r.cost})` }));
   const opcodeRows = filtered.map((r) => [
     `<span class="mono">${esc(fmtHex(r.code, r.code >= 0xfc00 ? 4 : 2))}</span>`,
     `<span class="mono">${esc(r.name)}</span>`,
@@ -839,11 +895,28 @@ export function renderCost(state) {
         ${metric({ label: t("common.growth"), value: esc(fmtPermille(instrument.output.growth_permille)), sub: `${esc(fmtBytes(instrument.input.bytes))} → ${esc(fmtBytes(instrument.output.bytes))}`, chipKey: "measured" })}
       </div>`,
     })}</div>` : ""}
+    ${topCostRows.length ? `<div class="span-12">${card({
+      title: t("cost.topChart"),
+      span: 12,
+      body: horizontalBarChart(topCostRows),
+    })}</div>` : ""}
     <div class="span-12">${card({
       title: t("cost.opcodeUsage"),
       subtitle: t("cost.opcodeSub"),
       span: 12,
-      actions: `<div class="toolbar" style="margin:0"><input id="cost-search" type="search" placeholder="${esc(t("cost.filterPlaceholder"))}" value="${esc(state.costQuery ?? "")}" /><span class="muted small" id="cost-count">${esc(t("instr.count", { shown: fmtInt(filtered.length), total: fmtInt(rows.length) }))}</span></div>`,
+      actions: `<div class="toolbar" style="margin:0">
+        <div class="lf-pill-bar">
+          ${[
+            ["uses", t("cost.sortUses")],
+            ["total", t("cost.sortTotal")],
+            ["code", t("cost.sortCode")],
+          ]
+            .map(([k, lbl]) => `<button type="button" class="lf-pill${costSort === k ? " is-active" : ""}" data-action="cost-sort" data-sort="${k}">${esc(lbl)}</button>`)
+            .join("")}
+        </div>
+        <input id="cost-search" type="search" placeholder="${esc(t("cost.filterPlaceholder"))}" value="${esc(state.costQuery ?? "")}" />
+        <span class="muted small" id="cost-count">${esc(t("instr.count", { shown: fmtInt(filtered.length), total: fmtInt(rows.length) }))}</span>
+      </div>`,
       pad0: true,
       body: table([{ label: t("cost.colOpcode") }, { label: t("cost.colMnemonic") }, { label: t("cost.colUses"), num: true }, { label: t("cost.colTableCost"), num: true }, { label: t("cost.colSegmentCost"), num: true }, { label: t("cost.colFeature") }], opcodeRows, { empty: costTable ? t("cost.noUsage") : t("cost.importCostTable") }),
     })}</div>
@@ -876,18 +949,13 @@ export function renderCost(state) {
       title: t("cost.dynamicTitle"),
       span: 12,
       body: dynamic
-        ? `${kvList([
+        ? kvList([
             [t("cost.growSites"), `<span class="mono">${esc(fmtInt(dynamic.grow))}</span>`],
             [t("cost.bulk8Sites"), `<span class="mono">${esc(fmtInt(dynamic.bulk8))}</span>`],
             [t("cost.bulk1Sites"), `<span class="mono">${esc(fmtInt(dynamic.bulk1))}</span>`],
             [t("cost.flatTableOps"), `<span class="mono">${esc(fmtInt(instrument.plan.flat_table_ops))}</span>`],
-          ])}${notice("warn", t("metering.dynamicSub"), esc(t("cost.positionsNotice")))}`
-        : notice("warn", t("common.notImported"), esc(t("cost.dynamicImport"))),
-    })}</div>
-    <div class="span-12">${card({
-      title: t("cost.whyNoTotal"),
-      span: 12,
-      body: notice("", t("cost.whyNoTotal"), esc(t("cost.whyNoTotalBody"))),
+          ])
+        : chip("notExecuted", t("cost.dynamicImport")),
     })}</div>
   </div>`;
   return shell(

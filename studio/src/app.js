@@ -41,6 +41,21 @@ const state = {
   demoSamples: null,
   demoLoading: false,
   cfgToggles: { worst: true, coalesced: true, trace: true },
+  liveBoundExport: null,
+  liveBoundMin: 0,
+  liveBoundMax: 1024,
+  liveAdmitBudget: 15000,
+  liveCertTab: "cert",
+  liveSweep: null,
+  policyCapFilter: "all",
+  optSort: "savings",
+  optOnlyChanged: false,
+  selectedRegion: null,
+  cfgFilter: "all",
+  cfgCollapsed: false,
+  instrClassFilter: "all",
+  costSort: "uses",
+  boundSimParam: 256,
 };
 
 const ui = {
@@ -92,14 +107,21 @@ async function ensureDemoSamples() {
   return state.demoSamples;
 }
 
-function boundParamsFor(module, exportEntry) {
-  if (!module || !exportEntry) return [[0, 0, 1024]];
+function boundParamsFor(module, exportEntry, min = 0, max = 1024) {
+  if (!module || !exportEntry) return [[0, min, max]];
   const fn = module.definedFunctions.find((f) => f.index === exportEntry.index);
   const type = fn ? module.types[fn.typeIndex] : null;
   const params = type?.params ?? [];
   if (params.length === 0) return [];
-  return params.map((_, i) => [i, 0, 1024]);
+  return params.map((_, i) => [i, min, max]);
 }
+
+const POLICY_PRESETS = {
+  balanced: { fuel: 1000000, maxSegmentCost: 8, coalesce: true, slack: 16, maxDepth: 256, elideLeaf: true, maxPages: 64, canonicalNan: true, trace: false },
+  exact: { fuel: 1000000, maxSegmentCost: 8, coalesce: true, slack: 0, maxDepth: 256, elideLeaf: true, maxPages: 64, canonicalNan: true, trace: false },
+  strict: { fuel: 1000000, maxSegmentCost: 8, coalesce: false, slack: 0, maxDepth: 256, elideLeaf: false, maxPages: 64, canonicalNan: false, trace: false },
+  trace: { fuel: 1000000, maxSegmentCost: 8, coalesce: true, slack: 16, maxDepth: 256, elideLeaf: true, maxPages: 64, canonicalNan: true, trace: true },
+};
 
 function parseWitness(text) {
   try {
@@ -131,14 +153,23 @@ async function runGovernRequest({ base64, name, source, policy, sampleId = null 
     }
     let bound = null;
     let boundMs = 0;
-    const exportEntry = module?.exports?.find((e) => e.kind === 0) ?? null;
+    const exports = module?.exports?.filter((e) => e.kind === 0) ?? [];
+    const exportEntry = exports.find((e) => e.name === state.liveBoundExport) ?? exports[0] ?? null;
+    const bMin = Number.isFinite(Number(state.liveBoundMin)) ? Number(state.liveBoundMin) : 0;
+    const bMax = Math.max(bMin, Number.isFinite(Number(state.liveBoundMax)) ? Number(state.liveBoundMax) : 1024);
     if (exportEntry) {
-      const result = await client.boundV2(base64, exportEntry.name, boundParamsFor(module, exportEntry));
+      const result = await client.boundV2(base64, exportEntry.name, boundParamsFor(module, exportEntry, bMin, bMax));
       bound = result;
       boundMs = result.elapsedMs;
+      state.liveBoundExport = exportEntry.name;
+      if (Number.isFinite(result.fuel_upper) && result.fuel_upper > 0) {
+        state.liveAdmitBudget = result.fuel_upper;
+      }
     }
     const governedBytes = base64ToBytes(govern.governed_base64);
     const total = performance.now() - started;
+    state.liveSweep = null;
+    state.selectedRegion = null;
     state.live = {
       status: "ready",
       source,
@@ -316,10 +347,104 @@ async function resetLive() {
   }
 }
 
-async function copyJson(targetId) {
-  const node = document.getElementById(targetId);
-  if (!node) return;
-  const text = node.textContent ?? "";
+async function reboundLive() {
+  const live = state.live;
+  if (!live || live.status !== "ready" || state.liveBusy) return;
+  const module = live.module;
+  const exports = module?.exports?.filter((e) => e.kind === 0) ?? [];
+  const exportEntry = exports.find((e) => e.name === state.liveBoundExport) ?? exports[0] ?? null;
+  if (!exportEntry) return;
+  const bMin = Number.isFinite(Number(state.liveBoundMin)) ? Number(state.liveBoundMin) : 0;
+  const bMax = Math.max(bMin, Number.isFinite(Number(state.liveBoundMax)) ? Number(state.liveBoundMax) : 1024);
+  state.liveBusy = true;
+  state.liveError = "";
+  render();
+  try {
+    const client = coreClient();
+    const bound = await client.boundV2(live.originalBase64, exportEntry.name, boundParamsFor(module, exportEntry, bMin, bMax));
+    state.live = {
+      ...live,
+      bound,
+      elapsed: { ...live.elapsed, bound: bound.elapsedMs },
+    };
+    state.liveBoundExport = exportEntry.name;
+    state.liveBoundMin = bMin;
+    state.liveBoundMax = bMax;
+    if (Number.isFinite(bound.fuel_upper) && bound.fuel_upper > 0) {
+      state.liveAdmitBudget = bound.fuel_upper;
+    }
+    setStatus("app.status.liveReady", { name: `${live.name} (${exportEntry.name})`, ms: bound.elapsedMs.toFixed(1) });
+  } catch (error) {
+    state.liveError = error.message;
+    setStatus("app.status.liveFailed", { msg: error.message }, true);
+  } finally {
+    state.liveBusy = false;
+    render();
+  }
+}
+
+async function runLiveAttackSweep() {
+  const live = state.live;
+  if (!live || live.status !== "ready" || state.liveBusy) return;
+  const client = coreClient();
+  state.liveBusy = true;
+  state.liveError = "";
+  render();
+  try {
+    const results = [];
+    for (const attack of TAMPER_ATTACKS) {
+      const tampered = await client.tamperMutate(live.governedBase64, live.witnessJson, attack.id);
+      if (!tampered.ok) throw new Error(tampered.error ?? `web_tamper_mutate failed for ${attack.id}`);
+      const verify = await client.verifyV2(
+        tampered.tampered_base64,
+        live.originalBase64,
+        live.policyJson,
+        tampered.tampered_witness_json,
+      );
+      const codes = [...new Set((verify.violations ?? []).map((v) => v.code))];
+      results.push({
+        id: attack.id,
+        expectedCode: tampered.expected_code ?? attack.code,
+        ok: Boolean(verify.ok),
+        caught: !verify.ok && codes.includes(tampered.expected_code ?? attack.code),
+        codes,
+        elapsedMs: (tampered.elapsedMs ?? 0) + (verify.elapsedMs ?? 0),
+        erasedSha: verify.erased_sha256 ?? "",
+      });
+    }
+    state.liveSweep = results;
+    state.liveTransport = client.transport;
+    const totalMs = results.reduce((sum, r) => sum + r.elapsedMs, 0);
+    const caughtCount = results.filter((r) => r.caught).length;
+    setStatus("app.status.liveAttack", {
+      attack: `${caughtCount}/${results.length}`,
+      codes: "VF-*",
+      ms: totalMs.toFixed(1),
+    });
+  } catch (error) {
+    state.liveError = error.message;
+    setStatus("app.status.liveFailed", { msg: error.message }, true);
+  } finally {
+    state.liveBusy = false;
+    render();
+  }
+}
+
+function downloadLiveBytes(bytes, filename, mime) {
+  const blob = new Blob([bytes], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus("app.status.exported", { name: filename });
+}
+
+async function copyText(text) {
+  if (!text) return;
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
@@ -338,6 +463,12 @@ async function copyJson(targetId) {
   } catch {
     setStatus("app.status.liveCopyFailed", null, true);
   }
+}
+
+async function copyJson(targetId) {
+  const node = document.getElementById(targetId);
+  if (!node) return;
+  await copyText(node.textContent ?? "");
 }
 
 const LIVE_FIELDS = {
@@ -856,15 +987,100 @@ document.addEventListener("click", (event) => {
   } else if (action === "live-open") {
     document.getElementById("live-file-input")?.click();
   } else if (action === "live-sample") {
+    setView("live");
     runLiveSample(el.dataset.sampleId);
   } else if (action === "live-govern") {
     governCurrentLive();
+  } else if (action === "live-preset") {
+    const preset = POLICY_PRESETS[el.dataset.preset];
+    if (preset) {
+      state.liveOptions = { ...preset };
+      if (state.liveInput) governCurrentLive();
+      else render();
+    }
+  } else if (action === "live-rebound") {
+    reboundLive();
   } else if (action === "live-reset") {
     resetLive();
   } else if (action === "live-attack") {
     runLiveAttack(el.dataset.attack);
+  } else if (action === "live-attack-sweep") {
+    runLiveAttackSweep();
+  } else if (action === "live-cert-tab") {
+    state.liveCertTab = el.dataset.tab || "cert";
+    render();
+  } else if (action === "live-download-wasm") {
+    const live = state.live;
+    if (live?.governedBase64) {
+      const base = (live.name || "module").replace(/\.wasm$/i, "");
+      downloadLiveBytes(base64ToBytes(live.governedBase64), `${base}.gov.wasm`, "application/wasm");
+    }
+  } else if (action === "live-download-json") {
+    const live = state.live;
+    if (live) {
+      const tab = state.liveCertTab || "cert";
+      const payload = tab === "witness" ? (live.witnessJson || JSON.stringify(live.witness, null, 2))
+        : tab === "policy" ? JSON.stringify(live.policy, null, 2)
+        : JSON.stringify(live.cert, null, 2);
+      const base = (live.name || "module").replace(/\.wasm$/i, "");
+      downloadLiveBytes(new TextEncoder().encode(payload), `${base}.${tab}.json`, "application/json");
+    }
   } else if (action === "copy-json") {
     copyJson(el.dataset.copyTarget);
+  } else if (action === "copy-text") {
+    copyText(el.dataset.copyValue);
+  } else if (action === "policy-cap-filter") {
+    state.policyCapFilter = el.dataset.filter || "all";
+    render();
+  } else if (action === "opt-sort") {
+    state.optSort = el.dataset.sort || "savings";
+    render();
+  } else if (action === "opt-only-changed") {
+    state.optOnlyChanged = !state.optOnlyChanged;
+    render();
+  } else if (action === "open-cfg" || action === "open-cfg-region") {
+    const mod = state.live?.module ?? state.artifacts.find((a) => a.type === "wasm" && a.module)?.module;
+    if (el.dataset.code !== undefined) {
+      state.selectedFunction = Number(el.dataset.code) || 0;
+    } else if (el.dataset.func !== undefined && mod) {
+      const fn = mod.definedFunctions.find((f) => f.index === Number(el.dataset.func));
+      if (fn) state.selectedFunction = fn.codeIndex;
+    }
+    if (action === "open-cfg-region") {
+      state.selectedRegion = {
+        funcIndex: Number(el.dataset.func),
+        start: Number(el.dataset.start),
+        end: Number(el.dataset.end),
+      };
+      state.cfgFilter = "region";
+    } else {
+      state.selectedRegion = null;
+      state.cfgFilter = "all";
+    }
+    setView("cfg");
+  } else if (action === "cfg-select-region") {
+    const funcIndex = Number(el.dataset.func);
+    const start = Number(el.dataset.start);
+    const end = Number(el.dataset.end);
+    const same = state.selectedRegion &&
+      state.selectedRegion.funcIndex === funcIndex &&
+      state.selectedRegion.start === start &&
+      state.selectedRegion.end === end;
+    state.selectedRegion = same ? null : { funcIndex, start, end };
+    state.cfgFilter = same ? "all" : "region";
+    render();
+  } else if (action === "cfg-filter") {
+    state.cfgFilter = el.dataset.filter || "all";
+    render();
+  } else if (action === "cfg-toggle-collapse") {
+    state.cfgCollapsed = !state.cfgCollapsed;
+    render();
+  } else if (action === "instr-class-filter") {
+    state.instrClassFilter = el.dataset.klass || "all";
+    render();
+  } else if (action === "cost-sort") {
+    state.costSort = el.dataset.sort || "uses";
+    render();
   } else if (action.startsWith("go-")) {
     setView(action.slice(3));
   }
@@ -897,6 +1113,13 @@ document.addEventListener("change", (event) => {
       [key]: kind === "boolean" ? Boolean(el.checked) : Number(el.value) || 0,
     };
     render();
+  } else if (el.id === "live-bound-export") {
+    state.liveBoundExport = el.value || null;
+    reboundLive();
+  } else if (el.id === "live-bound-min") {
+    state.liveBoundMin = Number(el.value) || 0;
+  } else if (el.id === "live-bound-max") {
+    state.liveBoundMax = Number(el.value) || 1024;
   } else if (el.id === "cfg-worst" || el.id === "cfg-coalesced" || el.id === "cfg-trace") {
     const key = el.id.slice(4);
     state.cfgToggles = { ...state.cfgToggles, [key]: Boolean(el.checked) };
@@ -906,6 +1129,20 @@ document.addEventListener("change", (event) => {
 
 document.addEventListener("input", (event) => {
   const el = event.target;
+  if (el.id === "live-admit-budget") {
+    state.liveAdmitBudget = Math.max(0, Number(el.value) || 0);
+    render();
+    const again = document.getElementById(el.id);
+    again?.focus();
+    return;
+  }
+  if (el.id === "bound-sim-param") {
+    state.boundSimParam = Number(el.value) || 0;
+    render();
+    const again = document.getElementById(el.id);
+    again?.focus();
+    return;
+  }
   if (el.id !== "instruction-search" && el.id !== "cost-search") return;
   const key = el.id === "instruction-search" ? "instructionQuery" : "costQuery";
   state[key] = el.value;
@@ -981,7 +1218,7 @@ function boot() {
   applyChrome();
   state.view = readHash();
   render();
-  if (state.view === "live") ensureDemoSamples();
+  if (state.view === "live" || state.view === "overview") ensureDemoSamples();
 }
 
 globalThis.__studio = {

@@ -330,5 +330,54 @@ test("a tampered run renders the red TCB alert with localized codes", async () =
     assert.match(out[lang], /TCB ALERT|TCB 红色警报/);
     assert.ok(out[lang].includes("VF-202"), `${lang} is missing VF-202`);
     assert.match(out[lang], /tampered|已篡改/);
+    assert.match(out[lang], /lf-hex-diff/);
   }
+});
+
+test("expert visualizations and interactive controls render across Views 11-14", async () => {
+  const ctx = await context();
+  const live = liveState(ctx);
+  const state = {
+    live,
+    liveInput: null,
+    liveOptions: { ...DEFAULT_LIVE_OPTIONS },
+    liveBusy: false,
+    liveError: "",
+    liveTransport: "direct",
+    liveBoundExport: "process",
+    liveBoundMin: 0,
+    liveBoundMax: 1024,
+    liveAdmitBudget: 12000,
+    liveCertTab: "witness",
+    liveSweep: [
+      { id: "delete_charge", expectedCode: "VF-202", ok: false, caught: true, codes: ["VF-202"], elapsedMs: 12.4, erasedSha: "b".repeat(64) },
+    ],
+    demoSamples: ctx.samples,
+    cfgToggles: { worst: true, coalesced: true, trace: true },
+    selectedRegion: { funcIndex: 0, start: 0, end: 4 },
+    cfgFilter: "all",
+    cfgCollapsed: false,
+    optSort: "savings",
+    optOnlyChanged: false,
+    policyCapFilter: "all",
+    artifacts: [],
+    activeId: null,
+    selectedFunction: 0,
+  };
+  const policyOut = renderBoth(renderPolicy, state);
+  assert.match(policyOut.en, /lf-radar/);
+  assert.match(policyOut.en, /lf-gates-svg/);
+  const optOut = renderBoth(renderOptWaterfall, state);
+  assert.match(optOut.en, /lf-svg-chart/);
+  assert.match(optOut.en, /lf-gauge-svg/);
+  assert.match(optOut.en, /data-action="open-cfg"/);
+  const cfgOut = renderBoth(renderCfgHeatmap, state);
+  assert.match(cfgOut.en, /lf-heat-cell/);
+  assert.match(cfgOut.en, /data-action="cfg-select-region"/);
+  const liveOut = renderBoth(renderLiveVerifier, state);
+  assert.match(liveOut.en, /lf-timeline/);
+  assert.match(liveOut.en, /lf-curve-svg/);
+  assert.match(liveOut.en, /data-action="live-preset"/);
+  assert.match(liveOut.en, /data-action="live-attack-sweep"/);
+  assert.match(liveOut.en, /ADMIT/);
 });

@@ -33,6 +33,7 @@ import {
   table,
   verificationLevelText,
 } from "./shared.js";
+import { boundCurveSvg, evalFuelPoly, gatesFlowSvg, horizontalBarChart } from "./viz.js";
 
 const cmd = (text) => `<span class="mono">${esc(text)}</span>`;
 
@@ -177,6 +178,35 @@ export function renderBound(state) {
   const conditionalCount = b.bounds.filter((r) => boundKind(r.report.json) === "conditional").length;
   const exportsCount = b.original ? b.original.module.exports.filter((e) => e.kind === 0).length : rows.length;
   const admission = b.admission?.report.json;
+  const boundedChartRows = b.bounds
+    .filter((r) => !r.report.fatal && r.report.json?.result === "Bounded")
+    .map((r) => ({ label: r.report.json.export, value: Number(r.report.json.bound) || 0, tone: "ok" }));
+  const condClaim = b.bounds.find((r) => !r.report.fatal && boundKind(r.report.json) === "conditional")?.report.json ?? null;
+  const simParam = Math.max(0, Math.min(1024, Number(state.boundSimParam) || 0));
+  const simEval = condClaim ? evalFuelPoly(condClaim.expression, simParam) : null;
+  const condPreview = condClaim
+    ? `<div class="lf-bound-sim">
+        <div class="lf-admit-row">
+          <label class="lf-mini-field" style="flex:1">
+            <span>${esc(t("bound.previewLabel"))}: <strong class="mono">${esc(fmtInt(simParam))}</strong></span>
+            <input id="bound-sim-param" type="range" min="0" max="1024" value="${esc(String(simParam))}" />
+          </label>
+          ${simEval !== null ? `<span class="badge info mono">${esc(t("bound.previewCost"))}: ${esc(fmtInt(simEval))}</span>` : ""}
+        </div>
+        ${boundCurveSvg({ expr: condClaim.expression, min: 0, max: 1024, upper: evalFuelPoly(condClaim.expression, 1024) ?? 0 })}
+      </div>`
+    : "";
+  const visualCard = boundedChartRows.length || condPreview
+    ? card({
+        title: t("bound.chartTitle"),
+        span: 8,
+        body: `${boundedChartRows.length ? horizontalBarChart(boundedChartRows) : ""}${condPreview}`,
+      })
+    : card({
+        title: t("bound.evidenceTitle"),
+        span: 8,
+        body: `<div class="muted small">${esc(t("bound.boundsSub"))}</div>`,
+      });
   const body = `<div class="grid">
     ${admission ? `<div class="span-12">${card({
       title: t("report.admission"),
@@ -200,12 +230,7 @@ export function renderBound(state) {
         { empty: t("common.noExports") },
       )}`,
     })}</div>
-    <div class="span-8">${card({
-      title: t("bound.evidenceTitle"),
-      span: 8,
-      body: `${notice("warn", t("bound.notRuntime"), esc(t("bound.notRuntimeBody")))}
-      ${notice("", t("common.identity"), esc(t("bound.identityNotice")))}`,
-    })}</div>
+    <div class="span-8">${visualCard}</div>
     <div class="span-4">${card({
       title: t("bound.counts"),
       span: 4,
@@ -281,11 +306,19 @@ export function renderVerify(state) {
     esc(structuralState),
     esc(boundState),
   ]);
+  const isBound = v.verification_level !== "structural";
+  const gateFlow = gatesFlowSvg([
+    { id: "V1", label: "ABI", state: v.ok ? "ok" : "bad" },
+    { id: "V2", label: "Meter", state: v.ok ? "ok" : "bad" },
+    { id: "V3", label: "Erase", state: isBound ? (v.ok ? "ok" : "bad") : "skip" },
+    { id: "V4", label: "Cert", state: v.ok ? "ok" : "bad" },
+  ]);
   const body = `<div class="grid">
     <div class="span-12">${card({
-      title: t("verify.resultTitle"),
+      title: t("verify.flowTitle"),
       span: 12,
-      body: `<div class="metrics">
+      body: `${gateFlow}
+      <div class="metrics" style="margin-top:12px">
         ${metric({ label: t("verify.status"), value: v.ok ? esc(t("verify.pass")) : esc(t("verify.fail")), sub: esc(level), chipKey: v.ok ? "ok" : "bad" })}
         ${metric({ label: t("verify.functionsChecked"), value: esc(fmtGrouped(v.stats.functions_checked)), chipKey: "measured" })}
         ${metric({ label: t("verify.chargePoints"), value: esc(fmtGrouped(v.stats.charge_points)), chipKey: "measured" })}
@@ -313,13 +346,7 @@ export function renderVerify(state) {
         [t("common.report"), esc(b.verify.name)],
         [t("overview.level"), esc(level)],
         ["erased_sha256", `<span class="mono break">${esc(v.erased_sha256 || "—")}</span>`],
-      ])}
-      ${notice("warn", t("verify.noBinding"), esc(t("verify.noBindingBody")))}`,
-    })}</div>
-    <div class="span-12">${card({
-      title: t("verify.noReverify"),
-      span: 12,
-      body: notice("", t("verify.noReverify"), esc(t("verify.noReverifyBody"))),
+      ])}`,
     })}</div>
   </div>`;
   return viewShell(
@@ -417,12 +444,18 @@ function moduleCompareBody(left, right) {
   const a = left.module;
   const b = right.module;
   const diff = compareModules(a, b);
-  const statRows = diff.stats.map((s) => [
-    esc(localLabel(s.label, STAT_KEYS)),
-    `<span class="mono">${esc(fmtInt(s.left))}</span>`,
-    `<span class="mono">${esc(fmtInt(s.right))}</span>`,
-    `<span class="mono">${esc(s.delta === 0 ? "0" : `${s.delta > 0 ? "+" : ""}${s.delta}`)}</span>`,
-  ]);
+  const maxStat = Math.max(1, ...diff.stats.map((s) => Math.max(Number(s.left) || 0, Number(s.right) || 0)));
+  const statRows = diff.stats.map((s) => {
+    const lPct = Math.min(100, ((Number(s.left) || 0) / maxStat) * 100);
+    const rPct = Math.min(100, ((Number(s.right) || 0) / maxStat) * 100);
+    return [
+      esc(localLabel(s.label, STAT_KEYS)),
+      `<span class="mono">${esc(fmtInt(s.left))}</span>`,
+      `<span class="mono">${esc(fmtInt(s.right))}</span>`,
+      `<div class="lf-pair"><div class="lf-bar" data-tone="strict"><span style="width:${lPct.toFixed(1)}%"></span></div><div class="lf-bar" data-tone="opt"><span style="width:${rPct.toFixed(1)}%"></span></div></div>`,
+      s.delta === 0 ? `<span class="faint mono">0</span>` : badge(s.delta > 0 ? "info" : "ok", `${s.delta > 0 ? "+" : ""}${s.delta}`),
+    ];
+  });
   const exportRows = diff.exportChanges.map((c) => [
     esc(changeText(c.change)),
     `<span class="mono">${esc(c.kind)} ${esc(c.name)}</span>`,
@@ -445,7 +478,7 @@ function moduleCompareBody(left, right) {
   return `<div class="grid">
     <div class="span-6">${card({ title: t("compare.modules"), span: 6, body: kvList([[t("compare.left"), esc(left.name)], [t("compare.right"), esc(right.name)], [t("compare.leftSha"), `<span class="mono break">${esc(left.sha256 ?? "—")}</span>`], [t("compare.rightSha"), `<span class="mono break">${esc(right.sha256 ?? "—")}</span>`]]) })}</div>
     <div class="span-6">${card({ title: t("compare.abiChange"), span: 6, body: abi })}</div>
-    <div class="span-12">${card({ title: t("compare.structuralDeltas"), subtitle: t("compare.structuralSub"), span: 12, body: table([{ label: t("compare.metric") }, { label: t("compare.left"), num: true }, { label: t("compare.right"), num: true }, { label: "Δ", num: true }], statRows) })}</div>
+    <div class="span-12">${card({ title: t("compare.structuralDeltas"), subtitle: t("compare.structuralSub"), span: 12, body: table([{ label: t("compare.metric") }, { label: t("compare.left"), num: true }, { label: t("compare.right"), num: true }, { label: t("opt.bars") }, { label: "Δ", num: true }], statRows) })}</div>
     <div class="span-6">${card({ title: t("compare.exportChanges"), span: 6, body: table([{ label: t("compare.change") }, { label: t("bound.export") }, { label: "" }, { label: t("compare.left"), num: true }, { label: t("compare.right"), num: true }], exportRows, { empty: t("compare.noExportChanges") }) })}</div>
     <div class="span-6">${card({ title: t("compare.importChanges"), span: 6, body: table([{ label: t("compare.change") }, { label: t("common.kind") }, { label: t("compare.import") }], importRows, { empty: t("compare.noImportChanges") }) })}</div>
     <div class="span-12">${card({ title: t("compare.functionChanges"), subtitle: t("compare.functionChangesSub"), span: 12, body: table([{ label: t("cost.colCode"), num: true }, { label: t("compare.left"), num: true }, { label: t("compare.right"), num: true }, { label: "Δ", num: true }, { label: "" }], bodyChanges, { empty: t("compare.noBodyChanges") }) })}</div>
@@ -616,12 +649,6 @@ export function renderData(state) {
       body: table([{ label: t("common.file") }, { label: t("data.covers") }], contractList.map(([f, d]) => [`<a class="mono" href="./${esc(f)}" target="_blank" rel="noopener">${esc(f)}</a>`, esc(t(d))])),
     })}</div>
     <div class="span-12">${card({ title: t("data.commands"), span: 12, body: commandDetails })}</div>
-    <div class="span-12">${card({
-      title: t("data.howTo"),
-      span: 12,
-      body: `<pre class="mono" style="white-space:pre-wrap;margin:0">node tools/collect.mjs --cli /path/to/liwenfuel.exe --wasm /path/to/module.wasm --out ../bundles/module-name</pre>
-      ${notice("", t("common.cli"), esc(t("data.cliFirst")))}`,
-    })}</div>
     <div class="span-12">${card({ title: t("data.rawFiles"), span: 12, body: rawDetails || `<span class="muted">${esc(t("data.noRaw"))}</span>` })}</div>
   </div>`;
   return viewShell(
