@@ -128,7 +128,6 @@ function inputCard(state) {
     : `<span class="muted small">${esc(state.demoLoading ? t("live.demoLoading") : t("live.demoUnavailable"))}</span>`;
   return card({
     title: t("live.inputTitle"),
-    subtitle: t("live.inputSub"),
     span: 7,
     body: `<div class="lf-demo-grid">${demoButtons}</div>
     <div class="lf-dropzone lf-dropzone-compact" style="margin-top:12px" data-live-drop tabindex="0" role="button" aria-label="${esc(t("live.chooseFile"))}">
@@ -146,7 +145,6 @@ function policyCard(options, busy, ready) {
     .join("");
   return card({
     title: t("live.policyTitle"),
-    subtitle: t("live.policySub"),
     span: 5,
     actions: `<div class="lf-pill-bar">${presets}</div>`,
     body: `${controls(options)}
@@ -181,7 +179,6 @@ function statusCard(state) {
   if (!live || live.status !== "ready") {
     return card({
       title: t("live.statusTitle"),
-      subtitle: t("live.statusSub"),
       span: 12,
       body: `<div class="lf-inline-idle"><span class="badge">${esc(t("live.statusIdle"))}</span><span class="muted small">${esc(t("live.statusIdleBody"))}</span></div>`,
     });
@@ -211,7 +208,6 @@ function statusCard(state) {
   ]);
   return card({
     title: t("live.statusTitle"),
-    subtitle: t("live.statusSub"),
     span: 12,
     actions: `${verdict}<span class="lf-latency" data-tone="${latencyTone(total)}">${b6}</span>`,
     body: `${pipelineTimelineSvg({ governMs: elapsed.govern, verifyMs: elapsed.verify, boundMs: elapsed.bound, slaMs: 80 })}
@@ -260,7 +256,6 @@ function attackCard(state) {
     : "";
   return card({
     title: t("live.attackTitle"),
-    subtitle: t("live.attackSub"),
     actions: `${sweepSummary}<button type="button" class="btn btn-sm btn-sakura" data-action="live-attack-sweep"${ready ? "" : " disabled"}>${esc(t("live.attackSweep"))}</button>`,
     span: 12,
     body: `<div class="lf-attack-grid">${buttons}</div>${sweepRows}`,
@@ -336,7 +331,6 @@ function boundCard(state, live) {
   if (!bound || bound.ok === false) {
     return card({
       title: t("live.boundTitle"),
-      subtitle: t("live.boundSub"),
       span: 6,
       body: `${controlsBar}<div class="muted small" style="margin-top:8px">${esc(bound?.error ?? t("live.noBoundBody"))}</div>`,
     });
@@ -363,7 +357,6 @@ function boundCard(state, live) {
     : "";
   return card({
     title: t("live.boundTitle"),
-    subtitle: t("live.boundSub"),
     actions: admitBadge,
     span: 6,
     body: `${controlsBar}
@@ -380,7 +373,6 @@ function statsCard(live) {
   if (!live?.stats) {
     return card({
       title: t("live.statsTitle"),
-      subtitle: t("live.statsSub"),
       span: 6,
       body: `<div class="muted small">${esc(t("live.noStatsBody"))}</div>`,
     });
@@ -392,7 +384,6 @@ function statsCard(live) {
   const ratio = live.originalBytes > 0 ? (live.governedBytes / live.originalBytes).toFixed(2) : "—";
   return card({
     title: t("live.statsTitle"),
-    subtitle: t("live.statsSub"),
     actions: saved > 0 ? badge("ok", `-${saved.toFixed(1)}%`) : "",
     span: 6,
     body: `<div class="lf-wf-split" style="margin-bottom:12px">
@@ -434,7 +425,6 @@ function certCard(state, live) {
     : "";
   return card({
     title: t("live.certTitle"),
-    subtitle: t("live.certSub"),
     actions: tabs,
     span: 12,
     body: cert

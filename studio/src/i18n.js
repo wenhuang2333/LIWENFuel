@@ -8,7 +8,7 @@
 const EN = {
   // ---------------------------------------------------------------- chrome
   "app.documentTitle": "LIWENFuel Studio · local Wasm metering",
-  "app.subtitle": "Local zero-upload Wasm governance atelier",
+  "app.subtitle": "LFS-1 / LFS-2 Wasm Governance Studio",
   "app.localOnly": "Local only",
   "app.localOnlyTitle": "All imports, analysis and report exports happen in this browser tab.",
   "app.themeLight": "Switch to light paper",
@@ -41,8 +41,8 @@ const EN = {
   "app.status.none": "No new artifacts",
   "app.status.failed": "{n} failed",
   "app.status.unrecognized": "{n} report(s) unrecognized",
-  "app.status.loadingSample": "Loading the fixtures/add sample bundle…",
-  "app.status.sampleLoaded": "Sample bundle loaded: {n} artifact(s) (fixture)",
+  "app.status.loadingSample": "Building {sample} showcase bundle…",
+  "app.status.sampleLoaded": "Showcase {sample}: {n} artifacts",
   "app.status.sampleFailed": "Sample failed: {msg}. Open Studio through tools/serve.mjs.",
   "app.status.artifacts": "{n} artifacts · {m} modules · {r} reports",
   "app.status.onlyTypes": "only .wasm and .json are supported",
@@ -148,6 +148,7 @@ const EN = {
   "common.growth": "Growth",
   "common.by": "by",
   "common.cli": "CLI",
+  "common.notExecuted": "Not executed",
 
   // ---------------------------------------------------------------- provenance
   "prov.measured": "Measured",
@@ -372,7 +373,7 @@ const EN = {
 
   // ---------------------------------------------------------------- instructions
   "instr.title": "Instruction Viewer",
-  "instr.description": "Instruction-by-instruction browsing and charge-point location.",
+  "instr.description": "Decoded bytecode stream · segment checkpoints",
   "instr.emptyTitle": "No module",
   "instr.emptyBody": "Load a .wasm to inspect instructions, offsets and metering segments.",
   "instr.noFunctionsTitle": "No defined functions",
@@ -415,7 +416,7 @@ const EN = {
   "metering.emptyBody": "Load .wasm + analysis.json.",
   "metering.needBundleTitle": "analysis.json required",
   "metering.needBundleSub": "Import analysis.json (collect.mjs)",
-  "metering.needBundleNotice": "Import analysis.json (produced by {cmd}), or load the sample bundle. Charge points, precharge and dynamic-site positions must come from CLI output; Studio never computes them.",
+  "metering.needBundleNotice": "Import {cmd} JSON output or load a showcase bundle.",
   "metering.plan": "Plan",
   "metering.segments": "Segments",
   "metering.sumCosts": "Sum of costs",
@@ -636,7 +637,7 @@ const EN = {
 
   // ---------------------------------------------------------------- compare
   "compare.title": "Compare",
-  "compare.description": "Structural and report differences; incomparable inputs are labelled, never ranked across cost models.",
+  "compare.description": "Structural & report diff",
   "compare.needTwo": "At least two artifacts are required",
   "compare.needTwoBody": "Load the original and the metered artifact, or two reports of the same kind.",
   "compare.left": "Left",
@@ -707,7 +708,7 @@ const EN = {
 
   // ---------------------------------------------------------------- data
   "data.title": "Data",
-  "data.description": "Loaded artifacts, raw reports, bundle command log and data contracts.",
+  "data.description": "Workspace artifacts · raw JSON · schema contracts",
   "data.artifacts": "Artifacts",
   "data.kind": "Kind",
   "data.size": "Size",
@@ -1202,12 +1203,43 @@ const EN = {
   "app.status.liveFailed": "Live run failed: {msg}",
   "app.status.liveCopied": "JSON copied",
   "app.status.liveCopyFailed": "Clipboard unavailable",
+
+  // ---------------------------------------------------------------- sample & expert chrome
+  "app.sampleSelectAria": "Showcase sample",
+  "sample.branchLoopOpt": "branch_loop_opt",
+  "sample.sandboxAll": "sandbox_all",
+  "sample.affineLoop": "affine_loop",
+  "sample.tailRecursive": "tail_recursive",
+  "sample.legacyAdd": "fixtures/add",
+
+  "cmdk.trigger": "Jump",
+  "cmdk.placeholder": "Jump to view, function, export, artifact, or sample…",
+  "cmdk.empty": "No matching target",
+  "cmdk.group.views": "Views",
+  "cmdk.group.samples": "Samples",
+  "cmdk.group.functions": "Functions",
+  "cmdk.group.artifacts": "Artifacts",
+
+  "toast.copied": "Copied",
+  "toast.sampleLoaded": "Loaded {sample}",
+  "toast.swapped": "Swapped Left / Right",
+
+  "instr.selected": "Selected instruction",
+  "instr.immediates": "Immediates",
+  "instr.segment": "Segment",
+  "instr.inspectControl": "CFG",
+  "instr.inspectMetering": "Segments",
+  "instr.clearSelection": "Close",
+
+  "compare.diffOnly": "Diff only",
+  "compare.allRows": "All rows",
+  "compare.swap": "Swap L/R",
 };
 
 const ZH = {
   // ---------------------------------------------------------------- chrome
   "app.documentTitle": "LIWENFuel Studio · 本地 Wasm 计量工坊",
-  "app.subtitle": "本地零上传的 Wasm 治理工坊",
+  "app.subtitle": "LFS-1 / LFS-2 · Wasm 治理工作台",
   "app.localOnly": "仅本机",
   "app.localOnlyTitle": "所有导入、分析与报告导出都在本机浏览器内完成",
   "app.themeLight": "切换到浅色纸面",
@@ -1240,8 +1272,8 @@ const ZH = {
   "app.status.none": "没有新制品",
   "app.status.failed": "{n} 个失败",
   "app.status.unrecognized": "{n} 个报告无法识别",
-  "app.status.loadingSample": "正在载入 fixtures/add 示例 bundle…",
-  "app.status.sampleLoaded": "已载入示例 bundle：{n} 个制品（fixture）",
+  "app.status.loadingSample": "正在构建 {sample} 示例 bundle…",
+  "app.status.sampleLoaded": "已载入示例 {sample}：{n} 个制品",
   "app.status.sampleFailed": "示例载入失败：{msg}。请通过 tools/serve.mjs 打开 Studio。",
   "app.status.artifacts": "{n} 个制品 · {m} 个模块 · {r} 个报告",
   "app.status.onlyTypes": "只支持 .wasm 与 .json",
@@ -1347,6 +1379,7 @@ const ZH = {
   "common.growth": "增长",
   "common.by": "由",
   "common.cli": "CLI",
+  "common.notExecuted": "未执行",
 
   // ---------------------------------------------------------------- provenance
   "prov.measured": "实测",
@@ -1571,7 +1604,7 @@ const ZH = {
 
   // ---------------------------------------------------------------- instructions
   "instr.title": "指令视图",
-  "instr.description": "逐指令浏览与计量点定位。",
+  "instr.description": "解码字节码流 · 分段检查点",
   "instr.emptyTitle": "没有模块",
   "instr.emptyBody": "载入 .wasm 后查看指令、偏移与计量段。",
   "instr.noFunctionsTitle": "没有定义函数",
@@ -1614,7 +1647,7 @@ const ZH = {
   "metering.emptyBody": "载入 .wasm 与 analysis.json。",
   "metering.needBundleTitle": "需要 analysis.json",
   "metering.needBundleSub": "需导入 analysis.json (collect.mjs)",
-  "metering.needBundleNotice": "导入 analysis.json（由 {cmd} 生成），或直接载入示例 bundle。计量点、precharge 与动态站点位置必须来自 CLI 输出，Studio 不会自行计算。",
+  "metering.needBundleNotice": "导入 {cmd} 输出的 analysis.json，或直接载入内置示例。",
   "metering.plan": "计划",
   "metering.segments": "段",
   "metering.sumCosts": "成本合计",
@@ -1835,7 +1868,7 @@ const ZH = {
 
   // ---------------------------------------------------------------- compare
   "compare.title": "对比",
-  "compare.description": "结构差异与报告差异；不可比较时明确标注，不做跨 Cost Model 排名。",
+  "compare.description": "结构与报告差异对比",
   "compare.needTwo": "至少需要两个制品",
   "compare.needTwoBody": "载入原件与计量件，或两份同类型报告。",
   "compare.left": "左",
@@ -1906,7 +1939,7 @@ const ZH = {
 
   // ---------------------------------------------------------------- data
   "data.title": "数据",
-  "data.description": "已载入制品、报告原文、bundle 命令记录与数据契约。",
+  "data.description": "工作区制品 · 原始 JSON · 契约清单",
   "data.artifacts": "制品",
   "data.kind": "类型",
   "data.size": "大小",
@@ -2401,6 +2434,37 @@ const ZH = {
   "app.status.liveFailed": "实时运行失败：{msg}",
   "app.status.liveCopied": "JSON 已复制",
   "app.status.liveCopyFailed": "剪贴板不可用",
+
+  // ---------------------------------------------------------------- sample & expert chrome
+  "app.sampleSelectAria": "内置示例预设",
+  "sample.branchLoopOpt": "branch_loop_opt",
+  "sample.sandboxAll": "sandbox_all",
+  "sample.affineLoop": "affine_loop",
+  "sample.tailRecursive": "tail_recursive",
+  "sample.legacyAdd": "fixtures/add",
+
+  "cmdk.trigger": "直达",
+  "cmdk.placeholder": "跳转到视图、函数、导出、制品或示例…",
+  "cmdk.empty": "无匹配项",
+  "cmdk.group.views": "视图",
+  "cmdk.group.samples": "示例",
+  "cmdk.group.functions": "函数",
+  "cmdk.group.artifacts": "制品",
+
+  "toast.copied": "已复制",
+  "toast.sampleLoaded": "已切换示例 {sample}",
+  "toast.swapped": "已交换左右制品",
+
+  "instr.selected": "选中指令",
+  "instr.immediates": "立即数",
+  "instr.segment": "所属段",
+  "instr.inspectControl": "控制流",
+  "instr.inspectMetering": "分段计划",
+  "instr.clearSelection": "收起",
+
+  "compare.diffOnly": "仅看差异",
+  "compare.allRows": "全部字段",
+  "compare.swap": "左右互换",
 };
 
 const DICTS = { en: EN, zh: ZH };

@@ -222,7 +222,6 @@ export function renderBound(state) {
     })}</div>` : ""}
     <div class="span-12">${card({
       title: t("bound.boundsByExport"),
-      subtitle: t("bound.boundsSub"),
       span: 12,
       body: `${exportSelector(state, b)}${table(
         [{ label: t("bound.export") }, { label: t("bound.result") }, { label: t("bound.bound") }, { label: t("bound.importCalls"), num: true }, { label: t("common.details") }, { label: t("bound.report") }],
@@ -334,7 +333,6 @@ export function renderVerify(state) {
     })}</div>
     <div class="span-7">${card({
       title: t("verify.stages"),
-      subtitle: t("verify.stagesSub"),
       span: 7,
       body: table([{ label: t("verify.stage") }, { label: t("verify.what") }, { label: t("verify.structural") }, { label: t("verify.originalBound") }], stageRows),
     })}</div>
@@ -406,12 +404,13 @@ export function renderCompare(state) {
   const rightId = state.compareRight ?? pickDefaultRight(b, leftId) ?? all.find((a) => a.id !== leftId)?.id;
   const left = all.find((a) => a.id === leftId) ?? null;
   const right = all.find((a) => a.id === rightId) ?? null;
+  const diffOnly = Boolean(state.compareDiffOnly);
   const selector = `<div class="toolbar">
     <label class="small muted">${esc(t("compare.left"))}</label><select id="compare-left">${selectOptions(all, leftId)}</select>
-    <span class="muted">↔</span>
+    <button type="button" class="lf-pill" data-action="compare-swap" title="${esc(t("compare.swap"))}">↔ ${esc(t("compare.swap"))}</button>
     <label class="small muted">${esc(t("compare.right"))}</label><select id="compare-right">${selectOptions(all, rightId)}</select>
     <span class="spacer"></span>
-    <span class="muted small">${esc(t("compare.note"))}</span>
+    <button type="button" class="lf-pill${diffOnly ? " is-active" : ""}" data-action="compare-diff-only">${esc(t(diffOnly ? "compare.diffOnly" : "compare.allRows"))}</button>
   </div>`;
   let body = "";
   if (!left || !right) {
@@ -421,9 +420,9 @@ export function renderCompare(state) {
   } else if (left.report?.fatal || right.report?.fatal) {
     body = notice("warn", t("prov.notComparable"), esc(t("compare.invalidReport")));
   } else if (left.type === "wasm" && right.type === "wasm") {
-    body = moduleCompareBody(left, right);
+    body = moduleCompareBody(left, right, diffOnly);
   } else if (left.report?.kind === "instrument" && right.report?.kind === "instrument") {
-    body = instrumentCompareBody(left, right);
+    body = instrumentCompareBody(left, right, diffOnly);
   } else if (left.report?.kind === "verify" && right.report?.kind === "verify") {
     body = verifyCompareBody(left, right);
   } else if (left.report?.kind === "bound" && right.report?.kind === "bound") {
@@ -440,12 +439,13 @@ export function renderCompare(state) {
   );
 }
 
-function moduleCompareBody(left, right) {
+function moduleCompareBody(left, right, diffOnly = false) {
   const a = left.module;
   const b = right.module;
   const diff = compareModules(a, b);
   const maxStat = Math.max(1, ...diff.stats.map((s) => Math.max(Number(s.left) || 0, Number(s.right) || 0)));
-  const statRows = diff.stats.map((s) => {
+  const stats = diffOnly ? diff.stats.filter((s) => s.delta !== 0) : diff.stats;
+  const statRows = stats.map((s) => {
     const lPct = Math.min(100, ((Number(s.left) || 0) / maxStat) * 100);
     const rPct = Math.min(100, ((Number(s.right) || 0) / maxStat) * 100);
     return [
@@ -478,16 +478,17 @@ function moduleCompareBody(left, right) {
   return `<div class="grid">
     <div class="span-6">${card({ title: t("compare.modules"), span: 6, body: kvList([[t("compare.left"), esc(left.name)], [t("compare.right"), esc(right.name)], [t("compare.leftSha"), `<span class="mono break">${esc(left.sha256 ?? "—")}</span>`], [t("compare.rightSha"), `<span class="mono break">${esc(right.sha256 ?? "—")}</span>`]]) })}</div>
     <div class="span-6">${card({ title: t("compare.abiChange"), span: 6, body: abi })}</div>
-    <div class="span-12">${card({ title: t("compare.structuralDeltas"), subtitle: t("compare.structuralSub"), span: 12, body: table([{ label: t("compare.metric") }, { label: t("compare.left"), num: true }, { label: t("compare.right"), num: true }, { label: t("opt.bars") }, { label: "Δ", num: true }], statRows) })}</div>
+    <div class="span-12">${card({ title: t("compare.structuralDeltas"), span: 12, body: table([{ label: t("compare.metric") }, { label: t("compare.left"), num: true }, { label: t("compare.right"), num: true }, { label: t("opt.bars") }, { label: "Δ", num: true }], statRows) })}</div>
     <div class="span-6">${card({ title: t("compare.exportChanges"), span: 6, body: table([{ label: t("compare.change") }, { label: t("bound.export") }, { label: "" }, { label: t("compare.left"), num: true }, { label: t("compare.right"), num: true }], exportRows, { empty: t("compare.noExportChanges") }) })}</div>
     <div class="span-6">${card({ title: t("compare.importChanges"), span: 6, body: table([{ label: t("compare.change") }, { label: t("common.kind") }, { label: t("compare.import") }], importRows, { empty: t("compare.noImportChanges") }) })}</div>
-    <div class="span-12">${card({ title: t("compare.functionChanges"), subtitle: t("compare.functionChangesSub"), span: 12, body: table([{ label: t("cost.colCode"), num: true }, { label: t("compare.left"), num: true }, { label: t("compare.right"), num: true }, { label: "Δ", num: true }, { label: "" }], bodyChanges, { empty: t("compare.noBodyChanges") }) })}</div>
+    <div class="span-12">${card({ title: t("compare.functionChanges"), span: 12, body: table([{ label: t("cost.colCode"), num: true }, { label: t("compare.left"), num: true }, { label: t("compare.right"), num: true }, { label: "Δ", num: true }, { label: "" }], bodyChanges, { empty: t("compare.noBodyChanges") }) })}</div>
   </div>`;
 }
 
-function instrumentCompareBody(left, right) {
+function instrumentCompareBody(left, right, diffOnly = false) {
   const diff = compareInstruments(left.report, right.report);
-  const rows = diff.deltas.map((d) => [
+  const items = diffOnly ? diff.deltas.filter((d) => d.delta !== 0n) : diff.deltas;
+  const rows = items.map((d) => [
     esc(localLabel(d.label, DELTA_KEYS)),
     `<span class="mono">${esc(fmtInt(d.left))}</span>`,
     `<span class="mono">${esc(fmtInt(d.right))}</span>`,
@@ -644,7 +645,6 @@ export function renderData(state) {
     })}</div>
     <div class="span-6">${card({
       title: t("data.contracts"),
-      subtitle: t("data.contractsSub"),
       span: 6,
       body: table([{ label: t("common.file") }, { label: t("data.covers") }], contractList.map(([f, d]) => [`<a class="mono" href="./${esc(f)}" target="_blank" rel="noopener">${esc(f)}</a>`, esc(t(d))])),
     })}</div>

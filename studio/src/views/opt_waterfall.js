@@ -82,7 +82,6 @@ function headlineCard(v) {
     : badge("info", t("opt.noReduction"));
   return card({
     title: t("opt.waterfallTitle"),
-    subtitle: t("opt.waterfallSub"),
     span: 7,
     actions: change,
     body: `<div class="lf-wf-split">
@@ -107,7 +106,6 @@ function bytesCard(v) {
   const ratioPct = v.input > 0 ? Math.min(100, (v.input / Math.max(v.output, 1)) * 100) : 0;
   return card({
     title: t("opt.bytesTitle"),
-    subtitle: t("opt.bytesSub"),
     span: 5,
     actions: badge("info", t("opt.growthValue", { growth })),
     body: `<div class="lf-wf-split">
@@ -135,7 +133,6 @@ function summaryCard(v) {
   ];
   return card({
     title: t("opt.summaryTitle"),
-    subtitle: t("opt.summarySub"),
     span: 12,
     body: `<div class="metrics metrics-4">${cells
       .map(([label, value]) => metric({ label, value: `<span class="mono">${esc(value)}</span>` }))
@@ -174,7 +171,6 @@ function perFunctionCard(v, state) {
   </div>`;
   return card({
     title: t("opt.perFunctionTitle"),
-    subtitle: t("opt.perFunctionSub"),
     actions: controls,
     span: 12,
     body: table(
@@ -206,7 +202,6 @@ function regionsCard(v) {
   ]);
   return card({
     title: t("opt.regionsTitle"),
-    subtitle: t("opt.regionsSub"),
     span: 12,
     body: table(
       [

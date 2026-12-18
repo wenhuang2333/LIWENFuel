@@ -90,7 +90,6 @@ function identityCard(live) {
   ];
   return card({
     title: t("policy.identityTitle"),
-    subtitle: t("policy.identitySub"),
     span: 6,
     body: kvList(rows),
   });
@@ -123,7 +122,6 @@ function statsCard(live) {
   ];
   return card({
     title: t("policy.statsTitle"),
-    subtitle: t("policy.statsSub"),
     span: 6,
     body: `${stackedBar(guardSegs, { height: 11 })}
       <div class="metrics metrics-4" style="margin-top:12px">${cells
@@ -182,7 +180,6 @@ function capabilityCard(live, filter) {
     : `<div class="lf-inline-ok">${badge("ok", t("policy.noImports"))}</div>`;
   return card({
     title: t("policy.capabilityTitle"),
-    subtitle: t("policy.capabilitySub"),
     actions: filterBtns,
     span: 12,
     body: `${counts}${body}`,

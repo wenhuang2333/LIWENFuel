@@ -4,6 +4,9 @@ import { ROUTES, renderView } from "../src/views/index.js";
 import { classifyReport } from "../src/reports.js";
 import { bindingFor } from "../src/views/shared.js";
 import { AUDIT_DIR, CONDITIONAL_DIR, FIXTURE_V2_DIR, fixtureState, readFixture } from "./helpers.mjs";
+import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 test("every route renders with the fixture bundle", async () => {
   const state = await fixtureState();
@@ -294,4 +297,28 @@ test("core views render expert visualizations and interactive filters", async ()
   state.view = "verify";
   const ver = renderView(state);
   assert.match(ver, /lf-gates-svg/);
+});
+
+test("instruction inline inspector, compare controls and card-pad-0 CSS rules are wired", async () => {
+  const state = await fixtureState();
+  state.view = "instructions";
+  state.selectedInstrIndex = 0;
+  const ins = renderView(state);
+  assert.match(ins, /lf-instr-inspector/);
+  assert.match(ins, /data-action="select-instr"/);
+  assert.match(ins, /data-action="clear-instr"/);
+  assert.ok(!ins.includes("charges use the reported metering plan"), "verbose weight note should not clutter instructions card");
+
+  state.view = "compare";
+  state.compareDiffOnly = true;
+  const cmp = renderView(state);
+  assert.match(cmp, /data-action="compare-swap"/);
+  assert.match(cmp, /data-action="compare-diff-only"/);
+
+  const css = readFileSync(new URL("../styles.css", import.meta.url), "utf8");
+  assert.match(css, /\.card-pad-0\s*>\s*\.card-head/);
+  assert.match(css, /\.card-pad-0\s*>\s*\.table-wrap/);
+  assert.match(css, /\.view-inner\.is-entering/);
+
+  execFileSync(process.execPath, ["--check", fileURLToPath(new URL("../src/app.js", import.meta.url))]);
 });

@@ -231,7 +231,6 @@ function traceSummary(state, live, fnIndex, traceEdges, toggles) {
   ];
   return card({
     title: t("cfg.traceTitle"),
-    subtitle: t("cfg.traceSub"),
     span: 5,
     body: `${kvList(rows)}
       <div class="lf-heat-legend">
@@ -301,7 +300,6 @@ function regionsTable(live, plan, witnessFn, module, selectedRegion) {
     : "";
   return card({
     title: t("cfg.regionsTitle"),
-    subtitle: t("cfg.regionsSub"),
     actions: regionBadge,
     span: 7,
     body: table(
@@ -371,7 +369,6 @@ export function renderCfgHeatmap(state) {
   const body = `<div class="grid">
     <div class="span-12">${card({
       title: t("cfg.laneTitle"),
-      subtitle: t("cfg.laneSub"),
       span: 12,
       body: `${selector(module, fn.codeIndex)}
         ${planLane({ fn, plan, witnessFn, traceEdges, toggles, selectedRegion })}
@@ -382,7 +379,6 @@ export function renderCfgHeatmap(state) {
     })}</div>
     <div class="span-12">${card({
       title: t("cfg.treeTitle"),
-      subtitle: t("cfg.treeSub"),
       span: 12,
       body: `${toggleBar(toggles, filter, collapsed, selectedRegion, fn.index)}
         <div class="lf-tree-wrap"><div class="cfg">${renderTree(fn.tree, worstSet, toggles, { filter, collapsed, selectedRegion, funcIndex: fn.index })}</div></div>`,
@@ -391,7 +387,6 @@ export function renderCfgHeatmap(state) {
     <div class="span-5">${traceSummary(state, live, fn.index, traceEdges, toggles)}</div>
     <div class="span-12">${card({
       title: t("cfg.worstCardTitle"),
-      subtitle: t("cfg.worstCardSub"),
       span: 12,
       body: worstClaim?.result === "Bounded"
         ? kvList([

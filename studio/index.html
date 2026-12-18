@@ -44,12 +44,30 @@
             </svg>
           </button>
 
-          <button class="btn btn-sakura" id="load-sample" type="button" data-action="sample">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M12 3c2.1 1.9 2.3 4.4.7 6.1 2.4-.3 4.3 1 4.9 3.2.6 2.3-.7 4.4-3.1 5.1-2.4.7-4.6-.4-5.5-2.5-1 2.1-3.2 3.2-5.5 2.5-2.4-.7-3.7-2.8-3.1-5.1.6-2.2 2.5-3.5 4.9-3.2C2.7 7.4 2.9 4.9 5 3c1.5 1.9 3.5 2.4 5.2 1.6.6-.3 1.2-.8 1.8-1.6Z" />
+          <button class="cmdk-trigger" id="cmdk-open" type="button" data-action="cmdk-open">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+              <circle cx="11" cy="11" r="6.5" />
+              <path d="m16 16 4.5 4.5" />
             </svg>
-            <span data-i18n="app.sample">载入示例</span>
+            <span class="cmdk-label" data-i18n="cmdk.trigger">直达</span>
+            <kbd>Ctrl+K</kbd>
           </button>
+
+          <div class="sample-group">
+            <select id="sample-select" class="sample-select" data-i18n-aria="app.sampleSelectAria">
+              <option value="branch_loop_opt" data-i18n="sample.branchLoopOpt">branch_loop_opt</option>
+              <option value="sandbox_all" data-i18n="sample.sandboxAll">sandbox_all</option>
+              <option value="affine_loop" data-i18n="sample.affineLoop">affine_loop</option>
+              <option value="tail_recursive" data-i18n="sample.tailRecursive">tail_recursive</option>
+              <option value="legacy_add" data-i18n="sample.legacyAdd">fixtures/add</option>
+            </select>
+            <button class="btn btn-sakura" id="load-sample" type="button" data-action="sample">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3c2.1 1.9 2.3 4.4.7 6.1 2.4-.3 4.3 1 4.9 3.2.6 2.3-.7 4.4-3.1 5.1-2.4.7-4.6-.4-5.5-2.5-1 2.1-3.2 3.2-5.5 2.5-2.4-.7-3.7-2.8-3.1-5.1.6-2.2 2.5-3.5 4.9-3.2C2.7 7.4 2.9 4.9 5 3c1.5 1.9 3.5 2.4 5.2 1.6.6-.3 1.2-.8 1.8-1.6Z" />
+              </svg>
+              <span data-i18n="app.sample">载入示例</span>
+            </button>
+          </div>
 
           <label class="btn btn-primary" for="file-input">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -111,6 +129,22 @@
         <span data-i18n="app.dropBody">支持 .wasm 与 LIWENFuel JSON 报告；文件只在本机浏览器内处理。</span>
       </div>
     </div>
+
+    <div id="cmdk-backdrop" class="cmdk-backdrop" hidden>
+      <div class="cmdk-dialog" role="dialog" aria-modal="true" aria-labelledby="cmdk-input">
+        <div class="cmdk-input-row">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="m16 16 4.5 4.5" />
+          </svg>
+          <input id="cmdk-input" type="search" autocomplete="off" spellcheck="false" />
+          <kbd class="small mono muted">ESC</kbd>
+        </div>
+        <ul id="cmdk-results" class="cmdk-results"></ul>
+      </div>
+    </div>
+
+    <div id="toast-host" class="toast-host" aria-live="polite"></div>
 
     <noscript>LIWENFuel Studio needs JavaScript to read local files. 需要启用 JavaScript 才能读取本地文件。</noscript>
 

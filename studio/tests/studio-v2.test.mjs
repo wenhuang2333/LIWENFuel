@@ -13,6 +13,9 @@ import { renderOptWaterfall } from "../src/views/opt_waterfall.js";
 import { renderCfgHeatmap } from "../src/views/cfg_heatmap.js";
 import { renderLiveVerifier, DEFAULT_LIVE_OPTIONS } from "../src/views/live_verifier.js";
 import { fixtureState } from "./helpers.mjs";
+import { classifyReport } from "../src/reports.js";
+import { generateShowcaseFiles, SHOWCASE_SAMPLE_IDS } from "../src/showcase.js";
+import { ROUTES, renderView } from "../src/views/index.js";
 
 const CJK = /[一-鿿]/;
 const VIEWS = {
@@ -380,4 +383,137 @@ test("expert visualizations and interactive controls render across Views 11-14",
   assert.match(liveOut.en, /data-action="live-preset"/);
   assert.match(liveOut.en, /data-action="live-attack-sweep"/);
   assert.match(liveOut.en, /ADMIT/);
+});
+
+test("rebuilt showcase bundles build cleanly across all samples and feed all 14 views", async () => {
+  const ctx = await context();
+  const costTableText = await readFile(new URL("../fixtures/add/cost-table.json", import.meta.url), "utf8");
+  for (const sampleId of SHOWCASE_SAMPLE_IDS) {
+    const sample = ctx.samples.find((s) => s.id === sampleId);
+    assert.ok(sample, `missing sample ${sampleId}`);
+    const policy = JSON.parse(sample.policy_json);
+    policy.trace = { ...(policy.trace ?? {}), enabled: true, mode: "digest", include_edges: true };
+    const policyJson = JSON.stringify(policy);
+    const govern = await ctx.client.govern(sample.wasm_base64, policyJson);
+    assert.equal(govern.ok, true, `${sampleId} govern failed`);
+    const verify = await ctx.client.verifyV2(govern.governed_base64, sample.wasm_base64, policyJson, govern.opt_witness);
+    const origBytes = base64ToBytes(sample.wasm_base64);
+    const mod = decodeModule(origBytes);
+    const exports = mod.exports.filter((e) => e.kind === 0);
+    const boundsByExport = [];
+    for (const exportEntry of exports) {
+      const params = (mod.types[mod.definedFunctions.find((f) => f.index === exportEntry.index)?.typeIndex]?.params ?? []).map((_, i) => [i, 0, 1024]);
+      const bound = await ctx.client.boundV2(sample.wasm_base64, exportEntry.name, params);
+      boundsByExport.push({ exportEntry, bound });
+    }
+    const bundle = await generateShowcaseFiles({
+      sample,
+      policy,
+      govern,
+      verify,
+      boundsByExport,
+      costTableText,
+    });
+    const manifestReport = classifyReport(new TextDecoder().decode(bundle.manifestBytes), "manifest.json");
+    assert.equal(manifestReport.fatal, false, `${sampleId} manifest fatal`);
+    assert.deepEqual(manifestReport.issues, [], `${sampleId} manifest issues`);
+    for (const entry of bundle.entries) {
+      if (entry.kind === "wasm" || entry.kind === "wasm-metered") continue;
+      const rep = classifyReport(new TextDecoder().decode(entry.bytes), entry.file);
+      assert.equal(rep.fatal, false, `${sampleId}/${entry.file} fatal: ${rep.error}`);
+      assert.deepEqual(rep.issues, [], `${sampleId}/${entry.file} issues: ${JSON.stringify(rep.issues)}`);
+      if (sampleId === "branch_loop_opt" && entry.kind === "instrument") {
+        assert.equal(rep.json.plan.max_segment_cost, 67);
+      }
+    }
+    if (sampleId === "branch_loop_opt") {
+      const mMap = new Map((manifestReport.json.files ?? []).map((f) => [f.file, f.sha256]));
+      const manifestText = new TextDecoder().decode(bundle.manifestBytes);
+      const artifacts = [
+        { id: "manifest", name: "manifest.json", type: "report", source: "fixture", sha256: "0".repeat(64), bytes: bundle.manifestBytes, rawText: manifestText, report: manifestReport, bundle: null, bundles: [] },
+        ...bundle.entries.map((entry, idx) => {
+          const sha = mMap.get(entry.file) ?? "a".repeat(64);
+          if (entry.kind === "wasm" || entry.kind === "wasm-metered") {
+            const m = decodeModule(entry.bytes);
+            return {
+              id: `w-${idx}`,
+              name: entry.file,
+              type: "wasm",
+              source: "fixture",
+              sha256: sha,
+              bytes: entry.bytes,
+              module: m,
+              role: entry.kind === "wasm" ? "original" : "metered",
+              bundle: "manifest",
+              bundles: ["manifest"],
+            };
+          }
+          const rawText = new TextDecoder().decode(entry.bytes);
+          return {
+            id: `r-${idx}`,
+            name: entry.file,
+            type: "report",
+            source: "fixture",
+            sha256: sha,
+            bytes: entry.bytes,
+            rawText,
+            report: classifyReport(rawText, entry.file),
+            bundle: "manifest",
+            bundles: ["manifest"],
+          };
+        }),
+      ];
+      const origArt = artifacts.find((a) => a.role === "original");
+      const live = liveState(ctx, "branch_loop_opt");
+      const ws = {
+        artifacts,
+        activeId: origArt.id,
+        selectedFunction: 1,
+        selectedExport: null,
+        instructionQuery: "",
+        costQuery: "",
+        compareLeft: null,
+        compareRight: null,
+        lang: "en",
+        live,
+        liveInput: null,
+        liveOptions: { ...DEFAULT_LIVE_OPTIONS },
+        liveBusy: false,
+        liveError: "",
+        liveTransport: "direct",
+        liveBoundExport: "run",
+        liveBoundMin: 0,
+        liveBoundMax: 1024,
+        liveAdmitBudget: 83080,
+        liveCertTab: "cert",
+        liveSweep: null,
+        demoSamples: ctx.samples,
+        cfgToggles: { worst: true, coalesced: true, trace: true },
+        selectedRegion: null,
+        cfgFilter: "all",
+        cfgCollapsed: false,
+        optSort: "savings",
+        optOnlyChanged: false,
+        policyCapFilter: "all",
+        instrClassFilter: "all",
+        costSort: "uses",
+        boundSimParam: 256,
+        selectedInstrIndex: 0,
+        compareDiffOnly: false,
+      };
+      for (const lang of ["en", "zh"]) {
+        ws.lang = lang;
+        setLang(lang);
+        for (const route of ROUTES) {
+          ws.view = route.key;
+          startKeyTracking();
+          const html = renderView(ws);
+          const missing = stopKeyTracking();
+          assert.deepEqual(missing, [], `${lang}/${route.key} untranslated: ${missing}`);
+          assert.ok(html.length > 1000, `${lang}/${route.key} short output`);
+          assert.ok(!/undefined/.test(html.replace(/data-[a-z-]+="[^"]*"/g, "")), `${lang}/${route.key} leaked undefined`);
+        }
+      }
+    }
+  }
 });

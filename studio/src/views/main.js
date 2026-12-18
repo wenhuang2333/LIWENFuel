@@ -280,10 +280,10 @@ export function renderOverview(state) {
 
   const verificationCard = card({
     title: t("overview.verificationCardTitle"),
-    subtitle: t("overview.verificationCardSub"),
     span: 6,
+    actions: `<button class="link-btn" type="button" data-action="nav-view" data-view="verify">${esc(t("route.verify"))} →</button>`,
     body: verify
-      ? `${kvList([
+      ? kvList([
           [t("common.result"), verify.ok ? badge("ok", t("common.pass")) : badge("bad", t("common.fail"))],
           [t("overview.level"), esc(verificationLevelText(verify.verification_level))],
           [t("overview.functionsChecked"), `<span class="mono">${esc(fmtInt(verify.stats.functions_checked))}</span>`],
@@ -291,15 +291,15 @@ export function renderOverview(state) {
           [t("overview.maxSegmentCost"), `<span class="mono">${esc(fmtInt(verify.stats.max_segment_cost))}</span>`],
           [t("overview.violations"), `<span class="mono">${verify.violations.length}</span>`],
           ["erased_sha256", `<span class="mono break">${esc(verify.erased_sha256 || "—")}</span>`],
-        ])}${notice("", t("common.identity"), esc(t("overview.identityNotice")))}`
+        ])
       : notice("warn", t("common.notImported"), t("overview.verifyRunCommand", { cmd: cmd("liwenfuel verify metered.wasm --original module.wasm --json") })) +
         `<div style="margin-top:10px">${chip("notExecuted", t("common.notExecuted"))}</div>`,
   });
 
   const boundCard = card({
     title: t("overview.boundCardTitle"),
-    subtitle: t("overview.boundCardSub"),
     span: 6,
+    actions: `<button class="link-btn" type="button" data-action="nav-view" data-view="bound">${esc(t("route.bound"))} →</button>`,
     body: `${exportSelector(state, b)}${table(
       [{ label: t("bound.export") }, { label: t("bound.result") }, { label: t("overview.boundValue"), num: true }, { label: t("common.details") }],
       boundRows,
@@ -309,8 +309,8 @@ export function renderOverview(state) {
 
   const instrumentCard = card({
     title: t("overview.instrumentCardTitle"),
-    subtitle: t("overview.instrumentCardSub"),
     span: 7,
+    actions: `<button class="link-btn" type="button" data-action="nav-view" data-view="metering">${esc(t("route.metering"))} →</button>`,
     body: inst
       ? `${kvList([
           [t("common.rule"), `<span class="mono">${esc(inst.ruleId)}</span>`],
@@ -329,8 +329,8 @@ export function renderOverview(state) {
 
   const identityCard = card({
     title: t("overview.identityCardTitle"),
-    subtitle: t("overview.identityCardSub"),
     span: 5,
+    actions: `<button class="link-btn" type="button" data-action="nav-view" data-view="policy">${esc(t("route.policy"))} →</button>`,
     body: `${kvList([
       [t("overview.moduleSha"), `<span class="mono break">${esc(b.original.sha256 ?? "—")}</span>`],
       [t("overview.instrumentInput"), b.instrument ? identityNote(identityFor(b.original, b.instrument.report)) : '<span class="faint">—</span>'],
@@ -494,7 +494,6 @@ export function renderModule(state) {
     <div class="span-7">${card({ title: t("module.sections"), span: 7, body: table([{ label: t("module.id") }, { label: t("common.name") }, { label: t("common.offset") }, { label: t("common.hex") }, { label: t("common.bytes"), num: true }, { label: t("common.entries"), num: true }], sectionRows) })}</div>
     <div class="span-5">${card({
       title: t("module.featureProfile"),
-      subtitle: t("module.featureSub"),
       span: 5,
       body: featureRows.length ? table([{ label: t("module.feature") }, { label: t("module.evidence") }], featureRows) : `<span class="muted">${esc(t("module.noFeatures"))}</span>`,
     })}</div>
@@ -502,7 +501,6 @@ export function renderModule(state) {
     <div class="span-6">${card({ title: t("module.exports"), span: 6, body: table([{ label: t("common.kind") }, { label: t("common.name") }, { label: t("common.index"), num: true }, { label: t("common.function") }], exportRows, { empty: t("module.noExports") }) })}</div>
     <div class="span-12">${card({
       title: t("module.functionBodies"),
-      subtitle: t("module.functionBodiesSub"),
       span: 12,
       body: table([{ label: t("module.code"), num: true }, { label: t("module.func"), num: true }, { label: t("common.type"), num: true }, { label: t("module.signature") }, { label: t("module.instrs"), num: true }, { label: t("module.exports") }, { label: "" }], functionRows, { empty: t("common.noDefinedFunctions") }),
     })}</div>
@@ -576,8 +574,9 @@ export function renderInstructions(state) {
         : seg
           ? `<span class="faint">${esc(t("instr.inSegment", { n: fmtInt(seg.startIndex) }))}</span>`
           : `<span class="faint">${esc(t("instr.noChargePoint"))}</span>`;
+    const isFocused = state.selectedInstrIndex === instr.index;
     rows.push(
-      `<tr id="instruction-${instr.index}" tabindex="-1" data-instr="${instr.index}" data-search="${esc(text)}"${visible ? "" : ' hidden'}${isStart ? ' class="seg-start"' : ""}>
+      `<tr id="instruction-${instr.index}" tabindex="-1" data-action="select-instr" data-instr-index="${instr.index}" data-instr="${instr.index}" data-search="${esc(text)}"${visible ? "" : ' hidden'} class="${[isStart ? "seg-start" : "", isFocused ? "is-selected" : ""].filter(Boolean).join(" ")}">
         <td class="num mono">${esc(fmtInt(instr.index))}</td>
         <td class="num mono" title="${esc(fmtHex(instr.offset))}">${esc(fmtInt(instr.offset))}</td>
         <td class="code">${esc(fmtHex(instr.code, instr.opcode === 0xfc ? 4 : 2))}</td>
@@ -589,6 +588,29 @@ export function renderInstructions(state) {
       </tr>`,
     );
   }
+  const activeInstr =
+    state.selectedInstrIndex !== null && state.selectedInstrIndex >= 0
+      ? fn.body.instrs[state.selectedInstrIndex] ?? null
+      : null;
+  const activeSeg = activeInstr ? byInstr?.[activeInstr.index] ?? null : null;
+  const inspectorBar = activeInstr
+    ? `<div class="lf-instr-inspector">
+        <div class="lf-insp-main">
+          <span class="badge info">${esc(t("instr.selected"))} #${esc(fmtInt(activeInstr.index))}</span>
+          <span class="lf-insp-op">${esc(activeInstr.name)}</span>
+          <span class="mono muted">@${esc(fmtInt(activeInstr.offset))} (${esc(fmtHex(activeInstr.offset))})</span>
+          <span class="lf-klass lf-klass-${esc(activeInstr.klass)}">${esc(activeInstr.klass)}</span>
+          ${activeInstr.immText ? `<span class="badge mono">${esc(t("instr.immediates"))}: ${esc(activeInstr.immText)}</span>` : ""}
+          ${activeSeg ? `<span class="seg-marker">${esc(t("instr.segment"))} @${esc(fmtInt(activeSeg.startIndex))} · ${esc(fmtInt(activeSeg.cost))}</span>` : ""}
+          ${costTable ? `<span class="badge mono">w=${esc(fmtInt(tableWeights.get(activeInstr.code) ?? 0))}</span>` : ""}
+        </div>
+        <div class="chips">
+          <button type="button" class="link-btn" data-action="go-metering">${esc(t("instr.inspectMetering"))} →</button>
+          <button type="button" class="link-btn" data-action="go-control">${esc(t("instr.inspectControl"))} →</button>
+          <button type="button" class="link-btn" data-action="clear-instr">${esc(t("instr.clearSelection"))}</button>
+        </div>
+      </div>`
+    : "";
   const classPills = `<div class="lf-pill-bar">
     <button type="button" class="lf-pill${classFilter === "all" ? " is-active" : ""}" data-action="instr-class-filter" data-klass="all">${esc(t("instr.filterAll"))}</button>
     ${analysisJson ? `<button type="button" class="lf-pill${classFilter === "charge" ? " is-active" : ""}" data-action="instr-class-filter" data-klass="charge">${esc(t("instr.filterCharge"))}</button>` : ""}
@@ -606,19 +628,18 @@ export function renderInstructions(state) {
       body: `${functionSelector(state, b, codeIndex)}
       <div class="metrics" style="margin-top:12px">
         ${metric({ label: t("overview.instructions"), value: esc(fmtGrouped(fn.body.instrs.length)), chipKey: "decoded" })}
-        ${metric({ label: t("instr.segments"), value: analysisJson ? esc(fmtGrouped(segEntry?.segments.length ?? 0)) : "—", sub: analysisJson ? t("instr.segmentsSub") : t("overview.analysisMissing"), chipKey: analysisJson ? "measured" : "missing" })}
-        ${metric({ label: t("instr.sumCosts"), value: analysisJson ? esc(fmtGrouped(sumInts(segEntry.segments.map((s) => s.cost)))) : "—", sub: t("instr.sumCostsSub"), chipKey: analysisJson ? "measured" : "missing" })}
+        ${metric({ label: t("instr.segments"), value: analysisJson ? esc(fmtGrouped(segEntry?.segments.length ?? 0)) : "—", chipKey: analysisJson ? "measured" : "missing" })}
+        ${metric({ label: t("instr.sumCosts"), value: analysisJson ? esc(fmtGrouped(sumInts(segEntry.segments.map((s) => s.cost)))) : "—", chipKey: analysisJson ? "measured" : "missing" })}
         ${metric({ label: t("instr.bodyBytes"), value: esc(fmtBytes(fn.body.size)), chipKey: "decoded" })}
       </div>
       ${offsetNotice}`,
     })}</div>
     <div class="span-12">${card({
       title: t("instr.streamTitle"),
-      subtitle: costTable ? `${t("instr.streamSub")} · ${t("instr.tableWeightNote")}` : t("instr.streamSub"),
       span: 12,
       actions: `<div class="toolbar" style="margin:0">${classPills}<input id="instruction-search" type="search" placeholder="${esc(t("instr.filterPlaceholder"))}" value="${esc(state.instructionQuery ?? "")}" /><span class="muted small" id="instruction-count">${esc(t("instr.count", { shown: fmtInt(shown), total: fmtInt(fn.body.instrs.length) }))}</span></div>`,
       pad0: true,
-      body: table([{ label: t("instr.colIndex"), num: true }, { label: t("common.offset"), num: true }, { label: t("instr.colOpcode") }, { label: t("instr.colMnemonic") }, { label: t("instr.colImmediates") }, { label: t("instr.colFeature") }, ...(costTable ? [{ label: t("instr.tableWeight"), num: true }] : []), { label: t("instr.colCharge") }], rows, { empty: t("instr.noInstructions") }),
+      body: `${inspectorBar}${table([{ label: t("instr.colIndex"), num: true }, { label: t("common.offset"), num: true }, { label: t("instr.colOpcode") }, { label: t("instr.colMnemonic") }, { label: t("instr.colImmediates") }, { label: t("instr.colFeature") }, ...(costTable ? [{ label: t("instr.tableWeight"), num: true }] : []), { label: t("instr.colCharge") }], rows, { empty: t("instr.noInstructions") })}`,
     })}</div>
   </div>`;
   return shell(
@@ -695,7 +716,6 @@ export function renderMetering(state) {
     })}</div>
     <div class="span-12">${card({
       title: t("metering.chargePoints"),
-      subtitle: t("metering.chargeSub"),
       span: 12,
       body: table([{ label: t("metering.startIdx"), num: true }, { label: t("metering.instrRange") }, { label: t("metering.reportOffset") }, { label: t("metering.decodedOffset") }, { label: t("metering.offsetCheck") }, { label: t("metering.cost"), num: true }, { label: t("metering.flags") }], segmentRows),
     })}</div>
@@ -743,25 +763,22 @@ export function renderControl(state) {
   const body = `<div class="grid">
     <div class="span-12">${card({
       title: t("control.treeTitle"),
-      subtitle: t("control.treeSub"),
       span: 12,
       body: `${functionSelector(state, b, codeIndex)}<div class="cfg" style="margin-top:12px">${renderTree(fn.tree, byInstr)}</div>`,
     })}</div>
     <div class="span-7">${card({
       title: t("control.callEdges"),
-      subtitle: t("control.callSub"),
       span: 7,
       body: table([{ label: t("control.instr"), num: true }, { label: t("common.offset") }, { label: t("control.opcode") }, { label: t("control.target") }], callRows, { empty: t("control.noCalls") }),
     })}</div>
     <div class="span-5">${card({
       title: t("control.worstPath"),
-      subtitle: t("control.worstSub"),
       span: 5,
       body: worst?.result === "Bounded"
         ? kvList([[t("overview.bounded"), esc(fmtInt(worst.bound))], [t("overview.importCalls", { n: fmtInt(worst.import_call_cost) }), esc(t("control.hostExcluded"))]])
         : worst?.result === "Unbounded"
           ? notice("warn", t("overview.unbounded"), `${esc(worst.reason)}${worst.offset >= 0 ? ` · ${esc(fmtOffset(worst.offset))}` : ""}`)
-          : `${chip("notExecuted", t("common.notExecuted"))}${notice("warn", t("control.worstPath"), esc(t("control.noPathNotice")))}`,
+          : `${chip("notExecuted", t("common.notExecuted"))}`,
     })}</div>
   </div>`;
   return shell(
@@ -902,7 +919,6 @@ export function renderCost(state) {
     })}</div>` : ""}
     <div class="span-12">${card({
       title: t("cost.opcodeUsage"),
-      subtitle: t("cost.opcodeSub"),
       span: 12,
       actions: `<div class="toolbar" style="margin:0">
         <div class="lf-pill-bar">
@@ -922,7 +938,6 @@ export function renderCost(state) {
     })}</div>
     <div class="span-12">${card({
       title: t("cost.functionPlan"),
-      subtitle: t("cost.functionPlanSub"),
       span: 12,
       body: analysisJson
         ? table([{ label: t("cost.colCode"), num: true }, { label: t("cost.colFunc"), num: true }, { label: t("cost.colName") }, { label: t("cost.colInstrs"), num: true }, { label: t("cost.colSegments"), num: true }, { label: t("cost.colSum"), num: true }, { label: t("cost.colMax"), num: true }], functionCostRows, { empty: t("cost.noFunctions") })
@@ -930,20 +945,17 @@ export function renderCost(state) {
     })}</div>
     <div class="span-6">${card({
       title: t("cost.importCalls"),
-      subtitle: t("cost.importCallsSub"),
       span: 6,
       body: `${table([{ label: t("bound.export") }, { label: t("cost.colImportCost"), num: true }, { label: t("overview.boundValue"), num: true }], importRows, { empty: t("cost.noBounded") })}
       ${bounded.length ? `<div class="small muted" style="margin-top:8px">${esc(t("cost.importTotal", { n: fmtInt(importTotal) }))}</div>` : ""}`,
     })}</div>
     <div class="span-6">${card({
       title: t("cost.conditionalExpressions"),
-      subtitle: t("cost.conditionalSub"),
       span: 6,
       body: conditionalRows.length
         ? `${table([{ label: t("bound.export") }, { label: t("cost.colExpression") }, { label: t("cost.colDomain") }, { label: t("cost.colPrecondition") }, { label: t("bound.report") }], conditionalRows)}
         ${notice("warn", t("cost.colPrecondition"), esc(t("cost.preconditionRun")))}`
-        : `${chip("notExecuted", t("common.notExecuted"))}
-        ${notice("warn", t("cost.noSymbolic"), esc(t("cost.noSymbolicBody")))}`,
+        : `${chip("notExecuted", t("common.notExecuted"))}`,
     })}</div>
     <div class="span-12">${card({
       title: t("cost.dynamicTitle"),

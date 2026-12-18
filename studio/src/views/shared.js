@@ -168,7 +168,7 @@ export function exportSelector(state, binding) {
         )
         .join("")}
     </select>
-    <span class="muted small">${esc(t("exportSelector.note", { n: exports.length }))}</span>
+    <span class="badge">${exports.length}</span>
   </div>`;
 }
 
@@ -198,7 +198,7 @@ export function functionSelector(state, binding, selectedCodeIndex) {
         )
         .join("")}
     </select>
-    <span class="muted small">${esc(t("functionSelector.note", { n: fns.length }))}</span>
+    <span class="badge">${fns.length}</span>
   </div>`;
 }
 
