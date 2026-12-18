@@ -4,189 +4,172 @@
 [![Studio Pages](https://github.com/wenhuang2333/LIWENFuel/actions/workflows/pages.yml/badge.svg)](https://wenhuang2333.github.io/LIWENFuel/)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
-> **Engine-agnostic, independently verifiable WebAssembly execution governance, proof-carrying metering optimization, and static WCET platform in pure MoonBit (`moonc >= v1.0.0-rc1`).**
-
-LIWENFuel turns WebAssembly resource metering and execution governance from runtime-specific hooks into a **portable binary rewrite + zero-trust verifier + static multi-dimensional admission engine**. It outputs standard WebAssembly modules with **zero added host imports** (`ADR-002` / `ADR-102`) that execute deterministically across `V8`, `wasm5`, `Wasmoon`, `Wasmtime`, and browsers.
+[English](#english) | [简体中文](#简体中文)
 
 ---
 
-## Core Capabilities (v0.5.0 · LFS-1 & LFS-2)
+<a id="english"></a>
 
-1. **Govern (`src/policy` / `policy-v1`)** — Zero-import ABI v2 instrumentation across 5 dimensions:
-   - **CPU Fuel**: `cost-v1` (209 opcodes, `Strict` and `BoundedLazy` enforcement).
-   - **Memory & Table Quotas**: 64-bit wrap-free `i64.extend_i32_u` runtime guards blocking `0xFFFFFFFF` overflow attacks (`G_STATUS = 3 / 4`) plus static limits checks.
-   - **Deterministic Stack Depth**: `UnitDepth` and `WeightedFrame` guards (`G_STATUS = 2`) with zero-leak `return` handling and `return_call*` tail-call conservation.
-   - **IEEE-754 NaN Determinism**: Branchless `eq + select` canonicalization (`0x7FC00000` / `0x7FF8000000000000`) for Class A/B float ops while preserving bit-exact `abs`/`neg`/`copysign` and loads.
-   - **Capability Gate**: Fail-closed static import, mutable-global, `start`, and `forbid_floats` auditing.
-2. **Optimize (`src/cfg` & `src/opt` / `opt-v1`)** — Proof-carrying instrumentation optimization:
-   - $O(N)$ structured region/dominator tree & Tarjan SCC call graph (`src/cfg`).
-   - Bounded-slack acyclic coalescing (`B_max = 0` exact or `B_max > 0` bounded), loop-body check consolidation, leaf-function stack guard elision, and 3-point float lattice NaN elision.
-   - Emits a compact `OptWitness` (`opt-witness-v1`) verified in $O(N)$ by the TCB without re-running the optimizer.
-3. **Analyze (`src/wcet` / `bound-v2` & `admit-v2`)** — Pure integer pre-execution WCET & admission:
-   - Overflow-checked non-negative monotone `PolyExpr` algebra.
-   - 4-condition wrap-free affine loop bound inference with actionable `UnboundedExplanation` diagnostics (`LOOP_WRAPAROUND_UNPROVEN`, `RECURSION_DETECTED`, etc.).
-   - Bottom-up Tarjan SCC interprocedural `(Fuel, StackDepth, MemPages)` propagation and 0-instruction admission (`exit 20` on rejection) + `BoundProofV2`.
-4. **Verify & Audit (`src/verify` & `src/verify_v2`, Red Line 4 TCB Isolation)** — Zero-trust independent verification:
-   - **TCB Isolation**: `src/verify` (`wasm`, `cost`, `cert`) and `src/verify_v2` (`wasm`, `cost`, `cert`, `verify`) never depend on `cfg`, `plan`, `policy`, `opt`, `wcet`, `instrument`, `trace`, or `gcprofile` — mechanically enforced by `script/check-deps.sh`.
-   - **V1–V5 Verification**: ABI v2 template checks, $O(N)$ `OptWitness` verification, 5-step reverse-order erasure (`Trace -> Fuel -> Stack -> Quota -> NaN` recovering `orig_sha256`), `cert-v2` hash tree re-computation, and **V5 independent linear GC scan** (`gc-restricted-2` + Exact Coalescing).
-   - **Dual-language Check**: Zero-dependency Python reference checker ([`receipt_check.py`](examples/reference_checker/receipt_check.py)) independently re-verifying `cert-v1`, `gc-receipt-v1`, `cert-v2`, and `admit-v2`.
-5. **Trace, Runtime Matrix & Studio v2** — Deterministic edge tracing (`trace-v1` SplitMix64 `G_TRACE_HASH` & LCOV edge bitmap), cross-engine adapters (`V8`, `wasm5`, `Wasmoon`, `Wasmtime`), and **LIWENFuel Studio v2** ([`studio/`](studio/index.html)), a static zero-upload 14-view HTML app running the compiled MoonBit JS core in a Web Worker.
+## English
 
----
+**Engine-agnostic, independently verifiable WebAssembly execution governance, proof-carrying metering optimization, and static WCET platform in pure MoonBit (`LFS-1` & `LFS-2`).**
 
-## Live Static HTML Demo (LIWENFuel Studio v2)
+LIWENFuel turns WebAssembly resource metering and safety guardrails into portable binary rewriting with **zero added host imports**, paired with an isolated zero-trust verifier and pre-execution static analysis. Instrumented modules remain standard `.wasm` binaries and behave consistently across runtimes (`V8`, `wasm5`, `Wasmoon`, `Wasmtime`, and browsers).
 
-- **Online GitHub Pages**: <https://wenhuang2333.github.io/LIWENFuel/>
-- **Run Locally (Zero npm Dependencies)**:
+### Capabilities
+
+- **Multi-Dimensional Governance (`policy-v1`)**: Enforces CPU Fuel (`Strict` / `BoundedLazy`), 64-bit wrap-free Memory & Table quotas, tail-call-safe Stack depth guards (`UnitDepth` / `WeightedFrame`), branchless IEEE-754 NaN canonicalization, and fail-closed static import capability auditing.
+- **Proof-Carrying Optimization (`opt-v1`)**: Reduces instrumentation overhead via bounded-slack acyclic coalescing, loop check consolidation, leaf-function stack guard elision, and float-lattice NaN elision, emitting an `OptWitness` for linear-time audit.
+- **Pre-Execution Static WCET & Admission (`bound-v2` / `admit-v2`)**: Derives polynomial fuel, stack-depth, and memory-page bounds before execution, and rejects out-of-budget calls or unprovable loops fail-closed with actionable diagnostics.
+- **Zero-Trust Verification & Cross-Language Check (`verify` / `verify_v2`)**: Independently audits ABI templates, `OptWitness`, reverse erasure to `orig_sha256`, `cert-v2` hash bindings, and Wasm-GC invariants without depending on planner or optimizer packages, alongside a standalone Python `receipt_check.py`.
+- **Wasm-GC, Component Model, Tracing & Studio v2**: Supports `gc-restricted-2` instrumentation and independent verification, Component Model outer-graph inspection/diff, deterministic control-flow tracing (`trace-v1`), reusable GitHub Action CI gating, and **LIWENFuel Studio v2**—a zero-upload static browser workbench running the compiled MoonBit core in a Web Worker.
+
+### Algorithms & How It Works
+
+1. **Zero-Import Binary Rewrite**: All metering, quota, stack, NaN, and trace state resides in private mutable globals with tail control exports (`__lf_*`). Because no host imports are added, governed modules run across engines without custom runtime hooks.
+2. **Proof-Carrying Optimization**: Using structured WebAssembly control-flow region trees and Tarjan SCC call graphs, the optimizer hoists fuel debits within an explicit slack budget (`B_max >= 0`) and prunes redundant stack/NaN checks while preserving termination and worst-case accounting.
+3. **TCB-Isolated Reverse Erasure**: `src/verify` and `src/verify_v2` are mechanically isolated from rewriting and optimization packages (`script/check-deps.sh`). Verification validates templates and `OptWitness` in linear time, strips governance instructions in reverse order (`Trace → Fuel → Stack → Quota → NaN`), and confirms the erased bytes match the original module digest.
+4. **Static Affine & Interprocedural Analysis**: Uses overflow-checked non-negative monotone polynomials (`PolyExpr`), wrap-free affine loop bound inference, and bottom-up Tarjan SCC propagation to compute sound bounds without running a guest instruction or calling an external SMT solver.
+
+### Installation & Entrypoints
+
+- **Live Browser Workbench (Zero Install)**: [https://wenhuang2333.github.io/LIWENFuel/](https://wenhuang2333.github.io/LIWENFuel/) or run locally:
   ```sh
-  # Option 1: included Node static server
   node studio/tools/serve.mjs --port 4173
-
-  # Option 2: Python stdlib HTTP server
-  python3 -m http.server 4173 --directory studio
   ```
-  Open `http://127.0.0.1:4173/` and navigate to **Live Verifier** (View 14) to drop any `.wasm` file (or pick built-in samples `sandbox_all`, `affine_loop`, `tail_recursive`, `branch_loop_opt`), run `Govern & Verify` locally in the Web Worker (`~27–56 ms`), and trigger **6 one-click byte-tampering attacks** (`delete_charge`, `forge_witness`, `inflate_mem_cap`, `delete_nan_canon`, `delete_stack_epilogue`, `tamper_guest_instr`) caught in real time with `VF-*` codes.
-
----
-
-## Installation
-
-### Prerequisites
-- MoonBit toolchain (`moonc >= v1.0.0-rc1`)
-- Optional runtime/validators for full verification: `node` (`>= 22`, tested on `24.15.0`), `python3`, `wasm-tools`, `wabt` (`wasm-validate`)
-
-### Install from Mooncakes.io (`0.5.0`)
-```sh
-# Install CLI
-moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0
-
-# Or add the pure-Bytes library facade to a MoonBit project
-moon add zhanshishan/liwenfuel@0.5.0
-```
-
-### Build from Source
-```sh
-git clone https://github.com/wenhuang2333/LIWENFuel.git
-cd LIWENFuel
-moon update
-moon build --target native cmd/liwenfuel
-./_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe --version
-```
-
----
-
-## Quickstart & Usage
-
-### 1. Govern, Verify, Bound, Admit & Run (CLI v2)
-```sh
-BIN=./_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
-
-# Govern with multi-dimensional policy + proof-carrying optimization (runs self-check V1-V4)
-$BIN govern examples/add.wasm -o /tmp/add.gov.wasm \
-  --stack-depth 64 --mem-pages 16 --nan --opt-slack 16 \
-  --witness /tmp/add.wit.json --json
-
-# Zero-trust independent verification (auto-detects cert-v1 or cert-v2)
-$BIN verify /tmp/add.gov.wasm --original examples/add.wasm --witness /tmp/add.wit.json --json
-
-# Static WCET multi-dimensional bound & 0-instruction admission
-$BIN bound examples/agent_sandbox_demo/plugins/text_transform.wasm --v2 \
-  --export run --param 0:0:64 --report /tmp/bound.v2.json
-$BIN admit --bound /tmp/bound.v2.json \
-  --original examples/agent_sandbox_demo/plugins/text_transform.wasm \
-  --arg 64 --fuel 1000 --depth 64 --mem-pages 16
-
-# Cross-engine execution & trace
-$BIN run /tmp/add.gov.wasm --invoke run --engine v8 --fuel 1000 --depth 64 --mem-pages 16 --json
-
-# Independent Python reference check
-python3 examples/reference_checker/receipt_check.py /tmp/add.gov.wasm \
-  --original examples/add.wasm --witness /tmp/add.wit.json
-```
-
-### 2. MoonBit Library Facade (`zhanshishan/liwenfuel/src/liwenfuel`)
-```moonbit
-let policy = @cost.PolicyIdentity::default_lfs2()
-let gov = @liwenfuel.govern(wasm_bytes, policy)
-let ver = @liwenfuel.verify_v2(gov.bytes, policy, original=wasm_bytes, witness=gov.witness)
-assert_true(ver.ok)
-let b = @liwenfuel.bound_v2(wasm_bytes, "run", [{ param_idx: 0, min: 0L, max: 1024L }])
-```
-
-### 3. Runnable Examples
-- **AI Agent Wasm Plugin Sandbox CI Demo** ([`examples/agent_sandbox_demo/`](examples/agent_sandbox_demo/README.md)):
+- **Mooncakes CLI & Library** (requires `moonc >= v1.0.0-rc1`; CI lock in `script/toolchain.lock`):
   ```sh
-  sh examples/agent_sandbox_demo/run_demo_ci.sh
+  moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0
+  moon add zhanshishan/liwenfuel@0.5.0
   ```
-  Demonstrates 3 real `.wat`/`.wasm` plugins: `text_transform` (green bounded), `finance_nan` (green canonical NaN `0x7fc00000`), and `malicious_bomb` (red pre-execution rejection & runtime fuel/quota cutoff).
-- **Minimal MoonBit Consumer & Facade Examples**:
+- **Build from Source**:
   ```sh
-  sh examples/moonbit_add/run.sh
-  sh examples/facade_consumer/run.sh
+  git clone https://github.com/wenhuang2333/LIWENFuel.git
+  cd LIWENFuel
+  moon update
+  moon build --target native cmd/liwenfuel
   ```
-- **5-Act Live End-to-End Demo** (`< 1s` wall time):
+- **CLI v2 Quickstart** (`govern`, `verify`, `bound`, `admit`, `run`, `trace`, `gc`, `component`):
   ```sh
-  sh script/demo_v2.sh
+  BIN=./_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+
+  $BIN govern examples/add.wasm -o /tmp/add.gov.wasm \
+    --mem-pages 16 --opt-slack 16 --witness /tmp/add.wit.json --json
+
+  $BIN verify --v2 /tmp/add.gov.wasm \
+    --original examples/add.wasm --witness /tmp/add.wit.json --json
+
+  $BIN bound --v2 examples/agent_sandbox_demo/plugins/text_transform.wasm \
+    --export process --param 0:0:64 --report /tmp/bound.v2.json
+
+  $BIN admit --bound /tmp/bound.v2.json \
+    --original examples/agent_sandbox_demo/plugins/text_transform.wasm \
+    --arg 64 --fuel 1000 --depth 64 --mem-pages 16
+
+  $BIN run /tmp/add.gov.wasm --invoke run --engine v8 --fuel 1000 --depth 64 --mem-pages 16 --json
+  ```
+- **MoonBit Library Facade (`zhanshishan/liwenfuel/src/liwenfuel`)**:
+  ```moonbit
+  let policy = @cost.PolicyIdentity::default_lfs2()
+  let gov = @liwenfuel.govern(wasm_bytes, policy)
+  let ver = @liwenfuel.verify_v2(gov.bytes, policy, original=wasm_bytes, witness=gov.witness)
+  assert_true(ver.ok)
+  let bound = @liwenfuel.bound_v2(wasm_bytes, "process", [{ param_idx: 0, min: 0L, max: 1024L }])
   ```
 
----
+### Source & License
 
-## Verification, CI & Reproducible Benchmarks
+| Path | Role |
+| --- | --- |
+| `cmd/liwenfuel/` | Native CLI (`v1` & grouped `v2` commands) |
+| `src/` | Pure MoonBit packages (rewriting, optimization, WCET, isolated TCB verification, tracing, GC, Component, Web ABI) |
+| `studio/` | Zero-dependency static HTML/ESM Studio v2 with in-browser Web Worker core |
+| `contracts/` | Versioned JSON Schemas (`v1` & `v2`) |
+| `examples/` | Runnable Wasm/MoonBit/AI-Agent sandbox demos and Python `receipt_check.py` |
+| `script/` & `tests/` | Dependency isolation, 4-backend determinism, fuzzing, and conformance suites |
 
-```sh
-# 1. Red Line 4 TCB dependency isolation
-sh script/check-deps.sh
-
-# 2. Four-backend --deny-warn & full unit tests (1,962 native tests)
-moon test --target native
-for t in wasm wasm-gc js native; do
-  moon check --target "$t" --deny-warn \
-    src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab \
-    src/symbolic src/engine src/identity src/liwenfuel src/proof src/contract \
-    src/abi src/gate src/invocation src/component src/future src/stream \
-    src/gcprofile src/gcprofile_legacy src/wcet src/cfg src/policy src/opt \
-    src/trace src/verify_v2 src/web_abi
-done
-
-# 3. Four-backend bitwise identical SHA-256 check
-sh script/check_v2_four_backends.sh
-
-# 4. E2E formal property fuzzing (P1-P5) & external validators (80/80 = 100%)
-python3 script/fuzz_v2_e2e.py
-
-# 5. Cross-engine differential suite & Studio v2 checks
-python3 script/crosscheck_v2.py
-(cd studio && npm run verify:all)
-
-# 6. Reproducible benchmark suite (writes docs/evidence/benchmark-v2.md)
-python3 script/benchmark_v2.py
-```
-
-Measured local highlights (`docs/evidence/benchmark-v2.md` on Apple M5 / Node v24.15.0):
-- **B-1 (1M hot short calls)**: `0.92x` vs uninstrumented (`Coalesced B=16 + leaf elision`).
-- **B-2 (100k numeric loop)**: `50.0%` overhead reduction vs Strict (`1.00x`).
-- **B-3 (Float determinism)**: `50.0%` redundant NaN canonicalization calls eliminated; bitwise identical `0x7fc00000` on V8 & `wasm5`.
-- **B-4 (5 real MoonBit `wasm-gc` apps)**: Exact Coalescing size ratios `1.469x–1.563x` (vs baseline `1.782x–1.925x`; `business_string.wasm` `1.563x` exceeds `1.55x` target by `0.013x` and is reported transparently); V5 independent verification `2.34–2.57 ms`.
-- **B-5 (1.07 MB module)**: `govern` `214.3 ms`, `verify_v2` `123.5 ms`, `bound_v2` `23.7 ms`, size inflation `1.041x`.
-- **B-6 (Studio v2 50 KB module)**: `web_govern` `38.5 ms` + `web_verify_v2` `17.7 ms` = `56.3 ms` (`< 80 ms`).
+Original pure MoonBit implementation; design references and third-party package attributions are listed in [`docs/SOURCES.md`](docs/SOURCES.md). Licensed under [Apache License 2.0](LICENSE).
 
 ---
 
-## Repository Structure
+<a id="简体中文"></a>
 
-```text
-cmd/liwenfuel/        Native CLI (v1 + grouped v2: govern/verify/bound/admit/run/trace/gc/component)
-src/                  28 MoonBit packages (TCB: wasm, cost, cert, verify, verify_v2, proof)
-studio/               Zero-dependency static HTML Studio v2 (14 views + Web Worker MoonBit JS core)
-contracts/v2/         Versioned JSON Schemas for cert-v2, opt-witness-v1, bound-v2, admit-v2, trace-v1
-examples/             Runnable Wasm/MoonBit/LIA/CI/AI-Agent-sandbox examples & Python receipt_check.py
-script/               Gate, fuzzing, 4-backend golden check, cross-engine differential & benchmarks
-tests/                Integration & conformance test suites
-.github/              CI workflows (ci.yml, pages.yml, release-sign.yml) & liwenfuel-audit Action
-```
+## 简体中文
 
----
+**基于纯 MoonBit 构建的引擎无关、可独立验证的 WebAssembly 执行治理、证明守恒插桩优化与静态 WCET 分析平台（支持 `LFS-1` 与 `LFS-2`）。**
 
-## License
+LIWENFuel 将 WebAssembly 的资源计量与安全护栏转化为**零新增宿主导入**的标准二进制重写，并配套可信根机械隔离的零信任独立验证器与执行前静态分析引擎。处理后的模块仍是标准 `.wasm`，可在 `V8`、`wasm5`、`Wasmoon`、`Wasmtime` 与浏览器之间保持一致行为。
 
-Licensed under the [Apache License 2.0](LICENSE).
+### 可实现功能
+
+- **多维执行治理（`policy-v1`）**：统一施加 CPU Fuel（`Strict` / `BoundedLazy`）、64 位无回绕内存与表配额、支持尾调用的调用栈深度守卫（`UnitDepth` / `WeightedFrame`）、IEEE-754 无分支 NaN 规范化以及默认拒绝的静态导入能力审计。
+- **证明守恒插桩优化（`opt-v1`）**：通过有界松弛无环合并、循环检查精简、叶函数栈守卫消除与浮点三值格 NaN 消除压低运行开销，并生成供线性时间核验的 `OptWitness`。
+- **执行前静态 WCET 与准入（`bound-v2` / `admit-v2`）**：在执行前推导多项式燃料、栈深与内存页上界，对超预算调用或不可证明有界的循环采取保守拒收并给出可定位诊断。
+- **零信任验证与跨语言复核（`verify` / `verify_v2`）**：验证器不依赖规划、插桩与优化包，独立校验 ABI 模板、`OptWitness`、逆序擦除还原原件摘要、`cert-v2` 哈希绑定及 Wasm-GC 约束，并配套零依赖 Python 检查器 `receipt_check.py`。
+- **Wasm-GC、Component、追踪与 Studio v2**：支持 `gc-restricted-2` 计量与独立线扫验证、Component 外层结构读取与字段差异定位、控制流追踪（`trace-v1`）、可复用 GitHub Action 门禁，以及基于浏览器 Web Worker 本地零上传验真的 **LIWENFuel Studio v2**。
+
+### 算法与运行原理
+
+1. **零导入二进制重写**：所有计量、配额、栈深、NaN 与追踪状态全部保存在模块私有可变全局中，并通过尾部控制导出（`__lf_*`）与宿主交互，无需改动运行时接口。
+2. **证明守恒优化**：利用 WebAssembly 结构化区域树与 Tarjan SCC 调用图，在声明的松弛上界（`B_max >= 0`）内向上合并无环扣费并消除冗余栈/NaN 检查，同时保证停机性与最坏记账严格守恒。
+3. **TCB 隔离与逆序擦除**：`src/verify` 与 `src/verify_v2` 在依赖上与插桩/优化代码完全隔离（由 `script/check-deps.sh` 强制检查）；验证时先线性核验模板与 `OptWitness`，再按 `Trace → Fuel → Stack → Quota → NaN` 逆序剥离插桩并核对还原后的原件 SHA-256。
+4. **静态仿射与跨过程分析**：采用带溢出保护的非负单调多项式（`PolyExpr`）、四条件无回绕仿射循环上界推理与自底向上 Tarjan SCC 传播，无需启动运行时或外部 SMT 求解器即可完成执行前准入裁决。
+
+### 安装渠道与命令入口
+
+- **在线演示工作台（免安装）**：[https://wenhuang2333.github.io/LIWENFuel/](https://wenhuang2333.github.io/LIWENFuel/)，或本地启动：
+  ```sh
+  node studio/tools/serve.mjs --port 4173
+  ```
+- **通过 Mooncakes 安装 CLI 与库**（需 `moonc >= v1.0.0-rc1`，CI 锁定版本见 `script/toolchain.lock`）：
+  ```sh
+  moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0
+  moon add zhanshishan/liwenfuel@0.5.0
+  ```
+- **源码构建**：
+  ```sh
+  git clone https://github.com/wenhuang2333/LIWENFuel.git
+  cd LIWENFuel
+  moon update
+  moon build --target native cmd/liwenfuel
+  ```
+- **CLI v2 核心命令入口**（`govern`、`verify`、`bound`、`admit`、`run`、`trace`、`gc`、`component`）：
+  ```sh
+  BIN=./_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
+
+  $BIN govern examples/add.wasm -o /tmp/add.gov.wasm \
+    --mem-pages 16 --opt-slack 16 --witness /tmp/add.wit.json --json
+
+  $BIN verify --v2 /tmp/add.gov.wasm \
+    --original examples/add.wasm --witness /tmp/add.wit.json --json
+
+  $BIN bound --v2 examples/agent_sandbox_demo/plugins/text_transform.wasm \
+    --export process --param 0:0:64 --report /tmp/bound.v2.json
+
+  $BIN admit --bound /tmp/bound.v2.json \
+    --original examples/agent_sandbox_demo/plugins/text_transform.wasm \
+    --arg 64 --fuel 1000 --depth 64 --mem-pages 16
+
+  $BIN run /tmp/add.gov.wasm --invoke run --engine v8 --fuel 1000 --depth 64 --mem-pages 16 --json
+  ```
+- **MoonBit 库门面接口（`zhanshishan/liwenfuel/src/liwenfuel`）**：
+  ```moonbit
+  let policy = @cost.PolicyIdentity::default_lfs2()
+  let gov = @liwenfuel.govern(wasm_bytes, policy)
+  let ver = @liwenfuel.verify_v2(gov.bytes, policy, original=wasm_bytes, witness=gov.witness)
+  assert_true(ver.ok)
+  let bound = @liwenfuel.bound_v2(wasm_bytes, "process", [{ param_idx: 0, min: 0L, max: 1024L }])
+  ```
+
+### 源码结构与许可
+
+| 目录 | 说明 |
+| --- | --- |
+| `cmd/liwenfuel/` | 原生 CLI（兼容 `v1` 与分组 `v2` 命令） |
+| `src/` | 纯 MoonBit 核心包（治理重写、证明守恒优化、静态 WCET、隔离 TCB 验证、追踪、GC、Component、Web ABI） |
+| `studio/` | 零依赖静态网页工作台 Studio v2（内嵌浏览器 Web Worker 核心） |
+| `contracts/` | 版本化 JSON Schema 契约（`v1` 与 `v2`） |
+| `examples/` | Wasm / MoonBit / AI Agent 沙箱示例与 Python 独立检查器 `receipt_check.py` |
+| `script/` 与 `tests/` | 依赖隔离检查、四后端一致性、模糊测试与契约集成测试 |
+
+本项目为纯 MoonBit 原创实现；设计参考思路与第三方依赖许可见 [`docs/SOURCES.md`](docs/SOURCES.md)。代码按 [Apache License 2.0](LICENSE) 开源发布。
