@@ -55,7 +55,7 @@ def main():
         print("v8 embed: up to date")
         return 0
     tmp = out.with_suffix(".tmp")
-    tmp.write_text(content, encoding="utf-8")
+    tmp.write_text(content, encoding="utf-8", newline="\n")
     os.replace(tmp, out)
     print(f"wrote {out}")
     return 0

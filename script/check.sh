@@ -165,7 +165,13 @@ fi
 echo "   ok: $CLI"
 CLI_VERSION_OUTPUT=$("$CLI" --version)
 PACKAGE_VERSION=$(sed -n 's/^version = "\([^"]*\)"/\1/p' moon.mod)
-[ "$CLI_VERSION_OUTPUT" = "liwenfuel $PACKAGE_VERSION (LFS-1)" ] || {
+EXPECTED_SPEC=$(printf '%s\n' "$PACKAGE_VERSION" | LC_ALL=C awk -F. '
+  NF==3 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ {
+    maj=$1+0; min=$2+0; pat=$3+0
+    if (maj > 0 || (maj == 0 && (min > 5 || (min == 5 && pat >= 1)))) print "LFS-1/LFS-2"
+    else print "LFS-1"
+  }')
+[ -n "$EXPECTED_SPEC" ] && [ "$CLI_VERSION_OUTPUT" = "liwenfuel $PACKAGE_VERSION ($EXPECTED_SPEC)" ] || {
   echo "   FAIL: CLI version '$CLI_VERSION_OUTPUT' does not match moon.mod $PACKAGE_VERSION"
   exit 1
 }

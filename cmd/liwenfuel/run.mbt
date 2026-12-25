@@ -279,10 +279,7 @@ async fn run_v8(
       "  \"trace_edges\": " + json_num_or_null(extract_scalar(text, "traceEdges")) + ",\n",
     )
     w.write_string("  \"trapped\": " + trapped.to_string() + ",\n")
-    w.write_string(
-      "  \"result\": " +
-      (if result == "null" { "null" } else { json_q(result) }),
-    )
+    w.write_string("  \"result\": " + json_q(result))
     match under {
       Some(u) => {
         w.write_string(",\n  \"conditional_bound\": { ")

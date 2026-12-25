@@ -35,7 +35,7 @@ pub fn checked_linear_cost(
   per_element : Int64,
   n : Int64,
 ) -> Int64? where {
-  proof_require: base >= 0L && per_element >= 0L && n >= 0L,
+  proof_require: base >= 0L && base <= 9223372036854775807L && per_element >= 0L && per_element <= 9223372036854775807L && n >= 0L && n <= 9223372036854775807L,
   proof_ensure: result => match result {
     Some(total) => total >= base && total <= 9223372036854775807L
     None => true

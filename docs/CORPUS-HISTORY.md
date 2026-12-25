@@ -57,14 +57,14 @@ python3 -B script/corpus_history_test.py
 
 ## 4 当次结果
 
-上一份报告由公开 `0.2.0` 源码构建的 CLI 生成，当前报告由 `0.4.0` 源码和锁定的 `moon 0.1.20261207` / `moonc v1.0.0-rc2+ca74ebe6d` 构建的 CLI 生成。在仓库根执行上述命令，本机实测：
+上一份报告由公开 `0.2.0` 源码构建的 CLI 生成，当前报告由 `0.5.1` 源码和锁定的 `moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9` 构建的 CLI 生成。在仓库根执行上述命令，本机实测：
 
 ```
 corpus-history: 38 case(s), 33 unchanged, 5 changed, 0 added, 0 removed; environment changes: 4; categories: upstream-evolution=1, unsupported=1, diagnostic-change=3
 ```
 
 - 38 条案例全部按 `id` 配对，没有新增或删除。
-- `moonbit:example:add3`：同一份 MoonBit 源码在新的 `moonc` 下产出不同的 `lib.wasm`，`original_sha256` 由 `4604bc63…` 变为 `1e623b7c…`，归为 `upstream-evolution`；`add3(1,2,3)=6` 与 `instrument + verify` 结论不变。
+- `moonbit:example:add3`：同一份 MoonBit 源码在新的 `moonc` 下产出不同的 `lib.wasm`，`original_sha256` 由 `4604bc63…` → `1e623b7c…`（`rc2`）→ `c5011e09…`（`rc3`），归为 `upstream-evolution`；`add3(1,2,3)=6` 与 `instrument + verify` 结论不变。
 - `wasm5:smith:coverage_reference`：`ok` 变为 `declared-unsupported`，新增 `LF-E002 GC (any heap type) (at byte 0x25)`，归为 `unsupported`。0.2.0 接受该模块，候选版按 GC Profile fail-closed 拒绝；这一项使原始基线由 26 ok + 2 固定拒绝变为 25 ok + 3 固定拒绝。
 - `wasm5:smith:coverage_import_export`、`wasm5:smith:coverage_valtypes` 与 `wasm5:spec:type-rec:first-module` 的结论与错误码不变，仅固定诊断的偏移或文本精确化（`0x24`→`0x37`、`0x1`→`0xb`、`value type 0x64`→`GC (ref type)`、`0x3`→`0xd`），归为 `diagnostic-change`。
 - 环境段记录 4 项差异：`cli.version` 从 `0.2.0` 变为 `0.4.0`；`cli.sha256` 从 `9237dc27…` 变为 `715929a5…`；`tools.moon` 从 `0.1.20261126` 变为 `0.1.20261207`（`moonc` rc2）；`tools.wasm5` 从 `not configured` 变为 `_build/wasm5/wasm5` 的 `SHA-256 0a886042…`，该引擎随新工具链重建。四项都不进入案例类别。

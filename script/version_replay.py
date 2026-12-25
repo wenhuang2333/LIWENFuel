@@ -241,8 +241,8 @@ def tool_identity(cli):
         fail(f"CLI is not executable: {cli}")
     version = invoke([cli, "--version"], timeout=30)
     version_text = (version["stdout"] or version["stderr"]).strip()
-    if version["exit"] != 0 or "(LFS-1)" not in version_text:
-        fail(f"CLI does not report an LFS-1 version: {version_text!r}")
+    if version["exit"] != 0 or ("(LFS-1)" not in version_text and "(LFS-1/LFS-2)" not in version_text):
+        fail(f"CLI does not report an LFS-1/LFS-2 version: {version_text!r}")
     return {"version": version_text, "sha256": digest_file(cli)}
 
 

@@ -77,7 +77,7 @@
 | K3 访存与重运算 | 全部 `load`/`store`、`table.get/set`、`br_table`、浮点 `mul`、`trunc/convert/demote/promote`、饱和转换、`ref.func` | 3 |
 | K4 调用与查询 | `call` 5；`memory.size`、`table.size`、`data.drop`、`elem.drop` 各 2 | 5 / 2 |
 | K5 重指令 | `call_indirect` 8；`return_call` 5；`return_call_indirect` 8；整数 `div/rem` 6；浮点 `div` 6；`sqrt` 8 | 5–8 |
-| K6 动态 | `memory.grow`：200 + 8192×Δ；`memory.fill/copy/init`：10 + ⌈n/8⌉；`table.copy/init`：10 + n；`table.grow/fill`：固定 100 并告警（LIM-3） | 见公式 |
+| K6 动态 | `memory.grow`：200 + 8192×Δ；`memory.fill/copy`：10 + ⌈n/8⌉（`F_DYN_BULK8`）；`memory.init/table.copy/table.init`：10 + n（`F_DYN_BULK1`）；`table.grow/fill`：固定 100 并告警（LIM-3） | 见公式 |
 - **导入函数调用**：`call` 目标为导入函数时静态成本取 20，可按 `module.name` 覆盖。宿主工作量不可计量，用保守固定权重代替（LIM-1）。
 - **合法性（FR-03 的具体内容）**：CT-1 `br`、`br_if`、`br_table`、`call`、`call_indirect`、`return_call*` 的成本必须 ≥ 1（否则 T-Halt 不成立）；CT-2 成本为非负整数且 ≤ 2^20；CT-3 动态公式在 i64 内不溢出（8192×(2^32−1)+200 < 2^63，满足）。
 - **`rule_id`**：成本表按规范化编码（操作码升序、键值定长）后取 SHA-256 的前 16 个十六进制字符。
@@ -99,7 +99,7 @@
 0B               ;; end
 ```
 
-- **S-CALL（P1）**：`42 sleb(COST)` 后接 `10 F_CHARGE`，`F_CHARGE : (i64) → ()` 的函数体取规范模板。
+- **S-CALL（P1）**：`42 sleb(COST)` 后接 `10 F_CHARGE`，`F_CHARGE : (i64) → ()` 的函数体取规范模板；**当前实现状态**：准入阶段对 `Emit::Call` fail-closed 以 `LF-E002` 拒绝（`"emit=call (F_CHARGE) is not implemented"`），不生成 inline 冒充 call。
 - **S-LAZY（P1）**：计量点只发前四条（仅扣费）；检查点发完整 S-EAGER。
 - **`F_EXHAUST` 规范体**：`41 01 / 24 G_STATUS / 00 / 0B`。
 - **动态辅助函数**：均无局部变量、不访问内存、栈中性；先扣费并检查（总是 eager），再原样返回参数。`F_DYN_GROW` 的扣费量为 `200 + 8192×Δ`（Δ 按无符号 32 位扩展为 i64）；`F_DYN_BULK8` 为 `10 + ((n + 7) >> 3)`；`F_DYN_BULK1` 为 `10 + n`，其中 n 为栈顶参数（无符号）。
@@ -140,7 +140,8 @@
 | 特性 | 处理 |
 | --- | --- |
 | MVP、符号扩展、饱和转换、多值、批量内存、引用类型、尾调用 | 支持（FR-01） |
-| SIMD（0xFD）、原子与线程（0xFE）、GC（0xFB）、异常处理、多内存、memory64、扩展常量表达式 | 拒绝（LF-E002），列入路线图 |
+| SIMD（0xFD）、原子与线程（0xFE）、GC（0xFB）、异常处理、多内存、memory64 | 拒绝（LF-E002），列入路线图 |
+| 扩展常量表达式 | 全局初值与 element/data 偏移仅接受 `i32/i64` `add/sub/mul`（`0x6A..0x6C`、`0x7C..0x7E`）；表初值与元素表达式保持严格集合；拒绝 `0x02..0x04`、`0x0C`、`0xCC` 及未列入白名单的 `0xFB` 操作码（Core 拒绝全部 `0xFB`；GC 模式仅放行 `0x1C`、`0x00`、`0x01`、`0x06`、`0x07`、`0x08`） |
 | 自定义节 `.debug_*` | 默认丢弃并告警 |
 | 自定义节 `name`、`producers` 等 | 保留（函数索引未变，仍有效） |
 

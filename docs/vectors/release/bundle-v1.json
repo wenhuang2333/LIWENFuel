@@ -4,7 +4,7 @@
   "rule_id": "29c4f2e4f979920a",
   "spec": {
     "path": "docs/LFS-1.md",
-    "sha256": "dddf2440959176190194c0157144e3b0c38142e4d00d923364a816e9c2b9a87b"
+    "sha256": "5e1785002226f072e1ae981a5c8009bcea84397d36fe7e88754e9e37dce0239e"
   },
   "canonical_example": {
     "path": "examples/add.wasm",

@@ -58,6 +58,15 @@ def cli_identity(root):
     }
 
 
+def expected_cli_version(version):
+    match = re.fullmatch(r"([0-9]+)\.([0-9]+)\.([0-9]+)", version)
+    if not match:
+        raise RuntimeError(f"moon.mod version is not X.Y.Z: {version}")
+    semver = tuple(int(part) for part in match.groups())
+    spec = "LFS-1/LFS-2" if semver >= (0, 5, 1) else "LFS-1"
+    return f"liwenfuel {version} ({spec})"
+
+
 def package_identity(root):
     text = (root / "moon.mod").read_text(encoding="utf-8")
     name = re.search(r'^name\s*=\s*"([^"]+)"', text, re.M)
@@ -171,7 +180,7 @@ def build(root, output, tag=None, evidence_commit=None, consumer=None):
     if not cli["binary_matches_evidence"]:
         blockers.append("CLI binary does not match its evidence digest")
     package = package_identity(root)
-    if cli["version"] != f"liwenfuel {package['version']} (LFS-1)":
+    if cli["version"] != expected_cli_version(package["version"]):
         blockers.append("CLI identity does not match moon.mod version")
     core_blockers = list(blockers)
 

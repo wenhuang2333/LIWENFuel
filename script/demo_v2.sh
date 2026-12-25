@@ -255,10 +255,13 @@ for f in mem rec tail nan trace; do wasm-tools parse "$WORK/$f.wat" -o "$WORK/$f
 "$CLI" govern "$WORK/tail.wasm" -o "$WORK/tail.gov.wasm" --policy "$WORK/p_tail.json" --json >/dev/null
 "$CLI" govern "$WORK/nan.wasm" -o "$WORK/nan.gov.wasm" --policy "$WORK/p_nan.json" --json >/dev/null
 "$CLI" govern "$WORK/trace.wasm" -o "$WORK/trace.gov.wasm" --policy "$WORK/p_trace.json" --json >/dev/null
-MEM_STATUS=$(LF_START_FUEL=100000000 LF_MEM_PAGES=1 "$NODE" script/v8_exec.mjs "$WORK/mem.gov.wasm" run \
+MEM_STATUS=$(LF_START_FUEL=100000000 LF_BUDGET=40000000000000 LF_MEM_PAGES=1 "$NODE" script/v8_exec.mjs "$WORK/mem.gov.wasm" run \
   | python3 -c 'import json,sys;print(json.load(sys.stdin).get("status"))')
 [ "$MEM_STATUS" = "3" ] || die "memory quota status $MEM_STATUS, expected 3"
-say "  memory.grow(0xFFFFFFFF) -> G_STATUS=3"
+MEM_CM14_STATUS=$(LF_START_FUEL=100000000 LF_MEM_PAGES=1 "$NODE" script/v8_exec.mjs "$WORK/mem.gov.wasm" run \
+  | python3 -c 'import json,sys;print(json.load(sys.stdin).get("status"))')
+[ "$MEM_CM14_STATUS" = "1" ] || die "CM-14.1 charge-before-quota status $MEM_CM14_STATUS, expected 1"
+say "  memory.grow(0xFFFFFFFF): 40T fuel -> G_STATUS=3; 100M fuel -> G_STATUS=1 (CM-14.1)"
 DEPTH_STATUS=$(LF_START_FUEL=100000000 LF_DEPTH=10 "$NODE" script/v8_exec.mjs "$WORK/rec.gov.wasm" run 9 \
   | python3 -c 'import json,sys;print(json.load(sys.stdin).get("status"))')
 [ "$DEPTH_STATUS" = "2" ] || die "depth status $DEPTH_STATUS, expected 2"

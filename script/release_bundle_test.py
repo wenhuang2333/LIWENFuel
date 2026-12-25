@@ -68,7 +68,7 @@ def main():
         case(f"summary reports {token}", token in result.stdout)
     case(
         "summary pins the spec digest",
-        "dddf2440959176190194c0157144e3b0c38142e4d00d923364a816e9c2b9a87b" in result.stdout,
+        "5e1785002226f072e1ae981a5c8009bcea84397d36fe7e88754e9e37dce0239e" in result.stdout,
     )
     case(
         "summary pins the metered example",

@@ -301,8 +301,8 @@ def version_text(command, arguments, timeout):
 
 def available_tool(tool_id, kind, command, timeout, require_lfs=False):
     version = version_text(command, ["--version"], timeout)
-    if require_lfs and "(LFS-1)" not in version:
-        fail(f"CLI does not report an LFS-1 version: {version!r}")
+    if require_lfs and "(LFS-1)" not in version and "(LFS-1/LFS-2)" not in version:
+        fail(f"CLI does not report an LFS-1/LFS-2 version: {version!r}")
     return {
         "id": tool_id,
         "kind": kind,

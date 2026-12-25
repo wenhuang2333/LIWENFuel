@@ -516,7 +516,8 @@ def property_3(cli, work, rng, out):
             if got != want:
                 raise Failure("P3 f32 non-NaN 0x%08x -> 0x%08x" % (want, got))
     for bits in f64_inputs:
-        r = v8_run(metered, "run_f64", ["i64:0x%016x" % bits])
+        signed_bits = bits - (1 << 64) if bits >= (1 << 63) else bits
+        r = v8_run(metered, "run_f64", ["i64:%d" % signed_bits])
         got = int(r["result"]) & 0xFFFFFFFFFFFFFFFF
         nan = (got & 0x7FF0000000000000) == 0x7FF0000000000000 and (got & 0xFFFFFFFFFFFFF) != 0
         if nan:

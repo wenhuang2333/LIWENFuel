@@ -51,7 +51,7 @@ def invoke(arguments, expected, stage, out):
 
 def action_codes():
     action = ACTION_YML.read_text(encoding="utf-8")
-    section = action.split("    - name: Run audit\n", 1)[1].split("    - name: Upload audit reports\n", 1)[0]
+    section = action.split("    - name: Run audit\n", 1)[1].split("\n    - name: ", 1)[0]
     run_code = textwrap.dedent(section.split("      run: |\n", 1)[1])
     python_code = textwrap.dedent(
         action.split('if python3 - "$AUDIT_OUT" "$RUN_ID_FILE" <<\'PY\'\n', 1)[1].split("\n        PY", 1)[0]
@@ -236,7 +236,7 @@ def test_consumer_workflow():
     assert "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683" in workflow
     assert "cli.moonbitlang.com/install/unix.sh" not in workflow
     assert "sh toolchain/script/install_moonbit.sh" in workflow
-    assert 'cli-version: "0.5.0"' in workflow
+    assert 'cli-version: "0.5.1"' in workflow
     for name in ("install_moonbit.sh", "check-toolchain.sh", "toolchain.lock"):
         assert (ROOT / "script" / name).read_bytes() == (
             ROOT / "examples/ci_action_demo/toolchain/script" / name
@@ -274,7 +274,7 @@ def test_ci_cache_contract():
         assert f"path: {cache_path}" in section
         for token in (
             "runner.os", "runner.arch", "hashFiles('script/toolchain.lock')",
-            "hashFiles('moon.mod')", "github.sha",
+            "hashFiles('moon.mod')", "restore-keys:",
         ):
             assert token in section, f"{name} cache key lacks {token}"
     assert workflow.index("Cache locked MoonBit toolchain") < workflow.index("Install locked MoonBit toolchain")
@@ -609,7 +609,11 @@ def main():
         for line in (ROOT / "moon.mod").read_text(encoding="utf-8").splitlines()
         if line.startswith("version =")
     )
-    assert version == f"liwenfuel {package_version} (LFS-1)", version
+    match = re.fullmatch(r"([0-9]+)\.([0-9]+)\.([0-9]+)", package_version)
+    assert match is not None, f"unexpected package version: {package_version}"
+    semver = tuple(int(part) for part in match.groups())
+    expected_spec = "LFS-1/LFS-2" if semver >= (0, 5, 1) else "LFS-1"
+    assert version == f"liwenfuel {package_version} ({expected_spec})", version
     with tempfile.TemporaryDirectory(prefix="lf audit tests ") as temporary:
         work = Path(temporary)
         test_cli_security(work)

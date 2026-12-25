@@ -64,7 +64,7 @@ CERT_V2_HEX = (
 ADMIT_V2_KEYS = (
     "schema_version", "export", "orig_sha256", "args", "budget_fuel",
     "budget_depth", "budget_mem_pages", "req_fuel", "req_depth",
-    "req_mem_pages", "decision",
+    "req_mem_pages", "decision", "exit_code", "violations",
 )
 
 
@@ -406,6 +406,23 @@ def check_admit_v2(doc, original, pins):
            str(doc["schema_version"]))
     expect("identity.decision", doc["decision"] in ("admit", "reject"),
            str(doc["decision"]))
+    exit_code = doc["exit_code"]
+    expect("format.exit_code",
+           isinstance(exit_code, int) and not isinstance(exit_code, bool)
+           and exit_code in (0, 20), str(exit_code))
+    if isinstance(exit_code, int) and not isinstance(exit_code, bool):
+        expect("decision.exit_code", (exit_code == 0) == (doc["decision"] == "admit"),
+               "decision=" + str(doc["decision"]) + " exit_code=" + str(exit_code))
+    violations = doc["violations"]
+    expect("format.violations",
+           isinstance(violations, list) and all(isinstance(v, str) for v in violations),
+           str(violations))
+    expect("format.export", isinstance(doc["export"], str), str(doc["export"]))
+    args_val = doc["args"]
+    expect("format.args",
+           isinstance(args_val, list)
+           and all(isinstance(v, int) and not isinstance(v, bool) for v in args_val),
+           str(args_val))
     if "orig_sha256" in doc:
         val = doc["orig_sha256"]
         expect("format.orig_sha256",

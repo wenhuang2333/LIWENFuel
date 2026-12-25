@@ -210,6 +210,14 @@ def wasm5_run(wasm5, wasm, invoke="run", args=()):
     return lines[-1]
 
 
+def find_engine(env_var, binary_name):
+    configured = os.environ.get(env_var)
+    if configured is not None and configured != "":
+        candidate = pathlib.Path(configured)
+        return str(candidate) if candidate.is_file() and os.access(candidate, os.X_OK) else None
+    return shutil.which(binary_name)
+
+
 def detect_engines():
     engines = {}
 
@@ -222,27 +230,32 @@ def detect_engines():
     else:
         engines["v8 (node)"] = {"available": False, "detail": "node not on PATH"}
 
-    wasm5 = shutil.which("wasm5")
+    wasm5 = find_engine("LIWENFUEL_WASM5", "wasm5")
     engines["wasm5"] = (
         {"available": True, "detail": wasm5}
         if wasm5
-        else {"available": False, "detail": "wasm5 not on PATH"}
+        else {"available": False, "detail": "wasm5 not set (LIWENFUEL_WASM5) or on PATH"}
     )
 
-    wasmoon = shutil.which("wasmoon") or os.environ.get("LIWENFUEL_WASMOON")
-    if not wasmoon:
+    wasmoon = find_engine("LIWENFUEL_WASMOON", "wasmoon")
+    if not wasmoon and not os.environ.get("LIWENFUEL_WASMOON"):
         probe = run(["node", "-e", "process.stdout.write(require.resolve('wasmoon'))"])
         if probe.returncode == 0 and probe.stdout.strip():
             wasmoon = probe.stdout.strip()
     engines["wasmoon"] = (
         {"available": True, "detail": wasmoon}
         if wasmoon
-        else {"available": False, "detail": "wasmoon not on PATH or in node_modules"}
+        else {"available": False, "detail": "wasmoon not set (LIWENFUEL_WASMOON), on PATH, or in node_modules"}
     )
 
-    wasmtime = shutil.which("wasmtime")
+    wasmtime = find_engine("LIWENFUEL_WASMTIME", "wasmtime")
     if wasmtime:
         engines["wasmtime"] = {"available": True, "detail": wasmtime}
+    elif os.environ.get("LIWENFUEL_WASMTIME"):
+        engines["wasmtime"] = {
+            "available": False,
+            "detail": "LIWENFUEL_WASMTIME is not an executable file",
+        }
     else:
         probe = run(
             [sys.executable, "-c",
@@ -256,7 +269,7 @@ def detect_engines():
         else:
             engines["wasmtime"] = {
                 "available": False,
-                "detail": "no wasmtime CLI and no Python wasmtime package",
+                "detail": "no wasmtime CLI (LIWENFUEL_WASMTIME or PATH) and no Python wasmtime package",
             }
     return engines
 
@@ -324,7 +337,7 @@ def main(argv=None):
         record("D1", "v8 (node)", "ok" if v8_bits == NAN32_CANON else "FAIL",
                "0x%08x" % v8_bits)
         if need("wasm5"):
-            w5_bits = int(wasm5_run(shutil.which("wasm5"), governed["nan"], "run"))
+            w5_bits = int(wasm5_run(engines["wasm5"]["detail"], governed["nan"], "run"))
             ok = w5_bits == NAN32_CANON
             if not ok:
                 failures.append("D1 wasm5: NaN bits 0x%08x" % w5_bits)
@@ -386,7 +399,7 @@ def main(argv=None):
             record("D3", "v8 (node)", "ok" if ok else "FAIL",
                    "D=%d, D+1 -> G_STATUS 2, return_call 10000 -> 50005000" % minimal)
         if need("wasm5"):
-            tail_text = wasm5_run(shutil.which("wasm5"), governed["tail"], "run", [10000])
+            tail_text = wasm5_run(engines["wasm5"]["detail"], governed["tail"], "run", [10000])
             ok = tail_text == "50005000"
             if not ok:
                 failures.append("D3 wasm5: return_call 10000 -> %s" % tail_text)
@@ -396,14 +409,28 @@ def main(argv=None):
             if need(engine):
                 record("D3", engine, "n/o", "no depth-limit hook through this interface")
 
-        # D4: memory quota.
+        # D4: memory quota (CM-14.1 charges requested work before quota check).
+        # With fuel above 200 + 0xFFFFFFFF*8192 (~35.18T), the grow reaches the
+        # quota guard and yields G_STATUS 3; with 100M fuel, dynamic charging
+        # exhausts fuel first and yields G_STATUS 1.
+        mem_quota_fuel = 40_000_000_000_000
         mem = v8_run(governed["mem"], "run", (),
-                     {"LF_START_FUEL": START_FUEL, "LF_MEM_PAGES": 1})
-        ok = mem.get("trapped") is True and mem.get("status") == 3
+                     {"LF_START_FUEL": START_FUEL, "LF_BUDGET": mem_quota_fuel,
+                      "LF_MEM_PAGES": 1})
+        mem_cm14 = v8_run(governed["mem"], "run", (),
+                          {"LF_START_FUEL": START_FUEL, "LF_MEM_PAGES": 1})
+        ok = (
+            mem.get("trapped") is True and mem.get("status") == 3
+            and mem_cm14.get("trapped") is True and mem_cm14.get("status") == 1
+        )
         if not ok:
-            failures.append("D4 v8: status=%s class=%s" % (mem.get("status"), mem.get("class")))
+            failures.append(
+                "D4 v8: 40T status=%s class=%s; 100M(CM-14.1) status=%s class=%s"
+                % (mem.get("status"), mem.get("class"),
+                   mem_cm14.get("status"), mem_cm14.get("class"))
+            )
         record("D4", "v8 (node)", "ok" if ok else "FAIL",
-               "memory.grow(0xFFFFFFFF) -> G_STATUS 3")
+               "memory.grow(0xFFFFFFFF): 40T -> G_STATUS 3, 100M -> G_STATUS 1 (CM-14.1)")
         for engine in ("wasm5", "wasmoon", "wasmtime"):
             if need(engine):
                 record("D4", engine, "n/o", "no memory-cap hook through this interface")

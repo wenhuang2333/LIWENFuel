@@ -137,10 +137,18 @@ runs:
         CLI_PATH: ${{ inputs.cli-path }}
         MOON_HOME: ${{ runner.temp }}/liwenfuel-moonbit
       run: |
+        EXPECTED_SPEC=$(printf '%s\n' "$CLI_VERSION" | LC_ALL=C awk -F. '
+          NF==3 && $1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $3 ~ /^[0-9]+$/ {
+            maj=$1+0; min=$2+0; pat=$3+0
+            if (maj > 0 || (maj == 0 && (min > 5 || (min == 5 && pat >= 1)))) print "LFS-1/LFS-2"
+            else print "LFS-1"
+          }')
+        [ -n "$EXPECTED_SPEC" ] || { echo "invalid cli-version format: $CLI_VERSION" >&2; exit 1; }
+        EXPECTED_VERSION="liwenfuel $CLI_VERSION ($EXPECTED_SPEC)"
         if [ -n "$CLI_PATH" ]; then
           [ -x "$CLI_PATH" ] || { echo "prebuilt CLI is unavailable" >&2; exit 1; }
           CLI_PATH=$(realpath -- "$CLI_PATH")
-          [ "$("$CLI_PATH" --version)" = "liwenfuel $CLI_VERSION (LFS-1)" ] || {
+          [ "$("$CLI_PATH" --version)" = "$EXPECTED_VERSION" ] || {
             echo "unexpected prebuilt CLI version" >&2
             exit 1
           }
@@ -155,7 +163,7 @@ runs:
         moon install "zhanshishan/liwenfuel/cmd/liwenfuel@$CLI_VERSION" --bin "$BIN_DIR"
         echo "$BIN_DIR" >> "$GITHUB_PATH"
         ACTUAL_VERSION=$("$BIN_DIR/liwenfuel" --version)
-        [ "$ACTUAL_VERSION" = "liwenfuel $CLI_VERSION (LFS-1)" ] || {
+        [ "$ACTUAL_VERSION" = "$EXPECTED_VERSION" ] || {
           echo "unexpected CLI version: $ACTUAL_VERSION" >&2
           exit 1
         }

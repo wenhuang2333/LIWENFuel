@@ -277,7 +277,7 @@ def main():
             (
                 "canonical-abi-boundary-v1\n"
                 + report["artifact"]["abi_report_sha256"]
-                + "\necho\n100"
+                + "\n4:echo\n100"
             ).encode()
         ).hexdigest()
         case("invocation id recomputes from the report", report["invocation_id"] == expected_id)

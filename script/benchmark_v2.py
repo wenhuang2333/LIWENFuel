@@ -261,6 +261,14 @@ def count_canon_calls(path):
     return counts, sum(counts.values())
 
 
+def find_engine(env_var, binary_name):
+    configured = os.environ.get(env_var)
+    if configured is not None and configured != "":
+        candidate = pathlib.Path(configured)
+        return str(candidate) if candidate.is_file() and os.access(candidate, os.X_OK) else None
+    return shutil.which(binary_name)
+
+
 def engine_versions():
     info = {}
     node = shutil.which("node")
@@ -271,9 +279,9 @@ def engine_versions():
         info["moon"] = (proc.stdout or proc.stderr).strip().splitlines()[0] if (proc.stdout or proc.stderr).strip() else "present"
     else:
         info["moon"] = "unavailable"
-    info["wasm5"] = "available" if shutil.which("wasm5") else "unavailable"
-    info["wasmoon"] = "available" if shutil.which("wasmoon") else "unavailable"
-    info["wasmtime"] = "available" if shutil.which("wasmtime") else "unavailable"
+    info["wasm5"] = "available" if find_engine("LIWENFUEL_WASM5", "wasm5") else "unavailable"
+    info["wasmoon"] = "available" if find_engine("LIWENFUEL_WASMOON", "wasmoon") else "unavailable"
+    info["wasmtime"] = "available" if find_engine("LIWENFUEL_WASMTIME", "wasmtime") else "unavailable"
     try:
         cpu = run(["sysctl", "-n", "machdep.cpu.brand_string"]).stdout.strip()
     except Exception:
@@ -334,8 +342,11 @@ def write_markdown(results):
         ratio = row["p50"] / b["B-1"]["original"]["p50"] if b["B-1"]["original"]["p50"] else 0
         lines.append("| %s | %.3f | %.3f | %.2fx |" % (label, row["p50"], row["p95"], ratio))
     lines.append("")
-    lines.append("Target: %s. wasmoon is unavailable in this environment; its "
-                 "<= 1.35x target is not measured." % b["B-1"]["target"])
+    if eng["wasmoon"] == "available":
+        lines.append("Target: %s." % b["B-1"]["target"])
+    else:
+        lines.append("Target: %s. wasmoon is unavailable in this environment; its "
+                     "<= 1.35x target is not measured." % b["B-1"]["target"])
     lines.append("")
     lines.append("## B-2: numeric loop (100,000 iterations)")
     lines.append("")
@@ -466,7 +477,9 @@ def main(argv=None):
                 raise Failure("B-1 result mismatch for %s" % name)
         b1["ratio_b16"] = round(b1["coalesced_b16"]["p50"] / b1["original"]["p50"], 3)
         b1["ratio_strict"] = round(b1["strict"]["p50"] / b1["original"]["p50"], 3)
-        b1["target"] = "V8 <= 1.55x (wasmoon <= 1.35x; wasmoon unavailable)"
+        wasmoon_note = ("wasmoon <= 1.35x" if results["engines"]["wasmoon"] == "available"
+                        else "wasmoon <= 1.35x; wasmoon unavailable")
+        b1["target"] = "V8 <= 1.55x (%s)" % wasmoon_note
         results["suites"]["B-1"] = b1
 
         # ---------------- B-2 ----------------
@@ -518,7 +531,7 @@ def main(argv=None):
         govern(stage_cli, nan_src, nan_gov, NAN_NAIVE)
         nan_v8 = bench_v8(nan_gov, "run", [], 1, samples=1, warmup=0)
         nan_bits = int(nan_v8["result"])
-        w5 = shutil.which("wasm5")
+        w5 = find_engine("LIWENFUEL_WASM5", "wasm5")
         nan_w5 = None
         if w5:
             proc = run([w5, nan_gov, "--invoke", "run"])

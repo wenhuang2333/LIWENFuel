@@ -72,10 +72,16 @@ WASM_TOOLS=wasm-tools sh examples/component/build.sh
 
 ## 解释器与 JIT
 
-差分固定使用 `wasmoon run --no-jit`。同一批 GC 模块在 JIT 路径报
+差分固定使用 `wasmoon run --no-jit`（`wasmoon 0.22.0`）。同一批 GC 模块在 JIT 路径报
 `Function '_start' not found in JIT module`（`probe`、`corpus`），而解释器输出
 正确。该差异作为上游反馈记录，不改变本仓库的计量语义；等 wasmoon JIT 支持这些
 GC 产物后，可在脚本中去掉 `--no-jit` 再跑同一矩阵。
+
+`wasmoon 0.27.0` 移除了 `--no-jit`（改为 `--engine interp`）与内置
+`spectest.print_char` 导入：`script/wasmoon_crosscheck_test.py` 会按 `wasmoon run --help`
+自动选择 `--engine interp` 或 `--no-jit`，因此在 `0.27.0` 上 `7/9` 执行案例一致且组件校验/调用通过，
+仅 `probe`/`corpus` 因缺 `spectest.print_char` 未完成（完整 `9/9` 仍需 `0.22.0`）。
+`src/engine/wasmoon.mbt:92` 仍保留 `--no-jit` 以兼容 `0.22.0` 调用方。
 
 ## 退出码
 

@@ -6,23 +6,23 @@ DOC-09 §9.2 要求记录 `moon version` 的完整输出；任何升级都要重
 
 | 项 | 值 |
 | --- | --- |
-| 基线 | `moon 0.1.20261207 (454d7df 2026-12-07)` |
-| 编译器 | `moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)` |
-| 记录日期 | 2026-12-11 |
+| 基线 | `moon 0.1.20261218 (6ec65ea 2026-12-18)` |
+| 编译器 | `moonc v1.0.0-rc3+59b6157b9 (2026-12-22)` |
+| 记录日期 | 2026-12-25 |
 | 测试引擎 | wasm5 0.1.1 源码；`script/build_wasm5.sh` 输出 `_build/wasm5/wasm5`，该 CLI 不提供 `--version` |
 
 `moon version --all` 原始输出：
 
 ```
-moon 0.1.20261207 (454d7df 2026-12-07)
-moonc v1.0.0-rc2+ca74ebe6d (2026-12-04)
-moonrun 0.1.20261207 (454d7df 2026-12-07)
+moon 0.1.20261218 (6ec65ea 2026-12-18)
+moonc v1.0.0-rc3+59b6157b9 (2026-12-22)
+moonrun 0.1.20261218 (6ec65ea 2026-12-18)
 ```
 
 ## 依赖
 
 见 `moon.mod`：`moonbitlang/wasm5@0.1.1`、`moonbitlang/x@0.5.6`、`moonbitlang/async@0.22.10`。
-MoonBit 核心库为 `1.0.0-rc2+ca74ebe6d`，随锁定工具链安装。
+MoonBit 核心库为 `1.0.0-rc3+59b6157b9`，随锁定工具链安装。
 
 ## 目标
 
@@ -46,6 +46,12 @@ CLI 与引擎适配器限 native。
 - 新工具链的 `[4067]` 正文变为 “Executable packages must define a `fn main` entry point.”；`script/declaration_test.py` 同时接受新旧正文，错误码与包声明边界不变。
 - 同一份 `examples/moonbit_add` 源码在新 `moonc` 下产出不同的 `lib.wasm`；制品摘要从 `4604bc63…` 变为 `1e623b7c…`，`script/corpus_report.py` 同步更新该案例，语料回归为 34 ok + 4 declared-unsupported、0 regression。
 - 四个后端检查、集成测试、Schema、证明与发布资产在完整门禁中保持不变；证据见 `docs/evidence/check-summary.md`。
+
+## 2026-12-25 工具链迁移
+
+- 上游 `latest` 归档于 2026-12-23 从 `0.1.20261207` 变为 `0.1.20261218 (6ec65ea 2026-12-18)`，`moonc` 从 `v1.0.0-rc2+ca74ebe6d` 变为 `v1.0.0-rc3+59b6157b9`；版本化归档仍返回 403，因此更新 `script/toolchain.lock` 与 `examples/ci_action_demo/toolchain/script/toolchain.lock` 的三个平台归档与 core 摘要。
+- 新工具链下 30 个 `pkg.generated.mbti` 的首行生成注释由 `// Generated using \`moon info\`, DON'T EDIT IT` 变为 `// Generated file, DON'T EDIT IT`（无签名差异）。
+- 同一份 `examples/moonbit_add` 源码在 `moonc v1.0.0-rc3+59b6157b9` 下产出新的 `lib.wasm`（`1e623b7c…` → `c5011e09…`）；`script/corpus_report.py` 同步更新该制品摘要。
 
 ## CI 版本与内容锁定
 
@@ -79,6 +85,8 @@ sh script/check-toolchain.sh
 | WABT | 1.0.42 | 官方套件 WAT→Wasm 转换、`wasm-validate` 第二校验器 | `brew install wabt` |
 | node | 24.15.0 | V8 同实例执行器、C0–C4、基准；`examples/lia/public-vectors.json` 记录 V8 版本，版本不一致会让门禁工作区变脏 | 系统安装；CI 用 `actions/setup-node@v4.4.0` 固定 24.15.0 |
 | python3 | 3.12 | schema 校验、证据清单、大规模模块生成 | 系统安装 |
+| z3 | 5.3.0 | `moon prove src/proof_lemmas` 形式化引理放电（D-9，3/3 proved） | 系统/Python 安装或 `apt-get install z3` |
+| cosign | v3.1.6 | 校验 GitHub Actions 无密钥 OIDC Sigstore bundle（D-3） | 官方 release 锁定二进制（见 `release-sign.yml`） |
 
 `script/external_validate.sh` 依次查找 `WASM_TOOLS`、`temp/tools/cargo-bin/bin/wasm-tools`、
 `PATH`；都找不到时退出 77，门禁记为 `not executed`，不记为通过。

@@ -38,8 +38,16 @@ def run(argv, env=None):
     )
 
 
-def wasmoon_invoke(wasmoon, path, export, args):
-    argv = [wasmoon, "run", "--no-jit", path, "--invoke", export]
+def wasmoon_exec_flags(wasmoon):
+    help_proc = run([wasmoon, "run", "--help"])
+    help_text = (help_proc.stdout or "") + "\n" + (help_proc.stderr or "")
+    if "--engine" in help_text:
+        return ["--engine", "interp"]
+    return ["--no-jit"]
+
+
+def wasmoon_invoke(wasmoon, path, export, args, engine_flags):
+    argv = [wasmoon, "run", *engine_flags, path, "--invoke", export]
     for value in args:
         argv += ["--arg", value]
     proc = run(argv)
@@ -86,6 +94,7 @@ def main():
 
     version_proc = run([wasmoon, "--version"])
     wasmoon_version = (version_proc.stdout or version_proc.stderr).splitlines()[0].strip()
+    engine_flags = wasmoon_exec_flags(wasmoon)
 
     # The src/engine adapter must declare wasmoon as process-per-call with no
     # budget, ledger or trap-classification capability.
@@ -175,14 +184,14 @@ def main():
                 records.append(record)
                 continue
 
-            wm_orig = wasmoon_invoke(wasmoon, original, export, call_args)
+            wm_orig = wasmoon_invoke(wasmoon, original, export, call_args, engine_flags)
             if not wm_orig["ok"] and "arguments" in wm_orig["stderr"]:
                 record["status"] = "skipped"
                 record["detail"] = "reference parameters: " + wm_orig["stderr"]
                 skipped += 1
                 records.append(record)
                 continue
-            wm_met = wasmoon_invoke(wasmoon, metered, export, call_args)
+            wm_met = wasmoon_invoke(wasmoon, metered, export, call_args, engine_flags)
 
             gc_argv = [
                 cli, "gc-run", original, metered,

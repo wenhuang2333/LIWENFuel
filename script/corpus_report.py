@@ -691,7 +691,7 @@ def make_specs() -> list[CaseSpec]:
         case_id="moonbit:example:add3",
         source_path="examples/moonbit_add/lib/lib.mbt",
         kind="moonbit",
-        artifact_sha256="1e623b7c5899bdd2c3125aca7632ce744322175ab6db3dc9f2dc7bff7ce4e5eb",
+        artifact_sha256="c5011e098659353a6e19fa6e3e9ec6d65a71d3fc77f5bfb52fecbec45ee3f3b4",
         source_sha256=MOONBIT_SOURCE_SHA,
         upstream=PROJECT_UPSTREAM,
         version="0.2.0",
