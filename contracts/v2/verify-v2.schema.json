@@ -28,7 +28,7 @@
     "functions_checked": { "type": "integer", "minimum": 0 },
     "charge_points": { "type": "integer", "minimum": 0 },
     "max_segment_cost": { "type": "integer", "minimum": 0 },
-    "erased_sha256": { "type": "string" },
+    "erased_sha256": { "type": "string", "pattern": "^(?:|[0-9a-f]{64})$" },
     "gc_checked": { "type": "boolean" },
     "cert_v2": { "type": ["object", "null"] }
   }

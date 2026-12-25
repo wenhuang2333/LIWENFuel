@@ -124,8 +124,8 @@ fn parse_gc_type_graph_body(bytes : Bytes) -> GcTypeGraph raise LfError {
       let uses : Array[GcModuleTypeUse] = []
       shape_scan_import_section(payload, payload_start, uses)
     } else if id == SEC_MEMORY {
-      // 内存节不参与类型图；limits 必须可解析。
-      let _ = scan_memory_section(payload, payload_start)
+      // 内存节不参与类型图；limits 必须可解析，min > max 留给类型检查器报告。
+      let _ = scan_memory_section_core(payload, payload_start, false)
     } else if id == SEC_DATA {
       data_segments = scan_data_section_layout(payload, payload_start)
       data_present = true
@@ -214,6 +214,9 @@ fn parse_gc_type_section(
     if tag.to_int() == 0x4E {
       mark_gc(builder, base + start)
       let count = read_u32_abs(r, base)
+      if count == 0 {
+        raise LfError::Malformed("empty rec group", base + start)
+      }
       if count > MAX_GC_TYPES || builder.types.length() + count > MAX_GC_TYPES {
         raise LfError::LimitExceeded("GC type count")
       }
@@ -226,6 +229,9 @@ fn parse_gc_type_section(
       }
       rec_group = rec_group + 1
     } else {
+      if builder.types.length() >= MAX_GC_TYPES {
+        raise LfError::LimitExceeded("GC type count")
+      }
       parse_gc_subtype(r, base, builder, None, start, tag)
     }
     i = i + 1
@@ -279,12 +285,18 @@ fn parse_gc_subtype(
   let kind = match kind_tag {
     0x60 => {
       let np = read_u32_abs(r, base)
+      if np > MAX_GC_FIELDS {
+        raise LfError::LimitExceeded("GC func param count")
+      }
       let mut i = 0
       while i < np {
         params.push(parse_gc_valtype(r, base, builder))
         i = i + 1
       }
       let nr = read_u32_abs(r, base)
+      if nr > MAX_GC_FIELDS {
+        raise LfError::LimitExceeded("GC func result count")
+      }
       let mut j = 0
       while j < nr {
         results.push(parse_gc_valtype(r, base, builder))
@@ -499,27 +511,8 @@ fn parse_gc_heaptype(
       "noexn"
     }
     _ => {
-      // 具体类型索引：有符号 LEB33。
-      let mut value = v & 0x7F
-      let mut last = v
-      let mut shift = 7
-      let mut length = 1
-      while (last & 0x80) != 0 {
-        if length >= 5 {
-          raise LfError::Malformed("heap type LEB too long", base + offset)
-        }
-        let next = read_byte_abs(r, base).to_int()
-        last = next
-        value = value | ((next & 0x7F) << shift)
-        shift = shift + 7
-        length = length + 1
-      }
-      if (last & 0x40) != 0 {
-        value = value - (1 << shift)
-      }
-      if value < 0 {
-        raise LfError::Malformed("negative heap type", base + offset)
-      }
+      // 具体类型索引：复用 `read_blocktype_index`（Int64 + 第 5 字节高位掩码检查）。
+      let value = read_blocktype_index(r, v, base + offset)
       "type#" + value.to_string()
     }
   }

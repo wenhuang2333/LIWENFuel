@@ -471,3 +471,170 @@ test "instrument_v2: witness functions use absolute indices and pre-fuel bodies"
   assert_eq(r.witness.functions[0].func_index, 0)
   assert_eq(r.witness.functions[1].func_index, 1)
 }
+
+///|
+test "CM-14.1 instrument_v2: mem and tbl guards charge before quota check" {
+  // memory.grow + table.grow
+  let input = v2_module(
+    [v2_type([], [])],
+    [0],
+    true,
+    true,
+    [("run", 0)],
+    [v2_body(b"\x41\x01\x40\x00\x1a\xd0\x70\x41\x01\xfc\x0f\x00\x1a\x0b")],
+  )
+  let p : @cost.PolicyIdentity = {
+    ..v2_full_policy(),
+    stack_depth: None,
+    determinism: None,
+    trace: None,
+    opt: None,
+  }
+  let r = @instrument.instrument_v2(input, p)
+  let m = @wasm.decode_module(r.bytes)
+  let mut found_mem_guard = false
+  let mut found_tbl_guard = false
+  for b in m.codes {
+    if b.instrs.length() >= 4 && b.instrs[0].opcode == 0x20 &&
+      b.instrs[1].opcode == 0x10 && b.instrs[2].opcode == 0x1A &&
+      b.instrs[3].opcode == 0x3F {
+      found_mem_guard = true
+      // Confirm no call sits right before memory.grow (0x40).
+      let mut k = 0
+      while k < b.instrs.length() {
+        if b.instrs[k].opcode == 0x40 && k > 0 {
+          assert_true(b.instrs[k - 1].opcode != 0x10)
+        }
+        k = k + 1
+      }
+    }
+    if b.instrs.length() >= 2 && b.instrs[0].opcode == 0x10 &&
+      b.instrs[1].opcode == 0xFC10 {
+      found_tbl_guard = true
+      // Confirm no call sits right before table.grow (0xFC0F).
+      let mut k = 0
+      while k < b.instrs.length() {
+        if b.instrs[k].opcode == 0xFC0F && k > 0 {
+          assert_true(b.instrs[k - 1].opcode != 0x10)
+        }
+        k = k + 1
+      }
+    }
+  }
+  assert_true(found_mem_guard)
+  assert_true(found_tbl_guard)
+}
+
+///|
+test "ER-01/TR-05 instrument_v2: table.fill emits dynamic per-element helper" {
+  // i32.const 0 ; ref.null func ; i32.const 5 ; table.fill 0 ; end
+  let input = v2_module(
+    [v2_type([], [])],
+    [0],
+    false,
+    true,
+    [("run", 0)],
+    [v2_body(b"\x41\x00\xd0\x70\x41\x05\xfc\x11\x00\x0b")],
+  )
+  let p : @cost.PolicyIdentity = {
+    ..v2_full_policy(),
+    stack_depth: None,
+    memory_quota: None,
+    table_quota: None,
+    determinism: None,
+    trace: None,
+    capability: None,
+  }
+  let r = @instrument.instrument_v2(input, p)
+  let m = @wasm.decode_module(r.bytes)
+  // Find table.fill in run() and confirm call f_dyn_table_fill precedes it.
+  let mut call_target = -1
+  let mut i = 0
+  while i < m.codes[0].instrs.length() {
+    if m.codes[0].instrs[i].opcode == 0xFC11 {
+      assert_true(i > 0)
+      assert_eq(m.codes[0].instrs[i - 1].opcode, 0x10)
+      match m.codes[0].instrs[i - 1].imm {
+        @wasm.Imm::Idx(t) => call_target = t
+        _ => abort("expected call index before table.fill")
+      }
+    }
+    i = i + 1
+  }
+  assert_true(call_target >= 1)
+  // Helper signature must be (i32) -> (i32) and multiply by TABLE_FILL_PER_ELEMENT.
+  let ft = match @wasm.func_type_of(m, call_target) {
+    Some(v) => v
+    None => abort("missing dyn_table_fill type")
+  }
+  assert_eq(ft.params, [b'\x7f'])
+  assert_eq(ft.results, [b'\x7f'])
+  let helper = m.codes[call_target]
+  assert_eq(helper.instrs.length(), 15)
+  assert_eq(helper.instrs[0].opcode, 0x23) // global.get g_fuel
+  assert_eq(helper.instrs[1].opcode, 0x20) // local.get 0
+  assert_eq(helper.instrs[2].opcode, 0xAD) // i64.extend_i32_u
+  assert_eq(helper.instrs[3].opcode, 0x42) // i64.const TABLE_FILL_PER_ELEMENT
+  assert_eq(helper.instrs[4].opcode, 0x7E) // i64.mul
+  assert_eq(helper.instrs[5].opcode, 0x7D) // i64.sub
+  assert_eq(helper.instrs[13].opcode, 0x20) // local.get 0
+  match helper.instrs[3].imm {
+    @wasm.Imm::I64(v) => assert_eq(v, (@cost.TABLE_FILL_PER_ELEMENT).to_int64())
+    _ => abort("expected i64.const")
+  }
+  // Static base cost (100) + 3 setup instructions (const+ref.null+const) = 103.
+  assert_eq(r.cert.max_segment_cost, 103L)
+  // Also confirm bounded_lazy accepts table.fill.
+  let lazy_p : @cost.PolicyIdentity = {
+    ..p,
+    fuel: Some(@cost.FuelPolicyIdentity::{
+      enforcement: "bounded_lazy",
+      start_fuel: 10000L,
+      max_segment_cost: 10000L,
+    }),
+  }
+  let r_lazy = @instrument.instrument_v2(input, lazy_p)
+  assert_true(r_lazy.bytes.length() > 0)
+}
+
+///|
+test "CV-14 instrument and instrument_v2 honor custom CostModel" {
+  // Import func 0: () -> (); def func 1 calls import 0.
+  let out : Array[Byte] = []
+  for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() {
+    out.push(b)
+  }
+  v2_push_section(out, 0x01, b"\x01\x60\x00\x00".to_array())
+  v2_push_section(out, 0x02, b"\x01\x01\x65\x01\x68\x00\x00".to_array())
+  v2_push_section(out, 0x03, b"\x01\x00".to_array())
+  v2_push_section(out, 0x07, b"\x01\x03\x72\x75\x6e\x00\x01".to_array())
+  v2_push_section(out, 0x0A, b"\x01\x04\x00\x10\x00\x0b".to_array())
+  let input = Bytes::from_array(out)
+  let custom = @cost.default_cost_model().with_import_call_cost(37)
+  // v1 instrument
+  let v1_def = @instrument.instrument(input, @instrument.Config::default())
+  let v1_custom = @instrument.instrument(
+    input,
+    @instrument.Config::default(),
+    cost=custom,
+  )
+  assert_eq(v1_def.max_segment_cost, 20)
+  assert_eq(v1_custom.max_segment_cost, 37)
+  // v2 instrument_v2
+  let p : @cost.PolicyIdentity = {
+    ..v2_full_policy(),
+    stack_depth: None,
+    memory_quota: None,
+    table_quota: None,
+    determinism: None,
+    trace: None,
+    capability: None,
+  }
+  let v2_def = @instrument.instrument_v2(input, p)
+  let v2_custom = @instrument.instrument_v2(input, p, cost=custom)
+  assert_eq(v2_def.cert.max_segment_cost, 20L)
+  assert_eq(v2_custom.cert.max_segment_cost, 37L)
+  assert_true(v2_def.cert.rule_sha256 != v2_custom.cert.rule_sha256)
+  assert_eq(v2_custom.cert.rule_sha256, @cost.rule_sha256(custom))
+  assert_eq(v2_def.cert.rule_sha256, @cost.COST_V1_RULE_SHA256)
+}

@@ -280,7 +280,11 @@ fn json_i64(v : Json, what : String) -> Int64 raise WcetError {
 
 ///|
 fn json_int(v : Json, what : String) -> Int raise WcetError {
-  json_i64(v, what).to_int()
+  let n = json_i64(v, what)
+  if n < -2147483648L || n > 2147483647L {
+    raise WcetError::WcetJson(what + " overflows i32")
+  }
+  n.to_int()
 }
 
 ///|
@@ -449,6 +453,9 @@ fn explanation_from_json(v : Json) -> UnboundedExplanation raise WcetError {
 ///|
 /// 解析 `bound-v2` JSON。
 pub fn parse_bound_v2_json(text : String) -> BoundV2Report raise WcetError {
+  if text.length() > 1048576 {
+    raise WcetError::WcetJson("bound-v2 JSON exceeds 1 MiB limit")
+  }
   let value = try @json.parse(
       text,
       reject_duplicate_keys=true,
@@ -459,6 +466,16 @@ pub fn parse_bound_v2_json(text : String) -> BoundV2Report raise WcetError {
     v => v
   }
   let m = require_obj(value, "report")
+  let allowed = [
+    "schema_version", "export", "orig_sha256", "status", "fuel_poly",
+    "fuel_upper", "max_depth", "max_mem_pages", "param_constraints",
+    "loop_proofs", "explanation",
+  ]
+  for k in m.keys() {
+    if !allowed.contains(k) {
+      raise WcetError::WcetJson("unknown field in bound-v2 report: " + k)
+    }
+  }
   let schema = require_str(m, "schema_version", "report")
   if schema != BOUND_V2_SCHEMA {
     raise WcetError::WcetJson("unsupported schema_version: " + schema)

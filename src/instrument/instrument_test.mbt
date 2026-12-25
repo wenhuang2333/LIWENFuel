@@ -124,6 +124,39 @@ test "FR-09 start-fuel configurable" {
 }
 
 ///|
+/// CM-08 回归：Emit::Call 尚未实现时必须 fail-closed 拒绝，不能静默回退到 inline。
+test "CM-08 emit=call fails closed with LF-E002" {
+  let input = module_with_body(b"\x41\x01\x0b")
+  let cfg = @instrument.Config::{ ..@instrument.Config::default(), emit: @instrument.Emit::Call }
+  let err = try @instrument.instrument(input, cfg) catch {
+    e => e
+  } noraise {
+    _ => abort("expected LF-E002 for Emit::Call")
+  }
+  assert_eq(err.code(), "LF-E002")
+}
+
+///|
+/// TR-01 回归：负数或大于 FUEL_MAX 的 start_fuel 必须拒绝。
+test "TR-01 out-of-range start_fuel fails closed with LF-E005" {
+  let input = module_with_body(b"\x41\x01\x0b")
+  let cfg_neg = @instrument.Config::{ ..@instrument.Config::default(), start_fuel: -1L }
+  let e1 = try @instrument.instrument(input, cfg_neg) catch {
+    e => e
+  } noraise {
+    _ => abort("expected LF-E005 for negative start_fuel")
+  }
+  assert_eq(e1.code(), "LF-E005")
+  let cfg_big = @instrument.Config::{ ..@instrument.Config::default(), start_fuel: 4611686018427387904L }
+  let e2 = try @instrument.instrument(input, cfg_big) catch {
+    e => e
+  } noraise {
+    _ => abort("expected LF-E005 for start_fuel > FUEL_MAX")
+  }
+  assert_eq(e2.code(), "LF-E005")
+}
+
+///|
 test "FR-05 no new imports and no new locals" {
   let (input, output, _) = do_instrument(b"\x41\x01\x41\x02\x6a\x0b")
   let m_in = @wasm.decode_module(input)

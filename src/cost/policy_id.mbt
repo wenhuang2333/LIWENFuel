@@ -361,6 +361,7 @@ fn abi_v2_canonical() -> String {
   b.write_string("export|__lf_mem_cap_set|(i32)->()\n")
   b.write_string("export|__lf_tbl_cap_set|(i32)->()\n")
   b.write_string("export|__lf_trace_get|()->i64\n")
+  b.write_string("export|__lf_trace_edges_get|()->i64\n")
   b.write_string("export|__lf_trace_reset|()->()\n")
   b.write_string("global|G_FUEL|mut i64|init=start_fuel\n")
   b.write_string("global|G_STATUS|mut i32|init=0\n")

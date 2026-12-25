@@ -495,6 +495,9 @@ fn second_coverage_label_target(
   stack : Array[Int],
   label : Int,
 ) -> Int? {
+  if label == stack.length() {
+    return Some(instrs.length())
+  }
   let idx = stack.length() - 1 - label
   if idx < 0 || idx >= stack.length() {
     return None
@@ -821,6 +824,10 @@ fn second_coverage_rescan(
           seg_start = i
         }
         seg_cost = seg_cost + second_coverage_cost(abi.imported_functions, instr)
+        if next_is_loop_head && seg_cost > 0 {
+          seg_is_loop = true
+          next_is_loop_head = false
+        }
         seg_has_instr = true
       } else {
         dead_depth = dead_depth + 1
@@ -882,8 +889,10 @@ fn second_coverage_rescan(
         if code == 0x12 {
           match instr.imm {
             @wasm.Imm::Idx(t) => seg_call_target = t
-            _ => ()
+            _ => seg_call_target = 0
           }
+        } else if code == 0x13 || code == 0x15 {
+          seg_call_target = 0
         }
         seg_has_instr = true
       }
@@ -911,8 +920,10 @@ fn second_coverage_rescan(
         if code == 0x10 || code == 0x14 {
           match instr.imm {
             @wasm.Imm::Idx(t) => seg_call_target = t
-            _ => ()
+            _ => seg_call_target = 0
           }
+        } else if code == 0x11 {
+          seg_call_target = 0
         }
         seg_has_instr = true
       }

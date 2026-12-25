@@ -5,11 +5,12 @@
 // MoonBit web core returned with the module the Studio decoded locally.
 
 import { bindingFor } from "./shared.js";
+import { parseJson } from "../json.js";
 
 export function parseJsonText(text) {
   if (typeof text !== "string") return null;
   try {
-    return JSON.parse(text);
+    return parseJson(text);
   } catch {
     return null;
   }

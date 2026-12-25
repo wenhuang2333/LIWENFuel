@@ -184,7 +184,14 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
       o.emit = Some(need(argv, i, "--emit"))
     } else if a == "--start-fuel" {
       i = i + 1
-      o.start_fuel = Some(parse_i64(need(argv, i, "--start-fuel")))
+      o.start_fuel = Some(
+        parse_bounded_i64(
+          need(argv, i, "--start-fuel"),
+          "--start-fuel",
+          0L,
+          FUEL_MAX,
+        ),
+      )
     } else if a == "--prefix" {
       i = i + 1
       o.prefix = Some(need(argv, i, "--prefix"))
@@ -220,7 +227,9 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
       o.json = true
     } else if a == "--segments" {
       i = i + 1
-      o.segments = Some(parse_i32(need(argv, i, "--segments")))
+      o.segments = Some(
+        parse_nonneg_i32(need(argv, i, "--segments"), "--segments"),
+      )
     } else if a == "--analysis" {
       o.analysis = true
     } else if a == "--export" {
@@ -228,7 +237,9 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
       o.export_name = Some(need(argv, i, "--export"))
     } else if a == "--fuel" {
       i = i + 1
-      o.fuel = Some(parse_i64(need(argv, i, "--fuel")))
+      o.fuel = Some(
+        parse_bounded_i64(need(argv, i, "--fuel"), "--fuel", 0L, FUEL_MAX),
+      )
     } else if a == "--invoke" {
       i = i + 1
       o.invoke = Some(need(argv, i, "--invoke"))
@@ -248,14 +259,23 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
       o.receipt = Some(need(argv, i, "--receipt"))
     } else if a == "--stack-depth" {
       i = i + 1
-      o.stack_depth_guard = Some(parse_i64(need(argv, i, "--stack-depth")).to_int())
+      o.stack_depth_guard = Some(
+        parse_nonneg_i32(need(argv, i, "--stack-depth"), "--stack-depth"),
+      )
     } else if a == "--nan-canon" {
       o.nan_canon = true
     } else if a == "--v2" {
       o.v2 = true
     } else if a == "--opt-slack" {
       i = i + 1
-      o.opt_slack = Some(parse_i64(need(argv, i, "--opt-slack")))
+      o.opt_slack = Some(
+        parse_bounded_i64(
+          need(argv, i, "--opt-slack"),
+          "--opt-slack",
+          0L,
+          FUEL_MAX,
+        ),
+      )
     } else if a == "--no-opt" {
       o.no_opt = true
     } else if a == "--witness" {
@@ -269,10 +289,24 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
       o.stack_mode = Some(need(argv, i, "--stack-mode"))
     } else if a == "--mem-pages" {
       i = i + 1
-      o.mem_pages = Some(parse_i64(need(argv, i, "--mem-pages")))
+      o.mem_pages = Some(
+        parse_bounded_i64(
+          need(argv, i, "--mem-pages"),
+          "--mem-pages",
+          0L,
+          2147483647L,
+        ),
+      )
     } else if a == "--tbl-elems" {
       i = i + 1
-      o.tbl_elems = Some(parse_i64(need(argv, i, "--tbl-elems")))
+      o.tbl_elems = Some(
+        parse_bounded_i64(
+          need(argv, i, "--tbl-elems"),
+          "--tbl-elems",
+          0L,
+          2147483647L,
+        ),
+      )
     } else if a == "--forbid-floats" {
       o.forbid_floats = true
     } else if a == "--trace" {
@@ -291,7 +325,7 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
       o.bound_file = Some(need(argv, i, "--bound"))
     } else if a == "--depth" {
       i = i + 1
-      o.depth_limit = Some(parse_i64(need(argv, i, "--depth")).to_int())
+      o.depth_limit = Some(parse_nonneg_i32(need(argv, i, "--depth"), "--depth"))
     } else if a == "--independent" {
       o.independent = true
     } else if a == "--mode" {

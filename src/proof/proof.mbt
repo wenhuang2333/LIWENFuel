@@ -546,15 +546,19 @@ pub fn prove_coverage(
 ///|
 /// 在模块中查找 `liwenfuel.cert`。
 pub fn find_certificate(m : @wasm.Module) -> @cert.Certificate? {
+  let mut found : Bytes? = None
   for c in m.customs {
     if c.name == @cert.CERT_SECTION_NAME {
-      match @cert.parse_certificate(c.payload) {
-        Some(cert) => return Some(cert)
-        None => return None
+      if found is Some(_) {
+        return None
       }
+      found = Some(c.payload)
     }
   }
-  None
+  match found {
+    Some(payload) => @cert.parse_certificate(payload)
+    None => None
+  }
 }
 
 ///|

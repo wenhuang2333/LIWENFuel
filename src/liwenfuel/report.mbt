@@ -7,21 +7,7 @@
 ///|
 /// 把字符串转义为 JSON 字符串字面量（含首尾引号）。
 fn json_str(s : String) -> String {
-  let out = StringBuilder()
-  out.write_char('"')
-  for i in 0..<s.length() {
-    let cu = s[i]
-    match cu {
-      0x22 => out.write_string("\\\"")
-      0x5C => out.write_string("\\\\")
-      0x0A => out.write_string("\\n")
-      0x0D => out.write_string("\\r")
-      0x09 => out.write_string("\\t")
-      _ => out.write_char(cu.to_int().unsafe_to_char())
-    }
-  }
-  out.write_char('"')
-  out.to_string()
+  "\"" + @cert.json_escape(s) + "\""
 }
 
 ///|
@@ -47,7 +33,7 @@ pub fn instrument_report_json(
   warnings : Array[String],
 ) -> String {
   let growth_permille = if input_bytes > 0 {
-    output_bytes * 1000 / input_bytes
+    (output_bytes.to_int64() * 1000L / input_bytes.to_int64()).to_int()
   } else {
     0
   }

@@ -86,11 +86,16 @@ async fn cmd_receipt_status(argv : Array[String]) -> Int32 {
   let mismatches = cert_mismatches(cert, current)
   let rule_current = supported && mismatches.length() == 0
   let original = match opts.original {
-    Some(original_path) =>
+    Some(original_path) => {
+      if path == "-" && original_path == "-" {
+        eprintln("module and --original cannot both read standard input")
+        return 1
+      }
       match read_input_or_stdin(original_path) {
         Some(value) => Some(value)
         None => return 2
       }
+    }
     None => None
   }
   let cfg = @verify.VerifyConfig::{

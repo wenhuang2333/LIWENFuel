@@ -44,11 +44,12 @@ pub const ADMIT_EXIT_REJECT : Int = 20
 
 ///|
 fn format_deficit(req : Int64, budget : Int64) -> String {
-  let d = req - budget
-  if d < 0L {
+  if req <= budget {
     "0"
+  } else if budget < 0L && req > 9223372036854775807L + budget {
+    "overflow"
   } else {
-    d.to_string()
+    (req - budget).to_string()
   }
 }
 
@@ -68,7 +69,14 @@ fn required_fuel(
     return fallback
   }
   match report.fuel_poly {
-    None => fallback
+    None =>
+      match report.fuel_upper {
+        Some(v) => v
+        None => {
+          violations.push("fuel_bound_missing")
+          0L
+        }
+      }
     Some(text) => {
       let poly = try parse_poly(text) catch {
         _ => {
@@ -200,6 +208,9 @@ pub fn admit_v2(
       format_deficit(req_mem, budget.mem_pages) +
       ")",
     )
+  }
+  if budget.fuel < 0L || budget.depth < 0 || budget.mem_pages < 0L {
+    violations.push("negative_budget")
   }
   let decision = if violations.length() == 0 { "admit" } else { "reject" }
   let exit_code = if violations.length() == 0 {

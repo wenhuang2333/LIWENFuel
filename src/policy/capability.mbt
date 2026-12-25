@@ -59,7 +59,7 @@ fn import_kind_name(kind : Byte) -> String {
 ///|
 /// 导入全局是否为可变（描述符为 `valtype mutability`）。
 fn imported_global_is_mutable(imp : @wasm.Import) -> Bool {
-  imp.kind == 0x03 && imp.desc.length() >= 2 && imp.desc[1].to_int() == 0x01
+  imp.kind == 0x03 && imp.desc.length() >= 2 && imp.desc[imp.desc.length() - 1].to_int() == 0x01
 }
 
 ///|

@@ -266,9 +266,33 @@ test "R-07 return_call self-recursion is Unbounded(Recursion)" {
 ///|
 /// 回归：`call_ref`（通过函数引用调用）目标不可静态确定，bound 必须给无界，
 /// 不能误报 Bounded（路线图 I-03 / 安全前提）。
-test "bound: call_ref is Unbounded(IndirectCall)" {
-  let b = bound_of(b"\x14\x00\x0b")
-  match b {
+test "bound: call_ref rejected by decoder and Unbounded(IndirectCall) in IR" {
+  let err = try @wasm.decode_module(module_of(b"\x14\x00\x0b")) catch {
+    e => e
+  } noraise {
+    _ => abort("expected LF-E002 for call_ref")
+  }
+  assert_eq(err.code(), "LF-E002")
+  let m = @wasm.Module::{
+    types: [b"\x60\x00\x00"],
+    imports: [],
+    funcs: [0],
+    globals: [],
+    exports: [],
+    start: None,
+    codes: [
+      {
+        locals: [],
+        instrs: [
+          { opcode: 0x14, name: "call_ref", imm: @wasm.Imm::Idx(0), offset: 0 },
+          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 2 },
+        ],
+      },
+    ],
+    passthrough: [],
+    customs: [],
+  }
+  match @plan.bound_module(m, @cost.default_cost_model(), None).funcs[0].bound {
     @plan.Bound::Unbounded(@plan.UnboundReason::IndirectCall) => ()
     _ => abort("expected Unbounded(IndirectCall) for call_ref")
   }
@@ -361,5 +385,78 @@ test "bound: br_on_null targeting a loop label is Unbounded(Loop)" {
   match b {
     @plan.Bound::Unbounded(@plan.UnboundReason::Loop) => ()
     _ => abort("expected Loop for a br_on_null back edge")
+  }
+}
+
+///|
+/// TR-04 回归：无限循环 start 函数必须使导出上界为 Unbounded(Loop)。
+test "bound: infinite start function makes export Unbounded(Loop)" {
+  let m = @wasm.Module::{
+    types: [b"\x60\x00\x00"],
+    imports: [],
+    funcs: [0, 0],
+    globals: [],
+    exports: [{ name: "run", kind: 0x00, index: 1 }],
+    start: Some(0),
+    codes: [
+      {
+        locals: [],
+        instrs: [
+          { opcode: 0x03, name: "loop", imm: @wasm.Imm::BlockType(b'\x40'), offset: 0 },
+          { opcode: 0x0C, name: "br", imm: @wasm.Imm::Idx(0), offset: 2 },
+          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 4 },
+          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 5 },
+        ],
+      },
+      {
+        locals: [],
+        instrs: [{ opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 0 }],
+      },
+    ],
+    passthrough: [],
+    customs: [],
+  }
+  let report = @plan.bound_module(m, @cost.default_cost_model(), None)
+  match report.exports[0].1 {
+    @plan.Bound::Unbounded(@plan.UnboundReason::Loop) => ()
+    _ => abort("expected Unbounded(Loop) from start function")
+  }
+}
+
+///|
+/// TR-04 回归：有界 start 函数的成本计入导出上界。
+test "bound: bounded start function cost added to export" {
+  let m = @wasm.Module::{
+    types: [b"\x60\x00\x00"],
+    imports: [],
+    funcs: [0, 0],
+    globals: [],
+    exports: [{ name: "run", kind: 0x00, index: 1 }],
+    start: Some(0),
+    codes: [
+      {
+        locals: [],
+        instrs: [
+          { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(1), offset: 0 },
+          { opcode: 0x1A, name: "drop", imm: @wasm.Imm::None, offset: 2 },
+          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 3 },
+        ],
+      },
+      {
+        locals: [],
+        instrs: [
+          { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(2), offset: 0 },
+          { opcode: 0x1A, name: "drop", imm: @wasm.Imm::None, offset: 2 },
+          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 3 },
+        ],
+      },
+    ],
+    passthrough: [],
+    customs: [],
+  }
+  let report = @plan.bound_module(m, @cost.default_cost_model(), None)
+  match report.exports[0].1 {
+    @plan.Bound::Bounded(v) => assert_eq(v, 4L)
+    _ => abort("expected Bounded(4) combining start + export")
   }
 }

@@ -94,6 +94,77 @@ test "limits: tighten memory rejects initial min above quota" {
 }
 
 ///|
+/// CM-04 回归：min >= 0x80000000 不得因有符号 Int 重解释绕过配额；orig_max >= 0x80000000 须收紧到配额。
+test "limits: unsigned u32 quota checks prevent signed wraparound bypass" {
+  // min = 0x80000000 (u32: 80 80 80 80 08)
+  let huge_min = b"\x01\x00\x80\x80\x80\x80\x08"
+  let e1 = try @wasm.tighten_memory_section_max(huge_min, 4) catch {
+    err => err
+  } noraise {
+    _ => abort("expected LF-E005 for huge u32 min")
+  }
+  assert_eq(e1.code(), "LF-E005")
+  // min = 1, max = 0x80000000 -> tightened max must be 4
+  let huge_max = b"\x01\x01\x01\x80\x80\x80\x80\x08"
+  let out = try @wasm.tighten_memory_section_max(huge_max, 4) catch {
+    _ => abort("tighten failed")
+  }
+  assert_eq(out, b"\x01\x01\x01\x04")
+}
+
+///|
+/// CM-02 回归：read_bytes / skip 不得在 pos + n 处发生 Int32 溢出。
+test "reader: huge length with nonzero pos fails cleanly without overflow" {
+  let r = @wasm.Reader::new(b"\x00\x01\x02")
+  let _ = r.read_byte()
+  let e1 = try r.read_bytes(2147483647) catch {
+    err => err
+  } noraise {
+    _ => abort("expected LF-E001")
+  }
+  assert_eq(e1.code(), "LF-E001")
+  let e2 = try r.skip(2147483647) catch {
+    err => err
+  } noraise {
+    _ => abort("expected LF-E001")
+  }
+  assert_eq(e2.code(), "LF-E001")
+}
+
+///|
+/// CM-13 回归：sleb64 拒绝第 10 字节 0x01；uleb64 接受合法填充 0x80 0x00。
+test "leb128: sleb64 rejects 0x01 10th byte and uleb64 accepts padding" {
+  let bad_s64 = @wasm.Reader::new(b"\x80\x80\x80\x80\x80\x80\x80\x80\x80\x01")
+  let err = try @wasm.read_sleb64(bad_s64) catch {
+    e => e
+  } noraise {
+    _ => abort("expected LF-E001 for sleb64 0x01 10th byte")
+  }
+  assert_eq(err.code(), "LF-E001")
+  let padded_u64 = @wasm.Reader::new(b"\x80\x00")
+  assert_eq(@wasm.read_uleb64(padded_u64), 0UL)
+}
+
+///|
+/// CM-09 / CM-24 回归：常量表达式拒绝 0xCC；内存 limits 拒绝 shared (flags=3)。
+test "decode: rejects bogus 0xCC const expr and shared memory flags=3" {
+  let r = @wasm.Reader::new(b"\xcc\x00\x0b")
+  let e1 = try @wasm.skip_const_expr(r) catch {
+    e => e
+  } noraise {
+    _ => abort("expected LF-E002 for 0xCC in const expr")
+  }
+  assert_eq(e1.code(), "LF-E002")
+  let rm = @wasm.Reader::new(b"\x03\x01\x02")
+  let e2 = try @wasm.read_limits(rm) catch {
+    e => e
+  } noraise {
+    _ => abort("expected LF-E002 for shared memory")
+  }
+  assert_eq(e2.code(), "LF-E002")
+}
+
+///|
 test "limits: tighten table max preserves reftype" {
   let input = b"\x01\x70\x01\x01\x08"
   let out = try @wasm.tighten_table_section_max(input, 3) catch {

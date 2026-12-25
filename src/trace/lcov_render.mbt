@@ -204,8 +204,15 @@ pub fn decode_edge_bitmap(
 /// 渲染标准 LCOV 记录。
 pub fn render_lcov(summary : CoverageSummary, source_file : String) -> String {
   let b = StringBuilder()
+  let safe_sf = StringBuilder()
+  for i in 0..<source_file.length() {
+    let c = source_file[i].to_int()
+    if c != 0x0A && c != 0x0D {
+      safe_sf.write_char(c.unsafe_to_char())
+    }
+  }
   b.write_string("TN:\n")
-  b.write_string("SF:" + source_file + "\n")
+  b.write_string("SF:" + safe_sf.to_string() + "\n")
   let functions = summary.functions.copy()
   functions.sort_by_key(fn(f) { f.func_idx })
   for f in functions {

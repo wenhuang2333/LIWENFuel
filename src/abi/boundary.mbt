@@ -124,6 +124,7 @@ pub fn analyse_boundary(
       out_of_range: false,
     }
   }
+  let in_contract = contract_has_export(contract, export_name)
   let checks : Array[AbiCheck] = []
   let c1_failures = report.checks.filter(fn(c) { c.status == "fail" })
   let _ = check(
@@ -139,21 +140,31 @@ pub fn analyse_boundary(
   let _ = check(
     checks,
     "BC-201",
-    export_index is Some(_) && !graph.out_of_range &&
-    contract_has_export(contract, export_name),
-    if export_index is Some(_) {
-      "export '" + export_name + "' is a defined guest function"
-    } else {
-      "export '" + export_name + "' is missing or is not a function"
+    export_index is Some(_) && !graph.out_of_range && in_contract,
+    match export_index {
+      None => "export '" + export_name + "' is missing or is not a function"
+      Some(_) =>
+        if graph.out_of_range {
+          "export '" + export_name + "' targets an imported or out-of-range function"
+        } else if !in_contract {
+          "export '" + export_name + "' is not declared in the contract"
+        } else {
+          "export '" + export_name + "' is a defined guest function"
+        }
     },
   )
+  let report_map : Map[Int, AbiFunctionReport] = Map([])
+  for item in report.functions {
+    report_map[item.index] = item
+  }
   let functions : Array[AbiBoundaryFunction] = []
   let conversions : Array[AbiBoundaryFunction] = []
   let unattributed : Array[Int] = []
   let mut precharged = 0L
+  let mut precharged_overflow = false
   for local_index in graph.functions {
     let index = local_index + imported
-    match find_function_report(report.functions, index) {
+    match report_map.get(index) {
       Some(item) => {
         let entry : AbiBoundaryFunction = {
           index,
@@ -162,7 +173,12 @@ pub fn analyse_boundary(
           precharged_fuel: item.precharged_fuel,
         }
         functions.push(entry)
-        precharged = precharged + item.precharged_fuel
+        if item.precharged_fuel < 0L ||
+          precharged > 9223372036854775807L - item.precharged_fuel {
+          precharged_overflow = true
+        } else {
+          precharged = precharged + item.precharged_fuel
+        }
         if item.role != "guest-business" {
           conversions.push(entry)
         }
@@ -195,8 +211,10 @@ pub fn analyse_boundary(
   let _ = check(
     checks,
     "BC-204",
-    budget >= precharged,
-    if budget >= precharged {
+    !precharged_overflow && budget >= precharged,
+    if precharged_overflow {
+      "reachable static pre-charge overflows Int64"
+    } else if budget >= precharged {
       "budget " +
       budget.to_string() +
       " covers the reachable static pre-charge " +
@@ -250,12 +268,15 @@ fn boundary_invocation_id(
   export_name : String,
   budget : Int64,
 ) -> String {
+  let name_bytes = @utf8.encode(export_name)
   @cert.sha256_hex(
     @utf8.encode(
       ABI_BOUNDARY_SCHEMA_VERSION +
       "\n" +
       report_sha256 +
       "\n" +
+      name_bytes.length().to_string() +
+      ":" +
       export_name +
       "\n" +
       budget.to_string(),
@@ -285,18 +306,6 @@ fn contract_has_export(contract : @contract.ContractDescription, name : String) 
   false
 }
 
-///|
-fn find_function_report(
-  reports : Array[AbiFunctionReport],
-  index : Int,
-) -> AbiFunctionReport? {
-  for item in reports {
-    if item.index == index {
-      return Some(item)
-    }
-  }
-  None
-}
 
 ///|
 /// 从导出函数沿直接调用遍历可达的 guest 定义函数（按索引升序返回）。
@@ -310,6 +319,19 @@ fn walk_direct_calls(
   visited.set(start, true)
   let mut indirect = false
   let mut out_of_range = false
+  match m.start {
+    Some(start_func) =>
+      if start_func >= imported {
+        let local_start = start_func - imported
+        if local_start < 0 || local_start >= m.codes.length() {
+          out_of_range = true
+        } else if !visited.contains(local_start) {
+          visited.set(local_start, true)
+          queue.push(local_start)
+        }
+      }
+    None => ()
+  }
   let mut i = 0
   while i < queue.length() {
     let func_index = queue[i]

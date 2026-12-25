@@ -246,3 +246,17 @@ test "adapter removal is incompatible, adapter addition is allowed" {
   assert_eq(backward.incompatible_adapters, 1)
   assert_true(backward.adapters[backward.adapters.length() - 1].changes.contains("removed"))
 }
+
+///|
+test "CM-27 check_identity_manifest rejects pipe delimiter injection" {
+  let m = @identity.identity_manifest()
+  let injected = m.to_json().replace(old="\"cost-v1\"", new="\"cost|v1\"")
+  let rejected = try {
+    let _ = @identity.check_identity_manifest(injected)
+    false
+  } catch {
+    @identity.IdentityCompatMalformed(_) => true
+    _ => false
+  }
+  assert_true(rejected)
+}

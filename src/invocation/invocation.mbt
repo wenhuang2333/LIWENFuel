@@ -933,7 +933,7 @@ pub fn settle_invocation(
   let terminal = terminal_consistent(execution, outer_reading)
   let ledger_complete = closed.0 && terminal.0
   let checks : Array[InvocationCheck] = []
-  checks.push(budget_chain_check(job, execution, outer_reading, frames))
+  checks.push(budget_chain_check(job, artifact, execution, outer_reading, frames))
   checks.push({
     id: "CT-302",
     status: if closed.0 {
@@ -1141,6 +1141,28 @@ fn build_frames(
 }
 
 ///|
+fn inv_checked_add(a : Int64, b : Int64) -> Int64? {
+  if b > 0L && a > 9223372036854775807L - b {
+    return None
+  }
+  if b < 0L && a < -9223372036854775808L - b {
+    return None
+  }
+  Some(a + b)
+}
+
+///|
+fn inv_checked_sub(a : Int64, b : Int64) -> Int64? {
+  if b < 0L && a > 9223372036854775807L + b {
+    return None
+  }
+  if b > 0L && a < -9223372036854775808L + b {
+    return None
+  }
+  Some(a - b)
+}
+
+///|
 fn settled_of(value : Int64) -> Int64 {
   if value < 0L {
     0L
@@ -1151,7 +1173,9 @@ fn settled_of(value : Int64) -> Int64 {
 
 ///|
 fn overrun_of(value : Int64) -> Int64 {
-  if value < 0L {
+  if value == -9223372036854775808L {
+    9223372036854775807L
+  } else if value < 0L {
     -value
   } else {
     0L
@@ -1162,7 +1186,10 @@ fn overrun_of(value : Int64) -> Int64 {
 fn total_overrun(frames : Array[InvocationFrame]) -> Int64 {
   let mut total = 0L
   for frame in frames {
-    total = total + frame.overrun
+    match inv_checked_add(total, frame.overrun) {
+      Some(next) => total = next
+      None => return 9223372036854775807L
+    }
   }
   total
 }
@@ -1170,12 +1197,17 @@ fn total_overrun(frames : Array[InvocationFrame]) -> Int64 {
 ///|
 fn budget_chain_check(
   job : InvocationJob,
+  artifact : InvocationArtifact,
   execution : InvocationExecution,
   outer : InvocationReading,
   frames : Array[InvocationFrame],
 ) -> InvocationCheck {
   let mut ok = true
   let mut detail = "the outer call entered with the job budget"
+  if artifact.job_sha256 != job.job_sha256 {
+    ok = false
+    detail = "artifact job_sha256 does not match the job"
+  }
   if execution.budget != job.budget || outer.entry_balance != job.budget {
     ok = false
     detail = "the outer entry balance " +
@@ -1183,10 +1215,22 @@ fn budget_chain_check(
       " does not equal the job budget " +
       job.budget.to_string()
   }
+  if job.inner is None && execution.inner_calls.length() > 0 {
+    ok = false
+    detail = "unexpected inner calls when the job declares no inner module"
+  }
   let mut previous = outer.entry_balance
   let mut i = 0
+  let mut last_inner_settled : Int64? = None
   for frame in frames {
     if frame.role == "inner" {
+      if frame.invocation != i {
+        ok = false
+        detail = "inner call " +
+          i.to_string() +
+          " has out-of-order invocation index " +
+          frame.invocation.to_string()
+      }
       match frame.boundary_balance {
         Some(boundary) =>
           if frame.entry_balance != boundary {
@@ -1214,8 +1258,29 @@ fn budget_chain_check(
         }
       }
       previous = frame.settled_balance
+      last_inner_settled = Some(frame.settled_balance)
       i = i + 1
     }
+  }
+  match last_inner_settled {
+    Some(inner_settled) => {
+      let outer_settled = settled_of(outer.exit_balance)
+      if outer_settled > inner_settled {
+        ok = false
+        detail = "outer settled balance " +
+          outer_settled.to_string() +
+          " exceeds last inner settled balance " +
+          inner_settled.to_string()
+      } else if outer.class == "aborted_at_boundary" &&
+        outer_settled != inner_settled {
+        ok = false
+        detail = "aborted outer settled balance " +
+          outer_settled.to_string() +
+          " does not equal last inner settled balance " +
+          inner_settled.to_string()
+      }
+    }
+    None => ()
   }
   if ok {
     detail = "every boundary carried the current remaining balance; no boundary reset the budget"
@@ -1229,6 +1294,23 @@ fn status_is_unclassified(status : Int32?) -> Bool {
     Some(value) => value != 0 && value != 1
     None => false
   }
+}
+
+///|
+fn reading_balance_ok(reading : InvocationReading) -> Bool {
+  if reading.entry_balance < 0L || reading.exit_balance > reading.entry_balance {
+    return false
+  }
+  if reading.exit_balance == -9223372036854775808L {
+    return false
+  }
+  if reading.class == "completed" && reading.exit_balance < 0L {
+    return false
+  }
+  if reading.class == "fuel_exhausted" && reading.exit_balance > 0L {
+    return false
+  }
+  true
 }
 
 ///|
@@ -1254,7 +1336,7 @@ fn frames_closed(
       outer.trapped &&
       outer.status == Some(0)
   }
-  if !outer_ok {
+  if !outer_ok || !reading_balance_ok(outer) {
     return (
       false,
       "the outer frame does not close consistently with class " +
@@ -1271,7 +1353,7 @@ fn frames_closed(
         reading.trapped && status_is_unclassified(reading.status)
       _ => false
     }
-    if !ok {
+    if !ok || !reading_balance_ok(reading) {
       return (
         false,
         "inner call " +
@@ -1358,14 +1440,29 @@ fn conservation_check(frames : Array[InvocationFrame]) -> (Bool, String) {
   let mut outer_used = 0L
   let mut inner_used = 0L
   for frame in frames {
-    total_self = total_self + frame.self_fuel
+    if frame.exit_balance > frame.entry_balance || frame.fuel_used < 0L {
+      return (
+        false,
+        "frame " + frame.index.to_string() + " reports negative fuel usage",
+      )
+    }
     if frame.role == "outer" {
       outer_used = frame.fuel_used
     } else {
-      inner_used = inner_used + frame.fuel_used
+      match inv_checked_add(inner_used, frame.fuel_used) {
+        Some(next) => inner_used = next
+        None => return (false, "inner fuel usage overflows Int64")
+      }
+      match inv_checked_add(total_self, frame.self_fuel) {
+        Some(next) => total_self = next
+        None => return (false, "attributed fuel usage overflows Int64")
+      }
     }
   }
-  let outer_self = outer_used - inner_used
+  let outer_self = match inv_checked_sub(outer_used, inner_used) {
+    Some(v) => v
+    None => return (false, "outer self fuel calculation overflows Int64")
+  }
   if outer_self < 0L {
     return (
       false,
@@ -1375,11 +1472,15 @@ fn conservation_check(frames : Array[InvocationFrame]) -> (Bool, String) {
       outer_used.to_string(),
     )
   }
-  if total_self != outer_used {
+  let total_all = match inv_checked_add(total_self, outer_self) {
+    Some(v) => v
+    None => return (false, "total attributed usage overflows Int64")
+  }
+  if total_all != outer_used {
     return (
       false,
       "attributed usage " +
-      total_self.to_string() +
+      total_all.to_string() +
       " does not equal the outer consumption " +
       outer_used.to_string(),
     )
@@ -1440,32 +1541,57 @@ fn int_or_null(value : Int32?) -> String {
 
 ///|
 fn json_q(s : String) -> String {
-  let b = StringBuilder()
+  let raw = @utf8.encode(s).to_array()
+  let out : Array[Byte] = [b'"']
   let hex = "0123456789abcdef"
-  b.write_char('"')
-  for i in 0..<s.length() {
-    let c = s[i]
-    let code = c.to_int()
+  let mut i = 0
+  while i < raw.length() {
+    let code = raw[i].to_int()
     match code {
-      0x22 => b.write_string("\\\"")
-      0x5C => b.write_string("\\\\")
-      0x08 => b.write_string("\\b")
-      0x0C => b.write_string("\\f")
-      0x0A => b.write_string("\\n")
-      0x0D => b.write_string("\\r")
-      0x09 => b.write_string("\\t")
+      0x22 => {
+        out.push(b'\\')
+        out.push(b'"')
+      }
+      0x5C => {
+        out.push(b'\\')
+        out.push(b'\\')
+      }
+      0x08 => {
+        out.push(b'\\')
+        out.push(b'b')
+      }
+      0x0C => {
+        out.push(b'\\')
+        out.push(b'f')
+      }
+      0x0A => {
+        out.push(b'\\')
+        out.push(b'n')
+      }
+      0x0D => {
+        out.push(b'\\')
+        out.push(b'r')
+      }
+      0x09 => {
+        out.push(b'\\')
+        out.push(b't')
+      }
       _ =>
         if code < 0x20 {
-          b.write_string("\\u00")
-          b.write_char(hex[code >> 4].to_int().unsafe_to_char())
-          b.write_char(hex[code & 0x0F].to_int().unsafe_to_char())
+          out.push(b'\\')
+          out.push(b'u')
+          out.push(b'0')
+          out.push(b'0')
+          out.push(hex[code >> 4].to_int().to_byte())
+          out.push(hex[code & 0x0F].to_int().to_byte())
         } else {
-          b.write_char(code.unsafe_to_char())
+          out.push(raw[i])
         }
     }
+    i = i + 1
   }
-  b.write_char('"')
-  b.to_string()
+  out.push(b'"')
+  @utf8.decode_lossy(Bytes::from_array(out))
 }
 
 ///|

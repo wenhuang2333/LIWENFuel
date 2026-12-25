@@ -58,6 +58,10 @@ fn is_ct1_opcode(opcode : Int) -> Bool {
     0x11 => true // call_indirect
     0x12 => true // return_call
     0x13 => true // return_call_indirect
+    0x14 => true // call_ref
+    0x15 => true // return_call_ref
+    0xD5 => true // br_on_null
+    0xD6 => true // br_on_non_null
     _ => false
   }
 }

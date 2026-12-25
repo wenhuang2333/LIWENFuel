@@ -249,11 +249,17 @@ def check_document(doc, original, metered, pins):
     return checks, mismatches
 
 
+def reject_json_constant(token):
+    raise ValueError("non-standard JSON constant: " + token)
+
+
 def read_uleb(data, pos):
     result, shift = 0, 0
     while True:
         if pos >= len(data):
             raise ValueError("truncated ULEB")
+        if shift > 63:
+            raise ValueError("ULEB exceeds 64-bit width")
         byte = data[pos]
         pos += 1
         result |= (byte & 0x7F) << shift
@@ -263,9 +269,10 @@ def read_uleb(data, pos):
 
 
 def cert_payload_from_wasm(data):
-    if data[:4] != b"\x00asm":
-        raise ValueError("not a wasm module")
+    if len(data) < 8 or data[:4] != b"\x00asm" or data[4:8] != b"\x01\x00\x00\x00":
+        raise ValueError("not a core wasm v1 module")
     pos = 8
+    found = None
     while pos < len(data):
         section_id = data[pos]
         pos += 1
@@ -275,11 +282,17 @@ def cert_payload_from_wasm(data):
             raise ValueError("section overruns module")
         if section_id == 0:
             name_len, name_pos = read_uleb(data, pos)
+            if name_pos + name_len > end:
+                raise ValueError("custom section name overruns section")
             name = data[name_pos:name_pos + name_len]
-            if name.decode("utf-8", "replace") == CERT_V2_SECTION:
-                return data[name_pos + name_len:end]
+            if name.decode("utf-8", "strict") == CERT_V2_SECTION:
+                if found is not None:
+                    raise ValueError("duplicate " + CERT_V2_SECTION + " custom section")
+                found = data[name_pos + name_len:end]
         pos = end
-    raise ValueError("missing " + CERT_V2_SECTION + " custom section")
+    if found is None:
+        raise ValueError("missing " + CERT_V2_SECTION + " custom section")
+    return found
 
 
 def ruleset_v2_sha256(cert):
@@ -357,6 +370,19 @@ def check_cert_v2(doc, original, witness, pins):
         sha = hashlib.sha256(canonical_witness(witness).encode("utf-8")).hexdigest()
         expect("witness.recompute", sha == doc["opt_witness_sha256"],
                "canonical " + sha + " cert " + doc["opt_witness_sha256"])
+    for key in ("start_fuel", "charge_points", "max_segment_cost",
+                "max_overrun_fuel", "max_coalesce_slack", "max_stack_limit",
+                "max_mem_pages", "max_tbl_elems"):
+        if key in doc:
+            val = doc[key]
+            expect("format." + key,
+                   isinstance(val, int) and not isinstance(val, bool) and val >= 0,
+                   str(val))
+    if "enabled_passes" in doc:
+        ep = doc["enabled_passes"]
+        expect("format.enabled_passes",
+               isinstance(ep, list) and all(isinstance(x, str) for x in ep),
+               str(ep))
     if original is not None:
         expect("modules.orig", doc["orig_sha256"] == original,
                "cert " + doc["orig_sha256"] + " file " + original)
@@ -372,12 +398,18 @@ def check_admit_v2(doc, original, pins):
         fail("admission is not a JSON object")
     expect("fields.required", all(key in doc for key in ADMIT_V2_KEYS),
            "missing " + ", ".join(key for key in ADMIT_V2_KEYS if key not in doc))
+    extra = sorted(set(doc) - set(ADMIT_V2_KEYS))
+    expect("fields.no-extras", not extra, "unexpected " + ", ".join(extra))
     if mismatches:
         return checks, mismatches
     expect("identity.schema", doc["schema_version"] == "admit-v2",
            str(doc["schema_version"]))
     expect("identity.decision", doc["decision"] in ("admit", "reject"),
            str(doc["decision"]))
+    if "orig_sha256" in doc:
+        val = doc["orig_sha256"]
+        expect("format.orig_sha256",
+               isinstance(val, str) and bool(HEX64.match(val)), str(val))
     names = ("req_fuel", "req_depth", "req_mem_pages",
              "budget_fuel", "budget_depth", "budget_mem_pages")
     for key in names:
@@ -407,9 +439,11 @@ def load_document(path):
     data = path.read_bytes()
     if data[:4] == b"\x00asm":
         return True, json.loads(cert_payload_from_wasm(data).decode("utf-8"),
-                                object_pairs_hook=reject_duplicates)
+                                object_pairs_hook=reject_duplicates,
+                                parse_constant=reject_json_constant)
     return False, json.loads(data.decode("utf-8"),
-                             object_pairs_hook=reject_duplicates)
+                             object_pairs_hook=reject_duplicates,
+                             parse_constant=reject_json_constant)
 
 
 def emit(report, as_json):
@@ -479,7 +513,8 @@ def main():
                 return 2
             try:
                 witness = json.loads(witness_path.read_text(encoding="utf-8"),
-                                     object_pairs_hook=reject_duplicates)
+                                     object_pairs_hook=reject_duplicates,
+                                     parse_constant=reject_json_constant)
             except (OSError, UnicodeDecodeError, json.JSONDecodeError,
                     ValueError) as exc:
                 print("receipt-check: cannot parse witness: " + str(exc),
@@ -496,6 +531,7 @@ def main():
         emit({
             "schema_version": mode + "-reference-check-v1",
             "mode": mode,
+            "verification_scope": "envelope-only (does not erase/verify wasm bytecode)",
             "status": status,
             "checks": checks,
             "mismatches": mismatches,
@@ -519,6 +555,7 @@ def main():
     status = "verified" if not mismatches else "rejected"
     emit({
         "schema_version": "gc-reference-receipt-check-v1",
+        "verification_scope": "envelope-only (does not erase/verify wasm bytecode)",
         "status": status,
         "checks": checks,
         "mismatches": mismatches,

@@ -75,6 +75,7 @@ fn cfg_is_dynamic(opcode : Int) -> Bool {
 fn cfg_is_side_effect(opcode : Int) -> Bool {
   (opcode >= 0x36 && opcode <= 0x3E) || // 各类 store
   opcode == 0x24 || // global.set
+  opcode == 0x26 || // table.set
   opcode == 0x40 || // memory.grow
   (opcode >= 0xFC08 && opcode <= 0xFC11) ||
   cfg_is_call(opcode)
@@ -259,8 +260,10 @@ fn analyze_sequence(
         }
         for e in child.exits {
           if e.depth == 1 {
-            // 目标是当前区域的标签：当前区域正常结束。
-            record_end(acc, cur_min + e.min, cur_max + e.max)
+            // 循环体的 `depth == 1` 是回边，不是正常离开循环；仅非循环区域记为结束。
+            if !is_loop {
+              record_end(acc, cur_min + e.min, cur_max + e.max)
+            }
           } else {
             record_exit(acc, e.depth - 1, cur_min + e.min, cur_max + e.max)
           }
@@ -306,8 +309,8 @@ fn analyze_sequence(
             }
             _ => ()
           }
-        } else if op == 0x0D {
-          // br_if：条件出口 + fallthrough 都保留
+        } else if op == 0x0D || op == 0xD5 || op == 0xD6 {
+          // br_if / br_on_null / br_on_non_null：条件出口 + fallthrough 都保留
           match ins.imm {
             @wasm.Imm::Idx(l) => record_branch(acc, is_loop, l, cur_min, cur_max)
             _ => ()
@@ -329,8 +332,8 @@ fn analyze_sequence(
           record_func(acc, cur_min, cur_max)
           cur_has = false
         } else if op == 0x00 {
-          // unreachable：trap 出口，不再继续
-          record_end(acc, cur_min, cur_max)
+          // unreachable：trap 出口，不落入外层顺序后继
+          record_func(acc, cur_min, cur_max)
           cur_has = false
         }
       }

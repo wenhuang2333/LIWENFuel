@@ -116,3 +116,51 @@ test "facade gc instrument and check round-trip" {
   assert_eq(sites, 2)
   assert_eq(cost, 2L)
 }
+
+///|
+fn facade_import_call_module() -> Bytes {
+  let out : Array[Byte] = []
+  for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() {
+    out.push(b)
+  }
+  // type 0: () -> ()
+  out.push(b'\x01'); out.push(b'\x04'); out.push(b'\x01'); out.push(b'\x60'); out.push(b'\x00'); out.push(b'\x00')
+  // import env.ping : func 0
+  let imp : Array[Byte] = [0x01, 0x03, 0x65, 0x6E, 0x76, 0x04, 0x70, 0x69, 0x6E, 0x67, 0x00, 0x00]
+  out.push(b'\x02'); out.push(imp.length().to_byte())
+  for b in imp { out.push(b) }
+  // func section: 1 defined func (index 1), type 0
+  out.push(b'\x03'); out.push(b'\x02'); out.push(b'\x01'); out.push(b'\x00')
+  // export "run" -> func 1
+  let exp : Array[Byte] = [0x01, 0x03, 0x72, 0x75, 0x6E, 0x00, 0x01]
+  out.push(b'\x07'); out.push(exp.length().to_byte())
+  for b in exp { out.push(b) }
+  // code: call 0; end
+  let body : Array[Byte] = [0x00, 0x10, 0x00, 0x0B]
+  out.push(b'\x0A'); out.push((body.length() + 2).to_byte()); out.push(b'\x01'); out.push(body.length().to_byte())
+  for b in body { out.push(b) }
+  Bytes::from_array(out)
+}
+
+///|
+test "cv14: facade threads custom CostModel through instrument_checked, bound, and analyse" {
+  let input = facade_import_call_module()
+  let custom = @liwenfuel.default_cost_model().with_import_call_cost(37)
+  let (_, report) = @liwenfuel.instrument_checked(input, @liwenfuel.default_config(), cost=custom)
+  assert_true(report.ok)
+  let default_report = @liwenfuel.verify(
+    @liwenfuel.instrument(input, @liwenfuel.default_config(), cost=custom).bytes,
+    original=input,
+  )
+  assert_true(!default_report.ok)
+  let b = @liwenfuel.bound(input, cost=custom)
+  match b.exports[0].1 {
+    @plan.Bounded(amount) => assert_eq(amount, 37L)
+    @plan.Unbounded(_) => fail("expected bounded export")
+  }
+  let a = @liwenfuel.analyse(input, cost=custom)
+  match a[0] {
+    @plan.Bounded(amount) => assert_eq(amount, 37L)
+    @plan.Failed(_) => fail("expected bounded function")
+  }
+}

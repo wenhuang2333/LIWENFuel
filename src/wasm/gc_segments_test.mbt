@@ -610,9 +610,24 @@ test "gc segments: memory limits semantics are checked" {
     _ => abort("expected reserved limits flags rejection")
   }
   assert_eq(reserved_decode.code(), "LF-E002")
-  let _ = @wasm.decode_module(shared_with_max)
-  let _ = @wasm.parse_gc_type_graph(shared_with_max)
-  let _ = @wasm.scan_gc_instructions(shared_with_max)
+  let shared_decode_max = try @wasm.decode_module(shared_with_max) catch {
+    err => err
+  } noraise {
+    _ => abort("expected shared memory with max rejection at admission")
+  }
+  assert_eq(shared_decode_max.code(), "LF-E002")
+  let shared_graph_max = try @wasm.parse_gc_type_graph(shared_with_max) catch {
+    err => err
+  } noraise {
+    _ => abort("expected shared memory with max rejection in gc graph")
+  }
+  assert_eq(shared_graph_max.code(), "LF-E002")
+  let shared_inv_max = try @wasm.scan_gc_instructions(shared_with_max) catch {
+    err => err
+  } noraise {
+    _ => abort("expected shared memory with max rejection in gc inventory")
+  }
+  assert_eq(shared_inv_max.code(), "LF-E002")
   let _ = @wasm.scan_ref_func_scope(shared_with_max)
   // limits flags 是单字节字面量；填充 LEB 编码（80 00）不是合法的 flags 0。
   let padded_memory = prefix + b"\x05\x04\x01\x80\x00\x01" + suffix

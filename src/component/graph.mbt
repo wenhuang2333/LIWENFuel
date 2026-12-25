@@ -405,6 +405,13 @@ fn parse_canon_options(r : @wasm.Reader) -> Array[String] raise ComponentError {
   let count = graph_count(r)
   let out : Array[String] = []
   let mut seen_encoding = false
+  let mut seen_memory = false
+  let mut seen_realloc = false
+  let mut seen_post_return = false
+  let mut seen_async = false
+  let mut seen_callback = false
+  let mut seen_core_type = false
+  let mut seen_gc = false
   let mut i = 0
   while i < count {
     let tag = graph_byte(r)
@@ -430,13 +437,55 @@ fn parse_canon_options(r : @wasm.Reader) -> Array[String] raise ComponentError {
         seen_encoding = true
         out.push("compact-utf16")
       }
-      0x03 => out.push("memory=" + graph_u32(r).to_string())
-      0x04 => out.push("realloc=" + graph_u32(r).to_string())
-      0x05 => out.push("post-return=" + graph_u32(r).to_string())
-      0x06 => out.push("async")
-      0x07 => out.push("callback=" + graph_u32(r).to_string())
-      0x08 => out.push("core-type=" + graph_u32(r).to_string())
-      0x09 => out.push("gc")
+      0x03 => {
+        if seen_memory {
+          raise graph_error("duplicate memory option")
+        }
+        seen_memory = true
+        out.push("memory=" + graph_u32(r).to_string())
+      }
+      0x04 => {
+        if seen_realloc {
+          raise graph_error("duplicate realloc option")
+        }
+        seen_realloc = true
+        out.push("realloc=" + graph_u32(r).to_string())
+      }
+      0x05 => {
+        if seen_post_return {
+          raise graph_error("duplicate post-return option")
+        }
+        seen_post_return = true
+        out.push("post-return=" + graph_u32(r).to_string())
+      }
+      0x06 => {
+        if seen_async {
+          raise graph_error("duplicate async option")
+        }
+        seen_async = true
+        out.push("async")
+      }
+      0x07 => {
+        if seen_callback {
+          raise graph_error("duplicate callback option")
+        }
+        seen_callback = true
+        out.push("callback=" + graph_u32(r).to_string())
+      }
+      0x08 => {
+        if seen_core_type {
+          raise graph_error("duplicate core-type option")
+        }
+        seen_core_type = true
+        out.push("core-type=" + graph_u32(r).to_string())
+      }
+      0x09 => {
+        if seen_gc {
+          raise graph_error("duplicate gc option")
+        }
+        seen_gc = true
+        out.push("gc")
+      }
       _ => raise graph_error("unknown canonical option 0x" + tag.to_string())
     }
     i = i + 1
@@ -568,7 +617,11 @@ fn parse_exports(payload : Bytes, graph : ComponentGraph) -> Unit raise Componen
       component_sort_name(first)
     }
     let item_index = graph_u32(r)
-    let has_type = graph_byte(r) == 0x01
+    let has_type_byte = graph_byte(r)
+    if has_type_byte != 0x00 && has_type_byte != 0x01 {
+      raise graph_error("export has_type flag must be 0x00 or 0x01")
+    }
+    let has_type = has_type_byte == 0x01
     if has_type {
       skip_export_type(r)
     }
@@ -609,14 +662,12 @@ fn validate_graph(graph : ComponentGraph) -> Unit raise ComponentError {
       )
     }
   }
-  let seen : Array[String] = []
+  let seen : Map[String, Bool] = Map([])
   for item in graph.exports {
-    for name in seen {
-      if name == item.name {
-        raise graph_error("duplicate component export '" + item.name + "'")
-      }
+    if seen.contains(item.name) {
+      raise graph_error("duplicate component export '" + item.name + "'")
     }
-    seen.push(item.name)
+    seen[item.name] = true
   }
   // 组件函数索引空间由导入、别名与 canonical lift 共同构成；仅凭 lift
   // 数量做上界会误拒合法的导入函数或实例别名函数。这里只要求索引非负。
@@ -686,6 +737,9 @@ pub fn parse_component_graph(component : Bytes) -> ComponentGraph raise Componen
     let id = graph_byte(r)
     let size = graph_u32(r)
     let offset = r.offset()
+    if size > COMPONENT_MAX_COMPONENT_BYTES || size > component.length() - offset {
+      raise graph_error("component section size exceeds remaining bytes")
+    }
     let payload = graph_bytes(r, size)
     let name = section_name(id)
     graph.sections.push(name)

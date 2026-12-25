@@ -315,7 +315,12 @@ fn rescan(
         if !seen_instr_in_seg {
           seg_start = i
         }
-        seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
+        let op_cost = cost_of(cm, imported_funcs, instr)
+        seg_cost = seg_cost + op_cost
+        if next_is_loop_head && seg_cost > 0 {
+          seg_is_loop = true
+          next_is_loop_head = false
+        }
         seen_instr_in_seg = true
       } else {
         // 死区中的嵌套结构：进入更深一层，直到其 `end` 前都保持死区。
@@ -377,8 +382,10 @@ fn rescan(
         if code == 0x12 {
           match instr.imm {
             @wasm.Imm::Idx(t) => seg_call_target = t
-            _ => ()
+            _ => seg_call_target = 0
           }
+        } else if code == 0x13 || code == 0x15 {
+          seg_call_target = 0
         }
         seen_instr_in_seg = true
       }
@@ -405,8 +412,10 @@ fn rescan(
         if code == 0x10 || code == 0x14 {
           match instr.imm {
             @wasm.Imm::Idx(t) => seg_call_target = t
-            _ => ()
+            _ => seg_call_target = 0
           }
+        } else if code == 0x11 {
+          seg_call_target = 0
         }
         seen_instr_in_seg = true
       }

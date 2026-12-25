@@ -59,8 +59,10 @@ pub async fn WasmoonEngine::probe_version(self : WasmoonEngine) -> String? {
     return None
   }
   let (code, out, err) = @process.collect_output(self.wasmoon_path, ["--version"])
+  if code != 0 {
+    return None
+  }
   let text = if out.text() != "" { out.text() } else { err.text() }
-  let _ = code
   extract_version_token(text)
 }
 
@@ -164,11 +166,14 @@ fn extract_version_token(text : String) -> String? {
       if token_has_digit(token) {
         if token.length() > 1 {
           let c = token[0].to_int()
-          if c == 0x76 || c == 0x56 { // v / V
+          let c1 = token[1].to_int()
+          if (c == 0x76 || c == 0x56) && c1 >= 0x30 && c1 <= 0x39 { // v1 / V1
             return Some(token[1:].to_owned())
           }
         }
-        return Some(token)
+        if token.contains(".") {
+          return Some(token)
+        }
       }
     }
   }

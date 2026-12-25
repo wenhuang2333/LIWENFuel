@@ -163,24 +163,146 @@ export function pipelineTimelineSvg({ governMs = 0, verifyMs = 0, boundMs = 0, s
   </svg>`;
 }
 
+// Safe recursive-descent arithmetic evaluator for bound-v2 / symbolic-v2 fuel expressions.
+// Supports non-negative integers, p0..pk / n0..nk parameters, +, -, *, /, parentheses, and ceil_div(a, b).
+// Never uses eval() or new Function().
+const MAX_EXPR_LENGTH = 4096;
+const MAX_EXPR_DEPTH = 64;
+
 export function evalFuelPoly(expr, pVal) {
-  if (typeof expr !== "string" || expr.trim() === "") return null;
-  let s = expr.trim();
-  if (/^\d+$/.test(s)) return Number(s);
-  const p = Number(pVal) || 0;
-  // Support safe arithmetic forms returned by bound-v2 / symbolic-v2, e.g. "14 + 11*ceil_div(p0, 1)"
-  const normalized = s
-    .replace(/\bceil_div\s*\(/g, "__cd(")
-    .replace(/\bp0\b|\bn0\b/g, String(p));
-  if (!/^[0-9+\-*/().,\s_cd]+$/.test(normalized)) return null;
-  try {
-    const __cd = (a, b) => (b > 0 ? Math.ceil(Math.max(0, a) / b) : 0);
-    const fn = new Function("__cd", `return (${normalized});`);
-    const out = fn(__cd);
-    return Number.isFinite(out) ? Math.max(0, Math.round(out)) : null;
-  } catch {
+  if (typeof expr !== "string") return null;
+  const s = expr.trim();
+  if (s === "" || s.length > MAX_EXPR_LENGTH) return null;
+  const paramMap = typeof pVal === "object" && pVal !== null ? pVal : null;
+  const defaultParam = Number(pVal);
+  let pos = 0;
+
+  function skipWs() {
+    while (pos < s.length) {
+      const ch = s.charCodeAt(pos);
+      if (ch === 0x20 || ch === 0x09 || ch === 0x0a || ch === 0x0d) pos += 1;
+      else break;
+    }
+  }
+
+  function resolveParam(name) {
+    if (paramMap && Object.hasOwn(paramMap, name)) {
+      const v = Number(paramMap[name]);
+      return Number.isFinite(v) ? v : null;
+    }
+    if (name === "p0" || name === "n0") {
+      return Number.isFinite(defaultParam) ? defaultParam : 0;
+    }
     return null;
   }
+
+  function parseExpr(depth) {
+    if (depth > MAX_EXPR_DEPTH) return null;
+    let left = parseTerm(depth + 1);
+    if (left === null) return null;
+    for (;;) {
+      skipWs();
+      const op = s[pos];
+      if (op !== "+" && op !== "-") break;
+      pos += 1;
+      const right = parseTerm(depth + 1);
+      if (right === null) return null;
+      left = op === "+" ? left + right : left - right;
+      if (!Number.isFinite(left)) return null;
+    }
+    return left;
+  }
+
+  function parseTerm(depth) {
+    if (depth > MAX_EXPR_DEPTH) return null;
+    let left = parseUnary(depth + 1);
+    if (left === null) return null;
+    for (;;) {
+      skipWs();
+      const op = s[pos];
+      if (op !== "*" && op !== "/") break;
+      pos += 1;
+      const right = parseUnary(depth + 1);
+      if (right === null) return null;
+      if (op === "/") {
+        if (right === 0) return null;
+        left = left / right;
+      } else {
+        left = left * right;
+      }
+      if (!Number.isFinite(left)) return null;
+    }
+    return left;
+  }
+
+  function parseUnary(depth) {
+    if (depth > MAX_EXPR_DEPTH) return null;
+    skipWs();
+    const ch = s[pos];
+    if (ch === "+") {
+      pos += 1;
+      return parseUnary(depth + 1);
+    }
+    if (ch === "-") {
+      pos += 1;
+      const v = parseUnary(depth + 1);
+      return v === null ? null : -v;
+    }
+    return parsePrimary(depth + 1);
+  }
+
+  function parsePrimary(depth) {
+    if (depth > MAX_EXPR_DEPTH) return null;
+    skipWs();
+    const ch = s[pos];
+    if (ch === "(") {
+      pos += 1;
+      const v = parseExpr(depth + 1);
+      skipWs();
+      if (v === null || s[pos] !== ")") return null;
+      pos += 1;
+      return v;
+    }
+    if ((ch >= "0" && ch <= "9") || ch === ".") {
+      const start = pos;
+      while (pos < s.length && s[pos] >= "0" && s[pos] <= "9") pos += 1;
+      if (pos < s.length && s[pos] === ".") {
+        pos += 1;
+        while (pos < s.length && s[pos] >= "0" && s[pos] <= "9") pos += 1;
+      }
+      const token = s.slice(start, pos);
+      if (token === ".") return null;
+      const v = Number(token);
+      return Number.isFinite(v) ? v : null;
+    }
+    if ((ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || ch === "_") {
+      const start = pos;
+      while (pos < s.length && /[a-zA-Z0-9_]/.test(s[pos])) pos += 1;
+      const ident = s.slice(start, pos);
+      if (ident === "ceil_div") {
+        skipWs();
+        if (s[pos] !== "(") return null;
+        pos += 1;
+        const a = parseExpr(depth + 1);
+        skipWs();
+        if (a === null || s[pos] !== ",") return null;
+        pos += 1;
+        const b = parseExpr(depth + 1);
+        skipWs();
+        if (b === null || s[pos] !== ")") return null;
+        pos += 1;
+        return b > 0 ? Math.ceil(Math.max(0, a) / b) : 0;
+      }
+      if (/^[pn]\d+$/.test(ident)) return resolveParam(ident);
+      return null;
+    }
+    return null;
+  }
+
+  const out = parseExpr(0);
+  skipWs();
+  if (out === null || pos !== s.length || !Number.isFinite(out)) return null;
+  return Math.max(0, Math.round(out));
 }
 
 export function boundCurveSvg({ expr, min = 0, max = 1024, upper = 0, budget = null }) {

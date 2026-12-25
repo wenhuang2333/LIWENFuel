@@ -21,9 +21,9 @@ import {
 // Values
 pub fn admit_v2(@wcet.BoundV2Report, Bytes, Array[Int64], @wcet.AdmitV2Budget) -> @wcet.AdmitV2Report
 
-pub fn analyse(Bytes) -> Array[@plan.BoundResult] raise @wasm.LfError
+pub fn analyse(Bytes, cost? : @cost.CostModel) -> Array[@plan.BoundResult] raise @wasm.LfError
 
-pub fn bound(Bytes, export_name? : String) -> @plan.BoundReport raise @wasm.LfError
+pub fn bound(Bytes, export_name? : String, cost? : @cost.CostModel) -> @plan.BoundReport raise @wasm.LfError
 
 pub fn bound_bounded_json(String, Int64, Int64) -> String
 
@@ -55,13 +55,13 @@ pub fn gc_core_charge_summary(Bytes) -> (Int32, Int64) raise @wasm.LfError
 
 pub fn gc_instrument(Bytes) -> (Bytes, @gcprofile.GcInstrument2Report) raise @wasm.LfError
 
-pub fn govern(Bytes, @cost.PolicyIdentity) -> @instrument.InstrumentV2Result raise @instrument.InstrumentV2Error
+pub fn govern(Bytes, @cost.PolicyIdentity, cost? : @cost.CostModel) -> @instrument.InstrumentV2Result raise @instrument.InstrumentV2Error
 
 pub fn identity_manifest() -> @identity.IdentityManifest
 
-pub fn instrument(Bytes, @instrument.Config) -> @instrument.InstrumentResult raise @wasm.LfError
+pub fn instrument(Bytes, @instrument.Config, cost? : @cost.CostModel) -> @instrument.InstrumentResult raise @wasm.LfError
 
-pub fn instrument_checked(Bytes, @instrument.Config) -> (@instrument.InstrumentResult, @verify.VerifyReport) raise @wasm.LfError
+pub fn instrument_checked(Bytes, @instrument.Config, cost? : @cost.CostModel) -> (@instrument.InstrumentResult, @verify.VerifyReport) raise @wasm.LfError
 
 pub fn instrument_checked_default(Bytes) -> (@instrument.InstrumentResult, @verify.VerifyReport) raise @wasm.LfError
 
@@ -81,11 +81,11 @@ pub fn trace_options(@cost.PolicyIdentity, Int32) -> @trace.TraceOptions?
 
 pub fn verify(Bytes, original? : Bytes, cost? : @cost.CostModel) -> @verify.VerifyReport
 
-pub fn verify_gc_independent(Bytes, Bytes) -> @verify_v2.VerifyV2Report
+pub fn verify_gc_independent(Bytes, Bytes, cost? : @cost.CostModel) -> @verify_v2.VerifyV2Report
 
 pub fn verify_report_json(Bool, String, Array[String], Int32, Int32, Int32, String) -> String
 
-pub fn verify_v2(Bytes, @cost.PolicyIdentity, original? : Bytes, witness? : @cert.OptWitness) -> @verify_v2.VerifyV2Report
+pub fn verify_v2(Bytes, @cost.PolicyIdentity, original? : Bytes, witness? : @cert.OptWitness, cost? : @cost.CostModel) -> @verify_v2.VerifyV2Report
 
 pub fn violation_json(String, Int32, Int32, String) -> String
 

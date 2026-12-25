@@ -18,8 +18,10 @@ pub fn verify_v2(
   policy : @cost.PolicyIdentity,
   witness : @cert.OptWitness?,
   check_gc : Bool,
+  cost? : @cost.CostModel,
 ) -> VerifyV2Report {
-  verify_v2_mode(instrumented, original, policy, witness, check_gc, false)
+  let cm = cost.unwrap_or(@cost.default_cost_model())
+  verify_v2_mode(instrumented, original, policy, witness, check_gc, false, cm)
 }
 
 ///|
@@ -29,8 +31,10 @@ pub fn verify_v2_gc_mode(
   original : Bytes?,
   policy : @cost.PolicyIdentity,
   coalesce : Bool,
+  cost? : @cost.CostModel,
 ) -> VerifyV2Report {
-  verify_v2_mode(instrumented, original, policy, None, true, coalesce)
+  let cm = cost.unwrap_or(@cost.default_cost_model())
+  verify_v2_mode(instrumented, original, policy, None, true, coalesce, cm)
 }
 
 ///|
@@ -41,10 +45,13 @@ fn verify_v2_mode(
   witness : @cert.OptWitness?,
   check_gc : Bool,
   coalesce : Bool,
+  cm : @cost.CostModel,
 ) -> VerifyV2Report {
   let violations : Array[ViolationV2] = []
   if check_gc {
-    let result = verify_gc_v2_mode(instrumented, original, violations, coalesce)
+    let result = verify_gc_v2_mode(
+      instrumented, original, violations, coalesce, cost=cm,
+    )
     return {
       ok: violations.length() == 0,
       level: if original is None { "structural" } else { "original-bound" },
@@ -145,7 +152,6 @@ fn verify_v2_mode(
     }
     sites_by_abs.set(fw.func_index, fw.elided_nan_sites)
   }
-  let cm = @cost.default_cost_model()
   let m0_bodies : Array[@wasm.FuncBody] = []
   let m3_bodies : Array[Array[@wasm.Instr]] = []
   let stack_infos : Array[StackInfoV2?] = Array::make(total_funcs, None)
@@ -232,7 +238,7 @@ fn verify_v2_mode(
   // V4 证书。
   let cert = check_cert_v2(
     m, abi, m3_bodies, original, policy, flags, witness, erased_sha, total_charges,
-    max_seg, violations,
+    max_seg, cm, violations,
   )
   {
     ok: violations.length() == 0,
@@ -420,7 +426,13 @@ fn check_static_quotas_v2(
     v => v
   }
   match policy.memory_quota {
-    Some(q) =>
+    Some(q) => {
+      if mems.length() > 1 {
+        push_violation(
+          violations, VF_106, -1, -1,
+          "memory_quota 不支持多内存模块",
+        )
+      }
       for lim in mems {
         if lim.min > q.max_pages {
           push_violation(
@@ -443,10 +455,17 @@ fn check_static_quotas_v2(
             )
         }
       }
+    }
     None => ()
   }
   match policy.table_quota {
-    Some(q) =>
+    Some(q) => {
+      if tables.length() > 1 {
+        push_violation(
+          violations, VF_106, -1, -1,
+          "table_quota 不支持多表模块",
+        )
+      }
       for lim in tables {
         if lim.min > q.max_elems {
           push_violation(
@@ -469,6 +488,7 @@ fn check_static_quotas_v2(
             )
         }
       }
+    }
     None => ()
   }
   let _ = flags
@@ -637,49 +657,53 @@ fn check_original_binding_v2(
   if orig.start != metered.start {
     ok = false
   }
-  // 透传节：内存/表按策略收紧，其余逐字节相同。
-  let orig_pt : Map[Int, Bytes] = Map([])
-  for (id, payload) in orig.passthrough {
-    orig_pt.set(id, payload)
-  }
-  let met_pt : Map[Int, Bytes] = Map([])
-  for (id, payload) in metered.passthrough {
-    met_pt.set(id, payload)
-  }
-  for (id, payload) in orig.passthrough {
-    let expected = if id == @wasm.SEC_MEMORY {
-      match policy.memory_quota {
-        Some(q) =>
-          try @wasm.tighten_memory_section_max(payload, q.max_pages) catch {
-            _ => payload
-          } noraise {
-            v => v
-          }
-        None => payload
-      }
-    } else if id == @wasm.SEC_TABLE {
-      match policy.table_quota {
-        Some(q) =>
-          try @wasm.tighten_table_section_max(payload, q.max_elems) catch {
-            _ => payload
-          } noraise {
-            v => v
-          }
-        None => payload
-      }
-    } else {
-      payload
-    }
-    match met_pt.get(id) {
-      Some(got) =>
-        if !bytes_eq(got, expected) {
-          ok = false
-        }
-      None => ok = false
-    }
-  }
+  // 透传节：按顺序逐项比对（防止重复 section id 互相覆盖）；内存/表按策略收紧。
   if orig.passthrough.length() != metered.passthrough.length() {
     ok = false
+  } else {
+    let mut pi = 0
+    while pi < orig.passthrough.length() {
+      let (id, payload) = orig.passthrough[pi]
+      let (got_id, got) = metered.passthrough[pi]
+      if id != got_id {
+        ok = false
+      } else {
+        let mut tighten_ok = true
+        let expected = if id == @wasm.SEC_MEMORY {
+          match policy.memory_quota {
+            Some(q) =>
+              try @wasm.tighten_memory_section_max(payload, q.max_pages) catch {
+                _ => {
+                  tighten_ok = false
+                  payload
+                }
+              } noraise {
+                v => v
+              }
+            None => payload
+          }
+        } else if id == @wasm.SEC_TABLE {
+          match policy.table_quota {
+            Some(q) =>
+              try @wasm.tighten_table_section_max(payload, q.max_elems) catch {
+                _ => {
+                  tighten_ok = false
+                  payload
+                }
+              } noraise {
+                v => v
+              }
+            None => payload
+          }
+        } else {
+          payload
+        }
+        if !tighten_ok || !bytes_eq(got, expected) {
+          ok = false
+        }
+      }
+      pi = pi + 1
+    }
   }
   if !ok {
     push_violation(
@@ -762,13 +786,23 @@ fn check_cert_v2(
   erased_sha : String,
   charge_points : Int64,
   max_seg : Int64,
+  cm : @cost.CostModel,
   violations : Array[ViolationV2],
 ) -> @cert.CertificateV2? {
   let mut payload : Bytes? = None
+  let mut cert_count = 0
   for c in m.customs {
     if c.name == @cert.CERT_V2_SECTION_NAME {
+      cert_count = cert_count + 1
       payload = Some(c.payload)
     }
+  }
+  if cert_count > 1 {
+    push_violation(
+      violations, VF_401, -1, -1,
+      "存在重复的 liwenfuel.cert.v2 自定义节：" + cert_count.to_string(),
+    )
+    return None
   }
   let text = match payload {
     Some(p) =>
@@ -796,7 +830,7 @@ fn check_cert_v2(
   } noraise {
     v => v
   }
-  let rs = @cost.ruleset(@cost.default_cost_model())
+  let rs = @cost.ruleset(cm)
   if cert.schema_version != @cert.CERT_V2_SCHEMA_VERSION {
     push_violation(violations, VF_401, -1, -1, "cert schema_version 不受支持")
   }
@@ -833,8 +867,8 @@ fn check_cert_v2(
     Some(f) => f.start_fuel
     None => 0L
   }
-  if cert.start_fuel != want_start {
-    push_violation(violations, VF_403, -1, -1, "cert start_fuel 不一致")
+  if cert.start_fuel < 0L || cert.start_fuel != want_start {
+    push_violation(violations, VF_403, -1, -1, "cert start_fuel 不一致或为负")
   }
   let want_slack = match policy.opt {
     Some(o) => o.max_coalesce_slack
@@ -872,8 +906,10 @@ fn check_cert_v2(
   }
   if flags.has_fuel && flags.is_lazy {
     // bounded_lazy：用 `@verify` 的独立路径级实现重算超额上界。
-    let cm = @cost.default_cost_model()
     let dyn_funcs : Array[Int] = [abi.f_dyn_grow, abi.f_dyn_bulk8, abi.f_dyn_bulk1]
+    if abi.f_dyn_table_fill >= 0 {
+      dyn_funcs.push(abi.f_dyn_table_fill)
+    }
     let scans : Array[@verify.ScanResult] = []
     for body in m3_bodies {
       scans.push(@verify.scan_function(
@@ -914,6 +950,9 @@ fn check_cert_v2(
       }
     }
     None => {
+      if cert.erased_sha256 != erased_sha {
+        push_violation(violations, VF_401, -1, -1, "cert erased_sha256 与独立擦除不一致")
+      }
       if cert.orig_sha256 != cert.erased_sha256 {
         push_violation(violations, VF_401, -1, -1, "cert erased_sha256 不等于 orig_sha256")
       }

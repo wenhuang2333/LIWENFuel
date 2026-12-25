@@ -21,6 +21,6 @@ for (const bundle of ["fixtures/add", "fixtures/add-v2"]) {
       cwd: root,
       encoding: "utf8",
     });
-    assert.equal((out.match(/^OK /gm) ?? []).length, 7);
+    assert.equal((out.match(/^OK /gm) ?? []).length, 14);
   });
 }

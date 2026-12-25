@@ -83,7 +83,11 @@ pub fn gc_cost_sites_v2(
         match site.cost {
           Some(value) => {
             resolved = resolved + 1
-            total = total + value
+            if value > 9223372036854775807L - total {
+              unresolved = unresolved + 1
+            } else {
+              total = total + value
+            }
           }
           None => unresolved = unresolved + 1
         }

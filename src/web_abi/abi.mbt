@@ -313,10 +313,10 @@ fn parse_policy_or_default(
 }
 
 ///|
-/// 解析十进制 i64。
+/// 解析十进制 i64（带溢出检查）。
 fn parse_i64_text(text : String) -> Int64? {
   let t = text.trim()
-  if t.length() == 0 {
+  if t.length() == 0 || t.length() > 21 {
     return None
   }
   let mut i = 0
@@ -328,30 +328,46 @@ fn parse_i64_text(text : String) -> Int64? {
   if i >= t.length() {
     return None
   }
+  let limit : Int64 = if neg { -9223372036854775808L } else { 9223372036854775807L }
+  let cutoff = limit / 10L
+  let cutlim = if neg { -(limit % 10L) } else { limit % 10L }
   let mut v : Int64 = 0L
   while i < t.length() {
     let c = t[i].to_int()
     if c < 0x30 || c > 0x39 {
       return None
     }
-    v = v * 10L + (c - 0x30).to_int64()
+    let d = (c - 0x30).to_int64()
+    if neg {
+      if v < cutoff || (v == cutoff && d > cutlim) {
+        return None
+      }
+      v = v * 10L - d
+    } else {
+      if v > cutoff || (v == cutoff && d > cutlim) {
+        return None
+      }
+      v = v * 10L + d
+    }
     i = i + 1
   }
-  if neg {
-    Some(-v)
-  } else {
-    Some(v)
-  }
+  Some(v)
 }
 
 ///|
-/// JSON 数字或字符串转 i64。
+/// JSON 数字或字符串转 i64（拒绝非精确浮点与溢出）。
 fn json_i64_value(v : @json.Json) -> Int64? {
   match v {
     @json.Number(d, repr~) =>
       match repr {
         Some(s) => parse_i64_text(s)
-        None => Some(d.to_int64())
+        None =>
+          if d.is_nan() || d.is_inf() || d.floor() != d ||
+            d < -9007199254740991.0 || d > 9007199254740991.0 {
+            None
+          } else {
+            Some(d.to_int64())
+          }
       }
     @json.String(s) => parse_i64_text(s)
     _ => None
@@ -374,11 +390,15 @@ fn parse_param_spec(text : String) -> @wcet.ParamConstraint? {
     parse_i64_text(parts[2]),
   ) {
     (Some(idx), Some(min), Some(max)) =>
-      Some({
-        param_idx: idx.to_int(),
-        min,
-        max,
-      })
+      if idx < 0L || idx > 2147483647L {
+        None
+      } else {
+        Some({
+          param_idx: idx.to_int(),
+          min,
+          max,
+        })
+      }
     _ => None
   }
 }
@@ -421,24 +441,40 @@ fn parse_params_json(
             json_i64_value(triple[2]),
           ) {
             (Some(idx), Some(min), Some(max)) =>
-              out.push({ param_idx: idx.to_int(), min, max })
+              if idx < 0L || idx > 2147483647L {
+                return None
+              } else {
+                out.push({ param_idx: idx.to_int(), min, max })
+              }
             _ => return None
           }
         }
       @json.Object(m) => {
-        let idx = match m.get("param_idx") {
-          Some(v) => json_i64_value(v)
-          None =>
-            match m.get("idx") {
-              Some(v) => json_i64_value(v)
-              None => m.get("index").bind(json_i64_value)
+        // 拒绝未知键与重复别名键（param_idx/idx/index 只能出现一个）。
+        let mut idx_key : String? = None
+        for k, _ in m {
+          if k == "param_idx" || k == "idx" || k == "index" {
+            match idx_key {
+              Some(_) => return None
+              None => idx_key = Some(k)
             }
+          } else if k != "min" && k != "max" {
+            return None
+          }
+        }
+        let idx = match idx_key {
+          Some(k) => m.get(k).bind(json_i64_value)
+          None => None
         }
         let min = m.get("min").bind(json_i64_value)
         let max = m.get("max").bind(json_i64_value)
         match (idx, min, max) {
           (Some(idx), Some(min), Some(max)) =>
-            out.push({ param_idx: idx.to_int(), min, max })
+            if idx < 0L || idx > 2147483647L {
+              return None
+            } else {
+              out.push({ param_idx: idx.to_int(), min, max })
+            }
           _ => return None
         }
       }

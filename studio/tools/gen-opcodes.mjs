@@ -7,7 +7,7 @@
 // from this table.
 //
 // Usage:
-//   node tools/gen-opcodes.mjs --source ../code/src/wasm/optable.mbt --out src/opcode-table.js
+//   node tools/gen-opcodes.mjs --source ../src/wasm/optable.mbt --out src/opcode-table.js
 //   node tools/gen-opcodes.mjs --source ... --out ... --check
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";

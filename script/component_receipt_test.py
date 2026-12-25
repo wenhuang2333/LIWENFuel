@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """C4 component receipt contract test.
 
-Builds two instrumented Core modules, a C0 contract description and an opaque
-component artifact, then runs `liwenfuel component-receipt` and
-`check-component-receipt`. Checks the complete receipt, canonical digest
-recomputation, and rejection when any bound part is replaced or rewritten.
+Builds two instrumented Core modules, a C0 contract description and a Component
+Model artifact containing those Core modules, then runs
+`liwenfuel component-receipt` and `check-component-receipt`. Checks the
+complete receipt, canonical digest recomputation, and rejection when any bound
+part is replaced or rewritten.
 
 Usage: python3 script/component_receipt_test.py [--cli PATH]
 Exit: 0 all cases passed; 1 failure.
@@ -271,8 +272,17 @@ def main():
     other_inner_raw, other_inner = write_raw("other-inner", const_module(5))
     contract = work / "contract.json"
     contract.write_text(contract_json() + "\n")
-    component = work / "component.bin"
-    component.write_bytes(b"\0asm\x0d\0\x01\0" + b"component-payload-v1")
+    def write_component(label, *modules):
+        path = work / f"{label}.bin"
+        payload = b"\0asm\x0d\0\x01\0" + b"".join(
+            section(1, m.read_bytes()) for m in modules
+        )
+        path.write_bytes(payload)
+        return path
+
+    component = write_component("component", outer, inner)
+    plain_component = write_component("plain-component", plain, inner)
+    unmetered_component = write_component("unmetered-component", outer_raw, inner)
 
     def job(
         label,
@@ -500,7 +510,12 @@ def main():
 
     # 10. Generation rejects a module that does not import the wiring point.
     rc, doc, _ = generate(
-        job("plain-outer", outer_module=plain, outer_original=plain_raw)
+        job(
+            "plain-outer",
+            outer_module=plain,
+            outer_original=plain_raw,
+            component_path=plain_component,
+        )
     )
     validate("receipt", doc, "plain outer")
     case(
@@ -512,7 +527,12 @@ def main():
 
     # 11. Uninstrumented outer module fails the Core receipt check.
     rc, doc, _ = generate(
-        job("unmetered-outer", outer_module=outer_raw, outer_original=outer_raw)
+        job(
+            "unmetered-outer",
+            outer_module=outer_raw,
+            outer_original=outer_raw,
+            component_path=unmetered_component,
+        )
     )
     validate("receipt", doc, "unmetered outer")
     case(
@@ -560,6 +580,31 @@ def main():
     case(
         "wrong component layer is rejected",
         rc == 3 and status(doc, "CR-401") == "fail",
+    )
+
+    dummy_payload_component = work / "dummy-payload-component.bin"
+    dummy_payload_component.write_bytes(
+        b"\0asm\x0d\0\x01\0" + b"component-payload-v1"
+    )
+    rc, doc, _ = generate(
+        job("dummy-payload-component", component_path=dummy_payload_component)
+    )
+    validate("receipt", doc, "dummy-payload component")
+    case(
+        "component with unparseable body is rejected",
+        rc == 3 and doc["result"] == "rejected"
+        and status(doc, "CR-401") == "fail",
+    )
+
+    missing_inner_component = write_component("missing-inner-component", outer)
+    rc, doc, _ = generate(
+        job("missing-inner-component", component_path=missing_inner_component)
+    )
+    validate("receipt", doc, "missing-inner component")
+    case(
+        "component missing inner core module is rejected",
+        rc == 3 and doc["result"] == "rejected"
+        and status(doc, "CR-401") == "fail",
     )
 
     # 13. Tamper a field without updating the digest.

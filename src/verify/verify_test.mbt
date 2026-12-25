@@ -73,3 +73,33 @@ test "V3 block type index erases equal (no false positive)" {
   }
   assert_false(saw_301)
 }
+
+///|
+/// CV-05 回归：VerifyConfig::default() 默认开启 check_points，剥离证书且移除检查后必须拒绝。
+test "cv05: VerifyConfig default enforces check_points" {
+  assert_true(@verify.VerifyConfig::default().check_points)
+}
+
+///|
+/// CV-10 回归：重复 liwenfuel.cert 自定义节必须被 V4 以 VF-401 拒绝。
+test "cv10: duplicate liwenfuel.cert sections are rejected" {
+  let payload = b"{}"
+  let customs : Array[@wasm.Custom] = [
+    { name: @cert.CERT_SECTION_NAME, payload },
+    { name: @cert.CERT_SECTION_NAME, payload },
+  ]
+  let m : @wasm.Module = {
+    types: [],
+    imports: [],
+    funcs: [],
+    globals: [],
+    exports: [],
+    start: None,
+    codes: [],
+    passthrough: [],
+    customs,
+  }
+  let vs : Array[@verify.Violation] = []
+  @verify.check_v4(m, None, @cost.default_cost_model(), -1, "", 0, 0, 0, vs)
+  assert_true(vs.length() == 1 && vs[0].code == "VF-401")
+}

@@ -929,6 +929,21 @@ pub fn analyze_bound_v2(
   if export_abs < imported || export_abs >= imported + m.codes.length() {
     raise WcetError::WcetExportNotFound("export not found: " + export_name)
   }
+  match m.start {
+    Some(start_idx) => {
+      let e = make_explanation(
+        "START_FUNCTION",
+        start_idx,
+        0,
+        "start",
+        [func_name(start_idx)],
+        "module defines a start function executed during instantiation before the exported entry",
+        "Remove the start function or bound instantiation separately.",
+      )
+      return unbounded_report(sha, export_name, params, [], e)
+    }
+    None => ()
+  }
   // 参数域必须是 $0 \le min \le max$：负参数在无符号解释下会成为巨大的
   // 循环界或 memory.grow 请求，代入上界 max 会低估真实成本。
   for c in params {
@@ -1019,7 +1034,26 @@ pub fn analyze_bound_v2(
   let domain : Array[ParamRange?] = Array::make(pcount, None)
   for c in params {
     if c.param_idx >= 0 && c.param_idx < pcount {
-      domain[c.param_idx] = Some({ min: c.min, max: c.max })
+      match domain[c.param_idx] {
+        Some(prev) => {
+          let lo = if c.min > prev.min { c.min } else { prev.min }
+          let hi = if c.max < prev.max { c.max } else { prev.max }
+          if hi < lo {
+            let e = make_explanation(
+              "INVALID_PARAM_DOMAIN",
+              export_abs,
+              0,
+              "func",
+              [func_name(export_abs)],
+              "conflicting parameter constraints for p" + c.param_idx.to_string(),
+              "Pass a single non-empty interval [min, max] per parameter.",
+            )
+            return unbounded_report(sha, export_name, params, st.proofs, e)
+          }
+          domain[c.param_idx] = Some({ min: lo, max: hi })
+        }
+        None => domain[c.param_idx] = Some({ min: c.min, max: c.max })
+      }
     }
   }
   let result = try analyze_func(st, export_local, domain, []) catch {

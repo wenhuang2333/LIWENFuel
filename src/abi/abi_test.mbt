@@ -267,3 +267,43 @@ fn filter_failed(checks : Array[@abi.AbiCheck], id : String) -> Bool {
   }
   false
 }
+
+///|
+fn append_custom_section(wasm : Bytes, name : String, payload : Bytes) -> Bytes {
+  let out : Array[Byte] = wasm.to_array()
+  let sec_body : Array[Byte] = []
+  let nb = @utf8.encode(name)
+  for b in @wasm.encode_uleb32(nb.length().reinterpret_as_uint()).to_array() {
+    sec_body.push(b)
+  }
+  for b in nb.to_array() {
+    sec_body.push(b)
+  }
+  for b in payload.to_array() {
+    sec_body.push(b)
+  }
+  out.push(b'\x00')
+  for b in @wasm.encode_uleb32(sec_body.length().reinterpret_as_uint()).to_array() {
+    out.push(b)
+  }
+  for b in sec_body {
+    out.push(b)
+  }
+  Bytes::from_array(out)
+}
+
+///|
+test "rejects duplicate liwenfuel.cert custom section (MS-21)" {
+  let (original, metered, contract, map) = fixture()
+  let m = @wasm.decode_module(metered)
+  let mut payload = b""
+  for c in m.customs {
+    if c.name == @cert.CERT_SECTION_NAME {
+      payload = c.payload
+    }
+  }
+  let duplicated = append_custom_section(metered, @cert.CERT_SECTION_NAME, payload)
+  let report = @abi.analyse(original, duplicated, contract, map)
+  assert_eq(report.result, "rejected")
+  assert_true(filter_failed(report.checks, "AB-105"))
+}

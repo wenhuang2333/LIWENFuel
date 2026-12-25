@@ -54,8 +54,8 @@ pub async fn ProcessEngine::invoke(
   for a in args {
     argv.push(a)
   }
-  let (code, out) = @process.collect_stdout(self.wasm5_path, argv)
-  { exit_code: code, stdout: out.text(), stderr: "" }
+  let (code, out, err) = @process.collect_output(self.wasm5_path, argv)
+  { exit_code: code, stdout: out.text(), stderr: err.text() }
 }
 
 ///|

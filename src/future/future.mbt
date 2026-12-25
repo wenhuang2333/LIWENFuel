@@ -1198,6 +1198,9 @@ fn overrun_of(value : Int64) -> Int64 {
 fn total_overrun(frames : Array[FutureFrame]) -> Int64 {
   let mut total = 0L
   for frame in frames {
+    if frame.overrun > 9223372036854775807L - total {
+      return 9223372036854775807L
+    }
     total = total + frame.overrun
   }
   total
@@ -1207,6 +1210,9 @@ fn total_overrun(frames : Array[FutureFrame]) -> Int64 {
 fn total_wait_fuel(waits : Array[FutureWait]) -> Int64 {
   let mut total = 0L
   for wait in waits {
+    if wait.charged_fuel > 9223372036854775807L - total {
+      return 9223372036854775807L
+    }
     total = total + wait.charged_fuel
   }
   total
@@ -1236,6 +1242,10 @@ fn budget_chain_check(
     detail = "the first frame is not a start frame"
   }
   let mut previous = frames[0].settled_balance
+  if frames[0].exit_balance > frames[0].entry_balance {
+    ok = false
+    detail = "frame 0 exit_balance exceeds entry_balance (negative fuel usage)"
+  }
   let mut i = 1
   while i < frames.length() {
     let frame = frames[i]
@@ -1247,6 +1257,11 @@ fn budget_chain_check(
         frame.entry_balance.to_string() +
         " but the previous settled balance was " +
         previous.to_string()
+    } else if frame.exit_balance > frame.entry_balance {
+      ok = false
+      detail = "frame " +
+        frame.index.to_string() +
+        " exit_balance exceeds entry_balance (negative fuel usage)"
     }
     previous = frame.settled_balance
     i = i + 1
@@ -1268,8 +1283,8 @@ fn status_is_unclassified(status : Int32?) -> Bool {
 ///|
 fn frame_closes(frame : FutureFrame) -> Bool {
   match frame.class {
-    "completed" => !frame.trapped && frame.status == Some(0)
-    "fuel_exhausted" => frame.trapped && frame.status == Some(1)
+    "completed" => !frame.trapped && frame.status == Some(0) && frame.exit_balance >= 0L
+    "fuel_exhausted" => frame.trapped && frame.status == Some(1) && frame.exit_balance <= 0L
     "guest_trap" => frame.trapped && frame.status == Some(0)
     "unclassified_trap" => frame.trapped && status_is_unclassified(frame.status)
     _ => false
@@ -1537,6 +1552,21 @@ fn conservation_check(
   let mut outer_used = 0L
   let mut future_used = 0L
   for frame in frames {
+    if frame.fuel_used < 0L {
+      return {
+        id: "CV-504",
+        status: "fail",
+        detail: "frame " + frame.index.to_string() + " has negative fuel usage",
+      }
+    }
+    if frame.self_fuel > 9223372036854775807L - self_sum ||
+      frame.fuel_used > 9223372036854775807L - used_sum {
+      return {
+        id: "CV-504",
+        status: "fail",
+        detail: "fuel accounting overflow in conservation check",
+      }
+    }
     self_sum = self_sum + frame.self_fuel
     used_sum = used_sum + frame.fuel_used
     if frame.role == "poll" {

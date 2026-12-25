@@ -39,3 +39,14 @@ means a usage error. The output is `gc-reference-receipt-check-v1` with
 
 `script/reference_receipt_test.py` exercises the checker against a real probe
 receipt and field-level tampers.
+
+## LFS-2 (`cert-v2` and `admit-v2`)
+
+`receipt_check.py` also includes Python standard-library sub-checks for
+`cert-v2` (`liwenfuel.cert.v2` custom section or JSON, recomputing
+`ruleset_v2_sha256` and checking `--witness` bindings when supplied) and
+`admit-v2` (recomputing multi-dimensional admission decisions). Both checks
+are **envelope-only**: they verify JSON schema/field consistency, digests, and
+declared arithmetic, and do not re-execute guest bytecode or independently
+strip/verify metered WebAssembly instructions. Run `script/reference_v2_test.py`
+to exercise the v2 paths.

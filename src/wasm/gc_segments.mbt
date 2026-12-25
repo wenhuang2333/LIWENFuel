@@ -98,11 +98,22 @@ pub fn scan_data_section_layout(
 /// memory64/table64 按不支持特性拒绝；末尾多余字节按畸形拒绝，与准入
 /// 解码器使用同一套 limits 解析。
 pub fn scan_memory_section(payload : Bytes, base : Int) -> Int raise LfError {
+  scan_memory_section_core(payload, base, true)
+}
+
+///|
+/// 内存节扫描内部入口；`check_order = false` 供类型图/指令清单检查器使用，
+/// 使其能够报告 `memory-limit-min-greater-than-max` 而不是在解析阶段提前中止。
+fn scan_memory_section_core(
+  payload : Bytes,
+  base : Int,
+  check_order : Bool,
+) -> Int raise LfError {
   let r = Reader::new(payload)
   let n = read_u32_seg(r, base)
   let mut i = 0
   while i < n {
-    try read_limits(r) catch {
+    try read_limits_core(r, check_order) catch {
       err => raise seg_rebase(err, base)
     } noraise {
       _ => ()

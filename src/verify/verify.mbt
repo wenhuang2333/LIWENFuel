@@ -21,7 +21,7 @@ pub fn VerifyConfig::default() -> VerifyConfig {
     cost: @cost.default_cost_model(),
     prefix: "__lf_",
     check_lazy: false,
-    check_points: false,
+    check_points: true,
   }
 }
 
@@ -189,15 +189,23 @@ pub fn verify(
 /// 证书本身仍不被信任：这里只取 `enforcement` 字段决定“按哪种策略检查”，
 /// 其余字段由 V4 逐项重算比对。证书畸形时返回 `None`，由 V4 报错。
 fn cert_enforcement(m : @wasm.Module) -> String? {
+  let mut found : Bytes? = None
   for c in m.customs {
     if c.name == @cert.CERT_SECTION_NAME {
-      match @cert.parse_certificate(c.payload) {
-        Some(cert) => return Some(cert.enforcement)
-        None => return None
+      if found is Some(_) {
+        return None
       }
+      found = Some(c.payload)
     }
   }
-  None
+  match found {
+    Some(payload) =>
+      match @cert.parse_certificate(payload) {
+        Some(cert) => Some(cert.enforcement)
+        None => None
+      }
+    None => None
+  }
 }
 
 ///|

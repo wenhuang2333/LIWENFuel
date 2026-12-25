@@ -400,6 +400,9 @@ fn gc3_match_fragment(
   if instrs[i + 6].opcode != 0x53 {
     return None
   }
+  if instrs[i + 7].opcode != 0x04 {
+    return None
+  }
   match instrs[i + 7].imm {
     @wasm.Imm::BlockType(value) => {
       if value != b'\x40' {

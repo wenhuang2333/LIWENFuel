@@ -113,3 +113,25 @@ test "conformance v2: a single engine never claims agreement" {
   let report = @engine.compare_observations([a])
   assert_false(report.all_agree)
 }
+
+///|
+test "conformance v2: zero comparable dimensions never claim agreement" {
+  let a = @engine.EngineObservation::{
+    engine: "v8",
+    return_bits: [],
+    fuel_used: None,
+    stack_cutoff_status: None,
+    quota_status: None,
+    trace_hash: None,
+  }
+  let b = @engine.EngineObservation::{
+    engine: "wasm5",
+    return_bits: [],
+    fuel_used: None,
+    stack_cutoff_status: None,
+    quota_status: None,
+    trace_hash: None,
+  }
+  let report = @engine.compare_observations([a, b])
+  assert_false(report.all_agree)
+}

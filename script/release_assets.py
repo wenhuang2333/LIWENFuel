@@ -68,7 +68,7 @@ def dirty_status(root, output):
 
 def paths(root):
     selected = set(ROLES)
-    selected.update(str(path.relative_to(root)) for path in sorted((root / "docs/schema").glob("*.json")))
+    selected.update(path.relative_to(root).as_posix() for path in sorted((root / "docs/schema").glob("*.json")))
     required = {
         "docs/LFS-1.md", "docs/FEATURE-PROFILES.md", "docs/LIA-0.1.md", "docs/MWCBS.md",
         "docs/evidence/corpus.json", "docs/evidence/corpus.md",

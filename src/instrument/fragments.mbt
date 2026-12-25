@@ -52,9 +52,15 @@ fn op(code : Int) -> @wasm.Instr {
 /// end
 /// ```
 pub fn eager_fragment(idx : Indices, cost : Int, offset : Int) -> Array[@wasm.Instr] {
+  eager_fragment_i64(idx, cost.to_int64(), offset)
+}
+
+///|
+/// 64 位成本版本的 S-EAGER 片段，避免 `Int64 -> Int` 截断。
+pub fn eager_fragment_i64(idx : Indices, cost : Int64, offset : Int) -> Array[@wasm.Instr] {
   [
     mk(0x23, @wasm.Imm::Idx(idx.fuel_global), offset),
-    mk(0x42, @wasm.Imm::I64((cost).to_int64()), offset),
+    mk(0x42, @wasm.Imm::I64(cost), offset),
     op(0x7D), // i64.sub
     mk(0x24, @wasm.Imm::Idx(idx.fuel_global), offset),
     mk(0x23, @wasm.Imm::Idx(idx.fuel_global), offset),
@@ -69,9 +75,15 @@ pub fn eager_fragment(idx : Indices, cost : Int, offset : Int) -> Array[@wasm.In
 ///|
 /// S-LAZY 的计量点：只扣费，不检查（LFS-1 §4.6）。
 pub fn charge_only_fragment(idx : Indices, cost : Int, offset : Int) -> Array[@wasm.Instr] {
+  charge_only_fragment_i64(idx, cost.to_int64(), offset)
+}
+
+///|
+/// 64 位成本版本的 S-LAZY 计量点片段，避免 `Int64 -> Int` 截断。
+pub fn charge_only_fragment_i64(idx : Indices, cost : Int64, offset : Int) -> Array[@wasm.Instr] {
   [
     mk(0x23, @wasm.Imm::Idx(idx.fuel_global), offset),
-    mk(0x42, @wasm.Imm::I64((cost).to_int64()), offset),
+    mk(0x42, @wasm.Imm::I64(cost), offset),
     op(0x7D), // i64.sub
     mk(0x24, @wasm.Imm::Idx(idx.fuel_global), offset),
   ]

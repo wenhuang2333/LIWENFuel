@@ -319,10 +319,10 @@ def run_action(out, runner_temp, budget="3", ready="true", expected=0, home=None
     process = subprocess.run(["bash", "-e", "-o", "pipefail", "-c", run_code], capture_output=True, text=True, env=environment)
     assert process.returncode == expected, (process.returncode, process.stdout, process.stderr)
     values = output_values(output)
-    artifact_dir = Path(values["artifact_dir"])
+    artifact_dir = Path(values["artifact-dir"])
     summary = json.loads((artifact_dir / "audit-summary.json").read_text(encoding="utf-8"))
     validate_summary(summary)
-    assert values["run_id"] == summary["run_id"]
+    assert values["run-id"] == summary["run_id"]
     return artifact_dir, values, summary
 
 
@@ -351,9 +351,9 @@ def run_parser(out, run_id_file, audit_rc, runner_temp, expected):
     )
     assert process.returncode == expected, (process.returncode, process.stdout, process.stderr)
     values = output_values(output)
-    summary = json.loads((Path(values["artifact_dir"]) / "audit-summary.json").read_text(encoding="utf-8"))
+    summary = json.loads((Path(values["artifact-dir"]) / "audit-summary.json").read_text(encoding="utf-8"))
     validate_summary(summary)
-    return Path(values["artifact_dir"]), values, summary
+    return Path(values["artifact-dir"]), values, summary
 
 
 def fake_cli(path, mode):

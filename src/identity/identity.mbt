@@ -565,30 +565,52 @@ pub fn IdentityManifest::to_json(self : IdentityManifest) -> String {
 
 ///|
 fn json_q(s : String) -> String {
-  let b = StringBuilder()
-  let hex = "0123456789abcdef"
-  b.write_char('"')
-  for i in 0..<s.length() {
-    let c = s[i]
-    let code = c.to_int()
+  let out : Array[Byte] = [b'"']
+  let hex = b"0123456789abcdef"
+  for b in @utf8.encode(s).to_array() {
+    let code = b.to_int()
     match code {
-      0x22 => b.write_string("\\\"")
-      0x5C => b.write_string("\\\\")
-      0x08 => b.write_string("\\b")
-      0x0C => b.write_string("\\f")
-      0x0A => b.write_string("\\n")
-      0x0D => b.write_string("\\r")
-      0x09 => b.write_string("\\t")
+      0x22 => {
+        out.push(b'\\')
+        out.push(b'"')
+      }
+      0x5C => {
+        out.push(b'\\')
+        out.push(b'\\')
+      }
+      0x08 => {
+        out.push(b'\\')
+        out.push(b'b')
+      }
+      0x0C => {
+        out.push(b'\\')
+        out.push(b'f')
+      }
+      0x0A => {
+        out.push(b'\\')
+        out.push(b'n')
+      }
+      0x0D => {
+        out.push(b'\\')
+        out.push(b'r')
+      }
+      0x09 => {
+        out.push(b'\\')
+        out.push(b't')
+      }
       _ =>
         if code < 0x20 {
-          b.write_string("\\u00")
-          b.write_char(hex[code >> 4].to_int().unsafe_to_char())
-          b.write_char(hex[code & 0x0F].to_int().unsafe_to_char())
+          out.push(b'\\')
+          out.push(b'u')
+          out.push(b'0')
+          out.push(b'0')
+          out.push(hex[code >> 4])
+          out.push(hex[code & 0x0F])
         } else {
-          b.write_char(code.unsafe_to_char())
+          out.push(b)
         }
     }
   }
-  b.write_char('"')
-  b.to_string()
+  out.push(b'"')
+  @utf8.decode_lossy(Bytes::from_array(out))
 }

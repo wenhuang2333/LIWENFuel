@@ -264,3 +264,35 @@ test "branch_loop_opt demonstrates real opt-v1 savings" {
   }
   assert_true(elided_nan >= 1)
 }
+
+///|
+test "CM-29 base64_decode enforces RFC 4648 padding and zero pad bits" {
+  assert_eq(@web_abi.base64_decode("YQ=="), Some(b"a"))
+  assert_eq(@web_abi.base64_decode("AA"), None)
+  assert_eq(@web_abi.base64_decode("===="), None)
+  assert_eq(@web_abi.base64_decode("AB=="), None)
+}
+
+///|
+test "CM-29 web_bound_v2 rejects unknown and duplicate alias param keys" {
+  let samples = wa_json_array(@web_abi.web_demo_samples()) catch {
+    _ => abort("samples are not a JSON array")
+  }
+  let affine = match samples[1] {
+    @json.Object(m) => m
+    _ => abort("sample is not an object")
+  }
+  let b64 = wa_str(affine, "wasm_base64") catch { _ => abort("no b64") }
+  let unk = wa_obj(
+    @web_abi.web_bound_v2(b64, "process", "[{\"param_idx\":0,\"min\":0,\"max\":1,\"extra\":1}]"),
+  ) catch {
+    _ => abort("bound output is not an object")
+  }
+  assert_false(wa_bool(unk, "ok") catch { _ => true })
+  let dup = wa_obj(
+    @web_abi.web_bound_v2(b64, "process", "[{\"param_idx\":0,\"idx\":0,\"min\":0,\"max\":1}]"),
+  ) catch {
+    _ => abort("bound output is not an object")
+  }
+  assert_false(wa_bool(dup, "ok") catch { _ => true })
+}

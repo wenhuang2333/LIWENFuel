@@ -324,3 +324,31 @@ test "component header rejects empty, truncated, core and wrong-layer bytes" {
     "component artifact has an unsupported component layer",
   )
 }
+
+///|
+test "CR-401 rejects dummy header component and accepts matching core modules (MS-05)" {
+  let job = try @component.parse_component_job(valid_job_text()) catch {
+    _ => abort("job")
+  } noraise {
+    v => v
+  }
+  let contract = "{\"schema_version\":\"contract-description-v1\"," +
+    "\"canonicalization\":\"wit-canonical-v1\"," +
+    "\"package\":{\"namespace\":\"test\",\"name\":\"cmp\",\"version\":\"0.1.0\"}," +
+    "\"types\":[],\"dependencies\":[]," +
+    "\"worlds\":[{\"name\":\"w\",\"imports\":[],\"exports\":[{\"name\":\"run\",\"signature\":\"func()\"}]}]}"
+  let core_a = b"\x00\x61\x73\x6d\x01\x00\x00\x00"
+  let core_b = b"\x00\x61\x73\x6d\x01\x00\x00\x00"
+  let dummy = b"\x00\x61\x73\x6d\x0d\x00\x01\x00payload"
+  let bad = @component.make_component_receipt(
+    job, dummy, contract, core_a, core_a, core_b, core_b,
+  )
+  assert_eq(bad.checks[0].id, "CR-401")
+  assert_eq(bad.checks[0].status, "fail")
+  let good_comp = b"\x00\x61\x73\x6d\x0d\x00\x01\x00\x01\x08\x00\x61\x73\x6d\x01\x00\x00\x00"
+  let good = @component.make_component_receipt(
+    job, good_comp, contract, core_a, core_a, core_b, core_b,
+  )
+  assert_eq(good.checks[0].id, "CR-401")
+  assert_eq(good.checks[0].status, "pass")
+}

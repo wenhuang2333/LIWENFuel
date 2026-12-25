@@ -38,6 +38,7 @@ options(
     "main.mbt": [ "native" ],
     "args.mbt": [ "native" ],
     "parse.mbt": [ "native" ],
+    "parse_wbtest.mbt": [ "native" ],
     "commands.mbt": [ "native" ],
     "receipt_status.mbt": [ "native" ],
     "config.mbt": [ "native" ],

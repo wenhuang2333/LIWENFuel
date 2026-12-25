@@ -131,14 +131,16 @@ for plugin in text_transform finance_nan; do
 done
 
 run_expect 0 "$OUT/run-text_transform.json" \
-  "$CLI" run "$OUT/text_transform.governed.wasm" --engine v8 --invoke process \
-  --arg 97 --fuel "$SANDBOX_FUEL" --json
+  "$CLI" run "$OUT/text_transform.governed.wasm" --original "$PLUGINS/text_transform.wasm" \
+  --witness "$OUT/text_transform.witness.json" --policy "$POLICY" \
+  --engine v8 --invoke process --arg 97 --fuel "$SANDBOX_FUEL" --json
 json_expect "$OUT/run-text_transform.json" class=completed result=65 status=0
 
 # 0/0 is NaN; the policy canonicalizes it, so the observed bits are 0x7fc00000.
 run_expect 0 "$OUT/run-finance_nan.json" \
-  "$CLI" run "$OUT/finance_nan.governed.wasm" --engine v8 --invoke settle \
-  --arg 0 --fuel "$SANDBOX_FUEL" --json
+  "$CLI" run "$OUT/finance_nan.governed.wasm" --original "$PLUGINS/finance_nan.wasm" \
+  --witness "$OUT/finance_nan.witness.json" --policy "$POLICY" \
+  --engine v8 --invoke settle --arg 0 --fuel "$SANDBOX_FUEL" --json
 json_expect "$OUT/run-finance_nan.json" class=completed result=2143289344 status=0
 
 echo
@@ -155,20 +157,28 @@ run_expect 0 "$OUT/govern-malicious_bomb.json" \
 json_expect "$OUT/govern-malicious_bomb.json" ok=true
 
 run_expect 20 "$OUT/run-malicious_bomb.json" \
-  "$CLI" run "$OUT/malicious_bomb.governed.wasm" --engine v8 --invoke run \
-  --fuel "$BOMB_FUEL" --json
+  "$CLI" run "$OUT/malicious_bomb.governed.wasm" --original "$PLUGINS/malicious_bomb.wasm" \
+  --witness "$OUT/malicious_bomb.witness.json" --policy "$POLICY" \
+  --engine v8 --invoke run --fuel "$BOMB_FUEL" --json
 json_expect "$OUT/run-malicious_bomb.json" class=fuel_exhausted status=1 trapped=true
 
-python3 - "$OUT" <<'PY'
+python3 - "$OUT" "$BUDGET" "$BOMB_FUEL" <<'PY'
 import json
 import sys
 from pathlib import Path
 
 out = Path(sys.argv[1])
+budget = int(sys.argv[2])
+bomb_fuel = int(sys.argv[3])
+tt = json.loads((out / "run-text_transform.json").read_text(encoding="utf-8"))
+fn = json.loads((out / "run-finance_nan.json").read_text(encoding="utf-8"))
+mb = json.loads((out / "run-malicious_bomb.json").read_text(encoding="utf-8"))
+fn_val = fn.get("result")
+fn_hex = f" (0x{int(fn_val):08x})" if str(fn_val).isdigit() else ""
 rows = [
-    ("text_transform", "green", "completed", "65"),
-    ("finance_nan", "green", "completed", "2143289344 (0x7fc00000)"),
-    ("malicious_bomb", "red", "fuel_exhausted", "cut off at 1000 fuel"),
+    ("text_transform", "green", tt.get("class"), str(tt.get("result"))),
+    ("finance_nan", "green", fn.get("class"), f"{fn_val}{fn_hex}"),
+    ("malicious_bomb", "red", mb.get("class"), f"cut off at {bomb_fuel} fuel"),
 ]
 print()
 print("| plugin | verdict | observed | result |")
@@ -181,8 +191,8 @@ for name in ("text_transform", "finance_nan", "malicious_bomb"):
     cert = govern.get("cert_v2") or {}
     print(f"{name}: policy_sha256={cert.get('policy_sha256')} passes={','.join(govern.get('enabled_passes') or [])}")
 summary = {"schema_version": "agent-sandbox-demo-v1", "decision": "pass",
-           "budget": 100000, "bomb_fuel": 1000}
-(out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+           "budget": budget, "bomb_fuel": bomb_fuel}
+(out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8", newline="\n")
 PY
 
 echo

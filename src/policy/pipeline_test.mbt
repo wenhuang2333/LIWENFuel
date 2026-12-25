@@ -143,3 +143,33 @@ test "apply_policy_bytes decodes, rewrites, and returns a module" {
   }
   assert_eq(decoded.funcs.length(), 10)
 }
+
+///|
+/// CV-09 回归：返回 GC 引用的函数在启用 stack_depth 时必须 fail-closed，不得静默跳过。
+test "cv09: stack_depth fails closed on GC ref result functions" {
+  let types : Array[Bytes] = [b"\x60\x00\x01\x63\x6e"]
+  let body = t_body([t_ins(0xD0, @wasm.Imm::RefType(0x6E)), t_op(0x0B)])
+  let mod = t_module_full(types, [], [0], [body], [], [], None)
+  let spec : @policy.PolicySpec = {
+    identity: {
+      ..@policy.PolicySpec::disabled().identity,
+      stack_depth: Some(@cost.StackDepthPolicy::{
+        mode: @cost.StackLimitMode::UnitDepth,
+        max_limit: 16,
+        elide_leaf: false,
+      }),
+    },
+  }
+  let rejected = try {
+    let _ = @policy.apply_policy_passes(
+      mod, spec, @policy.PolicyBases::from_module(mod),
+    )
+    false
+  } catch {
+    @policy.PolicyError::UnsupportedFeature(_) => true
+    _ => false
+  } noraise {
+    x => x
+  }
+  assert_true(rejected)
+}

@@ -2,6 +2,7 @@
 
 import { decodeModule } from "./wasm.js";
 import { base64ToBytes } from "./web-core-client.js";
+import { parseJson } from "./json.js";
 
 export const SHOWCASE_DEFAULT_ID = "branch_loop_opt";
 export const SHOWCASE_SAMPLE_IDS = ["branch_loop_opt", "sandbox_all", "affine_loop", "tail_recursive"];
@@ -135,7 +136,7 @@ export async function generateShowcaseFiles({
     sha256Bytes(govBytes),
     sha256Text(costTableText),
   ]);
-  const costJson = JSON.parse(costTableText);
+  const costJson = parseJson(costTableText);
   const ruleId = String(costJson.rule_id || "29c4f2e4f979920a");
   const now = new Date().toISOString();
 
@@ -171,7 +172,7 @@ export async function generateShowcaseFiles({
       charge_points: Number(stats.opt_charge_points ?? stats.charge_points ?? 0),
       max_segment_cost: maxSegCost,
       dynamic_sites: {
-        grow: Number(stats.mem_rewrites ?? 0),
+        grow: 0,
         bulk8: 0,
         bulk1: 0,
       },
@@ -182,7 +183,7 @@ export async function generateShowcaseFiles({
 
   const verifyJson = {
     ok: Boolean(verify.ok),
-    verification_level: "full",
+    verification_level: String(verify.level || "original-bound"),
     erased_sha256: String(verify.erased_sha256 || ""),
     violations: (verify.violations ?? []).map((v) => ({
       code: String(v.code || "ERR"),
@@ -255,11 +256,11 @@ export async function generateShowcaseFiles({
     files: manifestFiles,
     commands: [
       { label: "govern", exit: 0, argv: ["liwenfuel", "govern", origName, "-o", govName, "--trace"] },
-      { label: "verify-v2", exit: 0, argv: ["liwenfuel", "verify-v2", govName, "--original", origName] },
+      { label: "verify --v2", exit: 0, argv: ["liwenfuel", "verify", "--v2", govName, "--original", origName] },
       ...boundsByExport.map(({ exportEntry }) => ({
-        label: `bound:${exportEntry.name}`,
+        label: `bound --v2:${exportEntry.name}`,
         exit: 0,
-        argv: ["liwenfuel", "bound-v2", origName, "--export", exportEntry.name],
+        argv: ["liwenfuel", "bound", origName, "--v2", "--export", exportEntry.name],
       })),
     ],
     issues: [],

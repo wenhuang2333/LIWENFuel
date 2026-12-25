@@ -385,13 +385,20 @@ pub fn check_v1(
   // `G_FUEL` 的初值从 1000 改成 1_000_000 仍是合法模块，但实例化预算
   // （尤其是 start function 阶段）已经与收据不符。与收据数值的绑定在 V4。
   match global_init_const(m, abi.fuel_global) {
-    Some((ty, _)) =>
+    Some((ty, v)) =>
       if ty.to_int() != 0x7E {
         violations.push({
           code: "VF-105",
           func: -1,
           offset: -1,
           message: "G_FUEL initializer is not i64.const",
+        })
+      } else if v < 0L {
+        violations.push({
+          code: "VF-105",
+          func: -1,
+          offset: -1,
+          message: "G_FUEL initial value must be non-negative, got " + v.to_string(),
         })
       }
     None =>

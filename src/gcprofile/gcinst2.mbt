@@ -1100,7 +1100,7 @@ fn gc5_match_runtime(
   instrs : Array[@wasm.Instr],
   i : Int,
   idx : Gc5Indices,
-) -> (Int, Int, Int64)? {
+) -> (Int64, Int64, Int64)? {
   if i + 24 >= instrs.length() {
     return None
   }
@@ -1175,7 +1175,7 @@ fn gc5_match_runtime(
   if instrs[i + 23].opcode != 0x23 || gc3_imm_idx(instrs[i + 23].imm) != Some(len) {
     return None
   }
-  Some((base.to_int(), per_unit.to_int(), threshold))
+  Some((base, per_unit, threshold))
 }
 
 ///|
@@ -1197,7 +1197,7 @@ priv enum Gc5ErasedCharge {
   /// GC 静态预扣：擦除后下标、子操作码、金额、片段偏移
   GcStatic(Int, Int, Int64, Int)
   /// GC 运行期预扣：擦除后下标、子操作码、base、per_unit、阈值、片段偏移
-  GcRuntime(Int, Int, Int, Int, Int64, Int)
+  GcRuntime(Int, Int, Int64, Int64, Int64, Int)
 }
 
 ///|
@@ -1567,7 +1567,7 @@ fn gc5_strip_body(
         }
         match gc_exp.get(index) {
           Some(Gc5ExpectedCharge::Runtime(eb, ep, et)) =>
-            if eb != base || ep != per_unit || et != threshold {
+            if eb.to_int64() != base || ep.to_int64() != per_unit || et != threshold {
               raise @wasm.LfError::Malformed(
                 "runtime fragment does not match gc-cost-v2",
                 offset,

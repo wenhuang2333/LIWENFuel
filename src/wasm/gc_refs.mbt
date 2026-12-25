@@ -508,13 +508,13 @@ fn shape_scan_ref_globals(
       raise LfError::Malformed("bad global mutability", base + mut_off)
     }
     global_mutable.push(mutability == 1)
-    global_types.push(value_type)
     let before = const_uses.length()
     shape_scan_ref_const_expr_typed(
       r, base, uses, const_uses, const_global_uses, const_type_uses,
       imported_global_count + i, func_types, global_types,
       value_type, "global initializer",
     )
+    global_types.push(value_type)
     // 全局初始化表达式中的 `ref.func` 同样声明该函数。
     let mut j = before
     while j < const_uses.length() {
@@ -859,7 +859,7 @@ fn shape_scan_ref_const_expr_typed(
         offset: base + off + 1,
         available: available_globals,
       })
-      if value >= 0 && value < global_types.length() {
+      if value >= 0 && value < available_globals && value < global_types.length() {
         actual = global_types[value]
         types.push(global_types[value])
       } else {
@@ -894,7 +894,10 @@ fn shape_scan_ref_const_expr_typed(
         pushed = pushed - 1
         actual = kind
       } else {
-        known = false
+        raise LfError::Malformed(
+          "constant expression arithmetic stack underflow or type mismatch",
+          base + off,
+        )
       }
     } else if v == 0xFB {
       known = false
@@ -907,7 +910,13 @@ fn shape_scan_ref_const_expr_typed(
             base + off,
           )
       }
-      let _ = name
+      if sub != 0x1C && sub != 0x00 && sub != 0x01 && sub != 0x06 &&
+        sub != 0x07 && sub != 0x08 {
+        raise LfError::Unsupported(
+          "constant expression GC " + name,
+          base + off,
+        )
+      }
       let imms = parse_gc_immediates(r, base, sub, None)
       for imm in imms {
         if imm.kind == "heaptype" {

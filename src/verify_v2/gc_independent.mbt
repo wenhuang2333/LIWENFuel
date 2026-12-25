@@ -70,7 +70,7 @@ fn gc_core_cost_v2(
         match ins.imm {
           @wasm.Imm::Idx(t) =>
             if t < imported_funcs {
-              Some(@cost.IMPORT_CALL_COST)
+              Some(cm.import_call_cost)
             } else {
               Some(cost)
             }
@@ -400,7 +400,7 @@ fn gc_match_runtime_v2(
   g_len : Int,
   f_exhaust : Int,
   f_overflow : Int,
-) -> (Int, Int, Int64)? {
+) -> (Int64, Int64, Int64)? {
   if i + 24 >= instrs.length() {
     return None
   }
@@ -433,16 +433,16 @@ fn gc_match_runtime_v2(
     return None
   }
   let per_unit = match instrs[i + 9].imm {
-    @wasm.Imm::I64(v) => v.to_int()
-    _ => 0
+    @wasm.Imm::I64(v) => v
+    _ => return None
   }
   let base = match instrs[i + 13].imm {
-    @wasm.Imm::I64(v) => v.to_int()
-    _ => 0
+    @wasm.Imm::I64(v) => v
+    _ => return None
   }
   let threshold = match instrs[i + 3].imm {
     @wasm.Imm::I64(v) => v
-    _ => 0L
+    _ => return None
   }
   Some((base, per_unit, threshold))
 }
@@ -455,7 +455,7 @@ priv enum GcChargeV2 {
   /// GC 静态：擦除后位置、子操作码、金额
   Static(Int, Int, Int64)
   /// GC 运行期：擦除后位置、子操作码、base、per_unit、threshold
-  Runtime(Int, Int, Int, Int, Int64)
+  Runtime(Int, Int, Int64, Int64, Int64)
 }
 
 ///|
@@ -798,7 +798,7 @@ fn gc_strip_body_v2(
         }
         match gc_exp.get(pos) {
           Some(GcExpectedV2::Runtime(eb, ep, et)) =>
-            if eb != base || ep != per_unit || et != threshold {
+            if eb.to_int64() != base || ep.to_int64() != per_unit || et != threshold {
               push_violation(
                 violations, VF_803, body_index, pos,
                 "运行期片段的 base/per_unit/threshold 与 gc-cost-v2 不一致",
@@ -853,8 +853,13 @@ pub fn verify_gc_v2(
   metered_bytes : Bytes,
   original : Bytes?,
   violations : Array[ViolationV2],
+  cost? : @cost.CostModel,
 ) -> GcVerifyResultV2 {
-  verify_gc_v2_mode(metered_bytes, original, violations, false)
+  match cost {
+    Some(cm) =>
+      verify_gc_v2_mode(metered_bytes, original, violations, false, cost=cm)
+    None => verify_gc_v2_mode(metered_bytes, original, violations, false)
+  }
 }
 
 ///|
@@ -864,6 +869,7 @@ pub fn verify_gc_v2_mode(
   original : Bytes?,
   violations : Array[ViolationV2],
   coalesce : Bool,
+  cost? : @cost.CostModel,
 ) -> GcVerifyResultV2 {
   let m = try @wasm.decode_module_gc_v2(metered_bytes) catch {
     e => {
@@ -901,7 +907,7 @@ pub fn verify_gc_v2_mode(
   ) {
     return { checked: false, sites: 0, core_runs: 0, erased_sha256: "" }
   }
-  let cm = @cost.default_cost_model()
+  let cm = cost.unwrap_or(@cost.default_cost_model())
   let imported_funcs = m.imported_func_count()
   let erased_codes : Array[@wasm.FuncBody] = []
   let sites : Array[Int] = []
@@ -929,7 +935,7 @@ pub fn verify_gc_v2_mode(
     } noraise {
       v => v
     }
-    let runs = try gc_core_runs_v2(instrs, cm, imported_funcs) catch {
+    let runs = try gc_core_runs_v2_mode(instrs, cm, imported_funcs, coalesce) catch {
       _ => []
     } noraise {
       v => v

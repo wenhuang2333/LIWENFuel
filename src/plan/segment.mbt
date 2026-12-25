@@ -120,6 +120,7 @@ pub fn Planner::plan_func(self : Planner, func_index : Int, body : @wasm.FuncBod
     segments: [],
     dynamic_sites: [],
     max_segment_cost: 0,
+    cost_overflow: false,
   }
   plan_seq(ctx, tree, 0, true)
   let dyn_sites = []
@@ -133,8 +134,8 @@ pub fn Planner::plan_func(self : Planner, func_index : Int, body : @wasm.FuncBod
     }
   }
   // 路径级超额上界必须用完整的平铺指令流解析分支目标；
-  // 无动态指令时才有必要算（否则调用方会直接拒绝）。
-  let overrun = if dyn_unbounded {
+  // 无动态指令且未溢出时才有必要算（否则调用方会直接拒绝）。
+  let overrun = if dyn_unbounded || ctx.cost_overflow {
     -1
   } else {
     max_overrun_paths(body.instrs, ctx.segments)
@@ -142,7 +143,7 @@ pub fn Planner::plan_func(self : Planner, func_index : Int, body : @wasm.FuncBod
   {
     func_index,
     segments: ctx.segments,
-    max_segment_cost: ctx.max_segment_cost,
+    max_segment_cost: if ctx.cost_overflow { -1 } else { ctx.max_segment_cost },
     dynamic_sites: dyn_sites,
     dynamic_unbounded: dyn_unbounded,
     overrun,
@@ -157,6 +158,7 @@ priv struct PlanCtx {
   segments : Array[Segment]
   dynamic_sites : Array[(Int, Int)]
   mut max_segment_cost : Int
+  mut cost_overflow : Bool
 }
 
 ///|
@@ -256,19 +258,19 @@ fn plan_seq(ctx : PlanCtx, items : Array[Tree], base_index : Int, is_entry : Boo
 priv struct SegState {
   start_index : Int
   mut length : Int
-  mut cost : Int
+  mut cost : Int64
   mut offset : Int
   is_loop_head : Bool
   is_entry : Bool
   mut closed : Bool
-  /// 本段内最后一条 `call` 的目标索引（无调用为 -1）
+  /// 本段内最后一条 `call` 的目标索引（间接/引用调用记 0 以触发检查点；无调用为 -1）
   mut call_target : Int
 }
 
 ///|
 /// 新建分段。
 fn SegState::new(start_index : Int, is_entry : Bool) -> SegState {
-  { start_index, length: 0, cost: 0, offset: -1, is_loop_head: false, is_entry, closed: false, call_target: -1 }
+  { start_index, length: 0, cost: 0L, offset: -1, is_loop_head: false, is_entry, closed: false, call_target: -1 }
 }
 
 ///|
@@ -278,12 +280,23 @@ fn SegState::add(self : SegState, ctx : PlanCtx, instr : @wasm.Instr) -> Unit {
     self.offset = instr.offset
   }
   self.length = self.length + 1
-  self.cost = self.cost + instr_cost(ctx, instr)
-  // 记下段内最后一条调用指令的目标；用于判定该段是否为检查点。
+  let c = instr_cost(ctx, instr).to_int64()
+  if c < 0L || self.cost > 2147483647L - c {
+    ctx.cost_overflow = true
+    self.cost = 2147483647L
+  } else {
+    self.cost = self.cost + c
+  }
+  // 记下段内最后一条调用指令；间接/引用调用同样必须先检查燃料（LFS-1 §4.4.2）。
   if instr.opcode == 0x10 || instr.opcode == 0x12 {
     match instr.imm {
       @wasm.Imm::Idx(t) => self.call_target = t
       _ => ()
+    }
+  } else if instr.opcode == 0x11 || instr.opcode == 0x13 ||
+    instr.opcode == 0x14 || instr.opcode == 0x15 {
+    if self.call_target < 0 {
+      self.call_target = 0
     }
   }
 }
@@ -295,18 +308,24 @@ fn SegState::close(self : SegState, ctx : PlanCtx) -> Unit {
     return
   }
   self.closed = true
-  if self.cost > 0 {
+  if self.cost > 0L {
+    let seg_cost = if self.cost > 2147483647L {
+      ctx.cost_overflow = true
+      2147483647
+    } else {
+      self.cost.to_int()
+    }
     ctx.segments.push({
       start_index: self.start_index,
       length: self.length,
-      cost: self.cost,
+      cost: seg_cost,
       offset: self.offset,
       is_loop_head: self.is_loop_head,
       is_entry: self.is_entry,
       call_target: self.call_target,
     })
-    if self.cost > ctx.max_segment_cost {
-      ctx.max_segment_cost = self.cost
+    if seg_cost > ctx.max_segment_cost {
+      ctx.max_segment_cost = seg_cost
     }
   }
 }
@@ -338,7 +357,7 @@ fn instr_cost(ctx : PlanCtx, instr : @wasm.Instr) -> Int {
 /// 指令是否终结当前分段。
 fn is_terminator(instr : @wasm.Instr) -> Bool {
   match instr.opcode {
-    0x0C | 0x0D | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 | 0x04 | 0x05 | 0x0B |
+    0x0C | 0x0D | 0x0E | 0x0F | 0x12 | 0x13 | 0x15 | 0x00 | 0x04 | 0x05 | 0x0B |
     0xD5 | 0xD6 => true
     _ => false
   }
@@ -348,7 +367,7 @@ fn is_terminator(instr : @wasm.Instr) -> Bool {
 /// 指令是否是无条件转移（其后为死区）。
 fn is_unconditional(instr : @wasm.Instr) -> Bool {
   match instr.opcode {
-    0x0C | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 => true
+    0x0C | 0x0E | 0x0F | 0x12 | 0x13 | 0x15 | 0x00 => true
     _ => false
   }
 }

@@ -22,12 +22,23 @@ pub fn check_v4(
   max_overrun_fuel : Int,
   violations : Array[Violation],
 ) -> Unit {
-  // 找到证书自定义节
+  // 找到证书自定义节；拒绝重复的 `liwenfuel.cert` 节以防解析分歧。
   let mut cert_payload : Bytes? = None
+  let mut cert_count = 0
   for c in instrumented.customs {
     if c.name == @cert.CERT_SECTION_NAME {
+      cert_count = cert_count + 1
       cert_payload = Some(c.payload)
     }
+  }
+  if cert_count > 1 {
+    violations.push({
+      code: "VF-401",
+      func: -1,
+      offset: -1,
+      message: "duplicate liwenfuel.cert custom sections: " + cert_count.to_string(),
+    })
+    return
   }
   match cert_payload {
     None => () // 无证书：V4 不适用

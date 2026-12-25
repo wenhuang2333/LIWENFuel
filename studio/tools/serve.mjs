@@ -17,6 +17,10 @@ function arg(name, fallback) {
 }
 
 const port = Number.parseInt(arg("--port", "4173"), 10);
+if (!Number.isInteger(port) || port < 0 || port > 65535) {
+  console.error(`invalid --port: ${arg("--port", "4173")} (expected 0..65535)`);
+  process.exit(2);
+}
 const root = resolve(arg("--root", "."));
 
 const MIME = {
@@ -29,6 +33,8 @@ const MIME = {
   ".md": "text/markdown; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
   ".ico": "image/x-icon",
 };
 
@@ -61,6 +67,11 @@ const server = createServer(async (req, res) => {
     res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
     res.end("not found");
   }
+});
+
+server.on("error", (err) => {
+  console.error(`server failed: ${err.message}`);
+  process.exit(1);
 });
 
 server.listen(port, "127.0.0.1", () => {

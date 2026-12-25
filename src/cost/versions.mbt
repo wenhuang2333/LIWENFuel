@@ -89,6 +89,10 @@ pub fn support_status(id : String) -> String {
 }
 
 ///|
+/// LFS-2 `table.fill`（`0xFC11`）每元素动态成本（由插桩器与验证器共享，不改变已冻结的 cost-v1）。
+pub const TABLE_FILL_PER_ELEMENT : Int = 1
+
+///|
 /// cost-v2 的候选动态成本（评估用，不启用）。
 ///
 /// 决策 §5 要求区分成功、失败与零长度；这里的候选形式是
@@ -102,7 +106,7 @@ pub fn cost_v2_table_cost(op : Int, n : Int64, success : Bool) -> Int64? {
     return None
   }
   let base = 100L
-  let per_element = 1L
+  let per_element = (TABLE_FILL_PER_ELEMENT).to_int64()
   match op {
     // table.grow / table.fill
     0xFC0F | 0xFC11 => {

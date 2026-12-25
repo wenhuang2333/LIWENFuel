@@ -165,3 +165,19 @@ test "FR-04 br_on_non_null terminates segment and opens a new one" {
   assert_eq(p.segments[1].cost, 2)
   assert_eq(p.max_segment_cost, 3)
 }
+
+///|
+test "CM-05 max_overrun_paths does not share branch jump lists" {
+  // block { block { i32.const 1; br 0 }; i32.const 2; br 0 }; i32.const 3; end
+  // If jumps arrays were aliased, inner br 0 and outer br 0 would share targets
+  // and create a false backward edge / cycle returning -1.
+  let m = @wasm.decode_module(
+    build_module_with_body(
+      b"\x02\x40\x02\x40\x41\x01\x0c\x00\x0b\x41\x02\x0c\x00\x0b\x41\x03\x0b",
+    ),
+  )
+  let planner = @plan.Planner::new(@cost.default_cost_model(), 0)
+  let p = planner.plan_func(0, m.codes[0])
+  let overrun = @plan.max_overrun_paths(m.codes[0].instrs, p.segments)
+  assert_true(overrun >= 0)
+}

@@ -302,7 +302,13 @@ fn shape_scan_const_expr(
             base + off,
           )
       }
-      let _ = name
+      if sub != 0x1C && sub != 0x00 && sub != 0x01 && sub != 0x06 &&
+        sub != 0x07 && sub != 0x08 {
+        raise LfError::Unsupported(
+          "constant expression GC " + name,
+          base + off,
+        )
+      }
       let imms = parse_gc_immediates(r, base, sub, None)
       for imm in imms {
         if imm.kind == "heaptype" {
@@ -564,9 +570,11 @@ fn shape_scan_code_section(
     let br = Reader::new(body)
     let groups = read_u32_inv(br, body_abs)
     let mut g = 0
+    let mut total_locals = 0L
     while g < groups {
       let count = read_u32_inv(br, body_abs)
-      if count > 1000000 {
+      total_locals = total_locals + count.to_int64()
+      if count > 100000 || total_locals > 100000L {
         raise LfError::LimitExceeded("local count")
       }
       shape_scan_valtype(br, body_abs, "local", uses)

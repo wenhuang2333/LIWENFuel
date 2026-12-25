@@ -289,6 +289,9 @@ fn decode_imm(
     }
     ImmKind::BrTable => {
       let n = u32_index(read_uleb32(r))
+      if n > 65536 {
+        raise LfError::LimitExceeded("br_table target count")
+      }
       let targets = []
       let mut i = 0
       while i < n {

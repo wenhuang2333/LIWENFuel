@@ -201,3 +201,64 @@ test "admit-v2 rejects a report without a numeric memory bound" {
   }
   assert_true(seen)
 }
+
+///|
+/// CV-19 回归：bounded 报告同时缺少 fuel_poly 与 fuel_upper 时必须拒收。
+test "cv19: admit-v2 rejects bounded report missing both fuel_poly and fuel_upper" {
+  let (report, bytes) = loop_admit_fixture()
+  let forged = { ..report, fuel_poly: None, fuel_upper: None }
+  let a = @wcet.admit_v2(forged, bytes, [], {
+    fuel: 1000000L,
+    depth: 10,
+    mem_pages: 100L,
+  })
+  assert_eq(a.decision, "reject")
+  let mut seen = false
+  for v in a.violations {
+    if v.contains("fuel_bound_missing") {
+      seen = true
+    }
+  }
+  assert_true(seen)
+}
+
+///|
+/// TR-04 回归：含 start 函数的模块不得返回 bounded。
+test "tr04: bound-v2 marks modules with start function unbounded" {
+  // type ()->(), func 0, export "run"=0, start=0, code [end]
+  let bytes = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x07\x07\x01\x03run\x00\x00" +
+    b"\x08\x01\x00" +
+    b"\x0a\x04\x01\x02\x00\x0b"
+  let r = @wcet.analyze_bound_v2(bytes, "run", [])
+  assert_eq(r.status, "unbounded")
+  match r.explanation {
+    Some(e) => assert_eq(e.reason_code, "START_FUNCTION")
+    None => fail("expected START_FUNCTION explanation")
+  }
+}
+
+///|
+/// CV-04 回归：仿射循环体内含 br_on_null 回边时不得判为 bounded。
+test "cv04: br_on_null back-edge inside affine loop is unbounded" {
+  // i32.const 0; local.set 0; loop; ref.null func; br_on_null 0; i+=1; i<10; br_if 0; end; end
+  let body = wc_body(
+    wc_cat([
+      i32c(0),
+      lset(0),
+      [0x03, 0x40, 0xD0, 0x70, 0xD5, 0x00],
+      lget(0),
+      i32c(1),
+      [0x6A],
+      lset(0),
+      lget(0),
+      i32c(10),
+      [0x49, 0x0D, 0x00, 0x0B, 0x0B],
+    ]),
+  )
+  let bytes = wc_single_function([0x7F], body)
+  let r = @wcet.analyze_bound_v2(bytes, "run", [])
+  assert_eq(r.status, "unbounded")
+}

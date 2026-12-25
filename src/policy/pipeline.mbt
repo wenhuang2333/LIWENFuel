@@ -313,17 +313,33 @@ pub fn apply_policy_passes(
         }
         if is_mem0 {
           has_mem_grow = true
+        } else if has_mem {
+          raise PolicyError::UnsupportedFeature(
+            "memory_quota does not support multi-memory index != 0",
+          )
         }
       } else if ins.opcode == 0xFC0F {
         match ins.imm {
-          @wasm.Imm::Idx(t) =>
+          @wasm.Imm::Idx(t) => {
+            if has_tbl && t != 0 {
+              raise PolicyError::UnsupportedFeature(
+                "table_quota does not support multi-table index != 0",
+              )
+            }
             if !table_sites.contains(t) {
               table_sites.push(t)
             }
-          @wasm.Imm::U32(t) =>
+          }
+          @wasm.Imm::U32(t) => {
+            if has_tbl && t != 0 {
+              raise PolicyError::UnsupportedFeature(
+                "table_quota does not support multi-table index != 0",
+              )
+            }
             if !table_sites.contains(t) {
               table_sites.push(t)
             }
+          }
           _ => ()
         }
       }
@@ -541,6 +557,7 @@ pub fn apply_policy_passes(
   let mut nan_inserts = 0
   let mut mem_rewrites = 0
   let mut tbl_rewrites = 0
+  let mut stack_guarded = 0
   fi = 0
   while fi < mod.codes.length() {
     let mut b = mod.codes[fi]
@@ -558,7 +575,13 @@ pub fn apply_policy_passes(
       tbl_rewrites = tbl_rewrites + t
     }
     let ft = func_type_or_error(mod, n_imp_f + fi)
-    if has_stack && !has_gc_ref_result(ft.results) {
+    if has_stack {
+      if has_gc_ref_result(ft.results) {
+        raise PolicyError::UnsupportedFeature(
+          "stack_depth guard cannot wrap GC reference result type in function " +
+          (n_imp_f + fi).to_string(),
+        )
+      }
       let bt = if ft.results.length() <= 1 {
         result_blocktype(ft.results, 0)
       } else {
@@ -571,6 +594,7 @@ pub fn apply_policy_passes(
       }
       let w = weights[fi]
       b = rewrite_body_stack_depth(b, bt, w, w, g_depth, g_depth_max, g_status)
+      stack_guarded = stack_guarded + 1
     }
     new_codes.push(b)
     fi = fi + 1
@@ -613,7 +637,7 @@ pub fn apply_policy_passes(
     nan_inserts,
     mem_rewrites,
     tbl_rewrites,
-    stack_guarded: if has_stack { mod.codes.length() } else { 0 },
+    stack_guarded,
     appended_globals: new_globals.length(),
     appended_functions: appended_funcs.length(),
     appended_types: appended_types.length(),

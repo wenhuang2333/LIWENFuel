@@ -467,16 +467,39 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
       max_body_executions: 0L,
       control_flow_opcodes: [],
     }
+    let mut v2_param_kinds : Array[Byte] = []
+    for e in decoded.exports {
+      if e.kind == 0x00 && e.name == export_name {
+        match (try @wasm.func_type_of(decoded, e.index) catch { _ => None } noraise { t => t }) {
+          Some(ft) => v2_param_kinds = ft.params
+          None => ()
+        }
+        break
+      }
+    }
+    let v2_v8_args : Array[String] = []
+    let mut v2_arg_index = 0
+    while v2_arg_index < opts.args.length() {
+      let argument = opts.args[v2_arg_index]
+      if v2_arg_index < v2_param_kinds.length() &&
+        v2_param_kinds[v2_arg_index] == 0x7e &&
+        !argument.has_prefix("i64:") {
+        v2_v8_args.push("i64:" + argument)
+      } else {
+        v2_v8_args.push(argument)
+      }
+      v2_arg_index = v2_arg_index + 1
+    }
     let engines : Array[@gcprofile.GcRunEngineReport] = []
     let incomparable : Array[@gcprofile.GcRunIncomparable] = []
     if engine == "v8" || engine == "both" {
       let (original_side, original_version) = gc_run_v8_side(
-        original, export_name, opts.args, -1L, false,
+        original, export_name, v2_v8_args, -1L, false,
       )
       let (metered_side, metered_version) = gc_run_v8_side(
         metered,
         export_name,
-        opts.args,
+        v2_v8_args,
         (if budget_explicit { budget } else { -1L }),
         budget_explicit,
       )
@@ -678,6 +701,15 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
       )
       return 1
     }
+  }
+  match opts.receipt {
+    Some(_) => {
+      eprintln(
+        "gc-run: --receipt is only supported with --profile gc-restricted-2",
+      )
+      return 1
+    }
+    None => ()
   }
   let check = try
     @gcprofile_legacy.gc_instrument_check_v1(original, metered, None)

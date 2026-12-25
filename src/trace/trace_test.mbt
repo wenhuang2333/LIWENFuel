@@ -394,3 +394,51 @@ test "trace options follow the policy mode" {
   assert_eq(bitmap.base_offset, 65536)
   assert_false(bitmap.include_edges)
 }
+
+///|
+test "CM-29 LCOV strips CR and LF from source_file" {
+  let summary = @trace.decode_edge_bitmap(Bytes::from_array([0x01]), {
+    base_offset: 0,
+    entries: [
+      @trace.EdgeTableEntry::{
+        edge_ordinal: 0,
+        func_idx: 0,
+        instr_offset: 1,
+        region_id: 0,
+      },
+    ],
+  })
+  let lcov = @trace.render_lcov(summary, "src/a\r\nSF:evil.mbt")
+  assert_true(lcov.contains("SF:src/aSF:evil.mbt\n"))
+  assert_false(lcov.contains("\nSF:evil.mbt"))
+}
+
+///|
+test "CM-14 bitmap_base_offset rejects imported memory 0 and min >= 32768" {
+  let imported_mem : @wasm.Module = {
+    types: [],
+    imports: [
+      { module_name: "env", field_name: "mem", kind: b'\x02', desc: b"\x00\x01" },
+    ],
+    funcs: [],
+    globals: [],
+    exports: [],
+    start: None,
+    codes: [],
+    passthrough: [],
+    customs: [],
+  }
+  assert_eq(@trace.bitmap_base_offset(imported_mem), None)
+  let huge_mem : @wasm.Module = {
+    types: [],
+    imports: [],
+    funcs: [],
+    globals: [],
+    exports: [],
+    start: None,
+    codes: [],
+    passthrough: [(@wasm.SEC_MEMORY, b"\x01\x00\x80\x80\x02")],
+    customs: [],
+  }
+  assert_eq(@trace.bitmap_base_offset(huge_mem), None)
+}

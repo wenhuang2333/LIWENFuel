@@ -103,7 +103,7 @@ fn build_over_cfg(instrs : Array[@wasm.Instr], segs : Array[SegReq]) -> OverCfg 
     i = i + 1
   }
   // 第二遍：解析分支目标。标签栈与第一遍同构，但此时 end 位置已全部就绪。
-  let jumps : Array[Array[Int]] = Array::make(n, [])
+  let jumps : Array[Array[Int]] = Array::makei(n, fn(_) { [] })
   let mut provable = true
   sp = 0
   i = 0

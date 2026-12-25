@@ -51,7 +51,9 @@ def main() -> int:
           "--certificate-identity" in text and "release-sign.yml@" in text)
     check("issuer verification",
           "--certificate-oidc-issuer https://token.actions.githubusercontent.com" in text)
-    check("release upload", "gh release upload" in text and "--clobber" in text)
+    check("tag format validated", r"^v[0-9]+\.[0-9]+\.[0-9]+$" in text)
+    check("immutable tag commit verified", "rev-parse --verify" in text and "refs/tags/${RELEASE_TAG}^{commit}" in text)
+    check("release upload without clobber", "gh release upload" in text and "--clobber" not in text and "refusing to overwrite" in text)
     check("provenance re-emitted", "script/provenance.py emit" in text and "--gate-exit 0" in text)
     check("provenance reverified", "script/provenance.py verify" in text)
 

@@ -140,6 +140,8 @@ pub fn dyn_grow_v2(Int32, Int32) -> @wasm.FuncBody
 
 pub fn dyn_kind_v2_verify(Int32) -> Int32
 
+pub fn dyn_table_fill_v2(Int32, Int32) -> @wasm.FuncBody
+
 pub fn dyn_table_v2(Int32, Int32) -> @wasm.FuncBody
 
 pub fn estimate_operand_depth_v2(@wasm.FuncBody) -> Int32
@@ -212,13 +214,13 @@ pub fn trace_get_v2(Int32) -> @wasm.FuncBody
 
 pub fn trace_reset_v2(Int32, Int32) -> @wasm.FuncBody
 
-pub fn verify_gc_v2(Bytes, Bytes?, Array[ViolationV2]) -> GcVerifyResultV2
+pub fn verify_gc_v2(Bytes, Bytes?, Array[ViolationV2], cost? : @cost.CostModel) -> GcVerifyResultV2
 
-pub fn verify_gc_v2_mode(Bytes, Bytes?, Array[ViolationV2], Bool) -> GcVerifyResultV2
+pub fn verify_gc_v2_mode(Bytes, Bytes?, Array[ViolationV2], Bool, cost? : @cost.CostModel) -> GcVerifyResultV2
 
-pub fn verify_v2(Bytes, Bytes?, @cost.PolicyIdentity, @cert.OptWitness?, Bool) -> VerifyV2Report
+pub fn verify_v2(Bytes, Bytes?, @cost.PolicyIdentity, @cert.OptWitness?, Bool, cost? : @cost.CostModel) -> VerifyV2Report
 
-pub fn verify_v2_gc_mode(Bytes, Bytes?, @cost.PolicyIdentity, Bool) -> VerifyV2Report
+pub fn verify_v2_gc_mode(Bytes, Bytes?, @cost.PolicyIdentity, Bool, cost? : @cost.CostModel) -> VerifyV2Report
 
 pub fn verify_v2_structural(Bytes, @cost.PolicyIdentity, @cert.OptWitness?) -> VerifyV2Report
 
@@ -251,6 +253,7 @@ pub(all) struct AbiV2 {
   f_dyn_bulk8 : Int32
   f_dyn_bulk1 : Int32
   f_dyn_table : Int32
+  f_dyn_table_fill : Int32
   f_exhaust : Int32
   f_fuel_get : Int32
   f_fuel_set : Int32

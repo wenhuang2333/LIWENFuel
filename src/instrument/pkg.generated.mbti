@@ -17,6 +17,8 @@ pub fn append_abi(@wasm.Module, Indices, Config, Array[@wasm.FuncBody]) -> @wasm
 
 pub fn charge_only_fragment(Indices, Int32, Int32) -> Array[@wasm.Instr]
 
+pub fn charge_only_fragment_i64(Indices, Int64, Int32) -> Array[@wasm.Instr]
+
 pub fn check_only_fragment(Indices, Int32) -> Array[@wasm.Instr]
 
 pub fn dyn_bulk1_body(Indices) -> Array[@wasm.Instr]
@@ -28,6 +30,8 @@ pub fn dyn_call(@wasm.DynKind, Indices, Int32) -> Array[@wasm.Instr]
 pub fn dyn_grow_body(Indices) -> Array[@wasm.Instr]
 
 pub fn eager_fragment(Indices, Int32, Int32) -> Array[@wasm.Instr]
+
+pub fn eager_fragment_i64(Indices, Int64, Int32) -> Array[@wasm.Instr]
 
 pub fn emit_name(Emit) -> String
 
@@ -41,11 +45,11 @@ pub fn fuel_get_body(Indices) -> Array[@wasm.Instr]
 
 pub fn fuel_set_body(Indices) -> Array[@wasm.Instr]
 
-pub fn instrument(Bytes, Config) -> InstrumentResult raise @wasm.LfError
+pub fn instrument(Bytes, Config, cost? : @cost.CostModel) -> InstrumentResult raise @wasm.LfError
 
-pub fn instrument_v2(Bytes, @cost.PolicyIdentity) -> InstrumentV2Result raise InstrumentV2Error
+pub fn instrument_v2(Bytes, @cost.PolicyIdentity, cost? : @cost.CostModel) -> InstrumentV2Result raise InstrumentV2Error
 
-pub fn instrument_v2_with_config(Bytes, @cost.PolicyIdentity, InstrumentV2Config) -> InstrumentV2Result raise InstrumentV2Error
+pub fn instrument_v2_with_config(Bytes, @cost.PolicyIdentity, InstrumentV2Config, cost? : @cost.CostModel) -> InstrumentV2Result raise InstrumentV2Error
 
 pub fn policy_name(Policy) -> String
 

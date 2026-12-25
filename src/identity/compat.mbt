@@ -433,6 +433,9 @@ fn reject_compat_control(value : String, what : String) -> Unit raise IdentityCo
     if c < 0x20 || c == 0x7F {
       raise IdentityCompatMalformed(what + " contains a control character")
     }
+    if c == 0x7C {
+      raise IdentityCompatMalformed(what + " contains delimiter '|'")
+    }
   }
 }
 
@@ -533,14 +536,22 @@ fn compat_parse_levels(items : Array[Json]) -> Array[VerificationLevel] raise Id
     raise IdentityCompatResourceLimit("identity manifest has too many levels")
   }
   let out : Array[VerificationLevel] = []
+  let ids : Array[String] = []
   for item in items {
     let f = match item {
       Object(inner) => inner
       _ => raise IdentityCompatMalformed("verification_levels entry is not an object")
     }
     compat_require_keys(f, ["id", "scope"], "verification_levels entry")
+    let id = compat_string(f, "id", "verification_levels entry")
+    for seen in ids {
+      if seen == id {
+        raise IdentityCompatMalformed("duplicate verification level id: " + id)
+      }
+    }
+    ids.push(id)
     out.push({
-      id: compat_string(f, "id", "verification_levels entry"),
+      id,
       scope: compat_string(f, "scope", "verification_levels entry"),
     })
   }
@@ -555,14 +566,22 @@ fn compat_parse_evidence(
     raise IdentityCompatResourceLimit("identity manifest has too many evidence capabilities")
   }
   let out : Array[EvidenceCapability] = []
+  let ids : Array[String] = []
   for item in items {
     let f = match item {
       Object(inner) => inner
       _ => raise IdentityCompatMalformed("evidence_capabilities entry is not an object")
     }
     compat_require_keys(f, ["id", "format"], "evidence_capabilities entry")
+    let id = compat_string(f, "id", "evidence_capabilities entry")
+    for seen in ids {
+      if seen == id {
+        raise IdentityCompatMalformed("duplicate evidence capability id: " + id)
+      }
+    }
+    ids.push(id)
     out.push({
-      id: compat_string(f, "id", "evidence_capabilities entry"),
+      id,
       format: compat_string(f, "format", "evidence_capabilities entry"),
     })
   }
@@ -624,6 +643,9 @@ fn compat_parse_strings(
   for item in items {
     match item {
       String(value) => {
+        if value.length() > 256 {
+          raise IdentityCompatResourceLimit(what + "." + key + " entry is too long")
+        }
         reject_compat_control(value, what + "." + key)
         out.push(value)
       }

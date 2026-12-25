@@ -309,6 +309,7 @@ def atomic_write(path: Path, text: str) -> None:
     handle = tempfile.NamedTemporaryFile(
         "w",
         encoding="utf-8",
+        newline="\n",
         dir=directory,
         prefix=path.name + ".",
         suffix=".tmp",

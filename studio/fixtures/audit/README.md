@@ -3,8 +3,8 @@
 `audit-summary.json` is the unedited output of a real `audit.sh` run on the 0.2.0 release candidate:
 
 ```sh
-LIWENFUEL_BIN=code/.claude/worktrees/fix-d01-d13/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe \
-  sh code/.claude/worktrees/fix-d01-d13/.github/actions/liwenfuel-audit/audit.sh \
+LIWENFUEL_BIN=<cli> \
+  sh .github/actions/liwenfuel-audit/audit.sh \
   --module examples/add.wasm --export run --budget 2 \
   --baseline "$PREVIOUS_PASS/audit-summary.json" --out "$TMP"
 ```

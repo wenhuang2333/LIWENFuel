@@ -147,11 +147,18 @@ pub fn compare_observations(obs : Array[EngineObservation]) -> ConformanceReport
   checks.push(compare_optional_int("quota_trap", obs.map(fn(o) { o.quota_status })))
   // 5. Trace 摘要。
   checks.push(compare_optional_i64("trace_hash", obs.map(fn(o) { o.trace_hash })))
+  let mut comparable_count = 0
   let mut all_agree = obs.length() >= 2
   for c in checks {
-    if c.comparable && !c.agrees {
-      all_agree = false
+    if c.comparable {
+      comparable_count = comparable_count + 1
+      if !c.agrees {
+        all_agree = false
+      }
     }
+  }
+  if comparable_count == 0 {
+    all_agree = false
   }
   { checks, all_agree }
 }

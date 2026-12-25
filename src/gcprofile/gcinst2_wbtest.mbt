@@ -327,3 +327,59 @@ test "gc c7: nested dead zone instruments and verifies cleanly" {
   assert_eq(check.status, "verified")
   assert_eq(check.checked_core_sites, check.expected_core_sites)
 }
+
+///|
+/// CV-01 回归：运行期 GC 预扣片段 base 减去 2^32 后，gc_instrument_check_v2 与 V5 必须均拒绝。
+test "cv01: runtime fragment base minus 2^32 is rejected by checker and V5" {
+  // type 0: (array (mut i32)); type 1: (i32) -> ()
+  let original = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x08\x02\x5e\x7f\x01\x60\x01\x7f\x00" +
+    b"\x03\x02\x01\x01" +
+    b"\x0a\x0c\x01\x0a\x00\x41\x00\x20\x00\xfb\x06\x00\x1a\x0b"
+  let (metered, report) = gc_instrument_v2(original)
+  assert_eq(report.runtime_sites, 1)
+  assert_eq(gc_instrument_check_v2(original, metered).status, "verified")
+  let m = @wasm.decode_module_gc_v2(metered)
+  let body = m.codes[0]
+  let idx = gc5_indices(
+    m.imported_func_count(),
+    m.func_count() - 5,
+    m.imported_global_count(),
+    m.global_count() - 3,
+  )
+  let instrs : Array[@wasm.Instr] = []
+  let mut patched = false
+  let mut i = 0
+  while i < body.instrs.length() {
+    match gc5_match_runtime(body.instrs, i, idx) {
+      Some((base, _per_unit, _threshold)) => {
+        let mut j = 0
+        while j < 24 {
+          if j == 13 {
+            instrs.push({
+              ..body.instrs[i + j],
+              imm: @wasm.Imm::I64(base - 4294967296L),
+            })
+            patched = true
+          } else {
+            instrs.push(body.instrs[i + j])
+          }
+          j = j + 1
+        }
+        i = i + 24
+      }
+      None => {
+        instrs.push(body.instrs[i])
+        i = i + 1
+      }
+    }
+  }
+  assert_true(patched)
+  let new_codes = m.codes.copy()
+  new_codes[0] = { locals: body.locals, instrs }
+  let tampered = @wasm.encode_module({ ..m, codes: new_codes })
+  let check = gc_instrument_check_v2(original, tampered)
+  assert_eq(check.status, "mismatch")
+  let v5 = check_gc_instrument_v2_independent(original, tampered)
+  assert_false(v5.ok)
+}

@@ -323,6 +323,47 @@ pub fn component_header_error(component : Bytes) -> String {
 }
 
 ///|
+/// 校验组件二进制结构及 Core 模块包含关系（CR-401，MS-05）：
+/// 除 8 字节头外，解析组件图并确认 `outer_metered` 与 `inner_metered`
+/// 均出现在 `core_modules` 摘要中。
+fn component_artifact_error(
+  component : Bytes,
+  outer_metered : Bytes,
+  inner_metered : Bytes,
+) -> String {
+  let header = component_header_error(component)
+  if header != "" {
+    return header
+  }
+  let graph = try parse_component_graph(component) catch {
+    ComponentError::ComponentMalformed(msg) => return msg
+    ComponentError::ComponentUnsupported(msg) => return msg
+    ComponentError::ComponentResourceLimit(msg) => return msg
+  } noraise {
+    g => g
+  }
+  let outer_sha = @cert.sha256_hex(outer_metered)
+  let inner_sha = @cert.sha256_hex(inner_metered)
+  let mut has_outer = false
+  let mut has_inner = false
+  for m in graph.core_modules {
+    if m.sha256 == outer_sha {
+      has_outer = true
+    }
+    if m.sha256 == inner_sha {
+      has_inner = true
+    }
+  }
+  if !has_outer {
+    return "component graph does not contain outer core module " + outer_sha
+  }
+  if !has_inner {
+    return "component graph does not contain inner core module " + inner_sha
+  }
+  ""
+}
+
+///|
 /// 从作业、组件字节、契约描述和两对 Core 模块生成收据。
 ///
 /// 契约描述畸形时抛出 `ComponentMalformed`；模块问题不抛出，而是
@@ -360,7 +401,9 @@ pub fn make_component_receipt(
     sha256: @cert.sha256_hex(component),
     size_bytes: component.length().to_int64(),
   }
-  let artifact_detail = component_header_error(component)
+  let artifact_detail = component_artifact_error(
+    component, outer_metered, inner_metered,
+  )
   push_check(checks, "CR-401", artifact_detail)
   push_check(checks, "CR-402", "")
   let (outer, outer_detail) = core_receipt(
@@ -538,7 +581,13 @@ fn core_receipt(
   if cert_abi_sha != rs.abi_sha256 {
     failures.push(what + " certificate lfs_abi_sha256 mismatch")
   }
-  (receipt, failures.join("; "))
+  let detail_joined = failures.join("; ")
+  let detail_capped = if detail_joined.length() > 4096 {
+    detail_joined[0:4096].to_owned()
+  } else {
+    detail_joined
+  }
+  (receipt, detail_capped)
 }
 
 ///|
@@ -664,15 +713,21 @@ fn has_export(m : @wasm.Module, name : String) -> Bool {
 
 ///|
 fn find_certificate(m : @wasm.Module) -> @cert.Certificate? {
+  let mut count = 0
+  let mut payload : Bytes? = None
   for c in m.customs {
     if c.name == @cert.CERT_SECTION_NAME {
-      match @cert.parse_certificate(c.payload) {
-        Some(cert) => return Some(cert)
-        None => ()
-      }
+      count = count + 1
+      payload = Some(c.payload)
     }
   }
-  None
+  if count != 1 {
+    return None
+  }
+  match payload {
+    Some(p) => @cert.parse_certificate(p)
+    None => None
+  }
 }
 
 ///|
@@ -1444,6 +1499,26 @@ fn is_hex64(value : String) -> Bool {
 }
 
 ///|
+fn parse_uint64_decimal_str(s : String) -> Int64? {
+  if s.length() == 0 {
+    return None
+  }
+  let mut v : Int64 = 0L
+  for i in 0..<s.length() {
+    let c = s[i].to_int()
+    if c < 0x30 || c > 0x39 {
+      return None
+    }
+    let d = (c - 0x30).to_int64()
+    if v > (9223372036854775807L - d) / 10L {
+      return None
+    }
+    v = v * 10L + d
+  }
+  Some(v)
+}
+
+///|
 fn require_uint64(
   fields : Map[String, Json],
   key : String,
@@ -1459,6 +1534,14 @@ fn require_uint64(
         )
       } else {
         d.to_int64()
+      }
+    Some(String(s)) =>
+      match parse_uint64_decimal_str(s) {
+        Some(v) => v
+        None =>
+          raise ComponentError::ComponentMalformed(
+            what + "." + key + " must be a non-negative decimal integer",
+          )
       }
     _ =>
       raise ComponentError::ComponentMalformed(
@@ -1503,41 +1586,57 @@ fn reject_control(value : String, what : String) -> Unit raise ComponentError {
 }
 
 ///|
-/// JSON 字符串转义。
+/// JSON 字符串转义（UTF-8 字节安全，避免截断代理对）。
 fn json_q(s : String) -> String {
-  let b = StringBuilder()
-  b.write_string("\"")
-  for i in 0..<s.length() {
-    let c = s[i].to_int()
-    if c == 0x22 {
-      b.write_string("\\\"")
-    } else if c == 0x5C {
-      b.write_string("\\\\")
-    } else if c == 0x08 {
-      b.write_string("\\b")
-    } else if c == 0x0C {
-      b.write_string("\\f")
-    } else if c == 0x0A {
-      b.write_string("\\n")
-    } else if c == 0x0D {
-      b.write_string("\\r")
-    } else if c == 0x09 {
-      b.write_string("\\t")
-    } else if c < 0x20 {
-      b.write_string("\\u00")
-      b.write_string(hex2(c))
-    } else {
-      b.write_string(s[i:i + 1].to_owned())
+  let raw = @utf8.encode(s).to_array()
+  let out : Array[Byte] = [b'"']
+  let hex = "0123456789abcdef"
+  let mut i = 0
+  while i < raw.length() {
+    let code = raw[i].to_int()
+    match code {
+      0x22 => {
+        out.push(b'\\')
+        out.push(b'"')
+      }
+      0x5C => {
+        out.push(b'\\')
+        out.push(b'\\')
+      }
+      0x08 => {
+        out.push(b'\\')
+        out.push(b'b')
+      }
+      0x0C => {
+        out.push(b'\\')
+        out.push(b'f')
+      }
+      0x0A => {
+        out.push(b'\\')
+        out.push(b'n')
+      }
+      0x0D => {
+        out.push(b'\\')
+        out.push(b'r')
+      }
+      0x09 => {
+        out.push(b'\\')
+        out.push(b't')
+      }
+      _ =>
+        if code < 0x20 {
+          out.push(b'\\')
+          out.push(b'u')
+          out.push(b'0')
+          out.push(b'0')
+          out.push(hex[code >> 4].to_int().to_byte())
+          out.push(hex[code & 0x0F].to_int().to_byte())
+        } else {
+          out.push(raw[i])
+        }
     }
+    i = i + 1
   }
-  b.write_string("\"")
-  b.to_string()
-}
-
-///|
-fn hex2(value : Int32) -> String {
-  let digits = "0123456789abcdef"
-  let hi = value / 16
-  let lo = value % 16
-  digits[hi:hi + 1].to_owned() + digits[lo:lo + 1].to_owned()
+  out.push(b'"')
+  @utf8.decode_lossy(Bytes::from_array(out))
 }

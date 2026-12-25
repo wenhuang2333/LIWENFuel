@@ -15,6 +15,60 @@
 import fs from "node:fs";
 import crypto from "node:crypto";
 
+const FUEL_MAX = 4611686018427387903n;
+const I32_MAX = 2147483647;
+const I64_MIN = -9223372036854775808n;
+const I64_MAX = 9223372036854775807n;
+const hasOwn = (obj, key) =>
+  obj !== null &&
+  obj !== undefined &&
+  Object.prototype.hasOwnProperty.call(obj, key);
+const getExportFn = (inst, name) => {
+  if (typeof name !== "string" || !hasOwn(inst.exports, name)) return null;
+  const fn = inst.exports[name];
+  return typeof fn === "function" ? fn : null;
+};
+const parseStrictDecimalBigInt = (raw) => {
+  if (typeof raw === "number") {
+    if (!Number.isSafeInteger(raw)) return null;
+    return BigInt(raw);
+  }
+  if (typeof raw === "bigint") return raw;
+  if (typeof raw !== "string") return null;
+  if (!/^-?[0-9]+$/.test(raw)) return null;
+  try {
+    return BigInt(raw);
+  } catch {
+    return null;
+  }
+};
+const parseStrictWasmArg = (a) => {
+  if (typeof a === "string" && a.startsWith("i64:")) {
+    const v = parseStrictDecimalBigInt(a.slice(4));
+    if (v === null || v < I64_MIN || v > I64_MAX) {
+      throw new Error("invalid i64 argument: " + a);
+    }
+    return v;
+  }
+  if (typeof a === "number") {
+    if (Number.isNaN(a)) {
+      throw new Error("invalid numeric argument: NaN");
+    }
+    return a;
+  }
+  if (
+    typeof a !== "string" ||
+    !/^-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/.test(a)
+  ) {
+    throw new Error("invalid numeric argument: " + String(a));
+  }
+  const n = Number(a);
+  if (Number.isNaN(n)) {
+    throw new Error("invalid numeric argument: " + a);
+  }
+  return n;
+};
+
 // 上下文模式：LF_CONTEXT_JOB 指向 CLI 写入的私有作业文件。设置后只执行
 // 一次外层调用（可选地经导入桥接一次或多次内层调用），输出一条 JSON。
 // 未设置时保持原有单模块执行路径。
@@ -128,13 +182,16 @@ out.exported = Object.keys(inst.exports);
 const startFuelEnv = process.env.LF_START_FUEL;
 let declaredStartFuel = null;
 if (startFuelEnv !== undefined && startFuelEnv !== "") {
-  try {
-    declaredStartFuel = BigInt(startFuelEnv);
-  } catch (e) {
-    declaredStartFuel = null;
+  const parsed = parseStrictDecimalBigInt(startFuelEnv);
+  if (parsed === null || parsed < 0n || parsed > FUEL_MAX) {
+    out.stage = "budget";
+    out.error = "LF_START_FUEL is out of range [0, " + FUEL_MAX + "]: " + startFuelEnv;
+    console.log(JSON.stringify(out));
+    process.exit(0);
   }
+  declaredStartFuel = parsed;
 }
-const hasLedger = typeof inst.exports.__lf_fuel_get === "function";
+const hasLedger = getExportFn(inst, "__lf_fuel_get") !== null;
 let initialFuel = null;
 if (hasLedger) {
   try {
@@ -144,7 +201,7 @@ if (hasLedger) {
   }
 }
 let startCharged = 0n;
-if (declaredStartFuel !== null && initialFuel !== null && initialFuel >= 0n &&
+if (declaredStartFuel !== null && initialFuel !== null &&
     initialFuel < declaredStartFuel) {
   startCharged = declaredStartFuel - initialFuel;
 }
@@ -152,15 +209,22 @@ let fuelBefore = initialFuel === null
   ? null
   : String(declaredStartFuel === null ? initialFuel : declaredStartFuel);
 out.startCharged = String(startCharged);
-if (requireBudget && typeof inst.exports.__lf_fuel_set !== "function") {
+if (requireBudget && getExportFn(inst, "__lf_fuel_set") === null) {
   out.stage = "budget";
   out.error = "budget requested but the module does not export __lf_fuel_set";
   console.log(JSON.stringify(out));
   process.exit(0);
 }
-if (budgetEnv !== undefined && budgetEnv !== "" && typeof inst.exports.__lf_fuel_set === "function") {
+if (budgetEnv !== undefined && budgetEnv !== "" && getExportFn(inst, "__lf_fuel_set") !== null) {
   try {
-    const budget = BigInt(budgetEnv);
+    const budget = parseStrictDecimalBigInt(budgetEnv);
+    if (budget === null || budget < 0n || budget > FUEL_MAX) {
+      out.ok = false;
+      out.stage = "budget";
+      out.error = "budget is out of range [0, " + FUEL_MAX + "]: " + budgetEnv;
+      console.log(JSON.stringify(out));
+      process.exit(0);
+    }
     if (budget < startCharged) {
       out.trapped = true;
       out.printed = Buffer.concat(printed).toString("utf8");
@@ -192,17 +256,19 @@ out.fuelBefore = fuelBefore;
 // 不静默假装配额生效。
 const setQuota = (label, env, exportName) => {
   if (env === undefined || env === "") return null;
-  if (typeof inst.exports[exportName] !== "function") {
+  const setter = getExportFn(inst, exportName);
+  if (setter === null) {
     out.quotaError = label + " requested but " + exportName + " is missing";
     return null;
   }
   try {
-    const value = Number(env);
-    if (!Number.isInteger(value) || value < 0) {
-      out.quotaError = label + " is not a non-negative i32: " + env;
+    const big = parseStrictDecimalBigInt(env);
+    if (big === null || big < 0n || big > BigInt(I32_MAX)) {
+      out.quotaError = label + " is not a non-negative i32 in [0, " + I32_MAX + "]: " + env;
       return null;
     }
-    inst.exports[exportName](value);
+    const value = Number(big);
+    setter(value);
     return value;
   } catch (e) {
     out.quotaError = exportName + " failed: " + String(e);
@@ -222,16 +288,25 @@ if (out.quotaError !== undefined) {
 
 let trapped = false;
 let result = null;
+const fn = getExportFn(inst, invoke);
+if (fn === null) {
+  out.ok = false;
+  out.error = "export not found: " + invoke;
+  console.log(JSON.stringify(out));
+  process.exit(0);
+}
+let parsedArgs;
 try {
-  const fn = inst.exports[invoke];
-  if (typeof fn !== "function") {
-    out.ok = false;
-    out.error = "export not found: " + invoke;
-    console.log(JSON.stringify(out));
-    process.exit(0);
-  }
-  result = fn(...argStrs.map((a) =>
-    a.startsWith("i64:") ? BigInt(a.slice(4)) : Number(a)));
+  parsedArgs = argStrs.map(parseStrictWasmArg);
+} catch (e) {
+  out.ok = false;
+  out.stage = "args";
+  out.error = String(e);
+  console.log(JSON.stringify(out));
+  process.exit(0);
+}
+try {
+  result = fn(...parsedArgs);
 } catch (e) {
   trapped = true;
   out.error = String(e);
@@ -337,14 +412,12 @@ async function runContext(jobPath) {
   if (!job || typeof job !== "object") {
     return fail("job", "context job must be a JSON object");
   }
-  let budget;
-  try {
-    budget = BigInt(job.budget);
-  } catch (e) {
+  const budget = parseStrictDecimalBigInt(job.budget);
+  if (budget === null) {
     return fail("job", "context budget is not a decimal integer");
   }
-  if (budget < 0n) {
-    return fail("job", "context budget must be non-negative");
+  if (budget < 0n || budget > FUEL_MAX) {
+    return fail("job", "context budget is out of range [0, " + FUEL_MAX + "]");
   }
   out.budget = budget.toString();
 
@@ -383,7 +456,7 @@ async function runContext(jobPath) {
       if (!hasAbi(innerInst)) {
         return fail("abi", "inner module does not export the metering ABI");
       }
-      if (typeof innerInst.exports[innerSpec.export] !== "function") {
+      if (getExportFn(innerInst, innerSpec.export) === null) {
         return fail("export", "inner export not found: " + innerSpec.export);
       }
     }
@@ -420,7 +493,7 @@ async function runContext(jobPath) {
         let error = null;
         let result = null;
         try {
-          result = innerInst.exports[innerSpec.export](...callArgs);
+          result = getExportFn(innerInst, innerSpec.export)(...callArgs);
         } catch (e) {
           trapped = true;
           error = String(e);
@@ -466,7 +539,7 @@ async function runContext(jobPath) {
     if (!hasAbi(outerInst)) {
       return fail("abi", "outer module does not export the metering ABI");
     }
-    if (typeof outerInst.exports[job.outer.export] !== "function") {
+    if (getExportFn(outerInst, job.outer.export) === null) {
       return fail("export", "outer export not found: " + job.outer.export);
     }
     outerInst.exports.__lf_fuel_set(budget);
@@ -476,7 +549,9 @@ async function runContext(jobPath) {
     let result = null;
     try {
       const args = Array.isArray(job.outer.args) ? job.outer.args : [];
-      result = outerInst.exports[job.outer.export](...args.map(Number));
+      result = getExportFn(outerInst, job.outer.export)(
+        ...args.map(parseStrictWasmArg),
+      );
     } catch (e) {
       trapped = true;
       error = String(e);
@@ -594,14 +669,12 @@ async function runFuture(jobPath) {
   if (!job || typeof job !== "object") {
     return fail("job", "future job must be a JSON object");
   }
-  let budget;
-  try {
-    budget = BigInt(job.budget);
-  } catch (e) {
+  const budget = parseStrictDecimalBigInt(job.budget);
+  if (budget === null) {
     return fail("job", "future budget is not a decimal integer");
   }
-  if (budget < 0n) {
-    return fail("job", "future budget must be non-negative");
+  if (budget < 0n || budget > FUEL_MAX) {
+    return fail("job", "future budget is out of range [0, " + FUEL_MAX + "]");
   }
   out.budget = budget.toString();
   const maxPolls = job.max_polls;
@@ -680,7 +753,7 @@ async function runFuture(jobPath) {
     if (!hasAbi(innerInst)) {
       return fail("abi", "inner module does not export the metering ABI");
     }
-    if (typeof innerInst.exports[job.inner.poll] !== "function") {
+    if (getExportFn(innerInst, job.inner.poll) === null) {
       return fail("export", "inner poll export not found: " + job.inner.poll);
     }
     const outerBytes = readModule(job.outer, "outer");
@@ -689,10 +762,10 @@ async function runFuture(jobPath) {
     if (!hasAbi(outerInst)) {
       return fail("abi", "outer module does not export the metering ABI");
     }
-    if (typeof outerInst.exports[job.outer.start] !== "function") {
+    if (getExportFn(outerInst, job.outer.start) === null) {
       return fail("export", "outer start export not found: " + job.outer.start);
     }
-    if (typeof outerInst.exports[job.outer.resume] !== "function") {
+    if (getExportFn(outerInst, job.outer.resume) === null) {
       return fail("export", "outer resume export not found: " + job.outer.resume);
     }
 
@@ -701,7 +774,7 @@ async function runFuture(jobPath) {
     let error = null;
     const startEntry = BigInt(outerInst.exports.__lf_fuel_get());
     try {
-      outerInst.exports[job.outer.start]();
+      getExportFn(outerInst, job.outer.start)();
     } catch (e) {
       trapped = true;
       error = String(e);
@@ -746,7 +819,7 @@ async function runFuture(jobPath) {
       let result = null;
       const pollEntry = BigInt(innerInst.exports.__lf_fuel_get());
       try {
-        result = innerInst.exports[job.inner.poll]();
+        result = getExportFn(innerInst, job.inner.poll)();
       } catch (e) {
         pollTrapped = true;
         pollError = String(e);
@@ -818,7 +891,7 @@ async function runFuture(jobPath) {
     let resumeError = null;
     const resumeEntry = BigInt(outerInst.exports.__lf_fuel_get());
     try {
-      outerInst.exports[job.outer.resume](readyValue);
+      getExportFn(outerInst, job.outer.resume)(readyValue);
     } catch (e) {
       resumeTrapped = true;
       resumeError = String(e);
@@ -903,14 +976,12 @@ async function runStream(jobPath) {
   if (!job || typeof job !== "object") {
     return fail("job", "stream job must be a JSON object");
   }
-  let budget;
-  try {
-    budget = BigInt(job.budget);
-  } catch (e) {
+  const budget = parseStrictDecimalBigInt(job.budget);
+  if (budget === null) {
     return fail("job", "stream budget is not a decimal integer");
   }
-  if (budget < 0n) {
-    return fail("job", "stream budget must be non-negative");
+  if (budget < 0n || budget > FUEL_MAX) {
+    return fail("job", "stream budget is out of range [0, " + FUEL_MAX + "]");
   }
   out.budget = budget.toString();
   const maxPolls = job.max_polls;
@@ -989,7 +1060,7 @@ async function runStream(jobPath) {
     if (!hasAbi(innerInst)) {
       return fail("abi", "inner module does not export the metering ABI");
     }
-    if (typeof innerInst.exports[job.inner.poll] !== "function") {
+    if (getExportFn(innerInst, job.inner.poll) === null) {
       return fail("export", "inner poll export not found: " + job.inner.poll);
     }
     const outerBytes = readModule(job.outer, "outer");
@@ -998,7 +1069,7 @@ async function runStream(jobPath) {
     if (!hasAbi(outerInst)) {
       return fail("abi", "outer module does not export the metering ABI");
     }
-    if (typeof outerInst.exports[job.outer.start] !== "function") {
+    if (getExportFn(outerInst, job.outer.start) === null) {
       return fail("export", "outer start export not found: " + job.outer.start);
     }
 
@@ -1007,7 +1078,7 @@ async function runStream(jobPath) {
     let error = null;
     const startEntry = BigInt(outerInst.exports.__lf_fuel_get());
     try {
-      outerInst.exports[job.outer.start]();
+      getExportFn(outerInst, job.outer.start)();
     } catch (e) {
       trapped = true;
       error = String(e);
@@ -1043,7 +1114,7 @@ async function runStream(jobPath) {
       let result = null;
       const pollEntry = BigInt(innerInst.exports.__lf_fuel_get());
       try {
-        result = innerInst.exports[job.inner.poll]();
+        result = getExportFn(innerInst, job.inner.poll)();
       } catch (e) {
         pollTrapped = true;
         pollError = String(e);

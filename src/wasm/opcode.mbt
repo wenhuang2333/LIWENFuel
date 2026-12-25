@@ -111,6 +111,9 @@ pub fn OpInfo::is_terminator(self : OpInfo) -> Bool {
     0x11 => false // call_indirect
     0x12 => true // return_call
     0x13 => true // return_call_indirect
+    0x15 => true // return_call_ref
+    0xD5 => true // br_on_null
+    0xD6 => true // br_on_non_null
     0x00 => true // unreachable
     0x04 => true // if
     0x05 => true // else

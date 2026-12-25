@@ -156,7 +156,17 @@ artifacts = document.get("artifacts")
 if not isinstance(artifacts, dict) or not isinstance(artifacts.get("metered_module"), str):
     print("proof-gate: audit summary has no metered module", file=sys.stderr)
     raise SystemExit(2)
-metered = summary.resolve().parent / artifacts["metered_module"]
+base_dir = summary.resolve().parent
+rel_metered = Path(artifacts["metered_module"])
+if rel_metered.is_absolute():
+    print("proof-gate: audit summary metered module must be relative", file=sys.stderr)
+    raise SystemExit(2)
+metered = (base_dir / rel_metered).resolve()
+try:
+    metered.relative_to(base_dir)
+except ValueError:
+    print("proof-gate: audit summary metered module escapes summary directory", file=sys.stderr)
+    raise SystemExit(2)
 if metered.is_symlink() or not metered.is_file():
     print(f"proof-gate: audit summary names a missing regular metered module: {metered}", file=sys.stderr)
     raise SystemExit(2)

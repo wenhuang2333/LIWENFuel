@@ -6,9 +6,9 @@ Generated with:
 
 ```sh
 node tools/collect.mjs \
-  --cli ../code/.claude/worktrees/fix-d01-d13/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe \
-  --wasm ../code/.claude/worktrees/fix-d01-d13/examples/add.wasm \
+  --cli <cli> \
+  --wasm <wasm> \
   --out fixtures/add-v2
 ```
 
-The command array in `manifest.json` records the absolute paths used by the collector; the reports and module bytes are the evidence.
+The command arrays in `analysis.json` and `manifest.json` replace local machine paths with `<cli>`, `<wasm>`, and `<bundle>`; the reports and module bytes are the evidence.

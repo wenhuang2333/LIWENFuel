@@ -24,6 +24,7 @@ priv enum JVal {
 priv struct JParser {
   s : String
   mut pos : Int
+  mut depth : Int
 }
 
 ///|
@@ -70,13 +71,22 @@ fn JParser::expect(self : JParser, code : Int) -> Unit raise CertError {
 ///|
 /// 解析一个 JSON 值。
 fn JParser::parse_value(self : JParser) -> JVal raise CertError {
+  if self.depth >= 64 {
+    raise json_syntax("JSON nesting depth exceeds 64")
+  }
   self.skip_ws()
   match self.peek_code() {
     Some(c) =>
       if c == 0x7B {
-        self.parse_object()
+        self.depth = self.depth + 1
+        let v = self.parse_object()
+        self.depth = self.depth - 1
+        v
       } else if c == 0x5B {
-        self.parse_array()
+        self.depth = self.depth + 1
+        let v = self.parse_array()
+        self.depth = self.depth - 1
+        v
       } else if c == 0x22 {
         JVal::JStr(self.parse_string())
       } else if c == 0x74 {
@@ -331,7 +341,10 @@ fn JParser::parse_object(self : JParser) -> JVal raise CertError {
 ///|
 /// 严格解析一个 JSON 文本：顶层值之后只允许空白。
 fn parse_json_strict(text : String) -> JVal raise CertError {
-  let p : JParser = { s: text, pos: 0 }
+  if text.length() > 1048576 {
+    raise CertError::CertTooLarge
+  }
+  let p : JParser = { s: text, pos: 0, depth: 0 }
   let v = p.parse_value()
   p.skip_ws()
   if p.pos != text.length() {

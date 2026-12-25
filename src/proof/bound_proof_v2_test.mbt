@@ -235,3 +235,35 @@ test "bound-proof-v2 parser rejects a bad schema" {
   }
   assert_eq(kind, "unsupported")
 }
+
+///|
+/// CV-02 回归：空 loops / 空 calls / 过小 max_depth 不能绕过 verify_bound_proof_v2。
+test "cv02: bound-proof-v2 rejects uncovered loops, uncovered calls and shallow max_depth" {
+  let loop_bytes = bp2_module(-1, [bp2_loop_bytes()])
+  let no_loops : @proof.BoundProofV2 = { ..bp2_proof(loop_bytes), loops: [] }
+  let c1 = @proof.verify_bound_proof_v2(loop_bytes, no_loops)
+  assert_false(c1.ok)
+  assert_eq(c1.code, "BP2-202")
+  let call_bytes = bp2_module(-1, [[0x10, 0x01, 0x0B], [0x0B]])
+  let no_calls : @proof.BoundProofV2 = {
+    schema_version: @proof.BOUND_PROOF_V2_SCHEMA,
+    export_name: "run",
+    orig_sha256: @cert.sha256_hex(call_bytes),
+    fuel_upper: 50L,
+    max_depth: 2,
+    max_mem_pages: 0L,
+    loops: [],
+    calls: [],
+  }
+  let c2 = @proof.verify_bound_proof_v2(call_bytes, no_calls)
+  assert_false(c2.ok)
+  assert_eq(c2.code, "BP2-302")
+  let shallow : @proof.BoundProofV2 = {
+    ..no_calls,
+    max_depth: 1,
+    calls: [{ caller_func: 0, callee_func: 1, is_tail: false }],
+  }
+  let c3 = @proof.verify_bound_proof_v2(call_bytes, shallow)
+  assert_false(c3.ok)
+  assert_eq(c3.code, "BP2-105")
+}

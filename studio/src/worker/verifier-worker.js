@@ -20,11 +20,11 @@ function clock() {
 
 self.addEventListener("message", (event) => {
   const { id, op, args } = event.data ?? {};
-  const run = OPS[op];
-  if (!run) {
-    self.postMessage({ id, ok: false, error: `unknown web core op: ${String(op)}`, elapsed_ms: 0 });
+  if (typeof op !== "string" || !Object.hasOwn(OPS, op)) {
+    self.postMessage({ id, ok: false, app_error: true, error: `unknown web core op: ${String(op)}`, elapsed_ms: 0 });
     return;
   }
+  const run = OPS[op];
   const started = clock();
   try {
     const result = run(Array.isArray(args) ? args : []);
@@ -33,6 +33,7 @@ self.addEventListener("message", (event) => {
     self.postMessage({
       id,
       ok: false,
+      app_error: true,
       error: String(error?.stack ?? error?.message ?? error),
       elapsed_ms: clock() - started,
     });

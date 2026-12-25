@@ -178,8 +178,8 @@ fn build_path_cfg(instrs : Array[@wasm.Instr], segs : Array[Segment]) -> PathCfg
     }
     i = i + 1
   }
-  // 第二遍：解析跳转。
-  let jumps : Array[Array[Int]] = Array::make(n, [])
+  // 第二遍：解析跳转。必须为每个指令分配独立的数组，避免 Array::make 共享引用。
+  let jumps : Array[Array[Int]] = Array::makei(n, fn(_) { [] })
   let mut provable = true
   sp = 0
   i = 0
@@ -367,7 +367,8 @@ fn path_succs(cfg : PathCfg, si : Int) -> Array[Int] {
     if code == 0x0D || code == 0xD5 || code == 0xD6 {
       path_push(out, path_next_seg(cfg, last + 1))
     }
-  } else if code == 0x0F || code == 0x12 || code == 0x13 || code == 0x00 {
+  } else if code == 0x0F || code == 0x12 || code == 0x13 || code == 0x15 ||
+    code == 0x00 {
     ()
   } else {
     path_push(out, path_next_seg(cfg, last + 1))

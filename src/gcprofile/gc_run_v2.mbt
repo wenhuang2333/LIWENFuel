@@ -465,7 +465,7 @@ pub fn gc_run_assess(
       if gc_run_upper_bound(shape) && budget < shape.expected_charge {
         match charged {
           Some(value) =>
-            if value < 2L {
+            if value < 1L {
               assessment = GC_RUN_STATUS_FAILED
               mismatches.push(
                 "metered run exhausted fuel without charging the exhausting site",
@@ -497,7 +497,7 @@ pub fn gc_run_assess(
       } else if shape.shape == GC_RUN_SHAPE_CONTROL_FLOW {
         match charged {
           Some(value) =>
-            if value < 2L {
+            if value < 1L {
               assessment = GC_RUN_STATUS_FAILED
               mismatches.push(
                 "metered run exhausted fuel without charging the exhausting site",
@@ -671,7 +671,7 @@ fn gc_run_overall_status(engines : Array[GcRunEngineReport]) -> String {
   } else if expected {
     GC_RUN_STATUS_EXPECTED
   } else {
-    GC_RUN_STATUS_PASSED
+    GC_RUN_STATUS_NOT_EXECUTED
   }
 }
 

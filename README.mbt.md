@@ -1,6 +1,6 @@
 # zhanshishan/liwenfuel
 
-Engine-agnostic, independently verifiable WebAssembly execution governance, proof-carrying metering optimization, and static WCET platform in pure MoonBit (`LFS-1` & `LFS-2`).
+Engine-agnostic, independently verifiable WebAssembly execution governance, witness-checked metering optimization, and static worst-case fuel/resource bound platform in pure MoonBit (`LFS-1` & `LFS-2`).
 
 - **Zero added host imports**: Metering, quota, stack, NaN determinism, and trace state live in private mutable globals with tail control exports (`__lf_*`).
 - **TCB isolation**: `src/verify` and `src/verify_v2` depend only on `src/wasm`, `src/cost`, `src/cert` (and `src/verify` for `verify_v2`), never on planners, optimizers, or rewriters.
@@ -16,7 +16,7 @@ moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0
 moon add zhanshishan/liwenfuel@0.5.0
 ```
 
-Requires `moonc >= v1.0.0-rc1`.
+Requires CI-locked toolchain in `script/toolchain.lock` (`moonc v1.0.0-rc2+ca74ebe6d`).
 
 ## Library API (`zhanshishan/liwenfuel/src/liwenfuel`)
 

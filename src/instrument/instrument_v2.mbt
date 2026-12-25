@@ -26,8 +26,8 @@
 /// 5. `$__lf_depth_get`、`$__lf_depth_limit_set`
 /// 6. `$__lf_mem_cap_set`、`$__lf_tbl_cap_set`
 /// 7. Fuel：`$__lf_dyn_grow`、`$__lf_dyn_bulk8`、`$__lf_dyn_bulk1`、
-///    `$__lf_dyn_table`、`$__lf_exhaust`、`$__lf_fuel_get`、
-///    `$__lf_fuel_set`、`$__lf_status`
+///    `$__lf_dyn_table`、`$__lf_dyn_table_fill`、`$__lf_exhaust`、
+///    `$__lf_fuel_get`、`$__lf_fuel_set`、`$__lf_status`
 /// 8. Trace Digest：`$__lf_trace_get`、`$__lf_trace_edges_get`、
 ///    `$__lf_trace_reset`
 ///
@@ -222,24 +222,28 @@ fn v2_i64_global(init : Int64) -> Bytes {
 }
 
 ///|
-/// `(i32) -> (i32)` 内存守卫；Fuel 启用时在 `memory.grow` 前调用 dyn_grow。
+/// `(i32) -> (i32)` 内存守卫；Fuel 启用时先调用 dyn_grow 计费再做配额检查（CM-14.1）。
 fn build_mem_guard_v2(
   g_mem_cap : Int,
   g_status : Int,
   action : @cost.QuotaExceedAction,
   dyn_grow_fn : Int,
 ) -> @wasm.FuncBody {
-  let instrs : Array[@wasm.Instr] = [
-    { opcode: 0x3F, name: "memory.size", imm: @wasm.Imm::U32(0), offset: -1 },
-    v2_op(0xAD), // i64.extend_i32_u
-    v2_idx(0x20, 0),
-    v2_op(0xAD),
-    v2_op(0x7C), // i64.add
-    v2_idx(0x23, g_mem_cap),
-    v2_op(0xAD),
-    v2_op(0x56), // i64.gt_u
-    v2_if_void(),
-  ]
+  let instrs : Array[@wasm.Instr] = []
+  if dyn_grow_fn >= 0 {
+    instrs.push(v2_idx(0x20, 0))
+    instrs.push(v2_idx(0x10, dyn_grow_fn))
+    instrs.push(v2_op(0x1A)) // drop
+  }
+  instrs.push({ opcode: 0x3F, name: "memory.size", imm: @wasm.Imm::U32(0), offset: -1 })
+  instrs.push(v2_op(0xAD)) // i64.extend_i32_u
+  instrs.push(v2_idx(0x20, 0))
+  instrs.push(v2_op(0xAD))
+  instrs.push(v2_op(0x7C)) // i64.add
+  instrs.push(v2_idx(0x23, g_mem_cap))
+  instrs.push(v2_op(0xAD))
+  instrs.push(v2_op(0x56)) // i64.gt_u
+  instrs.push(v2_if_void())
   match action {
     @cost.QuotaExceedAction::TrapStatus => {
       instrs.push(v2_i32(3))
@@ -253,16 +257,13 @@ fn build_mem_guard_v2(
   }
   instrs.push(v2_end())
   instrs.push(v2_idx(0x20, 0))
-  if dyn_grow_fn >= 0 {
-    instrs.push(v2_idx(0x10, dyn_grow_fn))
-  }
   instrs.push({ opcode: 0x40, name: "memory.grow", imm: @wasm.Imm::U32(0), offset: -1 })
   instrs.push(v2_end())
   { locals: [], instrs }
 }
 
 ///|
-/// `(reftype, i32) -> (i32)` 表守卫；Fuel 启用时在 `table.grow` 前预扣 100。
+/// `(reftype, i32) -> (i32)` 表守卫；Fuel 启用时先调用 dyn_table 预扣 100 再做配额检查（CM-14.1）。
 fn build_tbl_guard_v2(
   table_idx : Int,
   g_tbl_cap : Int,
@@ -270,17 +271,19 @@ fn build_tbl_guard_v2(
   action : @cost.QuotaExceedAction,
   dyn_table_fn : Int,
 ) -> @wasm.FuncBody {
-  let instrs : Array[@wasm.Instr] = [
-    { opcode: 0xFC10, name: "table.size", imm: @wasm.Imm::Idx(table_idx), offset: -1 },
-    v2_op(0xAD),
-    v2_idx(0x20, 1),
-    v2_op(0xAD),
-    v2_op(0x7C),
-    v2_idx(0x23, g_tbl_cap),
-    v2_op(0xAD),
-    v2_op(0x56),
-    v2_if_void(),
-  ]
+  let instrs : Array[@wasm.Instr] = []
+  if dyn_table_fn >= 0 {
+    instrs.push(v2_idx(0x10, dyn_table_fn))
+  }
+  instrs.push({ opcode: 0xFC10, name: "table.size", imm: @wasm.Imm::Idx(table_idx), offset: -1 })
+  instrs.push(v2_op(0xAD))
+  instrs.push(v2_idx(0x20, 1))
+  instrs.push(v2_op(0xAD))
+  instrs.push(v2_op(0x7C))
+  instrs.push(v2_idx(0x23, g_tbl_cap))
+  instrs.push(v2_op(0xAD))
+  instrs.push(v2_op(0x56))
+  instrs.push(v2_if_void())
   match action {
     @cost.QuotaExceedAction::TrapStatus => {
       instrs.push(v2_i32(4))
@@ -293,9 +296,6 @@ fn build_tbl_guard_v2(
     }
   }
   instrs.push(v2_end())
-  if dyn_table_fn >= 0 {
-    instrs.push(v2_idx(0x10, dyn_table_fn))
-  }
   instrs.push(v2_idx(0x20, 0))
   instrs.push(v2_idx(0x20, 1))
   instrs.push({ opcode: 0xFC0F, name: "table.grow", imm: @wasm.Imm::Idx(table_idx), offset: -1 })
@@ -319,6 +319,33 @@ fn build_dyn_table_v2(g_fuel : Int, f_exhaust : Int) -> @wasm.FuncBody {
       v2_if_void(),
       v2_idx(0x10, f_exhaust),
       v2_end(),
+      v2_end(),
+    ],
+  }
+}
+
+///|
+/// `(i32) -> (i32)`：`G_FUEL -= n * TABLE_FILL_PER_ELEMENT` 并检查；
+/// LFS-2 `table.fill`（`0xFC11`）动态元素计费辅助函数（ER-01 / TR-05）。
+/// 固定基价 `TABLE_FIXED_COST = 100` 仍由分段静态成本计入，合计 `100 + n`。
+fn build_dyn_table_fill_v2(g_fuel : Int, f_exhaust : Int) -> @wasm.FuncBody {
+  {
+    locals: [],
+    instrs: [
+      v2_idx(0x23, g_fuel),
+      v2_idx(0x20, 0),
+      v2_op(0xAD), // i64.extend_i32_u
+      v2_i64((@cost.TABLE_FILL_PER_ELEMENT).to_int64()),
+      v2_op(0x7E), // i64.mul
+      v2_op(0x7D), // i64.sub
+      v2_idx(0x24, g_fuel),
+      v2_idx(0x23, g_fuel),
+      v2_i64(0L),
+      v2_op(0x53), // i64.lt_s
+      v2_if_void(),
+      v2_idx(0x10, f_exhaust),
+      v2_end(),
+      v2_idx(0x20, 0),
       v2_end(),
     ],
   }
@@ -381,17 +408,32 @@ fn table_reftype_v2(mod : @wasm.Module, table_idx : Int) -> Bytes raise @wasm.Lf
 }
 
 ///|
-/// 动态指令的辅助函数种类（与 `@wasm.OpInfo::dyn_kind` 一致）。
-fn dyn_kind_v2(opcode : Int) -> @wasm.DynKind? {
+/// 动态指令的辅助函数种类：`0=Grow, 1=Bulk8, 2=Bulk1, 3=TableFill, -1=none`。
+fn dyn_kind_v2(opcode : Int) -> Int {
   if opcode == 0x40 {
-    Some(@wasm.DynKind::Grow)
+    0
   } else if opcode == 0xFC0A || opcode == 0xFC0B {
-    Some(@wasm.DynKind::Bulk8)
+    1
   } else if opcode == 0xFC08 || opcode == 0xFC0C || opcode == 0xFC0E {
-    Some(@wasm.DynKind::Bulk1)
+    2
+  } else if opcode == 0xFC11 {
+    3
   } else {
-    None
+    -1
   }
+}
+
+///|
+/// 扫描原始定义函数体，判断是否包含 `table.fill`（`0xFC11`）。
+fn has_table_fill_v2(mod : @wasm.Module) -> Bool {
+  for body in mod.codes {
+    for ins in body.instrs {
+      if ins.opcode == 0xFC11 {
+        return true
+      }
+    }
+  }
+  false
 }
 
 ///|
@@ -403,26 +445,36 @@ fn extend_memory_one_page(payload : Bytes) -> Bytes raise @wasm.LfError {
   @policy.push_uleb_bytes(out, n)
   let mut i = 0
   while i < n {
+    let off = r.offset()
     let flags = r.read_byte().to_int()
     if (flags & 0x04) != 0 {
-      raise @wasm.LfError::Unsupported("memory64", 0)
+      raise @wasm.LfError::Unsupported("memory64", off)
+    }
+    if flags > 7 {
+      raise @wasm.LfError::Unsupported("unsupported limits flags " + flags.to_string(), off)
     }
     let has_max = (flags & 0x01) != 0
-    let min = @wasm.u32_bits(@wasm.read_uleb32(r))
+    let min_u = @wasm.read_uleb32(r)
+    if min_u >= 65536U {
+      raise @wasm.LfError::LimitExceeded("cannot extend memory beyond 65536 pages")
+    }
+    let min = min_u.reinterpret_as_int()
     let max = if has_max {
-      Some(@wasm.u32_bits(@wasm.read_uleb32(r)))
+      let max_u = @wasm.read_uleb32(r)
+      if max_u < min_u {
+        raise @wasm.LfError::Malformed("memory limits min exceeds max", off)
+      }
+      if max_u >= 65536U {
+        raise @wasm.LfError::LimitExceeded("cannot extend memory beyond 65536 pages")
+      }
+      Some(max_u.reinterpret_as_int())
     } else {
       None
     }
     out.push(flags.to_byte())
     @policy.push_uleb_bytes(out, min + 1)
     match max {
-      Some(m) => {
-        if m >= 65536 {
-          raise @wasm.LfError::LimitExceeded("cannot extend memory beyond 65536 pages")
-        }
-        @policy.push_uleb_bytes(out, m + 1)
-      }
+      Some(m) => @policy.push_uleb_bytes(out, m + 1)
       None => ()
     }
     i = i + 1
@@ -512,8 +564,14 @@ fn validate_witness_regions(
 pub fn instrument_v2(
   orig_bytes : Bytes,
   policy : @cost.PolicyIdentity,
+  cost? : @cost.CostModel,
 ) -> InstrumentV2Result raise InstrumentV2Error {
-  instrument_v2_with_config(orig_bytes, policy, InstrumentV2Config::default())
+  instrument_v2_with_config(
+    orig_bytes,
+    policy,
+    InstrumentV2Config::default(),
+    cost?,
+  )
 }
 
 ///|
@@ -522,6 +580,7 @@ pub fn instrument_v2_with_config(
   orig_bytes : Bytes,
   policy : @cost.PolicyIdentity,
   config : InstrumentV2Config,
+  cost? : @cost.CostModel,
 ) -> InstrumentV2Result raise InstrumentV2Error {
   let mod = try @wasm.decode_module(orig_bytes) catch {
     e => raise InstrumentV2Error::DecodeFailed(e.describe())
@@ -605,7 +664,18 @@ pub fn instrument_v2_with_config(
   }
   let fuel_policy = policy.fuel
   let start_fuel = match fuel_policy {
-    Some(f) => f.start_fuel
+    Some(f) => {
+      if f.start_fuel < 0L || f.start_fuel > 4611686018427387903L {
+        raise InstrumentV2Error::PolicyFailed("start_fuel must be within 0..4611686018427387903")
+      }
+      if f.max_segment_cost <= 0L {
+        raise InstrumentV2Error::PolicyFailed("max_segment_cost must be positive")
+      }
+      if f.enforcement != "strict" && f.enforcement != "bounded_lazy" {
+        raise InstrumentV2Error::Unsupported("unknown fuel enforcement '" + f.enforcement + "'")
+      }
+      f.start_fuel
+    }
     None => 0L
   }
   let is_bounded_lazy = match fuel_policy {
@@ -633,6 +703,7 @@ pub fn instrument_v2_with_config(
     }
   }
   let table_sites = collect_table_sites(mod)
+  let has_table_fill = has_table_fill_v2(mod)
   let need_mem_guard = has_mem && has_mem_grow
   let need_tbl_guards = has_tbl && table_sites.length() > 0
   // ---- 栈深权重与叶函数计划 ----
@@ -680,7 +751,7 @@ pub fn instrument_v2_with_config(
   if has_mem {
     let m = match policy.memory_quota {
       Some(v) => v
-      None => abort("memory quota disappeared")
+      None => raise InstrumentV2Error::Unsupported("memory quota missing")
     }
     g_mem_cap = next_g
     next_g = next_g + 1
@@ -689,7 +760,7 @@ pub fn instrument_v2_with_config(
   if has_tbl {
     let t = match policy.table_quota {
       Some(v) => v
-      None => abort("table quota disappeared")
+      None => raise InstrumentV2Error::Unsupported("table quota missing")
     }
     g_tbl_cap = next_g
     next_g = next_g + 1
@@ -753,6 +824,7 @@ pub fn instrument_v2_with_config(
   let mut f_dyn_bulk8 = -1
   let mut f_dyn_bulk1 = -1
   let mut f_dyn_table = -1
+  let mut f_dyn_table_fill = -1
   let mut f_exhaust = -1
   let mut f_fuel_get = -1
   let mut f_fuel_set = -1
@@ -766,6 +838,10 @@ pub fn instrument_v2_with_config(
     fp = fp + 1
     if need_tbl_guards {
       f_dyn_table = fp
+      fp = fp + 1
+    }
+    if has_table_fill {
+      f_dyn_table_fill = fp
       fp = fp + 1
     }
     f_exhaust = fp
@@ -889,7 +965,7 @@ pub fn instrument_v2_with_config(
       appended_types.push(@policy.func_type_entry(params, [0x7F]))
       let f = match f_tbl_guard.get(table_idx) {
         Some(v) => v
-        None => abort("table guard index disappeared")
+        None => raise InstrumentV2Error::Unsupported("table guard index missing")
       }
       appended_funcs.push(build_tbl_guard_v2(table_idx, g_tbl_cap, g_status, action, f_dyn_table))
       appended_func_types.push(t)
@@ -961,6 +1037,12 @@ pub fn instrument_v2_with_config(
       appended_funcs.push(build_dyn_table_v2(g_fuel, f_exhaust))
       appended_func_types.push(t4)
     }
+    if has_table_fill {
+      let t4b = t_base + appended_types.length()
+      appended_types.push(@policy.func_type_entry([0x7F], [0x7F]))
+      appended_funcs.push(build_dyn_table_fill_v2(g_fuel, f_exhaust))
+      appended_func_types.push(t4b)
+    }
     let t5 = t_base + appended_types.length()
     appended_types.push(@policy.func_type_entry([], []))
     appended_funcs.push({ locals: [], instrs: exhaust_body(idxs) })
@@ -996,7 +1078,6 @@ pub fn instrument_v2_with_config(
     appended_func_types.push(t3)
   }
   // ---- Pass 2 -> Pass 3 -> Pass 4 ----
-  let nan_plans : Array[Array[@cert.ElidedNanSite]] = []
   let nan_elided_maps : Array[Map[Int, Bool]] = []
   let mut npi = 0
   while npi < n_def {
@@ -1010,7 +1091,6 @@ pub fn instrument_v2_with_config(
     for s in sites {
       m.set(s.instr_idx, true)
     }
-    nan_plans.push(sites)
     nan_elided_maps.push(m)
     npi = npi + 1
   }
@@ -1073,7 +1153,7 @@ pub fn instrument_v2_with_config(
     fi = fi + 1
   }
   // ---- Pass 5: Fuel + Opt ----
-  let cm = @cost.default_cost_model()
+  let cm = cost.unwrap_or(@cost.default_cost_model())
   let opt_result = @opt.plan_optimizations(
     mod, policy, mod.codes, bodies3, weights_abs, leaf_plan, cm,
     strict_exact_trap=config.strict_exact_trap,
@@ -1113,12 +1193,12 @@ pub fn instrument_v2_with_config(
         let frag = if p.is_check_only {
           check_only_fragment(idxs, bodies3[fj].instrs[p.instr_idx].offset)
         } else if p.is_charge_only {
-          charge_only_fragment(
-            idxs, p.cost.to_int(), bodies3[fj].instrs[p.instr_idx].offset,
+          charge_only_fragment_i64(
+            idxs, p.cost, bodies3[fj].instrs[p.instr_idx].offset,
           )
         } else {
-          eager_fragment(
-            idxs, p.cost.to_int(), bodies3[fj].instrs[p.instr_idx].offset,
+          eager_fragment_i64(
+            idxs, p.cost, bodies3[fj].instrs[p.instr_idx].offset,
           )
         }
         charge_at[p.instr_idx] = frag
@@ -1128,8 +1208,19 @@ pub fn instrument_v2_with_config(
       while di < n {
         let ins = bodies3[fj].instrs[di]
         match dyn_kind_v2(ins.opcode) {
-          Some(kind) => dyn_at[di] = dyn_call(kind, idxs, ins.offset)
-          None => ()
+          0 => dyn_at[di] = dyn_call(@wasm.DynKind::Grow, idxs, ins.offset)
+          1 => dyn_at[di] = dyn_call(@wasm.DynKind::Bulk8, idxs, ins.offset)
+          2 => dyn_at[di] = dyn_call(@wasm.DynKind::Bulk1, idxs, ins.offset)
+          3 =>
+            dyn_at[di] = [
+              {
+                opcode: 0x10,
+                name: "call",
+                imm: @wasm.Imm::Idx(f_dyn_table_fill),
+                offset: ins.offset,
+              },
+            ]
+          _ => ()
         }
         di = di + 1
       }
@@ -1214,6 +1305,9 @@ pub fn instrument_v2_with_config(
       )
       bodies6.push(nb)
       ordinal = ordinal + table.entries.length()
+      if ordinal > @trace.BITMAP_PAGE_BYTES * 8 {
+        raise InstrumentV2Error::Unsupported("bitmap trace exceeds single reserved page (524288 edges)")
+      }
       trace_sites = trace_sites + table.entries.length()
       for e in table.entries {
         entries.push(e)
@@ -1232,7 +1326,15 @@ pub fn instrument_v2_with_config(
     if id == @wasm.SEC_MEMORY {
       match policy.memory_quota {
         Some(m) => {
-          let np = try @wasm.tighten_memory_section_max(payload, m.max_pages) catch {
+          let effective_cap = if has_trace_bitmap {
+            if m.max_pages >= 65536 {
+              raise InstrumentV2Error::PolicyFailed("bitmap trace cannot reserve page beyond 65536")
+            }
+            m.max_pages + 1
+          } else {
+            m.max_pages
+          }
+          let np = try @wasm.tighten_memory_section_max(payload, effective_cap) catch {
             e => raise InstrumentV2Error::PolicyFailed("memory limits: " + e.describe())
           } noraise {
             v => v

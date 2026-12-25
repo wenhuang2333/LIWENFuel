@@ -775,7 +775,7 @@ fn parse_poly_factor(s : String, start : Int) -> (PolyExpr, Int) raise PolyError
     raise PolyError::Syntax("unexpected end of factor")
   }
   let c = s[pos].to_int()
-  if c >= 0x30 && c <= 0x39 {
+  let (base, next) = if c >= 0x30 && c <= 0x39 {
     let d = parse_digits(s, pos)
     (poly_const(d.0), d.1)
   } else if c == 0x70 {
@@ -796,6 +796,22 @@ fn parse_poly_factor(s : String, start : Int) -> (PolyExpr, Int) raise PolyError
     (poly_ceil_div(inner.0, d.0), q + 1)
   } else {
     raise PolyError::Syntax("unexpected character in factor")
+  }
+  let p_exp = skip_space(s, next)
+  if p_exp < s.length() && s[p_exp].to_int() == 0x5E {
+    let exp_d = parse_digits(s, skip_space(s, p_exp + 1))
+    if exp_d.0 < 1L || exp_d.0 > 8L {
+      raise PolyError::DegreeExceeded
+    }
+    let mut acc = base
+    let mut k = 1L
+    while k < exp_d.0 {
+      acc = poly_mul(acc, base)
+      k = k + 1L
+    }
+    (acc, exp_d.1)
+  } else {
+    (base, next)
   }
 }
 

@@ -35,7 +35,7 @@ inputs:
   cli-version:
     description: LIWENFuel version installed from mooncakes.io.
     required: false
-    default: "0.3.0"
+    default: "0.5.0"
   out:
     description: Directory for JSON reports and the instrumented module.
     required: false
@@ -90,6 +90,10 @@ inputs:
     description: Require the LFS-2 policy to canonicalize NaN outputs.
     required: false
     default: "false"
+  sarif-output:
+    description: Optional path for a SARIF 2.1.0 report generated from audit-summary.json. Empty disables SARIF output.
+    required: false
+    default: ""
   upload-certificate:
     description: Upload the emitted cert-v2 JSON as a workflow artifact.
     required: false
@@ -634,9 +638,9 @@ runs:
             "bound": "" if summary.get("bound") is None else summary["bound"],
             "decision": summary.get("decision", "fail"),
             "stage": summary.get("stage", "preflight"),
-            "run_dir": summary.get("run_dir", ""),
-            "run_id": summary.get("run_id", "unavailable"),
-            "artifact_dir": str(artifact_dir),
+            "run-dir": summary.get("run_dir", ""),
+            "run-id": summary.get("run_id", "unavailable"),
+            "artifact-dir": str(artifact_dir),
         }
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
             for name, value in values.items():
@@ -667,6 +671,17 @@ runs:
           exit "$SUMMARY_RC"
         fi
         exit "$AUDIT_RC"
+    - name: Emit SARIF 2.1.0 report
+      if: always() && inputs.sarif-output != '' && steps.audit.outputs.artifact-dir != ''
+      shell: bash
+      env:
+        SARIF_OUT: ${{ inputs.sarif-output }}
+        AUDIT_ARTIFACT_DIR: ${{ steps.audit.outputs.artifact-dir }}
+      run: |
+        set -euo pipefail
+        python3 -B "$GITHUB_ACTION_PATH/sarif_emit.py" \
+          --summary "$AUDIT_ARTIFACT_DIR/audit-summary.json" \
+          --out "$SARIF_OUT"
     - name: Upload audit reports
       if: always() && steps.audit.outputs.artifact-dir != ''
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -77,15 +77,33 @@ def load_schemas() -> dict:
 def validator_for(schemas: dict, name: str):
     import warnings
 
-    from jsonschema import Draft202012Validator, RefResolver
+    from jsonschema import Draft202012Validator
 
     schema = schemas[name]
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        resolver = RefResolver(
-            base_uri=SCHEMA_DIR.as_uri() + "/", referrer=schema
-        )
-        return Draft202012Validator(schema, resolver=resolver)
+    try:
+        from referencing import Registry, Resource
+
+        registry = Registry()
+        for file_name, doc in schemas.items():
+            resource = Resource.from_contents(doc)
+            registry = registry.with_resource(doc["$id"], resource)
+            registry = registry.with_resource((SCHEMA_DIR / file_name).as_uri(), resource)
+        return Draft202012Validator(schema, registry=registry)
+    except ImportError:
+        from jsonschema import RefResolver
+
+        store = {}
+        for file_name, doc in schemas.items():
+            store[doc["$id"]] = doc
+            store[(SCHEMA_DIR / file_name).as_uri()] = doc
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            resolver = RefResolver(
+                base_uri=SCHEMA_DIR.as_uri() + "/",
+                referrer=schema,
+                store=store,
+            )
+            return Draft202012Validator(schema, resolver=resolver)
 
 
 def run(cli: pathlib.Path, argv: list[str], cwd: pathlib.Path):
@@ -261,7 +279,9 @@ def main() -> int:
             proc = run(
                 cli,
                 [
-                    "run", str(governed), "--invoke", "run", "--engine", "v8",
+                    "run", str(governed), "--original", str(add_wasm),
+                    "--witness", str(witness),
+                    "--invoke", "run", "--engine", "v8",
                     "--fuel", "100", "--depth", "64", "--mem-pages", "16",
                     "--json",
                 ],

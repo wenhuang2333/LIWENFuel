@@ -120,3 +120,19 @@ test "gc graph: data count must match the data section" {
   assert_eq(mismatch.code(), "LF-E001")
   assert_eq(mismatch.reason(), "data count and data section length mismatch")
 }
+
+///|
+test "gc graph: rejects 5-byte s33 heaptype overflow and empty rec group" {
+  // (struct (field (ref null <s33 overflow: 0x80 0x80 0x80 0x80 0x10>)))
+  let overflow = try @wasm.parse_gc_type_graph(
+    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x0a\x01\x5f\x01\x63\x80\x80\x80\x80\x10\x00",
+  ) catch { err => err } noraise { _ => abort("expected LF-E001 for s33 overflow") }
+  assert_eq(overflow.code(), "LF-E001")
+  // empty rec group: 0x4E 0x00
+  let empty_rec = try @wasm.parse_gc_type_graph(
+    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+    b"\x01\x03\x01\x4e\x00",
+  ) catch { err => err } noraise { _ => abort("expected LF-E001 for empty rec group") }
+  assert_eq(empty_rec.code(), "LF-E001")
+}

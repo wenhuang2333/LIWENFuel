@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Copy the release MoonBit JS core into the Studio so the static site is
-// self-contained (GitHub Pages has no ../code/_build/ directory).
+// self-contained (GitHub Pages has no ../_build/ directory).
 //
 // Usage:
 //   node tools/sync-web-core.mjs [--source <web_abi.js>] [--out <file>] [--check]
@@ -52,7 +52,7 @@ try {
   sourceBytes = await readFile(source);
 } catch (error) {
   console.error(`missing release core: ${source}`);
-  console.error("build it first: cd code && moon build --target js --release src/web_abi");
+  console.error("build it first: moon build --target js --release src/web_abi");
   console.error(String(error.message ?? error));
   process.exit(1);
 }
@@ -67,8 +67,18 @@ for (const marker of ["web_govern", "web_verify_v2", "web_bound_v2", "web_tamper
 
 const body = Buffer.concat([Buffer.from(banner(sourceBytes, false), "utf8"), sourceBytes]);
 const dtsSource = await readFile(source.replace(/\.js$/, ".d.ts")).catch(() => null);
+const moonbitDts = await readFile(resolve(dirname(source), "moonbit.d.ts")).catch(() => null);
+const normalizeDts = (raw) => {
+  const txt = raw.toString("utf8");
+  if (!moonbitDts && txt.includes("./moonbit.d.ts")) {
+    return txt
+      .replace(/^import type \* as MoonBit from "\.\/moonbit\.d\.ts";\r?\n/m, "")
+      .replaceAll("MoonBit.String", "string");
+  }
+  return txt;
+};
 const dtsBody = dtsSource
-  ? Buffer.concat([Buffer.from(banner(sourceBytes, true), "utf8"), dtsSource])
+  ? Buffer.concat([Buffer.from(banner(sourceBytes, true), "utf8"), Buffer.from(normalizeDts(dtsSource), "utf8")])
   : null;
 
 async function current(path) {
@@ -100,6 +110,13 @@ if (!same) {
 if (dtsBody && !sameTypes) {
   await mkdir(dirname(typesOut), { recursive: true });
   await writeFile(typesOut, dtsBody);
+}
+if (moonbitDts) {
+  const mbOut = resolve(dirname(out), "moonbit.d.ts");
+  const prevMb = await current(mbOut);
+  if (!prevMb || !prevMb.equals(moonbitDts)) {
+    await writeFile(mbOut, moonbitDts);
+  }
 }
 
 console.log(`source: ${relative(REPO, source)} (${sourceBytes.length} bytes, sha256 ${sha256(sourceBytes)})`);

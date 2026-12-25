@@ -397,7 +397,7 @@ pub fn analyse(
   let verification = @verify.verify(
     metered,
     Some(original),
-    @verify.VerifyConfig::default(),
+    @verify.VerifyConfig::{ ..@verify.VerifyConfig::default(), check_points: true },
   )
   let rs = @cost.ruleset(@cost.default_cost_model())
   let certificate = @wasm.decode_module(metered) catch {
@@ -657,6 +657,9 @@ fn certificate_mismatches(
   if cert.orig_sha256 != original_sha {
     out.push("orig_sha256")
   }
+  if cert.rule_id != rs.rule_id {
+    out.push("rule_id")
+  }
   if cert.rule_sha256 != rs.rule_sha256 {
     out.push("rule_sha256")
   }
@@ -675,6 +678,9 @@ fn certificate_mismatches(
   if cert.abi_version != rs.abi_version {
     out.push("abi_version")
   }
+  if cert.abi_sha256 != rs.abi_sha256 {
+    out.push("abi_sha256")
+  }
   if cert.erased_sha256 != erased_sha {
     out.push("erased_sha256")
   }
@@ -687,15 +693,21 @@ fn certificate_mismatches(
 
 ///|
 fn find_certificate(m : @wasm.Module) -> @cert.Certificate? {
+  let mut count = 0
+  let mut payload : Bytes? = None
   for c in m.customs {
     if c.name == @cert.CERT_SECTION_NAME {
-      match @cert.parse_certificate(c.payload) {
-        Some(cert) => return Some(cert)
-        None => return None
-      }
+      count = count + 1
+      payload = Some(c.payload)
     }
   }
-  None
+  if count != 1 {
+    return None
+  }
+  match payload {
+    Some(p) => @cert.parse_certificate(p)
+    None => None
+  }
 }
 
 ///|
@@ -911,21 +923,57 @@ fn write_int_array(b : StringBuilder, items : Array[Int]) -> Unit {
 
 ///|
 fn json_q(s : String) -> String {
-  let b = StringBuilder()
-  b.write_char('"')
-  for i in 0..<s.length() {
-    let c = s[i]
-    match c.to_int() {
-      0x22 => b.write_string("\\\"")
-      0x5C => b.write_string("\\\\")
-      0x0A => b.write_string("\\n")
-      0x0D => b.write_string("\\r")
-      0x09 => b.write_string("\\t")
-      _ => b.write_char(c.to_int().unsafe_to_char())
+  let raw = @utf8.encode(s).to_array()
+  let out : Array[Byte] = [b'"']
+  let hex = "0123456789abcdef"
+  let mut i = 0
+  while i < raw.length() {
+    let code = raw[i].to_int()
+    match code {
+      0x22 => {
+        out.push(b'\\')
+        out.push(b'"')
+      }
+      0x5C => {
+        out.push(b'\\')
+        out.push(b'\\')
+      }
+      0x08 => {
+        out.push(b'\\')
+        out.push(b'b')
+      }
+      0x0C => {
+        out.push(b'\\')
+        out.push(b'f')
+      }
+      0x0A => {
+        out.push(b'\\')
+        out.push(b'n')
+      }
+      0x0D => {
+        out.push(b'\\')
+        out.push(b'r')
+      }
+      0x09 => {
+        out.push(b'\\')
+        out.push(b't')
+      }
+      _ =>
+        if code < 0x20 {
+          out.push(b'\\')
+          out.push(b'u')
+          out.push(b'0')
+          out.push(b'0')
+          out.push(hex[code >> 4].to_int().to_byte())
+          out.push(hex[code & 0x0F].to_int().to_byte())
+        } else {
+          out.push(raw[i])
+        }
     }
+    i = i + 1
   }
-  b.write_char('"')
-  b.to_string()
+  out.push(b'"')
+  @utf8.decode_lossy(Bytes::from_array(out))
 }
 
 ///|

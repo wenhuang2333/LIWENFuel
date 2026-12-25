@@ -40,8 +40,8 @@ sh examples/moonbit_gc/run.sh
 
 `facade_consumer/` 是一个独立的 MoonBit 模块，只导入
 `zhanshishan/liwenfuel/src/liwenfuel` 门面包，演示上界、默认插桩、独立验证与
-身份清单读取。`moon.work` 把仓库根模块放进工作区，因此本地解析到 `0.4.0`
-候选源码；发布后同一布局可改用 `moon add zhanshishan/liwenfuel@0.4.0`。
+身份清单读取。`moon.work` 把仓库根模块放进工作区，因此本地解析到 `0.5.0`
+候选源码；发布后同一布局可改用 `moon add zhanshishan/liwenfuel@0.5.0`。
 
 ```sh
 sh examples/facade_consumer/run.sh
@@ -60,3 +60,27 @@ WASM_TOOLS=wasm-tools sh examples/component/build.sh
 liwenfuel component-inspect examples/component/moonbit-add.component.wasm --json
 liwenfuel component-check GOOD.wasm ACTUAL.wasm --json
 ```
+
+## agent_sandbox_demo（LFS-2 AI Agent 插件沙箱演示）
+
+`agent_sandbox_demo/` 包含两个合法插件（`text_transform`、`finance_nan`）和一个循环无上界插件（`malicious_bomb`），演示 `govern` → `bound --v2` → `verify --v2` → `run --engine v8` 与 `.github/workflows/sandbox-gate.yml` 工作流。
+
+```sh
+sh examples/agent_sandbox_demo/run_demo_ci.sh
+```
+
+## ci_action_demo（独立消费者 CI Action 夹具）
+
+`ci_action_demo/` 是不导入 LIWENFuel 包的最小消费者仓库布局，用于验证 `.github/actions/liwenfuel-audit`（预算 7 通过、预算 6 阻断）。注意：它是项目内夹具，不是外部团队采用记录。
+
+## four_backends（四后端逐位一致性探针）
+
+`four_backends/hash_probe/` 在 `native`、`js`、`wasm-gc`、`wasm` 四个后端编译运行同一组治理/证书/见证/上界摘要，配合 `sh script/check_v2_four_backends.sh` 验证逐字节一致。
+
+## lia（LIA 0.1 互操作适配器与向量）
+
+`lia/` 提供 `lia_adapter.py`、`build_report.py`、`check_policy_vectors_v2.py` 以及公开向量 `public-vectors.json` 与 `policy-vectors-v2.json`。
+
+## reference_checker（零依赖 Python 独立检查器）
+
+`reference_checker/receipt_check.py` 仅使用 Python 标准库验证 `gc-receipt-v1`、`cert-v2` 与 `admit-v2` 的身份、摘要、算术与封印（不重放字节码或 V8 执行）。

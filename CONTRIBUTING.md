@@ -9,8 +9,7 @@ replay and release identity.
 
 - Use the locked toolchain from `script/toolchain.lock` and
   `script/install_moonbit.sh`.
-- Read `AGENTS.md` for repository layout and the rules for `doc/`, `code/` and
-  `temp/`.
+- Read the repository layout and rules in `README.md` and `docs/LFS-1.md`.
 - For metering changes, read `docs/LFS-1.md` and the relevant
   `docs/GC-PHASE-C*-BASELINE.md` entry first.
 

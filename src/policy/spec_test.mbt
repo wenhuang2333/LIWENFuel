@@ -148,3 +148,32 @@ test "single-dimension policies list only their passes" {
     None => abort("stack depth missing")
   }
 }
+
+///|
+/// TR-06 / CV-17 回归：拒绝负/零 max_segment_cost、负 start_fuel 与未知 enforcement。
+test "tr06/cv17: policy parser rejects out-of-range fuel values and bad enforcement" {
+  let bad_seg =
+    "{\"schema_version\":\"policy-v1\",\"fuel\":{\"enforcement\":\"strict\",\"start_fuel\":100,\"max_segment_cost\":-1}}"
+  let e1 = try {
+    let _ = @policy.parse_policy_json(bad_seg)
+    false
+  } catch {
+    @policy.PolicyError::InvalidPolicy(_) => true
+    _ => false
+  } noraise {
+    x => x
+  }
+  assert_true(e1)
+  let bad_enf =
+    "{\"schema_version\":\"policy-v1\",\"fuel\":{\"enforcement\":\"yolo\",\"start_fuel\":100,\"max_segment_cost\":8}}"
+  let e2 = try {
+    let _ = @policy.parse_policy_json(bad_enf)
+    false
+  } catch {
+    @policy.PolicyError::InvalidPolicy(_) => true
+    _ => false
+  } noraise {
+    x => x
+  }
+  assert_true(e2)
+}

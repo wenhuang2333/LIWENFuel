@@ -612,7 +612,11 @@ def main():
     }, indent=2) + "\n", encoding="utf-8")
 
     component_artifact = work / "component.bin"
-    component_artifact.write_bytes(b"\0asm\x0d\0\x01\0component")
+    component_artifact.write_bytes(
+        b"\0asm\x0d\0\x01\0"
+        + section(1, context_outer_metered.read_bytes())
+        + section(1, context_inner_metered.read_bytes())
+    )
     component_job = work / "component-job.json"
     component_job.write_text(json.dumps({
         "schema_version": "component-receipt-job-v1",

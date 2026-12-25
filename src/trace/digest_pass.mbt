@@ -211,9 +211,17 @@ fn trace_injection_positions(instrs : Array[@wasm.Instr]) -> Array[Int] {
         _ => ()
       }
       reachable = false
-    } else if opcode == 0x0D {
+    } else if opcode == 0x0D || opcode == 0xD5 || opcode == 0xD6 {
       match ins.imm {
         @wasm.Imm::Idx(k) => mark_target(k, kinds, targeted)
+        _ => ()
+      }
+      if reachable {
+        add_position(positions, next)
+      }
+    } else if opcode == 0xFB18 || opcode == 0xFB19 {
+      match ins.imm {
+        @wasm.Imm::BrOnCast(_, k, _, _) => mark_target(k, kinds, targeted)
         _ => ()
       }
       if reachable {

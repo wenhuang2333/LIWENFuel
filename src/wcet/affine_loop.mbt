@@ -228,9 +228,14 @@ fn branch_label(instr : @wasm.Instr) -> Int? {
 fn branch_targets(instr : @wasm.Instr) -> Array[Int] {
   let out : Array[Int] = []
   match instr.opcode {
-    0x0C | 0x0D =>
+    0x0C | 0x0D | 0xD5 | 0xD6 =>
       match instr.imm {
         @wasm.Imm::Idx(l) => out.push(l)
+        _ => ()
+      }
+    0xFB18 | 0xFB19 =>
+      match instr.imm {
+        @wasm.Imm::BrOnCast(_, l, _, _) => out.push(l)
         _ => ()
       }
     0x0E =>
@@ -1046,7 +1051,7 @@ pub fn prove_affine_loop(
   if direct.length() > 0 {
     match match_guard(instrs, direct[0]) {
       Some(g) =>
-        if g.iv == iv0 && g.next < direct.length() &&
+        if g.iv == iv0 && g.next < instrs.length() &&
           instrs[g.next].opcode == 0x0D {
           let target = match branch_label(instrs[g.next]) {
             Some(l) => resolve_label(tree, g.next, l)

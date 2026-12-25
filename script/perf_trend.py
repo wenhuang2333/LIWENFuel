@@ -351,7 +351,7 @@ def atomic_write(path: Path, text: str) -> None:
     if not directory.is_dir():
         raise TrendError(f"output directory does not exist: {directory}")
     handle = tempfile.NamedTemporaryFile(
-        "w", encoding="utf-8", dir=directory, prefix=path.name + ".", suffix=".tmp", delete=False
+        "w", encoding="utf-8", newline="\n", dir=directory, prefix=path.name + ".", suffix=".tmp", delete=False
     )
     try:
         handle.write(text)

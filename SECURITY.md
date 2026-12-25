@@ -4,9 +4,9 @@
 
 | Version | Status |
 | --- | --- |
-| 0.3.x | current development line |
-| 0.2.x | published baseline; security fixes only |
-| < 0.2 | unsupported |
+| 0.5.x | current release line |
+| 0.4.x | previous baseline; security fixes only |
+| < 0.4 | unsupported |
 
 ## Reporting a vulnerability
 

@@ -63,12 +63,20 @@ pub fn base64_encode(data : Bytes) -> String {
 }
 
 ///|
-/// 解码 Base64。空白字符被忽略；非法字符、错误填充或长度错误返回 `None`。
+/// Base64 输入长度上限（对应 64 MiB 二进制模块并预留空白余量）。
+const MAX_BASE64_CHARS : Int = 94371840
+
+///|
+/// 解码 Base64。空白字符被忽略；非法字符、错误填充、非零填充位、超限或长度错误返回 `None`。
 pub fn base64_decode(text : String) -> Bytes? {
+  if text.length() > MAX_BASE64_CHARS {
+    return None
+  }
   let out : Array[Byte] = []
   let mut accum = 0
   let mut bits = 0
   let mut padding = 0
+  let mut non_ws = 0
   let mut i = 0
   while i < text.length() {
     let c = text[i].to_int()
@@ -76,8 +84,12 @@ pub fn base64_decode(text : String) -> Bytes? {
       i = i + 1
       continue
     }
+    non_ws = non_ws + 1
     if c == 0x3D {
       padding = padding + 1
+      if padding > 2 {
+        return None
+      }
       i = i + 1
       continue
     }
@@ -93,14 +105,30 @@ pub fn base64_decode(text : String) -> Bytes? {
     if bits >= 8 {
       bits = bits - 8
       out.push(((accum >> bits) & 0xFF).to_byte())
+      accum = accum & ((1 << bits) - 1)
     }
     i = i + 1
   }
-  // 剩余位必须为零，且填充数量与余数一致。
-  if bits >= 6 {
+  if non_ws == 0 {
+    return Some(Bytes::from_array([]))
+  }
+  if (non_ws % 4) != 0 {
     return None
   }
-  if padding > 2 {
+  // 禁止仅含 `=` 填充的输入，并要求填充数与剩余位数及零填充位严格匹配。
+  let expected_bits = match padding {
+    0 => 0
+    1 => 2
+    2 => 4
+    _ => return None
+  }
+  if bits != expected_bits {
+    return None
+  }
+  if padding > 0 && out.length() == 0 {
+    return None
+  }
+  if bits > 0 && (accum & ((1 << bits) - 1)) != 0 {
     return None
   }
   Some(Bytes::from_array(out))

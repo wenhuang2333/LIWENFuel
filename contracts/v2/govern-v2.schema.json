@@ -18,7 +18,7 @@
     "enabled_passes": {
       "type": "array",
       "items": { "type": "string" },
-      "minItems": 1
+      "minItems": 0
     },
     "verify_initial": { "$ref": "verify-v2.schema.json" }
   }

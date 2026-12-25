@@ -1073,10 +1073,10 @@ pub fn settle_stream(
   let frames = build_frames(artifact, execution.frames)
   let waits = execution.waits
   let events = execution.events
-  let chain = budget_chain_check(job, execution, frames)
+  let chain = budget_chain_check(job, artifact, execution, frames)
   let closure = frame_closure_check(execution, frames)
-  let order = stream_order_check(artifact, execution, frames)
-  let conservation = conservation_check(job, frames)
+  let order = stream_order_check(job, artifact, execution, frames)
+  let conservation = conservation_check(job, frames, waits)
   let wait_accounting = wait_check(frames, waits, events)
   let cancel_accounting = cancel_check(job, execution, frames, events)
   let release_accounting = release_check(job, frames, events)
@@ -1096,6 +1096,7 @@ pub fn settle_stream(
   let overrun = total_overrun(frames)
   let wait_fuel = total_wait_fuel(waits)
   let items = count_items(frames)
+  let last_frame_index = frames[frames.length() - 1].index
   {
     result: if ledger_complete {
       result_of_class(execution.class)
@@ -1116,18 +1117,18 @@ pub fn settle_stream(
     overrun: if ledger_complete { Some(overrun) } else { None },
     wait_fuel: if ledger_complete { Some(wait_fuel) } else { None },
     items: if ledger_complete { Some(items) } else { None },
-    closed: if ledger_complete {
+    closed: if ledger_complete && order.status == "pass" {
       Some(execution.class == "completed")
     } else {
       None
     },
-    cancelled: if ledger_complete {
+    cancelled: if ledger_complete && cancel_accounting.status == "pass" {
       Some(execution.class == "cancelled")
     } else {
       None
     },
-    released: if ledger_complete {
-      Some(has_release_event(events))
+    released: if ledger_complete && release_accounting.status == "pass" {
+      Some(has_release_event(events, last_frame_index))
     } else {
       None
     },
@@ -1190,8 +1191,21 @@ fn settled_of(value : Int64) -> Int64 {
 }
 
 ///|
+fn str_checked_add(a : Int64, b : Int64) -> Int64? {
+  if b > 0L && a > 9223372036854775807L - b {
+    return None
+  }
+  if b < 0L && a < -9223372036854775808L - b {
+    return None
+  }
+  Some(a + b)
+}
+
+///|
 fn overrun_of(value : Int64) -> Int64 {
-  if value < 0L {
+  if value == -9223372036854775808L {
+    9223372036854775807L
+  } else if value < 0L {
     -value
   } else {
     0L
@@ -1202,7 +1216,10 @@ fn overrun_of(value : Int64) -> Int64 {
 fn total_overrun(frames : Array[StreamFrame]) -> Int64 {
   let mut total = 0L
   for frame in frames {
-    total = total + frame.overrun
+    match str_checked_add(total, frame.overrun) {
+      Some(next) => total = next
+      None => return 9223372036854775807L
+    }
   }
   total
 }
@@ -1211,7 +1228,10 @@ fn total_overrun(frames : Array[StreamFrame]) -> Int64 {
 fn total_wait_fuel(waits : Array[StreamWait]) -> Int64 {
   let mut total = 0L
   for wait in waits {
-    total = total + wait.charged_fuel
+    match str_checked_add(total, wait.charged_fuel) {
+      Some(next) => total = next
+      None => return 9223372036854775807L
+    }
   }
   total
 }
@@ -1230,11 +1250,16 @@ fn count_items(frames : Array[StreamFrame]) -> Int32 {
 ///|
 fn budget_chain_check(
   job : StreamJob,
+  artifact : StreamArtifact,
   execution : StreamExecution,
   frames : Array[StreamFrame],
 ) -> StreamCheck {
   let mut ok = true
   let mut detail = "the start frame entered with the job budget; every poll entered with the previous settled balance"
+  if artifact.job_sha256 != job.job_sha256 {
+    ok = false
+    detail = "artifact job_sha256 does not match the job"
+  }
   if frames.length() == 0 {
     return {
       id: "SV-601",
@@ -1282,9 +1307,17 @@ fn status_is_unclassified(status : Int32?) -> Bool {
 
 ///|
 fn frame_closes(frame : StreamFrame) -> Bool {
+  if frame.entry_balance < 0L || frame.exit_balance > frame.entry_balance {
+    return false
+  }
+  if frame.exit_balance == -9223372036854775808L {
+    return false
+  }
   match frame.class {
-    "completed" => !frame.trapped && frame.status == Some(0)
-    "fuel_exhausted" => frame.trapped && frame.status == Some(1)
+    "completed" =>
+      !frame.trapped && frame.status == Some(0) && frame.exit_balance >= 0L
+    "fuel_exhausted" =>
+      frame.trapped && frame.status == Some(1) && frame.exit_balance <= 0L
     "guest_trap" => frame.trapped && frame.status == Some(0)
     "unclassified_trap" => frame.trapped && status_is_unclassified(frame.status)
     _ => false
@@ -1383,6 +1416,7 @@ fn expected_terminal(class : String) -> (String, String)? {
 
 ///|
 fn stream_order_check(
+  job : StreamJob,
   artifact : StreamArtifact,
   execution : StreamExecution,
   frames : Array[StreamFrame],
@@ -1459,6 +1493,13 @@ fn stream_order_check(
     ok = false
     detail = "the execution must contain exactly one start frame"
   }
+  if poll_count > job.max_polls {
+    ok = false
+    detail = "poll count " +
+      poll_count.to_string() +
+      " exceeds job.max_polls " +
+      job.max_polls.to_string()
+  }
   if execution.class == "completed" {
     if close_count != 1 {
       ok = false
@@ -1489,18 +1530,70 @@ fn stream_order_check(
 fn conservation_check(
   job : StreamJob,
   frames : Array[StreamFrame],
+  waits : Array[StreamWait],
 ) -> StreamCheck {
   let mut self_sum = 0L
   let mut used_sum = 0L
   let mut outer_used = 0L
   let mut stream_used = 0L
+  let mut wait_sum = 0L
+  for wait in waits {
+    match str_checked_add(wait_sum, wait.charged_fuel) {
+      Some(next) => wait_sum = next
+      None =>
+        return {
+          id: "SV-604",
+          status: "fail",
+          detail: "wait fuel sum overflows Int64",
+        }
+    }
+  }
   for frame in frames {
-    self_sum = self_sum + frame.self_fuel
-    used_sum = used_sum + frame.fuel_used
+    if frame.exit_balance > frame.entry_balance || frame.fuel_used < 0L {
+      return {
+        id: "SV-604",
+        status: "fail",
+        detail: "frame " + frame.index.to_string() + " reports negative fuel usage",
+      }
+    }
+    match str_checked_add(self_sum, frame.self_fuel) {
+      Some(next) => self_sum = next
+      None =>
+        return {
+          id: "SV-604",
+          status: "fail",
+          detail: "attributed fuel usage overflows Int64",
+        }
+    }
+    match str_checked_add(used_sum, frame.fuel_used) {
+      Some(next) => used_sum = next
+      None =>
+        return {
+          id: "SV-604",
+          status: "fail",
+          detail: "measured fuel usage overflows Int64",
+        }
+    }
     if frame.role == "poll" {
-      stream_used = stream_used + frame.fuel_used
+      match str_checked_add(stream_used, frame.fuel_used) {
+        Some(next) => stream_used = next
+        None =>
+          return {
+            id: "SV-604",
+            status: "fail",
+            detail: "stream poll usage overflows Int64",
+          }
+      }
     } else {
-      outer_used = outer_used + frame.fuel_used
+      match str_checked_add(outer_used, frame.fuel_used) {
+        Some(next) => outer_used = next
+        None =>
+          return {
+            id: "SV-604",
+            status: "fail",
+            detail: "outer start usage overflows Int64",
+          }
+      }
     }
   }
   let final_settled = frames[frames.length() - 1].settled_balance
@@ -1515,7 +1608,16 @@ fn conservation_check(
         used_sum.to_string(),
     }
   }
-  if outer_used + stream_used != consumption {
+  let combined = match str_checked_add(outer_used, stream_used) {
+    Some(v) => v
+    None =>
+      return {
+        id: "SV-604",
+        status: "fail",
+        detail: "combined outer and stream usage overflows Int64",
+      }
+  }
+  if combined != consumption {
     return {
       id: "SV-604",
       status: "fail",
@@ -1621,14 +1723,41 @@ fn wait_check(
 }
 
 ///|
-fn has_release_event(events : Array[StreamEvent]) -> Bool {
+fn has_duplicate_events(events : Array[StreamEvent]) -> Bool {
+  let seen : Map[String, Bool] = Map([])
+  for event in events {
+    let key = event.after_frame.to_string() +
+      "|" +
+      event.kind +
+      "|" +
+      event.charged_fuel.to_string()
+    if seen.contains(key) {
+      return true
+    }
+    seen[key] = true
+  }
+  false
+}
+
+///|
+fn has_release_event(
+  events : Array[StreamEvent],
+  last_frame_index : Int32,
+) -> Bool {
+  if has_duplicate_events(events) {
+    return false
+  }
   let mut count = 0
+  let mut ok = true
   for event in events {
     if event.kind == "release" {
       count = count + 1
+      if event.after_frame != last_frame_index || event.charged_fuel != 0L {
+        ok = false
+      }
     }
   }
-  count == 1
+  ok && count == 1
 }
 
 ///|
@@ -1757,6 +1886,13 @@ fn release_check(
   for event in events {
     if event.kind == "release" {
       releases.push(event)
+    }
+  }
+  if has_duplicate_events(events) {
+    return {
+      id: "SV-607",
+      status: "fail",
+      detail: "the execution reports duplicate lifecycle events",
     }
   }
   let last = frames[frames.length() - 1]
@@ -1929,32 +2065,57 @@ fn bool_or_null(value : Bool?) -> String {
 
 ///|
 fn json_q(s : String) -> String {
-  let b = StringBuilder()
+  let raw = @utf8.encode(s).to_array()
+  let out : Array[Byte] = [b'"']
   let hex = "0123456789abcdef"
-  b.write_char('"')
-  for i in 0..<s.length() {
-    let c = s[i]
-    let code = c.to_int()
+  let mut i = 0
+  while i < raw.length() {
+    let code = raw[i].to_int()
     match code {
-      0x22 => b.write_string("\\\"")
-      0x5C => b.write_string("\\\\")
-      0x08 => b.write_string("\\b")
-      0x0C => b.write_string("\\f")
-      0x0A => b.write_string("\\n")
-      0x0D => b.write_string("\\r")
-      0x09 => b.write_string("\\t")
+      0x22 => {
+        out.push(b'\\')
+        out.push(b'"')
+      }
+      0x5C => {
+        out.push(b'\\')
+        out.push(b'\\')
+      }
+      0x08 => {
+        out.push(b'\\')
+        out.push(b'b')
+      }
+      0x0C => {
+        out.push(b'\\')
+        out.push(b'f')
+      }
+      0x0A => {
+        out.push(b'\\')
+        out.push(b'n')
+      }
+      0x0D => {
+        out.push(b'\\')
+        out.push(b'r')
+      }
+      0x09 => {
+        out.push(b'\\')
+        out.push(b't')
+      }
       _ =>
         if code < 0x20 {
-          b.write_string("\\u00")
-          b.write_char(hex[code >> 4].to_int().unsafe_to_char())
-          b.write_char(hex[code & 0x0F].to_int().unsafe_to_char())
+          out.push(b'\\')
+          out.push(b'u')
+          out.push(b'0')
+          out.push(b'0')
+          out.push(hex[code >> 4].to_int().to_byte())
+          out.push(hex[code & 0x0F].to_int().to_byte())
         } else {
-          b.write_char(code.unsafe_to_char())
+          out.push(raw[i])
         }
     }
+    i = i + 1
   }
-  b.write_char('"')
-  b.to_string()
+  out.push(b'"')
+  @utf8.decode_lossy(Bytes::from_array(out))
 }
 
 ///|

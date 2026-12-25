@@ -6,10 +6,9 @@
 /// 只有显式选择 v2 路径（`--v2`、`govern`、`admit`、`trace`）时才进入本文件。
 
 ///|
-/// 读取策略文件；`--policy` 缺省时用 LFS-2 默认策略。
-fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
-  let mut policy = @policy.PolicySpec::default_lfs2().to_identity()
-  match opts.policy {
+/// 仅加载 `--policy` 文件（缺省为 LFS-2 默认策略），不用运行期配额标志覆盖。
+fn v2_load_policy_base(policy_path : String?) -> @cost.PolicyIdentity? {
+  match policy_path {
     Some(path) => {
       let text = try @fs.read_file_to_string(path) catch {
         _ => {
@@ -19,16 +18,25 @@ fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
       } noraise {
         t => t
       }
-      policy = try @policy.parse_policy_json(text) catch {
+      try @policy.parse_policy_json(text) catch {
         e => {
           eprintln("policy: " + e.describe())
           return None
         }
       } noraise {
-        p => p
+        p => Some(p)
       }
     }
-    None => ()
+    None => Some(@policy.PolicySpec::default_lfs2().to_identity())
+  }
+}
+
+///|
+/// 读取策略文件；`--policy` 缺省时用 LFS-2 默认策略。
+fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
+  let mut policy = match v2_load_policy_base(opts.policy) {
+    Some(p) => p
+    None => return None
   }
   // opt-v1 覆盖。
   if opts.no_opt {
@@ -77,7 +85,11 @@ fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
   }
   // 内存 / 表配额覆盖。
   match opts.mem_pages {
-    Some(pages) =>
+    Some(pages) => {
+      if pages < 0L || pages > 2147483647L {
+        eprintln("--mem-pages out of range [0, 2147483647]")
+        return None
+      }
       policy = {
         ..policy,
         memory_quota: Some(match policy.memory_quota {
@@ -90,10 +102,15 @@ fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
             }
         }),
       }
+    }
     None => ()
   }
   match opts.tbl_elems {
-    Some(elems) =>
+    Some(elems) => {
+      if elems < 0L || elems > 2147483647L {
+        eprintln("--tbl-elems out of range [0, 2147483647]")
+        return None
+      }
       policy = {
         ..policy,
         table_quota: Some(match policy.table_quota {
@@ -105,6 +122,7 @@ fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
             }
         }),
       }
+    }
     None => ()
   }
   if opts.forbid_floats {
@@ -181,7 +199,8 @@ async fn cmd_govern(argv : Array[String]) -> Int32 {
       return 1
     }
   }
-  if opts.json && opts.output == Some("-") {
+  let out_path = opts.output.unwrap_or("-")
+  if opts.json && out_path == "-" {
     eprintln("cannot print the JSON report and the governed module to standard output")
     return 1
   }
@@ -201,37 +220,39 @@ async fn cmd_govern(argv : Array[String]) -> Int32 {
   } noraise {
     r => r
   }
-  let out_path = opts.output.unwrap_or("-")
-  if !write_output_atomic(out_path, governed.bytes) {
-    eprintln("cannot write the governed module")
-    return 2
-  }
-  match opts.witness {
-    Some(path_out) => {
-      if !write_text_atomic(path_out, @cert.encode_opt_witness(governed.witness)) {
-        eprintln("cannot write the opt-witness")
-        return 2
-      }
-    }
-    None => ()
-  }
-  match opts.cert_out {
-    Some(path_out) => {
-      if !write_text_atomic(path_out, @cert.encode_certificate_v2(governed.cert)) {
-        eprintln("cannot write the certificate")
-        return 2
-      }
-    }
-    None => ()
-  }
   let verify = @facade.verify_v2(
     governed.bytes, policy, original=input, witness=governed.witness,
   )
+  // CM-20 / MC-07：必须先通过 verify_v2 再落盘，避免留下未经验证的制品。
+  if verify.ok {
+    if !write_output_atomic(out_path, governed.bytes) {
+      eprintln("cannot write the governed module")
+      return 2
+    }
+    match opts.witness {
+      Some(path_out) => {
+        if !write_text_atomic(path_out, @cert.encode_opt_witness(governed.witness)) {
+          eprintln("cannot write the opt-witness")
+          return 2
+        }
+      }
+      None => ()
+    }
+    match opts.cert_out {
+      Some(path_out) => {
+        if !write_text_atomic(path_out, @cert.encode_certificate_v2(governed.cert)) {
+          eprintln("cannot write the certificate")
+          return 2
+        }
+      }
+      None => ()
+    }
+  }
   if opts.json {
     let b = StringBuilder()
     b.write_string("{")
     b.write_string("\"schema_version\":\"govern-v2\"")
-    b.write_string(",\"ok\":true")
+    b.write_string(",\"ok\":" + (if verify.ok { "true" } else { "false" }))
     b.write_string(",\"output\":" + json_q(out_path))
     b.write_string(",\"cert_v2\":" + @cert.encode_certificate_v2(governed.cert))
     b.write_string(
@@ -251,7 +272,7 @@ async fn cmd_govern(argv : Array[String]) -> Int32 {
     b.write_string("}")
     println(b.to_string())
   } else {
-    println("govern: ok")
+    println("govern: " + (if verify.ok { "ok" } else { "FAILED" }))
     println("  output: " + out_path)
     println("  enabled_passes: " + @policy.enabled_passes_canonical(policy).join(","))
     println(
@@ -311,11 +332,16 @@ async fn cmd_verify_v2(argv : Array[String]) -> Int32 {
     None => return 2
   }
   let original : Bytes? = match opts.original {
-    Some(p) =>
+    Some(p) => {
+      if path == "-" && p == "-" {
+        eprintln("module and --original cannot both read standard input")
+        return 1
+      }
       match read_input_or_stdin(p) {
         Some(b) => Some(b)
         None => return 2
       }
+    }
     None => None
   }
   let policy = match v2_load_policy(opts) {
@@ -392,7 +418,13 @@ fn parse_param_constraints(specs : Array[String]) -> Array[@wcet.ParamConstraint
       return None
     }
     let idx = match parse_i64_text(parts[0]) {
-      Some(v) => v
+      Some(v) =>
+        if v < 0L || v > 2147483647L {
+          eprintln("parameter index out of range in --param '" + spec + "'")
+          return None
+        } else {
+          v
+        }
       None => {
         eprintln("invalid parameter index in --param '" + spec + "'")
         return None
@@ -411,6 +443,10 @@ fn parse_param_constraints(specs : Array[String]) -> Array[@wcet.ParamConstraint
         eprintln("invalid upper bound in --param '" + spec + "'")
         return None
       }
+    }
+    if hi < lo {
+      eprintln("invalid range (hi < lo) in --param '" + spec + "'")
+      return None
     }
     out.push({ param_idx: idx.to_int(), min: lo, max: hi })
   }
@@ -520,7 +556,12 @@ async fn cmd_bound_v2(input : Bytes, opts : Opts) -> Int32 {
 fn wcet_error_text(e : @wcet.WcetError) -> String {
   match e {
     @wcet.WcetDecode(m) => "decode: " + m
-    @wcet.WcetExportNotFound(m) => "export not found: " + m
+    @wcet.WcetExportNotFound(m) =>
+      if m.has_prefix("export not found: ") {
+        m
+      } else {
+        "export not found: " + m
+      }
     @wcet.WcetAnalysisFailed(m) => "analysis failed: " + m
     @wcet.WcetJson(m) => "json: " + m
   }
@@ -584,10 +625,17 @@ async fn cmd_admit(argv : Array[String]) -> Int32 {
       }
     }
   }
+  let fuel_budget = opts.fuel.unwrap_or(0L)
+  let depth_budget = opts.depth_limit.unwrap_or(0)
+  let mem_budget = opts.mem_pages.unwrap_or(0L)
+  if fuel_budget < 0L || depth_budget < 0 || mem_budget < 0L {
+    eprintln("admit budgets must be non-negative")
+    return 1
+  }
   let budget : @wcet.AdmitV2Budget = {
-    fuel: opts.fuel.unwrap_or(0L),
-    depth: opts.depth_limit.unwrap_or(0),
-    mem_pages: opts.mem_pages.unwrap_or(0L),
+    fuel: fuel_budget,
+    depth: depth_budget,
+    mem_pages: mem_budget,
   }
   let report = @wcet.admit_v2(bound, original, args, budget)
   println(@wcet.encode_admit_v2_json(report))
@@ -612,6 +660,11 @@ async fn cmd_trace_instrument(argv : Array[String]) -> Int32 {
       return 1
     }
   }
+  let out_path = opts.output.unwrap_or("-")
+  if opts.json && out_path == "-" {
+    eprintln("cannot print JSON and the traced module to standard output")
+    return 1
+  }
   let input = match read_input_or_stdin(path) {
     Some(b) => b
     None => return 2
@@ -624,7 +677,10 @@ async fn cmd_trace_instrument(argv : Array[String]) -> Int32 {
     eprintln("unknown trace mode '" + mode + "'; use digest or bitmap")
     return 1
   }
-  let base = @policy.PolicySpec::default_lfs2().to_identity()
+  let base = match v2_load_policy(opts) {
+    Some(p) => p
+    None => return 2
+  }
   let policy = {
     ..base,
     trace: Some(@cost.TracePolicyIdentity::{
@@ -640,11 +696,6 @@ async fn cmd_trace_instrument(argv : Array[String]) -> Int32 {
     }
   } noraise {
     r => r
-  }
-  let out_path = opts.output.unwrap_or("-")
-  if opts.json && out_path == "-" {
-    eprintln("cannot print JSON and the traced module to standard output")
-    return 1
   }
   if !write_output_atomic(out_path, governed.bytes) {
     eprintln("cannot write the traced module")

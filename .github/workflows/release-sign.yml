@@ -26,16 +26,40 @@ concurrency:
 jobs:
   sign:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
       COSIGN_VERSION: v3.1.6
       COSIGN_SHA256: 318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
     steps:
+      - name: Validate release tag format
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "invalid release tag format: $RELEASE_TAG (expected vX.Y.Z)" >&2
+            exit 1
+          fi
+          echo "ref=refs/tags/${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+
       - name: Check out the release tag
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ env.RELEASE_TAG }}
+          ref: ${{ steps.tag.outputs.ref }}
           fetch-depth: 0
+
+      - name: Resolve and confirm immutable tag commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG_COMMIT=$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")
+          HEAD_COMMIT=$(git rev-parse HEAD)
+          if [ "$TAG_COMMIT" != "$HEAD_COMMIT" ]; then
+            echo "checked-out HEAD $HEAD_COMMIT does not match tag $RELEASE_TAG ($TAG_COMMIT)" >&2
+            exit 1
+          fi
+          echo "tag commit verified: $TAG_COMMIT"
 
       - name: Require gate evidence
         run: |
@@ -75,6 +99,7 @@ jobs:
 
       - name: Verify the bundle against this workflow identity
         run: |
+          set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = "release" ]; then
             expected_ref="refs/tags/${RELEASE_TAG}"
           else
@@ -86,11 +111,16 @@ jobs:
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             "$RUNNER_TEMP/provenance.json"
 
-      - name: Attach signed provenance to the release
+      - name: Attach signed provenance to the release (refuse overwrite)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          existing=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+          if printf '%s\n' "$existing" | grep -qx 'provenance.sigstore.json'; then
+            echo "release $RELEASE_TAG already carries provenance.sigstore.json; refusing to overwrite" >&2
+            exit 1
+          fi
           gh release upload "$RELEASE_TAG" \
             "$RUNNER_TEMP/provenance.json" \
-            "$RUNNER_TEMP/provenance.sigstore.json" \
-            --clobber
+            "$RUNNER_TEMP/provenance.sigstore.json"

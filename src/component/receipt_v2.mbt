@@ -71,32 +71,64 @@ pub(all) struct ComponentReceiptV2Check {
 }
 
 ///|
+/// 长度前缀编码字符串，杜绝 `|` / `\n` 分隔符注入（CM-07）。
+fn lp_str(s : String) -> String {
+  let bytes = @utf8.encode(s)
+  bytes.length().to_string() + ":" + s
+}
+
+///|
+/// 受检 Int64 加法；溢出返回 None。
+fn rv2_checked_add(a : Int64, b : Int64) -> Int64? {
+  if b > 0L && a > 9223372036854775807L - b {
+    return None
+  }
+  if b < 0L && a < -9223372036854775808L - b {
+    return None
+  }
+  Some(a + b)
+}
+
+///|
+/// 受检 Int64 减法；溢出返回 None。
+fn rv2_checked_sub(a : Int64, b : Int64) -> Int64? {
+  if b < 0L && a > 9223372036854775807L + b {
+    return None
+  }
+  if b > 0L && a < -9223372036854775808L + b {
+    return None
+  }
+  Some(a - b)
+}
+
+///|
 /// 规范编码一份 `component-receipt-v2`（不含 `receipt_sha256`）。
+/// 所有可变字符串字段采用 UTF-8 字节长度前缀，防止分隔符冲突伪造摘要。
 pub fn ComponentReceiptV2::canonical_body(
   self : ComponentReceiptV2,
 ) -> String {
   let b = StringBuilder()
-  b.write_string(self.schema_version + "\n")
-  b.write_string("graph|" + self.component_graph_sha256 + "\n")
+  b.write_string(lp_str(self.schema_version) + "\n")
+  b.write_string("graph|" + lp_str(self.component_graph_sha256) + "\n")
   b.write_string("root_fuel|" + self.root_fuel_budget.to_string() + "\n")
   b.write_string("final_fuel|" + self.final_remaining_fuel.to_string() + "\n")
-  b.write_string("policy|" + self.policy_sha256 + "\n")
-  b.write_string("invocation|" + self.context.invocation_id + "\n")
+  b.write_string("policy|" + lp_str(self.policy_sha256) + "\n")
+  b.write_string("invocation|" + lp_str(self.context.invocation_id) + "\n")
   b.write_string("ctx_root|" + self.context.root_fuel_budget.to_string() + "\n")
   b.write_string("ctx_final|" + self.context.remaining_fuel.to_string() + "\n")
   b.write_string("ctx_depth|" + self.context.current_depth.to_string() + "\n")
   b.write_string("ctx_max_depth|" + self.context.max_stack_depth.to_string() + "\n")
-  b.write_string("ctx_policy|" + self.context.policy_sha256 + "\n")
+  b.write_string("ctx_policy|" + lp_str(self.context.policy_sha256) + "\n")
   for m in self.modules {
     b.write_string(
-      "module|" + m.module_sha256 + "|" + m.policy_sha256 + "|" +
-      m.ruleset_v2_sha256 + "\n",
+      "module|" + lp_str(m.module_sha256) + "|" + lp_str(m.policy_sha256) + "|" +
+      lp_str(m.ruleset_v2_sha256) + "\n",
     )
   }
   for frame in self.context.frames {
     b.write_string(
       "frame|" + frame.component_instance.to_string() + "|" +
-      frame.export_name + "|" + frame.entry_fuel.to_string() + "|" +
+      lp_str(frame.export_name) + "|" + frame.entry_fuel.to_string() + "|" +
       frame.exit_fuel.to_string() + "|" +
       frame.canonical_abi_lift_cost.to_string() + "|" +
       frame.canonical_abi_lower_cost.to_string() + "|" +
@@ -175,6 +207,9 @@ pub fn verify_component_receipt_v2(
   }
 
   checks.push("budget.root")
+  if receipt.root_fuel_budget < 0L || ctx.root_fuel_budget < 0L {
+    mismatches.push("root_fuel_budget 为负")
+  }
   if receipt.root_fuel_budget != ctx.root_fuel_budget {
     mismatches.push("root_fuel_budget 与上下文不一致")
   }
@@ -189,8 +224,14 @@ pub fn verify_component_receipt_v2(
   if ctx.max_stack_depth < 0 {
     mismatches.push("max_stack_depth 为负")
   }
+  if ctx.frames.length() > 0 && ctx.max_stack_depth == 0 {
+    mismatches.push("max_stack_depth 为 0 但存在调用帧")
+  }
 
   checks.push("modules.binding")
+  if receipt.modules.length() == 0 {
+    mismatches.push("modules 绑定为空")
+  }
   for m in receipt.modules {
     if !is_hex64(m.module_sha256) || !is_hex64(m.policy_sha256) ||
       !is_hex64(m.ruleset_v2_sha256) {
@@ -201,12 +242,17 @@ pub fn verify_component_receipt_v2(
     }
   }
 
+  // `ComponentCallFrame` 无父帧字段，这里显式校验顺序扁平帧协议（每帧进入前上一帧已退出）。
   checks.push("frames.shape")
   let mut prev_entry : Int64 = receipt.root_fuel_budget
   let mut total : Int64 = 0L
+  let mut total_overflow = false
   let mut index = 0
   for frame in ctx.frames {
     let tag = "frame[" + index.to_string() + "]"
+    if frame.entry_fuel < 0L {
+      mismatches.push(tag + " 入口余额为负")
+    }
     if frame.exit_fuel < 0L {
       mismatches.push(tag + " 尚未退出")
     }
@@ -219,6 +265,9 @@ pub fn verify_component_receipt_v2(
     if frame.exit_fuel > frame.entry_fuel {
       mismatches.push(tag + " 退出余额大于入口余额")
     }
+    if frame.canonical_abi_lower_cost > frame.exit_fuel {
+      mismatches.push(tag + " lower 成本超过退出余额")
+    }
     if frame.status < 0 {
       mismatches.push(tag + " 状态码为负")
     }
@@ -227,25 +276,53 @@ pub fn verify_component_receipt_v2(
     if frame.status != 0 && frame.exit_fuel != 0L {
       mismatches.push(tag + " Trap 帧仍在退款")
     }
-    if frame.entry_fuel > prev_entry {
-      mismatches.push(tag + " 入口余额超过上一帧，疑似预算重置")
+    match rv2_checked_add(frame.entry_fuel, frame.canonical_abi_lift_cost) {
+      Some(entry_with_lift) =>
+        if entry_with_lift > prev_entry {
+          mismatches.push(tag + " 入口余额加 lift 成本超过上一帧结算余额，疑似预算重置")
+        }
+      None => mismatches.push(tag + " entry_fuel + lift_cost 溢出")
     }
-    total =
-      total + (frame.entry_fuel - frame.exit_fuel) +
-      frame.canonical_abi_lift_cost + frame.canonical_abi_lower_cost
-    prev_entry = frame.exit_fuel - frame.canonical_abi_lower_cost
+    match rv2_checked_sub(frame.entry_fuel, frame.exit_fuel) {
+      Some(self_used) =>
+        match rv2_checked_add(self_used, frame.canonical_abi_lift_cost) {
+          Some(step1) =>
+            match rv2_checked_add(step1, frame.canonical_abi_lower_cost) {
+              Some(step2) =>
+                match rv2_checked_add(total, step2) {
+                  Some(next_total) => total = next_total
+                  None => total_overflow = true
+                }
+              None => total_overflow = true
+            }
+          None => total_overflow = true
+        }
+      None => total_overflow = true
+    }
+    if frame.exit_fuel >= frame.canonical_abi_lower_cost {
+      prev_entry = frame.exit_fuel - frame.canonical_abi_lower_cost
+    } else {
+      prev_entry = 0L
+    }
     index = index + 1
   }
 
   checks.push("ledger.total")
-  let want = receipt.root_fuel_budget - receipt.final_remaining_fuel
-  if total != want {
-    mismatches.push(
-      "帧消耗之和 " + total.to_string() + " 不等于 " + want.to_string(),
-    )
-  }
   if receipt.final_remaining_fuel < 0L {
     mismatches.push("final_remaining_fuel 为负")
+  }
+  if total_overflow {
+    mismatches.push("帧消耗之和溢出 Int64")
+  } else {
+    match rv2_checked_sub(receipt.root_fuel_budget, receipt.final_remaining_fuel) {
+      Some(want) =>
+        if total != want {
+          mismatches.push(
+            "帧消耗之和 " + total.to_string() + " 不等于 " + want.to_string(),
+          )
+        }
+      None => mismatches.push("root_fuel_budget - final_remaining_fuel 溢出 Int64")
+    }
   }
 
   checks.push("seal.receipt")

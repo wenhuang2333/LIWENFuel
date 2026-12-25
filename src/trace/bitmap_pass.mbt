@@ -142,14 +142,25 @@ pub fn instrument_body_bitmap(
 ///
 /// 返回 `None` 表示模块没有定义或导入线性内存，位图模式不可用。
 pub fn bitmap_base_offset(mod : @wasm.Module) -> Int? {
+  // 内存 0 若为导入内存，instrument_v2 只扩展定义内存节，位图偏移将越界。
+  for imp in mod.imports {
+    if imp.kind == 0x02 {
+      return None
+    }
+  }
   let limits = try @wasm.decode_memory_limits(mod) catch {
     _ => return None
   } noraise {
     v => v
   }
   if limits.length() == 0 {
+    return None
+  }
+  let min_pages = limits[0].min
+  // 防止 min_pages * 65536 在有符号 32 位 Int 内溢出（>= 32768 页即 >= 2 GiB）。
+  if min_pages < 0 || min_pages >= 32768 {
     None
   } else {
-    Some(limits[0].min * BITMAP_PAGE_BYTES)
+    Some(min_pages * BITMAP_PAGE_BYTES)
   }
 }

@@ -203,3 +203,27 @@ test "gc v5: type index count expands rec groups" {
   let plain : Array[Bytes] = [b"\x60\x00\x00", b"\x5e\x7f\x00"]
   assert_eq(@wasm.type_index_count(plain), 2)
 }
+
+///|
+test "CM-11 br_on_cast rejects OOB label and heaptype in decode_module_gc_v2" {
+  let header = b"\x00\x61\x73\x6d\x01\x00\x00\x00"
+  let prefix = header +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00"
+  // br_on_cast flags=0 label=2 (OOB, frames=0) heap1=eq(0x6D) heap2=i31(0x6C)
+  let oob_label = prefix + b"\x0A\x09\x01\x07\x00\xFB\x18\x00\x02\x6D\x6C\x0B"
+  let err1 = try @wasm.decode_module_gc_v2(oob_label) catch {
+    err => err
+  } noraise {
+    _ => abort("expected LF-E001 for br_on_cast OOB label")
+  }
+  assert_eq(err1.code(), "LF-E001")
+  // br_on_cast flags=0 label=0 heap1=type#5 (OOB, only 1 type) heap2=i31(0x6C)
+  let oob_heap = prefix + b"\x0A\x09\x01\x07\x00\xFB\x18\x00\x00\x05\x6C\x0B"
+  let err2 = try @wasm.decode_module_gc_v2(oob_heap) catch {
+    err => err
+  } noraise {
+    _ => abort("expected LF-E001 for br_on_cast OOB heaptype")
+  }
+  assert_eq(err2.code(), "LF-E001")
+}

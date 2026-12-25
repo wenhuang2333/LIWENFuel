@@ -650,3 +650,21 @@ test "cancelled report JSON carries lifecycle fields" {
     _ => ()
   }
 }
+
+///|
+/// CV-21 回归：exit_balance > entry_balance（负耗尽/燃料增发）必须使 CV-501/CV-504 失败。
+test "cv21: settle_future rejects negative fuel usage (exit_balance > entry_balance)" {
+  let bad_exec : @future.FutureExecution = {
+    ..completed_execution(),
+    frames: [
+      reading("start", -1, 100L, 500L, Some(0), false, "completed", None),
+      reading("poll", 0, 500L, 200L, Some(0), false, "completed", Some(1)),
+      reading("resume", -1, 200L, 200L, Some(0), false, "completed", None),
+    ],
+    waits: [],
+  }
+  let report = @future.settle_future(sample_job(), sample_artifact(), bad_exec)
+  assert_eq(report.claim, "none")
+  assert_eq(status_of(report, "CV-501"), "fail")
+  assert_eq(status_of(report, "CV-504"), "fail")
+}

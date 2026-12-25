@@ -709,8 +709,6 @@ def run_v2_mode():
         metered_bytes = Path(metered).stat().st_size if metered and Path(metered).is_file() else None
         original_bytes = Path(module).stat().st_size if module and Path(module).is_file() else 0
         growth = 0 if not original_bytes or metered_bytes is None else round(metered_bytes * 1000 / original_bytes)
-        if decision == "pass" and budget_value is None:
-            budget_value = bound_value
         artifacts = {}
         if decision == "pass" and metered is not None:
             artifacts = {
@@ -802,8 +800,6 @@ def run_v2_mode():
                     pages = claim.get("max_mem_pages")
                     if mem_limit is not None and pages is not None and pages > mem_limit:
                         problems.append(f"mem pages {pages} exceeds max-mem-pages {mem_limit}")
-                    if budget_value is None:
-                        budget_value = fuel_limit if fuel_limit is not None else bound_value
                     if budget_value is not None and bound_value > budget_value:
                         problems.append(f"fuel bound {bound_value} exceeds budget {budget_value}")
                 else:
@@ -811,16 +807,17 @@ def run_v2_mode():
             else:
                 problems.append(f"govern failed (exit {result.returncode})")
             if values["enforce-determinism"] == "true":
-                determinism_ok = True
-                if values["policy"]:
+                if not values["policy"]:
+                    problems.append("enforce-determinism requires --policy with determinism.canonicalize_nan=true")
+                else:
                     try:
                         document = json.loads(Path(values["policy"]).read_text(encoding="utf-8"))
                         det = document.get("determinism") or {}
                         determinism_ok = det.get("canonicalize_nan") is True
                     except (OSError, ValueError):
                         determinism_ok = False
-                if not determinism_ok:
-                    problems.append("policy does not canonicalize NaN outputs")
+                    if not determinism_ok:
+                        problems.append("policy does not canonicalize NaN outputs")
         elif mode == "gc-restricted-2":
             metered_path = Path(work) / "module.gc.wasm"
             result = invoke(["gc", "instrument", module, "--profile", "gc-restricted-2",
@@ -836,19 +833,35 @@ def run_v2_mode():
             else:
                 problems.append(f"gc instrument failed (exit {result.returncode})")
             fuel_limit = _v2_int(values["max-fuel-bound"], "max-fuel-bound")
-            if budget_value is None:
-                budget_value = fuel_limit if fuel_limit is not None else 0
+            effective_limit = fuel_limit if fuel_limit is not None else budget_value
+            if effective_limit is not None:
+                if not values["export"]:
+                    problems.append("--export is required to enforce a fuel bound in gc-restricted-2 mode")
+                else:
+                    gc_bound = invoke(["gc", "bound", module, "--export", values["export"], "--json"], "bound")
+                    bound_text = gc_bound.stdout
+                    if gc_bound.returncode != 0:
+                        problems.append(f"gc bound rejected or failed (exit {gc_bound.returncode})")
+                    else:
+                        claim = json.loads(gc_bound.stdout)
+                        raw_bound = claim.get("bound")
+                        if not isinstance(raw_bound, int) or isinstance(raw_bound, bool):
+                            problems.append("gc bound did not produce an integer upper bound")
+                        else:
+                            bound_value = raw_bound
+                            if bound_value > effective_limit:
+                                problems.append(f"gc bound {bound_value} exceeds limit {effective_limit}")
         elif mode == "component-check":
-            expected = values["baseline"] or module
+            if not values["baseline"]:
+                problems.append("component-check requires --baseline pointing to the expected component")
+                return finish()
+            expected = values["baseline"]
             check = invoke(["component", "check", expected, module, "--json"], "verify")
             verify_text = check.stdout
             if check.returncode != 0:
                 problems.append(f"component check reported changes (exit {check.returncode})")
             metered = Path(work) / "module.component.wasm"
             shutil.copyfile(module, metered)
-            fuel_limit = _v2_int(values["max-fuel-bound"], "max-fuel-bound")
-            if budget_value is None:
-                budget_value = fuel_limit if fuel_limit is not None else 0
         else:
             problems.append(f"unknown mode: {mode}")
             return finish()

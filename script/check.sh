@@ -73,9 +73,13 @@ refresh_failure_evidence() {
   if ! command -v python3 >/dev/null 2>&1; then
     return
   fi
-  python3 script/release_assets.py >/dev/null 2>&1 || true
-  PYTHONDONTWRITEBYTECODE=1 python3 script/evidence_manifest.py \
-    --gate-exit "$gate_rc" --command "sh script/check.sh" >/dev/null 2>&1 || true
+  if ! python3 script/release_assets.py >/dev/null; then
+    echo "warning: release_assets.py failed while refreshing failure evidence" >&2
+  fi
+  if ! PYTHONDONTWRITEBYTECODE=1 python3 script/evidence_manifest.py \
+    --gate-exit "$gate_rc" --command "sh script/check.sh" >/dev/null; then
+    echo "warning: evidence_manifest.py failed while refreshing failure evidence" >&2
+  fi
   if ! python3 script/release_identity.py >/dev/null 2>&1; then
     printf '%s\n' '{"schema_version":"release-identity-v1","release":{"status":"blocked","blockers":["release identity could not be refreshed after gate failure"]}}' \
       > docs/evidence/release-identity.json
@@ -631,11 +635,19 @@ fi
 # checked-in history to that report so the next gate's pre-corpus history
 # check sees a matched pair; the history tool exits 1 when changes exist.
 if [ "$CORPUS_STATUS" = "ok" ]; then
+  set +e
   python3 script/corpus_history.py \
     --previous docs/evidence/history/corpus-0.2.0.json \
     --current docs/evidence/corpus.json \
     --out docs/evidence/corpus-history.json \
-    > docs/evidence/corpus-history.txt 2>&1 || true
+    > docs/evidence/corpus-history.txt 2>&1
+  ch_rc=$?
+  set -e
+  if [ "$ch_rc" -ne 0 ] && [ "$ch_rc" -ne 1 ]; then
+    cat docs/evidence/corpus-history.txt
+    echo "   FAIL: corpus_history.py crashed (exit $ch_rc)"
+    exit 1
+  fi
   if python3 script/corpus_history_test.py \
        > docs/evidence/corpus_history_test.txt 2>&1; then
     tail -1 docs/evidence/corpus_history_test.txt

@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub const FUEL_MAX : Int64 = 4611686018427387903
+
 pub fn aggregate_exit(Array[Int32]) -> Int32
 
 pub fn build_config(Opts) -> @instrument.Config raise UsageError
@@ -26,9 +28,15 @@ pub fn list_files_with_suffix(String, String) -> Array[String]
 
 pub async fn make_stage_dir(String) -> String
 
+pub fn parse_bounded_i64(String, String, Int64, Int64) -> Int64 raise UsageError
+
 pub fn parse_i32(String) -> Int32 raise UsageError
 
 pub fn parse_i64(String) -> Int64 raise UsageError
+
+pub fn parse_i64_checked(String) -> Int64?
+
+pub fn parse_nonneg_i32(String, String) -> Int32 raise UsageError
 
 pub fn parse_opts(Array[String], Int32) -> Opts raise UsageError
 

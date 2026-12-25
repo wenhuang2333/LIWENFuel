@@ -111,21 +111,21 @@ pub(all) suberror CertError {
 pub fn Certificate::to_bytes(self : Certificate) -> Bytes {
   let buf = StringBuilder()
   buf.write_string("{\"abi_sha256\":\"")
-  buf.write_string(self.abi_sha256)
+  buf.write_string(json_escape(self.abi_sha256))
   buf.write_string("\",\"abi_version\":\"")
-  buf.write_string(self.abi_version)
+  buf.write_string(json_escape(self.abi_version))
   buf.write_string("\",\"charge_points\":")
   buf.write_string(self.charge_points.to_string())
   buf.write_string(",\"cost_model_id\":\"")
-  buf.write_string(self.cost_model_id)
+  buf.write_string(json_escape(self.cost_model_id))
   buf.write_string("\",\"dynamic_cost_sha256\":\"")
-  buf.write_string(self.dynamic_cost_sha256)
+  buf.write_string(json_escape(self.dynamic_cost_sha256))
   buf.write_string("\",\"emit\":\"")
-  buf.write_string(self.emit)
+  buf.write_string(json_escape(self.emit))
   buf.write_string("\",\"enforcement\":\"")
-  buf.write_string(self.enforcement)
+  buf.write_string(json_escape(self.enforcement))
   buf.write_string("\",\"erased_sha256\":\"")
-  buf.write_string(self.erased_sha256)
+  buf.write_string(json_escape(self.erased_sha256))
   buf.write_string("\",\"max_overrun_fuel\":")
   buf.write_string(self.max_overrun_fuel.to_string())
   buf.write_string(",\"max_segment_cost\":")
@@ -133,31 +133,31 @@ pub fn Certificate::to_bytes(self : Certificate) -> Bytes {
   buf.write_string(",\"opcode_coverage\":")
   buf.write_string(self.opcode_coverage.to_string())
   buf.write_string(",\"orig_sha256\":\"")
-  buf.write_string(self.orig_sha256)
+  buf.write_string(json_escape(self.orig_sha256))
   buf.write_string("\",\"policy\":\"")
-  buf.write_string(self.policy)
+  buf.write_string(json_escape(self.policy))
   buf.write_string("\",\"policy_sha256\":\"")
-  buf.write_string(self.policy_sha256)
+  buf.write_string(json_escape(self.policy_sha256))
   buf.write_string("\",\"rule_id\":\"")
-  buf.write_string(self.rule_id)
+  buf.write_string(json_escape(self.rule_id))
   buf.write_string("\",\"rule_sha256\":\"")
-  buf.write_string(self.rule_sha256)
+  buf.write_string(json_escape(self.rule_sha256))
   buf.write_string("\",\"ruleset_sha256\":\"")
-  buf.write_string(self.ruleset_sha256)
+  buf.write_string(json_escape(self.ruleset_sha256))
   buf.write_string("\",\"schema_version\":\"")
-  buf.write_string(self.schema_version)
+  buf.write_string(json_escape(self.schema_version))
   buf.write_string("\",\"spec\":\"")
-  buf.write_string(self.spec)
+  buf.write_string(json_escape(self.spec))
   buf.write_string("\",\"spec_version\":\"")
-  buf.write_string(self.spec_version)
+  buf.write_string(json_escape(self.spec_version))
   buf.write_string("\",\"start_fuel\":")
   buf.write_string(self.start_fuel.to_string())
   buf.write_string(",\"support_profile\":\"")
-  buf.write_string(self.support_profile)
+  buf.write_string(json_escape(self.support_profile))
   buf.write_string("\",\"support_profile_sha256\":\"")
-  buf.write_string(self.support_profile_sha256)
+  buf.write_string(json_escape(self.support_profile_sha256))
   buf.write_string("\",\"tool\":\"")
-  buf.write_string(self.tool)
+  buf.write_string(json_escape(self.tool))
   buf.write_string("\"}")
   @utf8.encode(buf.to_string())
 }
@@ -453,11 +453,15 @@ fn find_sub(s : String, needle : String) -> Int? {
 }
 
 ///|
-/// 从 `from` 起查找字符，返回下标。
+/// 从 `from` 起查找未转义字符，返回下标。
 fn find_char(s : String, from : Int, ch : Char) -> Int? {
   let want = ch.to_int().to_uint16()
   let mut i = from
   while i < s.length() {
+    if s[i].to_int() == 0x5C {
+      i = i + 2
+      continue
+    }
     if s[i] == want {
       return Some(i)
     }

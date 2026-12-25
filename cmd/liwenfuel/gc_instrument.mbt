@@ -100,6 +100,10 @@ async fn cmd_gc_instrument(argv : Array[String]) -> Int32 {
         value => value
       }
     }
+    if !write_output_atomic(out_path, artifact) {
+      eprintln("cannot write the metered module")
+      return 2
+    }
     let text = report.to_json() + "\n"
     match opts.report {
       Some(path) if path != "-" => {
@@ -121,6 +125,12 @@ async fn cmd_gc_instrument(argv : Array[String]) -> Int32 {
     }
     artifact
   } else {
+    if opts.exact || opts.stack_depth_guard is Some(_) || opts.nan_canon {
+      eprintln(
+        "gc-instrument: --exact, --stack-depth and --nan-canon require --profile gc-restricted-2",
+      )
+      return 1
+    }
     let (artifact, report) = try @gcprofile.gc_instrument_v1(bytes) catch {
       error => {
         eprintln("gc-instrument: " + error.describe())
@@ -128,6 +138,10 @@ async fn cmd_gc_instrument(argv : Array[String]) -> Int32 {
       }
     } noraise {
       value => value
+    }
+    if !write_output_atomic(out_path, artifact) {
+      eprintln("cannot write the metered module")
+      return 2
     }
     let text = report.to_json() + "\n"
     match opts.report {
@@ -150,10 +164,7 @@ async fn cmd_gc_instrument(argv : Array[String]) -> Int32 {
     }
     artifact
   }
-  if !write_output_atomic(out_path, metered) {
-    eprintln("cannot write the metered module")
-    return 2
-  }
+  let _ = metered
   0
 }
 

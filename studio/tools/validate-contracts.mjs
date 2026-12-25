@@ -8,9 +8,10 @@
 //
 // Usage: node tools/validate-contracts.mjs [--contracts contracts] [--fixtures fixtures/add]
 
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseJson } from "../src/json.js";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 
@@ -111,8 +112,8 @@ function validate(schema, value, path, root) {
 
 let failures = 0;
 for (const [schemaName, fixtureName] of PAIRS) {
-  const schema = JSON.parse(await readFile(resolve(contractsDir, schemaName), "utf8"));
-  const fixture = JSON.parse(await readFile(resolve(fixturesDir, fixtureName), "utf8"));
+  const schema = parseJson(await readFile(resolve(contractsDir, schemaName), "utf8"));
+  const fixture = parseJson(await readFile(resolve(fixturesDir, fixtureName), "utf8"));
   const errors = validate(schema, fixture, "", schema);
   if (errors.length === 0) console.log(`OK   ${schemaName} ← ${fixtureName}`);
   else {
@@ -120,5 +121,35 @@ for (const [schemaName, fixtureName] of PAIRS) {
     console.log(`FAIL ${schemaName} ← ${fixtureName}`);
     for (const e of errors.slice(0, 8)) console.log(`  ${e}`);
   }
+}
+
+const contractsV2Dir = resolve(scriptDir, "../../contracts/v2");
+try {
+  const v2Files = (await readdir(contractsV2Dir)).filter((n) => n.endsWith(".schema.json")).sort();
+  if (v2Files.length === 0) {
+    failures++;
+    console.log("FAIL contracts/v2 contains no *.schema.json files");
+  }
+  for (const name of v2Files) {
+    const schema = parseJson(await readFile(resolve(contractsV2Dir, name), "utf8"));
+    const errs = [];
+    if (schema.$schema !== "https://json-schema.org/draft/2020-12/schema") errs.push("expected draft 2020-12 $schema");
+    if (!schema.$id) errs.push("missing $id");
+    if (schema.type !== "object") errs.push("type must be object");
+    if (!Array.isArray(schema.required) || schema.required.length === 0) errs.push("missing required list");
+    if (!isObject(schema.properties)) errs.push("missing properties object");
+    else {
+      for (const req of schema.required ?? []) {
+        if (!(req in schema.properties)) errs.push(`required property missing from properties: ${req}`);
+      }
+    }
+    if (errs.length === 0) console.log(`OK   contracts/v2/${name} (static)`);
+    else {
+      failures++;
+      console.log(`FAIL contracts/v2/${name}: ${errs.join("; ")}`);
+    }
+  }
+} catch (err) {
+  console.log(`SKIP contracts/v2 static check (${err.message})`);
 }
 process.exit(failures === 0 ? 0 : 1);

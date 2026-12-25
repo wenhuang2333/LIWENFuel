@@ -130,3 +130,19 @@ test "poly missing parameter is reported, not defaulted" {
   }
   assert_eq(kind, "missing:1")
 }
+
+///|
+/// CV-18 回归：parse_poly 必须能解析 format_poly 输出的 ^ 幂次（p0^2、p0^3）。
+test "cv18: parse_poly round-trips exponents" {
+  let p0 = @wcet.poly_param(0)
+  let sq = @wcet.poly_mul(p0, p0)
+  let cube = @wcet.poly_mul(sq, p0)
+  let s2 = @wcet.format_poly(sq)
+  let s3 = @wcet.format_poly(cube)
+  assert_eq(@wcet.format_poly(poly_of(s2)), s2)
+  assert_eq(@wcet.format_poly(poly_of(s3)), s3)
+  let mm : Map[Int, Int64] = Map([])
+  mm.set(0, 4L)
+  assert_eq(@wcet.eval_upper(poly_of(s2), mm), 16L)
+  assert_eq(@wcet.eval_upper(poly_of(s3), mm), 64L)
+}

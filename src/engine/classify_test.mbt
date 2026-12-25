@@ -65,3 +65,14 @@ test "wasmoon adapter declares no budget, ledger or trap classification" {
   assert_false(c.wall_clock_limit)
   assert_false(@engine.AdapterCapability::NoBudget.can_classify_traps())
 }
+
+///|
+test "CM-22 parse_decimal_i64 rejects overflow and accepts Int64 bounds" {
+  assert_eq(@engine.parse_decimal_i64("0"), Some(0L))
+  assert_eq(@engine.parse_decimal_i64("9223372036854775807"), Some(9223372036854775807L))
+  assert_eq(@engine.parse_decimal_i64("-9223372036854775808"), Some(-9223372036854775808L))
+  assert_eq(@engine.parse_decimal_i64("9223372036854775808"), None)
+  assert_eq(@engine.parse_decimal_i64("-9223372036854775809"), None)
+  assert_eq(@engine.parse_decimal_i64("99999999999999999999"), None)
+  assert_eq(@engine.parse_decimal_i64("000000000000000000000001"), None)
+}

@@ -294,7 +294,7 @@ test "rejects a completed stream without a closed poll" {
   let report = @stream.settle_stream(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "SV-603"), "fail")
   assert_eq(report.items, Some(2))
-  assert_eq(report.closed, Some(true))
+  assert_eq(report.closed, None)
   assert_eq(report.claim, "none")
 }
 
@@ -675,4 +675,49 @@ test "report JSON carries the proposition" {
   } noraise {
     _ => ()
   }
+}
+
+///|
+test "rejects exit above entry and max_polls overflow (MS-03/MS-09)" {
+  let inflating : @stream.StreamExecution = {
+    ..completed_execution(),
+    frames: [
+      reading("start", -1, 100L, 1000L, Some(0), false, "completed", None),
+      reading("poll", 0, 1000L, 50L, Some(0), false, "completed", Some(2)),
+    ],
+    waits: [],
+  }
+  let r1 = @stream.settle_stream(sample_job(), sample_artifact(), inflating)
+  assert_eq(status_of(r1, "SV-602"), "fail")
+  assert_eq(status_of(r1, "SV-604"), "fail")
+  assert_eq(r1.claim, "none")
+
+  let small_job = { ..sample_job(), max_polls: 2 }
+  let r2 = @stream.settle_stream(small_job, sample_artifact(), completed_execution())
+  assert_eq(status_of(r2, "SV-603"), "fail")
+  assert_eq(r2.closed, None)
+  assert_eq(r2.claim, "none")
+
+  let dup_events : @stream.StreamExecution = {
+    ..completed_execution(),
+    events: [
+      { after_frame: 3, kind: "release", charged_fuel: 0L },
+      { after_frame: 3, kind: "release", charged_fuel: 0L },
+    ],
+  }
+  let r3 = @stream.settle_stream(
+    { ..sample_job(), release: true },
+    sample_artifact(),
+    dup_events,
+  )
+  assert_eq(status_of(r3, "SV-607"), "fail")
+  assert_eq(r3.released, None)
+
+  let bad_sha = @stream.settle_stream(
+    sample_job(),
+    { ..sample_artifact(), job_sha256: hex_repeat("9") },
+    completed_execution(),
+  )
+  assert_eq(status_of(bad_sha, "SV-601"), "fail")
+  assert_eq(bad_sha.claim, "none")
 }

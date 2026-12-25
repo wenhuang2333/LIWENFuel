@@ -9,6 +9,8 @@
 const WORKER_URL = new URL("./worker/verifier-worker.js", import.meta.url);
 const CORE_URL = new URL("../vendor/liwenfuel-web.js", import.meta.url);
 
+import { parseJson } from "./json.js";
+
 export const TAMPER_ATTACKS = [
   { id: "delete_charge", code: "VF-202", labelKey: "live.attack.delete_charge", detailKey: "live.attack.delete_charge.detail" },
   { id: "forge_witness", code: "VF-402", labelKey: "live.attack.forge_witness", detailKey: "live.attack.forge_witness.detail" },
@@ -77,12 +79,16 @@ export class WebCoreClient {
     try {
       const worker = new Worker(WORKER_URL, { type: "module" });
       worker.addEventListener("message", (event) => {
-        const { id, ok, result, error, elapsed_ms: elapsedMs } = event.data ?? {};
+        const { id, ok, result, error, app_error: appError, elapsed_ms: elapsedMs } = event.data ?? {};
         const slot = this.pending.get(id);
         if (!slot) return;
         this.pending.delete(id);
         if (ok) slot.resolve({ text: result, elapsedMs: Number(elapsedMs) || 0 });
-        else slot.reject(new Error(String(error ?? "web core worker failed")));
+        else {
+          const err = new Error(String(error ?? "web core worker failed"));
+          if (appError) err.isWorkerAppError = true;
+          slot.reject(err);
+        }
       });
       worker.addEventListener("error", (event) => {
         const message = event?.message ?? "web core worker crashed";
@@ -111,7 +117,10 @@ export class WebCoreClient {
       try {
         return await this.requestWorker(op, args);
       } catch (error) {
-        // A broken worker must degrade to the direct import, not break the view.
+        // Re-throw application-level errors without destroying the worker or
+        // re-running failing untrusted inputs on the main UI thread.
+        if (error?.isWorkerAppError) throw error;
+        // A broken worker transport degrades to the direct import.
         this.forceDirect = true;
         this.mode = "direct";
         try {
@@ -123,6 +132,9 @@ export class WebCoreClient {
         for (const slot of this.pending.values()) slot.reject(error);
         this.pending.clear();
       }
+    }
+    if (typeof op !== "string" || !Object.hasOwn(DIRECT_OPS, op)) {
+      throw new Error(`unknown web core op: ${String(op)}`);
     }
     const core = await this.directCore();
     const started = now();
@@ -140,7 +152,7 @@ export class WebCoreClient {
 
   parse(response) {
     if (typeof response.text !== "string") throw new Error("web core returned no JSON");
-    const value = JSON.parse(response.text);
+    const value = parseJson(response.text);
     if (value && typeof value === "object") value.elapsedMs = response.elapsedMs;
     return value;
   }

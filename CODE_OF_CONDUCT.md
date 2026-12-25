@@ -9,6 +9,6 @@ private information are not acceptable.
 Maintainers may remove comments, commits or contributions that violate these
 rules, and may temporarily or permanently exclude participants.
 
-Report concerns through GitHub Security Advisories when confidentiality is
-needed, or by contacting the maintainers listed in the repository profile.
-Enforcement decisions are made by the maintainers and kept confidential.
+Report concerns through GitHub Security Advisories on this repository when
+confidentiality is needed. Enforcement decisions are made by the maintainers
+and kept confidential.

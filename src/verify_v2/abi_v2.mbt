@@ -54,6 +54,8 @@ pub(all) struct AbiV2 {
   f_dyn_bulk1 : Int
   /// `$__lf_dyn_table`
   f_dyn_table : Int
+  /// `$__lf_dyn_table_fill`
+  f_dyn_table_fill : Int
   /// `$__lf_exhaust`
   f_exhaust : Int
   /// `$__lf_fuel_get`
@@ -352,11 +354,21 @@ pub fn mem_guard_v2(
   action : @cost.QuotaExceedAction,
   dyn_grow : Int,
 ) -> @wasm.FuncBody {
-  let instrs : Array[@wasm.Instr] = [
-    { opcode: 0x3F, name: "memory.size", imm: @wasm.Imm::U32(0), offset: -1 },
-    a_op(0xAD), a_idx(0x20, 0), a_op(0xAD), a_op(0x7C),
-    a_idx(0x23, g_mem_cap), a_op(0xAD), a_op(0x56), a_if_void(),
-  ]
+  let instrs : Array[@wasm.Instr] = []
+  if dyn_grow >= 0 {
+    instrs.push(a_idx(0x20, 0))
+    instrs.push(a_idx(0x10, dyn_grow))
+    instrs.push(a_op(0x1A))
+  }
+  instrs.push({ opcode: 0x3F, name: "memory.size", imm: @wasm.Imm::U32(0), offset: -1 })
+  instrs.push(a_op(0xAD))
+  instrs.push(a_idx(0x20, 0))
+  instrs.push(a_op(0xAD))
+  instrs.push(a_op(0x7C))
+  instrs.push(a_idx(0x23, g_mem_cap))
+  instrs.push(a_op(0xAD))
+  instrs.push(a_op(0x56))
+  instrs.push(a_if_void())
   match action {
     @cost.QuotaExceedAction::TrapStatus => {
       instrs.push(a_i32(3))
@@ -370,9 +382,6 @@ pub fn mem_guard_v2(
   }
   instrs.push(a_end())
   instrs.push(a_idx(0x20, 0))
-  if dyn_grow >= 0 {
-    instrs.push(a_idx(0x10, dyn_grow))
-  }
   instrs.push({ opcode: 0x40, name: "memory.grow", imm: @wasm.Imm::U32(0), offset: -1 })
   instrs.push(a_end())
   { locals: [], instrs }
@@ -387,11 +396,19 @@ pub fn tbl_guard_v2(
   action : @cost.QuotaExceedAction,
   dyn_table : Int,
 ) -> @wasm.FuncBody {
-  let instrs : Array[@wasm.Instr] = [
-    { opcode: 0xFC10, name: "table.size", imm: @wasm.Imm::Idx(table_idx), offset: -1 },
-    a_op(0xAD), a_idx(0x20, 1), a_op(0xAD), a_op(0x7C),
-    a_idx(0x23, g_tbl_cap), a_op(0xAD), a_op(0x56), a_if_void(),
-  ]
+  let instrs : Array[@wasm.Instr] = []
+  if dyn_table >= 0 {
+    instrs.push(a_idx(0x10, dyn_table))
+  }
+  instrs.push({ opcode: 0xFC10, name: "table.size", imm: @wasm.Imm::Idx(table_idx), offset: -1 })
+  instrs.push(a_op(0xAD))
+  instrs.push(a_idx(0x20, 1))
+  instrs.push(a_op(0xAD))
+  instrs.push(a_op(0x7C))
+  instrs.push(a_idx(0x23, g_tbl_cap))
+  instrs.push(a_op(0xAD))
+  instrs.push(a_op(0x56))
+  instrs.push(a_if_void())
   match action {
     @cost.QuotaExceedAction::TrapStatus => {
       instrs.push(a_i32(4))
@@ -404,9 +421,6 @@ pub fn tbl_guard_v2(
     }
   }
   instrs.push(a_end())
-  if dyn_table >= 0 {
-    instrs.push(a_idx(0x10, dyn_table))
-  }
   instrs.push(a_idx(0x20, 0))
   instrs.push(a_idx(0x20, 1))
   instrs.push({ opcode: 0xFC0F, name: "table.grow", imm: @wasm.Imm::Idx(table_idx), offset: -1 })
@@ -459,6 +473,20 @@ pub fn dyn_table_v2(g_fuel : Int, f_exhaust : Int) -> @wasm.FuncBody {
       a_idx(0x23, g_fuel), a_i64(@cost.TABLE_FIXED_COST.to_int64()), a_op(0x7D),
       a_idx(0x24, g_fuel), a_idx(0x23, g_fuel), a_i64(0L), a_op(0x53),
       a_if_void(), a_idx(0x10, f_exhaust), a_end(), a_end(),
+    ],
+  }
+}
+
+///|
+/// `$__lf_dyn_table_fill` 模板：`(n : i32) -> (n : i32)`，按元素数动态扣费。
+pub fn dyn_table_fill_v2(g_fuel : Int, f_exhaust : Int) -> @wasm.FuncBody {
+  {
+    locals: [],
+    instrs: [
+      a_idx(0x23, g_fuel), a_idx(0x20, 0), a_op(0xAD),
+      a_i64(@cost.TABLE_FILL_PER_ELEMENT.to_int64()), a_op(0x7E), a_op(0x7D),
+      a_idx(0x24, g_fuel), a_idx(0x23, g_fuel), a_i64(0L), a_op(0x53),
+      a_if_void(), a_idx(0x10, f_exhaust), a_end(), a_idx(0x20, 0), a_end(),
     ],
   }
 }
@@ -578,6 +606,7 @@ priv struct Candidate {
   need_canon : Bool
   need_mem : Bool
   tbl_count : Int
+  need_table_fill : Bool
   orig_def_funcs : Int
   orig_globals : Int
   orig_exports : Int
@@ -609,6 +638,7 @@ priv struct HelperIdx {
   dyn_bulk8 : Int
   dyn_bulk1 : Int
   dyn_table : Int
+  dyn_table_fill : Int
   exhaust : Int
   fuel_get : Int
   fuel_set : Int
@@ -713,6 +743,13 @@ fn compute_helper_indices(c : Candidate, flags : PolicyFlags) -> HelperIdx {
   } else {
     -1
   }
+  let dyn_table_fill = if flags.has_fuel && c.need_table_fill {
+    let v = fp
+    fp = fp + 1
+    v
+  } else {
+    -1
+  }
   let exhaust = if flags.has_fuel {
     let v = fp
     fp = fp + 1
@@ -777,6 +814,7 @@ fn compute_helper_indices(c : Candidate, flags : PolicyFlags) -> HelperIdx {
     dyn_bulk8,
     dyn_bulk1,
     dyn_table,
+    dyn_table_fill,
     exhaust,
     fuel_get,
     fuel_set,
@@ -922,6 +960,9 @@ fn candidate_helpers(
     if c.tbl_count > 0 {
       out.push((dyn_table_v2(c.g_fuel, h.exhaust), [], []))
     }
+    if c.need_table_fill {
+      out.push((dyn_table_fill_v2(c.g_fuel, h.exhaust), [0x7F], [0x7F]))
+    }
     out.push((exhaust_v2(c.g_status), [], []))
     out.push((fuel_get_v2(c.g_fuel), [], [0x7E]))
     out.push((fuel_set_v2(c.g_fuel, c.g_status), [0x7E], []))
@@ -933,6 +974,19 @@ fn candidate_helpers(
     out.push((trace_reset_v2(c.g_trace_hash, c.g_trace_edges), [], []))
   }
   out
+}
+
+fn has_table_fill_v2(m : @wasm.Module, orig_def_funcs : Int) -> Bool {
+  let mut gi = 0
+  while gi < orig_def_funcs && gi < m.codes.length() {
+    for ins in m.codes[gi].instrs {
+      if ins.opcode == 0xFC11 {
+        return true
+      }
+    }
+    gi = gi + 1
+  }
+  false
 }
 
 ///|
@@ -1046,6 +1100,9 @@ fn try_candidate(
       }
       gi = gi + 1
     }
+  }
+  if flags.has_fuel && has_table_fill_v2(m, c.orig_def_funcs) != c.need_table_fill {
+    return None
   }
   // 多值返回 block 类型：按 guest 函数首现顺序去重。
   let block_types : Array[Array[Byte]] = []
@@ -1228,6 +1285,7 @@ fn try_candidate(
     f_dyn_bulk8: h.dyn_bulk8,
     f_dyn_bulk1: h.dyn_bulk1,
     f_dyn_table: h.dyn_table,
+    f_dyn_table_fill: h.dyn_table_fill,
     f_exhaust: h.exhaust,
     f_fuel_get: h.fuel_get,
     f_fuel_set: h.fuel_set,
@@ -1273,6 +1331,7 @@ pub fn identify_abi_v2(
   let canon_choices : Array[Bool] = if flags.has_nan { [true, false] } else { [false] }
   let mem_choices : Array[Bool] = if flags.has_mem { [true, false] } else { [false] }
   let tbl_choices : Array[Int] = if flags.has_tbl { [1, 0] } else { [0] }
+  let fill_choices : Array[Bool] = if flags.has_fuel { [true, false] } else { [false] }
   // 先算辅助项数量下界，快速排除明显不匹配的候选。
   let base_helpers = (if flags.needs_status { 1 } else { 0 }) +
     (if flags.has_stack { 2 } else { 0 }) +
@@ -1295,35 +1354,39 @@ pub fn identify_abi_v2(
   for need_canon in canon_choices {
     for need_mem in mem_choices {
       for tbl_count in tbl_choices {
-        let helpers = base_helpers + (if need_canon { 2 } else { 0 }) +
-          (if need_mem { 1 } else { 0 }) + tbl_count +
-          (if flags.has_fuel && tbl_count > 0 { 1 } else { 0 })
-        let orig_def_funcs = n_def - helpers
-        let orig_globals = n_g - base_globals
-        if orig_def_funcs < 0 || orig_globals < 0 || n_e < base_exports {
-          continue
-        }
-        let orig_exports = n_e - base_exports
-        let c : Candidate = {
-          need_canon,
-          need_mem,
-          tbl_count,
-          orig_def_funcs,
-          orig_globals,
-          orig_exports,
-          f_base: n_imp_f + orig_def_funcs,
-          g_fuel: -1,
-          g_status: -1,
-          g_depth: -1,
-          g_depth_max: -1,
-          g_mem_cap: -1,
-          g_tbl_cap: -1,
-          g_trace_hash: -1,
-          g_trace_edges: -1,
-        }
-        match try_candidate(m, policy, flags, c) {
-          Some(abi) => return Some(abi)
-          None => ()
+        for need_table_fill in fill_choices {
+          let helpers = base_helpers + (if need_canon { 2 } else { 0 }) +
+            (if need_mem { 1 } else { 0 }) + tbl_count +
+            (if flags.has_fuel && tbl_count > 0 { 1 } else { 0 }) +
+            (if need_table_fill { 1 } else { 0 })
+          let orig_def_funcs = n_def - helpers
+          let orig_globals = n_g - base_globals
+          if orig_def_funcs < 0 || orig_globals < 0 || n_e < base_exports {
+            continue
+          }
+          let orig_exports = n_e - base_exports
+          let c : Candidate = {
+            need_canon,
+            need_mem,
+            tbl_count,
+            need_table_fill,
+            orig_def_funcs,
+            orig_globals,
+            orig_exports,
+            f_base: n_imp_f + orig_def_funcs,
+            g_fuel: -1,
+            g_status: -1,
+            g_depth: -1,
+            g_depth_max: -1,
+            g_mem_cap: -1,
+            g_tbl_cap: -1,
+            g_trace_hash: -1,
+            g_trace_edges: -1,
+          }
+          match try_candidate(m, policy, flags, c) {
+            Some(abi) => return Some(abi)
+            None => ()
+          }
         }
       }
     }

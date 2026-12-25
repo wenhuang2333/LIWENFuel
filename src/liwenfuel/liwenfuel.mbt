@@ -18,8 +18,12 @@ pub fn default_cost_model() -> @cost.CostModel {
 pub fn instrument(
   input : Bytes,
   config : @instrument.Config,
+  cost? : @cost.CostModel,
 ) -> @instrument.InstrumentResult raise @wasm.LfError {
-  @instrument.instrument(input, config)
+  match cost {
+    Some(cm) => @instrument.instrument(input, config, cost=cm)
+    None => @instrument.instrument(input, config)
+  }
 }
 
 ///|
@@ -44,8 +48,13 @@ pub fn verify(
 pub fn instrument_checked(
   input : Bytes,
   config : @instrument.Config,
+  cost? : @cost.CostModel,
 ) -> (@instrument.InstrumentResult, @verify.VerifyReport) raise @wasm.LfError {
-  let result = @instrument.instrument(input, config)
+  let cm = cost.unwrap_or(@cost.default_cost_model())
+  let result = match cost {
+    Some(c) => @instrument.instrument(input, config, cost=c)
+    None => @instrument.instrument(input, config)
+  }
   // 用策略决定检查点完整性检查：strict 要求每段带检查，bounded-lazy 要求检查点带检查。
   let is_bounded_lazy = match config.policy {
     @instrument.Policy::BoundedLazy => true
@@ -53,7 +62,7 @@ pub fn instrument_checked(
   }
   let cfg = @verify.VerifyConfig::{
     exact: false,
-    cost: @cost.default_cost_model(),
+    cost: cm,
     prefix: config.prefix,
     check_lazy: is_bounded_lazy,
     check_points: true,
@@ -99,16 +108,20 @@ pub fn rule_id(cost : @cost.CostModel) -> String {
 pub fn bound(
   input : Bytes,
   export_name? : String,
+  cost? : @cost.CostModel,
 ) -> @plan.BoundReport raise @wasm.LfError {
   let decoded = @wasm.decode_module(input)
-  @plan.bound_module(decoded, @cost.default_cost_model(), export_name)
+  @plan.bound_module(decoded, cost.unwrap_or(@cost.default_cost_model()), export_name)
 }
 
 ///|
-/// 逐函数静态上界分析；与 `bound` 共用 `cost-v1`。
-pub fn analyse(input : Bytes) -> Array[@plan.BoundResult] raise @wasm.LfError {
+/// 逐函数静态上界分析；默认与 `bound` 共用 `cost-v1`。
+pub fn analyse(
+  input : Bytes,
+  cost? : @cost.CostModel,
+) -> Array[@plan.BoundResult] raise @wasm.LfError {
   let decoded = @wasm.decode_module(input)
-  @plan.analyse_module(decoded, @cost.default_cost_model())
+  @plan.analyse_module(decoded, cost.unwrap_or(@cost.default_cost_model()))
 }
 
 ///|

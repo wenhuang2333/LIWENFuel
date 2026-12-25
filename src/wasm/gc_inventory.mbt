@@ -230,8 +230,8 @@ fn scan_gc_instructions_body(bytes : Bytes) -> GcInventory raise LfError {
       let uses : Array[GcModuleTypeUse] = []
       shape_scan_import_section(payload, payload_start, uses)
     } else if id == SEC_MEMORY {
-      // 内存节不产生指令清单条目；limits 必须可解析。
-      let _ = scan_memory_section(payload, payload_start)
+      // 内存节不产生指令清单条目；limits 必须可解析，min > max 留给类型检查器报告。
+      let _ = scan_memory_section_core(payload, payload_start, false)
     } else if id == SEC_DATA {
       data_segments = scan_data_section_layout(payload, payload_start)
       data_present = true
@@ -867,25 +867,5 @@ fn parse_inventory_s33_tail(
   first : Int,
   offset : Int,
 ) -> Int raise LfError {
-  let mut value = first & 0x7F
-  let mut last = first
-  let mut shift = 7
-  let mut length = 1
-  while (last & 0x80) != 0 {
-    if length >= 5 {
-      raise LfError::Malformed("heap type LEB too long", base + offset)
-    }
-    let next = read_byte_inv(r, base).to_int()
-    last = next
-    value = value | ((next & 0x7F) << shift)
-    shift = shift + 7
-    length = length + 1
-  }
-  if (last & 0x40) != 0 {
-    value = value - (1 << shift)
-  }
-  if value < 0 {
-    raise LfError::Malformed("negative heap type", base + offset)
-  }
-  value
+  read_blocktype_index(r, first, base + offset)
 }

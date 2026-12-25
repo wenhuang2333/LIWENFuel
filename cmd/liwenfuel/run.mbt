@@ -59,28 +59,29 @@ async fn cmd_run(argv : Array[String]) -> Int32 {
       if v < 0L {
         eprintln("--fuel must be non-negative")
         return 1
+      } else if v > FUEL_MAX {
+        eprintln("--fuel exceeds maximum " + FUEL_MAX.to_string())
+        return 1
       }
     None => ()
   }
+  let mut verified_start_fuel : Int64? = None
   // `--under-bound` 自己会在下面完整验证，并以“输入被拒绝”退出 2；
   // 这里跳过，避免同一个失败被前面的预算门抢先报成 4。
   if engine == "v8" && opts.fuel is Some(_) && opts.under_bound is None {
     // 只检查导出名不够：未插桩模块可以伪造 `__lf_fuel_set` / `__lf_fuel_get`
     // 导出，让“设置预算”变成一个空函数。预算可执行的前提是模块通过完整的
-    // 结构验证（ABI 模板、覆盖记账、动态调用）；否则退回 4，不进入引擎。
-    // LFS-1 与 LFS-2 都接受；LFS-2 的辅助函数集合随策略而变，因此按常见
-    // 策略候选逐一验证，任一通过即可。
-    if !run_metered_module(input) {
-      eprintln(
-        "--fuel needs a metered module: this module does not pass verification, " +
-        "so a runtime budget cannot be enforced",
-      )
-      let report = @facade.verify(input)
-      for v in report.violations {
-        eprintln("  " + v.code + " " + v.message)
-      }
+    // LFS-1 verify 或带 --original（及可选 --witness/--policy）的 LFS-2 verify_v2；
+    // 否则 fail-closed 退出 4，绝不进入引擎。
+    let (verified_ok, cert_start_fuel) = verify_run_metered_module(
+      input, path, m, opts,
+    )
+    if !verified_ok {
       return 4
     }
+    verified_start_fuel = cert_start_fuel
+  } else if engine == "v8" && opts.start_fuel is None {
+    verified_start_fuel = extract_verified_start_fuel(m)
   }
   // `--under-bound`：调用前把条件上界变成可执行拒绝。
   // 预算必须由同实例适配器在执行前写入，所以该选项只接受 --engine v8。
@@ -95,11 +96,16 @@ async fn cmd_run(argv : Array[String]) -> Int32 {
       // R-03：claim 与证书只约束“声明”，不约束“将被执行的字节”。
       // 准入必须做 V3 擦除等价；仅 structural 会放行保留计费点的业务指令篡改。
       let original = match opts.original {
-        Some(p) =>
+        Some(p) => {
+          if path == "-" && p == "-" {
+            eprintln("module and --original cannot both read standard input")
+            return 1
+          }
           match read_input(p) {
             Some(b) => b
             None => return 2
           }
+        }
         None => {
           eprintln(
             "--under-bound requires --original FILE: admission needs original-bound verification",
@@ -138,7 +144,7 @@ async fn cmd_run(argv : Array[String]) -> Int32 {
     None => None
   }
   match engine {
-    "v8" => run_v8(input, invoke, opts, under)
+    "v8" => run_v8(input, invoke, opts, under, verified_start_fuel)
     "wasm5" => run_wasm5(input, invoke, opts)
     "wasmoon" => run_wasmoon(input, invoke, opts)
     "wasmtime" => run_wasmtime(input, invoke, opts)
@@ -179,18 +185,23 @@ async fn run_v8(
   invoke : String,
   opts : Opts,
   under : UnderCheck?,
+  cert_start_fuel : Int64?,
 ) -> Int32 {
   // 预算通过环境变量传给子进程（v8_exec.mjs 的 LF_BUDGET）。
   let budget = match opts.fuel {
     Some(v) => v
     None => -1L
   }
+  let effective_start_fuel = match opts.start_fuel {
+    Some(v) => Some(v)
+    None => cert_start_fuel
+  }
   let (code, out) = run_v8_exec(
     input,
     invoke,
     opts.args,
     budget,
-    opts.start_fuel,
+    effective_start_fuel,
     opts.depth_limit,
     opts.mem_pages,
     opts.tbl_elems,
@@ -268,7 +279,10 @@ async fn run_v8(
       "  \"trace_edges\": " + json_num_or_null(extract_scalar(text, "traceEdges")) + ",\n",
     )
     w.write_string("  \"trapped\": " + trapped.to_string() + ",\n")
-    w.write_string("  \"result\": " + json_q(result))
+    w.write_string(
+      "  \"result\": " +
+      (if result == "null" { "null" } else { json_q(result) }),
+    )
     match under {
       Some(u) => {
         w.write_string(",\n  \"conditional_bound\": { ")
@@ -400,6 +414,10 @@ async fn run_wasm5(input : Bytes, invoke : String, opts : Opts) -> Int32 {
         w.write_string("  \"fuel_used\": null,\n")
         w.write_string("  \"status\": null,\n")
         w.write_string("  \"class\": " + json_q(obs.class.name()) + ",\n")
+        w.write_string("  \"depth_limit\": null,\n")
+        w.write_string("  \"mem_pages\": null,\n")
+        w.write_string("  \"trace_hash\": null,\n")
+        w.write_string("  \"trace_edges\": null,\n")
         w.write_string("  \"trapped\": " + trapped.to_string() + ",\n")
         w.write_string("  \"result\": null,\n")
         w.write_string("  \"stdout\": " + json_q(obs.stdout) + "\n")
@@ -481,6 +499,13 @@ async fn run_v8_exec(
     "LF_BUDGET": "",
     "LF_EXPECT_SHA256": digest,
     "LF_START_FUEL": "",
+    "LF_DEPTH": "",
+    "LF_MEM_PAGES": "",
+    "LF_TBL_ELEMS": "",
+    "LF_TRACE": "",
+    "LF_CONTEXT_JOB": "",
+    "LF_FUTURE_JOB": "",
+    "LF_STREAM_JOB": "",
   }
   if budget >= 0L {
     env["LF_SET_BUDGET"] = "1"
@@ -529,24 +554,29 @@ fn remove_staged(staged : String, stage_dir : String) -> Unit {
 }
 
 ///|
-/// 计算已用燃料；任一值缺失时返回空。
+/// 计算已用燃料；任一值缺失或减法溢出时返回 "null"。
 fn used_fuel(before : String, after : String) -> String {
   if before == "null" || after == "null" || before == "" || after == "" {
     return "null"
   }
   match (parse_i64_text(before), parse_i64_text(after)) {
-    (Some(b), Some(a)) => (b - a).to_string()
+    (Some(b), Some(a)) =>
+      if (a < 0L && b > 9223372036854775807L + a) ||
+        (a > 0L && b < -9223372036854775808L + a) {
+        "null"
+      } else {
+        (b - a).to_string()
+      }
     _ => "null"
   }
 }
 
 ///|
-/// JSON 数字或 null。
+/// JSON 数字或 null（仅接受有效十进制整数，其余退回 null）。
 fn json_num_or_null(v : String) -> String {
-  if v == "null" || v == "" {
-    "null"
-  } else {
-    v
+  match parse_i64_text(v) {
+    Some(n) => n.to_string()
+    None => "null"
   }
 }
 
@@ -678,6 +708,10 @@ fn print_per_call_report(
     w.write_string("  \"fuel_used\": null,\n")
     w.write_string("  \"status\": null,\n")
     w.write_string("  \"class\": " + json_q(obs.class.name()) + ",\n")
+    w.write_string("  \"depth_limit\": null,\n")
+    w.write_string("  \"mem_pages\": null,\n")
+    w.write_string("  \"trace_hash\": null,\n")
+    w.write_string("  \"trace_edges\": null,\n")
     w.write_string("  \"trapped\": " + trapped.to_string() + ",\n")
     w.write_string("  \"result\": null,\n")
     w.write_string("  \"stdout\": " + json_q(obs.stdout) + "\n")
@@ -697,50 +731,181 @@ fn print_per_call_report(
 }
 
 ///|
-/// 模块是否可执行运行期预算。
-///
-/// LFS-1 直接通过完整验证。LFS-2 的 `OptWitness` 只在 `govern --witness`
-/// 时落盘，不随模块分发；因此运行期门禁只要求：模块带可解析的
-/// `liwenfuel.cert.v2` 自定义节，且三个预算辅助导出真实存在。执行器随后
-/// 还会在实例化后确认 `__lf_fuel_set` 可调用（R-09），伪造导出的模块
-/// 不会得到“预算已生效”的假象。
-fn run_metered_module(input : Bytes) -> Bool {
-  if @facade.verify(input).ok {
-    return true
-  }
-  let m = try @wasm.decode_module(input) catch {
-    _ => return false
-  } noraise {
-    x => x
-  }
-  let mut has_cert = false
+/// 从已解码模块读取唯一的 `liwenfuel.cert` 或 `liwenfuel.cert.v2` 的 `start_fuel`。
+fn extract_verified_start_fuel(m : @wasm.Module) -> Int64? {
+  let mut v1_payload : Bytes? = None
+  let mut v1_count = 0
+  let mut v2_payload : Bytes? = None
+  let mut v2_count = 0
   for c in m.customs {
-    if c.name == @cert.CERT_V2_SECTION_NAME {
-      let text = @utf8.decode_lossy(c.payload)
-      let _ = try @cert.parse_certificate_v2_strict(text) catch {
-        _ => return false
-      } noraise {
-        cert => cert
+    if c.name == @cert.CERT_SECTION_NAME {
+      v1_payload = Some(c.payload)
+      v1_count = v1_count + 1
+    } else if c.name == @cert.CERT_V2_SECTION_NAME {
+      v2_payload = Some(c.payload)
+      v2_count = v2_count + 1
+    }
+  }
+  if v2_count == 1 && v1_count == 0 {
+    match v2_payload {
+      Some(p) => {
+        let text = @utf8.decode_lossy(p)
+        try @cert.parse_certificate_v2_strict(text) catch {
+          _ => None
+        } noraise {
+          cert => Some(cert.start_fuel)
+        }
       }
-      has_cert = true
+      None => None
+    }
+  } else if v1_count == 1 && v2_count == 0 {
+    match v1_payload {
+      Some(p) =>
+        try @cert.parse_certificate_strict(p) catch {
+          _ => None
+        } noraise {
+          cert => Some(cert.start_fuel)
+        }
+      None => None
+    }
+  } else {
+    None
+  }
+}
+
+///|
+/// 模块是否可执行运行期预算（CM-01 fail-closed）。
+///
+/// LFS-1 通过完整 `@facade.verify` 验证，且不允许重复 `liwenfuel.cert` 节。
+/// LFS-2 不再接受纯语法证书绕过：要求唯一的 `liwenfuel.cert.v2` 节、提供
+/// `--original FILE`（优化策略另需 `--witness FILE`，非默认策略另需
+/// `--policy FILE`），并通过真实 `@facade.verify_v2` 达到 `original-bound`。
+async fn verify_run_metered_module(
+  input : Bytes,
+  path : String,
+  m : @wasm.Module,
+  opts : Opts,
+) -> (Bool, Int64?) {
+  let mut v1_count = 0
+  let mut v1_payload : Bytes? = None
+  let mut v2_count = 0
+  let mut v2_payload : Bytes? = None
+  for c in m.customs {
+    if c.name == @cert.CERT_SECTION_NAME {
+      v1_count = v1_count + 1
+      v1_payload = Some(c.payload)
+    } else if c.name == @cert.CERT_V2_SECTION_NAME {
+      v2_count = v2_count + 1
+      v2_payload = Some(c.payload)
     }
   }
-  if !has_cert {
-    return false
+  if v1_count > 1 {
+    eprintln(
+      "--fuel needs a metered module: multiple liwenfuel.cert sections found",
+    )
+    return (false, None)
   }
-  let mut fuel_set = false
-  let mut fuel_get = false
-  let mut status = false
-  for e in m.exports {
-    if e.kind == 0x00 && e.name == "__lf_fuel_set" {
-      fuel_set = true
-    }
-    if e.kind == 0x00 && e.name == "__lf_fuel_get" {
-      fuel_get = true
-    }
-    if e.kind == 0x00 && e.name == "__lf_status" {
-      status = true
-    }
+  if v2_count > 1 {
+    eprintln(
+      "--fuel needs a metered module: multiple liwenfuel.cert.v2 sections found",
+    )
+    return (false, None)
   }
-  fuel_set && fuel_get && status
+  let v1_report = @facade.verify(input)
+  if v1_report.ok && v2_count == 0 {
+    let start_fuel = match v1_payload {
+      Some(p) =>
+        try @cert.parse_certificate_strict(p) catch {
+          _ => None
+        } noraise {
+          cert => Some(cert.start_fuel)
+        }
+      None => None
+    }
+    return (true, start_fuel)
+  }
+  if v2_count == 1 {
+    let cert_v2 = match v2_payload {
+      Some(p) => {
+        let text = @utf8.decode_lossy(p)
+        try @cert.parse_certificate_v2_strict(text) catch {
+          _ => {
+            eprintln(
+              "--fuel needs a metered module: liwenfuel.cert.v2 is not canonical",
+            )
+            return (false, None)
+          }
+        } noraise {
+          cert => cert
+        }
+      }
+      None => return (false, None)
+    }
+    let original_path = match opts.original {
+      Some(p) => p
+      None => {
+        eprintln(
+          "--fuel on an LFS-2 module requires --original FILE " +
+          "(plus --witness FILE if optimized and --policy FILE if non-default) " +
+          "to run real verify_v2 verification",
+        )
+        return (false, None)
+      }
+    }
+    if path == "-" && original_path == "-" {
+      eprintln("module and --original cannot both read standard input")
+      return (false, None)
+    }
+    let original = match read_input_or_stdin(original_path) {
+      Some(b) => b
+      None => return (false, None)
+    }
+    let policy = match v2_load_policy_base(opts.policy) {
+      Some(p) => p
+      None => return (false, None)
+    }
+    let witness : @cert.OptWitness? = match opts.witness {
+      Some(p) => {
+        let text = try @fs.read_file_to_string(p) catch {
+          _ => {
+            eprintln("cannot read the opt-witness " + p)
+            return (false, None)
+          }
+        } noraise {
+          t => t
+        }
+        let w = try @cert.parse_opt_witness_strict(text) catch {
+          _ => {
+            eprintln("invalid opt-witness JSON: " + p)
+            return (false, None)
+          }
+        } noraise {
+          value => value
+        }
+        Some(w)
+      }
+      None => None
+    }
+    let report = v2_run_verify(input, policy, Some(original), witness)
+    if !report.ok || report.level != "original-bound" {
+      eprintln(
+        "--fuel needs a verified LFS-2 module: verify_v2 failed (level=" +
+        report.level +
+        ")",
+      )
+      for v in report.violations {
+        eprintln("  " + v.code + " " + v.detail)
+      }
+      return (false, None)
+    }
+    return (true, Some(cert_v2.start_fuel))
+  }
+  eprintln(
+    "--fuel needs a metered module: this module does not pass verification, " +
+    "so a runtime budget cannot be enforced",
+  )
+  for v in v1_report.violations {
+    eprintln("  " + v.code + " " + v.message)
+  }
+  (false, None)
 }

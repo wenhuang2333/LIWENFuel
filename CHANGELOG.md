@@ -24,9 +24,10 @@ package and the CLI `--version` string.
   template checks, $O(N)$ `OptWitness` verification, 5-step reverse-order
   erasure equivalence, `cert-v2` full hash recomputation, and V5 independent
   linear GC verification (`VF-801`–`VF-804`). Isolated legacy `gc-restricted-1`
-  into `src/gcprofile_legacy` (`src/gcprofile` reduced from 46,618 to 8,672 LOC),
-  added Exact Coalescing (`B_max = 0`) to `gc-restricted-2`, and killed 62/62
-  adversarial security mutations.
+  into `src/gcprofile_legacy` (`src/gcprofile` reduced from 46,618 to 8,980 LOC
+  at the `v0.5.0` snapshot; legacy is 45,850 LOC), added Exact Coalescing
+  (`B_max = 0`) to `gc-restricted-2`, and exercised adversarial security
+  mutations across unit and integration suites.
 - **Static WCET & Multi-Dimensional Admission (`src/wcet`, `src/proof/bound_proof_v2.mbt`)**:
   Overflow-checked monotone `PolyExpr` algebra, 4-condition wrap-free affine
   loop inference with actionable `UnboundedExplanation`, bottom-up Tarjan SCC

@@ -52,7 +52,7 @@ pub fn Reader::read_bytes(self : Reader, n : Int) -> Bytes raise LfError {
   if n < 0 {
     raise LfError::Malformed("negative length", self.pos)
   }
-  if self.pos + n > self.data.length() {
+  if n > self.data.length() - self.pos {
     raise LfError::Malformed("unexpected end of input", self.pos)
   }
   let out = self.data[self.pos : self.pos + n].to_owned()
@@ -73,7 +73,7 @@ pub fn Reader::peek_byte(self : Reader) -> Byte? {
 ///|
 /// 跳过 `n` 个字节。
 pub fn Reader::skip(self : Reader, n : Int) -> Unit raise LfError {
-  if n < 0 || self.pos + n > self.data.length() {
+  if n < 0 || n > self.data.length() - self.pos {
     raise LfError::Malformed("unexpected end of input", self.pos)
   }
   self.pos = self.pos + n

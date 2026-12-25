@@ -134,25 +134,40 @@ pub fn CostModel::cost_of(self : CostModel, opcode : Int) -> Int {
 /// 动态成本公式（LFS-1 §4.5 K6）。
 ///
 /// - `memory.grow`：200 + 8192×Δ
-/// - `memory.fill/copy/init`：10 + ⌈n/8⌉
-/// - `table.copy/init`：10 + n
+/// - `memory.fill/copy`：10 + ⌈n/8⌉
+/// - `memory.init/table.copy/table.init`：10 + n
 /// - `table.grow/fill`：固定 100 并告警（LIM-3）
 pub fn dynamic_cost(opcode : Int, n : Int64) -> Int64 {
+  if n < 0L {
+    return 0L
+  }
   match opcode {
     0x40 => {
-      // memory.grow：Δ 按无符号 32 位扩展为 i64
+      // memory.grow：Δ 按无符号 32 位扩展为 i64，超出 u32 上界时防溢出。
+      if n > 4294967295L {
+        return 0L
+      }
       (GROW_BASE).to_int64() + (n * (GROW_PER_PAGE).to_int64())
     }
     0xFC0A | 0xFC0B => {
       // memory.copy / memory.fill：10 + ⌈n/8⌉
+      if n > 9223372036854775800L {
+        return (DYN_BASE).to_int64() + ((n >> 3) + 1L)
+      }
       (DYN_BASE).to_int64() + ((n + 7L) >> 3)
     }
     0xFC08 | 0xFC0C => {
       // memory.init / table.init：10 + n
+      if n > 9223372036854775807L - (DYN_BASE).to_int64() {
+        return 9223372036854775807L
+      }
       (DYN_BASE).to_int64() + n
     }
     0xFC0E => {
       // table.copy：10 + n
+      if n > 9223372036854775807L - (DYN_BASE).to_int64() {
+        return 9223372036854775807L
+      }
       (DYN_BASE).to_int64() + n
     }
     0xFC0F | 0xFC11 => {

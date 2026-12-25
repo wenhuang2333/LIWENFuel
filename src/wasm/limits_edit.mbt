@@ -133,7 +133,7 @@ pub fn decode_table_limits(mod : Module) -> Array[Limits] raise LfError {
               let _ = r.read_byte()
               skip_reftype(r)
               out.push(read_table_limits_raw(r))
-              skip_const_expr(r)
+              skip_const_expr_core(r, 0, false, true)
             } else {
               skip_reftype(r)
               out.push(read_table_limits_raw(r))
@@ -170,14 +170,28 @@ pub fn tighten_memory_section_max(
     if (flags & 0x04) != 0 {
       raise LfError::Unsupported("memory64", off)
     }
+    if flags > 7 {
+      raise LfError::Unsupported("unsupported limits flags " + flags.to_string(), off)
+    }
     let has_max = (flags & 0x01) != 0
     let min = u32_bits(read_uleb32(r))
     let orig_max = if has_max { Some(u32_bits(read_uleb32(r))) } else { None }
-    if min > max_pages {
+    if max_pages < 0 {
+      raise LfError::LimitExceeded("negative memory quota")
+    }
+    let min_u = min.reinterpret_as_uint()
+    let cap_u = max_pages.reinterpret_as_uint()
+    if min_u > cap_u {
       raise LfError::LimitExceeded("initial memory exceeds quota")
     }
     let new_max = match orig_max {
-      Some(v) => if v < max_pages { v } else { max_pages }
+      Some(v) => {
+        let v_u = v.reinterpret_as_uint()
+        if v_u < min_u {
+          raise LfError::Malformed("memory limits min exceeds max", off)
+        }
+        if v_u < cap_u { v } else { max_pages }
+      }
       None => max_pages
     }
     // 保留 shared（bit 1）等标志，并确保 bit 0 置位（现在一定有 max）。
@@ -220,29 +234,51 @@ pub fn tighten_table_section_max(
           let rt = r.slice(rt_from, r.offset())
           push_bytes_into(out, rt)
           let limits = read_table_limits_raw(r)
-          if limits.min > max_elems {
+          if max_elems < 0 {
+            raise LfError::LimitExceeded("negative table quota")
+          }
+          let min_u = limits.min.reinterpret_as_uint()
+          let cap_u = max_elems.reinterpret_as_uint()
+          if min_u > cap_u {
             raise LfError::LimitExceeded("initial table exceeds quota")
           }
           let new_max = match limits.max {
-            Some(v) => if v < max_elems { v } else { max_elems }
+            Some(v) => {
+              let v_u = v.reinterpret_as_uint()
+              if v_u < min_u {
+                raise LfError::Malformed("table limits min exceeds max", r.offset())
+              }
+              if v_u < cap_u { v } else { max_elems }
+            }
             None => max_elems
           }
           out.push(b'\x01')
           push_uleb_into(out, limits.min)
           push_uleb_into(out, new_max)
           let expr_from = r.offset()
-          skip_const_expr(r)
+          skip_const_expr_core(r, 0, false, true)
           push_bytes_into(out, r.slice(expr_from, r.offset()))
         } else {
           let rt_from = r.offset()
           skip_reftype(r)
           push_bytes_into(out, r.slice(rt_from, r.offset()))
           let limits = read_table_limits_raw(r)
-          if limits.min > max_elems {
+          if max_elems < 0 {
+            raise LfError::LimitExceeded("negative table quota")
+          }
+          let min_u = limits.min.reinterpret_as_uint()
+          let cap_u = max_elems.reinterpret_as_uint()
+          if min_u > cap_u {
             raise LfError::LimitExceeded("initial table exceeds quota")
           }
           let new_max = match limits.max {
-            Some(v) => if v < max_elems { v } else { max_elems }
+            Some(v) => {
+              let v_u = v.reinterpret_as_uint()
+              if v_u < min_u {
+                raise LfError::Malformed("table limits min exceeds max", r.offset())
+              }
+              if v_u < cap_u { v } else { max_elems }
+            }
             None => max_elems
           }
           out.push(b'\x01')
@@ -418,9 +454,15 @@ pub fn func_type_of(mod : Module, func_index : Int) -> FuncType? raise LfError {
 ///|
 /// 函数体局部变量槽位总数（各 `LocalDecl.count` 之和）。
 pub fn func_local_count(body : FuncBody) -> Int {
-  let mut n = 0
+  let mut n = 0L
   for l in body.locals {
-    n = n + l.count
+    if l.count < 0 {
+      return 2147483647
+    }
+    n = n + l.count.to_int64()
+    if n > 2147483647L {
+      return 2147483647
+    }
   }
-  n
+  n.to_int()
 }

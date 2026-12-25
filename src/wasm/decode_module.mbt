@@ -530,19 +530,13 @@ fn decode_imports(
         }
       }
       0x01 => {
-        // 表类型：elemtype + limits；elemtype 必须是受支持的引用类型
+        // 表类型：elemtype + limits；默认只接受 Core 的 func/extern，`gc-restricted-2` 允许 GC 引用类型。
         let elem_off = r.offset()
         let elem_type = r.read_byte()
-        if elem_type.to_int() != 0x70 && elem_type.to_int() != 0x6F {
-          match gc_type_diagnostic(elem_type.to_int()) {
-            Some(diagnostic) =>
-              raise LfError::Unsupported(diagnostic, payload_abs_start + elem_off)
-            None =>
-              raise LfError::Malformed(
-                "bad reftype 0x" + hex_of(elem_type.to_int()),
-                payload_abs_start + elem_off,
-              )
-          }
+        try check_reftype_first(r, elem_type, 0, elem_off, allow_gc) catch {
+          err => raise rebase_error(err, payload_abs_start)
+        } noraise {
+          _ => ()
         }
         try read_table_limits(r) catch {
           err => raise rebase_error(err, payload_abs_start)
@@ -615,6 +609,13 @@ fn decode_imports(
 /// bit 2 是 64 位（memory64/table64，本项目 fail-closed）。只有 bit 0 置位时才读
 /// max，其余情况不再无条件多读一个值（D01）。
 pub fn read_limits(r : Reader) -> Unit raise LfError {
+  read_limits_core(r, true)
+}
+
+///|
+/// 内存 limits 内部解析入口；`check_order = false` 仅用于 GC 类型图/清单检查器
+/// （由 `gc_type_check_report` 自己报告 `memory-limit-min-greater-than-max`）。
+fn read_limits_core(r : Reader, check_order : Bool) -> Unit raise LfError {
   let off = r.offset()
   // limits flags 是单字节字面量（0x00/0x01/...），不是 u32 LEB 字段；
   // 按 LEB 读取会把填充编码（例如 `80 00`）误当成 flags 0。
@@ -629,14 +630,20 @@ pub fn read_limits(r : Reader) -> Unit raise LfError {
     )
   }
   if (flags & 0x02) != 0 && (flags & 0x01) == 0 {
-    // threads 提案要求 shared 内存必须声明 max。
     raise LfError::Malformed("shared memory must have maximum size", off)
   }
   // min/max 是任意 u32，不是数组下标；取值到 0xFFFFFFFF 仍合法，
   // 用按位重解释避免把大值误报为畸形。
-  let _ = u32_bits(read_uleb32(r)) // min
+  let min_u = read_uleb32(r) // min
   if (flags & 0x01) != 0 {
-    let _ = u32_bits(read_uleb32(r)) // max
+    let max_u = read_uleb32(r) // max
+    if check_order && min_u > max_u {
+      raise LfError::Malformed("limits min exceeds max", off)
+    }
+  }
+  if (flags & 0x02) != 0 {
+    // threads 提案（shared memory）：本项目 fail-closed 拒绝（LF-E002）。
+    raise LfError::Unsupported("threads (shared memory)", off)
   }
 }
 
@@ -654,9 +661,12 @@ fn read_table_limits(r : Reader) -> Unit raise LfError {
       "unsupported table limits flags " + flags.to_string(), off,
     )
   }
-  let _ = u32_bits(read_uleb32(r)) // min
+  let min_u = read_uleb32(r) // min
   if flags == 1 {
-    let _ = u32_bits(read_uleb32(r)) // max
+    let max_u = read_uleb32(r) // max
+    if min_u > max_u {
+      raise LfError::Malformed("table limits min exceeds max", off)
+    }
   }
 }
 
@@ -740,7 +750,7 @@ fn decode_globals(
   while i < n {
     let start = r.offset()
     let _ = read_globaltype(r, payload_abs_start, allow_gc)
-    skip_const_expr_core(r, 0, true, allow_gc)
+    skip_const_expr_core(r, payload_abs_start, true, allow_gc)
     out.push(payload[start : r.offset()].to_owned())
     i = i + 1
   }
@@ -808,10 +818,11 @@ fn skip_const_expr_core(
     let code = b.to_int()
     match code {
       0x0B => depth = depth - 1
-      0x02 | 0x03 | 0x04 => {
-        depth = depth + 1
-        let _ = r.read_byte() // blocktype
-      }
+      0x02 | 0x03 | 0x04 =>
+        raise LfError::Unsupported(
+          "constant expression opcode 0x" + hex_of(code),
+          base + off,
+        )
       0x41 => {
         let _ = read_sleb32(r)
       }
@@ -824,7 +835,7 @@ fn skip_const_expr_core(
       0x44 => {
         let _ = r.read_bytes(8)
       }
-      0x23 | 0xCC => {
+      0x23 => {
         // global.get
         let _ = read_uleb32(r)
       }
@@ -836,13 +847,13 @@ fn skip_const_expr_core(
           )
         }
         let sub = u32_index(read_uleb32(r))
-        // 常量表达式中只放行 GC 构造指令：struct.new、struct.new_default、
-        // array.new、array.new_default、array.new_fixed、array.new_data、
-        // array.new_elem 与 ref.i31。读取指令和转换指令不产生常量值。
+        // 常量表达式中只放行合法的 WasmGC 构造指令：struct.new、struct.new_default、
+        // array.new、array.new_default、array.new_fixed 与 ref.i31。
+        // array.new_data/array.new_elem 在 WasmGC 规范中不属于常量表达式。
         if sub == 0x1C {
           // ref.i31，无立即数。
         } else if sub == 0x00 || sub == 0x01 || sub == 0x06 ||
-          sub == 0x07 || sub == 0x08 || sub == 0x09 || sub == 0x0A {
+          sub == 0x07 || sub == 0x08 {
           let _ = decode_gc_mem_op_imm(sub, r)
         } else {
           let name = match gc_opcode_name(sub) {
@@ -1043,7 +1054,10 @@ fn validate_elements(payload : Bytes, base : Int, allow_gc : Bool) -> Unit raise
         read_funcidx_vec(r)
       }
       2 => {
-        let _ = u32_index(read_uleb32(r))
+        let table_idx = u32_index(read_uleb32(r))
+        if table_idx != 0 {
+          raise LfError::Unsupported("multiple tables", base + r.offset())
+        }
         skip_const_expr_ext_abs(r, base)
         read_elemkind(r, base)
         read_funcidx_vec(r)
@@ -1061,7 +1075,10 @@ fn validate_elements(payload : Bytes, base : Int, allow_gc : Bool) -> Unit raise
         read_expr_vec(r, base, allow_gc)
       }
       6 => {
-        let _ = u32_index(read_uleb32(r))
+        let table_idx = u32_index(read_uleb32(r))
+        if table_idx != 0 {
+          raise LfError::Unsupported("multiple tables", base + r.offset())
+        }
         skip_const_expr_ext_abs(r, base)
         let _ = read_reftype_abs(r, base, allow_gc)
         read_expr_vec(r, base, allow_gc)
@@ -1096,13 +1113,21 @@ fn decode_exports(
   } noraise {
     value => value
   }
+  let seen : Map[String, Bool] = Map([])
   let mut i = 0
   while i < n {
+    let name_off = r.offset()
     let name = try read_name(r) catch {
       err => raise rebase_error(err, payload_abs_start)
     } noraise {
       value => value
     }
+    if seen.contains(name) {
+      raise LfError::Malformed(
+        "duplicate export name: " + name, payload_abs_start + name_off,
+      )
+    }
+    seen[name] = true
     let kind_off = r.offset()
     let kind = r.read_byte()
     // 导出种类 0x04 是 tag，属于异常处理提案；按不支持特性拒绝（LF-E002）。
@@ -1165,9 +1190,14 @@ fn decode_codes(
     // 局部变量
     let locals = []
     let nl = u32_index(read_uleb32(br))
+    let mut local_total = 0L
     let mut j = 0
     while j < nl {
       let count = u32_index(read_uleb32(br))
+      local_total = local_total + count.to_int64()
+      if local_total > 100000L {
+        raise LfError::LimitExceeded("function local count")
+      }
       let ty = read_valtype_bytes_abs(br, body_abs_start, allow_gc_types)
       locals.push({ count, valtype: ty })
       j = j + 1
@@ -1190,12 +1220,29 @@ fn decode_codes(
         imm: instr.imm,
         offset: body_abs_start + instr.offset,
       }
+      // Core（decode_module）下 fail-closed 拒绝 typed function references
+      // （0x14 call_ref / 0x15 return_call_ref），保留 op_table 冻结 cost-v1 哈希；
+      // GC 解码路径（gc-restricted-1 / gc-restricted-2）放行，兼容真实 WasmGC 闭包
+      // 与 `gc_run_shape` 的 indirect-call 分类。
+      if !allow_gc_casts && !allow_gc_types && (absolute.opcode == 0x14 || absolute.opcode == 0x15) {
+        raise LfError::Unsupported("typed function references", absolute.offset)
+      }
       // 分支标签深度：函数体自身构成隐含标签，因此允许的最大深度是
       // 当前帧数；超出按畸形拒绝，偏移指向指令首字节（与分析扫描器一致）。
       if absolute.opcode == 0x0C || absolute.opcode == 0x0D ||
         absolute.opcode == 0xD5 || absolute.opcode == 0xD6 {
         match absolute.imm {
           Imm::Idx(label) =>
+            if label > frames.length() {
+              raise LfError::Malformed(
+                "control label index out of bounds", absolute.offset,
+              )
+            }
+          _ => ()
+        }
+      } else if absolute.opcode == 0xFB18 || absolute.opcode == 0xFB19 {
+        match absolute.imm {
+          Imm::BrOnCast(_, label, _, _) =>
             if label > frames.length() {
               raise LfError::Malformed(
                 "control label index out of bounds", absolute.offset,
@@ -1300,6 +1347,18 @@ fn validate_gc_instruction_indices(
             if ty >= 0 && ty >= total {
               raise LfError::Malformed("heap type index out of range", ins.offset)
             }
+          _ => ()
+        }
+      } else if opcode == 0xFB18 || opcode == 0xFB19 {
+        match ins.imm {
+          Imm::BrOnCast(_, _, src, dst) => {
+            if src >= 0 && src >= total {
+              raise LfError::Malformed("heap type index out of range", ins.offset)
+            }
+            if dst >= 0 && dst >= total {
+              raise LfError::Malformed("heap type index out of range", ins.offset)
+            }
+          }
           _ => ()
         }
       } else if opcode == 0xD0 {

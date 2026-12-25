@@ -28,6 +28,8 @@ pub const SUPPORT_PROFILE_LFS2 : String = "core-lfs2.1"
 
 pub const SUPPORT_PROFILE_VERSION : String = "core-mvp.1"
 
+pub const TABLE_FILL_PER_ELEMENT : Int32 = 1
+
 pub const TABLE_FIXED_COST : Int32 = 100
 
 pub fn abi_sha256() -> String

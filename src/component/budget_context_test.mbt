@@ -269,3 +269,62 @@ test "component C4: seal tamper is rejected" {
   assert_true(!check.ok)
   assert_eq(check.recomputed_sha256, base.receipt_sha256)
 }
+
+///|
+test "component C4: canonical hash resists delimiter injection (CM-07)" {
+  let ctx1 = @component.InvocationBudgetContext::new(
+    "inv-1", 100L, 2, bc_policy_sha(),
+  )
+  match ctx1.enter_frame(1, "a|100|0|0|0|0\nframe|2|b", 0L) {
+    Ok(_) => ()
+    Err(_) => fail("enter1")
+  }
+  match ctx1.exit_frame(1, "a|100|0|0|0|0\nframe|2|b", 90L, 0L, 0) {
+    Ok(_) => ()
+    Err(_) => fail("exit1")
+  }
+  let ctx2 = @component.InvocationBudgetContext::new(
+    "inv-1", 100L, 2, bc_policy_sha(),
+  )
+  match ctx2.enter_frame(1, "a", 0L) {
+    Ok(_) => ()
+    Err(_) => fail("enter2a")
+  }
+  match ctx2.exit_frame(1, "a", 100L, 0L, 0) {
+    Ok(_) => ()
+    Err(_) => fail("exit2a")
+  }
+  match ctx2.enter_frame(2, "b", 0L) {
+    Ok(_) => ()
+    Err(_) => fail("enter2b")
+  }
+  match ctx2.exit_frame(2, "b", 90L, 0L, 0) {
+    Ok(_) => ()
+    Err(_) => fail("exit2b")
+  }
+  let graph_sha = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+  let r1 = @component.make_component_receipt_v2(graph_sha, ctx1, [bc_module("1")])
+  let r2 = @component.make_component_receipt_v2(graph_sha, ctx2, [bc_module("1")])
+  assert_true(r1.receipt_sha256 != r2.receipt_sha256)
+  assert_true(@component.verify_component_receipt_v2(r1).ok)
+  assert_true(@component.verify_component_receipt_v2(r2).ok)
+}
+
+///|
+test "component C4: rejects empty modules and lower_cost exceeding exit_fuel (MS-04)" {
+  let empty_mods = @component.make_component_receipt_v2(
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    bc_run_three(),
+    [],
+  )
+  assert_true(!@component.verify_component_receipt_v2(empty_mods).ok)
+  let base = @component.make_component_receipt_v2(
+    "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    bc_run_three(),
+    [bc_module("1")],
+  )
+  let frames = base.context.frames
+  frames[0] = { ..frames[0], canonical_abi_lower_cost: 901L }
+  let bad_lower = { ..base, context: { ..base.context, frames } }.seal()
+  assert_true(!@component.verify_component_receipt_v2(bad_lower).ok)
+}

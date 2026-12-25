@@ -59,7 +59,7 @@ pub fn segment_cost_v2(cm : @cost.CostModel, imported_funcs : Int, ins : @wasm.I
     match ins.imm {
       @wasm.Imm::Idx(i) =>
         if i < imported_funcs {
-          @cost.IMPORT_CALL_COST
+          cm.import_call_cost
         } else {
           cm.cost_of(0x10)
         }
@@ -137,6 +137,10 @@ pub fn rescan_v2(
           seg_start = i
         }
         seg_cost = seg_cost + segment_cost_v2(cm, imported_funcs, ins)
+        if next_is_loop_head && seg_cost > 0 {
+          seg_is_loop = true
+          next_is_loop_head = false
+        }
         seen = true
       } else {
         dead_depth = dead_depth + 1
@@ -192,8 +196,10 @@ pub fn rescan_v2(
         if code == 0x12 {
           match ins.imm {
             @wasm.Imm::Idx(t) => seg_call_target = t
-            _ => ()
+            _ => seg_call_target = 0
           }
+        } else if code == 0x13 || code == 0x15 {
+          seg_call_target = 0
         }
         seen = true
       }
@@ -219,8 +225,10 @@ pub fn rescan_v2(
         if code == 0x10 || code == 0x14 {
           match ins.imm {
             @wasm.Imm::Idx(t) => seg_call_target = t
-            _ => ()
+            _ => seg_call_target = 0
           }
+        } else if code == 0x11 {
+          seg_call_target = 0
         }
         seen = true
       }
@@ -256,6 +264,7 @@ pub fn dyn_kind_v2_verify(opcode : Int) -> Int {
     0x40 => 0
     0xFC0A | 0xFC0B => 1
     0xFC08 | 0xFC0C | 0xFC0E => 2
+    0xFC11 => 3
     _ => -1
   }
 }
@@ -354,6 +363,9 @@ pub fn strip_fuel_v2(
     }
   }
   let dyn_funcs : Array[Int] = [abi.f_dyn_grow, abi.f_dyn_bulk8, abi.f_dyn_bulk1]
+  if abi.f_dyn_table_fill >= 0 {
+    dyn_funcs.push(abi.f_dyn_table_fill)
+  }
   let m3 : Array[@wasm.Instr] = []
   let charges : Array[(Int, Int64, Bool)] = []
   let dyn_calls : Array[(Int, Int)] = []
@@ -456,8 +468,142 @@ fn match_trace_v2(
   }
 }
 
+fn trace_add_pos(positions : Array[Int], p : Int) -> Unit {
+  if p >= 0 && (positions.length() == 0 || positions[positions.length() - 1] < p) {
+    positions.push(p)
+  }
+}
+
+fn trace_mark_target(k : Int, kinds : Array[Int], targeted : Array[Bool]) -> Unit {
+  if k >= 0 && k < kinds.length() {
+    let frame = kinds.length() - 1 - k
+    if kinds[frame] != 1 {
+      targeted[frame] = true
+    }
+  }
+}
+
 ///|
-/// 剥离 Pass 6 的追踪片段。
+/// 独立重建 Pass 6 digest 追踪探测的期望注入位置（与 `trace/digest_pass` 一致）。
+fn expected_trace_positions_v2(instrs : Array[@wasm.Instr]) -> Array[Int] {
+  let positions : Array[Int] = []
+  let n = instrs.length()
+  if n == 0 {
+    return positions
+  }
+  trace_add_pos(positions, 0)
+  let kinds : Array[Int] = []
+  let entry_reach : Array[Bool] = []
+  let then_fall : Array[Bool] = []
+  let targeted : Array[Bool] = []
+  let saw_else : Array[Bool] = []
+  let mut reachable = true
+  let mut i = 0
+  while i < n {
+    let ins = instrs[i]
+    let opcode = ins.opcode
+    let next = i + 1
+    if opcode == 0x02 || opcode == 0x03 {
+      if reachable {
+        trace_add_pos(positions, next)
+      }
+      kinds.push(if opcode == 0x03 { 1 } else { 0 })
+      entry_reach.push(reachable)
+      then_fall.push(false)
+      targeted.push(false)
+      saw_else.push(false)
+    } else if opcode == 0x04 {
+      if reachable {
+        trace_add_pos(positions, next)
+      }
+      kinds.push(2)
+      entry_reach.push(reachable)
+      then_fall.push(false)
+      targeted.push(false)
+      saw_else.push(false)
+    } else if opcode == 0x05 {
+      if kinds.length() > 0 {
+        let top = kinds.length() - 1
+        if kinds[top] == 2 {
+          then_fall[top] = reachable
+          saw_else[top] = true
+          reachable = entry_reach[top]
+          if reachable {
+            trace_add_pos(positions, next)
+          }
+        }
+      }
+    } else if opcode == 0x0B {
+      if kinds.length() > 0 {
+        let top = kinds.length() - 1
+        let kind = kinds[top]
+        let after = if kind == 1 {
+          reachable
+        } else if kind == 2 {
+          if saw_else[top] {
+            then_fall[top] || reachable || targeted[top]
+          } else {
+            entry_reach[top] || reachable || targeted[top]
+          }
+        } else {
+          reachable || targeted[top]
+        }
+        let _ = kinds.pop()
+        let _ = entry_reach.pop()
+        let _ = then_fall.pop()
+        let _ = targeted.pop()
+        let _ = saw_else.pop()
+        reachable = after
+      } else {
+        reachable = false
+      }
+      if reachable {
+        trace_add_pos(positions, next)
+      }
+    } else if opcode == 0x0C {
+      match ins.imm {
+        @wasm.Imm::Idx(k) => trace_mark_target(k, kinds, targeted)
+        _ => ()
+      }
+      reachable = false
+    } else if opcode == 0x0D || opcode == 0xD5 || opcode == 0xD6 {
+      match ins.imm {
+        @wasm.Imm::Idx(k) => trace_mark_target(k, kinds, targeted)
+        _ => ()
+      }
+      if reachable {
+        trace_add_pos(positions, next)
+      }
+    } else if opcode == 0xFB18 || opcode == 0xFB19 {
+      match ins.imm {
+        @wasm.Imm::BrOnCast(_, k, _, _) => trace_mark_target(k, kinds, targeted)
+        _ => ()
+      }
+      if reachable {
+        trace_add_pos(positions, next)
+      }
+    } else if opcode == 0x0E {
+      match ins.imm {
+        @wasm.Imm::BrTable(targets, default) => {
+          for k in targets {
+            trace_mark_target(k, kinds, targeted)
+          }
+          trace_mark_target(default, kinds, targeted)
+        }
+        _ => ()
+      }
+      reachable = false
+    } else if opcode == 0x0F || opcode == 0x00 ||
+      opcode == 0x12 || opcode == 0x13 || opcode == 0x15 {
+      reachable = false
+    }
+    i = i + 1
+  }
+  positions
+}
+
+///|
+/// 剥离 Pass 6 的追踪片段，并核对全部期望可达块入口均带探测。
 pub fn strip_trace_v2(
   body : Array[@wasm.Instr],
   abi : AbiV2,
@@ -469,9 +615,19 @@ pub fn strip_trace_v2(
     return body
   }
   let out : Array[@wasm.Instr] = []
+  let seen_positions : Map[Int, Bool] = Map([])
   let mut i = 0
   while i < body.length() {
     if match_trace_v2(body, i, abi.g_trace_hash, abi.g_trace_edges) {
+      let pos = out.length()
+      if seen_positions.contains(pos) {
+        push_violation(
+          violations, VF_901, func_index, pos,
+          "同一块入口存在重复追踪片段",
+        )
+      } else {
+        seen_positions.set(pos, true)
+      }
       i = i + 12
     } else if body[i].opcode == 0x23 && imm_idx_eq(body[i].imm, abi.g_trace_hash) {
       push_violation(
@@ -483,6 +639,15 @@ pub fn strip_trace_v2(
     } else {
       out.push(body[i])
       i = i + 1
+    }
+  }
+  let expected = expected_trace_positions_v2(out)
+  for pos in expected {
+    if !seen_positions.contains(pos) {
+      push_violation(
+        violations, VF_901, func_index, pos,
+        "可达基本块入口缺少追踪片段",
+      )
     }
   }
   out

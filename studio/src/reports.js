@@ -505,8 +505,22 @@ const LABELS = {
   manifest: "Studio bundle manifest",
   audit: "CI audit summary",
   admission: "Invocation admission",
+  certV2: "LFS-2 certificate (cert-v2)",
+  optWitness: "Optimization witness (opt-witness-v1)",
+  boundV2: "Static bound v2 report",
+  admitV2: "Multi-dimensional admission v2",
+  governV2: "Governance v2 report",
+  verifyV2: "Verification v2 report",
   unknown: "Unrecognized file",
 };
+
+function validateLfs2Object(json, requiredKeys) {
+  const out = [];
+  for (const key of requiredKeys) {
+    if (!(key in json)) out.push(issue("error", `missing required ${key}`));
+  }
+  return out;
+}
 
 export function classifyReport(text, name = "report.json") {
   let json;
@@ -524,13 +538,20 @@ export function classifyReport(text, name = "report.json") {
     };
   }
 
-  const unknownSpec = isObject(json) && json.spec !== undefined && json.spec !== "LFS-1";
+  const unknownSpec = isObject(json) && json.spec !== undefined && json.spec !== "LFS-1" && json.spec !== "LFS-2";
   let kind = "unknown";
   if (isObject(json) && json.format === BUNDLE_FORMAT) kind = "manifest";
   else if (isObject(json) && json.format === ANALYSIS_FORMAT) kind = "analysis";
   else if (isObject(json) && json.schema_version === "audit-v1" && "decision" in json && "problems" in json) kind = "audit";
   else if (isObject(json) && json.schema_version === "bound-admission-v1") kind = "admission";
+  else if (isObject(json) && json.schema_version === "cert-v2") kind = "certV2";
+  else if (isObject(json) && json.schema_version === "opt-witness-v1") kind = "optWitness";
+  else if (isObject(json) && json.schema_version === "bound-v2") kind = "boundV2";
+  else if (isObject(json) && json.schema_version === "admit-v2") kind = "admitV2";
+  else if (isObject(json) && json.schema_version === "govern-v2") kind = "governV2";
+  else if (isObject(json) && json.schema_version === "verify-v2") kind = "verifyV2";
   else if (unknownSpec) kind = "unknown";
+  else if (isObject(json) && json.spec === "LFS-2") kind = "unknown";
   else if (
     isObject(json) &&
     ((json.result === "Bounded" || json.result === "Unbounded") ||
@@ -553,6 +574,12 @@ export function classifyReport(text, name = "report.json") {
   else if (kind === "manifest") issues = validateBundle(json);
   else if (kind === "audit") issues = validateAudit(json);
   else if (kind === "admission") issues = validateAdmission(json);
+  else if (kind === "certV2") issues = validateLfs2Object(json, ["schema_version", "spec", "abi_version", "ruleset_v2_sha256"]);
+  else if (kind === "optWitness") issues = validateLfs2Object(json, ["schema_version", "functions"]);
+  else if (kind === "boundV2") issues = validateLfs2Object(json, ["schema_version", "status", "export"]);
+  else if (kind === "admitV2") issues = validateLfs2Object(json, ["schema_version", "decision"]);
+  else if (kind === "governV2") issues = validateLfs2Object(json, ["schema_version", "ok", "cert_v2", "opt_witness", "verify_initial"]);
+  else if (kind === "verifyV2") issues = validateLfs2Object(json, ["schema_version", "ok", "level", "violations", "erased_sha256"]);
   else if (unknownSpec) {
     issues = [issue("error", `unknown spec ${JSON.stringify(json.spec)}; original file preserved`)];
   } else {

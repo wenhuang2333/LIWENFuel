@@ -15,8 +15,12 @@
 pub fn govern(
   orig_bytes : Bytes,
   policy : @cost.PolicyIdentity,
+  cost? : @cost.CostModel,
 ) -> @instrument.InstrumentV2Result raise @instrument.InstrumentV2Error {
-  @instrument.instrument_v2(orig_bytes, policy)
+  match cost {
+    Some(cm) => @instrument.instrument_v2(orig_bytes, policy, cost=cm)
+    None => @instrument.instrument_v2(orig_bytes, policy)
+  }
 }
 
 ///|
@@ -30,8 +34,13 @@ pub fn verify_v2(
   policy : @cost.PolicyIdentity,
   original? : Bytes,
   witness? : @cert.OptWitness,
+  cost? : @cost.CostModel,
 ) -> @verify_v2.VerifyV2Report {
-  @verify_v2.verify_v2(metered_bytes, original, policy, witness, false)
+  match cost {
+    Some(cm) =>
+      @verify_v2.verify_v2(metered_bytes, original, policy, witness, false, cost=cm)
+    None => @verify_v2.verify_v2(metered_bytes, original, policy, witness, false)
+  }
 }
 
 ///|
@@ -68,11 +77,14 @@ pub fn admit_v2(
 pub fn verify_gc_independent(
   orig_bytes : Bytes,
   metered_bytes : Bytes,
+  cost? : @cost.CostModel,
 ) -> @verify_v2.VerifyV2Report {
   let violations : Array[@verify_v2.ViolationV2] = []
-  let result = @verify_v2.verify_gc_v2(
-    metered_bytes, Some(orig_bytes), violations,
-  )
+  let result = match cost {
+    Some(cm) =>
+      @verify_v2.verify_gc_v2(metered_bytes, Some(orig_bytes), violations, cost=cm)
+    None => @verify_v2.verify_gc_v2(metered_bytes, Some(orig_bytes), violations)
+  }
   {
     ok: result.checked && violations.length() == 0,
     level: "original-bound",

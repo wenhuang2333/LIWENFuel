@@ -234,7 +234,9 @@ fn analyze_range_v2(
         for e in sub.exits {
           let (d, mn, mx) = e
           if d == 1 {
-            mm_record_end(acc, cur_min + mn, cur_max + mx)
+            if !is_loop {
+              mm_record_end(acc, cur_min + mn, cur_max + mx)
+            }
           } else {
             mm_record_exit(acc, d - 1, cur_min + mn, cur_max + mx)
           }
@@ -265,7 +267,7 @@ fn analyze_range_v2(
             }
             _ => ()
           }
-        } else if op == 0x0D {
+        } else if op == 0x0D || op == 0xD5 || op == 0xD6 {
           match ins.imm {
             @wasm.Imm::Idx(l) => mm_record_branch_v2(acc, is_loop, l, cur_min, cur_max)
             _ => ()
@@ -285,7 +287,8 @@ fn analyze_range_v2(
           mm_record_func(acc, cur_min, cur_max)
           cur_has = false
         } else if op == 0x00 {
-          mm_record_end(acc, cur_min, cur_max)
+          // unreachable：trap 出口，不落入外层顺序后继（与 @cfg 一致）
+          mm_record_func(acc, cur_min, cur_max)
           cur_has = false
         }
       }
@@ -610,10 +613,12 @@ pub fn check_coverage_v2(
             )
             valid_regions[ri] = false
           }
-          if op == 0x0C || op == 0x0D || op == 0x0E {
+          if op == 0x0C || op == 0x0D || op == 0x0E || op == 0xD5 || op == 0xD6 ||
+            op == 0xFB18 || op == 0xFB19 {
             let labels : Array[Int] = []
             match m3[k].imm {
               @wasm.Imm::Idx(l) => labels.push(l)
+              @wasm.Imm::BrOnCast(_, l, _, _) => labels.push(l)
               @wasm.Imm::BrTable(ts, d) => {
                 for t in ts {
                   labels.push(t)
@@ -764,20 +769,9 @@ pub fn check_coverage_v2(
         )
     }
   }
-  // 入口检查。
+  // 入口检查：LFS-1 §4.8 要求 lazy 模式下函数第一条指令前必须有检查，不受零成本前缀影响。
   if m3.length() > 0 {
-    let mut has_entry_point = false
-    for r in regions {
-      if r.start_idx == 0 {
-        has_entry_point = true
-      }
-    }
-    for seg in scan.segments {
-      if seg.start == 0 {
-        has_entry_point = true
-      }
-    }
-    if has_entry_point {
+    if flags.is_lazy {
       match charge_map.get(0) {
         Some((_, has_check)) =>
           if !has_check {
@@ -791,6 +785,34 @@ pub fn check_coverage_v2(
             violations, VF_201, func_index, 0,
             "函数入口缺少扣费点",
           )
+      }
+    } else {
+      let mut has_entry_point = false
+      for r in regions {
+        if r.start_idx == 0 {
+          has_entry_point = true
+        }
+      }
+      for seg in scan.segments {
+        if seg.start == 0 {
+          has_entry_point = true
+        }
+      }
+      if has_entry_point {
+        match charge_map.get(0) {
+          Some((_, has_check)) =>
+            if !has_check {
+              push_violation(
+                violations, VF_204, func_index, 0,
+                "函数入口缺少检查",
+              )
+            }
+          None =>
+            push_violation(
+              violations, VF_201, func_index, 0,
+              "函数入口缺少扣费点",
+            )
+        }
       }
     }
   }
@@ -822,7 +844,8 @@ pub fn check_coverage_v2(
     let want = match dyn_kind_v2_verify(code) {
       0 => abi.f_dyn_grow
       1 => abi.f_dyn_bulk8
-      _ => abi.f_dyn_bulk1
+      2 => abi.f_dyn_bulk1
+      _ => abi.f_dyn_table_fill
     }
     match dyn_by_pos.get(pos) {
       Some(target) =>

@@ -142,3 +142,37 @@ fn has_failed(report : @abi.AbiBoundaryReport, id : String) -> Bool {
   }
   false
 }
+
+///|
+test "boundary seeds BFS from module start function (MS-15)" {
+  // func 0 = run (empty), func 1 = start (empty). Both defined; only func 0 attributed.
+  let out : Array[Byte] = []
+  for b in b"\x00asm\x01\x00\x00\x00".to_array() {
+    out.push(b)
+  }
+  for part in [
+    b"\x01\x04\x01\x60\x00\x00",
+    b"\x03\x03\x02\x00\x00",
+    b"\x07\x07\x01\x03\x72\x75\x6e\x00\x00",
+    b"\x08\x01\x01",
+    b"\x0a\x0a\x02\x02\x00\x0b\x05\x00\x41\x01\x1a\x0b",
+  ] {
+    for b in part.to_array() {
+      out.push(b)
+    }
+  }
+  let original = Bytes::from_array(out)
+  let metered = @instrument.instrument(original, @instrument.Config::default())
+  let contract = contract_json()
+  let contract_sha = @contract.parse_contract(contract).identity()
+  let partial = map_json(
+    contract_sha,
+    @cert.sha256_hex(original),
+    ["{\"index\":0,\"role\":\"guest-business\",\"label\":\"run\"}"],
+  )
+  let report = @abi.analyse_boundary(original, metered.bytes, contract, partial, "run", 100L)
+  assert_eq(report.result, "rejected")
+  assert_eq(report.totals.reachable_functions, 2)
+  assert_eq(report.totals.unattributed_functions, 1)
+  assert_true(has_failed(report, "BC-202"))
+}

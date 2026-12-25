@@ -6,6 +6,7 @@
 
 import { decodeModule } from "./wasm.js";
 import { classifyReport } from "./reports.js";
+import { parseJson } from "./json.js";
 import { esc } from "./format.js";
 import { getLang, langTag, setLang, t } from "./i18n.js";
 import { ROUTES, ROUTE_KEYS, renderView } from "./views/index.js";
@@ -138,7 +139,7 @@ const POLICY_PRESETS = {
 
 function parseWitness(text) {
   try {
-    return JSON.parse(text);
+    return parseJson(text);
   } catch {
     return null;
   }
@@ -175,7 +176,8 @@ async function runGovernRequest({ base64, name, source, policy, sampleId = null 
       bound = result;
       boundMs = result.elapsedMs;
       state.liveBoundExport = exportEntry.name;
-      if (Number.isFinite(result.fuel_upper) && result.fuel_upper > 0) {
+      if ((typeof result.fuel_upper === "bigint" && result.fuel_upper > 0n) ||
+          (Number.isFinite(result.fuel_upper) && result.fuel_upper > 0)) {
         state.liveAdmitBudget = result.fuel_upper;
       }
     }
@@ -240,7 +242,7 @@ async function runLiveSample(id) {
   }
   let samplePolicy = null;
   try {
-    samplePolicy = JSON.parse(sample.policy_json);
+    samplePolicy = parseJson(sample.policy_json);
   } catch {
     samplePolicy = null;
   }
@@ -383,7 +385,8 @@ async function reboundLive() {
     state.liveBoundExport = exportEntry.name;
     state.liveBoundMin = bMin;
     state.liveBoundMax = bMax;
-    if (Number.isFinite(bound.fuel_upper) && bound.fuel_upper > 0) {
+    if ((typeof bound.fuel_upper === "bigint" && bound.fuel_upper > 0n) ||
+        (Number.isFinite(bound.fuel_upper) && bound.fuel_upper > 0)) {
       state.liveAdmitBudget = bound.fuel_upper;
     }
     setStatus("app.status.liveReady", { name: `${live.name} (${exportEntry.name})`, ms: bound.elapsedMs.toFixed(1) });
@@ -833,7 +836,7 @@ async function loadSample(sampleId = state.showcaseId || SHOWCASE_DEFAULT_ID, { 
 
     let policy = null;
     try {
-      policy = JSON.parse(sample.policy_json);
+      policy = parseJson(sample.policy_json);
     } catch {
       policy = buildLivePolicy(DEFAULT_LIVE_OPTIONS);
     }
@@ -864,7 +867,8 @@ async function loadSample(sampleId = state.showcaseId || SHOWCASE_DEFAULT_ID, { 
     if (primaryExport) state.liveBoundExport = primaryExport.name;
     state.liveBoundMin = 0;
     state.liveBoundMax = 1024;
-    if (Number.isFinite(primaryBound?.fuel_upper) && primaryBound.fuel_upper > 0) {
+    if ((typeof primaryBound?.fuel_upper === "bigint" && primaryBound.fuel_upper > 0n) ||
+        (Number.isFinite(primaryBound?.fuel_upper) && primaryBound.fuel_upper > 0)) {
       state.liveAdmitBudget = primaryBound.fuel_upper;
     }
     state.liveSweep = null;
@@ -1451,10 +1455,25 @@ document.addEventListener("input", (event) => {
     return;
   }
   if (el.id === "live-admit-budget") {
-    state.liveAdmitBudget = Math.max(0, Number(el.value) || 0);
+    const raw = el.value.trim();
+    const selStart = el.selectionStart;
+    const selEnd = el.selectionEnd;
+    if (/^\d+$/.test(raw)) {
+      const big = BigInt(raw);
+      state.liveAdmitBudget = big > 9007199254740991n ? big : Number(raw);
+    } else {
+      state.liveAdmitBudget = Math.max(0, Number(raw) || 0);
+    }
     render();
     const again = document.getElementById(el.id);
-    again?.focus();
+    if (again) {
+      again.focus();
+      try {
+        if (selStart !== null && selEnd !== null) again.setSelectionRange(selStart, selEnd);
+      } catch {
+        /* number inputs may reject setSelectionRange */
+      }
+    }
     return;
   }
   if (el.id === "bound-sim-param") {

@@ -407,7 +407,7 @@ test "M-MEM-7 内存初始页数超过 max_pages" {
   let policy = mv_policy_memtbl()
   let report = mv_mutate_module(mv_memtbl_input(), policy, m => {
     let i = mv_find_passthrough(m, @wasm.SEC_MEMORY)
-    m.passthrough[i] = (@wasm.SEC_MEMORY, Bytes::from_array([0x01, 0x01, 0x41, 0x40]))
+    m.passthrough[i] = (@wasm.SEC_MEMORY, Bytes::from_array([0x01, 0x01, 0x41, 0x41]))
   })
   mv_expect("M-MEM-7", report, @verify_v2.VF_106)
 }

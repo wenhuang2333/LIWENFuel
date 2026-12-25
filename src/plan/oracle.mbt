@@ -365,6 +365,11 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
       }
       Tree::Block(instr_bi, body) => {
         let loop_head = instr_bi.opcode == 0x03
+        let head_c = (@cost.CostModel::cost_of(ctx.cm, instr_bi.opcode)).to_int64()
+        let base_in = match add_cost(acc, head_c) {
+          Some(v) => v
+          None => return FlowResult::Fail(BoundFail::Overflow)
+        }
         let inner = match seq_flow(ctx, body) {
           FlowResult::Ok(f) => f
           FlowResult::Fail(x) => return FlowResult::Fail(x)
@@ -381,18 +386,32 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
             exit_here = max64(exit_here, b.cost)
             exit_here_set = true
           } else {
-            outward.push({ depth: b.depth - 1, cost: b.cost })
+            let total = match add_cost(base_in, b.cost) {
+              Some(v) => v
+              None => return FlowResult::Fail(BoundFail::Overflow)
+            }
+            outward.push({ depth: b.depth - 1, cost: total })
           }
         }
         for b in outward {
           brs.push(b)
         }
         match inner.ret {
-          Some(x) =>
+          Some((rc, ri)) => {
+            let total_c = match add_cost(base_in, rc) {
+              Some(v) => v
+              None => return FlowResult::Fail(BoundFail::Overflow)
+            }
+            let total_i = match add_cost(acc_imp, ri) {
+              Some(v) => v
+              None => return FlowResult::Fail(BoundFail::Overflow)
+            }
+            let x = (total_c, total_i)
             ret = match ret {
               Some(y) => Some(max_pair(y, x))
               None => Some(x)
             }
+          }
           None => ()
         }
         if inner.unreach {
@@ -400,7 +419,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
         }
         match inner.unreach_cost {
           Some(x) => {
-            let t = match add_cost(acc, x) {
+            let t = match add_cost(base_in, x) {
               Some(v) => v
               None => return FlowResult::Fail(BoundFail::Overflow)
             }
@@ -410,7 +429,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
         }
         match inner.fall {
           Some((fc, fi)) => {
-            let t = match add_cost(acc, max64(fc, exit_here)) {
+            let t = match add_cost(base_in, max64(fc, exit_here)) {
               Some(v) => v
               None => return FlowResult::Fail(BoundFail::Overflow)
             }
@@ -423,7 +442,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
           }
           None =>
             if exit_here_set {
-              let t = match add_cost(acc, exit_here) {
+              let t = match add_cost(base_in, exit_here) {
                 Some(v) => v
                 None => return FlowResult::Fail(BoundFail::Overflow)
               }
@@ -435,6 +454,10 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
       }
       Tree::If(_instr_if, then_body, else_body) => {
         let c = (@cost.CostModel::cost_of(ctx.cm, 0x04)).to_int64()
+        let base_in = match add_cost(acc, c) {
+          Some(v) => v
+          None => return FlowResult::Fail(BoundFail::Overflow)
+        }
         let t = match seq_flow(ctx, then_body) {
           FlowResult::Ok(f) => f
           FlowResult::Fail(x) => return FlowResult::Fail(x)
@@ -447,21 +470,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
         } else {
           flow_empty()
         }
-        // 分支内的成本加上 if 自身的成本
-        let fall = match (t.fall, e.fall) {
-          (Some(a), Some(b)) => {
-            let ta = match add_cost(a.0, c) {
-              Some(v) => v
-              None => return FlowResult::Fail(BoundFail::Overflow)
-            }
-            let tb = match add_cost(b.0, c) {
-              Some(v) => v
-              None => return FlowResult::Fail(BoundFail::Overflow)
-            }
-            Some(max_pair((ta, a.1), (tb, b.1)))
-          }
-          _ => None
-        }
+        let fall = opt_max(t.fall, e.fall)
         let r = opt_max(t.ret, e.ret)
         let un = t.unreach || e.unreach
         let mut exit_here : Int64 = 0L
@@ -472,7 +481,11 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
             exit_here = max64(exit_here, b.cost)
             exit_here_set = true
           } else {
-            outward.push({ depth: b.depth - 1, cost: b.cost })
+            let total = match add_cost(base_in, b.cost) {
+              Some(v) => v
+              None => return FlowResult::Fail(BoundFail::Overflow)
+            }
+            outward.push({ depth: b.depth - 1, cost: total })
           }
         }
         for b in e.brs {
@@ -480,18 +493,32 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
             exit_here = max64(exit_here, b.cost)
             exit_here_set = true
           } else {
-            outward.push({ depth: b.depth - 1, cost: b.cost })
+            let total = match add_cost(base_in, b.cost) {
+              Some(v) => v
+              None => return FlowResult::Fail(BoundFail::Overflow)
+            }
+            outward.push({ depth: b.depth - 1, cost: total })
           }
         }
         for b in outward {
           brs.push(b)
         }
         match r {
-          Some(x) =>
+          Some((rc, ri)) => {
+            let total_c = match add_cost(base_in, rc) {
+              Some(v) => v
+              None => return FlowResult::Fail(BoundFail::Overflow)
+            }
+            let total_i = match add_cost(acc_imp, ri) {
+              Some(v) => v
+              None => return FlowResult::Fail(BoundFail::Overflow)
+            }
+            let x = (total_c, total_i)
             ret = match ret {
               Some(y) => Some(max_pair(y, x))
               None => Some(x)
             }
+          }
           None => ()
         }
         if un {
@@ -499,7 +526,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
         }
         match opt_max64(t.unreach_cost, e.unreach_cost) {
           Some(x) => {
-            let t = match add_cost(acc, x) {
+            let t = match add_cost(base_in, x) {
               Some(v) => v
               None => return FlowResult::Fail(BoundFail::Overflow)
             }
@@ -507,11 +534,9 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
           }
           None => ()
         }
-        // `fall` 已含 if 自身成本（分支代码里各加了 c），因此这里只处理
-        // “离开 if”的分支：它同样已经包含 if 的成本。
         match fall {
           Some((fc, fi)) => {
-            let t = match add_cost(acc, max64(fc, exit_here)) {
+            let t = match add_cost(base_in, max64(fc, exit_here)) {
               Some(v) => v
               None => return FlowResult::Fail(BoundFail::Overflow)
             }
@@ -524,7 +549,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
           }
           None =>
             if exit_here_set {
-              let t = match add_cost(acc, exit_here) {
+              let t = match add_cost(base_in, exit_here) {
                 Some(v) => v
                 None => return FlowResult::Fail(BoundFail::Overflow)
               }
@@ -728,6 +753,9 @@ fn walk_paths(
         }
         for p in el {
           merged.push(p)
+        }
+        if merged.length() > 4096 {
+          raise EnumerateUnsupported
         }
         cur = merged
       }

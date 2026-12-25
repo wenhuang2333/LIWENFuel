@@ -48,8 +48,8 @@
     {
       "file": "analysis.json",
       "kind": "analysis",
-      "bytes": 4386,
-      "sha256": "c22dd237fbb1282a4ab9365f9e9fc485f11997fb32e0c8dd86bb4aea356e3c53"
+      "bytes": 3038,
+      "sha256": "053f0c7ba77affd01a89bc5d218122bdcefcf3ce6c5b5f3e49398f06b26df026"
     },
     {
       "file": "bound-0-run.json",
@@ -69,9 +69,9 @@
     {
       "label": "inspect",
       "argv": [
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "<cli>",
         "inspect",
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/add.wasm",
+        "<wasm>",
         "--json"
       ],
       "exit": 0,
@@ -80,7 +80,7 @@
     {
       "label": "cost-table",
       "argv": [
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "<cli>",
         "cost-table",
         "--json"
       ],
@@ -90,13 +90,13 @@
     {
       "label": "instrument",
       "argv": [
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "<cli>",
         "instrument",
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/add.wasm",
+        "<wasm>",
         "-o",
-        "/Users/zhanshishan/.claude/jobs/863b40e3/tmp/bundle-0.2.0/metered.wasm",
+        "<bundle>/metered.wasm",
         "--report",
-        "/Users/zhanshishan/.claude/jobs/863b40e3/tmp/bundle-0.2.0/instrument.json"
+        "<bundle>/instrument.json"
       ],
       "exit": 0,
       "stderr": ""
@@ -104,11 +104,11 @@
     {
       "label": "verify",
       "argv": [
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "<cli>",
         "verify",
-        "/Users/zhanshishan/.claude/jobs/863b40e3/tmp/bundle-0.2.0/metered.wasm",
+        "<bundle>/metered.wasm",
         "--original",
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/add.wasm",
+        "<wasm>",
         "--json"
       ],
       "exit": 0,
@@ -117,9 +117,9 @@
     {
       "label": "segments[0]",
       "argv": [
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "<cli>",
         "inspect",
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/add.wasm",
+        "<wasm>",
         "--segments",
         "0"
       ],
@@ -129,9 +129,9 @@
     {
       "label": "bound[run]",
       "argv": [
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "<cli>",
         "bound",
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/.claude/worktrees/fix-d01-d13/examples/add.wasm",
+        "<wasm>",
         "--export",
         "run",
         "--json"

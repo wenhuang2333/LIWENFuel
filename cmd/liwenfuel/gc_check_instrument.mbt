@@ -47,22 +47,30 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
       let report = @gcprofile.verify_gc_restricted_2_independent(
         metered, Some(original),
       )
+      let text = "{\"schema_version\":\"gc-check-instrument-v2\",\"ok\":" +
+        (if report.ok { "true" } else { "false" }) +
+        ",\"level\":" +
+        json_q(report.level) +
+        ",\"functions_checked\":" +
+        report.functions_checked.to_string() +
+        ",\"charge_points\":" +
+        report.charge_points.to_string() +
+        ",\"erased_sha256\":" +
+        json_q(report.erased_sha256) +
+        ",\"violations\":[" +
+        gc_violations_json(report.violations) +
+        "]}\n"
+      match opts.output {
+        Some(path) if path != "-" => {
+          if !write_text_atomic(path, text) {
+            eprintln("cannot write the GC instrument check report")
+            return 2
+          }
+        }
+        _ => ()
+      }
       if opts.json {
-        println(
-          "{\"schema_version\":\"gc-check-instrument-v2\",\"ok\":" +
-          (if report.ok { "true" } else { "false" }) +
-          ",\"level\":\"" +
-          report.level +
-          "\",\"functions_checked\":" +
-          report.functions_checked.to_string() +
-          ",\"charge_points\":" +
-          report.charge_points.to_string() +
-          ",\"erased_sha256\":\"" +
-          report.erased_sha256 +
-          "\",\"violations\":[" +
-          gc_violations_json(report.violations) +
-          "]}",
-        )
+        println(text)
       } else {
         println(
           "gc-check-instrument: " +
@@ -106,18 +114,30 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
       } noraise {
         value => value
       }
+      let text = "{\"schema_version\":\"gc-check-instrument-v2\",\"ok\":" +
+        (if report.ok { "true" } else { "false" }) +
+        ",\"level\":" +
+        json_q(report.level) +
+        ",\"functions_checked\":" +
+        report.functions_checked.to_string() +
+        ",\"charge_points\":" +
+        report.charge_points.to_string() +
+        ",\"erased_sha256\":" +
+        json_q(report.erased_sha256) +
+        ",\"violations\":[" +
+        gc_violations_json(report.violations) +
+        "]}\n"
+      match opts.output {
+        Some(path) if path != "-" => {
+          if !write_text_atomic(path, text) {
+            eprintln("cannot write the GC instrument check report")
+            return 2
+          }
+        }
+        _ => ()
+      }
       if opts.json {
-        println(
-          "{\"mode\":\"gc-restricted-2-exact\",\"ok\":" +
-          (if report.ok { "true" } else { "false" }) +
-          ",\"level\":\"" +
-          report.level +
-          "\",\"charge_points\":" +
-          report.charge_points.to_string() +
-          ",\"erased_sha256\":\"" +
-          report.erased_sha256 +
-          "\"}",
-        )
+        println(text)
       } else {
         println(
           "gc-check-instrument: " +
@@ -189,6 +209,12 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
       )
       return 1
     }
+  }
+  if opts.independent || opts.exact {
+    eprintln(
+      "gc-check-instrument: --independent and --exact require --profile gc-restricted-2",
+    )
+    return 1
   }
   let report_path = match opts.report {
     Some("-") => {

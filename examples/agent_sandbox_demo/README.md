@@ -20,7 +20,7 @@ demo. Regenerate an artifact with `wat2wasm plugins/<name>.wat -o plugins/<name>
 
 ## Run locally
 
-From the repository's `code/` directory:
+From the repository root:
 
 ```sh
 sh examples/agent_sandbox_demo/run_demo_ci.sh --cli _build/native/debug/build/cmd/liwenfuel/liwenfuel
@@ -79,7 +79,7 @@ for the two green plugins and expects a failure for the bomb:
 - `enforce-determinism: "true"` requires `canonicalize_nan` in the policy.
 - `upload-certificate: "true"` uploads the emitted `cert-v2` JSON.
 - `cli-path` points at the native binary built by the preceding step and
-  `cli-version: "0.4.0"` matches `liwenfuel --version`.
+  `cli-version: "0.5.0"` matches `liwenfuel --version`.
 
 The bomb job sets `continue-on-error: true` and a following step asserts that
 the action's outcome is `failure`, so an accidentally admitted bomb fails the

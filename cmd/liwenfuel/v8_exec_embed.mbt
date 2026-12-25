@@ -19,6 +19,60 @@ const V8_EXEC_SOURCE : String =
   "import fs from \"node:fs\";\n" +
   "import crypto from \"node:crypto\";\n" +
   "\n" +
+  "const FUEL_MAX = 4611686018427387903n;\n" +
+  "const I32_MAX = 2147483647;\n" +
+  "const I64_MIN = -9223372036854775808n;\n" +
+  "const I64_MAX = 9223372036854775807n;\n" +
+  "const hasOwn = (obj, key) =>\n" +
+  "  obj !== null &&\n" +
+  "  obj !== undefined &&\n" +
+  "  Object.prototype.hasOwnProperty.call(obj, key);\n" +
+  "const getExportFn = (inst, name) => {\n" +
+  "  if (typeof name !== \"string\" || !hasOwn(inst.exports, name)) return null;\n" +
+  "  const fn = inst.exports[name];\n" +
+  "  return typeof fn === \"function\" ? fn : null;\n" +
+  "};\n" +
+  "const parseStrictDecimalBigInt = (raw) => {\n" +
+  "  if (typeof raw === \"number\") {\n" +
+  "    if (!Number.isSafeInteger(raw)) return null;\n" +
+  "    return BigInt(raw);\n" +
+  "  }\n" +
+  "  if (typeof raw === \"bigint\") return raw;\n" +
+  "  if (typeof raw !== \"string\") return null;\n" +
+  "  if (!/^-?[0-9]+$/.test(raw)) return null;\n" +
+  "  try {\n" +
+  "    return BigInt(raw);\n" +
+  "  } catch {\n" +
+  "    return null;\n" +
+  "  }\n" +
+  "};\n" +
+  "const parseStrictWasmArg = (a) => {\n" +
+  "  if (typeof a === \"string\" && a.startsWith(\"i64:\")) {\n" +
+  "    const v = parseStrictDecimalBigInt(a.slice(4));\n" +
+  "    if (v === null || v < I64_MIN || v > I64_MAX) {\n" +
+  "      throw new Error(\"invalid i64 argument: \" + a);\n" +
+  "    }\n" +
+  "    return v;\n" +
+  "  }\n" +
+  "  if (typeof a === \"number\") {\n" +
+  "    if (Number.isNaN(a)) {\n" +
+  "      throw new Error(\"invalid numeric argument: NaN\");\n" +
+  "    }\n" +
+  "    return a;\n" +
+  "  }\n" +
+  "  if (\n" +
+  "    typeof a !== \"string\" ||\n" +
+  "    !/^-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?$/.test(a)\n" +
+  "  ) {\n" +
+  "    throw new Error(\"invalid numeric argument: \" + String(a));\n" +
+  "  }\n" +
+  "  const n = Number(a);\n" +
+  "  if (Number.isNaN(n)) {\n" +
+  "    throw new Error(\"invalid numeric argument: \" + a);\n" +
+  "  }\n" +
+  "  return n;\n" +
+  "};\n" +
+  "\n" +
   "// 上下文模式：LF_CONTEXT_JOB 指向 CLI 写入的私有作业文件。设置后只执行\n" +
   "// 一次外层调用（可选地经导入桥接一次或多次内层调用），输出一条 JSON。\n" +
   "// 未设置时保持原有单模块执行路径。\n" +
@@ -132,13 +186,16 @@ const V8_EXEC_SOURCE : String =
   "const startFuelEnv = process.env.LF_START_FUEL;\n" +
   "let declaredStartFuel = null;\n" +
   "if (startFuelEnv !== undefined && startFuelEnv !== \"\") {\n" +
-  "  try {\n" +
-  "    declaredStartFuel = BigInt(startFuelEnv);\n" +
-  "  } catch (e) {\n" +
-  "    declaredStartFuel = null;\n" +
+  "  const parsed = parseStrictDecimalBigInt(startFuelEnv);\n" +
+  "  if (parsed === null || parsed < 0n || parsed > FUEL_MAX) {\n" +
+  "    out.stage = \"budget\";\n" +
+  "    out.error = \"LF_START_FUEL is out of range [0, \" + FUEL_MAX + \"]: \" + startFuelEnv;\n" +
+  "    console.log(JSON.stringify(out));\n" +
+  "    process.exit(0);\n" +
   "  }\n" +
+  "  declaredStartFuel = parsed;\n" +
   "}\n" +
-  "const hasLedger = typeof inst.exports.__lf_fuel_get === \"function\";\n" +
+  "const hasLedger = getExportFn(inst, \"__lf_fuel_get\") !== null;\n" +
   "let initialFuel = null;\n" +
   "if (hasLedger) {\n" +
   "  try {\n" +
@@ -148,7 +205,7 @@ const V8_EXEC_SOURCE : String =
   "  }\n" +
   "}\n" +
   "let startCharged = 0n;\n" +
-  "if (declaredStartFuel !== null && initialFuel !== null && initialFuel >= 0n &&\n" +
+  "if (declaredStartFuel !== null && initialFuel !== null &&\n" +
   "    initialFuel < declaredStartFuel) {\n" +
   "  startCharged = declaredStartFuel - initialFuel;\n" +
   "}\n" +
@@ -156,15 +213,22 @@ const V8_EXEC_SOURCE : String =
   "  ? null\n" +
   "  : String(declaredStartFuel === null ? initialFuel : declaredStartFuel);\n" +
   "out.startCharged = String(startCharged);\n" +
-  "if (requireBudget && typeof inst.exports.__lf_fuel_set !== \"function\") {\n" +
+  "if (requireBudget && getExportFn(inst, \"__lf_fuel_set\") === null) {\n" +
   "  out.stage = \"budget\";\n" +
   "  out.error = \"budget requested but the module does not export __lf_fuel_set\";\n" +
   "  console.log(JSON.stringify(out));\n" +
   "  process.exit(0);\n" +
   "}\n" +
-  "if (budgetEnv !== undefined && budgetEnv !== \"\" && typeof inst.exports.__lf_fuel_set === \"function\") {\n" +
+  "if (budgetEnv !== undefined && budgetEnv !== \"\" && getExportFn(inst, \"__lf_fuel_set\") !== null) {\n" +
   "  try {\n" +
-  "    const budget = BigInt(budgetEnv);\n" +
+  "    const budget = parseStrictDecimalBigInt(budgetEnv);\n" +
+  "    if (budget === null || budget < 0n || budget > FUEL_MAX) {\n" +
+  "      out.ok = false;\n" +
+  "      out.stage = \"budget\";\n" +
+  "      out.error = \"budget is out of range [0, \" + FUEL_MAX + \"]: \" + budgetEnv;\n" +
+  "      console.log(JSON.stringify(out));\n" +
+  "      process.exit(0);\n" +
+  "    }\n" +
   "    if (budget < startCharged) {\n" +
   "      out.trapped = true;\n" +
   "      out.printed = Buffer.concat(printed).toString(\"utf8\");\n" +
@@ -196,17 +260,19 @@ const V8_EXEC_SOURCE : String =
   "// 不静默假装配额生效。\n" +
   "const setQuota = (label, env, exportName) => {\n" +
   "  if (env === undefined || env === \"\") return null;\n" +
-  "  if (typeof inst.exports[exportName] !== \"function\") {\n" +
+  "  const setter = getExportFn(inst, exportName);\n" +
+  "  if (setter === null) {\n" +
   "    out.quotaError = label + \" requested but \" + exportName + \" is missing\";\n" +
   "    return null;\n" +
   "  }\n" +
   "  try {\n" +
-  "    const value = Number(env);\n" +
-  "    if (!Number.isInteger(value) || value < 0) {\n" +
-  "      out.quotaError = label + \" is not a non-negative i32: \" + env;\n" +
+  "    const big = parseStrictDecimalBigInt(env);\n" +
+  "    if (big === null || big < 0n || big > BigInt(I32_MAX)) {\n" +
+  "      out.quotaError = label + \" is not a non-negative i32 in [0, \" + I32_MAX + \"]: \" + env;\n" +
   "      return null;\n" +
   "    }\n" +
-  "    inst.exports[exportName](value);\n" +
+  "    const value = Number(big);\n" +
+  "    setter(value);\n" +
   "    return value;\n" +
   "  } catch (e) {\n" +
   "    out.quotaError = exportName + \" failed: \" + String(e);\n" +
@@ -226,16 +292,25 @@ const V8_EXEC_SOURCE : String =
   "\n" +
   "let trapped = false;\n" +
   "let result = null;\n" +
+  "const fn = getExportFn(inst, invoke);\n" +
+  "if (fn === null) {\n" +
+  "  out.ok = false;\n" +
+  "  out.error = \"export not found: \" + invoke;\n" +
+  "  console.log(JSON.stringify(out));\n" +
+  "  process.exit(0);\n" +
+  "}\n" +
+  "let parsedArgs;\n" +
   "try {\n" +
-  "  const fn = inst.exports[invoke];\n" +
-  "  if (typeof fn !== \"function\") {\n" +
-  "    out.ok = false;\n" +
-  "    out.error = \"export not found: \" + invoke;\n" +
-  "    console.log(JSON.stringify(out));\n" +
-  "    process.exit(0);\n" +
-  "  }\n" +
-  "  result = fn(...argStrs.map((a) =>\n" +
-  "    a.startsWith(\"i64:\") ? BigInt(a.slice(4)) : Number(a)));\n" +
+  "  parsedArgs = argStrs.map(parseStrictWasmArg);\n" +
+  "} catch (e) {\n" +
+  "  out.ok = false;\n" +
+  "  out.stage = \"args\";\n" +
+  "  out.error = String(e);\n" +
+  "  console.log(JSON.stringify(out));\n" +
+  "  process.exit(0);\n" +
+  "}\n" +
+  "try {\n" +
+  "  result = fn(...parsedArgs);\n" +
   "} catch (e) {\n" +
   "  trapped = true;\n" +
   "  out.error = String(e);\n" +
@@ -341,14 +416,12 @@ const V8_EXEC_SOURCE : String =
   "  if (!job || typeof job !== \"object\") {\n" +
   "    return fail(\"job\", \"context job must be a JSON object\");\n" +
   "  }\n" +
-  "  let budget;\n" +
-  "  try {\n" +
-  "    budget = BigInt(job.budget);\n" +
-  "  } catch (e) {\n" +
+  "  const budget = parseStrictDecimalBigInt(job.budget);\n" +
+  "  if (budget === null) {\n" +
   "    return fail(\"job\", \"context budget is not a decimal integer\");\n" +
   "  }\n" +
-  "  if (budget < 0n) {\n" +
-  "    return fail(\"job\", \"context budget must be non-negative\");\n" +
+  "  if (budget < 0n || budget > FUEL_MAX) {\n" +
+  "    return fail(\"job\", \"context budget is out of range [0, \" + FUEL_MAX + \"]\");\n" +
   "  }\n" +
   "  out.budget = budget.toString();\n" +
   "\n" +
@@ -387,7 +460,7 @@ const V8_EXEC_SOURCE : String =
   "      if (!hasAbi(innerInst)) {\n" +
   "        return fail(\"abi\", \"inner module does not export the metering ABI\");\n" +
   "      }\n" +
-  "      if (typeof innerInst.exports[innerSpec.export] !== \"function\") {\n" +
+  "      if (getExportFn(innerInst, innerSpec.export) === null) {\n" +
   "        return fail(\"export\", \"inner export not found: \" + innerSpec.export);\n" +
   "      }\n" +
   "    }\n" +
@@ -424,7 +497,7 @@ const V8_EXEC_SOURCE : String =
   "        let error = null;\n" +
   "        let result = null;\n" +
   "        try {\n" +
-  "          result = innerInst.exports[innerSpec.export](...callArgs);\n" +
+  "          result = getExportFn(innerInst, innerSpec.export)(...callArgs);\n" +
   "        } catch (e) {\n" +
   "          trapped = true;\n" +
   "          error = String(e);\n" +
@@ -470,7 +543,7 @@ const V8_EXEC_SOURCE : String =
   "    if (!hasAbi(outerInst)) {\n" +
   "      return fail(\"abi\", \"outer module does not export the metering ABI\");\n" +
   "    }\n" +
-  "    if (typeof outerInst.exports[job.outer.export] !== \"function\") {\n" +
+  "    if (getExportFn(outerInst, job.outer.export) === null) {\n" +
   "      return fail(\"export\", \"outer export not found: \" + job.outer.export);\n" +
   "    }\n" +
   "    outerInst.exports.__lf_fuel_set(budget);\n" +
@@ -480,7 +553,9 @@ const V8_EXEC_SOURCE : String =
   "    let result = null;\n" +
   "    try {\n" +
   "      const args = Array.isArray(job.outer.args) ? job.outer.args : [];\n" +
-  "      result = outerInst.exports[job.outer.export](...args.map(Number));\n" +
+  "      result = getExportFn(outerInst, job.outer.export)(\n" +
+  "        ...args.map(parseStrictWasmArg),\n" +
+  "      );\n" +
   "    } catch (e) {\n" +
   "      trapped = true;\n" +
   "      error = String(e);\n" +
@@ -598,14 +673,12 @@ const V8_EXEC_SOURCE : String =
   "  if (!job || typeof job !== \"object\") {\n" +
   "    return fail(\"job\", \"future job must be a JSON object\");\n" +
   "  }\n" +
-  "  let budget;\n" +
-  "  try {\n" +
-  "    budget = BigInt(job.budget);\n" +
-  "  } catch (e) {\n" +
+  "  const budget = parseStrictDecimalBigInt(job.budget);\n" +
+  "  if (budget === null) {\n" +
   "    return fail(\"job\", \"future budget is not a decimal integer\");\n" +
   "  }\n" +
-  "  if (budget < 0n) {\n" +
-  "    return fail(\"job\", \"future budget must be non-negative\");\n" +
+  "  if (budget < 0n || budget > FUEL_MAX) {\n" +
+  "    return fail(\"job\", \"future budget is out of range [0, \" + FUEL_MAX + \"]\");\n" +
   "  }\n" +
   "  out.budget = budget.toString();\n" +
   "  const maxPolls = job.max_polls;\n" +
@@ -684,7 +757,7 @@ const V8_EXEC_SOURCE : String =
   "    if (!hasAbi(innerInst)) {\n" +
   "      return fail(\"abi\", \"inner module does not export the metering ABI\");\n" +
   "    }\n" +
-  "    if (typeof innerInst.exports[job.inner.poll] !== \"function\") {\n" +
+  "    if (getExportFn(innerInst, job.inner.poll) === null) {\n" +
   "      return fail(\"export\", \"inner poll export not found: \" + job.inner.poll);\n" +
   "    }\n" +
   "    const outerBytes = readModule(job.outer, \"outer\");\n" +
@@ -693,10 +766,10 @@ const V8_EXEC_SOURCE : String =
   "    if (!hasAbi(outerInst)) {\n" +
   "      return fail(\"abi\", \"outer module does not export the metering ABI\");\n" +
   "    }\n" +
-  "    if (typeof outerInst.exports[job.outer.start] !== \"function\") {\n" +
+  "    if (getExportFn(outerInst, job.outer.start) === null) {\n" +
   "      return fail(\"export\", \"outer start export not found: \" + job.outer.start);\n" +
   "    }\n" +
-  "    if (typeof outerInst.exports[job.outer.resume] !== \"function\") {\n" +
+  "    if (getExportFn(outerInst, job.outer.resume) === null) {\n" +
   "      return fail(\"export\", \"outer resume export not found: \" + job.outer.resume);\n" +
   "    }\n" +
   "\n" +
@@ -705,7 +778,7 @@ const V8_EXEC_SOURCE : String =
   "    let error = null;\n" +
   "    const startEntry = BigInt(outerInst.exports.__lf_fuel_get());\n" +
   "    try {\n" +
-  "      outerInst.exports[job.outer.start]();\n" +
+  "      getExportFn(outerInst, job.outer.start)();\n" +
   "    } catch (e) {\n" +
   "      trapped = true;\n" +
   "      error = String(e);\n" +
@@ -750,7 +823,7 @@ const V8_EXEC_SOURCE : String =
   "      let result = null;\n" +
   "      const pollEntry = BigInt(innerInst.exports.__lf_fuel_get());\n" +
   "      try {\n" +
-  "        result = innerInst.exports[job.inner.poll]();\n" +
+  "        result = getExportFn(innerInst, job.inner.poll)();\n" +
   "      } catch (e) {\n" +
   "        pollTrapped = true;\n" +
   "        pollError = String(e);\n" +
@@ -822,7 +895,7 @@ const V8_EXEC_SOURCE : String =
   "    let resumeError = null;\n" +
   "    const resumeEntry = BigInt(outerInst.exports.__lf_fuel_get());\n" +
   "    try {\n" +
-  "      outerInst.exports[job.outer.resume](readyValue);\n" +
+  "      getExportFn(outerInst, job.outer.resume)(readyValue);\n" +
   "    } catch (e) {\n" +
   "      resumeTrapped = true;\n" +
   "      resumeError = String(e);\n" +
@@ -907,14 +980,12 @@ const V8_EXEC_SOURCE : String =
   "  if (!job || typeof job !== \"object\") {\n" +
   "    return fail(\"job\", \"stream job must be a JSON object\");\n" +
   "  }\n" +
-  "  let budget;\n" +
-  "  try {\n" +
-  "    budget = BigInt(job.budget);\n" +
-  "  } catch (e) {\n" +
+  "  const budget = parseStrictDecimalBigInt(job.budget);\n" +
+  "  if (budget === null) {\n" +
   "    return fail(\"job\", \"stream budget is not a decimal integer\");\n" +
   "  }\n" +
-  "  if (budget < 0n) {\n" +
-  "    return fail(\"job\", \"stream budget must be non-negative\");\n" +
+  "  if (budget < 0n || budget > FUEL_MAX) {\n" +
+  "    return fail(\"job\", \"stream budget is out of range [0, \" + FUEL_MAX + \"]\");\n" +
   "  }\n" +
   "  out.budget = budget.toString();\n" +
   "  const maxPolls = job.max_polls;\n" +
@@ -993,7 +1064,7 @@ const V8_EXEC_SOURCE : String =
   "    if (!hasAbi(innerInst)) {\n" +
   "      return fail(\"abi\", \"inner module does not export the metering ABI\");\n" +
   "    }\n" +
-  "    if (typeof innerInst.exports[job.inner.poll] !== \"function\") {\n" +
+  "    if (getExportFn(innerInst, job.inner.poll) === null) {\n" +
   "      return fail(\"export\", \"inner poll export not found: \" + job.inner.poll);\n" +
   "    }\n" +
   "    const outerBytes = readModule(job.outer, \"outer\");\n" +
@@ -1002,7 +1073,7 @@ const V8_EXEC_SOURCE : String =
   "    if (!hasAbi(outerInst)) {\n" +
   "      return fail(\"abi\", \"outer module does not export the metering ABI\");\n" +
   "    }\n" +
-  "    if (typeof outerInst.exports[job.outer.start] !== \"function\") {\n" +
+  "    if (getExportFn(outerInst, job.outer.start) === null) {\n" +
   "      return fail(\"export\", \"outer start export not found: \" + job.outer.start);\n" +
   "    }\n" +
   "\n" +
@@ -1011,7 +1082,7 @@ const V8_EXEC_SOURCE : String =
   "    let error = null;\n" +
   "    const startEntry = BigInt(outerInst.exports.__lf_fuel_get());\n" +
   "    try {\n" +
-  "      outerInst.exports[job.outer.start]();\n" +
+  "      getExportFn(outerInst, job.outer.start)();\n" +
   "    } catch (e) {\n" +
   "      trapped = true;\n" +
   "      error = String(e);\n" +
@@ -1047,7 +1118,7 @@ const V8_EXEC_SOURCE : String =
   "      let result = null;\n" +
   "      const pollEntry = BigInt(innerInst.exports.__lf_fuel_get());\n" +
   "      try {\n" +
-  "        result = innerInst.exports[job.inner.poll]();\n" +
+  "        result = getExportFn(innerInst, job.inner.poll)();\n" +
   "      } catch (e) {\n" +
   "        pollTrapped = true;\n" +
   "        pollError = String(e);\n" +

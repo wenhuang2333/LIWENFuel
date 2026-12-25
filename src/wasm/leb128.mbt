@@ -128,9 +128,7 @@ pub fn read_uleb64(r : Reader) -> UInt64 raise LfError {
     acc = acc | ((b.to_uint64() & 0x7FUL) << shift)
     shift = shift + 7
     if ((b.to_int()) & 0x80) == 0 {
-      if count > 1 && payload == 0 {
-        raise LfError::Malformed("non-canonical u64 LEB128", start)
-      }
+      // 填充编码在规范中合法，只要不超过 10 字节位宽上限（与 read_uleb32 一致）。
       break
     }
   }
@@ -152,14 +150,13 @@ pub fn read_sleb64(r : Reader) -> Int64 raise LfError {
     count = count + 1
     let payload = b.to_int() & 0x7F
     if count == 10 {
-      // 第 10 字节覆盖值位 63..69；位 64..69 必须与符号位一致
-      if payload != 0x00 && payload != 0x01 && payload != 0x7F {
+      // 第 10 字节覆盖值位 63..69；位 64..69 必须与符号位一致：
+      // 非负只能是 0x00，负数只能是 0x7F（0x01 会让位 63=1 而高位=0）。
+      if payload != 0x00 && payload != 0x7F {
         raise LfError::Malformed("i64 LEB128 overflow", start)
       }
       if payload == 0x7F {
         acc = acc | (0x8000000000000000UL)
-      } else {
-        acc = acc | (payload.reinterpret_as_uint().to_uint64() << 63)
       }
     } else {
       acc = acc | ((b.to_uint64() & 0x7FUL) << shift)

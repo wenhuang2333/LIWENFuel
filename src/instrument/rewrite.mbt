@@ -107,7 +107,21 @@ pub(all) struct InstrumentResult {
 /// 5. 逐函数重写
 /// 6. 追加全局、函数、代码体与导出
 /// 7. 按规范节序编码
-pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.LfError {
+pub fn instrument(
+  input : Bytes,
+  cfg : Config,
+  cost? : @cost.CostModel,
+) -> InstrumentResult raise @wasm.LfError {
+  // CM-08: fail closed — Emit::Call (F_CHARGE) 尚未实现，不能静默回退到 inline。
+  match cfg.emit {
+    Emit::Call =>
+      raise @wasm.LfError::Unsupported("emit=call (F_CHARGE) is not implemented", 0)
+    Emit::Inline => ()
+  }
+  // TR-01 / CM-14: start_fuel 必须落在 [0, FUEL_MAX] 内，避免负数或 i64 下溢绕过耗尽。
+  if cfg.start_fuel < 0L || cfg.start_fuel > 4611686018427387903L {
+    raise @wasm.LfError::LimitExceeded("start_fuel must be within 0..4611686018427387903")
+  }
   let m = @wasm.decode_module(input)
   // 检查导出名冲突（LF-E003）
   let reserved = [
@@ -150,7 +164,7 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
     status_fget: f_status,
   }
   // 规划
-  let cm = @cost.default_cost_model()
+  let cm = cost.unwrap_or(@cost.default_cost_model())
   let planner = @plan.Planner::new(cm, n_imp_f)
   let mut total_charge = 0
   let mut max_seg = 0
@@ -166,6 +180,9 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
   while fi < m.codes.length() {
     let body = m.codes[fi]
     let fp = planner.plan_func(fi, body)
+    if fp.max_segment_cost < 0 {
+      raise @wasm.LfError::LimitExceeded("segment cost overflow in function " + fi.to_string())
+    }
     // 动态指令处理
     for (_, opcode) in fp.dynamic_sites {
       match opcode {
@@ -282,7 +299,9 @@ pub fn instrument(input : Bytes, cfg : Config) -> InstrumentResult raise @wasm.L
       }
       let customs : Array[@wasm.Custom] = []
       for c in out.customs {
-        customs.push(c)
+        if c.name != @cert.CERT_SECTION_NAME {
+          customs.push(c)
+        }
       }
       customs.push({ name: @cert.CERT_SECTION_NAME, payload: cert.to_bytes() })
       @wasm.encode_module({

@@ -117,7 +117,12 @@ async fn cmd_conformance(argv : Array[String]) -> Int32 {
   }
   match opts.report {
     Some(rp) => {
-      let _ = write_text_atomic(rp, conformance_json(report))
+      if !write_text_atomic(rp, conformance_json(report)) {
+        eprintln("cannot write conformance report to " + rp)
+        drop_file(stage + "/v8_exec.mjs")
+        drop_stage_dir(stage)
+        return 2
+      }
     }
     None => ()
   }
@@ -538,15 +543,26 @@ fn extract_scalar(s : String, key : String) -> String {
       }
       let c = s[from].to_int()
       if c == 0x22 {
-        match find_char_str(s, from + 1, 0x22) {
-          Some(end) => s[from + 1:end].to_owned()
-          None => "null"
+        let mut end = from + 1
+        let mut escaped = false
+        while end < s.length() {
+          let ch = s[end].to_int()
+          if escaped {
+            escaped = false
+          } else if ch == 0x5C {
+            escaped = true
+          } else if ch == 0x22 {
+            return s[from + 1:end].to_owned()
+          }
+          end = end + 1
         }
+        "null"
       } else {
         let mut end = from
         while end < s.length() {
           let d = s[end].to_int()
-          if d == 0x2C || d == 0x7D || d == 0x20 {
+          if d == 0x2C || d == 0x7D || d == 0x5D || d == 0x20 || d == 0x09 ||
+            d == 0x0A || d == 0x0D {
             break
           }
           end = end + 1
@@ -584,43 +600,9 @@ fn find_sub_str(s : String, needle : String) -> Int32? {
   None
 }
 
-///|
-/// 从 `from` 起查找给定码元的字符。
-fn find_char_str(s : String, from : Int32, ch : Int32) -> Int32? {
-  let want = ch.to_uint16()
-  let mut i = from
-  while i < s.length() {
-    if s[i] == want {
-      return Some(i)
-    }
-    i = i + 1
-  }
-  None
-}
 
 ///|
-/// 解析十进制 i64。
+/// 解析十进制 i64（严格溢出检查）。
 fn parse_i64_text(s : String) -> Int64? {
-  if s.length() == 0 {
-    return None
-  }
-  let mut i = 0
-  let mut neg = false
-  if s[0].to_int() == 0x2D {
-    neg = true
-    i = 1
-  }
-  if i >= s.length() {
-    return None
-  }
-  let mut v : Int64 = 0L
-  while i < s.length() {
-    let c = s[i].to_int()
-    if c < 0x30 || c > 0x39 {
-      return None
-    }
-    v = v * 10L + (c - 0x30).to_int64()
-    i = i + 1
-  }
-  Some(if neg { -v } else { v })
+  parse_i64_checked(s)
 }

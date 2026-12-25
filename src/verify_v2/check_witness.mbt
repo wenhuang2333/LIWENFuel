@@ -336,6 +336,12 @@ pub fn check_leaf_stack_v2(
     } else {
       match stack_infos[abs] {
         Some(info) => {
+          if info.commit_weight != weights[abs] {
+            push_violation(
+              violations, VF_605, abs, -1,
+              "提交权重与独立重算的本帧权重不一致",
+            )
+          }
           let need = weights[abs] + margins[abs]
           if info.check_weight < need {
             push_violation(

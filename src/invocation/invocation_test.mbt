@@ -612,3 +612,70 @@ test "report json exposes fixed fields and nulls" {
   assert_true(text.contains("\"frames\": []"))
   assert_true(text.contains("\"id\": \"CT-305\", \"status\": \"fail\""))
 }
+
+///|
+test "rejects negative fuel_used and Int64 wraparound exploit (MS-02)" {
+  let job = test_job(4L, true)
+  let big : Int64 = 4611686018427387903L // 2^62 - 1
+  let execution = test_execution(
+    4L,
+    "completed",
+    test_reading(4L, 0L, 0, false, "completed", None, -1),
+    [
+      test_reading(0L, big, 0, false, "completed", Some(0L), 0),
+      test_reading(0L, big, 0, false, "completed", Some(0L), 1),
+      test_reading(0L, big, 0, false, "completed", Some(0L), 2),
+      test_reading(0L, big, 0, false, "completed", Some(0L), 3),
+    ],
+  )
+  let report = @invocation.settle_invocation(
+    job,
+    test_artifact(true),
+    execution,
+  )
+  assert_eq(status_of(report, "CT-302"), "fail")
+  assert_eq(status_of(report, "CT-304"), "fail")
+  assert_eq(report.claim, "none")
+}
+
+///|
+test "rejects outer settled above last inner and unexpected inner (MS-02/MS-10)" {
+  let job = test_job(100L, true)
+  let minted = test_execution(
+    100L,
+    "completed",
+    test_reading(100L, 90L, 0, false, "completed", None, -1),
+    [test_reading(80L, 70L, 0, false, "completed", Some(80L), 0)],
+  )
+  let r1 = @invocation.settle_invocation(job, test_artifact(true), minted)
+  assert_eq(status_of(r1, "CT-301"), "fail")
+  assert_eq(r1.claim, "none")
+
+  let no_inner_job = test_job(100L, false)
+  let bad_inner = test_execution(
+    100L,
+    "completed",
+    test_reading(100L, 77L, 0, false, "completed", None, -1),
+    [test_reading(80L, 77L, 0, false, "completed", Some(80L), 0)],
+  )
+  let r2 = @invocation.settle_invocation(
+    no_inner_job,
+    test_artifact(false),
+    bad_inner,
+  )
+  assert_eq(status_of(r2, "CT-301"), "fail")
+  assert_eq(r2.claim, "none")
+
+  let bad_sha = @invocation.settle_invocation(
+    job,
+    { ..test_artifact(true), job_sha256: "other" },
+    test_execution(
+      100L,
+      "completed",
+      test_reading(100L, 77L, 0, false, "completed", None, -1),
+      [test_reading(80L, 77L, 0, false, "completed", Some(80L), 0)],
+    ),
+  )
+  assert_eq(status_of(bad_sha, "CT-301"), "fail")
+  assert_eq(bad_sha.claim, "none")
+}

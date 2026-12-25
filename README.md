@@ -12,17 +12,17 @@
 
 ## English
 
-**Engine-agnostic, independently verifiable WebAssembly execution governance, proof-carrying metering optimization, and static WCET platform in pure MoonBit (`LFS-1` & `LFS-2`).**
+**Engine-agnostic, independently verifiable WebAssembly execution governance, witness-checked metering optimization, and static worst-case fuel/resource bound platform in pure MoonBit (`LFS-1` & `LFS-2`).**
 
-LIWENFuel turns WebAssembly resource metering and safety guardrails into portable binary rewriting with **zero added host imports**, paired with an isolated zero-trust verifier and pre-execution static analysis. Instrumented modules remain standard `.wasm` binaries and behave consistently across runtimes (`V8`, `wasm5`, `Wasmoon`, `Wasmtime`, and browsers).
+LIWENFuel turns WebAssembly resource metering and safety guardrails into portable binary rewriting with **zero added host imports**, paired with a TCB-isolated verifier and pre-execution static analysis over supported Core Wasm (`LFS-1`/`LFS-2`) and `gc-restricted-2` profiles. Instrumented modules remain standard `.wasm` binaries and follow the same frozen fuel ledger rules across engines (`V8` and `wasm5` verified in CI; `Wasmoon` stdout-only crosscheck available separately; `Wasmtime` subprocess adapter present but unmeasured in the checked-in benchmark). Unsupported Wasm 3.0 proposals (SIMD, memory64, multi-memory, exception handling, threads/atomics) fail closed.
 
 ### Capabilities
 
-- **Multi-Dimensional Governance (`policy-v1`)**: Enforces CPU Fuel (`Strict` / `BoundedLazy`), 64-bit wrap-free Memory & Table quotas, tail-call-safe Stack depth guards (`UnitDepth` / `WeightedFrame`), branchless IEEE-754 NaN canonicalization, and fail-closed static import capability auditing.
-- **Proof-Carrying Optimization (`opt-v1`)**: Reduces instrumentation overhead via bounded-slack acyclic coalescing, loop check consolidation, leaf-function stack guard elision, and float-lattice NaN elision, emitting an `OptWitness` for linear-time audit.
-- **Pre-Execution Static WCET & Admission (`bound-v2` / `admit-v2`)**: Derives polynomial fuel, stack-depth, and memory-page bounds before execution, and rejects out-of-budget calls or unprovable loops fail-closed with actionable diagnostics.
-- **Zero-Trust Verification & Cross-Language Check (`verify` / `verify_v2`)**: Independently audits ABI templates, `OptWitness`, reverse erasure to `orig_sha256`, `cert-v2` hash bindings, and Wasm-GC invariants without depending on planner or optimizer packages, alongside a standalone Python `receipt_check.py`.
-- **Wasm-GC, Component Model, Tracing & Studio v2**: Supports `gc-restricted-2` instrumentation and independent verification, Component Model outer-graph inspection/diff, deterministic control-flow tracing (`trace-v1`), reusable GitHub Action CI gating, and **LIWENFuel Studio v2**—a zero-upload static browser workbench running the compiled MoonBit core in a Web Worker.
+- **Multi-Dimensional Governance (`policy-v1`)**: Enforces CPU Fuel (`Strict` / `BoundedLazy`), 64-bit wrap-free Memory & Table quotas, tail-call-safe Stack depth guards (`UnitDepth` / `WeightedFrame`), branchless IEEE-754 NaN canonicalization, and static import capability auditing (opt-in `allow_modules` allowlist; when empty, denies explicit `deny_modules`/`deny_patterns` and default nondeterministic imports).
+- **Witness-Checked Optimization (`opt-v1`)**: Reduces instrumentation overhead via bounded-slack acyclic coalescing, loop check consolidation, leaf-function stack guard elision, and float-lattice NaN elision, emitting an `OptWitness` for linear-time translation validation. (Note: checked-in `docs/evidence/benchmark-v2.md` honestly records B-2 at 0.0% V8 speedup on its 100k-iter micro-loop and B-4 `string` exact inflation at 1.563× vs the 1.55× target.)
+- **Pre-Execution Static Fuel/Resource Bounds (`bound-v2` / `admit-v2`)**: Derives polynomial fuel, stack-depth, and memory-page upper bounds (not hardware wall-clock WCET) before execution, and rejects out-of-budget calls or unprovable loops fail-closed with actionable diagnostics.
+- **Isolated Verification & Cross-Language Check (`verify` / `verify_v2`)**: Independently audits ABI templates, `OptWitness`, reverse erasure to `orig_sha256`, `cert-v2` hash bindings, and Wasm-GC invariants without depending on planner or optimizer packages (`src/verify_v2` shares `src/wasm` and `src/cost`), alongside a standalone Python `receipt_check.py`.
+- **Wasm-GC, Component Model, Tracing & Studio v2**: Supports `gc-restricted-2` instrumentation and independent verification (`gc-cost-v2` keeps `receipt_ready=false` until runtime-length sites are closed), Component Model outer-graph inspection/diff, deterministic control-flow tracing (`trace-v1`), reusable GitHub Action CI gating (with optional SARIF 2.1.0 output), and **LIWENFuel Studio v2**—a zero-upload static browser workbench running the compiled MoonBit core in a Web Worker.
 
 ### Algorithms & How It Works
 
@@ -37,7 +37,7 @@ LIWENFuel turns WebAssembly resource metering and safety guardrails into portabl
   ```sh
   node studio/tools/serve.mjs --port 4173
   ```
-- **Mooncakes CLI & Library** (requires `moonc >= v1.0.0-rc1`; CI lock in `script/toolchain.lock`):
+- **Mooncakes CLI & Library** (CI lock in `script/toolchain.lock`: `moonc v1.0.0-rc2+ca74ebe6d`):
   ```sh
   moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0
   moon add zhanshishan/liwenfuel@0.5.0
@@ -66,7 +66,7 @@ LIWENFuel turns WebAssembly resource metering and safety guardrails into portabl
     --original examples/agent_sandbox_demo/plugins/text_transform.wasm \
     --arg 64 --fuel 1000 --depth 64 --mem-pages 16
 
-  $BIN run /tmp/add.gov.wasm --invoke run --engine v8 --fuel 1000 --depth 64 --mem-pages 16 --json
+  $BIN run /tmp/add.gov.wasm --original examples/add.wasm --witness /tmp/add.wit.json --invoke run --engine v8 --fuel 1000 --depth 64 --mem-pages 16 --json
   ```
 - **MoonBit Library Facade (`zhanshishan/liwenfuel/src/liwenfuel`)**:
   ```moonbit
@@ -96,17 +96,17 @@ Original pure MoonBit implementation; design references and third-party package 
 
 ## 简体中文
 
-**基于纯 MoonBit 构建的引擎无关、可独立验证的 WebAssembly 执行治理、证明守恒插桩优化与静态 WCET 分析平台（支持 `LFS-1` 与 `LFS-2`）。**
+**基于纯 MoonBit 构建的引擎无关、可独立验证的 WebAssembly 执行治理、见证核验插桩优化与静态最坏燃料/资源上界分析平台（支持 `LFS-1` 与 `LFS-2`）。**
 
-LIWENFuel 将 WebAssembly 的资源计量与安全护栏转化为**零新增宿主导入**的标准二进制重写，并配套可信根机械隔离的零信任独立验证器与执行前静态分析引擎。处理后的模块仍是标准 `.wasm`，可在 `V8`、`wasm5`、`Wasmoon`、`Wasmtime` 与浏览器之间保持一致行为。
+LIWENFuel 将 WebAssembly 的资源计量与安全护栏转化为**零新增宿主导入**的标准二进制重写，并配套可信根机械隔离的独立验证器与执行前静态分析引擎。处理后的模块仍是标准 `.wasm`，在受支持子集内按同一冻结账本口径运行（`V8` 与 `wasm5` 已在 Gate 验证；`Wasmoon` 另有仅比对 stdout 的差分脚本；`Wasmtime` 子进程适配器已提供但未在当前基准记录中实测）。不支持的 Wasm 3.0 提案（SIMD、memory64、multi-memory、异常处理、线程/原子操作）均 fail-closed 拒绝。
 
 ### 可实现功能
 
-- **多维执行治理（`policy-v1`）**：统一施加 CPU Fuel（`Strict` / `BoundedLazy`）、64 位无回绕内存与表配额、支持尾调用的调用栈深度守卫（`UnitDepth` / `WeightedFrame`）、IEEE-754 无分支 NaN 规范化以及默认拒绝的静态导入能力审计。
-- **证明守恒插桩优化（`opt-v1`）**：通过有界松弛无环合并、循环检查精简、叶函数栈守卫消除与浮点三值格 NaN 消除压低运行开销，并生成供线性时间核验的 `OptWitness`。
-- **执行前静态 WCET 与准入（`bound-v2` / `admit-v2`）**：在执行前推导多项式燃料、栈深与内存页上界，对超预算调用或不可证明有界的循环采取保守拒收并给出可定位诊断。
-- **零信任验证与跨语言复核（`verify` / `verify_v2`）**：验证器不依赖规划、插桩与优化包，独立校验 ABI 模板、`OptWitness`、逆序擦除还原原件摘要、`cert-v2` 哈希绑定及 Wasm-GC 约束，并配套零依赖 Python 检查器 `receipt_check.py`。
-- **Wasm-GC、Component、追踪与 Studio v2**：支持 `gc-restricted-2` 计量与独立线扫验证、Component 外层结构读取与字段差异定位、控制流追踪（`trace-v1`）、可复用 GitHub Action 门禁，以及基于浏览器 Web Worker 本地零上传验真的 **LIWENFuel Studio v2**。
+- **多维执行治理（`policy-v1`）**：统一施加 CPU Fuel（`Strict` / `BoundedLazy`）、64 位无回绕内存与表配额、支持尾调用的调用栈深度守卫（`UnitDepth` / `WeightedFrame`）、IEEE-754 无分支 NaN 规范化以及静态导入能力审计（配置 `allow_modules` 时为白名单模式；留空时仅拒绝 `deny_modules`/`deny_patterns` 与默认非确定性导入）。
+- **见证核验插桩优化（`opt-v1`）**：通过有界松弛无环合并、循环检查精简、叶函数栈守卫消除与浮点三值格 NaN 消除压低运行开销，并生成供线性时间翻译验证核验的 `OptWitness`。（`docs/evidence/benchmark-v2.md` 如实记录：B-2 微循环在 V8 上相对 Strict 的加速为 0.0%，B-4 `string` 精确合并膨胀比为 1.563×，略高于 1.55× 目标。）
+- **执行前静态燃料/资源上界与准入（`bound-v2` / `admit-v2`）**：在执行前推导多项式燃料、栈深与内存页上界（非硬件时钟 WCET），对超预算调用或不可证明有界的循环采取保守拒收并给出可定位诊断。
+- **隔离验证与跨语言复核（`verify` / `verify_v2`）**：验证器不依赖规划、插桩与优化包（`src/verify_v2` 仍共享 `src/wasm` 与 `src/cost`），独立校验 ABI 模板、`OptWitness`、逆序擦除还原原件摘要、`cert-v2` 哈希绑定及 Wasm-GC 约束，并配套零依赖 Python 检查器 `receipt_check.py`。
+- **Wasm-GC、Component、追踪与 Studio v2**：支持 `gc-restricted-2` 计量与独立线扫验证（`gc-cost-v2` 仍标记 `receipt_ready=false`）、Component 外层结构读取与字段差异定位、控制流追踪（`trace-v1`）、可复用 GitHub Action 门禁（支持可选 SARIF 2.1.0 输出），以及基于浏览器 Web Worker 本地零上传验真的 **LIWENFuel Studio v2**。
 
 ### 算法与运行原理
 
@@ -121,7 +121,7 @@ LIWENFuel 将 WebAssembly 的资源计量与安全护栏转化为**零新增宿�
   ```sh
   node studio/tools/serve.mjs --port 4173
   ```
-- **通过 Mooncakes 安装 CLI 与库**（需 `moonc >= v1.0.0-rc1`，CI 锁定版本见 `script/toolchain.lock`）：
+- **通过 Mooncakes 安装 CLI 与库**（CI 锁定版本见 `script/toolchain.lock`：`moonc v1.0.0-rc2+ca74ebe6d`）：
   ```sh
   moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0
   moon add zhanshishan/liwenfuel@0.5.0
@@ -150,7 +150,7 @@ LIWENFuel 将 WebAssembly 的资源计量与安全护栏转化为**零新增宿�
     --original examples/agent_sandbox_demo/plugins/text_transform.wasm \
     --arg 64 --fuel 1000 --depth 64 --mem-pages 16
 
-  $BIN run /tmp/add.gov.wasm --invoke run --engine v8 --fuel 1000 --depth 64 --mem-pages 16 --json
+  $BIN run /tmp/add.gov.wasm --original examples/add.wasm --witness /tmp/add.wit.json --invoke run --engine v8 --fuel 1000 --depth 64 --mem-pages 16 --json
   ```
 - **MoonBit 库门面接口（`zhanshishan/liwenfuel/src/liwenfuel`）**：
   ```moonbit

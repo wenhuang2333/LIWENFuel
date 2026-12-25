@@ -53,8 +53,10 @@ pub async fn WasmtimeEngine::probe_version(self : WasmtimeEngine) -> String? {
     return None
   }
   let (code, out, err) = @process.collect_output(self.wasmtime_path, ["--version"])
+  if code != 0 {
+    return None
+  }
   let text = if out.text() != "" { out.text() } else { err.text() }
-  let _ = code
   extract_version_token(text)
 }
 

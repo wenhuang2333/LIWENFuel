@@ -197,7 +197,7 @@ SHA-256("invocation-context-v1\n" + job_sha256 + "\n" + outer_sha256 + "\n" +
 | 字段 | 内容 |
 | --- | --- |
 | `schema_version` | `component-receipt-job-v1` |
-| `component` | 组件制品路径，相对作业文件解析；校验组件头并求摘要 |
+| `component` | 组件制品路径，相对作业文件解析；解析组件图、核对核心模块摘要并绑定制品摘要 |
 | `contract` | C0 契约描述路径 |
 | `canonical_abi_version` | 当前只接受 `canonical-abi-v1` |
 | `outer` / `inner` | `{name, module, original, export}`；两个模块都必须提供 `original` |
@@ -207,7 +207,7 @@ SHA-256("invocation-context-v1\n" + job_sha256 + "\n" + outer_sha256 + "\n" +
 
 | 检查 | 内容 |
 | --- | --- |
-| CR-401 | 组件制品有合法组件头（magic、version、layer），摘要与字节数已绑定 |
+| CR-401 | 组件制品通过组件图解析且包含外层/内层插桩 Core 模块（按 SHA-256 核对），摘要与字节数已绑定 |
 | CR-402 | 契约描述可解析，身份已重算 |
 | CR-403 | 外层模块通过 `original-bound` 验证，证书存在且原件/擦除摘要一致 |
 | CR-404 | 内层模块同上 |

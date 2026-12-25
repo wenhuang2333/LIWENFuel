@@ -93,6 +93,19 @@ pub fn bound_module(
     funcs.push(to_func_bound(i, a))
     i = i + 1
   }
+  // TR-04：start 函数在实例化时执行；其上界计入每个导出函数的总上界（无界则传递）。
+  let start_analysis : Analysis? = match m.start {
+    Some(start_abs) => {
+      let local_start = start_abs - n_imp_f
+      if local_start < 0 {
+        let ic = cm.import_call_cost.to_int64()
+        Some(Analysis::Done(ic, ic))
+      } else {
+        Some(analyser.analyse(local_start))
+      }
+    }
+    None => None
+  }
   // 导出函数
   let exports : Array[(String, Bound)] = []
   let export_details : Array[(String, FuncBound)] = []
@@ -105,13 +118,58 @@ pub fn bound_module(
           None => true
         }
         if want {
-          exports.push((e.name, funcs[local_idx].bound))
-          export_details.push((e.name, funcs[local_idx]))
+          let fb = match start_analysis {
+            Some(sa) => merge_start_bound(funcs[local_idx], sa)
+            None => funcs[local_idx]
+          }
+          exports.push((e.name, fb.bound))
+          export_details.push((e.name, fb))
         }
       }
     }
   }
   { funcs, exports, export_details }
+}
+
+///|
+/// 把 `start` 函数的上界保守合并到导出函数的上界上。
+fn merge_start_bound(fb : FuncBound, start_a : Analysis) -> FuncBound {
+  match start_a {
+    Analysis::Fail(r, pos, chain) =>
+      {
+        func_index: fb.func_index,
+        bound: Bound::Unbounded(r),
+        cost: 0L,
+        import_call_cost: 0L,
+        reason_pos: pos,
+        chain,
+      }
+    Analysis::Done(sc, simp) =>
+      match fb.bound {
+        Bound::Unbounded(_) => fb
+        Bound::Bounded(ec) =>
+          match (add_cost(ec, sc), add_cost(fb.import_call_cost, simp)) {
+            (Some(total), Some(imp_total)) =>
+              {
+                func_index: fb.func_index,
+                bound: Bound::Bounded(total),
+                cost: total,
+                import_call_cost: imp_total,
+                reason_pos: -1,
+                chain: [],
+              }
+            _ =>
+              {
+                func_index: fb.func_index,
+                bound: Bound::Unbounded(UnboundReason::Overflow),
+                cost: 0L,
+                import_call_cost: 0L,
+                reason_pos: -1,
+                chain: [],
+              }
+          }
+      }
+  }
 }
 
 ///|
@@ -329,10 +387,11 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> Pat
         if instr.opcode == 0x03 && has_loop_back_edge(body, 0) {
           return PathResult::Unbounded(UnboundReason::Loop, instr.offset, [])
         }
-        // block：取“落到末尾”的最大值
+        let head_c = (@cost.CostModel::cost_of(self.cm, instr.opcode)).to_int64()
+        // block：取“落到末尾”的最大值（加上头成本，兼容非零自定义成本模型）。
         match self.path_seq(body, 0L) {
           PathResult::Ok(c, i2) => {
-            match add_cost(acc, c) {
+            match add3(acc, head_c, c) {
               Some(v) => acc = v
               None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
             }
@@ -373,7 +432,13 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> Pat
           None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
         }
       }
-      Tree::End(_) => ()
+      Tree::End(instr) => {
+        let end_c = (@cost.CostModel::cost_of(self.cm, instr.opcode)).to_int64()
+        match add_cost(acc, end_c) {
+          Some(v) => acc = v
+          None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+        }
+      }
     }
   }
   PathResult::Ok(acc, imp)
@@ -405,7 +470,9 @@ fn has_loop_back_edge(items : Array[Tree], depth : Int) -> Bool {
             }
           _ => ()
         }
-      Tree::End(_) => ()
+      Tree::End(instr) => {
+        let _ = instr
+      }
     }
   }
   false

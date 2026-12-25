@@ -275,9 +275,7 @@ function tcbAlert(live) {
     `<span class="small break">${esc(
       hasKey(`violation.${v.code}.detail`)
         ? t(`violation.${v.code}.detail`)
-        : getLang() === "zh"
-          ? v.detail ?? ""
-          : "",
+        : v.detail ?? "",
     )}</span>`,
   ]);
   const sha = tampered.verify?.erased_sha256 ?? "";
@@ -336,13 +334,28 @@ function boundCard(state, live) {
     });
   }
   const status = bound.status === "bounded" ? badge("ok", t("live.boundBounded")) : badge("warn", t("live.boundUnbounded"));
-  const upper = num(bound.fuel_upper, 0);
-  const admitOk = bound.status === "bounded" && budget >= upper;
+  const toBig = (v, fb = 0n) => {
+    if (typeof v === "bigint") return v;
+    if (typeof v === "number" && Number.isSafeInteger(v)) return BigInt(v);
+    if (typeof v === "number" && Number.isFinite(v)) return BigInt(Math.trunc(v));
+    if (typeof v === "string" && /^-?\d+$/.test(v.trim())) return BigInt(v.trim());
+    return fb;
+  };
+  const upperRaw = bound.fuel_upper ?? 0;
+  const upperBig = toBig(upperRaw, 0n);
+  const budgetBig = toBig(budget, 0n);
+  const depthLimit = toBig(state.liveOptions?.maxDepth ?? DEFAULT_LIVE_OPTIONS.maxDepth, 256n);
+  const pagesLimit = toBig(state.liveOptions?.maxPages ?? DEFAULT_LIVE_OPTIONS.maxPages, 64n);
+  const depthOk = bound.max_depth === undefined || bound.max_depth === null || toBig(bound.max_depth, 0n) <= depthLimit;
+  const pagesOk = bound.max_mem_pages === undefined || bound.max_mem_pages === null || toBig(bound.max_mem_pages, 0n) <= pagesLimit;
+  const fuelOk = budgetBig >= upperBig;
+  const admitOk = bound.status === "bounded" && fuelOk && depthOk && pagesOk;
   const admitBadge = bound.status === "bounded"
     ? badge(admitOk ? "ok" : "bad", t(admitOk ? "live.admitPass" : "live.admitReject"))
     : badge("bad", t("live.admitReject"));
+  const upper = num(upperRaw, 0);
   const curve = bound.fuel_poly
-    ? boundCurveSvg({ expr: bound.fuel_poly, min: bMin, max: bMax, upper, budget: bound.status === "bounded" ? budget : null })
+    ? boundCurveSvg({ expr: bound.fuel_poly, min: bMin, max: bMax, upper, budget: bound.status === "bounded" ? num(budget, 0) : null })
     : "";
   const rows = [
     [t("live.boundExport"), `<span class="mono">${esc(bound.export ?? "—")}</span> · ${status}`],
@@ -362,7 +375,7 @@ function boundCard(state, live) {
     body: `${controlsBar}
       <div class="lf-admit-row">
         <label class="lf-mini-field"><span>${esc(t("live.admitBudget"))}</span><input id="live-admit-budget" type="number" min="0" value="${esc(String(budget))}" /></label>
-        <span class="mono small muted">${esc(fmtInt(budget))} ${admitOk ? "≥" : "<"} ${esc(fmtInt(upper))}</span>
+        <span class="mono small muted">${esc(fmtInt(budgetBig))} ${fuelOk ? "≥" : "<"} ${esc(fmtInt(upperBig))}${!depthOk ? ` · depth>${esc(fmtInt(depthLimit))}` : ""}${!pagesOk ? ` · pages>${esc(fmtInt(pagesLimit))}` : ""}</span>
       </div>
       ${curve ? `<div style="margin:8px 0">${curve}</div>` : ""}
       ${kvList(rows)}${explanation}`,

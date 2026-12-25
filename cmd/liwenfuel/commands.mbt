@@ -100,7 +100,10 @@ async fn instrument_one(
   )
   match opts.report {
     Some(rp) => {
-      let _ = write_text_atomic(rp, report)
+      if !write_text_atomic(rp, report) {
+        eprintln("cannot write the instrument report to " + rp)
+        return 2
+      }
     }
     None => ()
   }
@@ -212,11 +215,16 @@ async fn cmd_verify(argv : Array[String]) -> Int32 {
     None => return 2
   }
   let original = match opts.original {
-    Some(p) =>
+    Some(p) => {
+      if opts.positional[0] == "-" && p == "-" {
+        eprintln("module and --original cannot both read standard input")
+        return 1
+      }
       match read_input_or_stdin(p) {
         Some(b) => Some(b)
         None => return 2
       }
+    }
     None => None
   }
   let cfg = @verify.VerifyConfig::{
@@ -478,31 +486,57 @@ fn bool_json(b : Bool) -> String {
 
 ///|
 fn json_q(s : String) -> String {
-  let out = StringBuilder()
-  out.write_char('"')
+  let raw = @utf8.encode(s).to_array()
+  let out : Array[Byte] = [b'"']
   let hex = "0123456789abcdef"
-  for i in 0..<s.length() {
-    let code = s[i].to_int()
+  let mut i = 0
+  while i < raw.length() {
+    let code = raw[i].to_int()
     match code {
-      0x22 => out.write_string("\\\"")
-      0x5C => out.write_string("\\\\")
-      0x08 => out.write_string("\\b")
-      0x0C => out.write_string("\\f")
-      0x0A => out.write_string("\\n")
-      0x0D => out.write_string("\\r")
-      0x09 => out.write_string("\\t")
+      0x22 => {
+        out.push(b'\\')
+        out.push(b'"')
+      }
+      0x5C => {
+        out.push(b'\\')
+        out.push(b'\\')
+      }
+      0x08 => {
+        out.push(b'\\')
+        out.push(b'b')
+      }
+      0x0C => {
+        out.push(b'\\')
+        out.push(b'f')
+      }
+      0x0A => {
+        out.push(b'\\')
+        out.push(b'n')
+      }
+      0x0D => {
+        out.push(b'\\')
+        out.push(b'r')
+      }
+      0x09 => {
+        out.push(b'\\')
+        out.push(b't')
+      }
       _ =>
         if code < 0x20 {
-          out.write_string("\\u00")
-          out.write_char(hex[code >> 4].to_int().unsafe_to_char())
-          out.write_char(hex[code & 0x0F].to_int().unsafe_to_char())
+          out.push(b'\\')
+          out.push(b'u')
+          out.push(b'0')
+          out.push(b'0')
+          out.push(hex[code >> 4].to_int().to_byte())
+          out.push(hex[code & 0x0F].to_int().to_byte())
         } else {
-          out.write_char(code.unsafe_to_char())
+          out.push(raw[i])
         }
     }
+    i = i + 1
   }
-  out.write_char('"')
-  out.to_string()
+  out.push(b'"')
+  @utf8.decode_lossy(Bytes::from_array(out))
 }
 
 ///|
@@ -637,6 +671,14 @@ async fn cmd_bound(argv : Array[String]) -> Int32 {
       _ => ()
     }
   }
+  let seen_exports : Map[String, Bool] = Map([])
+  for (name, _) in report.export_details {
+    if seen_exports.contains(name) {
+      eprintln("duplicate export name: " + name)
+      return 2
+    }
+    seen_exports[name] = true
+  }
   // 若给了 --report，写 `liwenfuel.contract`（LFS-1 §4.9）：宿主据此做准入控制。
   match opts.report {
     Some(rp) => {
@@ -645,24 +687,25 @@ async fn cmd_bound(argv : Array[String]) -> Int32 {
         match b {
           @plan.Bound::Bounded(v) =>
             lines.write_string(
-              "{ \"export\": \"" +
-              name +
-              "\", \"bound\": " +
+              "{ \"export\": " +
+              json_q(name) +
+              ", \"bound\": " +
               v.to_string() +
               ", \"kind\": \"Bounded\" }\n",
             )
           @plan.Bound::Unbounded(r) =>
             lines.write_string(
-              "{ \"export\": \"" +
-              name +
-              "\", \"bound\": 0, \"kind\": \"Unbounded\", \"reason\": \"" +
-              r.name() +
-              "\" }\n",
+              "{ \"export\": " +
+              json_q(name) +
+              ", \"bound\": null, \"kind\": \"Unbounded\", \"reason\": " +
+              json_q(r.name()) +
+              " }\n",
             )
         }
       }
-      @fs.write_string_to_file(rp, lines.to_string()) catch {
-        _ => ()
+      if !write_text_atomic(rp, lines.to_string()) {
+        eprintln("cannot write the bound report to " + rp)
+        return 2
       }
     }
     None => ()
@@ -815,7 +858,7 @@ async fn symbolic_bound_report(
               @facade.bound_unbounded_json(
                 exported,
                 "Loop",
-                chain[chain.length() - 1],
+                if chain.length() > 0 { chain[chain.length() - 1] } else { fi },
                 off,
                 chain,
               ),
@@ -1082,30 +1125,9 @@ fn split_colon(s : String) -> Array[String] {
 }
 
 ///|
-/// 解析十进制整数（含负号）。
+/// 解析十进制整数（含负号，严格溢出检查）。
 fn parse_dec(s : String) -> Int64? {
-  if s.length() == 0 {
-    return None
-  }
-  let mut i = 0
-  let mut neg = false
-  if s[0].to_int() == 0x2D {
-    neg = true
-    i = 1
-  }
-  if i >= s.length() {
-    return None
-  }
-  let mut v : Int64 = 0L
-  while i < s.length() {
-    let c = s[i].to_int()
-    if c < 0x30 || c > 0x39 {
-      return None
-    }
-    v = v * 10L + (c - 0x30).to_int64()
-    i = i + 1
-  }
-  Some(if neg { -v } else { v })
+  parse_i64_checked(s)
 }
 
 ///|
@@ -1419,11 +1441,11 @@ fn cmd_capabilities(argv : Array[String]) -> Int32 {
       let eng = @engine.ProcessEngine::new(exe)
       let info = eng.info()
       w.write_string(
-        "\n    { \"name\": \"" +
-        info.name +
-        "\", \"version\": \"" +
-        info.version +
-        "\", \"capability\": \"process_per_call\", \"can_classify_traps\": false, " +
+        "\n    { \"name\": " +
+        json_q(info.name) +
+        ", \"version\": " +
+        json_q(info.version) +
+        ", \"capability\": \"process_per_call\", \"can_classify_traps\": false, " +
         "\"can_set_runtime_budget\": false }",
       )
       engines = engines + 1
@@ -1438,11 +1460,11 @@ fn cmd_capabilities(argv : Array[String]) -> Int32 {
         w.write_string(",")
       }
       w.write_string(
-        "\n    { \"name\": \"" +
-        info.name +
-        "\", \"version\": \"" +
-        info.version +
-        "\", \"capability\": \"no_budget\", \"can_classify_traps\": false, " +
+        "\n    { \"name\": " +
+        json_q(info.name) +
+        ", \"version\": " +
+        json_q(info.version) +
+        ", \"capability\": \"no_budget\", \"can_classify_traps\": false, " +
         "\"can_set_runtime_budget\": false }",
       )
       engines = engines + 1

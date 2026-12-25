@@ -94,9 +94,9 @@ fn gate_error_json(result : String, code : String, message : String) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": \"proof-gate-error-v1\",\n")
-  b.write_string("  \"result\": " + json_q_gate(result) + ",\n")
-  b.write_string("  \"code\": " + json_q_gate(code) + ",\n")
-  b.write_string("  \"message\": " + json_q_gate(message) + "\n")
+  b.write_string("  \"result\": " + json_q(result) + ",\n")
+  b.write_string("  \"code\": " + json_q(code) + ",\n")
+  b.write_string("  \"message\": " + json_q(message) + "\n")
   b.write_string("}")
   b.to_string()
 }
@@ -145,21 +145,3 @@ fn print_gate_summary(report : @gate.GateReport) -> Unit {
   }
 }
 
-///|
-fn json_q_gate(s : String) -> String {
-  let b = StringBuilder()
-  b.write_char('"')
-  for i in 0..<s.length() {
-    let c = s[i]
-    match c.to_int() {
-      0x22 => b.write_string("\\\"")
-      0x5C => b.write_string("\\\\")
-      0x0A => b.write_string("\\n")
-      0x0D => b.write_string("\\r")
-      0x09 => b.write_string("\\t")
-      _ => b.write_char(c.to_int().unsafe_to_char())
-    }
-  }
-  b.write_char('"')
-  b.to_string()
-}

@@ -11,13 +11,13 @@ node tools/serve.mjs --port 4173
 # 打开 http://127.0.0.1:4173/
 ```
 
-点“载入示例”读取 `fixtures/add`，或拖入 `.wasm` / `.json` 文件。界面使用原生 ES modules，无 npm 依赖。发布版的 MoonBit JS 核心已经复制到 `vendor/liwenfuel-web.js`；重新构建后运行 `npm run sync:web-core` 更新它。
+点“载入示例”默认载入 `branch_loop_opt`（下拉框另提供 `sandbox_all`、`affine_loop`、`tail_recursive`、`fixtures/add` 共 5 个示例），或拖入 `.wasm` / `.json` 文件。界面使用原生 ES modules，无 npm 依赖。发布版的 MoonBit JS 核心已经复制到 `vendor/liwenfuel-web.js`；重新构建后运行 `npm run sync:web-core` 更新它。
 
 ## 界面
 
 - 右上角切换中文 / EN。切换后导航、页头、卡片、表格、状态栏与提示语一起更新；选择写入 `localStorage`，首次打开时跟随浏览器语言（`zh-*` 用中文，其余用英文）。
 - 报告自带的原文（原因、消息、限制、命令输出、`rule_id`、摘要）按报告原样展示，不翻译，作为证据保留。
-- Logo 使用 `assets/liwen.jpg`；页面以白色为底，搭配低饱和的嫩黄、青灰、褐色与樱色，所有填充均为纯色，不使用渐变。猫出现在 Logo、空状态插画、状态栏小图标与导航选中项的爪印上，只用图形表达，不占用说明文字。
+- Logo 使用 `assets/liwen.jpg`；页面以白色为底，搭配低饱和的嫩黄、青灰、褐色与樱色。猫出现在 Logo、空状态插画、状态栏小图标与导航选中项的爪印上，只用图形表达，不占用说明文字。
 - 支持明暗两套主题，跟随右上角按钮切换，选择同样写入 `localStorage`。
 
 从真实 CLI 生成一个 bundle：
@@ -76,7 +76,7 @@ tools/collect.mjs     CLI 驱动的 bundle 收集器
 tools/verify-bundle.mjs  只读 bundle 完整性检查
 tools/validate-contracts.mjs  Schema 对 fixture 的零依赖校验
 tools/gen-opcodes.mjs  从 optable.mbt 重新生成 opcode 表
-tools/sync-web-core.mjs  把 code/_build/js/release 的 web_abi.js 复制到 vendor/
+tools/sync-web-core.mjs  把 ../_build/js/release 的 web_abi.js 复制到 vendor/
 contracts/            7 份 v1 JSON Schema（兼容 0.1.0 与 0.2.0 报告）
 fixtures/add/         0.1.0 示例 bundle（module 39 B，metered 1387 B）
 fixtures/add-v2/      0.2.0 示例 bundle（带 schema_version）
@@ -90,13 +90,13 @@ docs/                 数据契约与实现说明
 ## 检查
 
 ```sh
-npm test                                  # 76 项：词典、报告配对、路由、Studio v2 核心与视图
-npm run sync:web-core                     # 从 code/_build/js/release 同步 vendored 核心
+npm test                                  # 85 项：词典、报告配对、路由、Studio v2 核心与安全回归
+npm run sync:web-core                     # 从 ../_build/js/release 同步 vendored 核心
 npm run sync:web-core -- --check          # 只检查 vendor/ 是否与发布版一致
 npm run verify:bundle                     # 0.1.0 fixture 的文件摘要、报告 shape、跨报告计数
 npm run verify:bundle:v2                  # 0.2.0 fixture，带 schema_version
 npm run verify:bundle:v3                  # 0.3.0 CLI 采集的 fixture
-npm run verify:contracts                  # 7 份 Schema 对三个 fixture 的校验
+npm run verify:contracts                  # 7 份 v1 Schema 对三个 fixture 的校验 + 7 份 contracts/v2 静态校验
 npm run check:opcodes                     # opcode 表与 core 源一致（209 行）
 ```
 
@@ -127,7 +127,7 @@ npm run check:opcodes                     # opcode 表与 core 源一致（209 �
 - Static Bound 展示 `symbolic-v2` 的倒计时证明。CI 归档的 `admit.json` 可以与 `audit-summary.json`、`bound.json` 和原件一同导入，查看已核对的实参、重算上界和预算。
 - `inspect --analysis --json` 提供 Strict 计量计划、原始偏移、动态 Helper 位置与函数上界。旧版 `inspect --segments` 的段长度标为推断，其余字段按缺失处理。
 - Studio 用文件摘要和字节数核对 bundle 配对。独立的 verify 与常量 bound 报告可以单独打开，也可通过带 `report_sha256` 的 CI 摘要关联到原件。
-- 条件上界报告可由 `bound --symbolic --param` 导入并显示表达式与参数域；报告中的 `precondition_enforced` 为 false，执行前仍需 `run --under-bound --original` 绑定实参。Studio 不求值表达式。
+- 条件上界报告可由 `bound --symbolic --param` 导入并显示表达式与参数域；报告中的 `precondition_enforced` 为 false，执行前仍需 `run --under-bound --original` 绑定实参。曲线预览使用无 `eval`/`new Function` 的递归下降算术求值器绘制展示图形，不替代核心的准入复核。
 - Compare 的 instrument 报告不携带导出与参数域，界面只声明模块级比较，并在提示中明确这一限制。
 - 旧样例的 segment offset 包含一次额外的 locals 前缀。新版 CLI 输出零起点原始字节偏移，Studio 继续显示旧报告的偏移差值。
 

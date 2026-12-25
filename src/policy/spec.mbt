@@ -366,8 +366,8 @@ fn json_int64(value : Json, what : String) -> Int64 raise PolicyError {
   match value {
     Number(d, ..) =>
       if d.is_nan() ||
-        d < -9007199254740992.0 ||
-        d > 9007199254740992.0 ||
+        d < -9007199254740991.0 ||
+        d > 9007199254740991.0 ||
         d.to_int64().to_double() != d {
         raise policy_invalid(what, "must be an exact 64-bit integer")
       } else {
@@ -515,10 +515,22 @@ fn parse_quota_action(
 fn parse_fuel(fields : Map[String, Json]) -> @cost.FuelPolicyIdentity raise PolicyError {
   let what = "fuel"
   reject_unknown(fields, ["enforcement", "start_fuel", "max_segment_cost"], what)
+  let enforcement = req_string(fields, "enforcement", what)
+  if enforcement != "strict" && enforcement != "bounded_lazy" && enforcement != "bounded-lazy" && enforcement != "eager" && enforcement != "lazy" {
+    raise policy_invalid(what + ".enforcement", "unknown enforcement '" + enforcement + "'")
+  }
+  let start_fuel = req_int64(fields, "start_fuel", what)
+  if start_fuel < 0L || start_fuel > 4611686018427387903L {
+    raise policy_invalid(what + ".start_fuel", "must be in [0, 2^62 - 1]")
+  }
+  let max_segment_cost = req_int64(fields, "max_segment_cost", what)
+  if max_segment_cost <= 0L {
+    raise policy_invalid(what + ".max_segment_cost", "must be positive")
+  }
   {
-    enforcement: req_string(fields, "enforcement", what),
-    start_fuel: req_int64(fields, "start_fuel", what),
-    max_segment_cost: req_int64(fields, "max_segment_cost", what),
+    enforcement,
+    start_fuel,
+    max_segment_cost,
   }
 }
 
@@ -529,8 +541,12 @@ fn parse_memory_quota(
 ) -> @cost.MemoryQuotaPolicy raise PolicyError {
   let what = "memory_quota"
   reject_unknown(fields, ["max_pages", "on_exceed", "enforce_static_initial"], what)
+  let max_pages = req_int(fields, "max_pages", what)
+  if max_pages < 0 || max_pages > 65536 {
+    raise policy_invalid(what + ".max_pages", "must be in [0, 65536]")
+  }
   {
-    max_pages: req_int(fields, "max_pages", what),
+    max_pages,
     on_exceed: parse_quota_action(req_string(fields, "on_exceed", what), what + ".on_exceed"),
     enforce_static_initial: req_bool(fields, "enforce_static_initial", what),
   }
@@ -543,8 +559,12 @@ fn parse_table_quota(
 ) -> @cost.TableQuotaPolicy raise PolicyError {
   let what = "table_quota"
   reject_unknown(fields, ["max_elems", "on_exceed"], what)
+  let max_elems = req_int(fields, "max_elems", what)
+  if max_elems < 0 {
+    raise policy_invalid(what + ".max_elems", "must be non-negative")
+  }
   {
-    max_elems: req_int(fields, "max_elems", what),
+    max_elems,
     on_exceed: parse_quota_action(req_string(fields, "on_exceed", what), what + ".on_exceed"),
   }
 }
@@ -556,9 +576,13 @@ fn parse_stack_depth(
 ) -> @cost.StackDepthPolicy raise PolicyError {
   let what = "stack_depth"
   reject_unknown(fields, ["mode", "max_limit", "elide_leaf"], what)
+  let max_limit = req_int(fields, "max_limit", what)
+  if max_limit < 0 || max_limit > 0x7FFF_0000 {
+    raise policy_invalid(what + ".max_limit", "must be in [0, 0x7FFF0000]")
+  }
   {
     mode: parse_stack_mode(req_string(fields, "mode", what), what + ".mode"),
-    max_limit: req_int(fields, "max_limit", what),
+    max_limit,
     elide_leaf: req_bool(fields, "elide_leaf", what),
   }
 }
@@ -600,11 +624,15 @@ fn parse_capability(
     ],
     what,
   )
+  let max_imported_functions = req_int(fields, "max_imported_functions", what)
+  if max_imported_functions < -1 {
+    raise policy_invalid(what + ".max_imported_functions", "must be >= -1")
+  }
   {
     allow_modules: req_string_array(fields, "allow_modules", what),
     deny_modules: req_string_array(fields, "deny_modules", what),
     deny_patterns: req_string_array(fields, "deny_patterns", what),
-    max_imported_functions: req_int(fields, "max_imported_functions", what),
+    max_imported_functions,
     forbid_start_function: req_bool(fields, "forbid_start_function", what),
     forbid_mutable_imported_globals: req_bool(
       fields, "forbid_mutable_imported_globals", what,
@@ -624,9 +652,13 @@ fn parse_opt(fields : Map[String, Json]) -> @cost.OptPolicyIdentity raise Policy
     ],
     what,
   )
+  let max_coalesce_slack = req_int64(fields, "max_coalesce_slack", what)
+  if max_coalesce_slack < 0L {
+    raise policy_invalid(what + ".max_coalesce_slack", "must be non-negative")
+  }
   {
     coalesce: req_bool(fields, "coalesce", what),
-    max_coalesce_slack: req_int64(fields, "max_coalesce_slack", what),
+    max_coalesce_slack,
     loop_consolidate: req_bool(fields, "loop_consolidate", what),
     leaf_stack_elision: req_bool(fields, "leaf_stack_elision", what),
     nan_lattice_elision: req_bool(fields, "nan_lattice_elision", what),
@@ -638,9 +670,13 @@ fn parse_opt(fields : Map[String, Json]) -> @cost.OptPolicyIdentity raise Policy
 fn parse_trace(fields : Map[String, Json]) -> @cost.TracePolicyIdentity raise PolicyError {
   let what = "trace"
   reject_unknown(fields, ["enabled", "mode", "include_edges"], what)
+  let mode = req_string(fields, "mode", what)
+  if mode != "digest" && mode != "bitmap" && mode != "none" {
+    raise policy_invalid(what + ".mode", "unknown trace mode '" + mode + "'")
+  }
   {
     enabled: req_bool(fields, "enabled", what),
-    mode: req_string(fields, "mode", what),
+    mode,
     include_edges: req_bool(fields, "include_edges", what),
   }
 }
@@ -648,6 +684,9 @@ fn parse_trace(fields : Map[String, Json]) -> @cost.TracePolicyIdentity raise Po
 ///|
 /// 严格解析 `policy-v1` JSON。未知键、字段类型错误与未知枚举值全部拒绝。
 pub fn parse_policy_json(text : String) -> @cost.PolicyIdentity raise PolicyError {
+  if text.length() > 65536 {
+    raise PolicyError::InvalidPolicy("policy: input exceeds 65536 bytes")
+  }
   let value = try @json.parse(text, reject_duplicate_keys=true) catch {
     _ => raise PolicyError::InvalidPolicy("policy: not valid JSON")
   } noraise {

@@ -110,7 +110,8 @@ fn has_control_split(
     let op = instrs[i].opcode
     if op == 0x02 || op == 0x03 || op == 0x04 || op == 0x05 ||
       op == 0x0B || (op >= 0x0C && op <= 0x0F) ||
-      op == 0x12 || op == 0x13 || op == 0x15 {
+      op == 0x12 || op == 0x13 || op == 0x15 ||
+      op == 0xD5 || op == 0xD6 {
       return true
     }
     i = i + 1
