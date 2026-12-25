@@ -5,7 +5,7 @@ on:
   pull_request:
 
 env:
-  LIWENFUEL_ACTION_REF: acb7f8781f3f30791eddaa69f035482a9a1c0dc8
+  LIWENFUEL_ACTION_REF: 4cf9ee19a27c4645fde5414f92d66fe968c09f26
   LIWENFUEL_CLI_VERSION: "0.5.1"
 
 jobs:
