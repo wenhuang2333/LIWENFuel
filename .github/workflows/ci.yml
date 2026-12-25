@@ -78,7 +78,7 @@ jobs:
               src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab \
               src/symbolic src/engine src/identity src/liwenfuel src/proof src/proof_lemmas src/contract \
               src/abi src/gate src/invocation src/component src/future src/stream \
-              src/gcprofile src/gcprofile_legacy src/wcet src/cfg src/policy src/opt \
+              src/gcprofile src/wcet src/cfg src/policy src/opt \
               src/trace src/verify_v2 src/web_abi
           done
       - name: Check native-only packages
