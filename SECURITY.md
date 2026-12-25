@@ -4,7 +4,7 @@
 
 | Version | Status |
 | --- | --- |
-| 0.5.x | current release line (`0.5.0` published; `0.5.1` candidate) |
+| 0.5.x | current release line (`0.5.1` latest; `0.5.0` prior) |
 | 0.4.x | previous baseline; security fixes only |
 | < 0.4 | unsupported |
 

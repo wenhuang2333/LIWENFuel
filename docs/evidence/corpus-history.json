@@ -11,9 +11,9 @@
   },
   "current": {
     "path": "docs/evidence/corpus.json",
-    "sha256": "63ce00236f9ba2fdc3c43887ad5a0bec6f765f7ba328450a5069604dbdc479c1",
+    "sha256": "803bc4182d70b86b5c8353427b1ff2dcc9446e407f59d18adeae369cec7b7902",
     "schema_version": "mwcb-report-v1",
-    "generated_at": "2026-12-14T07:53:28Z",
+    "generated_at": "2026-12-25T14:45:58Z",
     "case_count": 38,
     "summary": "corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)"
   },
@@ -34,22 +34,22 @@
       {
         "field": "cli.version",
         "previous": "liwenfuel 0.2.0 (LFS-1)",
-        "current": "liwenfuel 0.5.0 (LFS-1)"
+        "current": "liwenfuel 0.5.1 (LFS-1/LFS-2)"
       },
       {
         "field": "cli.sha256",
         "previous": "9237dc2759a490a368e7c64b346e5dfbecf93c3b8ef7f60f57f28d76cc836029",
-        "current": "727de9c8174e925f26a8b24c998ac39f0bd487c87d4c52f9c260c37b06790dc2"
+        "current": "5beb398197c736c237ca19ccec4e283b44eade98c007da1665257ba12c8fe1c0"
       },
       {
         "field": "tools.moon",
         "previous": "moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon\nmoonc v1.0.0-rc1+3c0520448 (2026-11-26) ~/.moon/bin/moonc\nmoonrun 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moonrun",
-        "current": "moon 0.1.20261207 (454d7df 2026-12-07) ~/Desktop/LIWEN/LIWENFuel/code/_build/moonbit/bin/moon\nmoonc v1.0.0-rc2+ca74ebe6d (2026-12-04) ~/Desktop/LIWEN/LIWENFuel/code/_build/moonbit/bin/moonc\nmoonrun 0.1.20261207 (454d7df 2026-12-07) ~/Desktop/LIWEN/LIWENFuel/code/_build/moonbit/bin/moonrun"
+        "current": "moon 0.1.20261218 (6ec65ea 2026-12-18) ~/Desktop/LIWEN/LIWENFuel/code/_build/moonbit/bin/moon\nmoonc v1.0.0-rc3+59b6157b9 (2026-12-22) ~/Desktop/LIWEN/LIWENFuel/code/_build/moonbit/bin/moonc\nmoonrun 0.1.20261218 (6ec65ea 2026-12-18) ~/Desktop/LIWEN/LIWENFuel/code/_build/moonbit/bin/moonrun"
       },
       {
         "field": "tools.wasm5",
         "previous": "not configured",
-        "current": "SHA-256 0a8860421bdf82359909a66ed5f3d03eef0b9ec5dca16eaa2babb96fa788fae0"
+        "current": "SHA-256 a863fe38b526c54a0e20a6dd647cec6eadbfe45f845b4e8e75d61cda15243db6"
       }
     ]
   },
@@ -102,7 +102,7 @@
           "field": "original_sha256",
           "category": "upstream-evolution",
           "previous": "4604bc63ff2420dede98f34f10665956915f8234f39c9bc71dd4c6ae12db70b6",
-          "current": "1e623b7c5899bdd2c3125aca7632ce744322175ab6db3dc9f2dc7bff7ce4e5eb"
+          "current": "c5011e098659353a6e19fa6e3e9ec6d65a71d3fc77f5bfb52fecbec45ee3f3b4"
         }
       ]
     },

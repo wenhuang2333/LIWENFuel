@@ -1,66 +1,64 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-12-14T07:54:32.154766+00:00",
+  "generated_at": "2026-12-25T14:44:18.498045+00:00",
   "release": {
-    "status": "released",
-    "blockers": [],
+    "status": "blocked",
+    "blockers": [
+      "source tree is dirty",
+      "release assets were generated from a dirty source tree",
+      "gate did not pass",
+      "command status is not ok: consumer_audit",
+      "command status is not ok: corpus",
+      "command status is not ok: release_assets",
+      "command status is not ok: spec_suite",
+      "release tag not provided",
+      "evidence commit not provided",
+      "consumer evidence: not provided"
+    ],
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
-    "tested_commit": "b57ea4ed2e54258042c257267aa199cc9082db87",
-    "current_commit": "a345faf017c7391fa22044d91239b233025012f0",
-    "dirty": false
+    "tested_commit": "ea56972e178aa4832851f83ed5ce096f9c646484",
+    "current_commit": "ea56972e178aa4832851f83ed5ce096f9c646484",
+    "dirty": true
   },
   "evidence": {
-    "commit": "a345faf017c7391fa22044d91239b233025012f0",
-    "status": "verified",
+    "commit": null,
+    "status": "not provided",
     "manifest": "docs/evidence/evidence-manifest.json",
-    "manifest_sha256": "aeb4ac2a7e1937a489d11f1611aafc1f690e44973927f2baba28afecba2ec34d",
+    "manifest_sha256": "f73ccba634f0017b6d00d958c129c847a54ca635b04922716dc7a40573a82aff",
     "asset_inventory": "docs/evidence/release-assets.json",
-    "asset_inventory_sha256": "016a25e21049b37bba26a9f9733df64cf0be97c2d5996870276d95144fa78946"
+    "asset_inventory_sha256": "4c8e9d10fe5eb86f9b03a69d5f9f94800693ff0e7b98a211d6ae59e9c5bb96b7"
   },
   "tag": {
-    "name": "v0.5.0",
-    "commit": "b57ea4ed2e54258042c257267aa199cc9082db87"
+    "name": null,
+    "commit": null
   },
   "package": {
     "name": "zhanshishan/liwenfuel/cmd/liwenfuel",
-    "version": "0.5.0"
+    "version": "0.5.1"
   },
   "cli": {
     "evidence": "docs/evidence/cli-identity.txt",
-    "version": "liwenfuel 0.5.0 (LFS-1)",
-    "sha256": "727de9c8174e925f26a8b24c998ac39f0bd487c87d4c52f9c260c37b06790dc2",
+    "version": "liwenfuel 0.5.1 (LFS-1/LFS-2)",
+    "sha256": "5beb398197c736c237ca19ccec4e283b44eade98c007da1665257ba12c8fe1c0",
     "binary_matches_evidence": true,
-    "self_identity_sha256": "fd2d0a9c2da7ddd04f91b743add7989ae94bf0aaafaabc4a5e2eee10c48b811c"
+    "self_identity_sha256": "99181e6e92846daa3096020590f9cdc234c05e21710edf66204331ce6856f105"
   },
   "consumer_installation": {
-    "status": "recorded",
-    "record": {
-      "schema_version": "consumer-install-v2",
-      "package": "zhanshishan/liwenfuel/cmd/liwenfuel",
-      "version": "0.5.0",
-      "cli_identity": "liwenfuel 0.5.0 (LFS-1)",
-      "cli_output_sha256": "fd2d0a9c2da7ddd04f91b743add7989ae94bf0aaafaabc4a5e2eee10c48b811c",
-      "executable_sha256": "0da51f21ece9a5e794fd248a394ab1a2c491b4487bcc5e3fbdfccc5d82b84b20",
-      "installation_command": "moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0 --bin <isolated-temp-bin>",
-      "command_status": "ok",
-      "executed_at": "2026-12-14T07:25:47Z",
-      "source": "public-registry",
-      "evidence": "docs/evidence/consumer-install.json",
-      "evidence_sha256": "651abd1dc634e066b0665451ccb34b1402af72b6bf9c15b9d3bcbd59a2584eaa"
-    },
-    "evidence": "docs/evidence/consumer-install.json"
+    "status": "invalid",
+    "record": null,
+    "evidence": null
   },
   "toolchain": {
     "raw": [
-      "moon 0.1.20261207 (454d7df 2026-12-07) _build/moonbit/bin/moon",
-      "moonc v1.0.0-rc2+ca74ebe6d (2026-12-04) _build/moonbit/bin/moonc",
-      "moonrun 0.1.20261207 (454d7df 2026-12-07) _build/moonbit/bin/moonrun"
+      "moon 0.1.20261218 (6ec65ea 2026-12-18) _build/moonbit/bin/moon",
+      "moonc v1.0.0-rc3+59b6157b9 (2026-12-22) _build/moonbit/bin/moonc",
+      "moonrun 0.1.20261218 (6ec65ea 2026-12-18) _build/moonbit/bin/moonrun"
     ],
-    "moon": "0.1.20261207",
-    "moonc": "v1.0.0-rc2+ca74ebe6d",
-    "moonrun": "0.1.20261207",
+    "moon": "0.1.20261218",
+    "moonc": "v1.0.0-rc3+59b6157b9",
+    "moonrun": "0.1.20261218",
     "platform": "macOS-26.5.1-arm64-arm-64bit",
     "machine": "arm64"
   },
@@ -76,30 +74,30 @@
       "moonbitlang/wasm5@0.1.1",
       "moonbitlang/x@0.5.6"
     ],
-    "moon_mod_sha256": "e103c52036166a7e239942aa6d223fb4222e1a6be804087b907355d5cd42629d",
+    "moon_mod_sha256": "de9e17a3994226259317c64a821a6f969c516954a95275be932492bdc5bd8857",
     "lock_digest_sha256": "52aa070d98168915a73d513132c3317f2a1e6cf23322a73c4d55ceea9798a0d5",
     "lock_digest_basis": "sorted resolved moon.mod name@version lines"
   },
   "commands": {
     "gate_command": "sh script/check.sh",
     "statuses": {
-      "gate": "ok",
+      "gate": "failed",
       "integration": {
         "total": 161,
         "not_executed": 0,
         "executed_passed": 161
       },
-      "spec_suite": "ok",
+      "spec_suite": "not reached",
       "schema_contract": "ok",
       "toolchain_lock": "ok",
-      "consumer_audit": "ok",
+      "consumer_audit": "not reached",
       "feature_profile": "ok",
       "wasm5_engine": "ok",
-      "cli_identity": "ok",
+      "cli_identity": "ok (liwenfuel 0.5.1 (LFS-1/LFS-2))",
       "lia": "ok",
       "moonbit_example": "ok",
-      "corpus": "ok",
-      "release_assets": "ok",
+      "corpus": "not executed (python3 missing)",
+      "release_assets": "not reached",
       "external_validator": "ok"
     },
     "summary": "docs/evidence/check-summary.md"

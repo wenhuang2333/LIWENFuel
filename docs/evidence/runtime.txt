@@ -1,5 +1,4 @@
 == 6. conformance vectors (FR-20) ==
-InvalidType("Unreachable")
   const.json: pass
   add.json: pass
   trap.json: pass

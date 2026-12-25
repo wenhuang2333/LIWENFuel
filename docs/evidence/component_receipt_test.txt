@@ -1,1 +1,1 @@
-component-receipt: 37 cases passed
+component-receipt: 39 cases passed
