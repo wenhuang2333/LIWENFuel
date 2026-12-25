@@ -18,7 +18,8 @@ pub fn default_nondet_import_patterns() -> Array[String] {
   [
     "clock_time_get", "clock_res_get", "random_get", "environ_get",
     "environ_sizes_get", "args_get", "args_sizes_get", "poll_oneoff",
-    "sock_*", "fd_write",
+    "sock_*", "fd_write", "fd_read", "path_open", "proc_exit",
+    "wasi:random/*", "wasi:clocks/*",
   ]
 }
 
@@ -63,27 +64,50 @@ fn imported_global_is_mutable(imp : @wasm.Import) -> Bool {
 }
 
 ///|
-/// 模式匹配。见 [`default_nondet_import_patterns`] 的规则说明。
+/// 线性通配符匹配（`*` 匹配任意长度子串）。
+fn wildcard_match(pattern : String, text : String) -> Bool {
+  let plen = pattern.length()
+  let tlen = text.length()
+  let mut pi = 0
+  let mut ti = 0
+  let mut star_idx = -1
+  let mut match_idx = 0
+  while ti < tlen {
+    if pi < plen && pattern[pi] == text[ti] {
+      pi = pi + 1
+      ti = ti + 1
+    } else if pi < plen && pattern[pi] == '*' {
+      star_idx = pi
+      match_idx = ti
+      pi = pi + 1
+    } else if star_idx != -1 {
+      pi = star_idx + 1
+      match_idx = match_idx + 1
+      ti = match_idx
+    } else {
+      return false
+    }
+  }
+  while pi < plen && pattern[pi] == '*' {
+    pi = pi + 1
+  }
+  pi == plen
+}
+
+///|
+/// 模式匹配：无 `*` 时做精确匹配，含 `*` 时做完整通配匹配。
 fn pattern_matches(pattern : String, module_name : String, field_name : String) -> Bool {
   if pattern.length() == 0 {
     return false
   }
-  let star = pattern[pattern.length() - 1] == '*'
-  let p = if star {
-    pattern[:pattern.length() - 1].to_owned()
-  } else {
-    pattern
-  }
-  if p.length() == 0 {
-    // 单独的 `*` 匹配一切。
-    return star
-  }
   let hay = module_name + "::" + field_name
-  let exact = module_name == p || field_name == p || hay == p
-  exact ||
-  module_name.has_prefix(p) ||
-  field_name.has_prefix(p) ||
-  hay.has_prefix(p)
+  if pattern.contains("*") {
+    wildcard_match(pattern, module_name) ||
+    wildcard_match(pattern, field_name) ||
+    wildcard_match(pattern, hay)
+  } else {
+    module_name == pattern || field_name == pattern || hay == pattern
+  }
 }
 
 ///|

@@ -90,6 +90,7 @@ function liveState(ctx) {
       schema_version: "bound-v2",
       export: "process",
       status: "bounded",
+      host_work: "excluded",
       fuel_poly: "14 + 11*ceil_div(p0, 1)",
       fuel_upper: 11278,
       max_depth: 1,

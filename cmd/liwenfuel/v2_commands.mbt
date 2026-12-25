@@ -43,7 +43,13 @@ fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
     policy = { ..policy, opt: None }
   } else {
     match opts.opt_slack {
-      Some(slack) =>
+      Some(slack) => {
+        if slack < 0L || slack > MAX_COALESCE_SLACK {
+          eprintln(
+            "--opt-slack must be in [0, " + MAX_COALESCE_SLACK.to_string() + "]",
+          )
+          return None
+        }
         policy = {
           ..policy,
           opt: Some(match policy.opt {
@@ -58,6 +64,7 @@ fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
               }
           }),
         }
+      }
       None => ()
     }
   }

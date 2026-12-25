@@ -9,8 +9,8 @@
 | --- | --- | --- |
 | 受测源码提交 | `docs/evidence/release-identity.json` 的 `source.tested_commit` | 已推送到 `origin/main`；与证据清单 `source.git_sha` 一致 |
 | 现有 `v0.1.1` 解引用 | `b64d439145a9d5b0df49fccfbea34c1b6c2218b3` | 已有；不是本轮修复 |
-| 新发布标签 | `v0.5.0`（`b57ea4ed2e54258042c257267aa199cc9082db87`） | 已发布；实时清单状态见 `docs/evidence/release-identity.json` |
-| 公开包 | `zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0` | 已发布并从公开注册表安装，CLI 回显 `liwenfuel 0.5.0 (LFS-1)`；历史 `0.1.1` 回显 `0.1.0`，记录见 `docs/evidence/consumer-install.json` |
+| 新发布标签 | `v0.5.0`（`b57ea4ed2e54258042c257267aa199cc9082db87`）；`v0.5.1` 候选待打标 | `v0.5.0` 已发布；实时清单状态见 `docs/evidence/release-identity.json`，`v0.5.1` 候选清单见 `docs/V0.5.1-RELEASE-CHECKLIST.md` |
+| 公开包 | `zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0`（`0.5.1` 候选待发布） | 已发布并从公开注册表安装，CLI 回显 `liwenfuel 0.5.0 (LFS-1)`；历史 `0.1.1` 回显 `0.1.0`，记录见 `docs/evidence/consumer-install.json` |
 | 候选 CLI 身份 | `docs/evidence/cli-identity.txt` | 当次构建版本、路径、可执行文件 SHA-256 与自描述输出摘要 |
 | 工具链与依赖 | `script/toolchain.lock`、`moon.mod`、`docs/evidence/toolchain-lock.txt` | 已锁定并验证 |
 | 发布身份 | `docs/RELEASE-INDEX.md`、`docs/evidence/release-identity.json` | `status: "released"`、`blockers: []`（2026-12-14 生成） |
@@ -48,7 +48,7 @@
 - 真实 MoonBit 示例：`examples/moonbit_add/`、`docs/evidence/moonbit-example.txt`。
 - 门面库消费示例：`examples/facade_consumer/`、`docs/evidence/facade-consumer.txt`；独立模块只导入门面包。
 - 评审演示：`demo/00-killer-30s.sh`（30 秒四幕汇总）、`demo/README.md`、`demo/01-instrument-verify.sh` 至 `demo/07-component-graph.sh`。
-- LFS-2 交付物：`policy-v1` / `opt-v1` / `bound-v2` / `admit-v2` / `trace-v1`、`contracts/v2/`、`examples/agent_sandbox_demo/`、`studio/`（Studio v2，14 视图，Apache-2.0）、`docs/evidence/benchmark-v2.md`。
+- LFS-2 交付物：`policy-v1` / `opt-v1` / `bound-v2` / `admit-v2` / `trace-v1`、`contracts/v2/`、`examples/agent_sandbox_demo/`、`studio/`（Studio v2，14 视图，Apache-2.0）、`docs/evidence/benchmark-v2.md`（及 `v0.5.1` 补充基准 `docs/evidence/benchmark-v2-2026-12-25.md`）。
 - 独立消费者夹具：`examples/ci_action_demo/`；真实本地预算 7 通过、6 阻断。
 - 技术贡献：`docs/TECHNICAL-CONTRIBUTIONS.md`。
 - 一页说明：`docs/ONE-PAGE.md`。

@@ -576,7 +576,12 @@ export function classifyReport(text, name = "report.json") {
   else if (kind === "admission") issues = validateAdmission(json);
   else if (kind === "certV2") issues = validateLfs2Object(json, ["schema_version", "spec", "abi_version", "ruleset_v2_sha256"]);
   else if (kind === "optWitness") issues = validateLfs2Object(json, ["schema_version", "functions"]);
-  else if (kind === "boundV2") issues = validateLfs2Object(json, ["schema_version", "status", "export"]);
+  else if (kind === "boundV2") {
+    issues = validateLfs2Object(json, ["schema_version", "status", "export"]);
+    if (json.host_work !== "excluded") {
+      issues.push(issue("error", "host_work must be excluded"));
+    }
+  }
   else if (kind === "admitV2") issues = validateLfs2Object(json, ["schema_version", "decision"]);
   else if (kind === "governV2") issues = validateLfs2Object(json, ["schema_version", "ok", "cert_v2", "opt_witness", "verify_initial"]);
   else if (kind === "verifyV2") issues = validateLfs2Object(json, ["schema_version", "ok", "level", "violations", "erased_sha256"]);

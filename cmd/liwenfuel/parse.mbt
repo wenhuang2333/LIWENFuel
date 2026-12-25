@@ -3,6 +3,10 @@
 pub const FUEL_MAX : Int64 = 4611686018427387903L
 
 ///|
+/// `opt-v1` 有界合并松弛上限（直接复用 `src/policy` 规范常量）。
+pub const MAX_COALESCE_SLACK : Int64 = @policy.MAX_COALESCE_SLACK
+
+///|
 /// 严格解析带符号十进制 `Int64`，拒绝空串、非数字与溢出。
 /// 用负数累加，确保 `INT64_MIN`（-9223372036854775808）不会在中间溢出。
 pub fn parse_i64_checked(s : String) -> Int64? {

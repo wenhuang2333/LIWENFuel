@@ -114,7 +114,7 @@ async fn run_cli(argv : Array[String]) -> Int32 {
       0
     }
     "--version" | "-V" => {
-      println("liwenfuel 0.5.0 (LFS-1)")
+      println("liwenfuel 0.5.1 (LFS-1/LFS-2)")
       0
     }
     _ => {
@@ -129,7 +129,7 @@ async fn run_cli(argv : Array[String]) -> Int32 {
 ///|
 /// 用法说明。
 fn print_usage() -> Unit {
-  println("liwenfuel - engine-agnostic WebAssembly fuel metering (LFS-1)")
+  println("liwenfuel - engine-agnostic WebAssembly fuel metering (LFS-1/LFS-2)")
   println("")
   println("Usage: liwenfuel <command> [options]")
   println("")
@@ -204,7 +204,7 @@ fn print_usage() -> Unit {
     "  run-stream <job.json>                 execute one Stream continuation across start and polls",
   )
   println(
-    "  gc-profile [--profile VERSION]        print a GC admission profile (gc-restricted-0 / gc-restricted-1)",
+    "  gc-profile [--profile VERSION]        print a GC admission profile (gc-restricted-0 / gc-restricted-1 / gc-restricted-2)",
   )
   println(
     "  gc-admit <module.wasm> [--profile VERSION]  classify a module against a GC profile",

@@ -1190,7 +1190,7 @@ fn cmd_spec(argv : Array[String]) -> Int32 {
   w.write_string("{\n")
   w.write_string("  \"schema_version\": \"report-v1\",\n")
   w.write_string("  \"spec\": \"LFS-1\",\n")
-  w.write_string("  \"tool\": \"liwenfuel@0.5.0\",\n")
+  w.write_string("  \"tool\": \"liwenfuel@0.5.1\",\n")
   w.write_string("  \"cost_model\": \"cost-v1\",\n")
   w.write_string("  \"rule_id\": " + json_q(@cost.rule_id(cm)) + ",\n")
   w.write_string("  \"rule_sha256\": " + json_q(@cost.rule_sha256(cm)) + ",\n")
@@ -1297,7 +1297,7 @@ fn cmd_spec(argv : Array[String]) -> Int32 {
   }
   w.write_string("\n  ],\n")
   w.write_string(
-    "  \"unsupported\": [\"exception handling\", \"GC\", \"multi-memory\", \"SIMD\",\n",
+    "  \"unsupported\": [\"exception handling\", \"GC (LFS-1 core; see gc-restricted-2)\", \"multi-memory\", \"SIMD\",\n",
   )
   w.write_string(
     "                   \"atomics/threads\", \"memory64\", \"extended const expr\"]\n",
@@ -1324,7 +1324,7 @@ fn cmd_capabilities(argv : Array[String]) -> Int32 {
   let w = StringBuilder()
   w.write_string("{\n")
   w.write_string("  \"schema_version\": \"report-v1\",\n")
-  w.write_string("  \"tool\": \"liwenfuel@0.5.0\",\n")
+  w.write_string("  \"tool\": \"liwenfuel@0.5.1\",\n")
   w.write_string("  \"spec\": \"LFS-1\",\n")
   w.write_string("  \"cost_model\": \"cost-v1\",\n")
   w.write_string("  \"rule_id\": " + json_q(@cost.rule_id(cm)) + ",\n")
@@ -1434,7 +1434,7 @@ fn cmd_capabilities(argv : Array[String]) -> Int32 {
     "  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n",
   )
   w.write_string("  \"engines\": [")
-  // 引擎适配器：按 LIWENFUEL_WASM5 / LIWENFUEL_WASMOON 是否配置给出。
+  // 引擎适配器：按 LIWENFUEL_WASM5 / LIWENFUEL_WASMOON / LIWENFUEL_WASMTIME 是否配置给出。
   let mut engines = 0
   match @env.get_env_var("LIWENFUEL_WASM5") {
     Some(exe) => {
@@ -1465,6 +1465,25 @@ fn cmd_capabilities(argv : Array[String]) -> Int32 {
         ", \"version\": " +
         json_q(info.version) +
         ", \"capability\": \"no_budget\", \"can_classify_traps\": false, " +
+        "\"can_set_runtime_budget\": false }",
+      )
+      engines = engines + 1
+    }
+    None => ()
+  }
+  match @env.get_env_var("LIWENFUEL_WASMTIME") {
+    Some(exe) => {
+      let eng = @engine.WasmtimeEngine::new(exe)
+      let info = eng.info()
+      if engines > 0 {
+        w.write_string(",")
+      }
+      w.write_string(
+        "\n    { \"name\": " +
+        json_q(info.name) +
+        ", \"version\": " +
+        json_q(info.version) +
+        ", \"capability\": \"process_per_call\", \"can_classify_traps\": false, " +
         "\"can_set_runtime_budget\": false }",
       )
       engines = engines + 1

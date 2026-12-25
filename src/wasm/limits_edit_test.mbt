@@ -146,8 +146,8 @@ test "leb128: sleb64 rejects 0x01 10th byte and uleb64 accepts padding" {
 }
 
 ///|
-/// CM-09 / CM-24 回归：常量表达式拒绝 0xCC；内存 limits 拒绝 shared (flags=3)。
-test "decode: rejects bogus 0xCC const expr and shared memory flags=3" {
+/// CM-09 / CM-24 回归：常量表达式拒绝 0xCC；内存 limits 校验 shared-no-max 与 min > max，并允许 shared-with-max 供 GC 检查器解析（插桩入口单独 fail-closed）。
+test "decode: rejects bogus 0xCC const expr and invalid memory limits" {
   let r = @wasm.Reader::new(b"\xcc\x00\x0b")
   let e1 = try @wasm.skip_const_expr(r) catch {
     e => e
@@ -155,13 +155,22 @@ test "decode: rejects bogus 0xCC const expr and shared memory flags=3" {
     _ => abort("expected LF-E002 for 0xCC in const expr")
   }
   assert_eq(e1.code(), "LF-E002")
-  let rm = @wasm.Reader::new(b"\x03\x01\x02")
-  let e2 = try @wasm.read_limits(rm) catch {
+  let rm_no_max = @wasm.Reader::new(b"\x02\x01")
+  let e2 = try @wasm.read_limits(rm_no_max) catch {
     e => e
   } noraise {
-    _ => abort("expected LF-E002 for shared memory")
+    _ => abort("expected LF-E001 for shared memory without max")
   }
-  assert_eq(e2.code(), "LF-E002")
+  assert_eq(e2.code(), "LF-E001")
+  let rm_order = @wasm.Reader::new(b"\x01\x02\x01")
+  let e3 = try @wasm.read_limits(rm_order) catch {
+    e => e
+  } noraise {
+    _ => abort("expected LF-E001 for min > max")
+  }
+  assert_eq(e3.code(), "LF-E001")
+  let rm_shared_ok = @wasm.Reader::new(b"\x03\x01\x02")
+  @wasm.read_limits(rm_shared_ok)
 }
 
 ///|

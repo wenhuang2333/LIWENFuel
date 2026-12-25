@@ -85,9 +85,18 @@ test("classifyReport recognizes LFS-2 reports and keeps unknown specs fatal", ()
     schema_version: "bound-v2",
     status: "bounded",
     export: "run",
+    host_work: "excluded",
   }), "bound.json");
   assert.equal(bound.kind, "boundV2");
   assert.equal(bound.fatal, false);
+
+  const boundMissingHostWork = classifyReport(JSON.stringify({
+    schema_version: "bound-v2",
+    status: "bounded",
+    export: "run",
+  }), "bound-missing-hw.json");
+  assert.equal(boundMissingHostWork.kind, "boundV2");
+  assert.equal(boundMissingHostWork.fatal, true);
 
   const unknown = classifyReport(JSON.stringify({
     spec: "LFS-9",

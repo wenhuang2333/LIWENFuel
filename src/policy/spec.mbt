@@ -641,6 +641,10 @@ fn parse_capability(
 }
 
 ///|
+/// `max_coalesce_slack` 上限：与 CLI `--opt-slack` 保持一致。
+pub const MAX_COALESCE_SLACK : Int64 = 1000000L
+
+///|
 /// 解析优化维度。
 fn parse_opt(fields : Map[String, Json]) -> @cost.OptPolicyIdentity raise PolicyError {
   let what = "opt"
@@ -653,8 +657,11 @@ fn parse_opt(fields : Map[String, Json]) -> @cost.OptPolicyIdentity raise Policy
     what,
   )
   let max_coalesce_slack = req_int64(fields, "max_coalesce_slack", what)
-  if max_coalesce_slack < 0L {
-    raise policy_invalid(what + ".max_coalesce_slack", "must be non-negative")
+  if max_coalesce_slack < 0L || max_coalesce_slack > MAX_COALESCE_SLACK {
+    raise policy_invalid(
+      what + ".max_coalesce_slack",
+      "must be in [0, " + MAX_COALESCE_SLACK.to_string() + "]",
+    )
   }
   {
     coalesce: req_bool(fields, "coalesce", what),

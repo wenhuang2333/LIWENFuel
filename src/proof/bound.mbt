@@ -168,6 +168,22 @@ pub fn parse_bound_proof(text : String) -> BoundProof raise ProofError {
       _ => raise ProofError::ProofMalformed("checker.shared_tcb must contain strings")
     }
   }
+  let expected_tcb = [
+    "cost-v1", "second-decode-v1", "second-cost-v1", "second-shape-v1",
+    "second-expr-v1", "second-sha256-v1",
+  ]
+  if shared_tcb.length() != expected_tcb.length() {
+    raise ProofError::ProofMalformed(
+      "checker.shared_tcb does not match expected bound TCB set",
+    )
+  }
+  for i in 0..<expected_tcb.length() {
+    if shared_tcb[i] != expected_tcb[i] {
+      raise ProofError::ProofMalformed(
+        "checker.shared_tcb entry mismatch at index " + i.to_string(),
+      )
+    }
+  }
   let assumptions = parse_proof_assumptions(checker, bound_assumptions())
   let proof_sha = require_hex64(top, "proof_sha256", "proof")
   {

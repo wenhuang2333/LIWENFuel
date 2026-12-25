@@ -14,6 +14,7 @@ test "bound-v2 JSON round-trips a bounded report" {
   assert_true(text.contains("\"schema_version\": \"bound-v2\""))
   assert_true(text.contains("\"export\": \"run\""))
   assert_true(text.contains("\"status\": \"bounded\""))
+  assert_true(text.contains("\"host_work\": \"excluded\""))
   let back = @wcet.parse_bound_v2_json(text)
   assert_eq(back.status, "bounded")
   assert_eq(back.export_name, "run")
@@ -92,4 +93,19 @@ test "bound-v2 parser rejects unknown schema" {
     x => x
   }
   assert_eq(kind, "WcetJson")
+}
+
+///|
+test "d7: bound-v2 parser rejects non-excluded host_work" {
+  let bad = "{\"schema_version\":\"bound-v2\",\"export\":\"run\",\"orig_sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"status\":\"bounded\",\"host_work\":\"included\",\"fuel_poly\":\"0\",\"fuel_upper\":0,\"max_depth\":0,\"max_mem_pages\":0,\"param_constraints\":[],\"loop_proofs\":[],\"explanation\":null}"
+  let rejected = try {
+    let _ = @wcet.parse_bound_v2_json(bad)
+    false
+  } catch {
+    @wcet.WcetError::WcetJson(_) => true
+    _ => false
+  } noraise {
+    x => x
+  }
+  assert_true(rejected)
 }

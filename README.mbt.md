@@ -9,11 +9,11 @@ Engine-agnostic, independently verifiable WebAssembly execution governance, witn
 ## Installation
 
 ```sh
-# Install CLI binary
-moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0
+# Install CLI binary (0.5.0 is published; 0.5.1 candidate pending tag/sign)
+moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.1
 
 # Add library dependency
-moon add zhanshishan/liwenfuel@0.5.0
+moon add zhanshishan/liwenfuel@0.5.1
 ```
 
 Requires CI-locked toolchain in `script/toolchain.lock` (`moonc v1.0.0-rc2+ca74ebe6d`).

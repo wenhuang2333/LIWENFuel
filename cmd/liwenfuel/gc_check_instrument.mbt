@@ -238,7 +238,7 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2
       }
-      let parsed = try @gcprofile_legacy.parse_gc_instrument_report(text) catch {
+      let parsed = try @gcprofile.parse_gc_instrument_report(text) catch {
         error => {
           eprintln("gc-check-instrument: " + error.describe())
           return 2
@@ -250,7 +250,7 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
     }
     None => None
   }
-  let check = try @gcprofile_legacy.gc_instrument_check_v1(original, metered, report) catch {
+  let check = try @gcprofile.gc_instrument_check_v1(original, metered, report) catch {
     error => {
       eprintln("gc-check-instrument: " + error.describe())
       return 2
@@ -286,7 +286,7 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
 
 ///|
 fn print_gc_instrument_check_summary(
-  check : @gcprofile_legacy.GcInstrumentCheckReport,
+  check : @gcprofile.GcInstrumentCheckReport,
 ) -> Unit {
   println(
     "gc-check-instrument: " +

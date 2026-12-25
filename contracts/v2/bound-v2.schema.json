@@ -4,7 +4,7 @@
   "title": "LIWENFuel bound-v2 report",
   "description": "Output of `liwenfuel bound <in.wasm> --v2 --export NAME --json`.",
   "type": "object",
-  "required": ["schema_version", "export", "orig_sha256", "status", "fuel_poly", "fuel_upper", "max_depth", "max_mem_pages", "param_constraints", "loop_proofs", "explanation"],
+  "required": ["schema_version", "export", "orig_sha256", "status", "fuel_poly", "fuel_upper", "max_depth", "max_mem_pages", "param_constraints", "loop_proofs", "explanation", "host_work"],
   "additionalProperties": false,
   "properties": {
     "schema_version": { "const": "bound-v2" },
@@ -42,6 +42,10 @@
     "explanation": {
       "type": ["object", "null"],
       "description": "Present only when status is unbounded."
+    },
+    "host_work": {
+      "const": "excluded",
+      "description": "Host runtime execution outside metered Wasm instructions is excluded from this static bound."
     }
   }
 }

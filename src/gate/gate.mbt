@@ -255,6 +255,16 @@ pub fn parse_gate_policy(text : String) -> GatePolicy raise GateError {
   } else {
     None
   }
+  match (enforcement, metering_policy) {
+    (Some("strict"), Some("eager")) |
+    (Some("bounded_lazy"), Some("lazy")) |
+    (None, None) => ()
+    (Some(e), Some(p)) =>
+      raise GateError::GateMalformed(
+        "incompatible (enforcement, policy) pair: (" + e + ", " + p + ")",
+      )
+    _ => raise GateError::GateMalformed("incomplete enforcement/policy pair")
+  }
   {
     proposition,
     accepted_formats: formats,
@@ -843,6 +853,191 @@ fn reject_control(value : String, what : String) -> Unit raise GateError {
     let c = value[i].to_int()
     if c < 0x20 || c == 0x7F {
       raise GateError::GateMalformed(what + " contains a control character")
+    }
+  }
+}
+
+///|
+/// V2 门禁裁决结果（覆盖 `cert-v2`、`bound-v2`、`bound-proof-v2`）。
+pub(all) struct GateV2Result {
+  admitted : Bool
+  proposition : String
+  code : String
+  detail : String
+  checks : Array[String]
+}
+
+///|
+/// 核验 `cert-v2` 证书身份与原模块摘要是否匹配策略期望。
+pub fn evaluate_cert_v2(
+  cert_text : String,
+  expected_cost_model_id : String,
+  expected_rule_sha256 : String,
+  expected_abi_sha256 : String,
+  expected_policy_sha256 : String,
+  expected_orig_sha256 : String,
+) -> GateV2Result {
+  let checks : Array[String] = []
+  let cert = try @cert.parse_certificate_v2_strict(cert_text) catch {
+    _ => return {
+      admitted: false,
+      proposition: "cert-v2",
+      code: "PGV2-101",
+      detail: "cert-v2 failed strict parsing",
+      checks,
+    }
+  } noraise {
+    v => v
+  }
+  checks.push("PGV2-101")
+  if cert.schema_version != @cert.CERT_V2_SCHEMA_VERSION {
+    return { admitted: false, proposition: "cert-v2", code: "PGV2-102", detail: "unsupported cert-v2 schema_version", checks }
+  }
+  checks.push("PGV2-102")
+  if cert.cost_model_id != expected_cost_model_id || cert.rule_sha256 != expected_rule_sha256 {
+    return { admitted: false, proposition: "cert-v2", code: "PGV2-103", detail: "cost model identity mismatch", checks }
+  }
+  checks.push("PGV2-103")
+  if cert.abi_sha256 != expected_abi_sha256 || cert.policy_sha256 != expected_policy_sha256 {
+    return { admitted: false, proposition: "cert-v2", code: "PGV2-104", detail: "abi or policy digest mismatch", checks }
+  }
+  checks.push("PGV2-104")
+  if cert.orig_sha256 != expected_orig_sha256 || cert.erased_sha256 != expected_orig_sha256 {
+    return { admitted: false, proposition: "cert-v2", code: "PGV2-105", detail: "original or erased sha256 mismatch", checks }
+  }
+  checks.push("PGV2-105")
+  { admitted: true, proposition: "cert-v2", code: "PGV2-OK", detail: "cert-v2 identities admitted", checks }
+}
+
+///|
+/// 核验 `bound-v2` 报告是否 bounded、显式声明 `host_work: "excluded"`、绑定摘要且不超燃料预算。
+pub fn evaluate_bound_v2(
+  bound_text : String,
+  expected_orig_sha256 : String,
+  max_fuel : Int64,
+) -> GateV2Result {
+  let checks : Array[String] = []
+  if @utf8.encode(bound_text).length() > 1048576 {
+    return { admitted: false, proposition: "bound-v2", code: "PGV2-201", detail: "bound-v2 payload exceeds 1 MiB", checks }
+  }
+  let value = try @json.parse(bound_text, reject_duplicate_keys=true, preserve_number_repr=true) catch {
+    _ => return { admitted: false, proposition: "bound-v2", code: "PGV2-201", detail: "bound-v2 is not valid JSON", checks }
+  } noraise {
+    v => v
+  }
+  let top = match value {
+    Object(m) => m
+    _ => return { admitted: false, proposition: "bound-v2", code: "PGV2-201", detail: "bound-v2 must be a JSON object", checks }
+  }
+  checks.push("PGV2-201")
+  let schema = match top.get("schema_version") {
+    Some(String(s)) => s
+    _ => ""
+  }
+  if schema != "bound-v2" {
+    return { admitted: false, proposition: "bound-v2", code: "PGV2-202", detail: "unsupported bound-v2 schema_version", checks }
+  }
+  let host_work = match top.get("host_work") {
+    Some(String(s)) => s
+    _ => ""
+  }
+  if host_work != "excluded" {
+    return { admitted: false, proposition: "bound-v2", code: "PGV2-203", detail: "bound-v2 must declare host_work=excluded", checks }
+  }
+  checks.push("PGV2-203")
+  let orig = match top.get("orig_sha256") {
+    Some(String(s)) => s
+    _ => ""
+  }
+  if orig != expected_orig_sha256 {
+    return { admitted: false, proposition: "bound-v2", code: "PGV2-204", detail: "bound-v2 orig_sha256 mismatch", checks }
+  }
+  checks.push("PGV2-204")
+  let status = match top.get("status") {
+    Some(String(s)) => s
+    _ => ""
+  }
+  if status != "bounded" {
+    return { admitted: false, proposition: "bound-v2", code: "PGV2-205", detail: "bound-v2 status is not bounded", checks }
+  }
+  let fuel_upper = match top.get("fuel_upper") {
+    Some(Number(d, repr~)) =>
+      match repr {
+        Some(s) => gate_parse_nonneg_i64(s)
+        None =>
+          if d.is_nan() || d < 0.0 || d > 9007199254740991.0 || d.to_int64().to_double() != d {
+            None
+          } else {
+            Some(d.to_int64())
+          }
+      }
+    _ => None
+  }
+  match fuel_upper {
+    Some(u) =>
+      if u > max_fuel {
+        return { admitted: false, proposition: "bound-v2", code: "PGV2-206", detail: "fuel_upper exceeds max_fuel", checks }
+      }
+    None =>
+      return { admitted: false, proposition: "bound-v2", code: "PGV2-206", detail: "fuel_upper missing or invalid", checks }
+  }
+  checks.push("PGV2-206")
+  { admitted: true, proposition: "bound-v2", code: "PGV2-OK", detail: "bound-v2 admitted", checks }
+}
+
+///|
+fn gate_parse_nonneg_i64(text : String) -> Int64? {
+  if text.length() == 0 {
+    return None
+  }
+  let mut v : Int64 = 0L
+  for i in 0..<text.length() {
+    let c = text[i].to_int()
+    if c < 0x30 || c > 0x39 {
+      return None
+    }
+    let d = (c - 0x30).to_int64()
+    if v > (9223372036854775807L - d) / 10L {
+      return None
+    }
+    v = v * 10L + d
+  }
+  Some(v)
+}
+
+///|
+/// 独立核验一份 `bound-proof-v2` 证明对象。
+pub fn evaluate_bound_proof_v2(
+  proof_text : String,
+  original : Bytes,
+) -> GateV2Result {
+  let proof = try @proof.parse_bound_proof_v2(proof_text) catch {
+    _ => return {
+      admitted: false,
+      proposition: "bound-proof-v2",
+      code: "PGV2-301",
+      detail: "bound-proof-v2 failed parsing",
+      checks: [],
+    }
+  } noraise {
+    v => v
+  }
+  let check = @proof.verify_bound_proof_v2(original, proof)
+  if check.ok && check.result == "verified" {
+    {
+      admitted: true,
+      proposition: "bound-proof-v2",
+      code: "PGV2-OK",
+      detail: "bound-proof-v2 verified",
+      checks: check.checks,
+    }
+  } else {
+    {
+      admitted: false,
+      proposition: "bound-proof-v2",
+      code: check.code,
+      detail: check.message,
+      checks: check.checks,
     }
   }
 }

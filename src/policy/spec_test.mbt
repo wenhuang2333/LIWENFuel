@@ -177,3 +177,27 @@ test "tr06/cv17: policy parser rejects out-of-range fuel values and bad enforcem
   }
   assert_true(e2)
 }
+
+///|
+/// D-7 回归：max_coalesce_slack 超过 MAX_COALESCE_SLACK 必须被拒绝。
+test "d7: policy parser enforces MAX_COALESCE_SLACK upper bound" {
+  let ok_json =
+    "{\"schema_version\":\"policy-v1\",\"opt\":{\"coalesce\":true,\"max_coalesce_slack\":" +
+    @policy.MAX_COALESCE_SLACK.to_string() +
+    ",\"loop_consolidate\":true,\"leaf_stack_elision\":false,\"nan_lattice_elision\":false}}"
+  let _ = @policy.parse_policy_json(ok_json)
+  let bad_json =
+    "{\"schema_version\":\"policy-v1\",\"opt\":{\"coalesce\":true,\"max_coalesce_slack\":" +
+    (@policy.MAX_COALESCE_SLACK + 1L).to_string() +
+    ",\"loop_consolidate\":true,\"leaf_stack_elision\":false,\"nan_lattice_elision\":false}}"
+  let rejected = try {
+    let _ = @policy.parse_policy_json(bad_json)
+    false
+  } catch {
+    @policy.PolicyError::InvalidPolicy(_) => true
+    _ => false
+  } noraise {
+    x => x
+  }
+  assert_true(rejected)
+}

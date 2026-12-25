@@ -273,7 +273,7 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
           need(argv, i, "--opt-slack"),
           "--opt-slack",
           0L,
-          FUEL_MAX,
+          MAX_COALESCE_SLACK,
         ),
       )
     } else if a == "--no-opt" {

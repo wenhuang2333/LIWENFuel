@@ -72,6 +72,13 @@ test "verify_v2 TCB: import pattern matching" {
   assert_true(!pattern_matches_v2("", "env", "fd_write"))
   assert_true(hits_patterns_v2(["env", "clock_*"], "env", "x"))
   assert_true(!hits_patterns_v2(["wasi"], "env", "x"))
+  // CV-28: 无 `*` 时必须精确匹配，含 `*` 时支持前缀/中缀/后缀通配。
+  assert_true(!pattern_matches_v2("fd_write", "env", "fd_write_safe"))
+  assert_true(!pattern_matches_v2("env", "env_extra", "foo"))
+  assert_true(pattern_matches_v2("wasi:random/*", "wasi:random/random@0.2.0", "get-random-bytes"))
+  assert_true(pattern_matches_v2("env::*_log", "env", "debug_log"))
+  assert_true(hits_patterns_v2(nondet_patterns_v2(), "wasi:clocks/wall-clock@0.2.0", "now"))
+  assert_true(hits_patterns_v2(nondet_patterns_v2(), "wasi_snapshot_preview1", "fd_read"))
 }
 
 ///|

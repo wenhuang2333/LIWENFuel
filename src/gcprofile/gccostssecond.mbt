@@ -68,10 +68,13 @@ pub fn gc_cost_sites_second_v2(
           reason: final_reason,
         }
         match cost {
-          Some(value) => {
-            resolved = resolved + 1
-            total = total + value
-          }
+          Some(value) =>
+            if value > 9223372036854775807L - total {
+              unresolved = unresolved + 1
+            } else {
+              resolved = resolved + 1
+              total = total + value
+            }
           None => unresolved = unresolved + 1
         }
         sites.push(site)
@@ -386,14 +389,14 @@ fn gc_compare_opt(
 pub fn GcCostSitesCheck::to_json(self : GcCostSitesCheck) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
-  b.write_string("  \"schema_version\": \"" + self.schema_version + "\",\n")
-  b.write_string("  \"status\": \"" + self.status + "\",\n")
-  b.write_string("  \"module_sha256\": \"" + self.module_sha256 + "\",\n")
+  b.write_string("  \"schema_version\": \"" + @cert.json_escape(self.schema_version) + "\",\n")
+  b.write_string("  \"status\": \"" + @cert.json_escape(self.status) + "\",\n")
+  b.write_string("  \"module_sha256\": \"" + @cert.json_escape(self.module_sha256) + "\",\n")
   b.write_string(
-    "  \"expected_report_sha256\": \"" + self.expected_report_sha256 + "\",\n",
+    "  \"expected_report_sha256\": \"" + @cert.json_escape(self.expected_report_sha256) + "\",\n",
   )
   b.write_string(
-    "  \"actual_report_sha256\": \"" + self.actual_report_sha256 + "\",\n",
+    "  \"actual_report_sha256\": \"" + @cert.json_escape(self.actual_report_sha256) + "\",\n",
   )
   b.write_string("  \"expected_sites\": " + self.expected_sites.to_string() + ",\n")
   b.write_string("  \"actual_sites\": " + self.actual_sites.to_string() + ",\n")
@@ -403,9 +406,9 @@ pub fn GcCostSitesCheck::to_json(self : GcCostSitesCheck) -> String {
     if i > 0 {
       b.write_string(",")
     }
-    b.write_string("\n    { \"field\": \"" + item.field + "\", ")
-    b.write_string("\"expected\": \"" + item.expected + "\", ")
-    b.write_string("\"actual\": \"" + item.actual + "\" }")
+    b.write_string("\n    { \"field\": \"" + @cert.json_escape(item.field) + "\", ")
+    b.write_string("\"expected\": \"" + @cert.json_escape(item.expected) + "\", ")
+    b.write_string("\"actual\": \"" + @cert.json_escape(item.actual) + "\" }")
     i = i + 1
   }
   if self.mismatches.length() > 0 {

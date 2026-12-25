@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub const MAX_COALESCE_SLACK : Int64 = 1000000
+
 pub const MAX_FRAME_WEIGHT : Int32 = 65536
 
 pub fn apply_policy_bytes(Bytes, PolicySpec) -> PolicyResult raise PolicyError

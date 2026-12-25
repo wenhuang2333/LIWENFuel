@@ -638,3 +638,72 @@ test "CV-14 instrument and instrument_v2 honor custom CostModel" {
   assert_eq(v2_custom.cert.rule_sha256, @cost.rule_sha256(custom))
   assert_eq(v2_def.cert.rule_sha256, @cost.COST_V1_RULE_SHA256)
 }
+
+///|
+test "D-8 instrument_v2: bitmap trace with memory_quota fails closed" {
+  let input = v2_module(
+    [v2_type([], [])],
+    [0],
+    true,
+    false,
+    [("run", 0)],
+    [v2_body(b"\x41\x01\x1a\x0b")],
+  )
+  let base_p : @cost.PolicyIdentity = {
+    ..v2_full_policy(),
+    stack_depth: None,
+    table_quota: None,
+    determinism: None,
+    capability: None,
+    opt: None,
+    trace: Some(@cost.TracePolicyIdentity::{
+      enabled: true,
+      mode: "bitmap",
+      include_edges: true,
+    }),
+  }
+  let err = try @instrument.instrument_v2(input, base_p) catch {
+    e => e
+  } noraise {
+    _ => abort("expected Unsupported for bitmap trace + memory_quota")
+  }
+  assert_eq(err.code(), "LF-V204")
+  // Bitmap without memory_quota remains supported and extends initial memory by 1 page.
+  let no_mem_p : @cost.PolicyIdentity = { ..base_p, memory_quota: None }
+  let ok = @instrument.instrument_v2(input, no_mem_p)
+  let m = @wasm.decode_module(ok.bytes)
+  let lims = @wasm.decode_memory_limits(m)
+  assert_eq(lims.length(), 1)
+  assert_eq(lims[0].min, 2)
+  match ok.edge_table {
+    Some(et) => assert_eq(et.base_offset, 65536)
+    None => abort("expected edge table for bitmap trace")
+  }
+}
+
+///|
+test "CM-24 instrument and instrument_v2 reject shared memory (flags=3)" {
+  let out : Array[Byte] = []
+  for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() {
+    out.push(b)
+  }
+  v2_push_section(out, 0x01, b"\x01\x60\x00\x00".to_array())
+  v2_push_section(out, 0x03, b"\x01\x00".to_array())
+  v2_push_section(out, 0x05, b"\x01\x03\x01\x02".to_array())
+  v2_push_section(out, 0x0A, b"\x01\x02\x00\x0b".to_array())
+  let shared = Bytes::from_array(out)
+  // decode_module accepts shared_with_max for GC inspection vectors.
+  let _ = @wasm.decode_module(shared)
+  let e1 = try @instrument.instrument(shared, @instrument.Config::default()) catch {
+    e => e
+  } noraise {
+    _ => abort("expected LF-E002 from instrument on shared memory")
+  }
+  assert_eq(e1.code(), "LF-E002")
+  let e2 = try @instrument.instrument_v2(shared, v2_full_policy()) catch {
+    e => e
+  } noraise {
+    _ => abort("expected LF-V204 from instrument_v2 on shared memory")
+  }
+  assert_eq(e2.code(), "LF-V204")
+}

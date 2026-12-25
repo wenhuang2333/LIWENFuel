@@ -154,7 +154,7 @@ liwenfuel identity-manifest --json     # identity-manifest-v1
 liwenfuel identity-manifest -o FILE    # 原子写入报告，同时打印摘要或 JSON
 ```
 
-`docs/schema/identity-manifest.schema.json` 是封闭 Schema：固定 9 个身份、29 个格式、4 个层级、2 项证据能力、2 个适配器、3 个观测阶段和 6 个不可比较类别；身份数组按 kind 固定顺序，适配器数组固定顺序和六位能力；摘要字段使用严格结尾的 SHA-256 模式。`docs/schema/identity-compat.schema.json` 约束兼容性报告：`compatible` 必须三个不兼容计数全为零，`incompatible` 至少一个计数非零；`added` 行的参考侧字段为 `null`，`removed` 行的当前侧字段为 `null`，未变化行两侧 ID 必须存在；格式行只记 `added` / `removed`，适配器行在 `capability-changed` 时必须列出至少一个 `<能力位>=<旧值>-><新值>`。
+`docs/schema/identity-manifest.schema.json` 是封闭 Schema：固定 15 个身份、33 个格式、4 个层级、2 项证据能力、3 个适配器、3 个观测阶段和 6 个不可比较类别；身份数组按 kind 固定顺序，适配器数组固定顺序和六位能力；摘要字段使用严格结尾的 SHA-256 模式。`docs/schema/identity-compat.schema.json` 约束兼容性报告：`compatible` 必须三个不兼容计数全为零，`incompatible` 至少一个计数非零；`added` 行的参考侧字段为 `null`，`removed` 行的当前侧字段为 `null`，未变化行两侧 ID 必须存在；格式行只记 `added` / `removed`，适配器行在 `capability-changed` 时必须列出至少一个 `<能力位>=<旧值>-><新值>`。
 
 ## 9 不变量
 

@@ -37,10 +37,10 @@ LIWENFuel turns WebAssembly resource metering and safety guardrails into portabl
   ```sh
   node studio/tools/serve.mjs --port 4173
   ```
-- **Mooncakes CLI & Library** (CI lock in `script/toolchain.lock`: `moonc v1.0.0-rc2+ca74ebe6d`):
+- **Mooncakes CLI & Library** (CI lock in `script/toolchain.lock`: `moonc v1.0.0-rc2+ca74ebe6d`; latest published release is `0.5.0`, `0.5.1` candidate pending tag/sign in [`docs/V0.5.1-RELEASE-CHECKLIST.md`](docs/V0.5.1-RELEASE-CHECKLIST.md)):
   ```sh
-  moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0
-  moon add zhanshishan/liwenfuel@0.5.0
+  moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.1
+  moon add zhanshishan/liwenfuel@0.5.1
   ```
 - **Build from Source**:
   ```sh
@@ -121,10 +121,10 @@ LIWENFuel 将 WebAssembly 的资源计量与安全护栏转化为**零新增宿�
   ```sh
   node studio/tools/serve.mjs --port 4173
   ```
-- **通过 Mooncakes 安装 CLI 与库**（CI 锁定版本见 `script/toolchain.lock`：`moonc v1.0.0-rc2+ca74ebe6d`）：
+- **通过 Mooncakes 安装 CLI 与库**（CI 锁定版本见 `script/toolchain.lock`：`moonc v1.0.0-rc2+ca74ebe6d`；当前已发布版本为 `0.5.0`，`0.5.1` 候选待打标签名，步骤见 [`docs/V0.5.1-RELEASE-CHECKLIST.md`](docs/V0.5.1-RELEASE-CHECKLIST.md)）：
   ```sh
-  moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0
-  moon add zhanshishan/liwenfuel@0.5.0
+  moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.1
+  moon add zhanshishan/liwenfuel@0.5.1
   ```
 - **源码构建**：
   ```sh

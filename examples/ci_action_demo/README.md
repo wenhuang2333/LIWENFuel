@@ -36,8 +36,10 @@ MOON_HOME="$PWD/_build/toolchain-content-test" sh examples/ci_action_demo/toolch
 
 `.github/workflows/audit.yml` 将 checkout 固定在完整提交，Action 引用固定提交
 `2dedcad7e799940e808f218a90fb2afd7b3212b1`，不使用浮动分支。工具链由夹具内的锁定脚本安装，
-归档 SHA-256、core SHA-256、精确版本和逐文件内容清单任一不符都会失败。Action 的默认 CLI 版本
-与工作流都取 `0.5.0`；公开入口安装 `zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0`。
+归档 SHA-256、core SHA-256、精确版本和逐文件内容清单任一不符都会失败。Action 的默认 CLI 版本已推进到 `0.5.1` 候选；本夹具的 `.github/workflows/audit.yml`
+因受 `docs/evidence/provenance.json`（由 `provenance.sig` 签名）SHA-256 追踪，仍保持
+`v0.5.0`（`zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0`），待 `v0.5.1` 标签发布与重签时一并升级
+（见 `docs/V0.5.1-RELEASE-CHECKLIST.md`）。
 
 ## 状态与限制
 

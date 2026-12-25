@@ -424,6 +424,128 @@ fn dyn_kind_v2(opcode : Int) -> Int {
 }
 
 ///|
+/// 检查模块是否存在 shared 线性内存（limits flags bit 1，threads 提案）。
+/// GC 结构检查器需按向量接受 `shared_with_max`（`gc_profile_test.py`），
+/// 因此 fail-closed 拒绝放在计量/执行插桩入口。
+fn has_shared_memory(mod : @wasm.Module) -> Bool {
+  for imp in mod.imports {
+    if imp.kind == 0x02 && imp.desc.length() > 0 && (imp.desc[0].to_int() & 0x02) != 0 {
+      return true
+    }
+  }
+  for (id, payload) in mod.passthrough {
+    if id == @wasm.SEC_MEMORY {
+      let r = @wasm.Reader::new(payload)
+      let n = @wasm.u32_index(@wasm.read_uleb32(r)) catch { _ => return true }
+      let mut i = 0
+      while i < n {
+        let flags = r.read_byte().to_int() catch { _ => return true }
+        if (flags & 0x02) != 0 {
+          return true
+        }
+        let _ = @wasm.read_uleb32(r) catch { _ => return true }
+        if (flags & 0x01) != 0 {
+          let _ = @wasm.read_uleb32(r) catch { _ => return true }
+        }
+        i = i + 1
+      }
+    }
+  }
+  false
+}
+
+///|
+///|
+/// 校验仅在计量/执行阶段 fail-closed 的语义条件（保留 `decode_module` 对
+/// `vector-pack-v1.json` 与 `gc_profile_test.py` 的结构兼容）：
+/// 重复导出名、以及内存/表的无符号 `min > max`。
+fn validate_metering_semantics(mod : @wasm.Module) -> String? {
+  let seen : Map[String, Bool] = Map([])
+  for e in mod.exports {
+    if seen.contains(e.name) {
+      return Some("duplicate export name: " + e.name)
+    }
+    seen[e.name] = true
+  }
+  for imp in mod.imports {
+    if imp.kind == 0x02 {
+      let r = @wasm.Reader::new(imp.desc)
+      let flags = r.read_byte().to_int() catch { _ => return Some("bad imported memory limits") }
+      let min_u = @wasm.read_uleb32(r) catch { _ => return Some("bad imported memory limits") }
+      if (flags & 0x01) != 0 {
+        let max_u = @wasm.read_uleb32(r) catch { _ => return Some("bad imported memory limits") }
+        if min_u > max_u {
+          return Some("limits min exceeds max")
+        }
+      }
+    } else if imp.kind == 0x01 {
+      let r = @wasm.Reader::new(imp.desc)
+      let rt = r.read_byte().to_int() catch { _ => return Some("bad imported table limits") }
+      if rt == 0x63 || rt == 0x64 {
+        let _ = @wasm.read_heaptype_imm(r) catch { _ => return Some("bad imported table limits") }
+      }
+      let flags = r.read_byte().to_int() catch { _ => return Some("bad imported table limits") }
+      let min_u = @wasm.read_uleb32(r) catch { _ => return Some("bad imported table limits") }
+      if flags == 1 {
+        let max_u = @wasm.read_uleb32(r) catch { _ => return Some("bad imported table limits") }
+        if min_u > max_u {
+          return Some("table limits min exceeds max")
+        }
+      }
+    }
+  }
+  for (id, payload) in mod.passthrough {
+    if id == @wasm.SEC_MEMORY {
+      let r = @wasm.Reader::new(payload)
+      let n = @wasm.u32_index(@wasm.read_uleb32(r)) catch { _ => return Some("bad memory limits") }
+      let mut i = 0
+      while i < n {
+        let flags = r.read_byte().to_int() catch { _ => return Some("bad memory limits") }
+        let min_u = @wasm.read_uleb32(r) catch { _ => return Some("bad memory limits") }
+        if (flags & 0x01) != 0 {
+          let max_u = @wasm.read_uleb32(r) catch { _ => return Some("bad memory limits") }
+          if min_u > max_u {
+            return Some("limits min exceeds max")
+          }
+        }
+        i = i + 1
+      }
+    } else if id == @wasm.SEC_TABLE {
+      let r = @wasm.Reader::new(payload)
+      let n = @wasm.u32_index(@wasm.read_uleb32(r)) catch { _ => return Some("bad table limits") }
+      let mut i = 0
+      while i < n {
+        let first = r.read_byte().to_int() catch { _ => return Some("bad table limits") }
+        let mut has_init = false
+        let rt = if first == 0x40 {
+          has_init = true
+          let _ = r.read_byte() catch { _ => return Some("bad table limits") }
+          r.read_byte().to_int() catch { _ => return Some("bad table limits") }
+        } else {
+          first
+        }
+        if rt == 0x63 || rt == 0x64 {
+          let _ = @wasm.read_heaptype_imm(r) catch { _ => return Some("bad table limits") }
+        }
+        let flags = r.read_byte().to_int() catch { _ => return Some("bad table limits") }
+        let min_u = @wasm.read_uleb32(r) catch { _ => return Some("bad table limits") }
+        if flags == 1 {
+          let max_u = @wasm.read_uleb32(r) catch { _ => return Some("bad table limits") }
+          if min_u > max_u {
+            return Some("table limits min exceeds max")
+          }
+        }
+        if has_init {
+          @wasm.skip_const_expr(r) catch { _ => return Some("bad table init expr") }
+        }
+        i = i + 1
+      }
+    }
+  }
+  None
+}
+
+///|
 /// 扫描原始定义函数体，判断是否包含 `table.fill`（`0xFC11`）。
 fn has_table_fill_v2(mod : @wasm.Module) -> Bool {
   for body in mod.codes {
@@ -455,8 +577,8 @@ fn extend_memory_one_page(payload : Bytes) -> Bytes raise @wasm.LfError {
     }
     let has_max = (flags & 0x01) != 0
     let min_u = @wasm.read_uleb32(r)
-    if min_u >= 65536U {
-      raise @wasm.LfError::LimitExceeded("cannot extend memory beyond 65536 pages")
+    if min_u >= 32768U {
+      raise @wasm.LfError::LimitExceeded("bitmap trace requires initial memory < 32768 pages")
     }
     let min = min_u.reinterpret_as_int()
     let max = if has_max {
@@ -587,6 +709,14 @@ pub fn instrument_v2_with_config(
   } noraise {
     v => v
   }
+  // CM-24: threads/shared memory 在计量插桩入口 fail-closed 拒绝。
+  if has_shared_memory(mod) {
+    raise InstrumentV2Error::Unsupported("threads (shared memory)")
+  }
+  match validate_metering_semantics(mod) {
+    Some(msg) => raise InstrumentV2Error::DecodeFailed("LF-E001 " + msg)
+    None => ()
+  }
   let n_imp_f = mod.imported_func_count()
   let n_def = mod.codes.length()
   let n_imp_g = mod.imported_global_count()
@@ -636,6 +766,11 @@ pub fn instrument_v2_with_config(
   let has_trace_bitmap = trace_enabled && trace_mode == "bitmap"
   if trace_enabled && !has_trace_digest && !has_trace_bitmap {
     raise InstrumentV2Error::Unsupported("unknown trace mode '" + trace_mode + "'")
+  }
+  if has_trace_bitmap && has_mem {
+    raise InstrumentV2Error::Unsupported(
+      "bitmap trace cannot be combined with memory_quota because the reserved bitmap page overlaps guest linear memory 0; use trace mode 'digest'",
+    )
   }
   let needs_status = has_fuel || has_mem || has_tbl || has_stack
   let stack_limit = match policy.stack_depth {
@@ -1326,15 +1461,7 @@ pub fn instrument_v2_with_config(
     if id == @wasm.SEC_MEMORY {
       match policy.memory_quota {
         Some(m) => {
-          let effective_cap = if has_trace_bitmap {
-            if m.max_pages >= 65536 {
-              raise InstrumentV2Error::PolicyFailed("bitmap trace cannot reserve page beyond 65536")
-            }
-            m.max_pages + 1
-          } else {
-            m.max_pages
-          }
-          let np = try @wasm.tighten_memory_section_max(payload, effective_cap) catch {
+          let np = try @wasm.tighten_memory_section_max(payload, m.max_pages) catch {
             e => raise InstrumentV2Error::PolicyFailed("memory limits: " + e.describe())
           } noraise {
             v => v

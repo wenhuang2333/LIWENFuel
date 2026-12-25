@@ -226,6 +226,29 @@ def main() -> int:
             )
             if built.returncode != 0:
                 affine = None
+        else:
+            # Pure-Python equivalent of the affine countdown module above so
+            # bound-v2 (including host_work) and admit-v2 run without wat2wasm.
+            body = bytes([
+                0x01, 0x01, 0x7F,  # local i32
+                0x41, 0x00, 0x21, 0x01,
+                0x02, 0x40,
+                0x03, 0x40,
+                0x20, 0x01, 0x20, 0x00, 0x4F, 0x0D, 0x01,
+                0x20, 0x01, 0x41, 0x01, 0x6A, 0x21, 0x01,
+                0x0C, 0x00,
+                0x0B, 0x0B,
+                0x20, 0x01, 0x0B,
+            ])
+            sec = lambda sid, p: bytes([sid, len(p)]) + p
+            affine = work / "affine.wasm"
+            affine.write_bytes(
+                b"\0asm\x01\0\0\0"
+                + sec(1, bytes([1, 0x60, 1, 0x7F, 1, 0x7F]))
+                + sec(3, bytes([1, 0]))
+                + sec(7, bytes([1, 7]) + b"process" + bytes([0, 0]))
+                + sec(10, bytes([1, len(body)]) + body)
+            )
         if affine:
             bound_json = work / "bound.v2.json"
             proc = run(

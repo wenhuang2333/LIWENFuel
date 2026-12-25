@@ -123,6 +123,14 @@ pub fn instrument(
     raise @wasm.LfError::LimitExceeded("start_fuel must be within 0..4611686018427387903")
   }
   let m = @wasm.decode_module(input)
+  // CM-24: threads/shared memory 在计量插桩入口 fail-closed 拒绝（GC 检查器按向量放行）。
+  if has_shared_memory(m) {
+    raise @wasm.LfError::Unsupported("threads (shared memory)", 0)
+  }
+  match validate_metering_semantics(m) {
+    Some(msg) => raise @wasm.LfError::Malformed(msg, 0)
+    None => ()
+  }
   // 检查导出名冲突（LF-E003）
   let reserved = [
     cfg.prefix + "fuel_get",

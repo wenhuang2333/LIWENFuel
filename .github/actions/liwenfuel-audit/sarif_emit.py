@@ -31,7 +31,7 @@ def _rule_entry(rule_id: str, short_text: str, level: str = "error") -> dict[str
 def build_sarif(
     summary: dict[str, Any],
     verify_report: dict[str, Any] | None = None,
-    tool_version: str = "0.5.0",
+    tool_version: str = "0.5.1",
 ) -> dict[str, Any]:
     module_uri = _uri(str(summary.get("module") or "module.wasm"))
     decision = summary.get("decision", "fail")
@@ -162,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--summary", help="Path to audit-summary.json")
     parser.add_argument("--verify", help="Optional verify.json / verify-v2 JSON report")
     parser.add_argument("--out", help="Output SARIF 2.1.0 path")
-    parser.add_argument("--version", default="0.5.0")
+    parser.add_argument("--version", default="0.5.1")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args(argv)
 

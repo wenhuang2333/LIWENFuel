@@ -266,13 +266,12 @@ test "R-07 return_call self-recursion is Unbounded(Recursion)" {
 ///|
 /// 回归：`call_ref`（通过函数引用调用）目标不可静态确定，bound 必须给无界，
 /// 不能误报 Bounded（路线图 I-03 / 安全前提）。
-test "bound: call_ref rejected by decoder and Unbounded(IndirectCall) in IR" {
-  let err = try @wasm.decode_module(module_of(b"\x14\x00\x0b")) catch {
-    e => e
-  } noraise {
-    _ => abort("expected LF-E002 for call_ref")
+test "bound: call_ref decodes as not-gc and reports Unbounded(IndirectCall)" {
+  let decoded = @wasm.decode_module(module_of(b"\x14\x00\x0b"))
+  match @plan.bound_module(decoded, @cost.default_cost_model(), None).funcs[0].bound {
+    @plan.Bound::Unbounded(@plan.UnboundReason::IndirectCall) => ()
+    _ => abort("expected Unbounded(IndirectCall) for decoded call_ref")
   }
-  assert_eq(err.code(), "LF-E002")
   let m = @wasm.Module::{
     types: [b"\x60\x00\x00"],
     imports: [],

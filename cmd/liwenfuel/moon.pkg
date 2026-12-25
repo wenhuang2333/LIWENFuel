@@ -18,7 +18,6 @@ import {
   "zhanshishan/liwenfuel/src/future",
   "zhanshishan/liwenfuel/src/stream",
   "zhanshishan/liwenfuel/src/gcprofile",
-  "zhanshishan/liwenfuel/src/gcprofile_legacy",
   "zhanshishan/liwenfuel/src/identity",
   "zhanshishan/liwenfuel/src/policy",
   "zhanshishan/liwenfuel/src/verify_v2",

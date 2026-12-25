@@ -276,6 +276,23 @@ pub fn parse_coverage_proof(text : String) -> CoverageProof raise ProofError {
       _ => raise ProofError::ProofMalformed("checker.shared_tcb must contain strings")
     }
   }
+  let expected_tcb = [
+    "wasm-decoder", "cost-v1", "verify", "verify-scan", "second-decode-v1",
+    "second-cost-v1", "second-encode-v1", "second-sha256-v1",
+    "second-coverage-v1",
+  ]
+  if shared_tcb.length() != expected_tcb.length() {
+    raise ProofError::ProofMalformed(
+      "checker.shared_tcb does not match expected coverage TCB set",
+    )
+  }
+  for i in 0..<expected_tcb.length() {
+    if shared_tcb[i] != expected_tcb[i] {
+      raise ProofError::ProofMalformed(
+        "checker.shared_tcb entry mismatch at index " + i.to_string(),
+      )
+    }
+  }
   let assumptions = parse_proof_assumptions(checker, coverage_assumptions())
   let proof_sha = require_hex64(top, "proof_sha256", "proof")
   {

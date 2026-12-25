@@ -18,6 +18,12 @@ pub const GATE_REPORT_SCHEMA_VERSION : String = "proof-gate-report-v1"
 
 pub fn evaluate(String, String, Bytes, Bytes?) -> GateReport raise GateError
 
+pub fn evaluate_bound_proof_v2(String, Bytes) -> GateV2Result
+
+pub fn evaluate_bound_v2(String, String, Int64) -> GateV2Result
+
+pub fn evaluate_cert_v2(String, String, String, String, String, String) -> GateV2Result
+
 pub fn parse_gate_policy(String) -> GatePolicy raise GateError
 
 // Errors
@@ -85,6 +91,14 @@ pub(all) struct GateReport {
   mismatches : Array[GateMismatch]
 }
 pub fn GateReport::to_json(Self) -> String
+
+pub(all) struct GateV2Result {
+  admitted : Bool
+  proposition : String
+  code : String
+  detail : String
+  checks : Array[String]
+}
 
 // Type aliases
 

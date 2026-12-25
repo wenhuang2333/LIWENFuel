@@ -131,7 +131,7 @@ fn decode_module_impl(
       SEC_MEMORY => {
         // 逐条校验 limits；fail-closed：多内存未支持（MVP 只有一张内存，
         // 指令层用内存索引 0）。导入内存与定义内存合计为内存数。
-        let n = scan_memory_section(payload, payload_abs_start)
+        let n = scan_memory_section_core(payload, payload_abs_start, false)
         let imported = count_import_kind(imports, 0x02)
         if imported + n > 1 {
           raise LfError::Unsupported("multi-memory", section_start)
@@ -550,8 +550,8 @@ fn decode_imports(
         }
       }
       0x02 => {
-        // 内存类型：limits；memory64 被拒
-        try read_limits(r) catch {
+        // 内存类型：limits；memory64 被拒，min > max 留给类型检查器与插桩入口。
+        try read_limits_core(r, false) catch {
           err => raise rebase_error(err, payload_abs_start)
         } noraise {
           _ => ()
@@ -641,10 +641,6 @@ fn read_limits_core(r : Reader, check_order : Bool) -> Unit raise LfError {
       raise LfError::Malformed("limits min exceeds max", off)
     }
   }
-  if (flags & 0x02) != 0 {
-    // threads 提案（shared memory）：本项目 fail-closed 拒绝（LF-E002）。
-    raise LfError::Unsupported("threads (shared memory)", off)
-  }
 }
 
 ///|
@@ -661,12 +657,9 @@ fn read_table_limits(r : Reader) -> Unit raise LfError {
       "unsupported table limits flags " + flags.to_string(), off,
     )
   }
-  let min_u = read_uleb32(r) // min
+  let _ = read_uleb32(r) // min
   if flags == 1 {
-    let max_u = read_uleb32(r) // max
-    if min_u > max_u {
-      raise LfError::Malformed("table limits min exceeds max", off)
-    }
+    let _ = read_uleb32(r) // max（min > max 留给类型检查器与插桩入口）
   }
 }
 
@@ -1113,21 +1106,13 @@ fn decode_exports(
   } noraise {
     value => value
   }
-  let seen : Map[String, Bool] = Map([])
   let mut i = 0
   while i < n {
-    let name_off = r.offset()
     let name = try read_name(r) catch {
       err => raise rebase_error(err, payload_abs_start)
     } noraise {
       value => value
     }
-    if seen.contains(name) {
-      raise LfError::Malformed(
-        "duplicate export name: " + name, payload_abs_start + name_off,
-      )
-    }
-    seen[name] = true
     let kind_off = r.offset()
     let kind = r.read_byte()
     // 导出种类 0x04 是 tag，属于异常处理提案；按不支持特性拒绝（LF-E002）。
@@ -1219,13 +1204,6 @@ fn decode_codes(
         name: instr.name,
         imm: instr.imm,
         offset: body_abs_start + instr.offset,
-      }
-      // Core（decode_module）下 fail-closed 拒绝 typed function references
-      // （0x14 call_ref / 0x15 return_call_ref），保留 op_table 冻结 cost-v1 哈希；
-      // GC 解码路径（gc-restricted-1 / gc-restricted-2）放行，兼容真实 WasmGC 闭包
-      // 与 `gc_run_shape` 的 indirect-call 分类。
-      if !allow_gc_casts && !allow_gc_types && (absolute.opcode == 0x14 || absolute.opcode == 0x15) {
-        raise LfError::Unsupported("typed function references", absolute.offset)
       }
       // 分支标签深度：函数体自身构成隐含标签，因此允许的最大深度是
       // 当前帧数；超出按畸形拒绝，偏移指向指令首字节（与分析扫描器一致）。

@@ -22,8 +22,10 @@
 受测源码提交，`zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0` 已从公开注册表安装并核对：
 包版本、CLI 回显 `liwenfuel 0.5.0 (LFS-1)` 与自描述输出摘要都与当次 Gate 的 CLI 一致，
 记录见 `evidence/consumer-install.json`。`release-sign.yml` 提供从标签树重新生成并以
-Sigstore bundle 签名的发布工作流（当前仓库内 `evidence/` 仅附本地 OpenSSH Ed25519 签名，
-尚无 `provenance.sigstore.json`）。历史 `0.4.0`、`0.3.0`、`0.2.0` 与 `0.1.1` 包保留为回放入口；
+Sigstore bundle 签名的发布工作流（当前仓库内 `evidence/` 仅附历史 `v0.5.0` 的本地 OpenSSH
+Ed25519 签名，尚无 `provenance.sigstore.json`）。`v0.5.1` 候选已完成代码与安全加固，
+待按 [`V0.5.1-RELEASE-CHECKLIST.md`](V0.5.1-RELEASE-CHECKLIST.md) 执行打标、Linux 全工具链
+CI、Sigstore 签名及溯源重生成。历史 `0.4.0`、`0.3.0`、`0.2.0` 与 `0.1.1` 包保留为回放入口；
 `0.1.1` 包回显 `0.1.0`，`v0.1.1` 标签指向
 `b64d439145a9d5b0df49fccfbea34c1b6c2218b3`。
 

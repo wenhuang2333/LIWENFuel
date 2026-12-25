@@ -1,0 +1,21 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhanshishan/liwenfuel/src/proof_lemmas"
+
+// Values
+pub const I64_MAX : Int64 = 9223372036854775807
+
+pub const U32_MAX_I64 : Int64 = 4294967295
+
+pub fn checked_linear_cost(Int64, Int64, Int64) -> Int64?
+
+pub fn quota_sum_wrap_free(Int64, Int64, Int64) -> Bool
+
+pub fn witness_slack_sound(Int64, Int64, Int64, Int64, Int64) -> Bool
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

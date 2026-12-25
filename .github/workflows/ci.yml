@@ -76,13 +76,21 @@ jobs:
           for t in wasm wasm-gc js native; do
             moon check --target "$t" --deny-warn \
               src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab \
-              src/symbolic src/engine src/identity src/liwenfuel src/proof src/contract \
+              src/symbolic src/engine src/identity src/liwenfuel src/proof src/proof_lemmas src/contract \
               src/abi src/gate src/invocation src/component src/future src/stream \
               src/gcprofile src/gcprofile_legacy src/wcet src/cfg src/policy src/opt \
               src/trace src/verify_v2 src/web_abi
           done
       - name: Check native-only packages
         run: moon check --target native --deny-warn cmd/liwenfuel
+      - name: Discharge formal lemmas with moon prove (experimental)
+        # Local Windows host lacks alt-ergo/cvc5/z3 and hits a moonc-prove v1.0.0-rc1
+        # drive-colon error. Install z3 on Linux CI; keep non-blocking until the
+        # first Linux CI run confirms rc2 solver discharge.
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y z3
+          moon prove src/proof_lemmas
       - name: Check integration tests (four backends)
         run: |
           for t in wasm wasm-gc js native; do

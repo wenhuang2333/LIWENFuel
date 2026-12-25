@@ -403,9 +403,14 @@ fn second_decode_body(
   let r = SecondReader::new(body)
   let nl = r.take_index()
   let locals : Array[SecondDecodedLocal] = []
+  let mut local_total = 0
   let mut i = 0
   while i < nl {
     let count = r.take_index()
+    if count > 100000 - local_total {
+      raise SecondDecodeError::SecondDecode("too many locals in function body")
+    }
+    local_total = local_total + count
     let valtype = r.take_valtype()
     locals.push({ count, valtype: Bytes::from_array([valtype]) })
     i = i + 1
@@ -601,14 +606,10 @@ fn second_decode_imports(
 
 ///|
 fn second_skip_const_expr(r : SecondReader) -> Unit raise SecondDecodeError {
-  let mut depth = 1
-  while depth > 0 {
+  while true {
     let b = r.take_byte().to_int()
     if b == 0x0B {
-      depth = depth - 1
-    } else if b == 0x02 || b == 0x03 || b == 0x04 {
-      depth = depth + 1
-      let _ = r.take_byte()
+      return
     } else if b == 0x41 {
       let _ = r.take_sleb(5)
     } else if b == 0x42 {
@@ -617,7 +618,7 @@ fn second_skip_const_expr(r : SecondReader) -> Unit raise SecondDecodeError {
       r.skip_bytes(4)
     } else if b == 0x44 {
       r.skip_bytes(8)
-    } else if b == 0x23 || b == 0xCC {
+    } else if b == 0x23 {
       let _ = r.take_index()
     } else if b == 0xD0 {
       let _ = r.take_byte()

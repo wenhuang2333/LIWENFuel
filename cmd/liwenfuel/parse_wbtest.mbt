@@ -48,4 +48,20 @@ test "parse_i32 and parse_bounded_i64 reject overflow and negatives" {
     v => v
   }
   assert_eq(i32_neg_wrap, -1)
+  let slack_ok = try parse_bounded_i64(
+    "1000000", "--opt-slack", 0L, MAX_COALESCE_SLACK,
+  ) catch {
+    _ => -1L
+  } noraise {
+    v => v
+  }
+  assert_eq(slack_ok, 1000000L)
+  let slack_over = try parse_bounded_i64(
+    "1000001", "--opt-slack", 0L, MAX_COALESCE_SLACK,
+  ) catch {
+    _ => -1L
+  } noraise {
+    v => v
+  }
+  assert_eq(slack_over, -1L)
 }

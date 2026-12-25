@@ -3,6 +3,75 @@
 All notable changes are recorded here. Versions follow the published Mooncakes
 package and the CLI `--version` string.
 
+## [0.5.1] 2026-12-25 (candidate)
+
+### Security & Hardening
+
+- **Closed 1225 full-repo audit P0–P2 defects across CLI, verifier, meter,
+  component, invocation, stream, ABI, CI, and Studio**:
+  - `cmd/liwenfuel/run.mbt`: removed `cert-v2` syntax-only bypass; governed
+    `run` requires unique `liwenfuel.cert.v2`, `--original`, and passing
+    `verify_v2` (`original-bound`), failing closed exit 4 otherwise.
+  - Strict `FUEL_MAX` (`4611686018427387903`) and checked `Int64` parsing
+    across CLI flags, `v8_exec.mjs` (plus TDZ hoist fix and `NaN` arg
+    rejection), `policy-v1`, and `instrument_v2`.
+  - Rejected duplicate `liwenfuel.cert` / `liwenfuel.cert.v2` sections in
+    verifiers, `proof`, and `examples/reference_checker/receipt_check.py`.
+  - Fixed `Int64::to_int()` narrowing in `gcinst2.mbt` /
+    `gc_independent.mbt` (`CV-01`), `commit_weight` enforcement (`VF-605`),
+    structural `erased_sha256` binding, `trace-v1` probe erasure checks
+    (`VF-901`), `0xD5`/`0xD6` (`br_on_null`/`br_on_non_null`) `scan_policy`
+    alignment, `call_ref`/`return_call_ref` gating (Core fails closed
+    `LF-E002`; `gc-restricted-2` admits `business_closure.wasm`), and
+    `has_trace_bitmap && memory_quota` fail-closed rejection (`LF-V204`).
+  - Upgraded `CR-401` in `src/component/component.mbt` to parse
+    `parse_component_graph` and require `outer_metered` & `inner_metered`
+    SHA-256 containment (updated `component_receipt_test.py` 39/39 and
+    `schema_check.py` fixtures).
+  - Hardened `studio/src/views/viz.js` (replaced `new Function` with bounded
+    recursive-descent evaluator), added strict CSP without `'unsafe-eval'`,
+    guarded Worker/client `OPS` with `Object.hasOwn`, sanitized fixture paths,
+    and classified all LFS-2 JSON reports.
+  - Hardened `.github/` workflows (minimal `permissions`, `timeout-minutes`,
+    pinned `pages.yml` Actions, tag regex / no-`--clobber` in
+    `release-sign.yml`, fixed hyphenated `$GITHUB_OUTPUT` keys in
+    `action.yml`, added zero-dep `sarif_emit.py`).
+
+### Changed
+
+- **LFS-2 dynamic `table.fill` & pre-quota charging (`ER-01`/`TR-05`, `CM-14.1`)**:
+  added `$__lf_dyn_table_fill` (`100 + n`) in LFS-2 (keeping frozen v1
+  `cost-v1` unchanged at `rule 29c4f2e4f979920a`), and charged
+  `memory.grow`/`table.grow` before quota rejection (`on_exceed:
+  "return_neg_one"`).
+- **Threaded `CostModel` (`CV-14`)**: passed `cost? : @cost.CostModel` through
+  `instrument`, `instrument_v2`, `verify_v2`, `verify_gc_independent`, and
+  `src/liwenfuel`.
+- **Migrated CLI off `@gcprofile_legacy` (`CV-22`)**: ported all 45 v1 API
+  symbols into `src/gcprofile`, migrated all 14 `cmd/liwenfuel/gc_*.mbt` files,
+  and removed `@gcprofile_legacy` from `cmd/liwenfuel/moon.pkg`.
+- **Contract & version alignment**: bumped `moon.mod`, CLI `--version`,
+  `action.yml`, `sandbox-gate.yml`, `README*`, and `SECURITY.md` to `0.5.1`;
+  added required `"host_work": "excluded"` to `bound-v2` and capped
+  `--opt-slack` / `max_coalesce_slack` at `1,000,000`; added
+  `script/bench_opt_10m.py`, `docs/evidence/benchmark-v2-2026-12-25.md`, and
+  `docs/V0.5.1-RELEASE-CHECKLIST.md`.
+  - Hardened `src/gate/gate.mbt` (`CV-27`: `(enforcement, policy)` pairing and
+    v2 gate helpers), `src/policy/capability.mbt` / `src/verify_v2/` (`CV-28`:
+    WASI P2 patterns, exact/wildcard `pattern_matches`, non-coalesced
+    `max_segment_cost`), `src/proof/` (`CV-26`: `shared_tcb` allowlist, locals
+    cap, const-expr tightening), and `src/gcprofile/gccostssecond.mbt`
+    (`CV-30`: checked `Int64` + JSON escaping).
+  - Added proof-enabled package `src/proof_lemmas/` (`quota_sum_wrap_free`,
+    `checked_linear_cost`, `witness_slack_sound`; `moon prove` requires
+    `alt-ergo`/`cvc5`/`z3`, absent locally on Windows — wired as non-blocking
+    `z3` step in `ci.yml` pending first Linux CI run).
+- **Historical `v0.5.0` provenance preserved**: `docs/evidence/provenance.json`
+  and `provenance.sig` stay untouched (`108/108` verified); `docs/LFS-1.md`
+  `CM-25` errata and `examples/ci_action_demo/.github/workflows/audit.yml`
+  `0.5.1` bump are scheduled alongside `v0.5.1` provenance re-signing in
+  `docs/V0.5.1-RELEASE-CHECKLIST.md`.
+
 ## [0.5.0] 2026-12-14
 
 ### Added

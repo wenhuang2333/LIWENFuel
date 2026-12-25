@@ -755,6 +755,12 @@ pub fn check_coverage_v2(
             "分段扣费低于独立重算的分段成本",
           )
         }
+        if policy_seg_max > 0L && amount > expected && amount > policy_seg_max {
+          push_violation(
+            violations, VF_202, func_index, seg.start,
+            "非合并分段被超额扣费且超过策略 max_segment_cost",
+          )
+        }
         if needs_check && !has_check {
           push_violation(
             violations, VF_204, func_index, seg.start,

@@ -127,3 +127,26 @@ test "rejects malformed policy JSON and duplicate keys" {
   let duplicate_key = replace_all(coverage_policy_text(), "\"proposition\":\"coverage\",", "\"proposition\":\"coverage\",\"proposition\":\"coverage\",")
   assert_eq(parse_kind(duplicate_key), "malformed")
 }
+
+///|
+test "cv27: rejects incompatible enforcement/policy pairs and gates v2 artifacts" {
+  let strict_lazy = replace_all(coverage_policy_text(), "\"policy\":\"eager\"", "\"policy\":\"lazy\"")
+  assert_eq(parse_kind(strict_lazy), "malformed")
+  let lazy_eager = replace_all(coverage_policy_text(), "\"enforcement\":\"strict\"", "\"enforcement\":\"bounded_lazy\"")
+  assert_eq(parse_kind(lazy_eager), "malformed")
+  let lazy_ok = replace_all(
+    replace_all(coverage_policy_text(), "\"enforcement\":\"strict\"", "\"enforcement\":\"bounded_lazy\""),
+    "\"policy\":\"eager\"",
+    "\"policy\":\"lazy\"",
+  )
+  assert_eq(parse_kind(lazy_ok), "ok")
+  let h = sha("a")
+  let b_ok = "{\"schema_version\":\"bound-v2\",\"host_work\":\"excluded\",\"orig_sha256\":\"" +
+    h + "\",\"status\":\"bounded\",\"fuel_upper\":42}"
+  assert_true(@gate.evaluate_bound_v2(b_ok, h, 100L).admitted)
+  assert_true(!@gate.evaluate_bound_v2(b_ok, h, 41L).admitted)
+  let b_no_hw = replace_all(b_ok, "\"host_work\":\"excluded\",", "")
+  assert_true(!@gate.evaluate_bound_v2(b_no_hw, h, 100L).admitted)
+  assert_true(!@gate.evaluate_cert_v2("not json", "cost-v1", h, h, h, h).admitted)
+  assert_true(!@gate.evaluate_bound_proof_v2("not json", b"").admitted)
+}

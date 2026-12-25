@@ -187,6 +187,7 @@ pub fn encode_bound_v2_json(r : BoundV2Report) -> String {
   b.write_string("  \"export\": " + jq(r.export_name) + ",\n")
   b.write_string("  \"orig_sha256\": " + jq(r.orig_sha256) + ",\n")
   b.write_string("  \"status\": " + jq(r.status) + ",\n")
+  b.write_string("  \"host_work\": \"excluded\",\n")
   b.write_string("  \"fuel_poly\": ")
   match r.fuel_poly {
     Some(p) => b.write_string(jq(p))
@@ -467,14 +468,19 @@ pub fn parse_bound_v2_json(text : String) -> BoundV2Report raise WcetError {
   }
   let m = require_obj(value, "report")
   let allowed = [
-    "schema_version", "export", "orig_sha256", "status", "fuel_poly",
-    "fuel_upper", "max_depth", "max_mem_pages", "param_constraints",
-    "loop_proofs", "explanation",
+    "schema_version", "export", "orig_sha256", "status", "host_work",
+    "fuel_poly", "fuel_upper", "max_depth", "max_mem_pages",
+    "param_constraints", "loop_proofs", "explanation",
   ]
   for k in m.keys() {
     if !allowed.contains(k) {
       raise WcetError::WcetJson("unknown field in bound-v2 report: " + k)
     }
+  }
+  match m.get("host_work") {
+    Some(String("excluded")) => ()
+    Some(_) => raise WcetError::WcetJson("host_work must be \"excluded\"")
+    None => ()
   }
   let schema = require_str(m, "schema_version", "report")
   if schema != BOUND_V2_SCHEMA {
