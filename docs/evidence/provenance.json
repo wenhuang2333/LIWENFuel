@@ -592,7 +592,7 @@
     {
       "name": "examples/lia/build_report.py",
       "digest": {
-        "sha256": "6bab7525588f3ac4a3d205507c5939c2cab4037c9fdcb67d58ebedee5d93220e"
+        "sha256": "736b67014b7cbce3883f603ba77304d4fa62b0372933b5703fe9bdc77a58de80"
       }
     },
     {
@@ -604,7 +604,7 @@
     {
       "name": "examples/lia/public-vectors.json",
       "digest": {
-        "sha256": "eb32c7cb4e32b507421dd482b1b975243ceaf78046bb3d6699ae5be7363e1327"
+        "sha256": "7048c3a9aa78242c0af19bdd46615337c883bdaee113ed1d4857301cb2c259d4"
       }
     },
     {
@@ -657,7 +657,7 @@
       "externalParameters": {
         "gateCommand": "sh script/check.sh",
         "gateExitCode": 0,
-        "sourceCommit": "2c3e41b97f2782f1fdc37eb4df867c2c668e6254"
+        "sourceCommit": "d8b8858c07e053590d61c7b31b57216dd393bb73"
       },
       "internalParameters": {
         "assetsSchema": "release-assets-v1",
@@ -668,7 +668,7 @@
         {
           "uri": "git+https://github.com/wenhuang2333/LIWENFuel",
           "digest": {
-            "gitCommit": "2c3e41b97f2782f1fdc37eb4df867c2c668e6254"
+            "gitCommit": "d8b8858c07e053590d61c7b31b57216dd393bb73"
           }
         }
       ]
@@ -678,7 +678,7 @@
         "id": "https://liwenfuel.dev/builder/local-gate"
       },
       "metadata": {
-        "invocationId": "d4e9aa7867c9795e9f9f98530d112dd49380df56c1173c91509f36035228c017"
+        "invocationId": "f573965660bfcb3d7c52917939aef3a3256a27bf8bc15090f37be24a9e0798f6"
       }
     }
   }

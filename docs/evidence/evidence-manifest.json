@@ -1,8 +1,8 @@
 {
   "manifest_version": "evidence-v1",
-  "generated_at": "2026-12-26T14:28:08.422661+08:00",
+  "generated_at": "2026-12-26T14:39:20.028161+08:00",
   "source": {
-    "git_sha": "2c3e41b97f2782f1fdc37eb4df867c2c668e6254",
+    "git_sha": "d8b8858c07e053590d61c7b31b57216dd393bb73",
     "branch": "main",
     "tag": "",
     "dirty": false,
@@ -189,7 +189,7 @@
         "asset_count": 108,
         "external_asset_count": 106,
         "source": {
-          "git_sha": "2c3e41b97f2782f1fdc37eb4df867c2c668e6254",
+          "git_sha": "d8b8858c07e053590d61c7b31b57216dd393bb73",
           "dirty": false
         }
       }
@@ -2006,8 +2006,8 @@
     {
       "path": "docs/evidence/provenance.json",
       "bytes": 20571,
-      "sha256": "d246183f9d1c8a3519d605f6a6cacfa081b8ef08b403ca94bb31e78902dc71ef",
-      "mtime": "2026-12-26T06:27:40.640832+00:00"
+      "sha256": "899eb96ab569e103d070d1b5661f73d3e58f02e998306da2f62f77833539fe2e",
+      "mtime": "2026-12-26T06:39:19.884644+00:00"
     },
     {
       "path": "docs/evidence/provenance.sig",
@@ -2054,8 +2054,8 @@
     {
       "path": "docs/evidence/release-assets.json",
       "bytes": 22549,
-      "sha256": "86423a1ea8c47337f5c1c659b386d42f3bfb2e859a1443e6a5999ed331afd816",
-      "mtime": "2026-12-26T06:27:40.549364+00:00"
+      "sha256": "5398a2b1352cb25c1b0ad0e30c4cd19ac195bf2d72be9896c0f9e67888a1deaa",
+      "mtime": "2026-12-26T06:39:19.805078+00:00"
     },
     {
       "path": "docs/evidence/release-assets.txt",
@@ -2758,8 +2758,8 @@
     {
       "path": "examples/lia/build_report.py",
       "role": "vector-generator",
-      "bytes": 15389,
-      "sha256": "6bab7525588f3ac4a3d205507c5939c2cab4037c9fdcb67d58ebedee5d93220e"
+      "bytes": 15470,
+      "sha256": "736b67014b7cbce3883f603ba77304d4fa62b0372933b5703fe9bdc77a58de80"
     },
     {
       "path": "examples/lia/lia_adapter.py",
@@ -2770,8 +2770,8 @@
     {
       "path": "examples/lia/public-vectors.json",
       "role": "interoperability-results",
-      "bytes": 243539,
-      "sha256": "eb32c7cb4e32b507421dd482b1b975243ceaf78046bb3d6699ae5be7363e1327"
+      "bytes": 240235,
+      "sha256": "7048c3a9aa78242c0af19bdd46615337c883bdaee113ed1d4857301cb2c259d4"
     },
     {
       "path": "examples/lia/public-vectors.md",

@@ -1,6 +1,6 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-12-26T06:28:08.619863+00:00",
+  "generated_at": "2026-12-26T06:39:20.227002+00:00",
   "release": {
     "status": "candidate",
     "blockers": [
@@ -13,17 +13,17 @@
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
-    "tested_commit": "2c3e41b97f2782f1fdc37eb4df867c2c668e6254",
-    "current_commit": "2c3e41b97f2782f1fdc37eb4df867c2c668e6254",
+    "tested_commit": "d8b8858c07e053590d61c7b31b57216dd393bb73",
+    "current_commit": "d8b8858c07e053590d61c7b31b57216dd393bb73",
     "dirty": false
   },
   "evidence": {
     "commit": null,
     "status": "not provided",
     "manifest": "docs/evidence/evidence-manifest.json",
-    "manifest_sha256": "de21cd79593bd038c0e2a4f8e900ef85166c2cc7639ea37245be2993d0a6dc60",
+    "manifest_sha256": "07e8d510c9a75e26d1840100b8110c072386399724d4447fc2a8bbf8da93a1d0",
     "asset_inventory": "docs/evidence/release-assets.json",
-    "asset_inventory_sha256": "86423a1ea8c47337f5c1c659b386d42f3bfb2e859a1443e6a5999ed331afd816"
+    "asset_inventory_sha256": "5398a2b1352cb25c1b0ad0e30c4cd19ac195bf2d72be9896c0f9e67888a1deaa"
   },
   "tag": {
     "name": null,

@@ -1,8 +1,8 @@
 {
   "schema_version": "release-assets-v1",
-  "generated_at": "2026-12-26T06:27:40.529717+00:00",
+  "generated_at": "2026-12-26T06:39:19.785904+00:00",
   "source": {
-    "git_sha": "2c3e41b97f2782f1fdc37eb4df867c2c668e6254",
+    "git_sha": "d8b8858c07e053590d61c7b31b57216dd393bb73",
     "dirty": false
   },
   "assets": [
@@ -597,8 +597,8 @@
     {
       "path": "examples/lia/build_report.py",
       "role": "vector-generator",
-      "bytes": 15389,
-      "sha256": "6bab7525588f3ac4a3d205507c5939c2cab4037c9fdcb67d58ebedee5d93220e"
+      "bytes": 15470,
+      "sha256": "736b67014b7cbce3883f603ba77304d4fa62b0372933b5703fe9bdc77a58de80"
     },
     {
       "path": "examples/lia/lia_adapter.py",
@@ -609,8 +609,8 @@
     {
       "path": "examples/lia/public-vectors.json",
       "role": "interoperability-results",
-      "bytes": 243539,
-      "sha256": "eb32c7cb4e32b507421dd482b1b975243ceaf78046bb3d6699ae5be7363e1327"
+      "bytes": 240235,
+      "sha256": "7048c3a9aa78242c0af19bdd46615337c883bdaee113ed1d4857301cb2c259d4"
     },
     {
       "path": "examples/lia/public-vectors.md",
