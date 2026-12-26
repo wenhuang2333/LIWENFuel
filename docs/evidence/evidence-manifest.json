@@ -1,8 +1,8 @@
 {
   "manifest_version": "evidence-v1",
-  "generated_at": "2026-12-26T14:23:28.307780+08:00",
+  "generated_at": "2026-12-26T14:28:08.422661+08:00",
   "source": {
-    "git_sha": "16dacf51ec91a5e8b4a6fad69a32d3cdb2b85893",
+    "git_sha": "2c3e41b97f2782f1fdc37eb4df867c2c668e6254",
     "branch": "main",
     "tag": "",
     "dirty": false,
@@ -189,7 +189,7 @@
         "asset_count": 108,
         "external_asset_count": 106,
         "source": {
-          "git_sha": "16dacf51ec91a5e8b4a6fad69a32d3cdb2b85893",
+          "git_sha": "2c3e41b97f2782f1fdc37eb4df867c2c668e6254",
           "dirty": false
         }
       }
@@ -2006,8 +2006,8 @@
     {
       "path": "docs/evidence/provenance.json",
       "bytes": 20571,
-      "sha256": "e27e6d910d84f52b366ff8b4fa4930f76d3d3a15f70b28284ef322a92e77edef",
-      "mtime": "2026-12-26T06:22:54.084609+00:00"
+      "sha256": "d246183f9d1c8a3519d605f6a6cacfa081b8ef08b403ca94bb31e78902dc71ef",
+      "mtime": "2026-12-26T06:27:40.640832+00:00"
     },
     {
       "path": "docs/evidence/provenance.sig",
@@ -2054,8 +2054,8 @@
     {
       "path": "docs/evidence/release-assets.json",
       "bytes": 22549,
-      "sha256": "b457a94f1ef7b49a8bdd4afc9f19c28d407fe195d688feaa238f44c3979a3d76",
-      "mtime": "2026-12-26T06:22:52.098763+00:00"
+      "sha256": "86423a1ea8c47337f5c1c659b386d42f3bfb2e859a1443e6a5999ed331afd816",
+      "mtime": "2026-12-26T06:27:40.549364+00:00"
     },
     {
       "path": "docs/evidence/release-assets.txt",
@@ -2717,7 +2717,7 @@
       "path": "examples/ci_action_demo/.github/workflows/audit.yml",
       "role": "consumer-workflow",
       "bytes": 1049,
-      "sha256": "3c468211fdf5f86790655f887947c8622cb757ac7f4a5821b8eb38d06faf1e2c"
+      "sha256": "352fe55b74b206f6dce9a33e7e9eb4fbb559de8285f1212f1c81879321645dc7"
     },
     {
       "path": "examples/ci_action_demo/lib/lib.mbt",

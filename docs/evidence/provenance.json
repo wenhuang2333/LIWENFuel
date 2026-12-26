@@ -550,7 +550,7 @@
     {
       "name": "examples/ci_action_demo/.github/workflows/audit.yml",
       "digest": {
-        "sha256": "3c468211fdf5f86790655f887947c8622cb757ac7f4a5821b8eb38d06faf1e2c"
+        "sha256": "352fe55b74b206f6dce9a33e7e9eb4fbb559de8285f1212f1c81879321645dc7"
       }
     },
     {
@@ -657,7 +657,7 @@
       "externalParameters": {
         "gateCommand": "sh script/check.sh",
         "gateExitCode": 0,
-        "sourceCommit": "16dacf51ec91a5e8b4a6fad69a32d3cdb2b85893"
+        "sourceCommit": "2c3e41b97f2782f1fdc37eb4df867c2c668e6254"
       },
       "internalParameters": {
         "assetsSchema": "release-assets-v1",
@@ -668,7 +668,7 @@
         {
           "uri": "git+https://github.com/wenhuang2333/LIWENFuel",
           "digest": {
-            "gitCommit": "16dacf51ec91a5e8b4a6fad69a32d3cdb2b85893"
+            "gitCommit": "2c3e41b97f2782f1fdc37eb4df867c2c668e6254"
           }
         }
       ]
@@ -678,7 +678,7 @@
         "id": "https://liwenfuel.dev/builder/local-gate"
       },
       "metadata": {
-        "invocationId": "480cecb4275d7d47dde083ea34513bad681fdffcbd86e40043930dde794324fb"
+        "invocationId": "d4e9aa7867c9795e9f9f98530d112dd49380df56c1173c91509f36035228c017"
       }
     }
   }
