@@ -26,9 +26,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/liwenfuel-moonbit
           key: moonbit-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('script/toolchain.lock') }}-${{ hashFiles('moon.mod') }}
-          restore-keys: |
-            moonbit-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('script/toolchain.lock') }}-
-            moonbit-${{ runner.os }}-${{ runner.arch }}-
       - name: Install locked MoonBit toolchain
         env:
           MOON_HOME: ${{ runner.temp }}/liwenfuel-moonbit

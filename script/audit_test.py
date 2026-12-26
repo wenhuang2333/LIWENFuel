@@ -266,17 +266,21 @@ def test_ci_cache_contract():
     cache_ref = "5a3ec84eff668545956fd18022155c47e93e2684"
     assert workflow.count(f"actions/cache@{cache_ref}") == 2
     steps = (
-        ("Cache locked MoonBit toolchain", "${{ runner.temp }}/liwenfuel-moonbit"),
-        ("Cache MoonCakes dependencies", ".mooncakes"),
+        ("Cache locked MoonBit toolchain", "${{ runner.temp }}/liwenfuel-moonbit", False),
+        ("Cache MoonCakes dependencies", ".mooncakes", True),
     )
-    for name, cache_path in steps:
+    for name, cache_path, allow_restore_keys in steps:
         section = workflow.split(f"      - name: {name}\n", 1)[1].split("\n      - name:", 1)[0]
         assert f"path: {cache_path}" in section
         for token in (
             "runner.os", "runner.arch", "hashFiles('script/toolchain.lock')",
-            "hashFiles('moon.mod')", "restore-keys:",
+            "hashFiles('moon.mod')",
         ):
             assert token in section, f"{name} cache key lacks {token}"
+        if allow_restore_keys:
+            assert "restore-keys:" in section, f"{name} cache key lacks restore-keys:"
+        else:
+            assert "restore-keys:" not in section, f"{name} must not restore a stale locked toolchain"
     assert workflow.index("Cache locked MoonBit toolchain") < workflow.index("Install locked MoonBit toolchain")
     assert workflow.index("Cache MoonCakes dependencies") < workflow.index("Update registry index")
 

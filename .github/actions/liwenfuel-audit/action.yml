@@ -813,7 +813,7 @@ runs:
         exit "$RC"
     - name: Upload proof gate report
       if: always() && steps.proof.outputs.report != ''
-      uses: actions/upload-artifact@ea165f8d65e6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: liwenfuel-proof-gate-${{ steps.audit.outputs.run-id || 'unavailable' }}
         path: ${{ steps.proof.outputs.report }}
@@ -854,7 +854,7 @@ runs:
         exit "$RC"
     - name: Upload identity compatibility report
       if: always() && steps.identity.outputs.report != ''
-      uses: actions/upload-artifact@ea165f8d65e6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: liwenfuel-identity-${{ steps.audit.outputs.run-id || 'unavailable' }}
         path: ${{ steps.identity.outputs.report }}
@@ -901,7 +901,7 @@ runs:
         exit "$RC"
     - name: Upload version replay report
       if: always() && steps.version.outputs.report != ''
-      uses: actions/upload-artifact@ea165f8d65e6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: liwenfuel-version-${{ steps.audit.outputs.run-id || 'unavailable' }}
         path: ${{ steps.version.outputs.report }}
@@ -946,7 +946,7 @@ runs:
         exit "$RC"
     - name: Upload cost baseline report
       if: always() && steps.cost.outputs.report != ''
-      uses: actions/upload-artifact@ea165f8d65e6e75b540449e92b4886f43607fa02 # v4.6.2
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
       with:
         name: liwenfuel-cost-${{ steps.audit.outputs.run-id || 'unavailable' }}
         path: ${{ steps.cost.outputs.report }}
