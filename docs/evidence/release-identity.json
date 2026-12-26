@@ -1,34 +1,29 @@
 {
   "schema_version": "release-identity-v1",
-  "generated_at": "2026-12-25T14:44:18.498045+00:00",
+  "generated_at": "2026-12-26T06:23:29.066486+00:00",
   "release": {
-    "status": "blocked",
+    "status": "candidate",
     "blockers": [
-      "source tree is dirty",
-      "release assets were generated from a dirty source tree",
-      "gate did not pass",
-      "command status is not ok: consumer_audit",
-      "command status is not ok: corpus",
-      "command status is not ok: release_assets",
-      "command status is not ok: spec_suite",
       "release tag not provided",
       "evidence commit not provided",
-      "consumer evidence: not provided"
+      "consumer package identity does not match moon.mod",
+      "consumer CLI identity does not match the tested CLI",
+      "consumer CLI functional identity does not match the tested CLI"
     ],
     "index": "docs/RELEASE-INDEX.md"
   },
   "source": {
-    "tested_commit": "ea56972e178aa4832851f83ed5ce096f9c646484",
-    "current_commit": "ea56972e178aa4832851f83ed5ce096f9c646484",
-    "dirty": true
+    "tested_commit": "16dacf51ec91a5e8b4a6fad69a32d3cdb2b85893",
+    "current_commit": "16dacf51ec91a5e8b4a6fad69a32d3cdb2b85893",
+    "dirty": false
   },
   "evidence": {
     "commit": null,
     "status": "not provided",
     "manifest": "docs/evidence/evidence-manifest.json",
-    "manifest_sha256": "f73ccba634f0017b6d00d958c129c847a54ca635b04922716dc7a40573a82aff",
+    "manifest_sha256": "ca742852604a5187a16687e55ae03bb2082c18d19deba652dde927944c9cc107",
     "asset_inventory": "docs/evidence/release-assets.json",
-    "asset_inventory_sha256": "4c8e9d10fe5eb86f9b03a69d5f9f94800693ff0e7b98a211d6ae59e9c5bb96b7"
+    "asset_inventory_sha256": "b457a94f1ef7b49a8bdd4afc9f19c28d407fe195d688feaa238f44c3979a3d76"
   },
   "tag": {
     "name": null,
@@ -41,14 +36,27 @@
   "cli": {
     "evidence": "docs/evidence/cli-identity.txt",
     "version": "liwenfuel 0.5.1 (LFS-1/LFS-2)",
-    "sha256": "5beb398197c736c237ca19ccec4e283b44eade98c007da1665257ba12c8fe1c0",
+    "sha256": "3b034c7690feb283d0e9ddee35835b4c02801d7387eeeda39e7248d0d8d3ffb3",
     "binary_matches_evidence": true,
     "self_identity_sha256": "99181e6e92846daa3096020590f9cdc234c05e21710edf66204331ce6856f105"
   },
   "consumer_installation": {
-    "status": "invalid",
-    "record": null,
-    "evidence": null
+    "status": "recorded",
+    "record": {
+      "schema_version": "consumer-install-v2",
+      "package": "zhanshishan/liwenfuel/cmd/liwenfuel",
+      "version": "0.5.0",
+      "cli_identity": "liwenfuel 0.5.0 (LFS-1)",
+      "cli_output_sha256": "fd2d0a9c2da7ddd04f91b743add7989ae94bf0aaafaabc4a5e2eee10c48b811c",
+      "executable_sha256": "0da51f21ece9a5e794fd248a394ab1a2c491b4487bcc5e3fbdfccc5d82b84b20",
+      "installation_command": "moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0 --bin <isolated-temp-bin>",
+      "command_status": "ok",
+      "executed_at": "2026-12-14T07:25:47Z",
+      "source": "public-registry",
+      "evidence": "docs/evidence/consumer-install.json",
+      "evidence_sha256": "651abd1dc634e066b0665451ccb34b1402af72b6bf9c15b9d3bcbd59a2584eaa"
+    },
+    "evidence": "docs/evidence/consumer-install.json"
   },
   "toolchain": {
     "raw": [
@@ -81,23 +89,23 @@
   "commands": {
     "gate_command": "sh script/check.sh",
     "statuses": {
-      "gate": "failed",
+      "gate": "ok",
       "integration": {
         "total": 161,
         "not_executed": 0,
         "executed_passed": 161
       },
-      "spec_suite": "not reached",
+      "spec_suite": "ok",
       "schema_contract": "ok",
       "toolchain_lock": "ok",
-      "consumer_audit": "not reached",
+      "consumer_audit": "ok",
       "feature_profile": "ok",
       "wasm5_engine": "ok",
-      "cli_identity": "ok (liwenfuel 0.5.1 (LFS-1/LFS-2))",
+      "cli_identity": "ok",
       "lia": "ok",
       "moonbit_example": "ok",
-      "corpus": "not executed (python3 missing)",
-      "release_assets": "not reached",
+      "corpus": "ok",
+      "release_assets": "ok",
       "external_validator": "ok"
     },
     "summary": "docs/evidence/check-summary.md"

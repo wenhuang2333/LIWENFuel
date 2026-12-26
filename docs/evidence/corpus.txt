@@ -1,2 +1,1 @@
-corpus: FAIL 1 case regressions
-corpus: 33 ok, 4 declared-unsupported, 1 regression (total 38, floor 32)
+corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)

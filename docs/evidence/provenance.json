@@ -10,7 +10,7 @@
     {
       "name": "docs/LFS-1.md",
       "digest": {
-        "sha256": "dddf2440959176190194c0157144e3b0c38142e4d00d923364a816e9c2b9a87b"
+        "sha256": "5e1785002226f072e1ae981a5c8009bcea84397d36fe7e88754e9e37dce0239e"
       }
     },
     {
@@ -28,13 +28,13 @@
     {
       "name": "docs/evidence/corpus.json",
       "digest": {
-        "sha256": "63ce00236f9ba2fdc3c43887ad5a0bec6f765f7ba328450a5069604dbdc479c1"
+        "sha256": "16c42a76599c91e85e3ad3e3f755ecc5e04328c32677bc5860860a1f8e3220e4"
       }
     },
     {
       "name": "docs/evidence/corpus.md",
       "digest": {
-        "sha256": "99555ec40f0e81e984234dfc0b24fb950969b738b5cb4e38853d5aaa3886ecdf"
+        "sha256": "6180df4de75677053b5d4ffc829c3fa7967663bc0ba8d9f003a6d9ed4a4f1fb6"
       }
     },
     {
@@ -526,7 +526,7 @@
     {
       "name": "docs/vectors/release/bundle-v1.json",
       "digest": {
-        "sha256": "02f0099bd0d47f95b50ac61e58612d36c0b19bde89407c34aea54a51d6b81ab0"
+        "sha256": "afaa6ccbbc34ef81e6736b757d8bfb86825ea352e695bdf82c625721b46c1e2e"
       }
     },
     {
@@ -550,7 +550,7 @@
     {
       "name": "examples/ci_action_demo/.github/workflows/audit.yml",
       "digest": {
-        "sha256": "1c9bbea7b89698b3a4fa5736788e2d9e7cd811aff18c11554d585fa9b1b4f2f4"
+        "sha256": "3c468211fdf5f86790655f887947c8622cb757ac7f4a5821b8eb38d06faf1e2c"
       }
     },
     {
@@ -586,7 +586,7 @@
     {
       "name": "examples/ci_action_demo/toolchain/script/toolchain.lock",
       "digest": {
-        "sha256": "67b2d1211940a506ba74cf1447704ce927b1bc9b1938eb3383e33c1cf4a24a35"
+        "sha256": "a329b050eca69826afbdf62af7b0cc065cb9e6c5f5c3e7ba56f1a1fcf5530006"
       }
     },
     {
@@ -604,7 +604,7 @@
     {
       "name": "examples/lia/public-vectors.json",
       "digest": {
-        "sha256": "9c7b69fd31ebddf95eb1a1609977407e04cb03992732977dfea3cc71197eaf5e"
+        "sha256": "eb32c7cb4e32b507421dd482b1b975243ceaf78046bb3d6699ae5be7363e1327"
       }
     },
     {
@@ -657,18 +657,18 @@
       "externalParameters": {
         "gateCommand": "sh script/check.sh",
         "gateExitCode": 0,
-        "sourceCommit": "b57ea4ed2e54258042c257267aa199cc9082db87"
+        "sourceCommit": "16dacf51ec91a5e8b4a6fad69a32d3cdb2b85893"
       },
       "internalParameters": {
         "assetsSchema": "release-assets-v1",
         "assetsSourceDirty": false,
-        "toolchainEvidenceSha256": "9b5560cd83f96fba717f4d3b0ff953462e341ba23fb9f61f0625e8d510b207e7"
+        "toolchainEvidenceSha256": "9831ec26dd207cb0ac9c652fe39c50f90a73d6a6fdda12efe182498db6190982"
       },
       "resolvedDependencies": [
         {
           "uri": "git+https://github.com/wenhuang2333/LIWENFuel",
           "digest": {
-            "gitCommit": "b57ea4ed2e54258042c257267aa199cc9082db87"
+            "gitCommit": "16dacf51ec91a5e8b4a6fad69a32d3cdb2b85893"
           }
         }
       ]
@@ -678,7 +678,7 @@
         "id": "https://liwenfuel.dev/builder/local-gate"
       },
       "metadata": {
-        "invocationId": "bdbe6ce96b52c66febcee6490c3d25b5d5248b7b1a2ee93269a61c16b03ee125"
+        "invocationId": "480cecb4275d7d47dde083ea34513bad681fdffcbd86e40043930dde794324fb"
       }
     }
   }

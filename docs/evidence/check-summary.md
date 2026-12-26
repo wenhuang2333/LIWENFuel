@@ -1,6 +1,6 @@
 # check.sh 证据摘要
 
-生成时间：2026-12-14 15:54:13
+生成时间：2026-12-26 14:23:22
 
 ## 规则指纹
 
@@ -12,17 +12,17 @@ cost-v1  rule_id=29c4f2e4f979920a
 
 cli-identity: ok
 path=_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
-version=liwenfuel 0.5.0 (LFS-1)
-sha256=727de9c8174e925f26a8b24c998ac39f0bd487c87d4c52f9c260c37b06790dc2
-self_identity_sha256=fd2d0a9c2da7ddd04f91b743add7989ae94bf0aaafaabc4a5e2eee10c48b811c
+version=liwenfuel 0.5.1 (LFS-1/LFS-2)
+sha256=3b034c7690feb283d0e9ddee35835b4c02801d7387eeeda39e7248d0d8d3ffb3
+self_identity_sha256=99181e6e92846daa3096020590f9cdc234c05e21710edf66204331ce6856f105
 
 ## 跨后端黄金摘要（NFR-02）
 
 ```
-wasm 4f0f34a1efb453f557c1e442fbb4e466ae66f7995895f1eacd2581add65cbe47
-wasm-gc 4f0f34a1efb453f557c1e442fbb4e466ae66f7995895f1eacd2581add65cbe47
-js 4f0f34a1efb453f557c1e442fbb4e466ae66f7995895f1eacd2581add65cbe47
-native 4f0f34a1efb453f557c1e442fbb4e466ae66f7995895f1eacd2581add65cbe47
+wasm 79b39f76298d4a2c01618d6fc02fc34dcf5c3da212b8996fd7b9997191bc93da
+wasm-gc 79b39f76298d4a2c01618d6fc02fc34dcf5c3da212b8996fd7b9997191bc93da
+js 79b39f76298d4a2c01618d6fc02fc34dcf5c3da212b8996fd7b9997191bc93da
+native 79b39f76298d4a2c01618d6fc02fc34dcf5c3da212b8996fd7b9997191bc93da
 ```
 
 并集：1 个不同值 / 4 个后端
@@ -65,7 +65,7 @@ cost-gate-action: 34 checks passed
 calibration-trend: 61 checks passed
 receipt-status: 87/87 checks passed
 invocation-context: 46 cases passed
-component-receipt: 37 cases passed
+component-receipt: 39 cases passed
 future-context: 64/64 cases passed
 stream-context: 68/68 cases passed
 release-declarations: 14/14 cases passed
@@ -248,12 +248,12 @@ corpus: 34 ok, 4 declared-unsupported, 0 regression (total 38, floor 32)
 
 release-assets: ok
 release-assets: wrote 108 file(s) to docs/evidence/release-assets.json
-release-assets: 108 file(s) match sha256; source b57ea4ed2e54258042c257267aa199cc9082db87
+release-assets: 108 file(s) match sha256; source 16dacf51ec91a5e8b4a6fad69a32d3cdb2b85893
 
 ## 发布溯源（SLSA / in-toto）
 
 provenance: ok
-provenance: emitted 108 subject(s) for b57ea4ed2e54258042c257267aa199cc9082db87
+provenance: emitted 108 subject(s) for 16dacf51ec91a5e8b4a6fad69a32d3cdb2b85893
 provenance: verified 108 subject(s)
 
 ## 外部验证器（P0-4）
@@ -270,7 +270,7 @@ large-module: in=1070954 out=1113032
 
 wasm5-engine: ok
 path=_build/wasm5/wasm5
-sha256=0a8860421bdf82359909a66ed5f3d03eef0b9ec5dca16eaa2babb96fa788fae0
+sha256=a863fe38b526c54a0e20a6dd647cec6eadbfe45f845b4e8e75d61cda15243db6
 smoke=42
 
 ## 第三执行环境（wasmoon）
