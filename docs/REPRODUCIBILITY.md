@@ -102,9 +102,9 @@ sh .github/actions/liwenfuel-audit/audit.sh \
 
 发布后从公开入口重新安装 Action 指定的包版本，记录包名、版本、CLI 回显、自描述输出
 摘要和可执行文件摘要，再与发布索引逐项比较。身份不符时停止晋级，不用放宽版本检查掩盖差异。
-Mooncakes 当前仍提供 `0.5.0`（回显 `liwenfuel 0.5.0 (LFS-1)`）；`0.5.1` 源码与
-GitHub Release 回显 `liwenfuel 0.5.1 (LFS-1/LFS-2)`，`cost-table` 与 `spec` 合成摘要与
-当次 Gate 的 CLI 一致；可执行文件字节因构建目录不同而不做等值比较。
+公开 Mooncakes `0.5.1`（`build_status: "success"`）与 GitHub Release `v0.5.1`
+均回显 `liwenfuel 0.5.1 (LFS-1/LFS-2)`，`cost-table` 与 `spec` 合成摘要与
+当次 Gate 的 CLI 一致；历史 `0.5.0` 回显 `liwenfuel 0.5.0 (LFS-1)`；可执行文件字节因构建目录不同而不做等值比较。
 
 ## 8. 记录模板
 

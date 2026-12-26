@@ -100,7 +100,9 @@ SHA-256。两者都通过才得到完整结论。statement 在 tag 树上重新�
   `cosign v3.1.6` 验签输出 `Verified OK`（exit `0`）。
 - 仓库中 0.3.0 时期的 `docs/evidence/provenance.sig` 只覆盖当时标签树的 statement，
   不覆盖此后重新 emit 的 `provenance.json`；它作为历史证据保留，不再用于当前制品。
-- GitHub Release `v0.5.1` 已发布并签名；因 Mooncakes `0.5.1` 尚未执行 `moon publish`，
-  `release_identity.py --verify --require-released` 当前退出 `1`（预期）。
+- GitHub Release `v0.5.1` 与 Mooncakes `0.5.1`（`2026-12-26T07:18:04Z`，`build_status: "success"`，
+  `checksum: 8d9258f8e89417b3dd3f9ae93daea4f018ac05abb49dc837e9b2527dc4c7123f`）均已发布。
+  仓内 `docs/evidence/release-identity.json` 仍保留发布前快照（`d8b8858`），未重写，不对该
+  历史快照宣称 `release_identity.py --verify --require-released` 通过。
 - `release-assets.json` 的 `source.dirty` 反映生成时工作树状态；`emit` 会把它写入
   `internalParameters.assetsSourceDirty`，但不会拒绝脏树。发布门禁另有干净树检查。

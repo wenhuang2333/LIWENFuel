@@ -9,12 +9,11 @@ Engine-agnostic, independently verifiable WebAssembly execution governance, witn
 ## Installation
 
 ```sh
-# GitHub Release v0.5.1 is published (Sigstore verified); Mooncakes registry
-# still serves 0.5.0 until `moon publish` is run.
-moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0
+# Install CLI binary (0.5.1 published on GitHub Release and Mooncakes)
+moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.1
 
 # Add library dependency
-moon add zhanshishan/liwenfuel@0.5.0
+moon add zhanshishan/liwenfuel@0.5.1
 ```
 
 Requires CI-locked toolchain in `script/toolchain.lock` (`moonc v1.0.0-rc3+59b6157b9`).

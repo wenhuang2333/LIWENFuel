@@ -4,7 +4,7 @@
 
 | Version | Status |
 | --- | --- |
-| 0.5.x | current release line (`v0.5.1` GitHub Release + Sigstore published; Mooncakes serves `0.5.0` until `moon publish`) |
+| 0.5.x | current release line (`0.5.1` published on GitHub Release + Sigstore and Mooncakes; `0.5.0` prior) |
 | 0.4.x | previous baseline; security fixes only |
 | < 0.4 | unsupported |
 

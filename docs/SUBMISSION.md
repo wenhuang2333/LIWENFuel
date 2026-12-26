@@ -10,12 +10,12 @@
 | 受测源码提交 | `9e777c6762c25298701e65bd0f04e6be165fbd8c`（`v0.5.1` 标签与 CI 实测）；仓库内 `docs/evidence/evidence-manifest.json` 对应 `d8b8858`（`v0.5.1` 发布前证据快照） | 已推送到 `origin/main` 与 `origin/v0.5.1`；CI `51911487093`、`51911491096` 通过 |
 | 现有 `v0.1.1` 解引用 | `b64d439145a9d5b0df49fccfbea34c1b6c2218b3` | 已有；不是本轮修复 |
 | 新发布标签 | `v0.5.1`（附注标签 `0c5056ddefcc06e88757e9e5f72548a19154ca6d` → `9e777c6762c25298701e65bd0f04e6be165fbd8c`） | [GitHub Release `v0.5.1`](https://github.com/wenhuang2333/LIWENFuel/releases/tag/v0.5.1)（`2026-12-26T07:00:01Z`）已附 `provenance.json` + `provenance.sigstore.json`（`cosign verify-blob` `Verified OK`） |
-| 公开包 | `zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0`（Mooncakes `0.5.1` 尚未发布） | Mooncakes API 当前返回 `0.5.0`（CLI 回显 `liwenfuel 0.5.0 (LFS-1)`，记录见 `docs/evidence/consumer-install.json`）；`0.5.1` 待执行 `moon publish` |
+| 公开包 | `zhanshishan/liwenfuel/cmd/liwenfuel@0.5.1`（已发布） | 自 `9e777c67` 发布至 Mooncakes（`2026-12-26T07:18:04Z`，`build_status: "success"`，`yanked: false`，`checksum: 8d9258f8e89417b3dd3f9ae93daea4f018ac05abb49dc837e9b2527dc4c7123f`）；隔离安装回显 `liwenfuel 0.5.1 (LFS-1/LFS-2)`；仓内 `docs/evidence/consumer-install.json` 保留历史 `0.5.0` 记录 |
 | 候选 CLI 身份 | `docs/evidence/cli-identity.txt` | 当次构建版本（`liwenfuel 0.5.1 (LFS-1/LFS-2)`）、路径、可执行文件 SHA-256 与自描述输出摘要 |
 | 工具链与依赖 | `script/toolchain.lock`、`moon.mod`、`docs/evidence/toolchain-lock.txt` | 锁定 `moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9`（macOS `z3 5.3.0`，Ubuntu CI `z3 4.13.3-1build1`，`cosign v3.1.6`） |
-| 发布身份 | `docs/RELEASE-INDEX.md`、`docs/evidence/release-identity.json` | GitHub Release `v0.5.1` 已发布并签名；因 Mooncakes `0.5.1` 未发布，`release_identity.py --verify --require-released` 当前退出 `1`（预期） |
+| 发布身份 | `docs/RELEASE-INDEX.md`、`docs/evidence/release-identity.json` | GitHub Release `v0.5.1` 与 Mooncakes `0.5.1` 均已发布；仓内 `docs/evidence/release-identity.json` 仍保留发布前快照（`d8b8858`），未重写故不宣称对其 `--require-released` 通过 |
 | 发布资产 | `docs/evidence/release-assets.json` 与 Release `provenance.json` | Release `provenance.json`（`20,571 B`，`108` subjects，`assetsSourceDirty: false`）与 `provenance.sigstore.json`（`10,428 B`）已通过 `cosign v3.1.6` 验证 |
-| 安装说明 | `README.md`、`README.mbt.md`、`docs/REPRODUCIBILITY.md` | 已更新并注明 GitHub Release `v0.5.1` 与 Mooncakes `0.5.0` 现状 |
+| 安装说明 | `README.md`、`README.mbt.md`、`docs/REPRODUCIBILITY.md` | 已更新至 GitHub Release `v0.5.1` 与 Mooncakes `0.5.1` 已发布状态 |
 
 ## 证据与规格
 

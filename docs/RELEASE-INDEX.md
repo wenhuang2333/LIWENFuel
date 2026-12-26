@@ -27,10 +27,13 @@
 与 [`release-sign.yml` `51912540821`](https://github.com/wenhuang2333/LIWENFuel/actions/runs/51912540821)，
 并附 `provenance.json`（`20,571 B`，`sha256:a6731cee...`，`108` subjects，
 `assetsSourceDirty: false`）与 `provenance.sigstore.json`（`10,428 B`，`sha256:30c74b91...`），
-本地 `cosign v3.1.6` 验签输出 `Verified OK`。Mooncakes 注册表当前仍提供 `0.5.0`
-（记录见 `evidence/consumer-install.json`），待执行 `moon publish` 上架 `0.5.1` 后再更新
-`consumer-install.json` 并通过 `release_identity.py --verify --require-released`（当前退出 `1`）。
-仓库内 `evidence/release-identity.json` 仍保留 `v0.5.1` 发布前候选快照（`d8b8858`），
+本地 `cosign v3.1.6` 验签输出 `Verified OK`。Mooncakes `0.5.1` 已于
+`2026-12-26T07:18:04Z` 自标签提交 `9e777c67` 发布（`build_status: "success"`，
+`yanked: false`，`checksum: 8d9258f8e89417b3dd3f9ae93daea4f018ac05abb49dc837e9b2527dc4c7123f`），
+隔离安装 `moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.1` 退出 `0` 并回显
+`liwenfuel 0.5.1 (LFS-1/LFS-2)`。仓内 `evidence/release-identity.json` 仍保留
+`v0.5.1` 发布前候选快照（`d8b8858`），`evidence/consumer-install.json` 保留历史 `0.5.0`
+记录（未重写，不对该历史快照宣称 `--require-released` 通过），
 历史 `evidence/provenance.sig` 为早期本地 OpenSSH Ed25519 归档。历史 `0.5.0`、`0.4.0`、
 `0.3.0`、`0.2.0` 与 `0.1.1` 包保留为回放入口；`0.1.1` 包回显 `0.1.0`，`v0.1.1` 标签指向
 `b64d439145a9d5b0df49fccfbea34c1b6c2218b3`。

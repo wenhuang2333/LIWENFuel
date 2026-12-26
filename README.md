@@ -37,10 +37,10 @@ LIWENFuel turns WebAssembly resource metering and safety guardrails into portabl
   ```sh
   node studio/tools/serve.mjs --port 4173
   ```
-- **Mooncakes CLI & Library** (CI lock in `script/toolchain.lock`: `moonc v1.0.0-rc3+59b6157b9`; GitHub Release `v0.5.1` is published with Sigstore bundle at [`releases/tag/v0.5.1`](https://github.com/wenhuang2333/LIWENFuel/releases/tag/v0.5.1), while Mooncakes registry still serves `0.5.0` until `moon publish` runs; checklist in [`docs/V0.5.1-RELEASE-CHECKLIST.md`](docs/V0.5.1-RELEASE-CHECKLIST.md)):
+- **Mooncakes CLI & Library** (CI lock in `script/toolchain.lock`: `moonc v1.0.0-rc3+59b6157b9`; GitHub Release `v0.5.1` with Sigstore bundle at [`releases/tag/v0.5.1`](https://github.com/wenhuang2333/LIWENFuel/releases/tag/v0.5.1); Mooncakes `0.5.1` published with `build_status: "success"`):
   ```sh
-  moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0   # 0.5.1 pending moon publish
-  moon add zhanshishan/liwenfuel@0.5.0
+  moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.1
+  moon add zhanshishan/liwenfuel@0.5.1
   ```
 - **Build from Source**:
   ```sh
@@ -121,10 +121,10 @@ LIWENFuel 将 WebAssembly 的资源计量与安全护栏转化为**零新增宿�
   ```sh
   node studio/tools/serve.mjs --port 4173
   ```
-- **通过 Mooncakes 安装 CLI 与库**（CI 锁定版本见 `script/toolchain.lock`：`moonc v1.0.0-rc3+59b6157b9`；GitHub Release `v0.5.1` 已发布并附 Sigstore 签名包，见 [`releases/tag/v0.5.1`](https://github.com/wenhuang2333/LIWENFuel/releases/tag/v0.5.1)；Mooncakes 注册表当前仍提供 `0.5.0`，待执行 `moon publish`，详见 [`docs/V0.5.1-RELEASE-CHECKLIST.md`](docs/V0.5.1-RELEASE-CHECKLIST.md)）：
+- **通过 Mooncakes 安装 CLI 与库**（CI 锁定版本见 `script/toolchain.lock`：`moonc v1.0.0-rc3+59b6157b9`；GitHub Release `v0.5.1` 已发布并附 Sigstore 签名包，见 [`releases/tag/v0.5.1`](https://github.com/wenhuang2333/LIWENFuel/releases/tag/v0.5.1)；Mooncakes `0.5.1` 已发布，`build_status: "success"`）：
   ```sh
-  moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0   # 0.5.1 待执行 moon publish
-  moon add zhanshishan/liwenfuel@0.5.0
+  moon install zhanshishan/liwenfuel/cmd/liwenfuel@0.5.1
+  moon add zhanshishan/liwenfuel@0.5.1
   ```
 - **源码构建**：
   ```sh

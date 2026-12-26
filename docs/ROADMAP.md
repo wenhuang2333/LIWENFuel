@@ -28,7 +28,7 @@ Core 指令前插入同一个燃料全局上的静态预扣片段，与 GC 站�
 | 工作包 | 状态 | 证据 |
 | --- | --- | --- |
 | 工具链迁移与锁定 | 完成：二进制与 core 摘要锁定，安装后精确核对 moon、moonc、moonrun；复用安装时核对逐文件内容清单；CI 与消费者 Action 使用同一安装脚本 | `script/toolchain.lock`、`script/install_moonbit.sh`、`docs/evidence/toolchain-lock.txt`、`docs/evidence/cli-identity.txt` |
-| 唯一源码身份与发布 | 完成（GitHub Release `v0.5.1` + Sigstore 已发布；Mooncakes 仍为 `0.5.0`）：`v0.5.1` 附注标签指向 `9e777c6762c25298701e65bd0f04e6be165fbd8c`，`release-sign.yml`（`51912540821`）产出的 Sigstore 包通过 `cosign v3.1.6` 验签（`Verified OK`）；待执行 `moon publish` 上架 `0.5.1` | `docs/RELEASE-INDEX.md`、`docs/V0.5.1-RELEASE-CHECKLIST.md`、`docs/evidence/consumer-install.json` |
+| 唯一源码身份与发布 | 完成（GitHub Release `v0.5.1` + Sigstore 与 Mooncakes `0.5.1` 均已发布）：`v0.5.1` 附注标签指向 `9e777c6762c25298701e65bd0f04e6be165fbd8c`，`release-sign.yml`（`51912540821`）产出的 Sigstore 包通过 `cosign v3.1.6` 验签（`Verified OK`）；Mooncakes `0.5.1`（`build_status: "success"`）隔离安装回显 `liwenfuel 0.5.1 (LFS-1/LFS-2)` | `docs/RELEASE-INDEX.md`、`docs/V0.5.1-RELEASE-CHECKLIST.md`、`docs/evidence/consumer-install.json` |
 | 证据清单 | 完成 `evidence-v1` 清单与 SHA-256 校验器；全深度遍历证据目录，复算 LIA/MWCBS 分母，并覆盖发布资产清单中目录外的资产 | `docs/evidence/evidence-manifest.json`、`script/evidence_manifest_test.py` |
 | 外部验证器 | wasm-tools 1.263.0 与 WABT 1.0.42；原始模块、插桩模块与负例对照分开记录 | `docs/evidence/external-validator.txt` |
 | 官方套件 | 98 个文件分为通过、拒绝、WAT 拒绝和无模块；失败与缺失单列 | `docs/evidence/spec-suite.txt` |
@@ -70,18 +70,17 @@ Core 指令前插入同一个燃料全局上的静态预扣片段，与 GC 站�
 ## 发布状态
 
 1. 历史公开 `0.1.1` 包 CLI 回显为 `liwenfuel 0.1.0`，Action 的精确版本检查拒绝它；`0.2.0` 包回显与包版本一致，保留为旧版回放入口。
-2. GitHub Release `v0.5.1` 已推送并指向受测源码提交 `9e777c6762c25298701e65bd0f04e6be165fbd8c`（附 Sigstore 无密钥签名包，`cosign verify-blob` `Verified OK`）。历史 `v0.5.0` 已在 Mooncakes 发布（`docs/evidence/consumer-install.json`）；Mooncakes `0.5.1` 待执行 `moon publish`。
+2. GitHub Release `v0.5.1` 已推送并指向受测源码提交 `9e777c6762c25298701e65bd0f04e6be165fbd8c`（附 Sigstore 无密钥签名包，`cosign verify-blob` `Verified OK`）；Mooncakes `0.5.1` 已自该提交发布（`2026-12-26T07:18:04Z`，`build_status: "success"`，`checksum: 8d9258f8...`），隔离安装回显 `liwenfuel 0.5.1 (LFS-1/LFS-2)`。仓内 `docs/evidence/consumer-install.json` 与 `release-identity.json` 仍保留历史快照。
 3. 消费者示例的 Action 固定引用 `99cad2f8d0d50c1e3cbdd1f2a3bd2ca32987a7d1`，CLI 版本取 `0.5.1`。
 
 ## 剩余阻断
 
 1. 独立第三方仓库的真实工作流尚未执行；现有 Action 验收属于项目内消费者契约测试。
 2. 分支保护设置与外部处理决定需要独立仓库证据。
-3. Mooncakes `0.5.1` 待执行 `moon publish` 并回填 `consumer-install.json`。
 
 ## 下一步
 
-1. 在干净环境执行 `moon publish` 上架 `0.5.1`，记录 `consumer-install.json` 并复核 `release_identity.py --verify --require-released`。
+1. 若需让仓内 `release_identity.py --verify --require-released` 对本地快照返回 `0`，按需补记 `0.5.1` 的 `consumer-install.json` 与 `release-identity.json`。
 2. 获得授权后，把 `examples/ci_action_demo` 落到独立第三方仓库并保留真实工作流及处理决定。
 3. 补齐参赛队伍、报名表与截止日截图后完成正式提交。
 4. Studio v2 已合入 `studio/` 并部署至 GitHub Pages，后续可按需拓展 `gc-cost-v2` 与浏览器真实插件集成。
