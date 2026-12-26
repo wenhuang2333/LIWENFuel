@@ -52,10 +52,8 @@ python3 script/provenance.py verify --root . \
 - `docs/evidence/provenance-test.txt`：20 个契约案例通过，覆盖确定性 `emit`、
   未签名摘要复核、资产篡改、错误摘要、重复 subject、路径逃逸、畸形清单字段、
   签名生成与验证、statement 篡改、未知 signer 与签名缺失。
-- `docs/evidence/provenance.txt`：对 `release-assets.json` 的 108 个资产生成并复核
-  statement，源码提交 `f78b0b35e56a435e2eaf6a5218ea554f8ceafe0a`。
-- `docs/evidence/provenance.json`：本轮生成的未签名 statement。它引用当前工作树，
-  不包含发布者身份。
+- `docs/evidence/provenance.txt`：最近一次本地 `check.sh` 刷新记录了 `108` 个资产的生成与复核（历史快照对应发布前提交）；`v0.5.1` Release 资产由 `release-sign.yml`（运行 `51912540821`）在标签提交 `9e777c6762c25298701e65bd0f04e6be165fbd8c` 上重新生成并验证（`20,571 B`，`sha256:a6731ceeaea1fcef2294734414821610e190af0fe03daddca05305008a2c8541`，`assetsSourceDirty: false`）。
+- `docs/evidence/provenance.json`：仓内保留的最近一次本地未签名 statement；正式签名版请从 [GitHub Release `v0.5.1`](https://github.com/wenhuang2333/LIWENFuel/releases/tag/v0.5.1) 下载 `provenance.json` 与 `provenance.sigstore.json`。
 
 ## GitHub Release 无密钥签名
 
@@ -94,11 +92,15 @@ SHA-256。两者都通过才得到完整结论。statement 在 tag 树上重新�
 
 - v0.3.0 及以前的签名是本地 OpenSSH Ed25519；cosign keyless、GitHub OIDC 与公开透明
   日志从 0.4.0 开始使用。
-- 0.4.0 Release 的 provenance 由 `release-sign` 工作流重新生成并以
-  `provenance.sigstore.json` 签名；该 Release 不再附本地 OpenSSH 签名，两种签名不混用。
+- `v0.5.1` Release（`9e777c6762c25298701e65bd0f04e6be165fbd8c`）由 `release-sign.yml`
+  运行 `51912540821`（`success`）生成 `provenance.json`（`20,571 B`，
+  `sha256:a6731ceeaea1fcef2294734414821610e190af0fe03daddca05305008a2c8541`）与
+  `provenance.sigstore.json`（`10,428 B`，
+  `sha256:30c74b916178eb668144241e858d4f0712d698e0579b8d66df26d90c1abd20b8`），本地
+  `cosign v3.1.6` 验签输出 `Verified OK`（exit `0`）。
 - 仓库中 0.3.0 时期的 `docs/evidence/provenance.sig` 只覆盖当时标签树的 statement，
   不覆盖此后重新 emit 的 `provenance.json`；它作为历史证据保留，不再用于当前制品。
-- `v0.3.0` 已推送并创建发布标签，statement 绑定的是该标签指向的受测源码提交；
-  发布身份以 `docs/evidence/release-identity.json` 的 `released` 状态为准。
+- GitHub Release `v0.5.1` 已发布并签名；因 Mooncakes `0.5.1` 尚未执行 `moon publish`，
+  `release_identity.py --verify --require-released` 当前退出 `1`（预期）。
 - `release-assets.json` 的 `source.dirty` 反映生成时工作树状态；`emit` 会把它写入
   `internalParameters.assetsSourceDirty`，但不会拒绝脏树。发布门禁另有干净树检查。

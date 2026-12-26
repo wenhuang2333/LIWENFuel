@@ -7,15 +7,15 @@
 
 | 项 | 当前值 / 入口 | 状态 |
 | --- | --- | --- |
-| 受测源码提交 | `docs/evidence/release-identity.json` 的 `source.tested_commit` | 已推送到 `origin/main`；与证据清单 `source.git_sha` 一致 |
+| 受测源码提交 | `9e777c6762c25298701e65bd0f04e6be165fbd8c`（`v0.5.1` 标签与 CI 实测）；仓库内 `docs/evidence/evidence-manifest.json` 对应 `d8b8858`（`v0.5.1` 发布前证据快照） | 已推送到 `origin/main` 与 `origin/v0.5.1`；CI `51911487093`、`51911491096` 通过 |
 | 现有 `v0.1.1` 解引用 | `b64d439145a9d5b0df49fccfbea34c1b6c2218b3` | 已有；不是本轮修复 |
-| 新发布标签 | `v0.5.0`（`b57ea4ed2e54258042c257267aa199cc9082db87`）；`v0.5.1` 候选待打标 | `v0.5.0` 已发布；实时清单状态见 `docs/evidence/release-identity.json`，`v0.5.1` 候选清单见 `docs/V0.5.1-RELEASE-CHECKLIST.md` |
-| 公开包 | `zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0`（`0.5.1` 候选待发布） | 已发布并从公开注册表安装，CLI 回显 `liwenfuel 0.5.0 (LFS-1)`；历史 `0.1.1` 回显 `0.1.0`，记录见 `docs/evidence/consumer-install.json` |
-| 候选 CLI 身份 | `docs/evidence/cli-identity.txt` | 当次构建版本、路径、可执行文件 SHA-256 与自描述输出摘要 |
-| 工具链与依赖 | `script/toolchain.lock`、`moon.mod`、`docs/evidence/toolchain-lock.txt` | 已锁定并验证 |
-| 发布身份 | `docs/RELEASE-INDEX.md`、`docs/evidence/release-identity.json` | `status: "released"`、`blockers: []`（2026-12-14 生成） |
-| 发布资产 | `docs/evidence/release-assets.json` | 资产清单、反例检查与溯源 statement 均为当次 Gate 产物 |
-| 安装说明 | `README.md`、`README.mbt.md`、`docs/REPRODUCIBILITY.md` | 已提供；公开 `0.5.0` 重取身份已核对 |
+| 新发布标签 | `v0.5.1`（附注标签 `0c5056ddefcc06e88757e9e5f72548a19154ca6d` → `9e777c6762c25298701e65bd0f04e6be165fbd8c`） | [GitHub Release `v0.5.1`](https://github.com/wenhuang2333/LIWENFuel/releases/tag/v0.5.1)（`2026-12-26T07:00:01Z`）已附 `provenance.json` + `provenance.sigstore.json`（`cosign verify-blob` `Verified OK`） |
+| 公开包 | `zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0`（Mooncakes `0.5.1` 尚未发布） | Mooncakes API 当前返回 `0.5.0`（CLI 回显 `liwenfuel 0.5.0 (LFS-1)`，记录见 `docs/evidence/consumer-install.json`）；`0.5.1` 待执行 `moon publish` |
+| 候选 CLI 身份 | `docs/evidence/cli-identity.txt` | 当次构建版本（`liwenfuel 0.5.1 (LFS-1/LFS-2)`）、路径、可执行文件 SHA-256 与自描述输出摘要 |
+| 工具链与依赖 | `script/toolchain.lock`、`moon.mod`、`docs/evidence/toolchain-lock.txt` | 锁定 `moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9`（macOS `z3 5.3.0`，Ubuntu CI `z3 4.13.3-1build1`，`cosign v3.1.6`） |
+| 发布身份 | `docs/RELEASE-INDEX.md`、`docs/evidence/release-identity.json` | GitHub Release `v0.5.1` 已发布并签名；因 Mooncakes `0.5.1` 未发布，`release_identity.py --verify --require-released` 当前退出 `1`（预期） |
+| 发布资产 | `docs/evidence/release-assets.json` 与 Release `provenance.json` | Release `provenance.json`（`20,571 B`，`108` subjects，`assetsSourceDirty: false`）与 `provenance.sigstore.json`（`10,428 B`）已通过 `cosign v3.1.6` 验证 |
+| 安装说明 | `README.md`、`README.mbt.md`、`docs/REPRODUCIBILITY.md` | 已更新并注明 GitHub Release `v0.5.1` 与 Mooncakes `0.5.0` 现状 |
 
 ## 证据与规格
 
@@ -38,7 +38,7 @@
 | C5 Future/Stream 生命周期 | `docs/FUTURE-CONTEXT.md`、`docs/STREAM-CONTEXT.md`、`docs/evidence/schema-check.txt`；两条路径都按待定轮询计数由宿主取消并在终帧后释放一次，CV-506/507 与 SV-606/607 复核；Future 单测 32/32、集成 64/64；Stream 单测 30/30、集成 68/68；Schema 67 项 |
 | 独立收据参考检查器 | `examples/reference_checker/receipt_check.py`、`docs/evidence/reference_receipt_test.txt`；Python 标准库实现，24/24 |
 | 真实 GC / Component 资产 | `examples/moonbit_gc/probe.wasm`、`examples/component/moonbit-add.component.wasm`、`script/gc_real_corpus_test.py`、`docs/evidence/gc_real_corpus_test.txt`；真实产物计量、独立复查与组件图比较，20 项 |
-| 发布溯源 | `docs/PROVENANCE.md`、`script/provenance.py`、`docs/evidence/provenance.json`、`docs/evidence/provenance-test.txt`；in-toto/SLSA 结构、108 个 subject 与本地 OpenSSH 签名，20/20 契约 |
+| 发布溯源与形式化证明 | `docs/PROVENANCE.md`、`script/provenance.py`、[`release-sign.yml` `51912540821`](https://github.com/wenhuang2333/LIWENFuel/actions/runs/51912540821)；`v0.5.1` Release 附 `provenance.json`（`108` subjects、`assetsSourceDirty: false`、`sha256:a6731cee...`）与 `provenance.sigstore.json`（`sha256:30c74b91...`），`cosign v3.1.6` 输出 `Verified OK`；`moon prove src/proof_lemmas` 阻断门禁 `3/3` goals proved |
 | 性能、变异、fuzz | `docs/evidence/benchmark.md`、`calibration.md`、`fuzz.txt`、`docs/evidence/check-summary.md` |
 | AI 辅助记录 | `docs/ai-log.md` |
 | 来源与许可 | `docs/SOURCES.md` |
@@ -48,7 +48,7 @@
 - 真实 MoonBit 示例：`examples/moonbit_add/`、`docs/evidence/moonbit-example.txt`。
 - 门面库消费示例：`examples/facade_consumer/`、`docs/evidence/facade-consumer.txt`；独立模块只导入门面包。
 - 评审演示：`demo/00-killer-30s.sh`（30 秒四幕汇总）、`demo/README.md`、`demo/01-instrument-verify.sh` 至 `demo/07-component-graph.sh`。
-- LFS-2 交付物：`policy-v1` / `opt-v1` / `bound-v2` / `admit-v2` / `trace-v1`、`contracts/v2/`、`examples/agent_sandbox_demo/`、`studio/`（Studio v2，14 视图，Apache-2.0）、`docs/evidence/benchmark-v2.md`（及 `v0.5.1` 补充基准 `docs/evidence/benchmark-v2-2026-12-25.md`）。
+- LFS-2 交付物：`policy-v1` / `opt-v1` / `bound-v2` / `admit-v2` / `trace-v1`、`contracts/v2/`、`examples/agent_sandbox_demo/`、`studio/`（Studio v2，14 视图，Apache-2.0，`npm run verify:all` `pass 85`，已由 [`pages.yml` `51910431793`](https://github.com/wenhuang2333/LIWENFuel/actions/runs/51910431793) 部署至 [GitHub Pages](https://wenhuang2333.github.io/LIWENFuel/)）、`docs/evidence/benchmark-v2.md`（Apple M5 release CLI）与 `docs/evidence/benchmark-v2-10m.json`（10M 迭代：`opt-v1` `1.2197×`、`-82.63%` 相对 strict 开销）。
 - 独立消费者夹具：`examples/ci_action_demo/`；真实本地预算 7 通过、6 阻断。
 - 技术贡献：`docs/TECHNICAL-CONTRIBUTIONS.md`。
 - 一页说明：`docs/ONE-PAGE.md`。

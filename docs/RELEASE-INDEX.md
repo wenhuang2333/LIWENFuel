@@ -18,15 +18,21 @@
 
 ## 当前发布状态
 
-受测源码提交、证据提交和发布标签分别记录在发布身份清单中。本轮 `v0.5.0` 标签指向
-受测源码提交，`zhanshishan/liwenfuel/cmd/liwenfuel@0.5.0` 已从公开注册表安装并核对：
-包版本、CLI 回显 `liwenfuel 0.5.0 (LFS-1)` 与自描述输出摘要都与当次 Gate 的 CLI 一致，
-记录见 `evidence/consumer-install.json`。`release-sign.yml` 提供从标签树重新生成并以
-Sigstore bundle 签名的发布工作流（当前仓库内 `evidence/` 仅附历史 `v0.5.0` 的本地 OpenSSH
-Ed25519 签名，尚无 `provenance.sigstore.json`）。`v0.5.1` 候选已完成代码与安全加固，
-待按 [`V0.5.1-RELEASE-CHECKLIST.md`](V0.5.1-RELEASE-CHECKLIST.md) 执行打标、Linux 全工具链
-CI、Sigstore 签名及溯源重生成。历史 `0.4.0`、`0.3.0`、`0.2.0` 与 `0.1.1` 包保留为回放入口；
-`0.1.1` 包回显 `0.1.0`，`v0.1.1` 标签指向
+受测源码提交、证据提交和发布标签分别记录在发布身份清单与 Release 资产中。GitHub Release
+[`v0.5.1`](https://github.com/wenhuang2333/LIWENFuel/releases/tag/v0.5.1)（附注标签
+`0c5056ddefcc06e88757e9e5f72548a19154ca6d` → `9e777c6762c25298701e65bd0f04e6be165fbd8c`，
+`2026-12-26T07:00:01Z`）已通过 [`ci.yml` `51911487093`](https://github.com/wenhuang2333/LIWENFuel/actions/runs/51911487093)、
+[`ci.yml` `51911491096`](https://github.com/wenhuang2333/LIWENFuel/actions/runs/51911491096)、
+[`pages.yml` `51910431793`](https://github.com/wenhuang2333/LIWENFuel/actions/runs/51910431793)
+与 [`release-sign.yml` `51912540821`](https://github.com/wenhuang2333/LIWENFuel/actions/runs/51912540821)，
+并附 `provenance.json`（`20,571 B`，`sha256:a6731cee...`，`108` subjects，
+`assetsSourceDirty: false`）与 `provenance.sigstore.json`（`10,428 B`，`sha256:30c74b91...`），
+本地 `cosign v3.1.6` 验签输出 `Verified OK`。Mooncakes 注册表当前仍提供 `0.5.0`
+（记录见 `evidence/consumer-install.json`），待执行 `moon publish` 上架 `0.5.1` 后再更新
+`consumer-install.json` 并通过 `release_identity.py --verify --require-released`（当前退出 `1`）。
+仓库内 `evidence/release-identity.json` 仍保留 `v0.5.1` 发布前候选快照（`d8b8858`），
+历史 `evidence/provenance.sig` 为早期本地 OpenSSH Ed25519 归档。历史 `0.5.0`、`0.4.0`、
+`0.3.0`、`0.2.0` 与 `0.1.1` 包保留为回放入口；`0.1.1` 包回显 `0.1.0`，`v0.1.1` 标签指向
 `b64d439145a9d5b0df49fccfbea34c1b6c2218b3`。
 
 可执行文件字节随构建目录变化，本机实测同源二进制相差 128 字节，差异落在 Mach-O 段长度
