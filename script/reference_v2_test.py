@@ -78,9 +78,11 @@ def certificate(wit_text):
 def admit(decision="admit"):
     return {
         "schema_version": "admit-v2", "export": "run", "orig_sha256": ZERO,
-        "args": ["7"], "budget_fuel": 1000, "budget_depth": 64,
+        "args": [7], "budget_fuel": 1000, "budget_depth": 64,
         "budget_mem_pages": 4, "req_fuel": 900, "req_depth": 32,
         "req_mem_pages": 2, "decision": decision,
+        "exit_code": 0 if decision == "admit" else 20,
+        "violations": [] if decision == "admit" else ["tampered"],
     }
 
 
