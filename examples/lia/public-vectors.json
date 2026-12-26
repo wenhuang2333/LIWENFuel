@@ -401,8 +401,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.5.1\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n    { \"name\": \"wasmtime\", \"version\": \"unknown\", \"capability\": \"process_per_call\", \"can_classify_traps\": false, \"can_set_runtime_budget\": false }\n  ]\n}\n\n",
-                "stdout_sha256": "86c5562650794d83de1eccc6d005535c8e598cf31bcb1bcb24d7222070d20cb3",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.5.1\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
+                "stdout_sha256": "096e174f7c3d10c5d809777ff3ff218d9c05f95813a1557c794600d0ebec0481",
                 "report": {
                   "schema_version": "report-v1",
                   "tool": "liwenfuel@0.5.1",
@@ -476,15 +476,7 @@
                     "C3",
                     "C4"
                   ],
-                  "engines": [
-                    {
-                      "name": "wasmtime",
-                      "version": "unknown",
-                      "capability": "process_per_call",
-                      "can_classify_traps": false,
-                      "can_set_runtime_budget": false
-                    }
-                  ]
+                  "engines": []
                 },
                 "artifacts": null
               },
@@ -1122,8 +1114,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.5.1\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n    { \"name\": \"wasmtime\", \"version\": \"unknown\", \"capability\": \"process_per_call\", \"can_classify_traps\": false, \"can_set_runtime_budget\": false }\n  ]\n}\n\n",
-                "stdout_sha256": "86c5562650794d83de1eccc6d005535c8e598cf31bcb1bcb24d7222070d20cb3",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.5.1\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
+                "stdout_sha256": "096e174f7c3d10c5d809777ff3ff218d9c05f95813a1557c794600d0ebec0481",
                 "report": {
                   "schema_version": "report-v1",
                   "tool": "liwenfuel@0.5.1",
@@ -1197,15 +1189,7 @@
                     "C3",
                     "C4"
                   ],
-                  "engines": [
-                    {
-                      "name": "wasmtime",
-                      "version": "unknown",
-                      "capability": "process_per_call",
-                      "can_classify_traps": false,
-                      "can_set_runtime_budget": false
-                    }
-                  ]
+                  "engines": []
                 },
                 "artifacts": null
               },
@@ -1839,8 +1823,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.5.1\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n    { \"name\": \"wasmtime\", \"version\": \"unknown\", \"capability\": \"process_per_call\", \"can_classify_traps\": false, \"can_set_runtime_budget\": false }\n  ]\n}\n\n",
-                "stdout_sha256": "86c5562650794d83de1eccc6d005535c8e598cf31bcb1bcb24d7222070d20cb3",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.5.1\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
+                "stdout_sha256": "096e174f7c3d10c5d809777ff3ff218d9c05f95813a1557c794600d0ebec0481",
                 "report": {
                   "schema_version": "report-v1",
                   "tool": "liwenfuel@0.5.1",
@@ -1914,15 +1898,7 @@
                     "C3",
                     "C4"
                   ],
-                  "engines": [
-                    {
-                      "name": "wasmtime",
-                      "version": "unknown",
-                      "capability": "process_per_call",
-                      "can_classify_traps": false,
-                      "can_set_runtime_budget": false
-                    }
-                  ]
+                  "engines": []
                 },
                 "artifacts": null
               },
@@ -2556,8 +2532,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.5.1\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n    { \"name\": \"wasmtime\", \"version\": \"unknown\", \"capability\": \"process_per_call\", \"can_classify_traps\": false, \"can_set_runtime_budget\": false }\n  ]\n}\n\n",
-                "stdout_sha256": "86c5562650794d83de1eccc6d005535c8e598cf31bcb1bcb24d7222070d20cb3",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.5.1\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
+                "stdout_sha256": "096e174f7c3d10c5d809777ff3ff218d9c05f95813a1557c794600d0ebec0481",
                 "report": {
                   "schema_version": "report-v1",
                   "tool": "liwenfuel@0.5.1",
@@ -2631,15 +2607,7 @@
                     "C3",
                     "C4"
                   ],
-                  "engines": [
-                    {
-                      "name": "wasmtime",
-                      "version": "unknown",
-                      "capability": "process_per_call",
-                      "can_classify_traps": false,
-                      "can_set_runtime_budget": false
-                    }
-                  ]
+                  "engines": []
                 },
                 "artifacts": null
               },
@@ -3273,8 +3241,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.5.1\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n    { \"name\": \"wasmtime\", \"version\": \"unknown\", \"capability\": \"process_per_call\", \"can_classify_traps\": false, \"can_set_runtime_budget\": false }\n  ]\n}\n\n",
-                "stdout_sha256": "86c5562650794d83de1eccc6d005535c8e598cf31bcb1bcb24d7222070d20cb3",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.5.1\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
+                "stdout_sha256": "096e174f7c3d10c5d809777ff3ff218d9c05f95813a1557c794600d0ebec0481",
                 "report": {
                   "schema_version": "report-v1",
                   "tool": "liwenfuel@0.5.1",
@@ -3348,15 +3316,7 @@
                     "C3",
                     "C4"
                   ],
-                  "engines": [
-                    {
-                      "name": "wasmtime",
-                      "version": "unknown",
-                      "capability": "process_per_call",
-                      "can_classify_traps": false,
-                      "can_set_runtime_budget": false
-                    }
-                  ]
+                  "engines": []
                 },
                 "artifacts": null
               },
@@ -3987,8 +3947,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.5.1\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n    { \"name\": \"wasmtime\", \"version\": \"unknown\", \"capability\": \"process_per_call\", \"can_classify_traps\": false, \"can_set_runtime_budget\": false }\n  ]\n}\n\n",
-                "stdout_sha256": "86c5562650794d83de1eccc6d005535c8e598cf31bcb1bcb24d7222070d20cb3",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.5.1\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
+                "stdout_sha256": "096e174f7c3d10c5d809777ff3ff218d9c05f95813a1557c794600d0ebec0481",
                 "report": {
                   "schema_version": "report-v1",
                   "tool": "liwenfuel@0.5.1",
@@ -4062,15 +4022,7 @@
                     "C3",
                     "C4"
                   ],
-                  "engines": [
-                    {
-                      "name": "wasmtime",
-                      "version": "unknown",
-                      "capability": "process_per_call",
-                      "can_classify_traps": false,
-                      "can_set_runtime_budget": false
-                    }
-                  ]
+                  "engines": []
                 },
                 "artifacts": null
               },
@@ -4636,8 +4588,8 @@
                 "status": "ok",
                 "exit_code": 0,
                 "stderr": "",
-                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.5.1\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n    { \"name\": \"wasmtime\", \"version\": \"unknown\", \"capability\": \"process_per_call\", \"can_classify_traps\": false, \"can_set_runtime_budget\": false }\n  ]\n}\n\n",
-                "stdout_sha256": "86c5562650794d83de1eccc6d005535c8e598cf31bcb1bcb24d7222070d20cb3",
+                "stdout": "{\n  \"schema_version\": \"report-v1\",\n  \"tool\": \"liwenfuel@0.5.1\",\n  \"spec\": \"LFS-1\",\n  \"cost_model\": \"cost-v1\",\n  \"rule_id\": \"29c4f2e4f979920a\",\n  \"rule_sha256\": \"29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055\",\n  \"opcodes_covered\": 209,\n  \"enforcements\": [\"strict\", \"bounded_lazy\"],\n  \"verification_levels\": [\"structural\", \"original-bound\", \"conditional-bound\"],\n  \"cost_models\": [\n    { \"id\": \"cost-v1\", \"status\": \"frozen\", \"verifier_support\": \"supported\", \"table_fee\": \"table.grow/fill: fixed 100 (logical rate, not CPU work)\" },\n    { \"id\": \"cost-v2\", \"status\": \"evaluating\", \"verifier_support\": \"evaluating (receipts not yet issued under this id)\", \"table_fee\": \"table.grow/fill: base + per_element * n (candidate, not yet released)\" }\n  ],\n  \"adapters\": [\n    { \"adapter_id\": \"v8-same-instance\", \"capabilities\": { \"same_instance_execution\": true, \"pre_execution_budget\": true, \"post_execution_ledger\": true, \"trap_classification\": true, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasm5-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } },\n    { \"adapter_id\": \"wasmoon-process-per-call\", \"capabilities\": { \"same_instance_execution\": false, \"pre_execution_budget\": false, \"post_execution_ledger\": false, \"trap_classification\": false, \"memory_limit\": false, \"wall_clock_limit\": false } }\n  ],\n  \"conformance_levels\": [\"C0\", \"C1\", \"C2\", \"C3\", \"C4\"],\n  \"engines\": [\n  ]\n}\n\n",
+                "stdout_sha256": "096e174f7c3d10c5d809777ff3ff218d9c05f95813a1557c794600d0ebec0481",
                 "report": {
                   "schema_version": "report-v1",
                   "tool": "liwenfuel@0.5.1",
@@ -4711,15 +4663,7 @@
                     "C3",
                     "C4"
                   ],
-                  "engines": [
-                    {
-                      "name": "wasmtime",
-                      "version": "unknown",
-                      "capability": "process_per_call",
-                      "can_classify_traps": false,
-                      "can_set_runtime_budget": false
-                    }
-                  ]
+                  "engines": []
                 },
                 "artifacts": null
               },

@@ -107,6 +107,8 @@ def run_case(args, schema_validator, name, module, arguments, fuel, expected_exi
     # Public vectors execute only V8; optional engine discovery must not change the asset.
     env = os.environ.copy()
     env.pop("LIWENFUEL_WASM5", None)
+    env.pop("LIWENFUEL_WASMOON", None)
+    env.pop("LIWENFUEL_WASMTIME", None)
     process = subprocess.run(command, capture_output=True, text=True, timeout=60, env=env)
     if not output.exists():
         raise RuntimeError(f"{name}: adapter produced no manifest\n{process.stderr}")
