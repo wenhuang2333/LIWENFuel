@@ -262,7 +262,10 @@ def test_consumer_workflow():
 
 
 def test_ci_cache_contract():
-    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    full_workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    gate_match = re.search(r"(?ms)^  gate:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", full_workflow)
+    assert gate_match is not None, "gate job not found in ci.yml"
+    workflow = gate_match.group(1)
     cache_ref = "5a3ec84eff668545956fd18022155c47e93e2684"
     assert workflow.count(f"actions/cache@{cache_ref}") == 2
     steps = (
