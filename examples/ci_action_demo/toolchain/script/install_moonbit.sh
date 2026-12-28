@@ -5,9 +5,17 @@ ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 . "$ROOT/script/toolchain.lock"
 HOME_DIR=${MOON_HOME:-$HOME/.moon}
 case "$HOME_DIR" in
-  /*) ;;
+  /*|[A-Za-z]:/*|[A-Za-z]:\\*) ;;
   *) HOME_DIR="$PWD/$HOME_DIR" ;;
 esac
+
+sha256_check() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum -c -
+  else
+    shasum -a 256 -c -
+  fi
+}
 BIN_DIR="$HOME_DIR/bin"
 MANIFEST="$HOME_DIR/.liwenfuel-toolchain.sha256"
 TEMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/liwenfuel-moonbit.XXXXXX")
@@ -133,9 +141,9 @@ esac
 ARCHIVE="$TEMP_DIR/moonbit.tar.gz"
 CORE="$TEMP_DIR/core.tar.gz"
 curl -fsSL --retry 3 --retry-all-errors "https://cli.moonbitlang.com/binaries/latest/moonbit-$TARGET.tar.gz" -o "$ARCHIVE"
-printf '%s  %s\n' "$ARCHIVE_SHA256" "$ARCHIVE" | shasum -a 256 -c -
+printf '%s  %s\n' "$ARCHIVE_SHA256" "$ARCHIVE" | sha256_check
 curl -fsSL --retry 3 --retry-all-errors "https://cli.moonbitlang.com/cores/core-latest.tar.gz" -o "$CORE"
-printf '%s  %s\n' "$CORE_SHA256" "$CORE" | shasum -a 256 -c -
+printf '%s  %s\n' "$CORE_SHA256" "$CORE" | sha256_check
 
 mkdir -p "$HOME_DIR/lib"
 tar -xzf "$ARCHIVE" -C "$HOME_DIR"

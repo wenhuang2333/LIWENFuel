@@ -455,6 +455,13 @@ fn skip_gc_heaptype(
   let first = r.read_byte()
   let v = first.to_int()
   if v >= 0x40 && v < 0x80 {
+    if v == 0x69 || v == 0x74 {
+      let diag = match gc_heap_type_name(v) {
+        Some(name) => "exception handling (" + name + ")"
+        None => "exception handling"
+      }
+      raise LfError::Unsupported(diag, base + off)
+    }
     if v == 0x70 || v == 0x6F || gc_heap_type_name(v) != None {
       return
     }

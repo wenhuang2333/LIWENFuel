@@ -150,6 +150,7 @@ try {
     }
   }
 } catch (err) {
-  console.log(`SKIP contracts/v2 static check (${err.message})`);
+  failures++;
+  console.log(`FAIL contracts/v2 static check (${err.message})`);
 }
 process.exit(failures === 0 ? 0 : 1);

@@ -123,14 +123,14 @@ pub fn gc_cost_sites_second_v2(
 }
 
 ///|
-/// 第二规则查找：在 `gc-cost-v2` 的 24 条规则中线性扫描。
+/// 第二规则查找：在 `gc-cost-v2` 的 31 条规则（0x00–0x1E）中线性扫描。
 fn second_rule(subopcode : Int32) -> GcCostRule {
   for rule in gc_cost_rules_v2() {
     if rule.subopcode == subopcode {
       return rule
     }
   }
-  // 解码只产生 0x00–0x17，目录外站点不应出现；返回零规则让成本为空。
+  // 解码只产生 0x00–0x1E，目录外站点不应出现；返回零规则让成本为空。
   {
     subopcode,
     name: "unknown",

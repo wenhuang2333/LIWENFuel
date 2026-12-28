@@ -637,7 +637,7 @@ export function renderInstructions(state) {
     <div class="span-12">${card({
       title: t("instr.streamTitle"),
       span: 12,
-      actions: `<div class="toolbar" style="margin:0">${classPills}<input id="instruction-search" type="search" placeholder="${esc(t("instr.filterPlaceholder"))}" value="${esc(state.instructionQuery ?? "")}" /><span class="muted small" id="instruction-count">${esc(t("instr.count", { shown: fmtInt(shown), total: fmtInt(fn.body.instrs.length) }))}</span></div>`,
+      actions: `<div class="toolbar" style="margin:0">${classPills}<input id="instruction-search" type="search" aria-label="${esc(t("instr.filterPlaceholder"))}" placeholder="${esc(t("instr.filterPlaceholder"))}" value="${esc(state.instructionQuery ?? "")}" /><span class="muted small" id="instruction-count">${esc(t("instr.count", { shown: fmtInt(shown), total: fmtInt(fn.body.instrs.length) }))}</span></div>`,
       pad0: true,
       body: `${inspectorBar}${table([{ label: t("instr.colIndex"), num: true }, { label: t("common.offset"), num: true }, { label: t("instr.colOpcode") }, { label: t("instr.colMnemonic") }, { label: t("instr.colImmediates") }, { label: t("instr.colFeature") }, ...(costTable ? [{ label: t("instr.tableWeight"), num: true }] : []), { label: t("instr.colCharge") }], rows, { empty: t("instr.noInstructions") })}`,
     })}</div>
@@ -930,7 +930,7 @@ export function renderCost(state) {
             .map(([k, lbl]) => `<button type="button" class="lf-pill${costSort === k ? " is-active" : ""}" data-action="cost-sort" data-sort="${k}">${esc(lbl)}</button>`)
             .join("")}
         </div>
-        <input id="cost-search" type="search" placeholder="${esc(t("cost.filterPlaceholder"))}" value="${esc(state.costQuery ?? "")}" />
+        <input id="cost-search" type="search" aria-label="${esc(t("cost.filterPlaceholder"))}" placeholder="${esc(t("cost.filterPlaceholder"))}" value="${esc(state.costQuery ?? "")}" />
         <span class="muted small" id="cost-count">${esc(t("instr.count", { shown: fmtInt(filtered.length), total: fmtInt(rows.length) }))}</span>
       </div>`,
       pad0: true,

@@ -85,19 +85,29 @@ pub async fn stage_module(
 ///|
 /// Create a unique staging directory with owner-only permissions.
 pub async fn make_stage_dir(prefix : String) -> String {
-  let dir = @env.get_env_var("TMPDIR").unwrap_or(
-    @env.get_env_var("TEMP").unwrap_or(
-      @env.get_env_var("TMP").unwrap_or("/tmp"),
-    ),
-  )
+  let dir = match @env.get_env_var("TMPDIR") {
+    Some(d) if d != "" => d
+    _ =>
+      match @env.get_env_var("TEMP") {
+        Some(d) if d != "" => d
+        _ =>
+          match @env.get_env_var("TMP") {
+            Some(d) if d != "" => d
+            _ => if is_directory("/tmp") { "/tmp" } else { return "" }
+          }
+      }
+  }
   let mut made = ""
   let mut attempt = 0
+  let tag = temp_entropy_tag(prefix)
   while attempt < 64 && made == "" {
     let cand = dir +
       "/" +
       prefix +
       "-" +
       @env.now().to_string() +
+      "-" +
+      tag +
       "-" +
       attempt.to_string()
     let ok = try {

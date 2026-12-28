@@ -947,10 +947,9 @@ fn compute_helper_indices(c : Candidate, flags : PolicyFlags) -> HelperIdx {
 }
 
 ///|
-/// 取表元素引用类型（与生产端同口径）。
-fn table_reftype_v2(m : @wasm.Module, table_idx : Int32) -> Bytes {
-  let try_impl = fn() -> Bytes raise {
-    let funcref : Bytes = b"\x70"
+/// 取表元素引用类型（与生产端同口径）；解析失败返回 `None`（fail-closed）。
+fn table_reftype_v2(m : @wasm.Module, table_idx : Int32) -> Bytes? {
+  let try_impl = fn() -> Bytes? raise {
     let mut pos = 0
     for imp in m.imports {
       if imp.kind == 0x01 {
@@ -961,14 +960,14 @@ fn table_reftype_v2(m : @wasm.Module, table_idx : Int32) -> Bytes {
           if b.to_int() == 0x63 || b.to_int() == 0x64 {
             let _ = @wasm.read_heaptype_imm(r)
           }
-          return r.slice(start, r.offset())
+          return Some(r.slice(start, r.offset()))
         }
         pos = pos + 1
       }
     }
     let def_idx = table_idx - pos
     if def_idx != 0 {
-      return funcref
+      return None
     }
     let mut payload : Bytes? = None
     for (id, p) in m.passthrough {
@@ -978,12 +977,12 @@ fn table_reftype_v2(m : @wasm.Module, table_idx : Int32) -> Bytes {
     }
     let sec = match payload {
       Some(p) => p
-      None => return funcref
+      None => return None
     }
     let r = @wasm.Reader::new(sec)
     let n = @wasm.u32_index(@wasm.read_uleb32(r))
     if n == 0 {
-      return funcref
+      return None
     }
     let first = r.read_byte()
     if first.to_int() == 0x40 {
@@ -993,17 +992,17 @@ fn table_reftype_v2(m : @wasm.Module, table_idx : Int32) -> Bytes {
       if b.to_int() == 0x63 || b.to_int() == 0x64 {
         let _ = @wasm.read_heaptype_imm(r)
       }
-      return r.slice(start, r.offset())
+      return Some(r.slice(start, r.offset()))
     }
     if first.to_int() == 0x63 || first.to_int() == 0x64 {
       let start = r.offset() - 1
       let _ = @wasm.read_heaptype_imm(r)
-      return r.slice(start, r.offset())
+      return Some(r.slice(start, r.offset()))
     }
-    Bytes::from_array([first])
+    Some(Bytes::from_array([first]))
   }
   try try_impl() catch {
-    _ => b"\x70"
+    _ => None
   } noraise {
     v => v
   }
@@ -1017,7 +1016,7 @@ fn candidate_helpers(
   c : Candidate,
   h : HelperIdx,
   policy : @cost.PolicyIdentity,
-) -> Array[(@wasm.FuncBody, Array[Byte], Array[Byte])] {
+) -> Array[(@wasm.FuncBody, Array[Byte], Array[Byte])]? {
   let out : Array[(@wasm.FuncBody, Array[Byte], Array[Byte])] = []
   if c.need_canon {
     out.push((canon_f32_v2(), [0x7D], [0x7D]))
@@ -1042,7 +1041,10 @@ fn candidate_helpers(
       Some(q) => q.on_exceed
       None => @cost.QuotaExceedAction::TrapStatus
     }
-    let rt = table_reftype_v2(m, 0)
+    let rt = match table_reftype_v2(m, 0) {
+      Some(r) => r
+      None => return None
+    }
     let params : Array[Byte] = []
     for b in rt.to_array() {
       params.push(b)
@@ -1102,7 +1104,7 @@ fn candidate_helpers(
     out.push((trace_edges_get_v2(c.g_trace_edges), [], [0x7E]))
     out.push((trace_reset_v2(c.g_trace_hash, c.g_trace_edges), [], []))
   }
-  out
+  Some(out)
 }
 
 ///|
@@ -1207,8 +1209,19 @@ fn try_candidate(
   if c.f_base + h.count != n_imp_f + n_def {
     return None
   }
-  // 配额启用但候选声称没有守卫函数时，客体函数体不得含未经守卫的
-  // `memory.grow` / `table.grow`；否则守卫函数会被误当作客体函数。
+  // 配额/规范化启用但候选声称没有守卫/规范化辅助函数时，客体函数体不得含对应敏感指令。
+  if flags.has_nan && !c.need_canon {
+    let mut gi = 0
+    while gi < c.orig_def_funcs {
+      for ins in m.codes[gi].instrs {
+        if @wasm.needs_nan_canon_f32(ins.opcode) ||
+          @wasm.needs_nan_canon_f64(ins.opcode) {
+          return None
+        }
+      }
+      gi = gi + 1
+    }
+  }
   if flags.has_mem && !c.need_mem {
     let mut gi = 0
     while gi < c.orig_def_funcs {
@@ -1269,7 +1282,10 @@ fn try_candidate(
     }
     gi = gi + 1
   }
-  let helper_specs = candidate_helpers(m, flags, c, h, policy)
+  let helper_specs = match candidate_helpers(m, flags, c, h, policy) {
+    Some(hs) => hs
+    None => return None
+  }
   let tail_entries = block_types.length() + helper_specs.length()
   if m.types.length() < tail_entries {
     return None

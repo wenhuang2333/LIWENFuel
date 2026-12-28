@@ -5,6 +5,9 @@
   "type": "module",
   "description": "LIWENFuel Studio: local-only WebAssembly cost and verification analysis UI",
   "license": "Apache-2.0",
+  "engines": {
+    "node": ">=21"
+  },
   "scripts": {
     "serve": "node tools/serve.mjs",
     "sync:web-core": "node tools/sync-web-core.mjs",

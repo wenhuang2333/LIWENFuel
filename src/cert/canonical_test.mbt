@@ -308,3 +308,30 @@ test "R-01 unknown enum value is rejected" {
     None => abort("syntactically valid schema_version should parse")
   }
 }
+
+///|
+/// P3 回归：cert-v1 非负整数字段必须拒绝负数。
+test "p3: cert-v1 rejects negative counts and fuel fields" {
+  for
+    key in [
+      "start_fuel", "max_segment_cost", "max_overrun_fuel", "opcode_coverage", "charge_points",
+    ] {
+    let bad = cert_with_raw_int(key, "-1")
+    let rejected = try {
+      let _ = @cert.parse_certificate_strict(bad)
+      false
+    } catch {
+      @cert.CertError::CertBadField(k, _) => k == key
+      _ => false
+    } noraise {
+      x => x
+    }
+    assert_true(rejected)
+  }
+}
+
+///|
+/// P3 回归：json_escape 保留合法代理对，不向 unsafe_to_char 传递孤立代理项。
+test "p3: json_escape handles emoji surrogate pair cleanly" {
+  assert_eq(@cert.json_escape("a😀b"), "a😀b")
+}

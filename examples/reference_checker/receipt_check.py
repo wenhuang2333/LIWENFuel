@@ -48,6 +48,24 @@ REQUIRED = (
 INT_FIELDS = ("budget", "start_fuel", "fuel_before", "fuel_after", "charged")
 BOOL_FIELDS = ("erased_bytes_equal", "budget_explicit", "trapped")
 CERT_V2_SECTION = "liwenfuel.cert.v2"
+CERT_V2_MAX_BYTES = 32768
+I64_MAX = 2**63 - 1
+I64_MIN = -(2**63)
+I32_MAX = 2**31 - 1
+CERT_V2_COST_MODELS = ("cost-v1", "cost-v2")
+CERT_V2_SUPPORT_PROFILES = ("core-mvp.1", "core-lfs2.1", "gc-restricted-2")
+CERT_V2_I64_FIELDS = (
+    "start_fuel", "charge_points", "max_segment_cost",
+    "max_overrun_fuel", "max_coalesce_slack",
+)
+CERT_V2_I32_FIELDS = ("max_stack_limit", "max_mem_pages", "max_tbl_elems")
+WITNESS_KEYS = ("functions", "max_coalesce_slack", "schema_version")
+WITNESS_FUNC_KEYS = (
+    "coalesced_regions", "elided_leaf_stack", "elided_nan_sites",
+    "func_index", "leaf_callee_margin",
+)
+WITNESS_REGION_KEYS = ("end_idx", "hoisted_cost", "max_cost", "min_cost", "start_idx")
+WITNESS_NAN_KEYS = ("instr_idx", "reason")
 CERT_V2_KEYS = (
     "abi_sha256 abi_version charge_points cost_model_id enabled_passes "
     "erased_sha256 max_coalesce_slack max_mem_pages max_overrun_fuel "
@@ -253,15 +271,20 @@ def reject_json_constant(token):
     raise ValueError("non-standard JSON constant: " + token)
 
 
-def read_uleb(data, pos):
+def read_uleb(data, pos, max_bits=32):
     result, shift = 0, 0
     while True:
         if pos >= len(data):
             raise ValueError("truncated ULEB")
-        if shift > 63:
-            raise ValueError("ULEB exceeds 64-bit width")
+        if shift >= max_bits:
+            raise ValueError("ULEB exceeds %d-bit width" % max_bits)
         byte = data[pos]
         pos += 1
+        rem_bits = max_bits - shift
+        if rem_bits < 7 and (byte & ~((1 << rem_bits) - 1)) != 0:
+            raise ValueError("ULEB overflows %d-bit range" % max_bits)
+        if shift > 0 and byte == 0:
+            raise ValueError("non-canonical ULEB encoding")
         result |= (byte & 0x7F) << shift
         if not byte & 0x80:
             return result, pos
@@ -276,12 +299,12 @@ def cert_payload_from_wasm(data):
     while pos < len(data):
         section_id = data[pos]
         pos += 1
-        size, pos = read_uleb(data, pos)
+        size, pos = read_uleb(data, pos, max_bits=32)
         end = pos + size
         if end > len(data):
             raise ValueError("section overruns module")
         if section_id == 0:
-            name_len, name_pos = read_uleb(data, pos)
+            name_len, name_pos = read_uleb(data, pos, max_bits=32)
             if name_pos + name_len > end:
                 raise ValueError("custom section name overruns section")
             name = data[name_pos:name_pos + name_len]
@@ -289,6 +312,10 @@ def cert_payload_from_wasm(data):
                 if found is not None:
                     raise ValueError("duplicate " + CERT_V2_SECTION + " custom section")
                 found = data[name_pos + name_len:end]
+                if len(found) > CERT_V2_MAX_BYTES:
+                    raise ValueError(
+                        CERT_V2_SECTION + " exceeds %d bytes" % CERT_V2_MAX_BYTES
+                    )
         pos = end
     if found is None:
         raise ValueError("missing " + CERT_V2_SECTION + " custom section")
@@ -308,22 +335,69 @@ def ruleset_v2_sha256(cert):
     return hashlib.sha256(body.encode("utf-8")).hexdigest()
 
 
+def _check_exact_keys(obj, allowed, what):
+    if not isinstance(obj, dict):
+        fail(what + " must be a JSON object")
+    missing = [k for k in allowed if k not in obj]
+    if missing:
+        fail(what + " missing keys: " + ", ".join(missing))
+    extra = sorted(set(obj) - set(allowed))
+    if extra:
+        fail(what + " unexpected keys: " + ", ".join(extra))
+
+
+def _check_int_range(val, low, high, what):
+    if not isinstance(val, int) or isinstance(val, bool) or not (low <= val <= high):
+        fail(what + " must be an integer in [%d, %d]" % (low, high))
+
+
 def canonical_witness(value):
-    """Compact canonical JSON for `opt-witness-v1` (explicit key order)."""
+    """Compact canonical JSON for `opt-witness-v1` (explicit key order, strict keys)."""
+    _check_exact_keys(value, WITNESS_KEYS, "witness")
+    if value["schema_version"] != "opt-witness-v1":
+        fail("witness schema_version must be opt-witness-v1")
+    _check_int_range(value["max_coalesce_slack"], 0, I64_MAX, "witness.max_coalesce_slack")
+    if not isinstance(value["functions"], list):
+        fail("witness.functions must be a list")
+
     def ordered(obj, keys):
         return {key: obj[key] for key in keys}
 
     funcs = []
-    for func in value["functions"]:
+    for fi, func in enumerate(value["functions"]):
+        _check_exact_keys(func, WITNESS_FUNC_KEYS, "witness.functions[%d]" % fi)
+        _check_int_range(func["func_index"], 0, I32_MAX, "witness.functions[%d].func_index" % fi)
+        if not isinstance(func["elided_leaf_stack"], bool):
+            fail("witness.functions[%d].elided_leaf_stack must be bool" % fi)
+        _check_int_range(
+            func["leaf_callee_margin"], 0, I32_MAX,
+            "witness.functions[%d].leaf_callee_margin" % fi,
+        )
+        if not isinstance(func["coalesced_regions"], list):
+            fail("witness.functions[%d].coalesced_regions must be a list" % fi)
+        regions = []
+        for ri, r in enumerate(func["coalesced_regions"]):
+            label = "witness.functions[%d].coalesced_regions[%d]" % (fi, ri)
+            _check_exact_keys(r, WITNESS_REGION_KEYS, label)
+            _check_int_range(r["start_idx"], 0, I32_MAX, label + ".start_idx")
+            _check_int_range(r["end_idx"], r["start_idx"], I32_MAX, label + ".end_idx")
+            for k in ("hoisted_cost", "min_cost", "max_cost"):
+                _check_int_range(r[k], 0, I64_MAX, label + "." + k)
+            regions.append(ordered(r, WITNESS_REGION_KEYS))
+        if not isinstance(func["elided_nan_sites"], list):
+            fail("witness.functions[%d].elided_nan_sites must be a list" % fi)
+        nan_sites = []
+        for si, s in enumerate(func["elided_nan_sites"]):
+            label = "witness.functions[%d].elided_nan_sites[%d]" % (fi, si)
+            _check_exact_keys(s, WITNESS_NAN_KEYS, label)
+            _check_int_range(s["instr_idx"], 0, I32_MAX, label + ".instr_idx")
+            if not isinstance(s["reason"], str) or len(s["reason"]) == 0:
+                fail(label + ".reason must be a non-empty string")
+            nan_sites.append(ordered(s, WITNESS_NAN_KEYS))
         funcs.append({
-            "coalesced_regions": [
-                ordered(r, ("end_idx", "hoisted_cost", "max_cost",
-                            "min_cost", "start_idx"))
-                for r in func["coalesced_regions"]],
+            "coalesced_regions": regions,
             "elided_leaf_stack": func["elided_leaf_stack"],
-            "elided_nan_sites": [
-                ordered(s, ("instr_idx", "reason"))
-                for s in func["elided_nan_sites"]],
+            "elided_nan_sites": nan_sites,
             "func_index": func["func_index"],
             "leaf_callee_margin": func["leaf_callee_margin"],
         })
@@ -335,7 +409,7 @@ def canonical_witness(value):
     return json.dumps(doc, ensure_ascii=False, separators=(",", ":"))
 
 
-def check_cert_v2(doc, original, witness, pins):
+def check_cert_v2(doc, original, witness, pins, raw_bytes=None):
     checks, mismatches = [], []
     expect = make_expect(checks, mismatches)
     if not isinstance(doc, dict):
@@ -346,6 +420,13 @@ def check_cert_v2(doc, original, witness, pins):
     expect("fields.no-extras", not extra, "unexpected " + ", ".join(extra))
     if mismatches:
         return checks, mismatches
+    if raw_bytes is not None:
+        expect("format.size", len(raw_bytes) <= CERT_V2_MAX_BYTES,
+               str(len(raw_bytes)))
+        # Compact JSON byte equality (rejects whitespace, \uXXXX escapes, non-canonical numbers).
+        compact = json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        expect("format.canonical-json", compact == raw_bytes,
+               "payload bytes differ from compact canonical JSON")
     expect("identity.schema", doc["schema_version"] == "cert-v2",
            str(doc["schema_version"]))
     expect("identity.spec", doc["spec"] == "LFS-2", str(doc["spec"]))
@@ -353,6 +434,14 @@ def check_cert_v2(doc, original, witness, pins):
            str(doc["spec_version"]))
     expect("identity.abi", doc["abi_version"] == "lfs-abi-v2",
            str(doc["abi_version"]))
+    expect("identity.cost-model-id", doc["cost_model_id"] in CERT_V2_COST_MODELS,
+           str(doc["cost_model_id"]))
+    expect("identity.support-profile",
+           doc["support_profile"] in CERT_V2_SUPPORT_PROFILES,
+           str(doc["support_profile"]))
+    expect("identity.tool",
+           isinstance(doc["tool"], str) and len(doc["tool"]) > 0,
+           str(doc["tool"]))
     for key in CERT_V2_HEX:
         value = doc.get(key)
         expect("format." + key,
@@ -370,24 +459,25 @@ def check_cert_v2(doc, original, witness, pins):
         sha = hashlib.sha256(canonical_witness(witness).encode("utf-8")).hexdigest()
         expect("witness.recompute", sha == doc["opt_witness_sha256"],
                "canonical " + sha + " cert " + doc["opt_witness_sha256"])
-    for key in ("start_fuel", "charge_points", "max_segment_cost",
-                "max_overrun_fuel", "max_coalesce_slack", "max_stack_limit",
-                "max_mem_pages", "max_tbl_elems"):
-        if key in doc:
-            val = doc[key]
-            expect("format." + key,
-                   isinstance(val, int) and not isinstance(val, bool) and val >= 0,
-                   str(val))
-    if "enabled_passes" in doc:
-        ep = doc["enabled_passes"]
-        expect("format.enabled_passes",
-               isinstance(ep, list) and all(isinstance(x, str) for x in ep),
-               str(ep))
+    for key in CERT_V2_I64_FIELDS:
+        val = doc[key]
+        expect("format." + key,
+               isinstance(val, int) and not isinstance(val, bool)
+               and 0 <= val <= I64_MAX, str(val))
+    for key in CERT_V2_I32_FIELDS:
+        val = doc[key]
+        expect("format." + key,
+               isinstance(val, int) and not isinstance(val, bool)
+               and 0 <= val <= I32_MAX, str(val))
+    ep = doc["enabled_passes"]
+    expect("format.enabled_passes",
+           isinstance(ep, list) and all(isinstance(x, str) for x in ep),
+           str(ep))
+    expect("modules.erased", doc["erased_sha256"] == doc["orig_sha256"],
+           doc["erased_sha256"])
     if original is not None:
         expect("modules.orig", doc["orig_sha256"] == original,
                "cert " + doc["orig_sha256"] + " file " + original)
-        expect("modules.erased", doc["erased_sha256"] == doc["orig_sha256"],
-               doc["erased_sha256"])
     return checks, mismatches
 
 
@@ -417,23 +507,37 @@ def check_admit_v2(doc, original, pins):
     expect("format.violations",
            isinstance(violations, list) and all(isinstance(v, str) for v in violations),
            str(violations))
+    if doc["decision"] == "admit" and isinstance(violations, list):
+        expect("decision.admit-no-violations", len(violations) == 0,
+               str(violations))
     expect("format.export", isinstance(doc["export"], str), str(doc["export"]))
     args_val = doc["args"]
     expect("format.args",
            isinstance(args_val, list)
-           and all(isinstance(v, int) and not isinstance(v, bool) for v in args_val),
+           and all(
+               isinstance(v, int) and not isinstance(v, bool)
+               and I64_MIN <= v <= I64_MAX
+               for v in args_val
+           ),
            str(args_val))
     if "orig_sha256" in doc:
         val = doc["orig_sha256"]
         expect("format.orig_sha256",
                isinstance(val, str) and bool(HEX64.match(val)), str(val))
+    i64_names = ("req_fuel", "req_mem_pages", "budget_fuel", "budget_mem_pages")
+    i32_names = ("req_depth", "budget_depth")
     names = ("req_fuel", "req_depth", "req_mem_pages",
              "budget_fuel", "budget_depth", "budget_mem_pages")
-    for key in names:
+    for key in i64_names:
         value = doc.get(key)
         expect("format." + key,
-               isinstance(value, int) and not isinstance(value, bool) and value >= 0,
-               str(value))
+               isinstance(value, int) and not isinstance(value, bool)
+               and 0 <= value <= I64_MAX, str(value))
+    for key in i32_names:
+        value = doc.get(key)
+        expect("format." + key,
+               isinstance(value, int) and not isinstance(value, bool)
+               and 0 <= value <= I32_MAX, str(value))
     if any(not isinstance(doc.get(key), int) or isinstance(doc.get(key), bool)
            for key in names):
         return checks, mismatches
@@ -455,12 +559,13 @@ def check_admit_v2(doc, original, pins):
 def load_document(path):
     data = path.read_bytes()
     if data[:4] == b"\x00asm":
-        return True, json.loads(cert_payload_from_wasm(data).decode("utf-8"),
-                                object_pairs_hook=reject_duplicates,
-                                parse_constant=reject_json_constant)
-    return False, json.loads(data.decode("utf-8"),
-                             object_pairs_hook=reject_duplicates,
-                             parse_constant=reject_json_constant)
+        raw = cert_payload_from_wasm(data)
+        return True, raw, json.loads(raw.decode("utf-8"),
+                                     object_pairs_hook=reject_duplicates,
+                                     parse_constant=reject_json_constant)
+    return False, data, json.loads(data.decode("utf-8"),
+                                   object_pairs_hook=reject_duplicates,
+                                   parse_constant=reject_json_constant)
 
 
 def emit(report, as_json):
@@ -505,7 +610,7 @@ def main():
         print("receipt-check: missing receipt or module file", file=sys.stderr)
         return 2
     try:
-        is_wasm, doc = load_document(receipt_path)
+        is_wasm, raw_bytes, doc = load_document(receipt_path)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         print("receipt-check: cannot parse receipt: " + str(exc), file=sys.stderr)
         return 2
@@ -539,7 +644,9 @@ def main():
                 return 2
         try:
             if mode == "cert-v2":
-                checks, mismatches = check_cert_v2(doc, original, witness, pins)
+                checks, mismatches = check_cert_v2(
+                    doc, original, witness, pins, raw_bytes=raw_bytes
+                )
             else:
                 checks, mismatches = check_admit_v2(doc, original, pins)
         except (KeyError, TypeError, ValueError) as exc:

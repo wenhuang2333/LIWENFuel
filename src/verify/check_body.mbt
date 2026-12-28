@@ -15,6 +15,15 @@ pub fn check_v2(
 ) -> Unit {
   let used : Array[Bool] = Array::make(scan.charges.length(), false)
   for seg in scan.segments {
+    if seg.cost < 0 {
+      violations.push({
+        code: "VF-202",
+        func: func_index,
+        offset: seg.start,
+        message: "segment cost overflowed i32",
+      })
+      continue
+    }
     // 找到 pos == seg.start 的扣费记录
     let mut found = -1
     let mut k = 0
@@ -314,27 +323,8 @@ pub fn check_v3(
     }
     fi = fi + 1
   }
-  // 原代码不得访问新增全局（VF-302）：检查擦除后的函数体
-  let mut g = 0
-  while g < erased_bodies.length() {
-    for instr in erased_bodies[g] {
-      if instr.opcode == 0x23 || instr.opcode == 0x24 {
-        match instr.imm {
-          @wasm.Imm::Idx(i) =>
-            if i == abi.fuel_global || i == abi.status_global {
-              violations.push({
-                code: "VF-302",
-                func: g,
-                offset: instr.offset,
-                message: "original code accesses ABI global",
-              })
-            }
-          _ => ()
-        }
-      }
-    }
-    g = g + 1
-  }
+  // 原代码不得访问新增全局或直接调用/引用 ABI 辅助函数（VF-302）：检查擦除后的函数体
+  check_abi_isolation(erased_bodies, abi, violations)
   // 非追加式改动（VF-303）：原导出前缀必须保留
   let n_exp = orig.exports.length()
   if instrumented.exports.length() < n_exp {
@@ -543,6 +533,62 @@ fn bytes_equal(a : Bytes, b : Bytes) -> Bool {
     i = i + 1
   }
   true
+}
+
+///|
+/// 校验客体擦除后函数体未直接访问 ABI 全局或调用/引用 ABI 辅助函数（VF-302）。
+///
+/// 同时服务于 `original-bound` 与 `structural` 两种模式；
+/// 合法的计量片段与 `F_DYN_*` 调用在进入前已由 `scan_function` 擦除。
+fn check_abi_isolation(
+  erased_bodies : Array[Array[@wasm.Instr]],
+  abi : Abi,
+  violations : Array[Violation],
+) -> Unit {
+  let mut g = 0
+  while g < erased_bodies.length() {
+    for instr in erased_bodies[g] {
+      if instr.opcode == 0x23 || instr.opcode == 0x24 {
+        match instr.imm {
+          @wasm.Imm::Idx(i) =>
+            if i >= 0 && (i == abi.fuel_global || i == abi.status_global) {
+              violations.push({
+                code: "VF-302",
+                func: g,
+                offset: instr.offset,
+                message: "original code accesses ABI global",
+              })
+            }
+          _ => ()
+        }
+      } else if instr.opcode == 0x10 ||
+        instr.opcode == 0x12 ||
+        instr.opcode == 0xD2 {
+        match instr.imm {
+          @wasm.Imm::Idx(i) =>
+            if i >= 0 &&
+              (
+                i == abi.exhaust_func ||
+                i == abi.fuel_get ||
+                i == abi.fuel_set ||
+                i == abi.status ||
+                i == abi.dyn_grow ||
+                i == abi.dyn_bulk8 ||
+                i == abi.dyn_bulk1
+              ) {
+              violations.push({
+                code: "VF-302",
+                func: g,
+                offset: instr.offset,
+                message: "original code references ABI helper function",
+              })
+            }
+          _ => ()
+        }
+      }
+    }
+    g = g + 1
+  }
 }
 
 ///|

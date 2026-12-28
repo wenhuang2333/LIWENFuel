@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
+    <a class="skip-link" href="#view">Skip to main content</a>
     <div class="app">
       <header class="topbar">
         <div class="brand">
@@ -103,7 +104,7 @@
           </div>
         </aside>
 
-        <main id="view" class="view" aria-live="polite"></main>
+        <main id="view" class="view" tabindex="-1"></main>
       </div>
 
       <footer class="statusbar">
@@ -112,7 +113,7 @@
             <path d="M6.2 5.4 5.1 9.2M17.8 5.4l1.1 3.8M6 9c-1.2 1.3-1.8 3-1.8 4.8 0 1.8 1.2 3.2 3 3.2h9.6c1.8 0 3-1.4 3-3.2 0-1.8-.6-3.5-1.8-4.8" />
             <path d="M9.2 13.2h.01M14.8 13.2h.01M10.8 16c.7.5 1.7.5 2.4 0M4.2 12.2H1.8M19.8 12.2h2.4" />
           </svg>
-          <span id="status-text" data-i18n="app.waiting">等待载入模块或报告</span>
+          <span id="status-text" data-i18n="app.waiting" aria-live="polite">等待载入模块或报告</span>
         </span>
         <span class="statusbar-right">
           <span id="status-rule">rule —</span>
@@ -141,7 +142,7 @@
             <circle cx="11" cy="11" r="6.5" />
             <path d="m16 16 4.5 4.5" />
           </svg>
-          <input id="cmdk-input" type="search" autocomplete="off" spellcheck="false" />
+          <input id="cmdk-input" type="search" autocomplete="off" spellcheck="false" data-i18n-aria="cmdk.placeholder" aria-label="Search views, functions, samples" />
           <kbd class="small mono muted">ESC</kbd>
         </div>
         <ul id="cmdk-results" class="cmdk-results"></ul>

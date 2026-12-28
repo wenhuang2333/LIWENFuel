@@ -16,12 +16,15 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 
 import { decodeModule, validateModuleShape } from "../src/wasm.js";
 import { classifyReport, ANALYSIS_FORMAT, BUNDLE_FORMAT } from "../src/reports.js";
@@ -32,9 +35,14 @@ function arg(name) {
   return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : null;
 }
 
-function fail(message) {
+function fail(message, code = 2) {
   console.error("collect: " + message);
-  process.exit(2);
+  process.exit(code);
+}
+
+function failRuntime(message) {
+  cleanupStage();
+  fail(message, 1);
 }
 
 const cli = arg("--cli");
@@ -57,7 +65,7 @@ let module;
 try {
   module = decodeModule(wasmBytes);
 } catch (err) {
-  fail("cannot decode " + wasmPath + ": " + err.message);
+  fail("cannot decode " + wasmPath + ": " + err.message, 1);
 }
 
 const outManifestPath = join(outDir, "manifest.json");
@@ -86,16 +94,59 @@ if (existsSync(outDir)) {
     }
   }
 }
-mkdirSync(outDir, { recursive: true });
+const stageParent = dirname(outDir);
+mkdirSync(stageParent, { recursive: true });
+const stageDir = mkdtempSync(join(stageParent, ".liwenfuel-collect-"));
+let stageCleaned = false;
+function cleanupStage() {
+  if (stageCleaned) return;
+  stageCleaned = true;
+  try {
+    rmSync(stageDir, { recursive: true, force: true });
+  } catch {
+    /* best effort */
+  }
+}
+process.on("exit", cleanupStage);
+
+function sanitizeText(text) {
+  let out = String(text ?? "");
+  for (const [raw, token] of [
+    [stageDir, "<bundle>"],
+    [outDir, "<bundle>"],
+    [wasmPath, "<wasm>"],
+    [cliPath, "<cli>"],
+  ]) {
+    if (raw) out = out.replaceAll(raw, token);
+  }
+  return out;
+}
+
+function sanitizeArg(value) {
+  if (value === cliPath) return "<cli>";
+  if (value === wasmPath) return "<wasm>";
+  for (const base of [stageDir, outDir]) {
+    if (value === base) return "<bundle>";
+    if (value.startsWith(base + "/") || value.startsWith(base + "\\")) {
+      return "<bundle>/" + value.slice(base.length + 1).replaceAll("\\", "/");
+    }
+  }
+  return value;
+}
 
 const commands = [];
 function run(args, label) {
-  const res = spawnSync(cliPath, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const res = spawnSync(cliPath, args, {
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: 30_000,
+  });
+  const stderr = sanitizeText(res.error ? res.error.message : (res.stderr ?? "")).trim().slice(0, 400);
   const record = {
     label,
-    argv: [cliPath, ...args],
-    exit: res.status,
-    stderr: (res.stderr ?? "").trim().slice(0, 400),
+    argv: ["<cli>", ...args.map(sanitizeArg)],
+    exit: res.status ?? (res.error ? -1 : 1),
+    stderr,
   };
   commands.push(record);
   return res;
@@ -111,12 +162,12 @@ const limitations = [
 
 function writeJson(name, value) {
   const exactIntegers = (_, field) => typeof field === "bigint" ? JSON.rawJSON(field.toString()) : field;
-  writeFileSync(join(outDir, name), JSON.stringify(value, exactIntegers, 2) + "\n");
+  writeFileSync(join(stageDir, name), JSON.stringify(value, exactIntegers, 2) + "\n");
   return name;
 }
 
 function fileRecord(name, kind, extra = {}) {
-  const bytes = readFileSync(join(outDir, name));
+  const bytes = readFileSync(join(stageDir, name));
   return {
     file: name,
     kind,
@@ -127,8 +178,8 @@ function fileRecord(name, kind, extra = {}) {
 }
 
 // 1. Use one snapshot for every command and for the manifest digest.
-const originalPath = join(outDir, "module.wasm");
-if (originalPath === wasmPath) fail("output module would overwrite the input");
+const originalPath = join(stageDir, "module.wasm");
+if (resolve(join(outDir, "module.wasm")) === wasmPath) fail("output module would overwrite the input");
 writeFileSync(originalPath, wasmBytes);
 
 let inspectRes = run(["inspect", originalPath, "--analysis", "--json"], "inspect");
@@ -136,43 +187,52 @@ if (inspectRes.status !== 0 && /unknown option.*--analysis/i.test(inspectRes.std
   commands.pop();
   inspectRes = run(["inspect", originalPath, "--json"], "inspect");
 }
-if (inspectRes.status !== 0) fail("inspect failed: " + (inspectRes.stderr || inspectRes.stdout));
+if (inspectRes.status !== 0) failRuntime("inspect failed: " + sanitizeText(inspectRes.error?.message || inspectRes.stderr || inspectRes.stdout));
 let inspectJson;
 try {
-  inspectJson = parseJson(inspectRes.stdout);
+  inspectJson = parseJson(inspectRes.stdout ?? "");
 } catch (err) {
-  fail("inspect output is not JSON: " + err.message);
+  failRuntime("inspect output is not JSON: " + err.message);
 }
-writeFileSync(join(outDir, "inspect.json"), inspectRes.stdout);
+writeFileSync(join(stageDir, "inspect.json"), inspectRes.stdout ?? "");
 
 // 2. Cost table.
 const costRes = run(["cost-table", "--json"], "cost-table");
-if (costRes.status !== 0) fail("cost-table failed: " + (costRes.stderr || costRes.stdout));
+if (costRes.status !== 0) failRuntime("cost-table failed: " + sanitizeText(costRes.error?.message || costRes.stderr || costRes.stdout));
 let costTable;
 try {
-  costTable = parseJson(costRes.stdout);
+  costTable = parseJson(costRes.stdout ?? "");
 } catch (err) {
-  fail("cost-table output is not JSON: " + err.message);
+  failRuntime("cost-table output is not JSON: " + err.message);
 }
-writeFileSync(join(outDir, "cost-table.json"), costRes.stdout);
+writeFileSync(join(stageDir, "cost-table.json"), costRes.stdout ?? "");
 
 // 3. Instrument.
-const meteredPath = join(outDir, "metered.wasm");
-const instrumentPath = join(outDir, "instrument.json");
+const meteredPath = join(stageDir, "metered.wasm");
+const instrumentPath = join(stageDir, "instrument.json");
 const instrumentRes = run(["instrument", originalPath, "-o", meteredPath, "--report", instrumentPath], "instrument");
-if (instrumentRes.status !== 0) fail("instrument failed: " + (instrumentRes.stderr || instrumentRes.stdout));
+if (instrumentRes.status !== 0) failRuntime("instrument failed: " + sanitizeText(instrumentRes.error?.message || instrumentRes.stderr || instrumentRes.stdout));
 let instrument;
 try {
   instrument = parseJson(readFileSync(instrumentPath, "utf8"));
 } catch (err) {
-  fail("instrument report is not JSON: " + err.message);
+  failRuntime("instrument report is not JSON: " + err.message);
 }
 
 // 4. Verify the metered module against the original.
 const verifyRes = run(["verify", meteredPath, "--original", originalPath, "--json"], "verify");
-writeFileSync(join(outDir, "verify.json"), verifyRes.stdout);
+const verifyStdout = verifyRes.stdout ?? "";
+if (verifyStdout.trim().length === 0) {
+  failRuntime(`verify produced no JSON (exit ${verifyRes.status ?? -1}): ${sanitizeText(verifyRes.error?.message || verifyRes.stderr)}`);
+}
+try {
+  parseJson(verifyStdout);
+} catch (err) {
+  failRuntime(`verify output is not JSON (exit ${verifyRes.status ?? -1}): ${err.message}`);
+}
+writeFileSync(join(stageDir, "verify.json"), verifyStdout);
 if (verifyRes.status !== 0 && verifyRes.status !== 3) {
-  warnings.push(`verify exited ${verifyRes.status}: ${verifyRes.stderr || "no diagnostic"}`);
+  warnings.push(`verify exited ${verifyRes.status}: ${sanitizeText(verifyRes.error?.message || verifyRes.stderr || "no diagnostic")}`);
 }
 
 // 5. Per-function segment plans from the original module.
@@ -183,12 +243,12 @@ for (let i = 0; !corePlan && i < module.definedFunctions.length; i++) {
   const res = run(["inspect", originalPath, "--segments", String(i)], `segments[${i}]`);
   if (res.status !== 0) {
     segmentParseFailures++;
-    warnings.push(`segments[${i}] exited ${res.status}`);
+    warnings.push(`segments[${i}] exited ${res.status ?? -1}`);
     segmentsByCodeIndex.push([]);
     continue;
   }
   const segments = [];
-  for (const line of res.stdout.split(/\r?\n/)) {
+  for (const line of (res.stdout ?? "").split(/\r?\n/)) {
     const m = /^\s*seg start=(\d+) cost=(\d+) offset=(-?\d+)\s*$/.exec(line);
     if (m) {
       segments.push({ start_index: Number(m[1]), cost: Number(m[2]), offset: Number(m[3]) });
@@ -214,7 +274,7 @@ for (let i = 0; i < exportNames.length; i++) {
     continue;
   }
   const fileName = `bound-${i}-${name.replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 32) || "export"}.json`;
-  writeFileSync(join(outDir, fileName), text + "\n");
+  writeFileSync(join(stageDir, fileName), text + "\n");
   const cls = classifyReport(text, fileName);
   if (cls.kind !== "bound" || cls.fatal) {
     boundErrors.push({ export: name, exit: res.status, stderr: "bound output did not classify as a bound report" });
@@ -227,7 +287,7 @@ for (let i = 0; i < exportNames.length; i++) {
 const issues = [];
 if (corePlan && (corePlan.source_sha256 !== wasmSha || corePlan.policy !== instrument.enforcement ||
     !Array.isArray(corePlan.functions) || corePlan.functions.length !== module.definedFunctions.length)) {
-  fail("inspect analysis does not match the instrument plan and source");
+  failRuntime("inspect analysis does not match the instrument plan and source");
 }
 if (instrument.rule_id !== inspectJson.rule_id || instrument.rule_id !== costTable.rule_id) {
   issues.push("rule_id differs between instrument, inspect and cost-table");
@@ -253,12 +313,12 @@ let observedOffsetShift = false;
 const analysisFunctions = module.definedFunctions.map((fn, i) => {
   const instrs = fn.body?.instrs ?? [];
   const plan = corePlan?.functions[i];
-  if (plan && plan.code_index !== i) fail(`inspect analysis has the wrong code index at function ${i}`);
+  if (plan && plan.code_index !== i) failRuntime(`inspect analysis has the wrong code index at function ${i}`);
   const segments = (plan?.segments ?? segmentsByCodeIndex[i]).map((s) => {
     const instr = instrs[s.start_index];
     const decodedOffset = instr ? instr.offset : null;
     const delta = decodedOffset === null ? null : s.offset - decodedOffset;
-    if (plan && delta !== 0) fail(`inspect analysis segment offset differs from the module at function ${i}, instruction ${s.start_index}`);
+    if (plan && delta !== 0) failRuntime(`inspect analysis segment offset differs from the module at function ${i}, instruction ${s.start_index}`);
     if (delta !== null && delta !== 0) observedOffsetShift = true;
     return { ...s, decoded_offset: decodedOffset, offset_delta: delta };
   });
@@ -315,7 +375,7 @@ const files = [
   ...boundFiles.map((b) => fileRecord(b.file, "bound", { export: b.export })),
 ];
 const declared = new Set(files.map((f) => f.file).concat("manifest.json"));
-const extra = readdirSync(outDir).filter((name) => /\.(wasm|json)$/i.test(name) && !declared.has(name));
+const extra = readdirSync(stageDir).filter((name) => /\.(wasm|json)$/i.test(name) && !declared.has(name));
 if (extra.length) issues.push(`output contains undeclared files: ${extra.join(", ")}`);
 
 const manifest = {
@@ -332,6 +392,14 @@ const manifest = {
   bound_errors: boundErrors,
 };
 writeJson("manifest.json", manifest);
+
+mkdirSync(outDir, { recursive: true });
+for (const entry of readdirSync(stageDir)) {
+  const dest = join(outDir, entry);
+  rmSync(dest, { force: true });
+  renameSync(join(stageDir, entry), dest);
+}
+cleanupStage();
 
 console.log(`bundle: ${outDir}`);
 console.log(`  module ${wasmPath} (${wasmBytes.length} bytes, sha256 ${wasmSha.slice(0, 12)}…)`);

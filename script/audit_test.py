@@ -233,7 +233,7 @@ def test_consumer_workflow():
     )
     assert resolved.returncode == 0, resolved.stderr
     ref = resolved.stdout.strip()
-    assert "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683" in workflow
+    assert "actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10" in workflow
     assert "cli.moonbitlang.com/install/unix.sh" not in workflow
     assert "sh toolchain/script/install_moonbit.sh" in workflow
     assert 'cli-version: "0.5.1"' in workflow
@@ -266,7 +266,7 @@ def test_ci_cache_contract():
     gate_match = re.search(r"(?ms)^  gate:\n(.*?)(?=^  [A-Za-z0-9_-]+:\n|\Z)", full_workflow)
     assert gate_match is not None, "gate job not found in ci.yml"
     workflow = gate_match.group(1)
-    cache_ref = "5a3ec84eff668545956fd18022155c47e93e2684"
+    cache_ref = "55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
     assert workflow.count(f"actions/cache@{cache_ref}") == 2
     steps = (
         ("Cache locked MoonBit toolchain", "${{ runner.temp }}/liwenfuel-moonbit", False),

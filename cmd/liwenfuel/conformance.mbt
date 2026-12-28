@@ -22,6 +22,12 @@ async fn cmd_conformance(argv : Array[String]) -> Int32 {
       return 1
     }
   }
+  if opts.positional.length() != 0 {
+    eprintln(
+      "usage: liwenfuel conformance --vectors DIR [--json] [--report FILE]",
+    )
+    return 1
+  }
   let dir = match opts.vectors {
     Some(d) => d
     None => {
@@ -78,14 +84,41 @@ async fn cmd_conformance(argv : Array[String]) -> Int32 {
   let mut vector_index = 0
   for f in files {
     let path = dir + "/" + f
-    let text = match read_input_or_stdin(path) {
-      Some(b) => @utf8.decode_lossy(b)
-      None => continue
+    let raw = match read_input_or_stdin(path) {
+      Some(b) => b
+      None => {
+        drop_stage_dir(stage)
+        return 2
+      }
     }
-    let mod_name = json_get_string(text, "module").unwrap_or("")
-    let invoke = json_get_string(text, "invoke").unwrap_or("run")
+    let text = try @utf8.decode(raw) catch {
+      _ => {
+        drop_stage_dir(stage)
+        eprintln("invalid UTF-8 in vector: " + path)
+        return 2
+      }
+    } noraise {
+      t => t
+    }
+    let parsed = match json_parse_object(text) {
+      Some(obj) => obj
+      None => {
+        drop_stage_dir(stage)
+        eprintln("malformed vector JSON: " + path)
+        return 2
+      }
+    }
+    let mod_name = json_obj_string(parsed, "module").unwrap_or("")
+    let invoke = json_obj_string(parsed, "invoke").unwrap_or("run")
     if mod_name == "" {
-      continue
+      drop_stage_dir(stage)
+      eprintln("vector missing module field: " + path)
+      return 2
+    }
+    if !is_safe_vector_relpath(mod_name) {
+      drop_stage_dir(stage)
+      eprintln("unsafe module path in vector " + path + ": " + mod_name)
+      return 2
     }
     let source_path = dir + "/" + mod_name
     let module_path = match
@@ -201,9 +234,11 @@ async fn observe_v8(
   module_path : String,
   invoke : String,
 ) -> @lab.LabObservation {
-  let (code, out) = @process.collect_stdout("node", [
-    script, module_path, invoke,
-  ])
+  let (code, out) = @process.collect_stdout(
+    "node",
+    [script, module_path, invoke],
+    extra_env={ "NODE_OPTIONS": "" },
+  )
   if code != 0 {
     return {
       engine: "v8",
@@ -528,80 +563,24 @@ fn conformance_json(r : @lab.LabReport) -> String {
 }
 
 ///|
-/// 从扁平 JSON 中抽取某键的标量文本（数字原样、字符串去引号、null → "null"）。
+/// 从 JSON 对象中抽取某键的标量文本（严格 `@json.parse`，拒绝重复键并还原转义）。
 fn extract_scalar(s : String, key : String) -> String {
-  let needle = "\"" + key + "\":"
-  match find_sub_str(s, needle) {
-    Some(start) => {
-      let mut from = start + needle.length()
-      while from < s.length() && s[from].to_int() == 0x20 {
-        from = from + 1
-      }
-      if from >= s.length() {
-        return "null"
-      }
-      let c = s[from].to_int()
-      if c == 0x22 {
-        let mut end = from + 1
-        let mut escaped = false
-        while end < s.length() {
-          let ch = s[end].to_int()
-          if escaped {
-            escaped = false
-          } else if ch == 0x5C {
-            escaped = true
-          } else if ch == 0x22 {
-            return s[from + 1:end].to_owned()
+  match json_parse_object(s) {
+    Some(m) =>
+      match m.get(key) {
+        Some(String(v)) => v
+        Some(Number(d, repr~)) =>
+          match repr {
+            Some(raw) => raw
+            None => d.to_string()
           }
-          end = end + 1
-        }
-        "null"
-      } else {
-        let mut end = from
-        while end < s.length() {
-          let d = s[end].to_int()
-          if d == 0x2C ||
-            d == 0x7D ||
-            d == 0x5D ||
-            d == 0x20 ||
-            d == 0x09 ||
-            d == 0x0A ||
-            d == 0x0D {
-            break
-          }
-          end = end + 1
-        }
-        s[from:end].to_owned()
+        Some(True) => "true"
+        Some(False) => "false"
+        Some(Null) | None => "null"
+        _ => "null"
       }
-    }
     None => "null"
   }
-}
-
-///|
-/// 子串查找。
-fn find_sub_str(s : String, needle : String) -> Int32? {
-  if needle.length() == 0 {
-    return Some(0)
-  }
-  let limit = s.length() - needle.length()
-  let mut i = 0
-  while i <= limit {
-    let mut k = 0
-    let mut ok = true
-    while k < needle.length() {
-      if s[i + k] != needle[k] {
-        ok = false
-        break
-      }
-      k = k + 1
-    }
-    if ok {
-      return Some(i)
-    }
-    i = i + 1
-  }
-  None
 }
 
 ///|

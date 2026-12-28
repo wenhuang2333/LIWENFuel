@@ -124,7 +124,9 @@ pub fn verify(
       violations,
     )
     total_charges = total_charges + scan.charges.length()
-    if scan.max_segment_cost > max_seg {
+    if scan.max_segment_cost < 0 {
+      max_seg = -1
+    } else if max_seg >= 0 && scan.max_segment_cost > max_seg {
       max_seg = scan.max_segment_cost
     }
     erased_bodies.push(scan.erased)
@@ -159,9 +161,11 @@ pub fn verify(
       // 擦除后的模块编码并取摘要，供外部比对（LFS-1 §4.8）
       erased_sha = @cert.sha256_hex(encode_erased(m, erased_bodies))
     }
-    None =>
-      // 未提供原模块：仍输出擦除摘要
+    None => {
+      // 未提供原模块：仍必须执行客体 ABI 隔离检查（VF-302）并输出擦除摘要
+      check_abi_isolation(erased_bodies, abi, violations)
       erased_sha = @cert.sha256_hex(encode_erased(m, erased_bodies))
+    }
   }
   // V5：独立重算 bounded-lazy 的超额上界（R-04）。
   // 口径取自配置：`check_lazy` 为真时按“只检查检查点”计算，否则每段都是检查点。

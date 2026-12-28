@@ -105,8 +105,8 @@ fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
   // 内存 / 表配额覆盖。
   match opts.mem_pages {
     Some(pages) => {
-      if pages < 0L || pages > 2147483647L {
-        eprintln("--mem-pages out of range [0, 2147483647]")
+      if pages < 0L || pages > 65536L {
+        eprintln("--mem-pages out of range [0, 65536]")
         return None
       }
       policy = {
@@ -219,15 +219,13 @@ async fn cmd_govern(argv : Array[String]) -> Int32 {
       return 1
     }
   }
-  let path = match opts.positional.get(0) {
-    Some(p) => p
-    None => {
-      eprintln(
-        "usage: liwenfuel govern <in.wasm|-> -o <out.wasm> [--policy FILE] [--opt-slack N] [--no-opt] [--witness FILE] [--cert-out FILE] [--json]",
-      )
-      return 1
-    }
+  if opts.positional.length() != 1 {
+    eprintln(
+      "usage: liwenfuel govern <in.wasm|-> -o <out.wasm> [--policy FILE] [--opt-slack N] [--no-opt] [--witness FILE] [--cert-out FILE] [--json]",
+    )
+    return 1
   }
+  let path = opts.positional[0]
   let out_path = opts.output.unwrap_or("-")
   if opts.json && out_path == "-" {
     eprintln(
@@ -358,15 +356,13 @@ async fn cmd_verify_v2(argv : Array[String]) -> Int32 {
       return 1
     }
   }
-  let path = match opts.positional.get(0) {
-    Some(p) => p
-    None => {
-      eprintln(
-        "usage: liwenfuel verify --v2 <m.wasm|-> [--original FILE] [--policy FILE] [--witness FILE] [--json]",
-      )
-      return 1
-    }
+  if opts.positional.length() != 1 {
+    eprintln(
+      "usage: liwenfuel verify --v2 <m.wasm|-> [--original FILE] [--policy FILE] [--witness FILE] [--json]",
+    )
+    return 1
   }
+  let path = opts.positional[0]
   let input = match read_input_or_stdin(path) {
     Some(b) => b
     None => return 2
@@ -627,14 +623,19 @@ async fn cmd_admit(argv : Array[String]) -> Int32 {
     }
   }
   let original_path = match opts.original {
-    Some(p) => p
+    Some(p) => {
+      if opts.positional.length() != 0 {
+        eprintln("unexpected positional argument: " + opts.positional[0])
+        return 1
+      }
+      p
+    }
     None =>
-      match opts.positional.get(0) {
-        Some(p) => p
-        None => {
-          eprintln("admit requires --original FILE")
-          return 1
-        }
+      if opts.positional.length() == 1 {
+        opts.positional[0]
+      } else {
+        eprintln("admit requires --original FILE")
+        return 1
       }
   }
   let bound_text = try @fs.read_file_to_string(bound_path) catch {
@@ -652,6 +653,38 @@ async fn cmd_admit(argv : Array[String]) -> Int32 {
     }
   } noraise {
     r => r
+  }
+  match bound.fuel_upper {
+    Some(v) if v < 0L => {
+      eprintln("bound-v2: fuel_upper must be non-negative")
+      return 2
+    }
+    _ => ()
+  }
+  match bound.fuel_poly {
+    Some(poly) =>
+      match parse_i64_checked(poly) {
+        Some(v) if v < 0L => {
+          eprintln("bound-v2: fuel_poly must be non-negative")
+          return 2
+        }
+        _ => ()
+      }
+    None => ()
+  }
+  match bound.max_depth {
+    Some(d) if d < 0 => {
+      eprintln("bound-v2: max_depth must be non-negative")
+      return 2
+    }
+    _ => ()
+  }
+  match bound.max_mem_pages {
+    Some(p) if p < 0L => {
+      eprintln("bound-v2: max_mem_pages must be non-negative")
+      return 2
+    }
+    _ => ()
   }
   let original = match read_input_or_stdin(original_path) {
     Some(b) => b
@@ -693,15 +726,13 @@ async fn cmd_trace_instrument(argv : Array[String]) -> Int32 {
       return 1
     }
   }
-  let path = match opts.positional.get(0) {
-    Some(p) => p
-    None => {
-      eprintln(
-        "usage: liwenfuel trace instrument <in.wasm|-> -o <out.wasm> [--mode digest|bitmap] [--json]",
-      )
-      return 1
-    }
+  if opts.positional.length() != 1 {
+    eprintln(
+      "usage: liwenfuel trace instrument <in.wasm|-> -o <out.wasm> [--mode digest|bitmap] [--json]",
+    )
+    return 1
   }
+  let path = opts.positional[0]
   let out_path = opts.output.unwrap_or("-")
   if opts.json && out_path == "-" {
     eprintln("cannot print JSON and the traced module to standard output")
@@ -738,6 +769,30 @@ async fn cmd_trace_instrument(argv : Array[String]) -> Int32 {
     }
   } noraise {
     r => r
+  }
+  if mode == "digest" {
+    let verify = @facade.verify_v2(
+      governed.bytes,
+      policy,
+      original=input,
+      witness=governed.witness,
+    )
+    if !verify.ok {
+      if opts.json {
+        println(v2_verify_json(verify))
+      } else {
+        eprintln("trace instrument: verify_v2 FAILED level=" + verify.level)
+        for v in verify.violations {
+          eprintln("  " + v.code + " " + v.detail)
+        }
+      }
+      return 3
+    }
+  } else {
+    // ABI v2 currently supports verify_v2 only for digest trace mode.
+    eprintln(
+      "trace instrument: warning: bitmap trace is outside verify_v2 V1 scope (digest only)",
+    )
   }
   if !write_output_atomic(out_path, governed.bytes) {
     eprintln("cannot write the traced module")

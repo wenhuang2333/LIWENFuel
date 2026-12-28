@@ -33,6 +33,33 @@ pub async fn read_input_or_stdin(path : String) -> Bytes? {
 ///
 /// 并发写同一最终目标的语义：**最后成功完成 rename 的进程获胜**；
 /// 本工具不在目标文件上加锁（锁会跨进程生命周期，CI 里难以安全回收）。
+let io_tmp_seq : Array[Int32] = [0]
+
+///|
+/// 进程内混淆种子（时间戳 + 单调序号 + 参数摘要），降低同毫秒碰撞概率。
+fn temp_entropy_tag(salt : String) -> String {
+  let seq = io_tmp_seq[0]
+  io_tmp_seq[0] = seq + 1
+  let mut h : UInt64 = 14695981039346656037UL
+  let mix = fn(s : String) {
+    let raw = @utf8.encode(s)
+    let mut k = 0
+    while k < raw.length() {
+      h = (h ^ raw[k].to_int().to_uint64()) * 1099511628211UL
+      k = k + 1
+    }
+    h = (h ^ 0xFFUL) * 1099511628211UL
+  }
+  mix(salt)
+  mix(@env.now().to_string())
+  mix(seq.to_string())
+  for a in @env.args() {
+    mix(a)
+  }
+  h.to_string()
+}
+
+///|
 pub async fn write_output_atomic(
   path : String,
   content : Bytes,
@@ -45,11 +72,14 @@ pub async fn write_output_atomic(
   let mut attempt = 0
   let mut tmp = ""
   let mut fh : @asyncfs.File? = None
+  let tag = temp_entropy_tag(path)
   // 64 次尝试足够覆盖同一时间戳下的高并发；冲突时序号递增。
   while attempt < 64 && fh is None {
     let cand = path +
       ".lwtmp." +
       @env.now().to_string() +
+      "." +
+      tag +
       "." +
       attempt.to_string()
     let f = try

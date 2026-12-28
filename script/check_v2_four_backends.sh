@@ -52,8 +52,11 @@ run_backend() {
   name=$1
   shift
   out=$OUT/$name.txt
-  "$@" >"$out" 2>"$OUT/$name.err"
-  status=$?
+  if "$@" >"$out" 2>"$OUT/$name.err"; then
+    status=0
+  else
+    status=$?
+  fi
   if [ "$status" -ne 0 ]; then
     echo "[four-backends] FAIL: $name exited $status" >&2
     sed -n '1,20p' "$OUT/$name.err" >&2

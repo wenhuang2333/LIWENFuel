@@ -11,15 +11,19 @@
 /// 维护一份不同的 GC 清单。
 
 ///|
+/// `gc-profile-v1` 目录报告 schema 版本。
 pub const GC_PROFILE_SCHEMA_VERSION : String = "gc-profile-v1"
 
 ///|
+/// `gc-admission-v1` 准入报告 schema 版本。
 pub const GC_ADMISSION_SCHEMA_VERSION : String = "gc-admission-v1"
 
 ///|
+/// Phase A 关闭 Profile 标识。
 pub const GC_PROFILE_VERSION : String = "gc-restricted-0"
 
 ///|
+/// Phase A 关闭 Profile 状态（未支持任何 GC 构造）。
 pub const GC_PROFILE_STATUS : String = "defined-unsupported"
 
 ///|
@@ -27,6 +31,7 @@ pub const GC_PROFILE_STATUS : String = "defined-unsupported"
 pub const GC_PROFILE_V1_VERSION : String = "gc-restricted-1"
 
 ///|
+/// `gc-restricted-1` 分析准入 Profile 状态。
 pub const GC_PROFILE_V1_STATUS : String = "defined-analysis"
 
 ///|
@@ -35,6 +40,7 @@ pub const GC_PROFILE_V1_STATUS : String = "defined-analysis"
 pub const GC_PROFILE_V1_COST_MODEL : String = "gc-cost-v1"
 
 ///|
+/// `gc-cost-v1` 成本模型状态。
 pub const GC_PROFILE_V1_COST_STATUS : String = "defined-analysis"
 
 ///|
@@ -44,18 +50,23 @@ pub const GC_PROFILE_V1_COST_STATUS : String = "defined-analysis"
 pub const GC_PROFILE_V2_VERSION : String = "gc-restricted-2"
 
 ///|
+/// `gc-restricted-2` 解码 Profile 状态。
 pub const GC_PROFILE_V2_STATUS : String = "defined-decode"
 
 ///|
+/// `gc-restricted-2` 绑定的 GC 成本模型标识。
 pub const GC_PROFILE_V2_COST_MODEL : String = "gc-cost-v2"
 
 ///|
+/// `gc-cost-v2` 成本模型状态。
 pub const GC_PROFILE_V2_COST_STATUS : String = "defined-decode"
 
 ///|
+/// 继承的 Core 成本模型标识。
 pub const GC_PROFILE_COST_MODEL : String = "cost-v1"
 
 ///|
+/// Core 成本模型对 GC 指令的覆盖状态（未定义）。
 pub const GC_PROFILE_COST_STATUS : String = "undefined-for-gc"
 
 ///|

@@ -209,7 +209,7 @@ pub fn encode_certificate_v2(c : CertificateV2) -> String {
 pub fn parse_certificate_v2_strict(
   text : String,
 ) -> CertificateV2 raise CertError {
-  if text.length() > CERT_V2_MAX_BYTES {
+  if @utf8.encode(text).length() > CERT_V2_MAX_BYTES {
     raise CertError::CertTooLarge
   }
   let v = parse_json_strict(text)

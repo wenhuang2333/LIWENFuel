@@ -13,9 +13,11 @@
 /// `gc-admit` 返回 `LF-E002`。
 
 ///|
+/// `gc-type-check-v1` 报告 schema 版本。
 pub const GC_TYPE_CHECK_SCHEMA_VERSION : String = "gc-type-check-v1"
 
 ///|
+/// 一条 GC 类型完整性检查问题记录。
 pub(all) struct GcTypeIssue {
   code : String
   type_index : Int32
@@ -24,6 +26,7 @@ pub(all) struct GcTypeIssue {
 }
 
 ///|
+/// GC 类型完整性检查报告。
 pub(all) struct GcTypeCheckReport {
   schema_version : String
   profile_version : String

@@ -326,7 +326,10 @@ async fn run_v8_future_exec(
       return (4, "")
     }
   }
-  let env : Map[String, String] = { "LF_FUTURE_JOB": job_path }
+  let env : Map[String, String] = {
+    "NODE_OPTIONS": "",
+    "LF_FUTURE_JOB": job_path,
+  }
   let argv : Array[String] = [script]
   let result = @process.collect_stdout("node", argv, extra_env=env) catch {
     _ => {

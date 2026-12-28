@@ -126,3 +126,95 @@ test("showcase generator emits valid verify --v2 / bound --v2 commands and avoid
   const ver = JSON.parse(new TextDecoder().decode(verEntry.bytes));
   assert.notEqual(ver.verification_level, "full");
 });
+
+test("serve.mjs enforces GET/HEAD, 400 on bad URI, real port logging, and blocks symlink escape", async () => {
+  const { spawn } = await import("node:child_process");
+  const { mkdtemp, rm, symlink, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+
+  const base = await mkdtemp(join(tmpdir(), "lf-serve-test-"));
+  const root = join(base, "root");
+  const outside = join(base, "secret.txt");
+  const { mkdir } = await import("node:fs/promises");
+  await mkdir(root);
+  await writeFile(join(root, "index.html"), "<h1>ok</h1>", "utf8");
+  await writeFile(outside, "top-secret", "utf8");
+  let hasSymlink = false;
+  try {
+    await symlink(outside, join(root, "leak.txt"));
+    hasSymlink = true;
+  } catch {
+    // Unprivileged Windows environments may disallow symlinks.
+  }
+
+  const servePath = fileURLToPath(new URL("../tools/serve.mjs", import.meta.url));
+  const proc = spawn(process.execPath, [servePath, "--port", "0", "--root", root], {
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  try {
+    const port = await new Promise((resolve, reject) => {
+      let buf = "";
+      const timer = setTimeout(() => reject(new Error("serve.mjs startup timeout")), 5000);
+      proc.stdout.on("data", (chunk) => {
+        buf += chunk.toString("utf8");
+        const m = /http:\/\/127\.0\.0\.1:(\d+)\//.exec(buf);
+        if (m) {
+          clearTimeout(timer);
+          resolve(Number(m[1]));
+        }
+      });
+      proc.on("exit", (code) => {
+        clearTimeout(timer);
+        reject(new Error(`serve.mjs exited early (${code})`));
+      });
+    });
+    assert.ok(port > 0, `expected non-zero ephemeral port, got ${port}`);
+
+    const ok = await fetch(`http://127.0.0.1:${port}/`);
+    assert.equal(ok.status, 200);
+    assert.equal(await ok.text(), "<h1>ok</h1>");
+
+    const head = await fetch(`http://127.0.0.1:${port}/`, { method: "HEAD" });
+    assert.equal(head.status, 200);
+    assert.equal(await head.text(), "");
+
+    const post = await fetch(`http://127.0.0.1:${port}/`, { method: "POST" });
+    assert.equal(post.status, 405);
+    assert.equal(post.headers.get("allow"), "GET, HEAD");
+
+    const bad = await fetch(`http://127.0.0.1:${port}/%E0%A4%A`);
+    assert.equal(bad.status, 400);
+
+    if (hasSymlink) {
+      const leak = await fetch(`http://127.0.0.1:${port}/leak.txt`);
+      assert.equal(leak.status, 403);
+    }
+  } finally {
+    proc.kill();
+    await new Promise((resolve) => proc.once("exit", resolve));
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test("studio accessibility and fail-closed tooling contracts hold", async () => {
+  const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(html, /class="skip-link" href="#view"/);
+  assert.doesNotMatch(html, /<main[^>]*aria-live=/);
+  assert.match(html, /id="status-text"[^>]*aria-live="polite"/);
+  assert.match(html, /id="cmdk-input"[^>]*aria-label=/);
+
+  const liveView = await readFile(new URL("../src/views/live_verifier.js", import.meta.url), "utf8");
+  const dropMatch = /<div[^>]*data-live-drop[^>]*>([\s\S]*?)<\/div>/.exec(liveView);
+  assert.ok(dropMatch, "expected data-live-drop container");
+  assert.doesNotMatch(dropMatch[1], /<button\b/);
+
+  const validator = await readFile(new URL("../tools/validate-contracts.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(validator, /SKIP contracts\/v2/);
+
+  const collector = await readFile(new URL("../tools/collect.mjs", import.meta.url), "utf8");
+  assert.match(collector, /sanitizeArg/);
+  assert.match(collector, /timeout:\s*30_000/);
+  assert.doesNotMatch(collector, /argv:\s*\[cliPath,\s*\.\.\.args\]/);
+});

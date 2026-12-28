@@ -38,14 +38,13 @@ async fn run_cli(argv : Array[String]) -> Int32 {
     "trace" =>
       match trace_group_argv(argv) {
         Some(sub_argv) => run_cli(sub_argv)
-        None => {
-          eprintln(
+        None =>
+          emit_cli_error(
+            argv,
+            2,
             "unknown trace subcommand: " +
             (if argv.length() > 2 { argv[2] } else { "" }),
           )
-          print_usage()
-          1
-        }
       }
     "instrument" => cmd_instrument(argv)
     "verify" => cmd_verify(argv)
@@ -94,26 +93,24 @@ async fn run_cli(argv : Array[String]) -> Int32 {
     "gc" =>
       match gc_group_argv(argv) {
         Some(sub_argv) => run_cli(sub_argv)
-        None => {
-          eprintln(
+        None =>
+          emit_cli_error(
+            argv,
+            2,
             "unknown gc subcommand: " +
             (if argv.length() > 2 { argv[2] } else { "" }),
           )
-          print_usage()
-          1
-        }
       }
     "component" =>
       match component_group_argv(argv) {
         Some(sub_argv) => run_cli(sub_argv)
-        None => {
-          eprintln(
+        None =>
+          emit_cli_error(
+            argv,
+            2,
             "unknown component subcommand: " +
             (if argv.length() > 2 { argv[2] } else { "" }),
           )
-          print_usage()
-          1
-        }
       }
     "identity-manifest" => cmd_identity_manifest(argv)
     "check-identity" => cmd_check_identity(argv)
@@ -123,18 +120,26 @@ async fn run_cli(argv : Array[String]) -> Int32 {
     "conformance-levels" => cmd_conformance_levels(argv)
     "capabilities" => cmd_capabilities(argv)
     "--help" | "-h" | "help" => {
-      print_usage()
+      if has_json_flag(argv, 2) {
+        println(
+          "{\"schema_version\":\"help-v1\",\"tool\":\"liwenfuel@0.5.1\",\"usage\":\"liwenfuel <command> [options]\",\"groups\":[\"trace\",\"gc\",\"component\"]}",
+        )
+      } else {
+        print_usage()
+      }
       0
     }
     "--version" | "-V" => {
-      println("liwenfuel 0.5.1 (LFS-1/LFS-2)")
+      if has_json_flag(argv, 2) {
+        println(
+          "{\"schema_version\":\"version-v1\",\"name\":\"liwenfuel\",\"version\":\"0.5.1\",\"spec\":\"LFS-1/LFS-2\"}",
+        )
+      } else {
+        println("liwenfuel 0.5.1 (LFS-1/LFS-2)")
+      }
       0
     }
-    _ => {
-      eprintln("unknown subcommand: " + cmd)
-      print_usage()
-      1
-    }
+    _ => emit_cli_error(argv, 2, "unknown subcommand: " + cmd)
   }
   result
 }
@@ -596,6 +601,43 @@ fn flag_takes_value(flag : String) -> Bool {
     | "--vectors" => true
     _ => false
   }
+}
+
+///|
+/// 检测参数列表中是否出现 `--json`（遇到 `--` 停止，跳过带值选项的值）。
+fn has_json_flag(argv : Array[String], start : Int32) -> Bool {
+  let mut i = start
+  while i < argv.length() {
+    let a = argv[i]
+    if a == "--" {
+      return false
+    }
+    if a == "--json" {
+      return true
+    }
+    if flag_takes_value(a) {
+      i = i + 2
+    } else {
+      i = i + 1
+    }
+  }
+  false
+}
+
+///|
+/// 输出子命令/分组错误；当请求 `--json` 时输出合法 JSON 错误对象而非帮助全文。
+fn emit_cli_error(argv : Array[String], start : Int32, msg : String) -> Int32 {
+  eprintln(msg)
+  if has_json_flag(argv, start) {
+    println(
+      "{\"schema_version\":\"error-v1\",\"ok\":false,\"error\":" +
+      json_q(msg) +
+      ",\"exit_code\":1}",
+    )
+  } else {
+    print_usage()
+  }
+  1
 }
 
 ///|

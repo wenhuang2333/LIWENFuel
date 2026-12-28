@@ -475,12 +475,12 @@ pub fn check_v1(
           offset: -1,
           message: "G_FUEL initializer is not i64.const",
         })
-      } else if v < 0L {
+      } else if v < 0L || v > 4611686018427387903L {
         violations.push({
           code: "VF-105",
           func: -1,
           offset: -1,
-          message: "G_FUEL initial value must be non-negative, got " +
+          message: "G_FUEL initial value must be in [0, 2^62 - 1], got " +
           v.to_string(),
         })
       }
@@ -610,6 +610,8 @@ pub fn check_v1(
       message: "F_DYN_BULK8 body mismatch",
     })
   }
+  // threads 提案的 shared 线性内存不在 LFS-1 支持范围内（fail-closed）。
+  check_no_shared_memory(m, violations)
   if !abi.dyn_bulk1_rate_ok {
     violations.push({
       code: "VF-102",
@@ -624,6 +626,89 @@ pub fn check_v1(
       offset: -1,
       message: "F_DYN_BULK1 body mismatch",
     })
+  }
+}
+
+///|
+/// 拒绝 threads 提案的 shared 线性内存（limits flags bit 1）与畸形内存节。
+fn check_no_shared_memory(
+  m : @wasm.Module,
+  violations : Array[Violation],
+) -> Unit {
+  for imp in m.imports {
+    if imp.kind == 0x02 &&
+      imp.desc.length() > 0 &&
+      (imp.desc[0].to_int() & 0x02) != 0 {
+      violations.push({
+        code: "VF-101",
+        func: -1,
+        offset: -1,
+        message: "shared linear memory import is not supported",
+      })
+    }
+  }
+  for (id, payload) in m.passthrough {
+    if id == @wasm.SEC_MEMORY {
+      let r = @wasm.Reader::new(payload)
+      let n = @wasm.u32_index(@wasm.read_uleb32(r)) catch {
+        _ => {
+          violations.push({
+            code: "VF-101",
+            func: -1,
+            offset: -1,
+            message: "malformed memory section count",
+          })
+          return
+        }
+      }
+      let mut i = 0
+      while i < n {
+        let flags = r.read_byte().to_int() catch {
+            _ => {
+              violations.push({
+                code: "VF-101",
+                func: -1,
+                offset: -1,
+                message: "truncated memory limits flags",
+              })
+              return
+            }
+          }
+        if (flags & 0x02) != 0 {
+          violations.push({
+            code: "VF-101",
+            func: -1,
+            offset: -1,
+            message: "shared linear memory is not supported",
+          })
+        }
+        let _ = @wasm.read_uleb32(r) catch {
+          _ => {
+            violations.push({
+              code: "VF-101",
+              func: -1,
+              offset: -1,
+              message: "malformed memory limits min",
+            })
+            return
+          }
+        }
+        if (flags & 0x01) != 0 {
+          let _ = @wasm.read_uleb32(r) catch {
+            _ => {
+              violations.push({
+                code: "VF-101",
+                func: -1,
+                offset: -1,
+                message: "malformed memory limits max",
+              })
+              return
+            }
+          }
+        }
+        i = i + 1
+      }
+    }
   }
 }
 

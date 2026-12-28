@@ -273,7 +273,113 @@ pub fn gc_core_runs_v2_mode(
   if amount > 0L {
     runs.push({ start: run_start, amount, })
   }
-  runs
+  if coalesce {
+    gc_hoist_if_else_runs_v2(instrs, runs)
+  } else {
+    runs
+  }
+}
+
+///|
+/// V5 独立实现的 `if`/`else` 公共下界上提，与 `gc-restricted-2` 零松弛合并
+/// 的 `gc5_hoist_if_else_runs` 对应：不共享生产端代码，只在 `coalesce = true`
+/// 时把 `m = min(c_then, c_else)` 上提至 `if` 前的存活直线段预扣点。
+fn gc_hoist_if_else_runs_v2(
+  instrs : Array[@wasm.Instr],
+  runs : Array[GcCoreRunV2],
+) -> Array[GcCoreRunV2] raise @wasm.LfError {
+  let n = instrs.length()
+  if n == 0 || runs.length() == 0 {
+    return runs
+  }
+  let amounts : Array[Int64] = Array::make(n, 0L)
+  for run in runs {
+    if run.start >= 0 && run.start < n {
+      amounts[run.start] = run.amount
+    }
+  }
+  let frame_kind : Array[Int32] = []
+  let frame_start : Array[Int32] = []
+  let frame_else : Array[Int32] = []
+  let frame_pre : Array[Int32] = []
+  let mut cur_pre = -1
+  let mut i = 0
+  while i < n {
+    let ins = instrs[i]
+    let code = ins.opcode
+    if amounts[i] > 0L && cur_pre < 0 {
+      cur_pre = i
+    }
+    if gc_is_gc_v2(ins) {
+      let mut is_static = false
+      match gc_rule_v2(ins.opcode - 0xFB00) {
+        Some(rule) =>
+          match gc_expect_v2(instrs, i, rule) {
+            GcExpectedV2::Static(_) => is_static = true
+            GcExpectedV2::Runtime(_, _, _) => ()
+          }
+        None => ()
+      }
+      if !is_static {
+        cur_pre = -1
+      }
+    } else if code == 0x02 || code == 0x03 {
+      frame_kind.push(code)
+      frame_start.push(i)
+      frame_else.push(-1)
+      frame_pre.push(-1)
+      cur_pre = -1
+    } else if code == 0x04 {
+      frame_kind.push(code)
+      frame_start.push(i)
+      frame_else.push(-1)
+      frame_pre.push(cur_pre)
+      cur_pre = -1
+    } else if code == 0x05 {
+      if frame_kind.length() > 0 && frame_kind[frame_kind.length() - 1] == 0x04 {
+        frame_else[frame_else.length() - 1] = i
+      }
+      cur_pre = -1
+    } else if code == 0x0B {
+      if frame_kind.length() > 0 {
+        let kind = frame_kind.pop().unwrap_or(0)
+        let if_i = frame_start.pop().unwrap_or(-1)
+        let else_i = frame_else.pop().unwrap_or(-1)
+        let pre_i = frame_pre.pop().unwrap_or(-1)
+        if kind == 0x04 && else_i >= 0 && pre_i >= 0 && pre_i < n {
+          let then_start = if_i + 1
+          let else_start = else_i + 1
+          let c_then = if then_start < else_i {
+            amounts[then_start]
+          } else {
+            0L
+          }
+          let c_else = if else_start < i { amounts[else_start] } else { 0L }
+          if c_then > 0L && c_else > 0L {
+            let m = if c_then < c_else { c_then } else { c_else }
+            if m <= 9223372036854775807L - amounts[pre_i] {
+              amounts[pre_i] = amounts[pre_i] + m
+              amounts[then_start] = c_then - m
+              amounts[else_start] = c_else - m
+            }
+          }
+        }
+      }
+      cur_pre = -1
+    } else if gc_is_core_terminator_v2(code) {
+      cur_pre = -1
+    }
+    i = i + 1
+  }
+  let hoisted : Array[GcCoreRunV2] = []
+  let mut j = 0
+  while j < n {
+    if amounts[j] > 0L {
+      hoisted.push({ start: j, amount: amounts[j], })
+    }
+    j = j + 1
+  }
+  hoisted
 }
 
 ///|
@@ -1123,7 +1229,16 @@ pub fn verify_gc_v2_mode(
     let runs = try
       gc_core_runs_v2_mode(instrs, cm, imported_funcs, coalesce)
     catch {
-      _ => []
+      e => {
+        push_violation(
+          violations,
+          VF_802,
+          fi,
+          -1,
+          "GC Core 区间重切失败：" + e.describe(),
+        )
+        []
+      }
     } noraise {
       v => v
     }

@@ -262,9 +262,12 @@ pub fn scan_function(
   }
   // 对擦除后的序列做平铺线扫，独立重新切分
   let segments = rescan(erased, cm, imported_funcs)
-  let max_seg = 0
-  let mut max_seg_mut = max_seg
+  let mut max_seg_mut = 0
   for s in segments {
+    if s.cost < 0 {
+      max_seg_mut = -1
+      break
+    }
     if s.cost > max_seg_mut {
       max_seg_mut = s.cost
     }
@@ -300,6 +303,16 @@ pub fn dyn_kind_code(opcode : Int32) -> Int32 {
 /// 与 plan 的树形递归实现不同（ADR-008）。
 
 ///|
+fn add_seg_cost(cur : Int64, add : Int32) -> Int64 {
+  let c = add.to_int64()
+  if cur > 2147483647L || c < 0L || cur > 2147483647L - c {
+    2147483648L
+  } else {
+    cur + c
+  }
+}
+
+///|
 fn rescan(
   instrs : Array[@wasm.Instr],
   cm : @cost.CostModel,
@@ -307,12 +320,15 @@ fn rescan(
 ) -> Array[SegReq] {
   let out : Array[SegReq] = []
   let mut seg_start = 0
-  let mut seg_cost = 0
+  let mut seg_cost : Int64 = 0L
   let mut seg_is_loop = false
   let mut seen_instr_in_seg = false
   let mut seg_call_target = -1
-  // 下一个分段是否为环头：`loop` 指令之后的第一个分段（LFS-1 §4.4.2）
-  let mut next_is_loop_head = false
+  // 待标记环头的 loop 控制深度栈（LFS-1 §4.4.2）。
+  // 零成本指令（nop / block）不消费待标记状态；仅当段成本 > 0 时消费，
+  // 且对应 loop 的 end 关闭时弹出该深度，与 plan_seq_marked 口径一致。
+  let loop_head_depths : Array[Int32] = []
+  let mut ctrl_depth = 0
   let mut dead = false
   // 死区嵌套深度：无条件转移后进入嵌套 block/loop/if 时，其内部仍是死区，
   // 直到对应的 `end` 才结束（LFS-1 §4.4.1 R4）。用计数而不是布尔，
@@ -329,10 +345,10 @@ fn rescan(
           seg_start = i
         }
         let op_cost = cost_of(cm, imported_funcs, instr)
-        seg_cost = seg_cost + op_cost
-        if next_is_loop_head && seg_cost > 0 {
+        seg_cost = add_seg_cost(seg_cost, op_cost)
+        if loop_head_depths.length() > 0 && seg_cost > 0L {
           seg_is_loop = true
-          next_is_loop_head = false
+          loop_head_depths.clear()
         }
         seen_instr_in_seg = true
       } else {
@@ -349,12 +365,15 @@ fn rescan(
         i == 0,
         seg_call_target,
       )
-      seg_cost = 0
+      seg_cost = 0L
       seg_is_loop = false
       seg_call_target = -1
       seen_instr_in_seg = false
-      if code == 0x03 {
-        next_is_loop_head = true
+      if !dead {
+        ctrl_depth = ctrl_depth + 1
+        if code == 0x03 {
+          loop_head_depths.push(ctrl_depth)
+        }
       }
       i = i + 1
     } else if code == 0x05 {
@@ -363,7 +382,11 @@ fn rescan(
         if !seen_instr_in_seg {
           seg_start = i
         }
-        seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
+        seg_cost = add_seg_cost(seg_cost, cost_of(cm, imported_funcs, instr))
+        if loop_head_depths.length() > 0 && seg_cost > 0L {
+          seg_is_loop = true
+          loop_head_depths.clear()
+        }
         seen_instr_in_seg = true
       }
       flush_seg(
@@ -375,7 +398,7 @@ fn rescan(
         i == 0,
         seg_call_target,
       )
-      seg_cost = 0
+      seg_cost = 0L
       seg_is_loop = false
       seg_call_target = -1
       seen_instr_in_seg = false
@@ -395,27 +418,34 @@ fn rescan(
         i == 0,
         seg_call_target,
       )
-      seg_cost = 0
+      seg_cost = 0L
       seg_is_loop = false
       seg_call_target = -1
       seen_instr_in_seg = false
-      // 关闭一层死区嵌套；只有最外层 `end` 才真正退出死区。
+      // 关闭一层死区嵌套；只有最外层 `end` 才真正退出死区并关闭活跃控制结构。
       if dead_depth > 0 {
         dead_depth = dead_depth - 1
       } else {
         dead = false
+        if loop_head_depths.length() > 0 &&
+          loop_head_depths[loop_head_depths.length() - 1] == ctrl_depth {
+          let _ = loop_head_depths.pop()
+        }
+        if ctrl_depth > 0 {
+          ctrl_depth = ctrl_depth - 1
+        }
       }
       i = i + 1
     } else if is_terminator(code) {
       if !dead {
         if !seen_instr_in_seg {
           seg_start = i
-          if next_is_loop_head {
-            seg_is_loop = true
-            next_is_loop_head = false
-          }
         }
-        seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
+        seg_cost = add_seg_cost(seg_cost, cost_of(cm, imported_funcs, instr))
+        if loop_head_depths.length() > 0 && seg_cost > 0L {
+          seg_is_loop = true
+          loop_head_depths.clear()
+        }
         if code == 0x12 {
           match instr.imm {
             @wasm.Imm::Idx(t) => seg_call_target = t
@@ -435,7 +465,7 @@ fn rescan(
         i == 0,
         seg_call_target,
       )
-      seg_cost = 0
+      seg_cost = 0L
       seg_is_loop = false
       seg_call_target = -1
       seen_instr_in_seg = false
@@ -447,12 +477,12 @@ fn rescan(
       if !dead {
         if !seen_instr_in_seg {
           seg_start = i
-          if next_is_loop_head {
-            seg_is_loop = true
-            next_is_loop_head = false
-          }
         }
-        seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
+        seg_cost = add_seg_cost(seg_cost, cost_of(cm, imported_funcs, instr))
+        if loop_head_depths.length() > 0 && seg_cost > 0L {
+          seg_is_loop = true
+          loop_head_depths.clear()
+        }
         // 记下段内最后一条 call / call_ref 的目标；用于检查点完整性（VF-204）。
         if code == 0x10 || code == 0x14 {
           match instr.imm {
@@ -482,26 +512,32 @@ fn rescan(
 ///|
 /// 登记一个分段（成本 > 0 才登记，LFS-1 §4.4.1 R6）。
 ///
+/// 成本超过 `i32::MAX`（或为负）时以 `cost = -1` 标记溢出，交由 V2/V5 fail-closed。
 /// `end_pos` 是分段之后第一条指令的下标（不含）。分段长度由它和 `start`
 /// 共同确定，供超额上界的 CFG 分析定位分段末尾的控制流指令。
 fn flush_seg(
   out : Array[SegReq],
   start : Int32,
   end_pos : Int32,
-  cost : Int32,
+  cost : Int64,
   is_loop : Bool,
   entry_hint : Bool,
   call_target : Int32,
 ) -> Unit {
-  if cost > 0 {
+  if cost != 0L {
     // 函数入口分段的两条判据：调用方给的提示，或分段起点就是函数体首条指令。
     let is_entry = entry_hint || start == 0
     let length = if end_pos > start { end_pos - start } else { 0 }
     if length > 0 {
+      let stored_cost = if cost < 0L || cost > 2147483647L {
+        -1
+      } else {
+        cost.to_int()
+      }
       out.push({
         start,
         length,
-        cost,
+        cost: stored_cost,
         is_loop_head: is_loop,
         is_entry,
         call_target,

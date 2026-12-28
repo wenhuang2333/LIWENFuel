@@ -86,11 +86,19 @@ refresh_failure_evidence() {
   fi
 }
 
+sha256_hash() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$@"
+  else
+    shasum -a 256 "$@"
+  fi
+}
+
 echo "== 0a. exact toolchain lock =="
 mkdir -p _build/evidence
 MOON_HOME=${MOON_HOME:-"$PWD/_build/moonbit"}
 case "$MOON_HOME" in
-  /*) ;;
+  /*|[A-Za-z]:/*|[A-Za-z]:\\*) ;;
   *) MOON_HOME="$PWD/$MOON_HOME" ;;
 esac
 export MOON_HOME
@@ -142,7 +150,7 @@ if [ -n "${LIWENFUEL_WASM5:-}" ]; then
     echo "   FAIL: wasm5 smoke module returned '$WASM5_SMOKE', expected 42"
     exit 1
   fi
-  WASM5_SHA=$(shasum -a 256 "$LIWENFUEL_WASM5" | sed 's/ .*//')
+  WASM5_SHA=$(sha256_hash "$LIWENFUEL_WASM5" | sed 's/ .*//')
   {
     printf 'path=%s\n' "$(redact_path "$LIWENFUEL_WASM5")"
     printf 'sha256=%s\n' "$WASM5_SHA"
@@ -175,12 +183,12 @@ EXPECTED_SPEC=$(printf '%s\n' "$PACKAGE_VERSION" | LC_ALL=C awk -F. '
   echo "   FAIL: CLI version '$CLI_VERSION_OUTPUT' does not match moon.mod $PACKAGE_VERSION"
   exit 1
 }
-CLI_SHA256=$(shasum -a 256 "$CLI" | sed 's/ .*//')
+CLI_SHA256=$(sha256_hash "$CLI" | sed 's/ .*//')
 # Native executables embed their build directory, so a registry install is never
 # byte-identical. cost-table and spec carry the tool version and the frozen rule
 # identity, and their digests are independent of the build path, the optimization
 # mode and the host engine discovery that capabilities performs.
-CLI_SELF_IDENTITY_SHA256=$({ "$CLI" cost-table; "$CLI" spec; } | shasum -a 256 | sed 's/ .*//')
+CLI_SELF_IDENTITY_SHA256=$({ "$CLI" cost-table; "$CLI" spec; } | sha256_hash | sed 's/ .*//')
 {
   printf 'path=%s\n' "$(redact_path "$CLI")"
   printf 'version=%s\n' "$CLI_VERSION_OUTPUT"

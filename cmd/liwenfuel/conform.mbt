@@ -13,6 +13,10 @@ async fn cmd_conform(argv : Array[String]) -> Int32 {
       return 1
     }
   }
+  if opts.positional.length() != 0 {
+    eprintln("usage: liwenfuel conform --vectors DIR")
+    return 1
+  }
   let dir = match opts.vectors {
     Some(d) => d
     None => {
@@ -59,10 +63,26 @@ async fn cmd_conform(argv : Array[String]) -> Int32 {
       } noraise {
         t => t
       }
-      let mod_name = json_get_string(text, "module").unwrap_or("")
-      let invoke = json_get_string(text, "invoke").unwrap_or("run")
-      let want_fuel = json_get_i64(text, "expect_fuel")
-      let want_status = json_get_int(text, "expect_status")
+      let parsed = match json_parse_object(text) {
+        Some(obj) => obj
+        None => {
+          if opts.json {
+            rows.push(
+              "{ \"vector\": " +
+              json_q(entry) +
+              ", \"ok\": false, \"error\": \"malformed vector\" }",
+            )
+          } else {
+            println("  " + entry + ": malformed vector")
+          }
+          failed = failed + 1
+          continue
+        }
+      }
+      let mod_name = json_obj_string(parsed, "module").unwrap_or("")
+      let invoke = json_obj_string(parsed, "invoke").unwrap_or("run")
+      let want_fuel = json_obj_i64(parsed, "expect_fuel")
+      let want_status = json_obj_int(parsed, "expect_status")
       if mod_name == "" {
         if opts.json {
           rows.push(
@@ -74,13 +94,24 @@ async fn cmd_conform(argv : Array[String]) -> Int32 {
           println("  " + entry + ": malformed vector")
         }
         failed = failed + 1
+      } else if !is_safe_vector_relpath(mod_name) {
+        if opts.json {
+          rows.push(
+            "{ \"vector\": " +
+            json_q(entry) +
+            ", \"ok\": false, \"error\": \"unsafe module path\" }",
+          )
+        } else {
+          println("  " + entry + ": unsafe module path")
+        }
+        failed = failed + 1
       } else {
         let module_path = dir + "/" + mod_name
         let obs = eng.invoke_classified(module_path, invoke, [])
         let fuel = eng.fuel_get(module_path)
         let status = eng.status(module_path)
-        let want_class = json_get_string(text, "expect_class")
-        let want_trap = json_get_bool(text, "expect_trap")
+        let want_class = json_obj_string(parsed, "expect_class")
+        let want_trap = json_obj_bool(parsed, "expect_trap")
         let mut ok = true
         match want_class {
           Some(w) => if obs.class.name() != w { ok = false }
@@ -229,123 +260,87 @@ fn conform_row_json(
 }
 
 ///|
-/// 跳过 JSON 空白字符（空格、制表、换行、回车）。
-fn json_skip_ws(s : String, start : Int32) -> Int32 {
-  let mut i = start
-  while i < s.length() {
-    let c = s[i].to_int()
-    if c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D {
-      i = i + 1
-    } else {
-      break
+/// 校验向量 JSON 中 `module` 相对路径，阻止路径穿越与绝对路径。
+fn is_safe_vector_relpath(name : String) -> Bool {
+  if name == "" || name.has_prefix("/") || name.has_prefix("\\") {
+    return false
+  }
+  let mut i = 0
+  while i < name.length() {
+    let c = name[i].to_int()
+    if c == 0x5C || c == 0x3A || c == 0x00 { // '\\', ':', '\0'
+      return false
+    }
+    i = i + 1
+  }
+  for part in name.split("/") {
+    let seg = part.to_owned()
+    if seg == "" || seg == ".." {
+      return false
     }
   }
-  i
+  true
 }
 
 ///|
-/// 判断字符是否为 JSON 标量值结束分隔符。
-fn is_json_value_delim(c : Int32) -> Bool {
-  c == 0x20 ||
-  c == 0x09 ||
-  c == 0x0A ||
-  c == 0x0D ||
-  c == 0x2C || // ','
-  c == 0x7D || // '}'
-  c == 0x5D // ']'
-}
-
-///|
-/// 定位 JSON 对象字段 `"key" : <value>` 的值起始位置（允许冒号前后空白）。
-/// 跳过字符串字面量中转义的双引号前缀（如 `\"key\"`）。
-fn json_find_value_start(s : String, key : String) -> Int32? {
-  let quoted = "\"" + key + "\""
-  let mut search_from = 0
-  while search_from < s.length() {
-    match find_substr_from(s, quoted, search_from) {
-      Some(pos) => {
-        if pos > 0 && s[pos - 1].to_int() == 0x5C {
-          search_from = pos + 1
-          continue
-        }
-        let after_key = json_skip_ws(s, pos + quoted.length())
-        if after_key < s.length() && s[after_key].to_int() == 0x3A {
-          return Some(json_skip_ws(s, after_key + 1))
-        }
-        search_from = pos + 1
-      }
-      None => return None
-    }
+/// 使用标准库 `@json.parse` 严格解析 JSON 对象（拒绝重复键，保留数字原文）。
+fn json_parse_object(s : String) -> Map[String, Json]? {
+  let v = try
+    @json.parse(s, reject_duplicate_keys=true, preserve_number_repr=true)
+  catch {
+    _ => return None
+  } noraise {
+    val => val
   }
-  None
-}
-
-///|
-/// 从 JSON 文本取字符串字段。
-fn json_get_string(s : String, key : String) -> String? {
-  match json_find_value_start(s, key) {
-    Some(from) =>
-      if from < s.length() && s[from].to_int() == 0x22 {
-        let start = from + 1
-        match find_quote(s, start) {
-          Some(end) => Some(s[start:end].to_owned())
-          None => None
-        }
-      } else {
-        None
-      }
-    None => None
+  match v {
+    Object(m) => Some(m)
+    _ => None
   }
 }
 
 ///|
-/// 从 JSON 文本取有符号 64 位整数字段，拒绝溢出、浮点与尾随杂字符。
-fn json_get_i64(s : String, key : String) -> Int64? {
-  match json_find_value_start(s, key) {
-    Some(start) => {
-      let mut from = start
-      let mut neg = false
-      if from < s.length() && s[from].to_int() == 0x2D {
-        neg = true
-        from = from + 1
-      }
-      let mut v : Int64 = 0L
-      let mut any = false
-      while from < s.length() {
-        let c = s[from].to_int()
-        if c < 0x30 || c > 0x39 {
-          break
-        }
-        let d = (c - 0x30).to_int64()
-        if v < -922337203685477580L || (v == -922337203685477580L && d > 8L) {
-          return None
-        }
-        v = v * 10L - d
-        from = from + 1
-        any = true
-      }
-      if !any {
-        return None
-      }
-      if from < s.length() && !is_json_value_delim(s[from].to_int()) {
-        return None
-      }
-      if neg {
-        Some(v)
-      } else if v == -9223372036854775808L {
-        None
-      } else {
-        Some(-v)
-      }
-    }
-    None => None
+/// 从已解析 JSON 对象读取字符串字段。
+fn json_obj_string(m : Map[String, Json], key : String) -> String? {
+  match m.get(key) {
+    Some(String(val)) => Some(val)
+    _ => None
   }
 }
 
 ///|
-/// 从 JSON 文本取有符号 32 位整数字段，拒绝溢出、浮点与尾随杂字符。
-fn json_get_int(s : String, key : String) -> Int32? {
-  match json_get_i64(s, key) {
+/// 从已解析 JSON 对象读取布尔字段。
+fn json_obj_bool(m : Map[String, Json], key : String) -> Bool? {
+  match m.get(key) {
+    Some(True) => Some(true)
+    Some(False) => Some(false)
+    _ => None
+  }
+}
+
+///|
+/// 从已解析 JSON 对象读取精确有符号 64 位整数字段（拒绝浮点/科学记数/溢出）。
+fn json_obj_i64(m : Map[String, Json], key : String) -> Int64? {
+  match m.get(key) {
+    Some(Number(d, repr~)) =>
+      match repr {
+        Some(raw) => parse_i64_checked(raw)
+        None =>
+          if d.floor() == d &&
+            d >= -9007199254740991.0 &&
+            d <= 9007199254740991.0 {
+            Some(d.to_int64())
+          } else {
+            None
+          }
+      }
+    _ => None
+  }
+}
+
+///|
+/// 从已解析 JSON 对象读取精确有符号 32 位整数字段。
+fn json_obj_int(m : Map[String, Json], key : String) -> Int32? {
+  match json_obj_i64(m, key) {
     Some(v) =>
       if v < -2147483648L || v > 2147483647L {
         None
@@ -357,64 +352,28 @@ fn json_get_int(s : String, key : String) -> Int32? {
 }
 
 ///|
-/// 从指定偏移起查找子串。
-fn find_substr_from(s : String, needle : String, start : Int32) -> Int32? {
-  if start < 0 {
-    return None
+/// 从 JSON 文本取字符串字段（严格 RFC 8259，拒绝重复键与非法转义）。
+fn json_get_string(s : String, key : String) -> String? {
+  match json_parse_object(s) {
+    Some(m) => json_obj_string(m, key)
+    None => None
   }
-  if needle.length() == 0 {
-    return if start <= s.length() { Some(start) } else { None }
-  }
-  let mut i = start
-  let limit = s.length() - needle.length()
-  while i <= limit {
-    let mut k = 0
-    let mut ok = true
-    while k < needle.length() {
-      if s[i + k] != needle[k] {
-        ok = false
-        break
-      }
-      k = k + 1
-    }
-    if ok {
-      return Some(i)
-    }
-    i = i + 1
-  }
-  None
 }
 
 ///|
-/// 从 `from` 起找双引号。
-fn find_quote(s : String, from : Int32) -> Int32? {
-  let want = '"'.to_int().to_uint16()
-  let mut i = from
-  while i < s.length() {
-    if s[i] == want {
-      return Some(i)
-    }
-    i = i + 1
+/// 从 JSON 文本取有符号 32 位整数字段，拒绝溢出、浮点与尾随杂字符。
+fn json_get_int(s : String, key : String) -> Int32? {
+  match json_parse_object(s) {
+    Some(m) => json_obj_int(m, key)
+    None => None
   }
-  None
 }
 
 ///|
 /// 从 JSON 文本取布尔值字段（`"key": true` / `false`）。
 fn json_get_bool(s : String, key : String) -> Bool? {
-  match json_find_value_start(s, key) {
-    Some(from) =>
-      if from + 4 <= s.length() &&
-        s[from:from + 4].to_owned() == "true" &&
-        (from + 4 == s.length() || is_json_value_delim(s[from + 4].to_int())) {
-        Some(true)
-      } else if from + 5 <= s.length() &&
-        s[from:from + 5].to_owned() == "false" &&
-        (from + 5 == s.length() || is_json_value_delim(s[from + 5].to_int())) {
-        Some(false)
-      } else {
-        None
-      }
+  match json_parse_object(s) {
+    Some(m) => json_obj_bool(m, key)
     None => None
   }
 }

@@ -217,10 +217,13 @@ fn table_element_type_impl(
 }
 
 ///|
-/// 取表元素引用类型；解析失败时退回 `funcref`。
-fn table_element_type(mod : @wasm.Module, table_idx : Int32) -> Bytes {
+/// 取表元素引用类型；解析失败时报错而非静默退回 `funcref`。
+fn table_element_type(
+  mod : @wasm.Module,
+  table_idx : Int32,
+) -> Bytes raise PolicyError {
   try table_element_type_impl(mod, table_idx) catch {
-    _ => b"\x70"
+    e => raise PolicyError::InvalidPolicy("table element type: " + e.describe())
   } noraise {
     v => v
   }

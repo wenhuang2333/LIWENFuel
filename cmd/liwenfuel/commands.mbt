@@ -10,7 +10,7 @@ async fn cmd_instrument(argv : Array[String]) -> Int32 {
       return 1
     }
   }
-  if opts.positional.length() < 1 {
+  if opts.positional.length() != 1 {
     eprintln("usage: liwenfuel instrument <in.wasm|dir|-> -o <out.wasm|dir|->")
     return 1
   }
@@ -205,7 +205,7 @@ async fn cmd_verify(argv : Array[String]) -> Int32 {
   if opts.v2 {
     return cmd_verify_v2(argv)
   }
-  if opts.positional.length() < 1 {
+  if opts.positional.length() != 1 {
     eprintln("usage: liwenfuel verify <m.wasm> [--original in.wasm]")
     return 1
   }
@@ -292,6 +292,87 @@ async fn cmd_verify(argv : Array[String]) -> Int32 {
 }
 
 ///|
+/// 校验模块的内存/表 limits（与 Wasm 2.0 实现上限及 Int32 配额口径一致）。
+fn validate_module_limits(m : @wasm.Module) -> String? {
+  let mems = try @wasm.decode_memory_limits(m) catch {
+    e => return Some(e.describe())
+  } noraise {
+    xs => xs
+  }
+  for lim in mems {
+    if lim.is_mem64 {
+      return Some("LF-E002 memory64 is not supported")
+    }
+    let min = lim.min.to_int64() & 0xFFFFFFFFL
+    if min > 65536L {
+      return Some(
+        "LF-E001 memory initial pages " +
+        min.to_string() +
+        " exceed Wasm limit 65536",
+      )
+    }
+    match lim.max {
+      Some(mx_raw) => {
+        let mx = mx_raw.to_int64() & 0xFFFFFFFFL
+        if mx > 65536L {
+          return Some(
+            "LF-E001 memory maximum pages " +
+            mx.to_string() +
+            " exceed Wasm limit 65536",
+          )
+        }
+        if min > mx {
+          return Some(
+            "LF-E001 memory initial pages " +
+            min.to_string() +
+            " exceed maximum " +
+            mx.to_string(),
+          )
+        }
+      }
+      None => ()
+    }
+  }
+  let tbls = try @wasm.decode_table_limits(m) catch {
+    e => return Some(e.describe())
+  } noraise {
+    xs => xs
+  }
+  for lim in tbls {
+    let min = lim.min.to_int64() & 0xFFFFFFFFL
+    if min > 2147483647L {
+      return Some(
+        "LF-E001 table initial elements " +
+        min.to_string() +
+        " exceed limit 2147483647",
+      )
+    }
+    match lim.max {
+      Some(mx_raw) => {
+        let mx = mx_raw.to_int64() & 0xFFFFFFFFL
+        if mx > 2147483647L {
+          return Some(
+            "LF-E001 table maximum elements " +
+            mx.to_string() +
+            " exceed limit 2147483647",
+          )
+        }
+        if min > mx {
+          return Some(
+            "LF-E001 table initial elements " +
+            min.to_string() +
+            " exceed maximum " +
+            mx.to_string(),
+          )
+        }
+      }
+      None => ()
+    }
+  }
+  None
+}
+
+///|
 /// `inspect` 子命令。
 fn cmd_inspect(argv : Array[String]) -> Int32 {
   let opts = parse_opts(argv, 2) catch {
@@ -300,7 +381,7 @@ fn cmd_inspect(argv : Array[String]) -> Int32 {
       return 1
     }
   }
-  if opts.positional.length() < 1 {
+  if opts.positional.length() != 1 {
     eprintln("usage: liwenfuel inspect <in.wasm> [--analysis --json]")
     return 1
   }
@@ -318,6 +399,13 @@ fn cmd_inspect(argv : Array[String]) -> Int32 {
       eprintln(e.describe())
       return exit_code_of(e)
     }
+  }
+  match validate_module_limits(m) {
+    Some(msg) => {
+      eprintln(msg)
+      return 2
+    }
+    None => ()
   }
   let cm = @cost.default_cost_model()
   let planner = @plan.Planner::new(cm, m.imported_func_count())
@@ -632,7 +720,7 @@ async fn cmd_bound(argv : Array[String]) -> Int32 {
       return 1
     }
   }
-  if opts.positional.length() < 1 {
+  if opts.positional.length() != 1 {
     eprintln("usage: liwenfuel bound <in.wasm> [--export NAME]")
     return 1
   }
@@ -640,14 +728,21 @@ async fn cmd_bound(argv : Array[String]) -> Int32 {
     Some(b) => b
     None => return 2
   }
-  if opts.v2 {
-    return cmd_bound_v2(input, opts)
-  }
   let m = @wasm.decode_module(input) catch {
     e => {
       eprintln(e.describe())
       return exit_code_of(e)
     }
+  }
+  match validate_module_limits(m) {
+    Some(msg) => {
+      eprintln(msg)
+      return 2
+    }
+    None => ()
+  }
+  if opts.v2 {
+    return cmd_bound_v2(input, opts)
   }
   // --symbolic：给出条件上界（表达式 + 约束），而不是一个脱离参数的常数。
   // 决策 I-03：第一版只覆盖"参数 n 决定动态成本规模"这一形态：

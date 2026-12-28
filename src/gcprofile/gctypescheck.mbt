@@ -11,6 +11,7 @@
 /// 不作为一致性条件。
 
 ///|
+/// `gc-type-recheck-v1` 独立复查报告 schema 版本。
 pub const GC_TYPE_RECHECK_SCHEMA_VERSION : String = "gc-type-recheck-v1"
 
 ///|
@@ -22,6 +23,7 @@ pub(all) struct GcTypeSecondIssue {
 }
 
 ///|
+/// GC 类型完整性检查的独立复查报告。
 pub(all) struct GcTypeRecheck {
   schema_version : String
   profile_version : String

@@ -227,3 +227,33 @@ test "CM-11 br_on_cast rejects OOB label and heaptype in decode_module_gc_v2" {
   }
   assert_eq(err2.code(), "LF-E001")
 }
+
+///|
+/// P2-2 回归：exn (0x69) 与 noexn (0x74) 抽象堆类型在 GC v2 解码中必须作为不支持特性拒绝。
+test "p2-2: exn and noexn heap types are rejected as unsupported" {
+  let header = b"\x00\x61\x73\x6d\x01\x00\x00\x00"
+  let exn_mod = header + b"\x01\x06\x01\x60\x01\x63\x69\x00"
+  let noexn_mod = header + b"\x01\x06\x01\x60\x01\x63\x74\x00"
+  for mod_bytes in [exn_mod, noexn_mod] {
+    let err = try @wasm.decode_module_gc_v2(mod_bytes) catch {
+      e => e
+    } noraise {
+      _ => abort("expected LF-E002 for exception handling heap type")
+    }
+    assert_eq(err.code(), "LF-E002")
+  }
+  let r_exn = @wasm.Reader::new(b"\x69")
+  let e1 = try @wasm.read_heaptype_imm(r_exn) catch {
+    e => e
+  } noraise {
+    _ => abort("expected read_heaptype_imm to reject 0x69")
+  }
+  assert_eq(e1.code(), "LF-E002")
+  let r_noexn = @wasm.Reader::new(b"\x74")
+  let e2 = try @wasm.read_heaptype_imm(r_noexn) catch {
+    e => e
+  } noraise {
+    _ => abort("expected read_heaptype_imm to reject 0x74")
+  }
+  assert_eq(e2.code(), "LF-E002")
+}

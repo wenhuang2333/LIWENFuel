@@ -220,3 +220,305 @@ test "verify_v2 TCB: GC expected site map" {
   let exp = gc_expected_map_v2(gc)
   assert_eq(exp.length(), 1)
 }
+
+///|
+fn vw_abi() -> AbiV2 {
+  {
+    n_imp_f: 0,
+    n_imp_g: 0,
+    orig_def_funcs: 1,
+    orig_globals: 0,
+    orig_exports: 0,
+    orig_types: 0,
+    f_base: 1,
+    need_canon: false,
+    f_canon_f32: -1,
+    f_canon_f64: -1,
+    need_mem_guard: false,
+    f_mem_guard: -1,
+    tbl_indices: [],
+    f_tbl_guards: [],
+    f_status_reset: 1,
+    f_depth_get: 2,
+    f_depth_limit_set: 3,
+    f_mem_cap_set: 4,
+    f_tbl_cap_set: 5,
+    f_dyn_grow: 6,
+    f_dyn_bulk8: 7,
+    f_dyn_bulk1: 8,
+    f_dyn_table: -1,
+    f_dyn_table_fill: -1,
+    f_exhaust: 9,
+    f_fuel_get: 10,
+    f_fuel_set: 11,
+    f_status: 12,
+    f_trace_get: -1,
+    f_trace_edges_get: -1,
+    f_trace_reset: -1,
+    g_fuel: 0,
+    g_status: 1,
+    g_depth: 2,
+    g_depth_max: 3,
+    g_mem_cap: 4,
+    g_tbl_cap: 5,
+    g_trace_hash: -1,
+    g_trace_edges: -1,
+  }
+}
+
+///|
+fn wb_instr(opcode : Int32, imm : @wasm.Imm) -> @wasm.Instr {
+  { opcode, name: @wasm.opcode_name(opcode), imm, offset: -1, }
+}
+
+///|
+fn wb_has_code(vs : Array[ViolationV2], code : String) -> Bool {
+  for v in vs {
+    if v.code == code {
+      return true
+    }
+  }
+  false
+}
+
+///|
+/// P0-1 回归：canonicalize_nan 为真但缺少规范化辅助函数时，含 f32.add 必须报 VF_701。
+test "p0-1: strip_nan_v2 rejects float producers when need_canon is false" {
+  let abi = vw_abi()
+  let flags = policy_flags(vw_policy())
+  let vs : Array[ViolationV2] = []
+  let body = [wb_instr(0x92, @wasm.Imm::None), a_end()]
+  let _ = strip_nan_v2(body, abi, flags, [], vs, 0)
+  assert_true(wb_has_code(vs, VF_701))
+}
+
+///|
+/// P0-2 回归：逆序擦除后的客体函数体不得访问 ABI 全局或调用/引用 ABI 辅助函数。
+test "p0-2: check_abi_isolation_v2 rejects ABI global and helper references" {
+  let abi = vw_abi()
+  let bad_body : @wasm.FuncBody = {
+    locals: [],
+    instrs: [
+      a_idx(0x24, abi.g_fuel),
+      a_idx(0x10, abi.f_fuel_set),
+      a_idx(0xD2, abi.f_exhaust),
+      a_end(),
+    ],
+  }
+  let vs : Array[ViolationV2] = []
+  check_abi_isolation_v2([bad_body], abi, vs)
+  let mut count = 0
+  for v in vs {
+    if v.code == VF_302 {
+      count = count + 1
+    }
+  }
+  assert_eq(count, 3)
+}
+
+///|
+/// P0-3 回归：rescan_v2 与 check_coverage_v2 对超出 i32::MAX 的分段成本必须 fail-closed。
+test "p0-3: rescan_v2 segment cost overflow fails closed" {
+  let cm = @cost.default_cost_model().with_cost(0x01, 2000000000)
+  let body = [a_op(0x01), a_op(0x01), a_end()]
+  let segs = rescan_v2(body, cm, 0)
+  assert_eq(segs.length(), 1)
+  assert_eq(segs[0].cost, -1)
+  let abi = vw_abi()
+  let policy = vw_policy()
+  let flags = policy_flags(policy)
+  let scan = strip_fuel_v2(body, abi, cm, flags)
+  assert_eq(scan.max_segment_cost, -1L)
+  let vs : Array[ViolationV2] = []
+  let _ = check_coverage_v2(body, scan, None, policy, flags, abi, cm, vs, 0)
+  assert_true(wb_has_code(vs, VF_202))
+}
+
+///|
+/// P1-1 & P2-1 回归：无符号 limits 比较拦截 0x80000000，shared 内存无条件拒绝。
+test "p1-1/p2-1: check_static_quotas_v2 handles unsigned limits and shared memory" {
+  let policy = vw_policy()
+  let flags = policy_flags(policy)
+  let big_mem : @wasm.Module = {
+    types: [],
+    imports: [],
+    funcs: [],
+    globals: [],
+    exports: [],
+    start: None,
+    codes: [],
+    passthrough: [
+      (@wasm.SEC_MEMORY, b"\x01\x01\x80\x80\x80\x80\x08\x80\x80\x80\x80\x08"),
+      (@wasm.SEC_TABLE, b"\x01\x70\x01\x80\x80\x80\x80\x08\x80\x80\x80\x80\x08"),
+    ],
+    customs: [],
+  }
+  let vs1 : Array[ViolationV2] = []
+  check_static_quotas_v2(big_mem, policy, flags, vs1)
+  let mut vf106 = 0
+  for v in vs1 {
+    if v.code == VF_106 {
+      vf106 = vf106 + 1
+    }
+  }
+  assert_true(vf106 >= 4)
+
+  // 即使未配置 memory_quota，shared 线性内存也必须被拒绝。
+  let shared_mem : @wasm.Module = {
+    types: [],
+    imports: [],
+    funcs: [],
+    globals: [],
+    exports: [],
+    start: None,
+    codes: [],
+    passthrough: [(@wasm.SEC_MEMORY, b"\x01\x03\x01\x02")],
+    customs: [],
+  }
+  let no_quota = @cost.PolicyIdentity::{
+    ..policy,
+    memory_quota: None,
+    table_quota: None,
+  }
+  let vs2 : Array[ViolationV2] = []
+  check_static_quotas_v2(shared_mem, no_quota, policy_flags(no_quota), vs2)
+  assert_true(wb_has_code(vs2, VF_106))
+}
+
+///|
+/// P1-2 & P1-3 回归：build_struct_map_v2 不复制栈快照，流式分支检查拦截逃逸，深嵌套迭代分析不爆栈。
+test "p1-2/p1-3: streaming branch check and iterative analyze_range_v2" {
+  let cm = @cost.default_cost_model().with_cost(0x02, 0).with_cost(0x01, 1)
+  let escape_body = [
+    wb_instr(0x02, @wasm.Imm::BlockType(b'\x40')),
+    wb_instr(0x02, @wasm.Imm::BlockType(b'\x40')),
+    a_idx(0x0C, 1),
+    a_end(),
+    a_end(),
+  ]
+  let sm = build_struct_map_v2(escape_body)
+  assert_eq(sm.frame_starts[2].length(), 0)
+  let fw : @cert.FuncOptWitness = {
+    func_index: 0,
+    coalesced_regions: [
+      {
+        start_idx: 1,
+        end_idx: 4,
+        hoisted_cost: 1L,
+        min_cost: 1L,
+        max_cost: 1L,
+      },
+    ],
+    elided_leaf_stack: false,
+    leaf_callee_margin: 0,
+    elided_nan_sites: [],
+  }
+  let policy = vw_policy()
+  let flags = policy_flags(policy)
+  let abi = vw_abi()
+  let scan : FuelScanV2 = {
+    m3: escape_body,
+    charges: [],
+    segments: [],
+    max_segment_cost: 0L,
+    dyn_calls: [],
+    dyn_sites: [],
+  }
+  let vs : Array[ViolationV2] = []
+  let _ = check_coverage_v2(
+    escape_body,
+    scan,
+    Some(fw),
+    policy,
+    flags,
+    abi,
+    cm,
+    vs,
+    0,
+  )
+  assert_true(wb_has_code(vs, VF_601))
+
+  // 1200 层嵌套 block 走迭代 analyze_range_v2 不得爆栈。
+  let deep : Array[@wasm.Instr] = []
+  let mut k = 0
+  while k < 1200 {
+    deep.push(wb_instr(0x02, @wasm.Imm::BlockType(b'\x40')))
+    k = k + 1
+  }
+  deep.push(a_op(0x01))
+  k = 0
+  while k < 1200 {
+    deep.push(a_end())
+    k = k + 1
+  }
+  let dsm = build_struct_map_v2(deep)
+  let mm = analyze_range_v2(deep, 0, deep.length(), dsm, cm, 0, false)
+  assert_true(mm.end_reach && !mm.malformed)
+  assert_eq(mm.end_max, 1L)
+}
+
+///|
+/// P1-5 & P2-7 回归：重复 dyn_calls 报 VF_205；bounded_lazy 零额入口检查不误报 VF_203。
+test "p1-5/p2-7: duplicate dyn_calls rejected and lazy entry check accepted" {
+  let cm = @cost.default_cost_model()
+  let abi = vw_abi()
+  let base_p = vw_policy()
+  let lazy_p = @cost.PolicyIdentity::{
+    ..base_p,
+    fuel: Some(@cost.FuelPolicyIdentity::{
+      enforcement: "bounded_lazy",
+      start_fuel: 1000000L,
+      max_segment_cost: 8L,
+    }),
+  }
+  let flags = policy_flags(lazy_p)
+  let m3 = [wb_instr(0x40, @wasm.Imm::Idx(0)), a_end()]
+  let scan : FuelScanV2 = {
+    m3,
+    charges: [(0, 0L, true)],
+    segments: [],
+    max_segment_cost: 0L,
+    dyn_calls: [(0, abi.f_dyn_grow), (0, abi.f_dyn_grow)],
+    dyn_sites: [(0, 0x40)],
+  }
+  let vs : Array[ViolationV2] = []
+  let _ = check_coverage_v2(m3, scan, None, lazy_p, flags, abi, cm, vs, 0)
+  assert_true(wb_has_code(vs, VF_205))
+  assert_true(!wb_has_code(vs, VF_203))
+}
+
+///|
+/// P2-3 & P2-7 回归：rescan_v2 在零成本 nop/block 后保留环头；table_reftype_v2 畸形表节返回 None。
+test "p2-3/p2-7: rescan_v2 loop head and table_reftype_v2 fail closed" {
+  let cm = @cost.default_cost_model()
+    .with_cost(0x01, 0)
+    .with_cost(0x02, 0)
+    .with_cost(0x03, 0)
+    .with_cost(0x41, 1)
+  let body = [
+    wb_instr(0x03, @wasm.Imm::BlockType(b'\x40')),
+    a_op(0x01),
+    wb_instr(0x02, @wasm.Imm::BlockType(b'\x40')),
+    wb_instr(0x41, @wasm.Imm::I32(1)),
+    a_idx(0x0C, 1),
+    a_end(),
+    a_end(),
+  ]
+  let segs = rescan_v2(body, cm, 0)
+  assert_true(segs.length() >= 1)
+  assert_eq(segs[0].start, 3)
+  assert_true(segs[0].is_loop_head)
+
+  let bad_table_mod : @wasm.Module = {
+    types: [],
+    imports: [],
+    funcs: [],
+    globals: [],
+    exports: [],
+    start: None,
+    codes: [],
+    passthrough: [(@wasm.SEC_TABLE, b"\x01\x63")],
+    customs: [],
+  }
+  assert_true(table_reftype_v2(bad_table_mod, 0) is None)
+}

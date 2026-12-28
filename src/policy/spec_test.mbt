@@ -195,3 +195,68 @@ test "d7: policy parser enforces MAX_COALESCE_SLACK upper bound" {
   }
   assert_true(rejected)
 }
+
+///|
+/// P1-4 回归：fuel.enforcement 只接受 canonical 值 strict / bounded_lazy，拒绝别名。
+test "p1-4: policy parser rejects non-canonical enforcement aliases" {
+  for enf_alias in ["bounded-lazy", "lazy", "eager"] {
+    let text = "{\"schema_version\":\"policy-v1\",\"fuel\":{\"enforcement\":\"" +
+      enf_alias +
+      "\",\"start_fuel\":100,\"max_segment_cost\":8}}"
+    let rejected = try {
+      let _ = @policy.parse_policy_json(text)
+      false
+    } catch {
+      @policy.PolicyError::InvalidPolicy(_) => true
+      _ => false
+    } noraise {
+      x => x
+    }
+    assert_true(rejected)
+  }
+}
+
+///|
+/// P3 回归：start_fuel 支持完整 [0, 2^62 - 1]，不再在 2^53 - 1 处失真或拒绝。
+test "p3: policy parser accepts full Int64 start_fuel up to 2^62 - 1" {
+  let max_fuel = 4611686018427387903L
+  let ok_json = "{\"schema_version\":\"policy-v1\",\"fuel\":{\"enforcement\":\"strict\",\"start_fuel\":" +
+    max_fuel.to_string() +
+    ",\"max_segment_cost\":8}}"
+  let p = @policy.parse_policy_json(ok_json)
+  match p.fuel {
+    Some(f) => assert_eq(f.start_fuel, max_fuel)
+    None => abort("fuel missing")
+  }
+  let over_json = "{\"schema_version\":\"policy-v1\",\"fuel\":{\"enforcement\":\"strict\",\"start_fuel\":4611686018427387904,\"max_segment_cost\":8}}"
+  let rejected = try {
+    let _ = @policy.parse_policy_json(over_json)
+    false
+  } catch {
+    @policy.PolicyError::InvalidPolicy(_) => true
+    _ => false
+  } noraise {
+    x => x
+  }
+  assert_true(rejected)
+}
+
+///|
+/// P3 回归：policy 输入大小按 UTF-8 字节数校验（而非 UTF-16 码元数）。
+test "p3: policy parser enforces 65536 UTF-8 byte limit" {
+  // 25000 个 '中'：UTF-16 长度 25000 <= 65536，但 UTF-8 字节数 75000 > 65536。
+  let pad = String::make(25000, '中')
+  let text = "{\"schema_version\":\"policy-v1\",\"capability\":{\"allow_modules\":[\"" +
+    pad +
+    "\"],\"deny_modules\":[],\"deny_patterns\":[],\"max_imported_functions\":0,\"forbid_start_function\":false,\"forbid_mutable_imported_globals\":false}}"
+  let rejected = try {
+    let _ = @policy.parse_policy_json(text)
+    false
+  } catch {
+    @policy.PolicyError::InvalidPolicy(msg) => msg.contains("65536")
+    _ => false
+  } noraise {
+    x => x
+  }
+  assert_true(rejected)
+}

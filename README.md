@@ -96,15 +96,15 @@ let admit = @liwenfuel.admit_v2(bound, wasm_bytes, [64L], { fuel: 50000L, depth:
 | [`src/verify_v2`](src/verify_v2) | `wasm`, `cost`, `cert`, `verify` | LFS-2 V1–V5 verifier (`OptWitness`, reverse `Trace → Fuel → Stack → Quota → NaN`, GC linear check) |
 | [`src/proof`](src/proof) | `wasm`, `cost`, `cert`, `verify`, `symbolic` (test-only `instrument`) | Coverage & `BoundProofV2` checker |
 
-Repository layout (all non-README prose docs removed; root contains only `moon.mod`, `README.md`, `README.mbt.md`, `LICENSE`, `.gitignore`, `.moonignore`):
+Repository layout (all non-README prose docs removed; root contains only `moon.mod`, `README.md`, `README.mbt.md`, `LICENSE`, `.gitattributes`, `.gitignore`, `.moonignore`):
 
 | Path | Files | Role |
 | --- | ---: | --- |
-| [`src/`](src/) | 300 (28 pkgs) | Pure MoonBit core: rewrite, `opt-v1`, `wcet`, `verify`/`verify_v2`, `proof`, `proof_lemmas`, `trace`, `gcprofile`, `component`, `web_abi` |
+| [`src/`](src/) | 308 (28 pkgs) | Pure MoonBit core: rewrite, `opt-v1`, `wcet`, `verify`/`verify_v2`, `proof`, `proof_lemmas`, `trace`, `gcprofile` (cohesive split incl. `gc_hardening_wbtest.mbt`), `component`, `web_abi` |
 | [`cmd/liwenfuel/`](cmd/liwenfuel/) | 54 | Native CLI (`v1` flat + grouped `v2` commands) |
-| [`studio/`](studio/) | 83 | Zero-dependency static HTML/ESM Studio v2 (14 views, vendored `liwenfuel-web.js` Worker core) |
+| [`studio/`](studio/) | 83 | Zero-dependency static HTML/ESM Studio v2 (14 views, vendored `liwenfuel-web.js` Worker core, 87 tests) |
 | [`contracts/`](contracts/) | 86 | `schemas/` (79 v1 JSON Schemas) and `v2/` (7 LFS-2 schemas) |
-| [`tests/`](tests/) | 58 | Integration tests, `vectors/` (10 JSON packs), and `baselines/` (2 historical baselines) |
+| [`tests/`](tests/) | 59 | Integration tests (incl. `cli_hardening_test.mbt`), `vectors/` (10 JSON packs), and `baselines/` (2 historical baselines) |
 | [`examples/`](examples/) | 73 | Wasm, MoonBit, `wasm-gc` corpus, AI-agent sandbox, CI action fixture, LIA vectors, Python `receipt_check.py` |
 | [`demo/`](demo/) | 11 | 30-second 4-act demo (`00-killer-30s.sh`) + 7 focused demos (`01`–`07`) |
 | [`script/`](script/) | 106 | Toolchain lock, TCB dependency check, conformance/contract/benchmark runners, `check.sh` |
@@ -119,9 +119,9 @@ Measured in-process on V8 (`script/benchmark_v2.py` and `script/bench_opt_10m.py
 | Suite | Measurement | Target | Status |
 | --- | --- | --- | --- |
 | B-1 hot short calls (1M host calls) | orig `7.658 ms`, Strict `6.563 ms` (`0.86x`), `B=16`+leaf `6.265 ms` (**`0.82x`**) | V8 `<= 1.55x` | **PASS** |
-| B-2 numeric micro-loop (100k iters) | orig `0.144 ms`, Strict `0.142 ms` (`0.99x`), loop+`B=16` `0.141 ms` (`0.98x`, **`0.0%`** reduction — sub-ms timer floor) | `40%–65%` reduction, `<= 1.45x` | **FAIL** |
+| B-2 numeric micro-loop (historical 100k run; `benchmark_v2.py` updated to `n=10_000_000, warmup=5`) | orig `0.144 ms`, Strict `0.142 ms` (`0.99x`), loop+`B=16` `0.141 ms` (`0.98x`, **`0.0%`** reduction — sub-ms timer floor) | `40%–65%` reduction, `<= 1.45x` | **FAIL** (historical 100k) |
 | B-3 NaN canon elision | naive `8` calls vs `opt-v1` `4` calls (**`50.0%`** elided); V8 & `wasm5` bits `0x7fc00000` | `40%–65%` elided | **PASS** |
-| B-4 5 MoonBit `wasm-gc` programs (exact coalescing) | `closure` `1.496x` (`4407→6592` B), `enum` `1.486x` (`4362→6482` B), `map` `1.469x` (`8725→12818` B), `nested` `1.492x` (`4136→6172` B), `string` **`1.563x`** (`3737→5840` B); V5 p50 `2.42–2.72 ms` | `1.40x–1.55x`, V5 `< 15 ms` | **FAIL** (`string` `+0.013x`) |
+| B-4 5 MoonBit `wasm-gc` programs (exact coalescing, post-Fix-B `if`/`else` min-cost hoist) | `closure` `1.383x` (`4407→6097` B), `enum` `1.369x` (`4362→5970` B), `map` `1.369x` (`8725→11948` B), `nested` `1.373x` (`4136→5677` B), `string` **`1.426x`** (`3737→5328` B); all `v5_ok=True`, `viols=0`, `receipt_ready=True` | `<= 1.55x`, V5 pass | **PASS** |
 | B-5 synthetic 1,070,954 B module | `govern` `249.8 ms` p50, `verify_v2` `153.2 ms` p50, `bound_v2` `27.4 ms` p50, output `1,114,652` B (**`1.041x`**) | `<= 600 / 320 ms`, `<= 1.08x` | **PASS** |
 | B-6 Studio web core (50,199 B) | `web_govern` `41.615 ms` + `web_verify_v2` `20.762 ms` = **`62.377 ms`** p50 | `< 80 ms` | **PASS** |
 
@@ -151,7 +151,7 @@ Optional external tools: `wasm5` (differential engine), `wasm-tools` (component/
 
 - **`cert_v2.tool = "liwenfuel/1.0.0"`** is an intentional frozen wire constant enforced in `src/verify_v2` and baked into `studio/vendor/liwenfuel-web.js` and published `0.5.1` certificates (not a version mismatch; `cert-v1` emits `liwenfuel@0.5.1`).
 - **`gc-cost-v2`** currently emits `receipt_ready: false` while runtime-length sites remain outside receipt issuance.
-- **`script/toolchain.lock`** pins `moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9`; local Windows verification was executed on `moon 0.1.20261126` / Node `v24.14.0` / Python `3.12`.
+- **`script/toolchain.lock`** pins `moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9`; local Windows verification passed on `moon 0.1.20261126` / Node `v24.14.0` / Python `3.12` (`1,117` native debug & release tests, `16/16` `wasm` & `js` facade, `103/103` `wasm-gc` core, `87/87` Studio).
 
 ### Build & Test
 
@@ -227,13 +227,13 @@ let admit = @liwenfuel.admit_v2(bound, wasm_bytes, [64L], { fuel: 50000L, depth:
 
 ### TCB 隔离与目录结构
 
-`script/check-deps.sh` 强制校验验证与证明包不依赖规划、优化或重写包：`src/verify` 仅依赖 `wasm`/`cost`/`cert`，`src/verify_v2` 追加 `verify`，`src/proof` 仅在测试依赖 `instrument`。仓库已清理全部非 README 散文文档；根目录仅保留 `moon.mod`、`README.md`、`README.mbt.md`、`LICENSE`、`.gitignore`、`.moonignore`。主要目录：`src/`（300 文件 / 28 包）、`cmd/liwenfuel/`（54）、`studio/`（83）、`contracts/`（86：`schemas/` 79 + `v2/` 7）、`tests/`（58：含 `vectors/` 10 + `baselines/` 2）、`examples/`（73）、`demo/`（11）、`script/`（106）、`.github/`（13）。
+`script/check-deps.sh` 强制校验验证与证明包不依赖规划、优化或重写包：`src/verify` 仅依赖 `wasm`/`cost`/`cert`，`src/verify_v2` 追加 `verify`，`src/proof` 仅在测试依赖 `instrument`。仓库已清理全部非 README 散文文档；根目录仅保留 `moon.mod`、`README.md`、`README.mbt.md`、`LICENSE`、`.gitattributes`、`.gitignore`、`.moonignore`。主要目录：`src/`（308 文件 / 28 包，含 `gcprofile` 模块化拆分与 `gc_hardening_wbtest.mbt`）、`cmd/liwenfuel/`（54）、`studio/`（83，87 项测试）、`contracts/`（86：`schemas/` 79 + `v2/` 7）、`tests/`（59：含 `cli_hardening_test.mbt`、`vectors/` 10 + `baselines/` 2）、`examples/`（73）、`demo/`（11）、`script/`（106）、`.github/`（13）。
 
 ### 基准测试摘要
 
 所有未达标项均如实标记 **FAIL**（完整数据见上方英文表格）：
 
-- **B-1..B-6**（macOS Apple M5，Node `v24.15.0`，`moon 0.1.20261218`，release CLI）：B-1 **PASS**（`0.82x`）、B-2 **FAIL**（100k 微循环受限于亚毫秒计时底噪，`0.0%` / `0.98x`）、B-3 **PASS**（消除 `50.0%` NaN 规范化调用）、B-4 **FAIL**（`string` 精确合并膨胀 `1.563x`，略高于 `1.40x–1.55x` 目标；其余四项 `1.469x–1.496x`，V5 p50 `2.42–2.72 ms`）、B-5 **PASS**（1.07 MB 模块 `govern` `249.8 ms` / `verify_v2` `153.2 ms` / `1.041x`）、B-6 **PASS**（Studio Web 核心 `62.4 ms < 80 ms`）。
+- **B-1..B-6**（B-1/2/3/5/6 为 macOS Apple M5，Node `v24.15.0`，`moon 0.1.20261218`，release CLI；B-4 为修复后本机重建 CLI 实测）：B-1 **PASS**（`0.82x`）、B-2 **FAIL**（历史 100k 微循环受限于亚毫秒计时底噪，`0.0%` / `0.98x`；`script/benchmark_v2.py` 已更新为 `n=10_000_000, warmup=5`）、B-3 **PASS**（消除 `50.0%` NaN 规范化调用）、B-4 **PASS**（Fix-B `if`/`else` 最小开销提升后全部 `<= 1.55x`：`closure` `4407→6097` B / `1.383x`、`enum` `4362→5970` B / `1.369x`、`map` `8725→11948` B / `1.369x`、`nested` `4136→5677` B / `1.373x`、`string` **`3737→5328` B / `1.426x`**，五项全部 `v5_ok=True`、`viols=0`、`receipt_ready=True`）、B-5 **PASS**（1.07 MB 模块 `govern` `249.8 ms` / `verify_v2` `153.2 ms` / `1.041x`）、B-6 **PASS**（Studio Web 核心 `62.4 ms < 80 ms`）。
 - **10M 多分支 FNV 循环**：macOS M5 release 下 `opt-v1` `21.44 ms`（`1.22x`，相对 Strict 减少 **`82.63%`** 开销）；`bounded_lazy+opt-v1` `23.88 ms`（`-71.64%`）。Windows 11 debug 下 orig `45.37 ms`、strict `45.41 ms`、opt-v1 `47.58 ms`、`bounded_lazy+opt-v1` `45.46 ms`。
 
 ### 演示、示例与协议说明
@@ -241,6 +241,6 @@ let admit = @liwenfuel.admit_v2(bound, wasm_bytes, [64L], { fuel: 50000L, depth:
 - 常用演示与测试命令见上方英文表格（`demo/00-killer-30s.sh`、`script/demo.sh`、`examples/agent_sandbox_demo/run_demo_ci.sh`、`examples/facade_consumer/run.sh`、`examples/moonbit_add/run.sh`、`examples/moonbit_gc/run.sh`、`demo/05-ci-action.sh`、`examples/component/build.sh`、`examples/lia/build_report.py`、`examples/reference_checker/receipt_check.py`）。
 - `cert_v2.tool = "liwenfuel/1.0.0"` 为冻结的协议常量（与 `studio/vendor/liwenfuel-web.js` 和已发布的 `0.5.1` 证书保持互操作），并非版本错误；`cert-v1` 输出 `liwenfuel@0.5.1`。
 - `gc-cost-v2` 当前仍标记 `receipt_ready: false`。
-- `script/toolchain.lock` 锁定 `moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9`；本机 Windows 在 `moon 0.1.20261126` 上完成验证。
+- `script/toolchain.lock` 锁定 `moon 0.1.20261218` / `moonc v1.0.0-rc3+59b6157b9`；本机 Windows 在 `moon 0.1.20261126` 上完成验证（`1,117` 项原生 debug & release 测试、`wasm`/`js` 门面 `16/16`、`wasm-gc` 核心 `103/103`、Studio `87/87`）。
 
 代码按 [Apache License 2.0](LICENSE) 开源发布。

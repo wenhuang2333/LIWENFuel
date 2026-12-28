@@ -93,21 +93,37 @@ fn is_unconditional_v2(code : Int32) -> Bool {
 }
 
 ///|
-/// 登记一个成本大于零的分段。
+/// 累加分段成本（`Int64` 防溢出，超过 `i32::MAX` 时饱和到 `2147483648L` 哨兵）。
+fn add_seg_cost_v2(cur : Int64, add : Int32) -> Int64 {
+  let c = add.to_int64()
+  if cur > 2147483647L || c < 0L || cur > 2147483647L - c {
+    2147483648L
+  } else {
+    cur + c
+  }
+}
+
+///|
+/// 登记一个成本大于零的分段；溢出 `i32::MAX` 或负成本时以 `cost = -1` 标记。
 fn flush_seg_v2(
   out : Array[SegV2],
   start : Int32,
   end_pos : Int32,
-  cost : Int32,
+  cost : Int64,
   is_loop : Bool,
   entry_hint : Bool,
   call_target : Int32,
 ) -> Unit {
-  if cost > 0 && end_pos > start {
+  if cost != 0L && end_pos > start {
+    let stored = if cost < 0L || cost > 2147483647L {
+      -1
+    } else {
+      cost.to_int()
+    }
     out.push({
       start,
       length: end_pos - start,
-      cost,
+      cost: stored,
       is_loop_head: is_loop,
       is_entry: entry_hint || start == 0,
       call_target,
@@ -124,11 +140,13 @@ pub fn rescan_v2(
 ) -> Array[SegV2] {
   let out : Array[SegV2] = []
   let mut seg_start = 0
-  let mut seg_cost = 0
+  let mut seg_cost : Int64 = 0L
   let mut seg_is_loop = false
   let mut seen = false
   let mut seg_call_target = -1
-  let mut next_is_loop_head = false
+  // 待标记环头的 loop 控制深度栈；零成本指令不消费，退出对应 loop 时弹出。
+  let loop_head_depths : Array[Int32] = []
+  let mut ctrl_depth = 0
   let mut dead = false
   let mut dead_depth = 0
   let mut i = 0
@@ -140,10 +158,13 @@ pub fn rescan_v2(
         if !seen {
           seg_start = i
         }
-        seg_cost = seg_cost + segment_cost_v2(cm, imported_funcs, ins)
-        if next_is_loop_head && seg_cost > 0 {
+        seg_cost = add_seg_cost_v2(
+          seg_cost,
+          segment_cost_v2(cm, imported_funcs, ins),
+        )
+        if loop_head_depths.length() > 0 && seg_cost > 0L {
           seg_is_loop = true
-          next_is_loop_head = false
+          loop_head_depths.clear()
         }
         seen = true
       } else {
@@ -158,12 +179,15 @@ pub fn rescan_v2(
         i == 0,
         seg_call_target,
       )
-      seg_cost = 0
+      seg_cost = 0L
       seg_is_loop = false
       seg_call_target = -1
       seen = false
-      if code == 0x03 {
-        next_is_loop_head = true
+      if !dead {
+        ctrl_depth = ctrl_depth + 1
+        if code == 0x03 {
+          loop_head_depths.push(ctrl_depth)
+        }
       }
       i = i + 1
     } else if code == 0x05 {
@@ -171,7 +195,14 @@ pub fn rescan_v2(
         if !seen {
           seg_start = i
         }
-        seg_cost = seg_cost + segment_cost_v2(cm, imported_funcs, ins)
+        seg_cost = add_seg_cost_v2(
+          seg_cost,
+          segment_cost_v2(cm, imported_funcs, ins),
+        )
+        if loop_head_depths.length() > 0 && seg_cost > 0L {
+          seg_is_loop = true
+          loop_head_depths.clear()
+        }
         seen = true
       }
       flush_seg_v2(
@@ -183,7 +214,7 @@ pub fn rescan_v2(
         i == 0,
         seg_call_target,
       )
-      seg_cost = 0
+      seg_cost = 0L
       seg_is_loop = false
       seg_call_target = -1
       seen = false
@@ -201,7 +232,7 @@ pub fn rescan_v2(
         i == 0,
         seg_call_target,
       )
-      seg_cost = 0
+      seg_cost = 0L
       seg_is_loop = false
       seg_call_target = -1
       seen = false
@@ -209,18 +240,28 @@ pub fn rescan_v2(
         dead_depth = dead_depth - 1
       } else {
         dead = false
+        if loop_head_depths.length() > 0 &&
+          loop_head_depths[loop_head_depths.length() - 1] == ctrl_depth {
+          let _ = loop_head_depths.pop()
+        }
+        if ctrl_depth > 0 {
+          ctrl_depth = ctrl_depth - 1
+        }
       }
       i = i + 1
     } else if is_terminator_v2(code) {
       if !dead {
         if !seen {
           seg_start = i
-          if next_is_loop_head {
-            seg_is_loop = true
-            next_is_loop_head = false
-          }
         }
-        seg_cost = seg_cost + segment_cost_v2(cm, imported_funcs, ins)
+        seg_cost = add_seg_cost_v2(
+          seg_cost,
+          segment_cost_v2(cm, imported_funcs, ins),
+        )
+        if loop_head_depths.length() > 0 && seg_cost > 0L {
+          seg_is_loop = true
+          loop_head_depths.clear()
+        }
         if code == 0x12 {
           match ins.imm {
             @wasm.Imm::Idx(t) => seg_call_target = t
@@ -240,7 +281,7 @@ pub fn rescan_v2(
         i == 0,
         seg_call_target,
       )
-      seg_cost = 0
+      seg_cost = 0L
       seg_is_loop = false
       seg_call_target = -1
       seen = false
@@ -252,12 +293,15 @@ pub fn rescan_v2(
       if !dead {
         if !seen {
           seg_start = i
-          if next_is_loop_head {
-            seg_is_loop = true
-            next_is_loop_head = false
-          }
         }
-        seg_cost = seg_cost + segment_cost_v2(cm, imported_funcs, ins)
+        seg_cost = add_seg_cost_v2(
+          seg_cost,
+          segment_cost_v2(cm, imported_funcs, ins),
+        )
+        if loop_head_depths.length() > 0 && seg_cost > 0L {
+          seg_is_loop = true
+          loop_head_depths.clear()
+        }
         if code == 0x10 || code == 0x14 {
           match ins.imm {
             @wasm.Imm::Idx(t) => seg_call_target = t
@@ -481,6 +525,10 @@ pub fn strip_fuel_v2(
   let segments = rescan_v2(m3, cm, abi.n_imp_f)
   let mut max_seg = 0L
   for s in segments {
+    if s.cost < 0 {
+      max_seg = -1L
+      break
+    }
     let v = s.cost.to_int64()
     if v > max_seg {
       max_seg = v
@@ -999,15 +1047,29 @@ pub fn strip_nan_v2(
   func_index : Int32,
 ) -> Array[@wasm.Instr] {
   if !flags.has_nan || !abi.need_canon {
-    if flags.forbid_floats {
+    if flags.forbid_floats || (flags.has_nan && !abi.need_canon) {
       for i, ins in body {
-        if @wasm.is_float_opcode(ins.opcode) {
+        if flags.forbid_floats && @wasm.is_float_opcode(ins.opcode) {
           push_violation(
             violations,
             VF_703,
             func_index,
             i,
             "策略 forbid_floats 为真，但函数体含浮点指令",
+          )
+        }
+        if flags.has_nan &&
+          !abi.need_canon &&
+          (
+            @wasm.needs_nan_canon_f32(ins.opcode) ||
+            @wasm.needs_nan_canon_f64(ins.opcode)
+          ) {
+          push_violation(
+            violations,
+            VF_701,
+            func_index,
+            i,
+            "策略 canonicalize_nan 为真且含 A/B 类浮点产生指令，但缺少 $__lf_canon_f32/f64 辅助函数",
           )
         }
       }

@@ -406,9 +406,9 @@ export function renderCompare(state) {
   const right = all.find((a) => a.id === rightId) ?? null;
   const diffOnly = Boolean(state.compareDiffOnly);
   const selector = `<div class="toolbar">
-    <label class="small muted">${esc(t("compare.left"))}</label><select id="compare-left">${selectOptions(all, leftId)}</select>
+    <label class="small muted" for="compare-left">${esc(t("compare.left"))}</label><select id="compare-left">${selectOptions(all, leftId)}</select>
     <button type="button" class="lf-pill" data-action="compare-swap" title="${esc(t("compare.swap"))}">↔ ${esc(t("compare.swap"))}</button>
-    <label class="small muted">${esc(t("compare.right"))}</label><select id="compare-right">${selectOptions(all, rightId)}</select>
+    <label class="small muted" for="compare-right">${esc(t("compare.right"))}</label><select id="compare-right">${selectOptions(all, rightId)}</select>
     <span class="spacer"></span>
     <button type="button" class="lf-pill${diffOnly ? " is-active" : ""}" data-action="compare-diff-only">${esc(t(diffOnly ? "compare.diffOnly" : "compare.allRows"))}</button>
   </div>`;

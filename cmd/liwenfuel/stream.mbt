@@ -318,7 +318,10 @@ async fn run_v8_stream_exec(
       return (4, "")
     }
   }
-  let env : Map[String, String] = { "LF_STREAM_JOB": job_path }
+  let env : Map[String, String] = {
+    "NODE_OPTIONS": "",
+    "LF_STREAM_JOB": job_path,
+  }
   let argv : Array[String] = [script]
   let result = @process.collect_stdout("node", argv, extra_env=env) catch {
     _ => {

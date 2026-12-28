@@ -74,6 +74,22 @@ async fn cmd_gc_admit(argv : Array[String]) -> Int32 {
     Some(value) => value
     None => return 2
   }
+  match
+    (try @wasm.decode_module(bytes) catch {
+      _ => None
+    } noraise {
+      m => Some(m)
+    }) {
+    Some(m) =>
+      match validate_module_limits(m) {
+        Some(msg) => {
+          eprintln(msg)
+          return 2
+        }
+        None => ()
+      }
+    None => ()
+  }
   let admission = match opts.profile {
     None => @gcprofile.admit_gc(bytes)
     Some("gc-restricted-0") => @gcprofile.admit_gc(bytes)

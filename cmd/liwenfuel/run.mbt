@@ -16,15 +16,13 @@ async fn cmd_run(argv : Array[String]) -> Int32 {
       return 1
     }
   }
-  let path = match opts.positional.get(0) {
-    Some(p) => p
-    None => {
-      eprintln(
-        "usage: liwenfuel run <m.wasm> --invoke NAME [--engine v8|wasm5] [--fuel N] [--arg V]... [--under-bound FILE --original FILE [--admission-only --json]]",
-      )
-      return 1
-    }
+  if opts.positional.length() != 1 {
+    eprintln(
+      "usage: liwenfuel run <m.wasm> --invoke NAME [--engine v8|wasm5] [--fuel N] [--arg V]... [--under-bound FILE --original FILE [--admission-only --json]]",
+    )
+    return 1
   }
+  let path = opts.positional[0]
   let invoke = match opts.invoke {
     Some(name) => name
     None => {
@@ -507,6 +505,7 @@ async fn run_v8_exec(
     }
   }
   let env : Map[String, String] = {
+    "NODE_OPTIONS": "",
     "LF_SET_BUDGET": "0",
     "LF_BUDGET": "",
     "LF_EXPECT_SHA256": digest,
@@ -767,7 +766,11 @@ fn extract_verified_start_fuel(m : @wasm.Module) -> Int64? {
   if v2_count == 1 && v1_count == 0 {
     match v2_payload {
       Some(p) => {
-        let text = @utf8.decode_lossy(p)
+        let text = try @utf8.decode(p) catch {
+          _ => return None
+        } noraise {
+          t => t
+        }
         try @cert.parse_certificate_v2_strict(text) catch {
           _ => None
         } noraise {
@@ -845,7 +848,16 @@ async fn verify_run_metered_module(
   if v2_count == 1 {
     let cert_v2 = match v2_payload {
       Some(p) => {
-        let text = @utf8.decode_lossy(p)
+        let text = try @utf8.decode(p) catch {
+          _ => {
+            eprintln(
+              "--fuel needs a metered module: liwenfuel.cert.v2 is not valid UTF-8",
+            )
+            return (false, None)
+          }
+        } noraise {
+          t => t
+        }
         try @cert.parse_certificate_v2_strict(text) catch {
           _ => {
             eprintln(

@@ -72,3 +72,70 @@ test "parse_i32 and parse_bounded_i64 reject overflow and negatives" {
   }
   assert_eq(slack_over, -1L)
 }
+
+///|
+fn parse_opts_fails(argv : Array[String]) -> Bool {
+  try {
+    let _ = parse_opts(argv, 2)
+    false
+  } catch {
+    _ => true
+  }
+}
+
+///|
+test "parse_opts rejects swallowed next-flags, unknown short flags, empty args, and >65536 mem-pages" {
+  assert_true(
+    parse_opts_fails(["liwenfuel", "govern", "a.wasm", "-o", "--json"]),
+  )
+  assert_true(
+    parse_opts_fails(["liwenfuel", "govern", "a.wasm", "--witness", "--json"]),
+  )
+  assert_true(
+    parse_opts_fails(["liwenfuel", "govern", "a.wasm", "--cert-out", "--json"]),
+  )
+  assert_true(
+    parse_opts_fails(["liwenfuel", "govern", "a.wasm", "--policy", "--json"]),
+  )
+  assert_true(parse_opts_fails(["liwenfuel", "run", "a.wasm", "--invoke", ""]))
+  assert_true(parse_opts_fails(["liwenfuel", "govern", "a.wasm", "-z"]))
+  assert_true(parse_opts_fails(["liwenfuel", "inspect", "a.wasm", ""]))
+  assert_true(
+    parse_opts_fails(["liwenfuel", "govern", "a.wasm", "--mem-pages", "65537"]),
+  )
+  // Valid stdin/stdout `-`, `--` end-of-options, negative `--arg`, and max 65536 pages.
+  let ok_stdin = try
+    parse_opts(["liwenfuel", "govern", "-", "-o", "-"], 2)
+  catch {
+    _ => abort("expected stdin/stdout dash to parse")
+  } noraise {
+    o => o
+  }
+  assert_eq(ok_stdin.positional, ["-"])
+  assert_eq(ok_stdin.output, Some("-"))
+  let ok_dd = try parse_opts(["liwenfuel", "inspect", "--", "-z"], 2) catch {
+    _ => abort("expected -- to end option parsing")
+  } noraise {
+    o => o
+  }
+  assert_eq(ok_dd.positional, ["-z"])
+  let ok_arg = try
+    parse_opts(
+      ["liwenfuel", "run", "a.wasm", "--invoke", "f", "--arg", "-5"],
+      2,
+    )
+  catch {
+    _ => abort("expected negative --arg to parse")
+  } noraise {
+    o => o
+  }
+  assert_eq(ok_arg.args, ["-5"])
+  let ok_mem = try
+    parse_opts(["liwenfuel", "govern", "a.wasm", "--mem-pages", "65536"], 2)
+  catch {
+    _ => abort("expected 65536 mem-pages to parse")
+  } noraise {
+    o => o
+  }
+  assert_eq(ok_mem.mem_pages, Some(65536L))
+}

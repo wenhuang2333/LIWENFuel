@@ -260,6 +260,8 @@ fn verify_v2_mode(
   check_leaf_stack_v2(
     m0_bodies, abi, instrumented, witness, flags, stack_infos, policy, violations,
   )
+  // 客体 ABI 隔离检查：结构模式与原模块绑定模式都不得访问 ABI 全局或调用/引用 ABI 辅助函数。
+  check_abi_isolation_v2(m0_bodies, abi, violations)
   // 逆序擦除后的模块。
   let erased_module = build_erased_module(
     m, abi, m0_bodies, original, policy, flags, violations,
@@ -539,6 +541,71 @@ fn is_mutable_global_import_v2(imp : @wasm.Import) -> Bool {
 }
 
 ///|
+/// 校验逆序擦除后的客体函数体未直接访问 ABI 全局或调用/引用 ABI 辅助函数（VF_302）。
+fn check_abi_isolation_v2(
+  m0_bodies : Array[@wasm.FuncBody],
+  abi : AbiV2,
+  violations : Array[ViolationV2],
+) -> Unit {
+  let abi_global_start = if abi.orig_globals >= 0 {
+    abi.n_imp_g + abi.orig_globals
+  } else {
+    -1
+  }
+  let mut fi = 0
+  while fi < m0_bodies.length() {
+    let abs = abi.n_imp_f + fi
+    let mut k = 0
+    for ins in m0_bodies[fi].instrs {
+      if ins.opcode == 0x23 || ins.opcode == 0x24 {
+        match ins.imm {
+          @wasm.Imm::Idx(i) => {
+            let hit_named = i >= 0 &&
+              (
+                i == abi.g_fuel ||
+                i == abi.g_status ||
+                i == abi.g_depth ||
+                i == abi.g_depth_max ||
+                i == abi.g_mem_cap ||
+                i == abi.g_tbl_cap ||
+                i == abi.g_trace_hash ||
+                i == abi.g_trace_edges
+              )
+            let hit_tail = abi_global_start >= 0 && i >= abi_global_start
+            if hit_named || hit_tail {
+              push_violation(
+                violations,
+                VF_302,
+                abs,
+                k,
+                "客体函数体访问了 ABI v2 内部全局",
+              )
+            }
+          }
+          _ => ()
+        }
+      } else if ins.opcode == 0x10 || ins.opcode == 0x12 || ins.opcode == 0xD2 {
+        match ins.imm {
+          @wasm.Imm::Idx(i) =>
+            if abi.f_base >= 0 && i >= abi.f_base {
+              push_violation(
+                violations,
+                VF_302,
+                abs,
+                k,
+                "客体函数体直接调用或引用了 ABI v2 辅助函数",
+              )
+            }
+          _ => ()
+        }
+      }
+      k = k + 1
+    }
+    fi = fi + 1
+  }
+}
+
+///|
 /// 静态内存/表配额检查。
 fn check_static_quotas_v2(
   m : @wasm.Module,
@@ -546,6 +613,88 @@ fn check_static_quotas_v2(
   flags : PolicyFlags,
   violations : Array[ViolationV2],
 ) -> Unit {
+  // 拒绝 threads 提案的 shared 线性内存（limits flags bit 1），无论是否配置 memory_quota。
+  for imp in m.imports {
+    if imp.kind == 0x02 &&
+      imp.desc.length() > 0 &&
+      (imp.desc[0].to_int() & 0x02) != 0 {
+      push_violation(
+        violations,
+        VF_106,
+        -1,
+        -1,
+        "不支持 shared 线性内存导入",
+      )
+    }
+  }
+  for (id, payload) in m.passthrough {
+    if id == @wasm.SEC_MEMORY {
+      let r = @wasm.Reader::new(payload)
+      let n = @wasm.u32_index(@wasm.read_uleb32(r)) catch {
+        _ => {
+          push_violation(
+            violations,
+            VF_106,
+            -1,
+            -1,
+            "内存节计数无法解码",
+          )
+          return
+        }
+      }
+      let mut mi = 0
+      while mi < n {
+        let mflags = r.read_byte().to_int() catch {
+            _ => {
+              push_violation(
+                violations,
+                VF_106,
+                -1,
+                -1,
+                "内存 limits flags 截断",
+              )
+              return
+            }
+          }
+        if (mflags & 0x02) != 0 {
+          push_violation(
+            violations,
+            VF_106,
+            -1,
+            -1,
+            "不支持 shared 线性内存",
+          )
+        }
+        let _ = @wasm.read_uleb32(r) catch {
+          _ => {
+            push_violation(
+              violations,
+              VF_106,
+              -1,
+              -1,
+              "内存 limits min 无法解码",
+            )
+            return
+          }
+        }
+        if (mflags & 0x01) != 0 {
+          let _ = @wasm.read_uleb32(r) catch {
+            _ => {
+              push_violation(
+                violations,
+                VF_106,
+                -1,
+                -1,
+                "内存 limits max 无法解码",
+              )
+              return
+            }
+          }
+        }
+        mi = mi + 1
+      }
+    }
+  }
   let mems = try @wasm.decode_memory_limits(m) catch {
     _ => {
       push_violation(violations, VF_106, -1, -1, "内存 limits 无法解码")
@@ -574,7 +723,8 @@ fn check_static_quotas_v2(
         )
       }
       for lim in mems {
-        if lim.min > q.max_pages {
+        if q.max_pages < 0 ||
+          lim.min.reinterpret_as_uint() > q.max_pages.reinterpret_as_uint() {
           push_violation(
             violations,
             VF_106,
@@ -585,7 +735,8 @@ fn check_static_quotas_v2(
         }
         match lim.max {
           Some(mx) =>
-            if mx > q.max_pages {
+            if q.max_pages < 0 ||
+              mx.reinterpret_as_uint() > q.max_pages.reinterpret_as_uint() {
               push_violation(
                 violations,
                 VF_106,
@@ -619,7 +770,8 @@ fn check_static_quotas_v2(
         )
       }
       for lim in tables {
-        if lim.min > q.max_elems {
+        if q.max_elems < 0 ||
+          lim.min.reinterpret_as_uint() > q.max_elems.reinterpret_as_uint() {
           push_violation(
             violations,
             VF_106,
@@ -630,7 +782,8 @@ fn check_static_quotas_v2(
         }
         match lim.max {
           Some(mx) =>
-            if mx > q.max_elems {
+            if q.max_elems < 0 ||
+              mx.reinterpret_as_uint() > q.max_elems.reinterpret_as_uint() {
               push_violation(
                 violations,
                 VF_106,

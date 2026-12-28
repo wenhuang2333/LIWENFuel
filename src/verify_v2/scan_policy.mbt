@@ -24,16 +24,13 @@ pub fn build_struct_map_v2(instrs : Array[@wasm.Instr]) -> StructMapV2 {
   let end_of : Array[Int32] = Array::make(n, -1)
   let else_of : Array[Int32] = Array::make(n, -1)
   let depth_at : Array[Int32] = Array::make(n, 0)
+  // 保持 StructMapV2 公共字段不变，避免每条指令复制整个控制栈造成的 O(N*D) 内存放大。
+  // 分支目标逃逸检查在 check_coverage_v2 内以单次 O(N) 流式栈扫描完成。
   let frame_starts : Array[Array[Int32]] = Array::make(n, [])
   let stack : Array[Int32] = []
   let mut i = 0
   while i < n {
     depth_at[i] = stack.length()
-    let copy : Array[Int32] = []
-    for s in stack {
-      copy.push(s)
-    }
-    frame_starts[i] = copy
     let op = instrs[i].opcode
     if op == 0x02 || op == 0x03 || op == 0x04 {
       stack.push(i)
@@ -195,7 +192,63 @@ fn mm_combine_v2(a : MMV2, b : MMV2) -> MMV2 {
 }
 
 ///|
-/// 分析一段直接指令序列 `[lo, hi)`。
+/// 显式帧状态：把 `analyze_range_v2` / `analyze_struct_v2` 改为迭代，避免深嵌套爆栈。
+priv struct RangeFrameV2 {
+  hi : Int32
+  mut i : Int32
+  is_loop : Bool
+  mut cur_has : Bool
+  mut cur_min : Int64
+  mut cur_max : Int64
+  acc : MMV2
+  /// 0=root, 1=block, 2=if_then, 3=if_else
+  kind : Int32
+  head : Int64
+  else_pos : Int32
+  struct_end : Int32
+  then_mm : MMV2?
+}
+
+///|
+/// 把子结构摘要折入父帧。
+fn fold_sub_into_frame_v2(parent : RangeFrameV2, sub : MMV2) -> Unit {
+  parent.acc.has_loop = parent.acc.has_loop || sub.has_loop
+  parent.acc.has_call = parent.acc.has_call || sub.has_call
+  parent.acc.malformed = parent.acc.malformed || sub.malformed
+  if parent.cur_has {
+    if sub.func_reach {
+      mm_record_func(
+        parent.acc,
+        parent.cur_min + sub.func_min,
+        parent.cur_max + sub.func_max,
+      )
+    }
+    for e in sub.exits {
+      let (d, mn, mx) = e
+      if d == 1 {
+        if !parent.is_loop {
+          mm_record_end(parent.acc, parent.cur_min + mn, parent.cur_max + mx)
+        }
+      } else {
+        mm_record_exit(
+          parent.acc,
+          d - 1,
+          parent.cur_min + mn,
+          parent.cur_max + mx,
+        )
+      }
+    }
+    if sub.end_reach {
+      parent.cur_min = parent.cur_min + sub.end_min
+      parent.cur_max = parent.cur_max + sub.end_max
+    } else {
+      parent.cur_has = false
+    }
+  }
+}
+
+///|
+/// 分析一段直接指令序列 `[lo, hi)`（迭代显式栈实现）。
 fn analyze_range_v2(
   instrs : Array[@wasm.Instr],
   lo : Int32,
@@ -205,101 +258,184 @@ fn analyze_range_v2(
   imported_funcs : Int32,
   is_loop : Bool,
 ) -> MMV2 {
-  let acc = mm_empty_v2()
-  if lo >= hi {
-    acc.end_reach = true
-    return acc
-  }
-  let mut cur_has = true
-  let mut cur_min : Int64 = 0L
-  let mut cur_max : Int64 = 0L
-  let mut i = lo
-  while i < hi {
-    let ins = instrs[i]
-    let op = ins.opcode
-    if op == 0x02 || op == 0x03 || op == 0x04 {
-      let j = if i >= 0 && i < sm.end_of.length() { sm.end_of[i] } else { -1 }
-      if j < 0 || j >= hi {
-        acc.malformed = true
-        return acc
-      }
-      let sub = analyze_struct_v2(instrs, i, j, sm, cm, imported_funcs)
-      acc.has_loop = acc.has_loop || sub.has_loop
-      acc.has_call = acc.has_call || sub.has_call
-      acc.malformed = acc.malformed || sub.malformed
-      if cur_has {
-        if sub.func_reach {
-          mm_record_func(acc, cur_min + sub.func_min, cur_max + sub.func_max)
-        }
-        for e in sub.exits {
-          let (d, mn, mx) = e
-          if d == 1 {
-            if !is_loop {
-              mm_record_end(acc, cur_min + mn, cur_max + mx)
-            }
-          } else {
-            mm_record_exit(acc, d - 1, cur_min + mn, cur_max + mx)
-          }
-        }
-        if sub.end_reach {
-          cur_min = cur_min + sub.end_min
-          cur_max = cur_max + sub.end_max
+  let stack : Array[RangeFrameV2] = [
+    {
+      hi,
+      i: lo,
+      is_loop,
+      cur_has: true,
+      cur_min: 0L,
+      cur_max: 0L,
+      acc: mm_empty_v2(),
+      kind: 0,
+      head: 0L,
+      else_pos: -1,
+      struct_end: -1,
+      then_mm: None,
+    },
+  ]
+  while stack.length() > 0 {
+    let top = stack.length() - 1
+    let f = stack[top]
+    if f.i < f.hi {
+      let idx = f.i
+      let ins = instrs[idx]
+      let op = ins.opcode
+      if op == 0x02 || op == 0x03 || op == 0x04 {
+        let j = if idx >= 0 && idx < sm.end_of.length() {
+          sm.end_of[idx]
         } else {
-          cur_has = false
+          -1
         }
-      }
-      i = j + 1
-    } else {
-      let c = segment_cost_v2(cm, imported_funcs, ins).to_int64()
-      if cur_has {
-        cur_min = cur_min + c
-        cur_max = cur_max + c
-      }
-      if op >= 0x10 && op <= 0x15 {
-        acc.has_call = true
-      }
-      if cur_has {
-        if op == 0x0C {
-          match ins.imm {
-            @wasm.Imm::Idx(l) => {
-              mm_record_branch_v2(acc, is_loop, l, cur_min, cur_max)
-              cur_has = false
+        if j < 0 || j >= f.hi {
+          f.acc.malformed = true
+          f.cur_has = false
+          f.i = f.hi
+        } else {
+          let head = segment_cost_v2(cm, imported_funcs, ins).to_int64()
+          f.i = j + 1
+          if op == 0x02 {
+            stack.push({
+              hi: j,
+              i: idx + 1,
+              is_loop: false,
+              cur_has: true,
+              cur_min: 0L,
+              cur_max: 0L,
+              acc: mm_empty_v2(),
+              kind: 1,
+              head,
+              else_pos: -1,
+              struct_end: j,
+              then_mm: None,
+            })
+          } else if op == 0x04 {
+            let else_pos = sm.else_of[idx]
+            let then_hi = if else_pos >= idx + 1 && else_pos < j {
+              else_pos
+            } else {
+              j
             }
-            _ => ()
+            stack.push({
+              hi: then_hi,
+              i: idx + 1,
+              is_loop: false,
+              cur_has: true,
+              cur_min: 0L,
+              cur_max: 0L,
+              acc: mm_empty_v2(),
+              kind: 2,
+              head,
+              else_pos: if else_pos >= idx + 1 && else_pos < j {
+                else_pos
+              } else {
+                -1
+              },
+              struct_end: j,
+              then_mm: None,
+            })
+          } else {
+            let sub = mm_empty_v2()
+            sub.has_loop = true
+            fold_sub_into_frame_v2(f, sub)
           }
-        } else if op == 0x0D || op == 0xD5 || op == 0xD6 {
-          match ins.imm {
-            @wasm.Imm::Idx(l) =>
-              mm_record_branch_v2(acc, is_loop, l, cur_min, cur_max)
-            _ => ()
-          }
-        } else if op == 0x0E {
-          match ins.imm {
-            @wasm.Imm::BrTable(targets, default) => {
-              for t in targets {
-                mm_record_branch_v2(acc, is_loop, t, cur_min, cur_max)
+        }
+      } else {
+        let c = segment_cost_v2(cm, imported_funcs, ins).to_int64()
+        if f.cur_has {
+          f.cur_min = f.cur_min + c
+          f.cur_max = f.cur_max + c
+        }
+        if op >= 0x10 && op <= 0x15 {
+          f.acc.has_call = true
+        }
+        if f.cur_has {
+          if op == 0x0C {
+            match ins.imm {
+              @wasm.Imm::Idx(l) => {
+                mm_record_branch_v2(f.acc, f.is_loop, l, f.cur_min, f.cur_max)
+                f.cur_has = false
               }
-              mm_record_branch_v2(acc, is_loop, default, cur_min, cur_max)
-              cur_has = false
+              _ => ()
             }
-            _ => ()
+          } else if op == 0x0D || op == 0xD5 || op == 0xD6 {
+            match ins.imm {
+              @wasm.Imm::Idx(l) =>
+                mm_record_branch_v2(f.acc, f.is_loop, l, f.cur_min, f.cur_max)
+              _ => ()
+            }
+          } else if op == 0x0E {
+            match ins.imm {
+              @wasm.Imm::BrTable(targets, default) => {
+                for t in targets {
+                  mm_record_branch_v2(f.acc, f.is_loop, t, f.cur_min, f.cur_max)
+                }
+                mm_record_branch_v2(
+                  f.acc,
+                  f.is_loop,
+                  default,
+                  f.cur_min,
+                  f.cur_max,
+                )
+                f.cur_has = false
+              }
+              _ => ()
+            }
+          } else if op == 0x0F || op == 0x12 || op == 0x13 || op == 0x15 {
+            mm_record_func(f.acc, f.cur_min, f.cur_max)
+            f.cur_has = false
+          } else if op == 0x00 {
+            mm_record_func(f.acc, f.cur_min, f.cur_max)
+            f.cur_has = false
           }
-        } else if op == 0x0F || op == 0x12 || op == 0x13 || op == 0x15 {
-          mm_record_func(acc, cur_min, cur_max)
-          cur_has = false
-        } else if op == 0x00 {
-          // unreachable：trap 出口，不落入外层顺序后继（与 @cfg 一致）
-          mm_record_func(acc, cur_min, cur_max)
-          cur_has = false
         }
+        f.i = idx + 1
       }
-      i = i + 1
+    } else {
+      if f.cur_has {
+        mm_record_end(f.acc, f.cur_min, f.cur_max)
+      }
+      let _ = stack.pop()
+      if f.kind == 0 {
+        return f.acc
+      } else if f.kind == 1 {
+        mm_add_head(f.acc, f.head)
+        fold_sub_into_frame_v2(stack[stack.length() - 1], f.acc)
+      } else if f.kind == 2 {
+        if f.else_pos >= 0 {
+          stack.push({
+            hi: f.struct_end,
+            i: f.else_pos + 1,
+            is_loop: false,
+            cur_has: true,
+            cur_min: 0L,
+            cur_max: 0L,
+            acc: mm_empty_v2(),
+            kind: 3,
+            head: f.head,
+            else_pos: f.else_pos,
+            struct_end: f.struct_end,
+            then_mm: Some(f.acc),
+          })
+        } else {
+          let else_mm = mm_empty_v2()
+          else_mm.end_reach = true
+          let out = mm_combine_v2(f.acc, else_mm)
+          mm_add_head(out, f.head)
+          fold_sub_into_frame_v2(stack[stack.length() - 1], out)
+        }
+      } else {
+        let then_mm = match f.then_mm {
+          Some(m) => m
+          None => mm_empty_v2()
+        }
+        let out = mm_combine_v2(then_mm, f.acc)
+        mm_add_head(out, f.head)
+        fold_sub_into_frame_v2(stack[stack.length() - 1], out)
+      }
     }
   }
-  if cur_has {
-    mm_record_end(acc, cur_min, cur_max)
-  }
-  acc
+  mm_empty_v2()
 }
 
 ///|
@@ -606,12 +742,18 @@ pub fn check_coverage_v2(
     }
   }
   let used : Map[Int32, Bool] = Map([])
-  // 区域检查。
+  // 先单次 O(N) 流式扫描各有效非重叠区域的分支目标，避免 O(N*D) 控制栈快照克隆。
+  let class_of : Array[RegionClassV2] = Array::make(
+    regions.length(),
+    RegionClassV2::Invalid,
+  )
+  let region_start_map : Map[Int32, Int32] = Map([])
   ri = 0
   while ri < regions.length() {
     let r = regions[ri]
     if valid_regions[ri] {
       let class = classify_region_v2(m3, sm, r.start_idx, r.end_idx)
+      class_of[ri] = class
       if class == RegionClassV2::Invalid {
         push_violation(
           violations,
@@ -631,181 +773,203 @@ pub fn check_coverage_v2(
         )
         valid_regions[ri] = false
       } else {
-        // 区域内部禁止 loop / 调用 / 动态成本；分支不得跳出区域。
-        let mut k = r.start_idx
-        while k < r.end_idx {
-          let op = m3[k].opcode
-          if op == 0x03 {
+        region_start_map.set(r.start_idx, ri)
+      }
+    }
+    ri = ri + 1
+  }
+  let live_frames : Array[Int32] = []
+  let mut active_ri = -1
+  let mut active_end = -1
+  let mut active_lower = 0
+  let mut sk = 0
+  while sk < m3.length() {
+    if active_ri >= 0 && sk >= active_end {
+      active_ri = -1
+    }
+    if active_ri < 0 {
+      match region_start_map.get(sk) {
+        Some(cand) => {
+          let r = regions[cand]
+          if r.end_idx > sk {
+            active_ri = cand
+            active_end = r.end_idx
+            active_lower = if class_of[cand] == RegionClassV2::LoopBody {
+              -1
+            } else {
+              r.start_idx
+            }
+          }
+        }
+        None => ()
+      }
+    }
+    let op = m3[sk].opcode
+    if active_ri >= 0 {
+      if op == 0x03 {
+        push_violation(
+          violations,
+          VF_601,
+          func_index,
+          sk,
+          "合并区域含 loop，违反无环前提",
+        )
+        valid_regions[active_ri] = false
+      }
+      if op >= 0x10 && op <= 0x15 {
+        push_violation(
+          violations,
+          VF_602,
+          func_index,
+          sk,
+          "合并区域含调用指令",
+        )
+        valid_regions[active_ri] = false
+      }
+      if dyn_kind_v2_verify(op) >= 0 {
+        push_violation(
+          violations,
+          VF_602,
+          func_index,
+          sk,
+          "合并区域含动态成本指令",
+        )
+        valid_regions[active_ri] = false
+      }
+      if op == 0x0C ||
+        op == 0x0D ||
+        op == 0x0E ||
+        op == 0xD5 ||
+        op == 0xD6 ||
+        op == 0xFB18 ||
+        op == 0xFB19 {
+        let labels : Array[Int32] = []
+        match m3[sk].imm {
+          @wasm.Imm::Idx(l) => labels.push(l)
+          @wasm.Imm::BrOnCast(_, l, _, _) => labels.push(l)
+          @wasm.Imm::BrTable(ts, d) => {
+            for t in ts {
+              labels.push(t)
+            }
+            labels.push(d)
+          }
+          _ => ()
+        }
+        for l in labels {
+          let ti = live_frames.length() - 1 - l
+          if ti < 0 {
             push_violation(
               violations,
               VF_601,
               func_index,
-              k,
-              "合并区域含 loop，违反无环前提",
+              sk,
+              "合并区域内的分支目标越界",
             )
-            valid_regions[ri] = false
-          }
-          if op >= 0x10 && op <= 0x15 {
+            valid_regions[active_ri] = false
+          } else if live_frames[ti] < active_lower {
             push_violation(
               violations,
-              VF_602,
+              VF_601,
               func_index,
-              k,
-              "合并区域含调用指令",
+              sk,
+              "合并区域内的分支跳出区域",
             )
-            valid_regions[ri] = false
+            valid_regions[active_ri] = false
           }
-          if dyn_kind_v2_verify(op) >= 0 {
-            push_violation(
-              violations,
-              VF_602,
-              func_index,
-              k,
-              "合并区域含动态成本指令",
-            )
-            valid_regions[ri] = false
-          }
-          if op == 0x0C ||
-            op == 0x0D ||
-            op == 0x0E ||
-            op == 0xD5 ||
-            op == 0xD6 ||
-            op == 0xFB18 ||
-            op == 0xFB19 {
-            let labels : Array[Int32] = []
-            match m3[k].imm {
-              @wasm.Imm::Idx(l) => labels.push(l)
-              @wasm.Imm::BrOnCast(_, l, _, _) => labels.push(l)
-              @wasm.Imm::BrTable(ts, d) => {
-                for t in ts {
-                  labels.push(t)
-                }
-                labels.push(d)
-              }
-              _ => ()
-            }
-            let frames = if k < sm.frame_starts.length() {
-              sm.frame_starts[k]
-            } else {
-              []
-            }
-            for l in labels {
-              let ti = frames.length() - 1 - l
-              if ti < 0 {
-                push_violation(
-                  violations,
-                  VF_601,
-                  func_index,
-                  k,
-                  "合并区域内的分支目标越界",
-                )
-                valid_regions[ri] = false
-              } else {
-                let target_start = frames[ti]
-                // 循环体区域在入口按最长路径预扣，跳出循环的分支（`br_if`
-                // 到外层 block / 函数出口）只会提前结束本轮，实际消耗不超过
-                // 预扣的最长路径成本，因此是安全的；循环头自身的检查点仍保留，
-                // T-Halt 不受影响。只有 `block` / `if` 自平衡区域才禁止分支外跳。
-                let lower = if class == RegionClassV2::LoopBody {
-                  -1
-                } else {
-                  r.start_idx
-                }
-                if target_start < lower {
-                  push_violation(
-                    violations,
-                    VF_601,
-                    func_index,
-                    k,
-                    "合并区域内的分支跳出区域",
-                  )
-                  valid_regions[ri] = false
-                }
-              }
-            }
-          }
-          k = k + 1
         }
-        if valid_regions[ri] {
-          let (min_cost, max_cost, ok) = region_minmax_v2(
-            m3,
-            sm,
-            cm,
-            abi.n_imp_f,
+      }
+    }
+    if op == 0x02 || op == 0x03 || op == 0x04 {
+      live_frames.push(sk)
+    } else if op == 0x0B {
+      if live_frames.length() > 0 {
+        let _ = live_frames.pop()
+      }
+    }
+    sk = sk + 1
+  }
+  // 区域成本与见证校验。
+  ri = 0
+  while ri < regions.length() {
+    let r = regions[ri]
+    if valid_regions[ri] {
+      let class = class_of[ri]
+      let (min_cost, max_cost, ok) = region_minmax_v2(
+        m3,
+        sm,
+        cm,
+        abi.n_imp_f,
+        r.start_idx,
+        r.end_idx,
+        class,
+      )
+      if !ok {
+        push_violation(
+          violations,
+          VF_602,
+          func_index,
+          r.start_idx,
+          "合并区域含循环/调用/动态成本或结构无法解析",
+        )
+        valid_regions[ri] = false
+      } else {
+        if r.min_cost != min_cost || r.max_cost != max_cost {
+          push_violation(
+            violations,
+            VF_604,
+            func_index,
             r.start_idx,
-            r.end_idx,
-            class,
+            "见证的 min_cost/max_cost 与独立重算不一致",
           )
-          if !ok {
+        }
+        if r.hoisted_cost < max_cost {
+          push_violation(
+            violations,
+            VF_603,
+            func_index,
+            r.start_idx,
+            "hoisted_cost 小于独立重算的最长路径成本",
+          )
+        }
+        if r.hoisted_cost > policy_seg_max || max_cost - min_cost > max_slack {
+          push_violation(
+            violations,
+            VF_604,
+            func_index,
+            r.start_idx,
+            "预扣超过最大段成本或松弛超过 max_coalesce_slack",
+          )
+        }
+        match charge_map.get(r.start_idx) {
+          Some((amount, has_check)) => {
+            used.set(r.start_idx, true)
+            if amount < r.hoisted_cost {
+              push_violation(
+                violations,
+                VF_202,
+                func_index,
+                r.start_idx,
+                "区域入口扣费低于 hoisted_cost",
+              )
+            }
+            if !has_check {
+              push_violation(
+                violations,
+                VF_204,
+                func_index,
+                r.start_idx,
+                "区域入口缺少检查",
+              )
+            }
+          }
+          None =>
             push_violation(
               violations,
-              VF_602,
+              VF_201,
               func_index,
               r.start_idx,
-              "合并区域含循环/调用/动态成本或结构无法解析",
+              "区域入口缺少扣费点",
             )
-            valid_regions[ri] = false
-          } else {
-            if r.min_cost != min_cost || r.max_cost != max_cost {
-              push_violation(
-                violations,
-                VF_604,
-                func_index,
-                r.start_idx,
-                "见证的 min_cost/max_cost 与独立重算不一致",
-              )
-            }
-            if r.hoisted_cost < max_cost {
-              push_violation(
-                violations,
-                VF_603,
-                func_index,
-                r.start_idx,
-                "hoisted_cost 小于独立重算的最长路径成本",
-              )
-            }
-            if r.hoisted_cost > policy_seg_max ||
-              max_cost - min_cost > max_slack {
-              push_violation(
-                violations,
-                VF_604,
-                func_index,
-                r.start_idx,
-                "预扣超过最大段成本或松弛超过 max_coalesce_slack",
-              )
-            }
-            match charge_map.get(r.start_idx) {
-              Some((amount, has_check)) => {
-                used.set(r.start_idx, true)
-                if amount < r.hoisted_cost {
-                  push_violation(
-                    violations,
-                    VF_202,
-                    func_index,
-                    r.start_idx,
-                    "区域入口扣费低于 hoisted_cost",
-                  )
-                }
-                if !has_check {
-                  push_violation(
-                    violations,
-                    VF_204,
-                    func_index,
-                    r.start_idx,
-                    "区域入口缺少检查",
-                  )
-                }
-              }
-              None =>
-                push_violation(
-                  violations,
-                  VF_201,
-                  func_index,
-                  r.start_idx,
-                  "区域入口缺少扣费点",
-                )
-            }
-          }
         }
       }
     }
@@ -821,6 +985,16 @@ pub fn check_coverage_v2(
       }
     }
     if removed {
+      continue
+    }
+    if seg.cost < 0 {
+      push_violation(
+        violations,
+        VF_202,
+        func_index,
+        seg.start,
+        "分段成本超出 i32 上界",
+      )
       continue
     }
     let mut expected = seg.cost.to_int64()
@@ -887,7 +1061,7 @@ pub fn check_coverage_v2(
   if m3.length() > 0 {
     if flags.is_lazy {
       match charge_map.get(0) {
-        Some((_, has_check)) =>
+        Some((amount, has_check)) =>
           if !has_check {
             push_violation(
               violations,
@@ -896,6 +1070,9 @@ pub fn check_coverage_v2(
               0,
               "函数入口缺少检查",
             )
+          } else if amount == 0L {
+            // S-LAZY 零金额入口检查点不属于任何分段，标记为已消费避免误报 VF_203。
+            used.set(0, true)
           }
         None =>
           push_violation(
@@ -965,10 +1142,18 @@ pub fn check_coverage_v2(
       )
     }
   }
-  // 动态成本辅助调用。
+  // 动态成本辅助调用：每个动态点前必须恰有一条正确种类的辅助调用（重复即报 VF_205）。
   let dyn_by_pos : Map[Int32, Int32] = Map([])
+  let dyn_counts : Map[Int32, Int32] = Map([])
   for (pos, target) in scan.dyn_calls {
-    dyn_by_pos.set(pos, target)
+    let prev = match dyn_counts.get(pos) {
+      Some(c) => c
+      None => 0
+    }
+    dyn_counts.set(pos, prev + 1)
+    if prev == 0 {
+      dyn_by_pos.set(pos, target)
+    }
   }
   let site_positions : Map[Int32, Bool] = Map([])
   for (pos, code) in scan.dyn_sites {
@@ -979,25 +1164,40 @@ pub fn check_coverage_v2(
       2 => abi.f_dyn_bulk1
       _ => abi.f_dyn_table_fill
     }
-    match dyn_by_pos.get(pos) {
-      Some(target) =>
-        if target != want {
-          push_violation(
-            violations,
-            VF_205,
-            func_index,
-            pos,
-            "动态成本指令前的辅助调用种类错误",
-          )
-        }
-      None =>
-        push_violation(
-          violations,
-          VF_205,
-          func_index,
-          pos,
-          "动态成本指令前缺少辅助调用",
-        )
+    let count = match dyn_counts.get(pos) {
+      Some(c) => c
+      None => 0
+    }
+    if count == 0 {
+      push_violation(
+        violations,
+        VF_205,
+        func_index,
+        pos,
+        "动态成本指令前缺少辅助调用",
+      )
+    } else if count > 1 {
+      push_violation(
+        violations,
+        VF_205,
+        func_index,
+        pos,
+        "动态成本指令前存在重复辅助调用",
+      )
+    } else {
+      match dyn_by_pos.get(pos) {
+        Some(target) =>
+          if target != want {
+            push_violation(
+              violations,
+              VF_205,
+              func_index,
+              pos,
+              "动态成本指令前的辅助调用种类错误",
+            )
+          }
+        None => ()
+      }
     }
   }
   for (pos, _) in scan.dyn_calls {

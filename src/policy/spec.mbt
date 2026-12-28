@@ -355,17 +355,57 @@ fn json_int(value : Json, what : String) -> Int32 raise PolicyError {
 }
 
 ///|
-/// 取 64 位整数；只接受可被 IEEE-754 精确表示的整数（|n| <= 2^53）。
+/// 精确解析带可选负号的十进制整数为 `Int64`，避免 JSON Double 在 2^53 以上丢精度。
+fn parse_exact_i64_repr(
+  text : String,
+  what : String,
+) -> Int64 raise PolicyError {
+  if text.length() == 0 {
+    raise policy_invalid(what, "must be an exact 64-bit integer")
+  }
+  let mut i = 0
+  let mut neg = false
+  if text[0].to_int() == 0x2D {
+    neg = true
+    i = 1
+    if i >= text.length() {
+      raise policy_invalid(what, "must be an exact 64-bit integer")
+    }
+  }
+  let mut acc = 0L
+  while i < text.length() {
+    let c = text[i].to_int()
+    if c < 0x30 || c > 0x39 {
+      raise policy_invalid(what, "must be an exact 64-bit integer")
+    }
+    let d = (c - 0x30).to_int64()
+    if neg {
+      if acc < (-9223372036854775807L - 1L + d) / 10L {
+        raise policy_invalid(what, "must be an exact 64-bit integer")
+      }
+      acc = acc * 10L - d
+    } else {
+      if acc > (9223372036854775807L - d) / 10L {
+        raise policy_invalid(what, "must be an exact 64-bit integer")
+      }
+      acc = acc * 10L + d
+    }
+    i = i + 1
+  }
+  acc
+}
+
+///|
+/// 取 64 位整数；优先从 JSON 原始字面量 `repr` 精确解析，支持完整 `Int64` 范围。
 fn json_int64(value : Json, what : String) -> Int64 raise PolicyError {
   match value {
-    Number(d, ..) =>
-      if d.is_nan() ||
-        d < -9007199254740991.0 ||
-        d > 9007199254740991.0 ||
-        d.to_int64().to_double() != d {
-        raise policy_invalid(what, "must be an exact 64-bit integer")
-      } else {
-        d.to_int64()
+    Number(_, repr~) =>
+      match repr {
+        Some(text) => parse_exact_i64_repr(text, what)
+        None =>
+          raise policy_invalid(
+            what, "must carry an exact integer representation",
+          )
       }
     _ => raise policy_invalid(what, "must be a number")
   }
@@ -522,11 +562,7 @@ fn parse_fuel(
     what,
   )
   let enforcement = req_string(fields, "enforcement", what)
-  if enforcement != "strict" &&
-    enforcement != "bounded_lazy" &&
-    enforcement != "bounded-lazy" &&
-    enforcement != "eager" &&
-    enforcement != "lazy" {
+  if enforcement != "strict" && enforcement != "bounded_lazy" {
     raise policy_invalid(
       what + ".enforcement",
       "unknown enforcement '" + enforcement + "'",
@@ -717,10 +753,12 @@ fn parse_trace(
 pub fn parse_policy_json(
   text : String,
 ) -> @cost.PolicyIdentity raise PolicyError {
-  if text.length() > 65536 {
+  if @utf8.encode(text).length() > 65536 {
     raise PolicyError::InvalidPolicy("policy: input exceeds 65536 bytes")
   }
-  let value = try @json.parse(text, reject_duplicate_keys=true) catch {
+  let value = try
+    @json.parse(text, reject_duplicate_keys=true, preserve_number_repr=true)
+  catch {
     _ => raise PolicyError::InvalidPolicy("policy: not valid JSON")
   } noraise {
     v => v

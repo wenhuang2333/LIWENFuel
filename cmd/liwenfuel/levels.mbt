@@ -43,6 +43,12 @@ async fn cmd_conformance_levels(argv : Array[String]) -> Int32 {
       return 1
     }
   }
+  if opts.positional.length() != 0 {
+    eprintln(
+      "usage: liwenfuel conformance-levels --vectors DIR [--json] [--report FILE]",
+    )
+    return 1
+  }
   let dir = match opts.vectors {
     Some(d) => d
     None => {
@@ -97,15 +103,42 @@ async fn cmd_conformance_levels(argv : Array[String]) -> Int32 {
       continue
     }
     let path = dir + "/" + f
-    let text = match read_input_or_stdin(path) {
-      Some(b) => @utf8.decode_lossy(b)
-      None => continue
+    let raw = match read_input_or_stdin(path) {
+      Some(b) => b
+      None => {
+        drop_stage_dir(stage)
+        return 2
+      }
     }
-    let level = json_get_string(text, "level").unwrap_or("")
-    let mod_name = json_get_string(text, "module").unwrap_or("")
-    let invoke = json_get_string(text, "invoke").unwrap_or("run")
+    let text = try @utf8.decode(raw) catch {
+      _ => {
+        drop_stage_dir(stage)
+        eprintln("invalid UTF-8 in vector: " + path)
+        return 2
+      }
+    } noraise {
+      t => t
+    }
+    let parsed = match json_parse_object(text) {
+      Some(obj) => obj
+      None => {
+        drop_stage_dir(stage)
+        eprintln("malformed vector JSON: " + path)
+        return 2
+      }
+    }
+    let level = json_obj_string(parsed, "level").unwrap_or("")
+    let mod_name = json_obj_string(parsed, "module").unwrap_or("")
+    let invoke = json_obj_string(parsed, "invoke").unwrap_or("run")
     if mod_name == "" {
-      continue
+      drop_stage_dir(stage)
+      eprintln("vector missing module field: " + path)
+      return 2
+    }
+    if !is_safe_vector_relpath(mod_name) {
+      drop_stage_dir(stage)
+      eprintln("unsafe module path in vector " + path + ": " + mod_name)
+      return 2
     }
     let source_path = dir + "/" + mod_name
     let module_path = match
@@ -289,7 +322,14 @@ async fn run_vector(
   // - `"budget": {"mode": "instrument"}`：用插桩期 start_fuel，运行期**不**设预算
   //   （C3 耗尽语义靠的正是插桩期预算，不能再被 --fuel 覆盖）；
   // - 否则用 expect.fuel_before（C2 账本）或默认 100000。
-  let instrument_budget = vec_text.contains("\"mode\": \"instrument\"")
+  let instrument_budget = match json_parse_object(vec_text) {
+    Some(root) =>
+      match root.get("budget") {
+        Some(Object(b)) => json_obj_string(b, "mode") == Some("instrument")
+        _ => false
+      }
+    None => false
+  }
   let budget = match expect_int(vec_text, "fuel_before") {
     Some(v) => v.to_string()
     None => "100000"
@@ -301,6 +341,7 @@ async fn run_vector(
     None => ""
   }
   let env : Map[String, String] = {
+    "NODE_OPTIONS": "",
     "LF_BUDGET": if instrument_budget {
       ""
     } else {
@@ -379,48 +420,65 @@ fn used_fuel_text(text : String) -> String {
 }
 
 ///|
+/// 从向量 JSON 的 `expect` 对象取出字段映射。
+fn vector_expect_object(vec_text : String) -> Map[String, Json]? {
+  match json_parse_object(vec_text) {
+    Some(root) =>
+      match root.get("expect") {
+        Some(Object(exp)) => Some(exp)
+        _ => None
+      }
+    None => None
+  }
+}
+
+///|
 /// 比对向量 `expect` 与观测。未给出某字段则不检查该字段。
 fn match_vector(vec_text : String, obs : VecObs) -> Bool {
   if !obs.ok {
     return false
   }
+  let exp = match vector_expect_object(vec_text) {
+    Some(m) => m
+    None => return true
+  }
   // expect.result
-  match json_get_string(vec_text, "result") {
+  match json_obj_string(exp, "result") {
     Some(want) => if obs.result != want { return false }
     None => ()
   }
   // expect.trapped
-  match json_get_bool(vec_text, "trapped") {
+  match json_obj_bool(exp, "trapped") {
     Some(want) => if obs.trapped != want { return false }
     None => ()
   }
   // expect.class
-  match json_get_string(vec_text, "class") {
+  match json_obj_string(exp, "class") {
     Some(want) => if obs.class != want { return false }
     None => ()
   }
   // expect.status
-  match expect_int(vec_text, "status") {
+  match json_obj_int(exp, "status") {
     Some(want) => if obs.status != want.to_string() { return false }
     None => ()
   }
   // expect.fuel_after
-  match expect_int(vec_text, "fuel_after") {
+  match json_obj_int(exp, "fuel_after") {
     Some(want) => if obs.fuel_after != want.to_string() { return false }
     None => ()
   }
   // expect.fuel_before —— 只校验预算确实写入
-  match expect_int(vec_text, "fuel_before") {
+  match json_obj_int(exp, "fuel_before") {
     Some(want) => if obs.fuel_before != want.to_string() { return false }
     None => ()
   }
   // expect.fuel_used（C4 动态成本）
-  match expect_int(vec_text, "fuel_used") {
+  match json_obj_int(exp, "fuel_used") {
     Some(want) => if obs.fuel_used != want.to_string() { return false }
     None => ()
   }
   // expect.loads：只要加载成功即通过
-  match json_get_bool(vec_text, "loads") {
+  match json_obj_bool(exp, "loads") {
     Some(_) => ()
     None => ()
   }
@@ -428,35 +486,10 @@ fn match_vector(vec_text : String, obs : VecObs) -> Bool {
 }
 
 ///|
-/// 从 `expect` 对象里取一个整数字段。
-///
-/// 向量形如 `"expect": { "fuel_after": 997 }`，这里在 `expect` 之后搜索。
+/// 从 `expect` 对象里取一个整数字段（严格 `@json.parse`）。
 fn expect_int(vec_text : String, key : String) -> Int32? {
-  match find_sub_str(vec_text, "\"expect\"") {
-    Some(at) => {
-      let sub = vec_text[at:].to_owned()
-      match find_sub_str(sub, "\"" + key + "\":") {
-        Some(k) => {
-          let mut from = k + key.length() + 3
-          while from < sub.length() && sub[from].to_int() == 0x20 {
-            from = from + 1
-          }
-          let mut end = from
-          while end < sub.length() {
-            let c = sub[end].to_int()
-            if c == 0x2C || c == 0x7D || c == 0x20 || c == 0x0A {
-              break
-            }
-            end = end + 1
-          }
-          match parse_i64_text(sub[from:end].to_owned()) {
-            Some(v) => Some(v.to_int())
-            None => None
-          }
-        }
-        None => None
-      }
-    }
+  match vector_expect_object(vec_text) {
+    Some(exp) => json_obj_int(exp, key)
     None => None
   }
 }

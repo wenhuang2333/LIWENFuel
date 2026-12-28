@@ -10,6 +10,7 @@ fn main {
   let input = try @fs.read_file_to_bytes(path) catch {
     _ => {
       println("read failed: " + path)
+      @sys.exit((1 : Int32))
       return
     }
   }

@@ -263,3 +263,59 @@ test "ruleset-v2 hash is deterministic and domain-separated" {
   )
   assert_true(a != c)
 }
+
+///|
+/// P3 回归：cert-v2 输入上限按 UTF-8 字节数校验（而非 UTF-16 码元数）。
+test "p3: cert-v2 parser enforces UTF-8 byte size limit" {
+  // 12000 个 '中'：UTF-16 长度 12000 <= 32768，但 UTF-8 字节数 36000 > 32768。
+  let big = String::make(12000, '中')
+  let rejected = try {
+    let _ = @cert.parse_certificate_v2_strict(big)
+    false
+  } catch {
+    @cert.CertError::CertTooLarge => true
+    _ => false
+  } noraise {
+    x => x
+  }
+  assert_true(rejected)
+}
+
+///|
+/// P3 回归：OptWitness JSON 正确解码 UTF-16 代理对，并拒绝孤立代理项。
+test "p3: opt-witness codec decodes surrogate pairs and rejects lone surrogates" {
+  let base = @cert.encode_opt_witness(sample_witness())
+  let literal_emoji = replace_once(
+    base, "\"consumed_by_float_cmp\"", "\"😀\"",
+  )
+  let parsed = @cert.parse_opt_witness_strict(literal_emoji)
+  assert_eq(parsed.functions[0].elided_nan_sites[0].reason, "😀")
+  // 转义代理对会被正确解码为 U+1F600，只在规范性对比时以 CertNotCanonical 拒绝（非语法错误）。
+  let paired = replace_once(
+    base, "\"consumed_by_float_cmp\"", "\"\\uD83D\\uDE00\"",
+  )
+  let paired_not_canon = try {
+    let _ = @cert.parse_opt_witness_strict(paired)
+    false
+  } catch {
+    @cert.CertError::CertNotCanonical(_) => true
+    _ => false
+  } noraise {
+    x => x
+  }
+  assert_true(paired_not_canon)
+  // 孤立代理项必须在 JSON 解码层直接拒绝，不得进入规范性对比。
+  for lone in ["\"\\uD83D\"", "\"\\uDE00\""] {
+    let bad = replace_once(base, "\"consumed_by_float_cmp\"", lone)
+    let bad_syntax = try {
+      let _ = @cert.parse_opt_witness_strict(bad)
+      false
+    } catch {
+      @cert.CertError::CertNotCanonical(_) => false
+      _ => true
+    } noraise {
+      x => x
+    }
+    assert_true(bad_syntax)
+  }
+}

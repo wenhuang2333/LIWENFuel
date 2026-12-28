@@ -1174,7 +1174,10 @@ function renderCmdk() {
     .join("");
 }
 
+let cmdkReturnFocus = null;
+
 function openCmdk() {
+  cmdkReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   state.cmdkOpen = true;
   state.cmdkQuery = "";
   state.cmdkActive = 0;
@@ -1183,10 +1186,17 @@ function openCmdk() {
   ui.cmdkInput?.focus();
 }
 
-function closeCmdk() {
+function closeCmdk({ restoreFocus = true } = {}) {
   if (!state.cmdkOpen) return;
   state.cmdkOpen = false;
   renderCmdk();
+  if (restoreFocus) {
+    const target = cmdkReturnFocus?.isConnected ? cmdkReturnFocus : document.getElementById("cmdk-open");
+    cmdkReturnFocus = null;
+    target?.focus?.();
+  } else {
+    cmdkReturnFocus = null;
+  }
 }
 
 function setLanguage(lang) {
@@ -1210,7 +1220,7 @@ document.addEventListener("click", (event) => {
   const cmdkItem = event.target.closest("[data-cmdk-idx]");
   if (cmdkItem) {
     const picked = cmdkItems().slice(0, 18)[Number(cmdkItem.dataset.cmdkIdx)];
-    closeCmdk();
+    closeCmdk({ restoreFocus: false });
     picked?.run();
     return;
   }
@@ -1565,6 +1575,25 @@ window.addEventListener("keydown", (event) => {
     return;
   }
   if (state.cmdkOpen) {
+    if (event.key === "Tab") {
+      const dialog = ui.cmdkBackdrop?.querySelector(".cmdk-dialog");
+      const focusables = dialog
+        ? [...dialog.querySelectorAll('button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+        : [];
+      if (focusables.length > 0) {
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (event.shiftKey && (active === first || !dialog.contains(active))) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+      return;
+    }
     const list = cmdkItems().slice(0, 18);
     if (event.key === "ArrowDown" && list.length) {
       event.preventDefault();
@@ -1577,9 +1606,18 @@ window.addEventListener("keydown", (event) => {
     } else if (event.key === "Enter" && list.length) {
       event.preventDefault();
       const picked = list[state.cmdkActive] ?? list[0];
-      closeCmdk();
+      closeCmdk({ restoreFocus: false });
       picked?.run();
     }
+    return;
+  }
+  if (
+    (event.key === "Enter" || event.key === " ") &&
+    event.target instanceof Element &&
+    event.target.matches("[data-live-drop]")
+  ) {
+    event.preventDefault();
+    document.getElementById("live-file-input")?.click();
   }
 });
 

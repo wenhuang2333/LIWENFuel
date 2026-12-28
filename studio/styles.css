@@ -58,6 +58,7 @@
   --cat: #e7c572;
   --cat-shade: #cfaf5e;
   --cat-ear: #daa8b0;
+  --gauge-size: 84px;
 
   --shadow: 0 1px 2px rgba(62, 72, 67, 0.035), 0 10px 28px -24px rgba(62, 72, 67, 0.18);
   --shadow-lift: 0 18px 42px -28px rgba(62, 72, 67, 0.24);
@@ -2235,6 +2236,12 @@ details > *:not(summary) {
   color: var(--text);
 }
 
+.lf-dropzone-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 8px;
+}
+
 .lf-dropzone > span {
   color: var(--muted);
   font-size: 12.5px;
@@ -3267,6 +3274,30 @@ table.data tbody tr[data-action] {
   padding: 12px 16px;
   border-bottom: 1px solid var(--line);
   background: var(--surface-2);
+}
+
+.cmdk-input-row:focus-within {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 12px;
+  z-index: 9999;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.skip-link:focus-visible {
+  top: 12px;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .cmdk-input-row input {

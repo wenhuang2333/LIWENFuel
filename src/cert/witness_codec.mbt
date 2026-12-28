@@ -158,23 +158,28 @@ fn JParser::parse_string(self : JParser) -> String raise CertError {
               } else if e == 0x74 {
                 b.write_char('\t')
               } else if e == 0x75 {
-                let mut code = 0
-                let mut k = 0
-                while k < 4 {
+                let code = self.parse_hex4()
+                if code >= 0xD800 && code <= 0xDBFF {
+                  // Must be followed by \uXXXX low surrogate.
                   match self.peek_code() {
-                    Some(h) => {
-                      let d = hex_digit(h)
-                      if d < 0 {
-                        raise json_syntax("bad \\u escape")
-                      }
-                      code = (code << 4) | d
-                      self.pos = self.pos + 1
-                    }
-                    None => raise json_syntax("unexpected end of input")
+                    Some(0x5C) => self.pos = self.pos + 1
+                    _ => raise json_syntax("lone high surrogate in \\u escape")
                   }
-                  k = k + 1
+                  match self.peek_code() {
+                    Some(0x75) => self.pos = self.pos + 1
+                    _ => raise json_syntax("lone high surrogate in \\u escape")
+                  }
+                  let low = self.parse_hex4()
+                  if low < 0xDC00 || low > 0xDFFF {
+                    raise json_syntax("invalid low surrogate in \\u escape")
+                  }
+                  let cp = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)
+                  b.write_char(cp.unsafe_to_char())
+                } else if code >= 0xDC00 && code <= 0xDFFF {
+                  raise json_syntax("lone low surrogate in \\u escape")
+                } else {
+                  b.write_char(code.unsafe_to_char())
                 }
-                b.write_char(code.unsafe_to_char())
               } else {
                 raise json_syntax("bad escape")
               }
@@ -183,6 +188,21 @@ fn JParser::parse_string(self : JParser) -> String raise CertError {
           }
         } else if c < 0x20 {
           raise json_syntax("raw control character in string")
+        } else if c >= 0xD800 && c <= 0xDBFF {
+          self.pos = self.pos + 1
+          match self.peek_code() {
+            Some(low) =>
+              if low >= 0xDC00 && low <= 0xDFFF {
+                self.pos = self.pos + 1
+                let cp = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00)
+                b.write_char(cp.unsafe_to_char())
+              } else {
+                raise json_syntax("lone high surrogate in string")
+              }
+            None => raise json_syntax("lone high surrogate in string")
+          }
+        } else if c >= 0xDC00 && c <= 0xDFFF {
+          raise json_syntax("lone low surrogate in string")
         } else {
           b.write_char(c.unsafe_to_char())
           self.pos = self.pos + 1
@@ -191,6 +211,28 @@ fn JParser::parse_string(self : JParser) -> String raise CertError {
     }
   }
   b.to_string()
+}
+
+///|
+/// 解析 `\u` 后的 4 位十六进制码元。
+fn JParser::parse_hex4(self : JParser) -> Int32 raise CertError {
+  let mut code = 0
+  let mut k = 0
+  while k < 4 {
+    match self.peek_code() {
+      Some(h) => {
+        let d = hex_digit(h)
+        if d < 0 {
+          raise json_syntax("bad \\u escape")
+        }
+        code = (code << 4) | d
+        self.pos = self.pos + 1
+      }
+      None => raise json_syntax("unexpected end of input")
+    }
+    k = k + 1
+  }
+  code
 }
 
 ///|

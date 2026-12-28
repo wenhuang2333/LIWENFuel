@@ -7,6 +7,7 @@
 pub const GC_RUN_SCHEMA_VERSION : String = "gc-run-report-v2"
 
 ///|
+/// 运行差分报告通过状态。
 pub const GC_RUN_STATUS_PASSED : String = "passed"
 
 ///|
@@ -22,27 +23,35 @@ pub const GC_RUN_STATUS_EXPECTED : String = "expected-difference"
 pub const GC_RUN_STATUS_NOT_EXECUTED : String = "not-executed"
 
 ///|
+/// 直线型模块形状（无分支、无循环、无调用）。
 pub const GC_RUN_SHAPE_FLAT : String = "flat"
 
 ///|
+/// 无环直接调用图形状。
 pub const GC_RUN_SHAPE_CALL_GRAPH : String = "call-graph"
 
 ///|
+/// 无环分支图形状。
 pub const GC_RUN_SHAPE_BRANCH_GRAPH : String = "branch-graph"
 
 ///|
+/// 含一般控制流、无法归入上述形状的模块。
 pub const GC_RUN_SHAPE_CONTROL_FLOW : String = "control-flow"
 
 ///|
+/// 静态总成本上界类别。
 pub const GC_RUN_BOUND_STATIC : String = "static-cost-total"
 
 ///|
+/// 精确可达调用成本类别。
 pub const GC_RUN_BOUND_CALL_GRAPH : String = "reachable-call-cost"
 
 ///|
+/// 可达调用成本上界类别（含可枚举间接目标等）。
 pub const GC_RUN_BOUND_CALL_GRAPH_UPPER : String = "reachable-call-upper-bound"
 
 ///|
+/// 分支上界类别。
 pub const GC_RUN_BOUND_BRANCH_GRAPH : String = "branch-upper-bound"
 
 ///|
@@ -54,15 +63,19 @@ pub const GC_RUN_BOUND_STRAIGHT_LINE_UPPER : String = "straight-line-static-uppe
 pub const GC_RUN_BOUND_ACYCLIC_UPPER : String = "acyclic-static-upper"
 
 ///|
+/// 无可用上界类别。
 pub const GC_RUN_BOUND_NONE : String = "none"
 
 ///|
+/// 直线型判定原因。
 pub const GC_RUN_REASON_STRAIGHT_LINE : String = "straight-line"
 
 ///|
+/// 无环调用图判定原因。
 pub const GC_RUN_REASON_ACYCLIC_CALLS : String = "acyclic-calls"
 
 ///|
+/// 无环分支判定原因。
 pub const GC_RUN_REASON_ACYCLIC_BRANCHES : String = "acyclic-branches"
 
 ///|
@@ -71,39 +84,51 @@ pub const GC_RUN_REASON_ACYCLIC_BRANCHES : String = "acyclic-branches"
 pub const GC_RUN_REASON_BOUNDED_LOOP : String = "bounded-loop"
 
 ///|
+/// 因出现不支持的控制操作码而拒绝上界。
 pub const GC_RUN_REASON_CONTROL_OPCODE : String = "control-opcode"
 
 ///|
+/// 因存在不可界循环回边而拒绝上界。
 pub const GC_RUN_REASON_LOOP_CYCLE : String = "loop-cycle"
 
 ///|
+/// 因存在不可枚举间接调用而拒绝上界。
 pub const GC_RUN_REASON_INDIRECT_CALL : String = "indirect-call"
 
 ///|
+/// 因直接调用图存在环而拒绝上界。
 pub const GC_RUN_REASON_CALL_CYCLE : String = "call-cycle"
 
 ///|
+/// 因可达路径包含导入函数调用而拒绝上界。
 pub const GC_RUN_REASON_IMPORT_CALL : String = "import-call"
 
 ///|
+/// 因导出项直接指向导入函数而拒绝上界。
 pub const GC_RUN_REASON_IMPORTED_EXPORT : String = "imported-export"
 
 ///|
+/// 执行结果分类：正常完成。
 pub const GC_RUN_CLASS_COMPLETED : String = "completed"
 
 ///|
+/// 执行结果分类：燃料耗尽。
 pub const GC_RUN_CLASS_FUEL_EXHAUSTED : String = "fuel_exhausted"
 
 ///|
+/// 执行结果分类：客体触发 Trap。
 pub const GC_RUN_CLASS_GUEST_TRAP : String = "guest_trap"
 
 ///|
+/// 执行结果分类：未分类 Trap。
 pub const GC_RUN_CLASS_UNCLASSIFIED : String = "unclassified_trap"
 
 ///|
+/// V8 运行时标识。
 pub const GC_RUN_ENGINE_V8 : String = "v8"
 
 ///|
+/// wasm5 运行时标识。
 pub const GC_RUN_ENGINE_WASM5 : String = "wasm5"
 
 ///|

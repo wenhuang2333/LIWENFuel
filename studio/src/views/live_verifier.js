@@ -130,9 +130,11 @@ function inputCard(state) {
     title: t("live.inputTitle"),
     span: 7,
     body: `<div class="lf-demo-grid">${demoButtons}</div>
-    <div class="lf-dropzone lf-dropzone-compact" style="margin-top:12px" data-live-drop tabindex="0" role="button" aria-label="${esc(t("live.chooseFile"))}">
+    <div class="lf-dropzone lf-dropzone-compact" style="margin-top:12px" data-live-drop tabindex="0" role="button" aria-label="${esc(t("live.dropHere"))}">
       <strong>${esc(t("live.dropHere"))}</strong>
       <span>${esc(t("live.dropBody"))}</span>
+    </div>
+    <div class="lf-dropzone-actions">
       <button class="btn btn-sm btn-primary" type="button" data-action="live-open">${esc(t("live.chooseFile"))}</button>
       <input id="live-file-input" type="file" accept=".wasm,application/wasm" hidden />
     </div>`,

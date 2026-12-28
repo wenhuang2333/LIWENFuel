@@ -201,11 +201,11 @@ pub fn parse_certificate_strict(bytes : Bytes) -> Certificate raise CertError {
     enforcement: require_enum(s, "enforcement", ["strict", "bounded_lazy"]),
     policy: require_enum(s, "policy", ["eager", "lazy"]),
     emit: require_enum(s, "emit", ["inline", "call"]),
-    start_fuel: require_int(s, "start_fuel"),
-    max_segment_cost: require_int(s, "max_segment_cost"),
-    max_overrun_fuel: require_int(s, "max_overrun_fuel"),
-    opcode_coverage: require_int(s, "opcode_coverage"),
-    charge_points: require_int(s, "charge_points"),
+    start_fuel: require_nonneg_int(s, "start_fuel"),
+    max_segment_cost: require_nonneg_int(s, "max_segment_cost"),
+    max_overrun_fuel: require_nonneg_int(s, "max_overrun_fuel"),
+    opcode_coverage: require_nonneg_int(s, "opcode_coverage"),
+    charge_points: require_nonneg_int(s, "charge_points"),
     orig_sha256: require_hex64(s, "orig_sha256"),
     erased_sha256: require_hex64(s, "erased_sha256"),
     tool: require_str(s, "tool"),
@@ -269,6 +269,16 @@ fn require_int(s : String, key : String) -> Int64 raise CertError {
         raise CertError::CertMissingField(key)
       }
   }
+}
+
+///|
+/// 取必填非负整数。
+fn require_nonneg_int(s : String, key : String) -> Int64 raise CertError {
+  let v = require_int(s, key)
+  if v < 0L {
+    raise CertError::CertBadField(key, "must be non-negative")
+  }
+  v
 }
 
 ///|
@@ -405,17 +415,30 @@ fn extract_int_field(s : String, key : String) -> Int64? {
         from = from + 1
       }
       let mut any = false
+      let mut overflow = false
       while from < s.length() {
         let c = s[from].to_int()
         if c < 0x30 || c > 0x39 {
           break
         }
-        v = v * 10L + (c - 0x30).to_int64()
+        let d = (c - 0x30).to_int64()
+        if neg {
+          // Allow -9223372036854775808 cleanly without negating overflow.
+          if v < (-9223372036854775807L - 1L + d) / 10L {
+            overflow = true
+          } else {
+            v = v * 10L - d
+          }
+        } else if v > (9223372036854775807L - d) / 10L {
+          overflow = true
+        } else {
+          v = v * 10L + d
+        }
         from = from + 1
         any = true
       }
-      if any {
-        Some(if neg { -v } else { v })
+      if any && !overflow {
+        Some(v)
       } else {
         None
       }
@@ -476,23 +499,78 @@ fn find_char(s : String, from : Int32, ch : Char) -> Int32? {
 pub fn json_escape(value : String) -> String {
   let b = StringBuilder()
   let hex = "0123456789abcdef"
-  for i in 0..<value.length() {
+  let n = value.length()
+  let mut i = 0
+  while i < n {
     let code = value[i].to_int()
     match code {
-      0x22 => b.write_string("\\\"")
-      0x5C => b.write_string("\\\\")
-      0x08 => b.write_string("\\b")
-      0x0C => b.write_string("\\f")
-      0x0A => b.write_string("\\n")
-      0x0D => b.write_string("\\r")
-      0x09 => b.write_string("\\t")
+      0x22 => {
+        b.write_string("\\\"")
+        i = i + 1
+      }
+      0x5C => {
+        b.write_string("\\\\")
+        i = i + 1
+      }
+      0x08 => {
+        b.write_string("\\b")
+        i = i + 1
+      }
+      0x0C => {
+        b.write_string("\\f")
+        i = i + 1
+      }
+      0x0A => {
+        b.write_string("\\n")
+        i = i + 1
+      }
+      0x0D => {
+        b.write_string("\\r")
+        i = i + 1
+      }
+      0x09 => {
+        b.write_string("\\t")
+        i = i + 1
+      }
       _ =>
         if code < 0x20 {
           b.write_string("\\u00")
           b.write_char(hex[code >> 4].to_int().unsafe_to_char())
           b.write_char(hex[code & 0x0F].to_int().unsafe_to_char())
+          i = i + 1
+        } else if code >= 0xD800 && code <= 0xDBFF {
+          if i + 1 < n {
+            let low = value[i + 1].to_int()
+            if low >= 0xDC00 && low <= 0xDFFF {
+              let cp = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)
+              b.write_char(cp.unsafe_to_char())
+              i = i + 2
+            } else {
+              b.write_string("\\u")
+              b.write_char(hex[(code >> 12) & 0x0F].to_int().unsafe_to_char())
+              b.write_char(hex[(code >> 8) & 0x0F].to_int().unsafe_to_char())
+              b.write_char(hex[(code >> 4) & 0x0F].to_int().unsafe_to_char())
+              b.write_char(hex[code & 0x0F].to_int().unsafe_to_char())
+              i = i + 1
+            }
+          } else {
+            b.write_string("\\u")
+            b.write_char(hex[(code >> 12) & 0x0F].to_int().unsafe_to_char())
+            b.write_char(hex[(code >> 8) & 0x0F].to_int().unsafe_to_char())
+            b.write_char(hex[(code >> 4) & 0x0F].to_int().unsafe_to_char())
+            b.write_char(hex[code & 0x0F].to_int().unsafe_to_char())
+            i = i + 1
+          }
+        } else if code >= 0xDC00 && code <= 0xDFFF {
+          b.write_string("\\u")
+          b.write_char(hex[(code >> 12) & 0x0F].to_int().unsafe_to_char())
+          b.write_char(hex[(code >> 8) & 0x0F].to_int().unsafe_to_char())
+          b.write_char(hex[(code >> 4) & 0x0F].to_int().unsafe_to_char())
+          b.write_char(hex[code & 0x0F].to_int().unsafe_to_char())
+          i = i + 1
         } else {
           b.write_char(code.unsafe_to_char())
+          i = i + 1
         }
     }
   }

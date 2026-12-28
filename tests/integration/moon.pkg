@@ -40,5 +40,6 @@ options(
     "gc_phase_b_decode_test.mbt": [ "native" ],
     "component_graph_test.mbt": [ "native" ],
     "cli_v2_test.mbt": [ "native" ],
+    "cli_hardening_test.mbt": [ "native" ],
   },
 )

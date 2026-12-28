@@ -10,27 +10,35 @@
 /// 入口函数；原有索引前缀不变，擦除后与原模块逐字节相等。
 
 ///|
+/// `gc-instrument-v2` 报告 schema 版本。
 pub const GC_INSTRUMENT2_SCHEMA_VERSION : String = "gc-instrument-v2"
 
 ///|
+/// `gc-instrument-check-v2` 独立复核报告 schema 版本。
 pub const GC_INSTRUMENT2_CHECK_SCHEMA_VERSION : String = "gc-instrument-check-v2"
 
 ///|
+/// `gc-metering-layout-v2` 追加布局标识。
 pub const GC_METERING_LAYOUT_V2_ID : String = "gc-metering-layout-v2"
 
 ///|
+/// 仅含静态/字面/立即数 GC 站点的插桩报告状态。
 pub const GC_INSTRUMENT2_STATUS_STATIC : String = "instrumented-static"
 
 ///|
+/// 含运行期长度 GC 站点的插桩报告状态。
 pub const GC_INSTRUMENT2_STATUS_DYNAMIC : String = "instrumented-dynamic"
 
 ///|
+/// v2 独立复核通过状态。
 pub const GC_INSTRUMENT2_CHECK_STATUS : String = "verified"
 
 ///|
+/// v2 独立复核失败状态。
 pub const GC_INSTRUMENT2_MISMATCH_STATUS : String = "mismatch"
 
 ///|
+/// 运行期动态成本默认操作数名称。
 pub const GC_INSTRUMENT2_RUNTIME_OPERAND : String = "length"
 
 ///|
@@ -60,6 +68,7 @@ pub fn gc_metering_layout_v2_canonical() -> String {
 }
 
 ///|
+/// `gc-metering-layout-v2` 规范文本的 SHA-256 摘要。
 pub fn gc_metering_layout_v2_sha256() -> String {
   @cert.sha256_hex(@utf8.encode(gc_metering_layout_v2_canonical()))
 }
@@ -477,6 +486,23 @@ fn gc5_core_runs(
 }
 
 ///|
+/// 读取 Core 指令的静态成本；未登记或动态 Core 指令直接 fail-closed。
+fn gc5_require_core_cost(
+  cm : @cost.CostModel,
+  ins : @wasm.Instr,
+  imported_funcs : Int32,
+) -> Int32 raise @wasm.LfError {
+  match gc5_core_cost(cm, ins, imported_funcs) {
+    Some(cost) => cost
+    None =>
+      raise @wasm.LfError::Unsupported(
+        "core instruction cannot be metered under gc-restricted-2: " + ins.name,
+        ins.offset,
+      )
+  }
+}
+
+///|
 /// 精确零松弛合并（`B_max = 0`）的 Core 分段：静态 GC 站点成本并入所在
 /// 分段的单一预扣，运行期站点与原有控制流边界仍然切段。重建规则与
 /// `src/verify_v2` 的独立线扫一一对应。
@@ -539,10 +565,7 @@ fn gc5_core_runs_coalesced(
       }
     } else if code == 0x02 || code == 0x03 || code == 0x04 {
       if !dead {
-        let cost = match gc5_core_cost(cm, ins, imported_funcs) {
-          Some(v) => v
-          None => 0
-        }
+        let cost = gc5_require_core_cost(cm, ins, imported_funcs)
         if !seen {
           run_start = i
           seen = true
@@ -558,10 +581,7 @@ fn gc5_core_runs_coalesced(
       seen = false
     } else if code == 0x05 {
       if !dead {
-        let cost = match gc5_core_cost(cm, ins, imported_funcs) {
-          Some(v) => v
-          None => 0
-        }
+        let cost = gc5_require_core_cost(cm, ins, imported_funcs)
         if !seen {
           run_start = i
           seen = true
@@ -591,10 +611,7 @@ fn gc5_core_runs_coalesced(
       }
     } else if gc5_is_core_terminator(code) {
       if !dead {
-        let cost = match gc5_core_cost(cm, ins, imported_funcs) {
-          Some(v) => v
-          None => 0
-        }
+        let cost = gc5_require_core_cost(cm, ins, imported_funcs)
         if !seen {
           run_start = i
           seen = true
@@ -611,10 +628,7 @@ fn gc5_core_runs_coalesced(
         dead_depth = 0
       }
     } else if !dead {
-      let cost = match gc5_core_cost(cm, ins, imported_funcs) {
-        Some(v) => v
-        None => 0
-      }
+      let cost = gc5_require_core_cost(cm, ins, imported_funcs)
       if !seen {
         run_start = i
         seen = true
@@ -626,7 +640,103 @@ fn gc5_core_runs_coalesced(
   if amount > 0L {
     runs.push({ start: run_start, amount, })
   }
-  runs
+  gc5_hoist_if_else_runs(instrs, runs, static_costs)
+}
+
+///|
+/// 零松弛合并的 `if`/`else` 公共下界上提（`B_max = 0`）：
+/// 当 `if` 之前已有同一存活直线段（中间无控制流与运行期 GC 站点），且
+/// `then`/`else` 两个分支首段均为正成本时，把 `m = min(c_then, c_else)`
+/// 提前到 `if` 之前的预扣点（仍在条件求值之后），保留精确语义与 Trap
+/// 次序，并按嵌套自底向上消除多余预扣片段。
+fn gc5_hoist_if_else_runs(
+  instrs : Array[@wasm.Instr],
+  runs : Array[Gc5CoreRun],
+  static_costs : Map[Int32, Int64],
+) -> Array[Gc5CoreRun] {
+  let n = instrs.length()
+  if n == 0 || runs.length() == 0 {
+    return runs
+  }
+  let amounts : Array[Int64] = Array::make(n, 0L)
+  for run in runs {
+    if run.start >= 0 && run.start < n {
+      amounts[run.start] = run.amount
+    }
+  }
+  let frame_kind : Array[Int32] = []
+  let frame_start : Array[Int32] = []
+  let frame_else : Array[Int32] = []
+  let frame_pre : Array[Int32] = []
+  let mut cur_pre = -1
+  let mut i = 0
+  while i < n {
+    let ins = instrs[i]
+    let code = ins.opcode
+    if amounts[i] > 0L && cur_pre < 0 {
+      cur_pre = i
+    }
+    if gc5_is_gc(ins) {
+      if !static_costs.contains(i) {
+        cur_pre = -1
+      }
+    } else if code == 0x02 || code == 0x03 {
+      frame_kind.push(code)
+      frame_start.push(i)
+      frame_else.push(-1)
+      frame_pre.push(-1)
+      cur_pre = -1
+    } else if code == 0x04 {
+      frame_kind.push(code)
+      frame_start.push(i)
+      frame_else.push(-1)
+      frame_pre.push(cur_pre)
+      cur_pre = -1
+    } else if code == 0x05 {
+      if frame_kind.length() > 0 && frame_kind[frame_kind.length() - 1] == 0x04 {
+        frame_else[frame_else.length() - 1] = i
+      }
+      cur_pre = -1
+    } else if code == 0x0B {
+      if frame_kind.length() > 0 {
+        let kind = frame_kind.pop().unwrap_or(0)
+        let if_i = frame_start.pop().unwrap_or(-1)
+        let else_i = frame_else.pop().unwrap_or(-1)
+        let pre_i = frame_pre.pop().unwrap_or(-1)
+        if kind == 0x04 && else_i >= 0 && pre_i >= 0 && pre_i < n {
+          let then_start = if_i + 1
+          let else_start = else_i + 1
+          let c_then = if then_start < else_i {
+            amounts[then_start]
+          } else {
+            0L
+          }
+          let c_else = if else_start < i { amounts[else_start] } else { 0L }
+          if c_then > 0L && c_else > 0L {
+            let m = if c_then < c_else { c_then } else { c_else }
+            if m <= 9223372036854775807L - amounts[pre_i] {
+              amounts[pre_i] = amounts[pre_i] + m
+              amounts[then_start] = c_then - m
+              amounts[else_start] = c_else - m
+            }
+          }
+        }
+      }
+      cur_pre = -1
+    } else if gc5_is_core_terminator(code) {
+      cur_pre = -1
+    }
+    i = i + 1
+  }
+  let hoisted : Array[Gc5CoreRun] = []
+  let mut j = 0
+  while j < n {
+    if amounts[j] > 0L {
+      hoisted.push({ start: j, amount: amounts[j], })
+    }
+    j = j + 1
+  }
+  hoisted
 }
 
 ///|
@@ -685,7 +795,7 @@ fn gc5_rescan_core_runs(
       seen = false
     } else if code == 0x02 || code == 0x03 || code == 0x04 {
       if !dead {
-        let cost = gc5_core_cost(cm, ins, imported_funcs).unwrap_or(0)
+        let cost = gc5_require_core_cost(cm, ins, imported_funcs)
         if !seen {
           run_start = i
           seen = true
@@ -701,7 +811,7 @@ fn gc5_rescan_core_runs(
       seen = false
     } else if code == 0x05 {
       if !dead {
-        let cost = gc5_core_cost(cm, ins, imported_funcs).unwrap_or(0)
+        let cost = gc5_require_core_cost(cm, ins, imported_funcs)
         if !seen {
           run_start = i
           seen = true
@@ -731,7 +841,7 @@ fn gc5_rescan_core_runs(
       }
     } else if gc5_is_core_terminator(code) {
       if !dead {
-        let cost = gc5_core_cost(cm, ins, imported_funcs).unwrap_or(0)
+        let cost = gc5_require_core_cost(cm, ins, imported_funcs)
         if !seen {
           run_start = i
           seen = true
@@ -748,7 +858,7 @@ fn gc5_rescan_core_runs(
         dead_depth = 0
       }
     } else if !dead {
-      let cost = gc5_core_cost(cm, ins, imported_funcs).unwrap_or(0)
+      let cost = gc5_require_core_cost(cm, ins, imported_funcs)
       if !seen {
         run_start = i
         seen = true

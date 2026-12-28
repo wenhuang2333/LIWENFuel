@@ -165,23 +165,34 @@ fn empty_opts() -> Opts {
 pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError {
   let o = empty_opts()
   let mut i = start
+  let mut end_of_opts = false
   while i < argv.length() {
     let a = argv[i]
-    if a == "-o" {
+    if end_of_opts {
+      if a == "" {
+        raise UsageError("empty positional argument")
+      }
+      o.positional.push(a)
       i = i + 1
-      o.output = Some(need(argv, i, "-o"))
+      continue
+    }
+    if a == "--" {
+      end_of_opts = true
+    } else if a == "-o" {
+      i = i + 1
+      o.output = Some(need_flag_value(argv, i, "-o"))
     } else if a == "--profile" {
       i = i + 1
-      o.profile = Some(need(argv, i, "--profile"))
+      o.profile = Some(need_flag_value(argv, i, "--profile"))
     } else if a == "--cost" {
       i = i + 1
-      o.cost = Some(need(argv, i, "--cost"))
+      o.cost = Some(need_flag_value(argv, i, "--cost"))
     } else if a == "--policy" {
       i = i + 1
-      o.policy = Some(need(argv, i, "--policy"))
+      o.policy = Some(need_flag_value(argv, i, "--policy"))
     } else if a == "--emit" {
       i = i + 1
-      o.emit = Some(need(argv, i, "--emit"))
+      o.emit = Some(need_flag_value(argv, i, "--emit"))
     } else if a == "--start-fuel" {
       i = i + 1
       o.start_fuel = Some(
@@ -194,33 +205,33 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
       )
     } else if a == "--prefix" {
       i = i + 1
-      o.prefix = Some(need(argv, i, "--prefix"))
+      o.prefix = Some(need_flag_value(argv, i, "--prefix"))
     } else if a == "--dynamic" {
       i = i + 1
-      o.dynamic = Some(need(argv, i, "--dynamic"))
+      o.dynamic = Some(need_flag_value(argv, i, "--dynamic"))
     } else if a == "--keep-debug" {
       o.keep_debug = true
     } else if a == "--cert" {
       i = i + 1
-      o.cert = Some(need(argv, i, "--cert"))
+      o.cert = Some(need_flag_value(argv, i, "--cert"))
     } else if a == "--report" {
       i = i + 1
-      o.report = Some(need(argv, i, "--report"))
+      o.report = Some(need_flag_value(argv, i, "--report"))
     } else if a == "--plan" {
       i = i + 1
-      o.plan = Some(need(argv, i, "--plan"))
+      o.plan = Some(need_flag_value(argv, i, "--plan"))
     } else if a == "--inventory" {
       i = i + 1
-      o.inventory = Some(need(argv, i, "--inventory"))
+      o.inventory = Some(need_flag_value(argv, i, "--inventory"))
     } else if a == "--graph" {
       i = i + 1
-      o.graph = Some(need(argv, i, "--graph"))
+      o.graph = Some(need_flag_value(argv, i, "--graph"))
     } else if a == "--type-check" {
       i = i + 1
-      o.type_check_file = Some(need(argv, i, "--type-check"))
+      o.type_check_file = Some(need_flag_value(argv, i, "--type-check"))
     } else if a == "--original" {
       i = i + 1
-      o.original = Some(need(argv, i, "--original"))
+      o.original = Some(need_flag_value(argv, i, "--original"))
     } else if a == "--exact" {
       o.exact = true
     } else if a == "--json" {
@@ -234,7 +245,7 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
       o.analysis = true
     } else if a == "--export" {
       i = i + 1
-      o.export_name = Some(need(argv, i, "--export"))
+      o.export_name = Some(need_flag_value(argv, i, "--export"))
     } else if a == "--fuel" {
       i = i + 1
       o.fuel = Some(
@@ -242,13 +253,13 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
       )
     } else if a == "--invoke" {
       i = i + 1
-      o.invoke = Some(need(argv, i, "--invoke"))
+      o.invoke = Some(need_flag_value(argv, i, "--invoke"))
     } else if a == "--arg" {
       i = i + 1
       o.args.push(need(argv, i, "--arg"))
     } else if a == "--engine" {
       i = i + 1
-      o.engine = Some(need(argv, i, "--engine"))
+      o.engine = Some(need_flag_value(argv, i, "--engine"))
     } else if a == "--symbolic" {
       o.symbolic = true
     } else if a == "--param" {
@@ -256,7 +267,7 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
       o.params.push(need(argv, i, "--param"))
     } else if a == "--receipt" {
       i = i + 1
-      o.receipt = Some(need(argv, i, "--receipt"))
+      o.receipt = Some(need_flag_value(argv, i, "--receipt"))
     } else if a == "--stack-depth" {
       i = i + 1
       o.stack_depth_guard = Some(
@@ -280,13 +291,13 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
       o.no_opt = true
     } else if a == "--witness" {
       i = i + 1
-      o.witness = Some(need(argv, i, "--witness"))
+      o.witness = Some(need_flag_value(argv, i, "--witness"))
     } else if a == "--cert-out" {
       i = i + 1
-      o.cert_out = Some(need(argv, i, "--cert-out"))
+      o.cert_out = Some(need_flag_value(argv, i, "--cert-out"))
     } else if a == "--stack-mode" {
       i = i + 1
-      o.stack_mode = Some(need(argv, i, "--stack-mode"))
+      o.stack_mode = Some(need_flag_value(argv, i, "--stack-mode"))
     } else if a == "--mem-pages" {
       i = i + 1
       o.mem_pages = Some(
@@ -294,7 +305,7 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
           need(argv, i, "--mem-pages"),
           "--mem-pages",
           0L,
-          2147483647L,
+          65536L,
         ),
       )
     } else if a == "--tbl-elems" {
@@ -313,16 +324,16 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
       // `--trace` 可作开关（默认 digest），也可带一个模式值。
       if i + 1 < argv.length() && !argv[i + 1].has_prefix("-") {
         i = i + 1
-        o.trace = Some(need(argv, i, "--trace"))
+        o.trace = Some(need_flag_value(argv, i, "--trace"))
       } else {
         o.trace = Some("digest")
       }
     } else if a == "--trace-out" {
       i = i + 1
-      o.trace_out = Some(need(argv, i, "--trace-out"))
+      o.trace_out = Some(need_flag_value(argv, i, "--trace-out"))
     } else if a == "--bound" {
       i = i + 1
-      o.bound_file = Some(need(argv, i, "--bound"))
+      o.bound_file = Some(need_flag_value(argv, i, "--bound"))
     } else if a == "--depth" {
       i = i + 1
       o.depth_limit = Some(
@@ -332,20 +343,22 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
       o.independent = true
     } else if a == "--mode" {
       i = i + 1
-      o.mode = Some(need(argv, i, "--mode"))
+      o.mode = Some(need_flag_value(argv, i, "--mode"))
     } else if a == "--lcov" {
       i = i + 1
-      o.lcov = Some(need(argv, i, "--lcov"))
+      o.lcov = Some(need_flag_value(argv, i, "--lcov"))
     } else if a == "--under-bound" {
       i = i + 1
-      o.under_bound = Some(need(argv, i, "--under-bound"))
+      o.under_bound = Some(need_flag_value(argv, i, "--under-bound"))
     } else if a == "--admission-only" {
       o.admission_only = true
     } else if a == "--vectors" {
       i = i + 1
-      o.vectors = Some(need(argv, i, "--vectors"))
-    } else if a.has_prefix("--") {
+      o.vectors = Some(need_flag_value(argv, i, "--vectors"))
+    } else if a.has_prefix("--") || (a.length() > 1 && a.has_prefix("-")) {
       raise UsageError("unknown option: " + a)
+    } else if a == "" {
+      raise UsageError("empty argument")
     } else {
       o.positional.push(a)
     }
@@ -365,6 +378,23 @@ fn need(
     raise UsageError("missing value for " + flag)
   }
   argv[i]
+}
+
+///|
+/// 取路径/名称/枚举类选项值：拒绝缺失、空串及形如选项的值（保留单个 `-`）。
+fn need_flag_value(
+  argv : Array[String],
+  i : Int32,
+  flag : String,
+) -> String raise UsageError {
+  let v = need(argv, i, flag)
+  if v == "" {
+    raise UsageError("empty value for " + flag)
+  }
+  if v.length() > 1 && v.has_prefix("-") {
+    raise UsageError("missing value for " + flag + " (got option " + v + ")")
+  }
+  v
 }
 
 ///|

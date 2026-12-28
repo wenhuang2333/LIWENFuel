@@ -330,44 +330,76 @@ fn reachable_from_entry(cfg : OverCfg) -> Array[Bool] {
 }
 
 ///|
-/// 从 `si`（含）到下一个检查点（不含）之间可累计的最大成本。
+/// 从 `si`（含）到下一个检查点（不含）之间可累计的最大成本（迭代 DFS，无栈溢出风险）。
 ///
 /// 检查点本身返回 0：它的成本由到达它的那条路径的上界式子计入。
-/// 非检查点回路返回 -1（不可证明）；`color` 为 1 表示正在递归栈上。
+/// 非检查点回路、负成本（溢出哨兵）或累加溢出 `i32::MAX` 均返回 -1（不可证明）。
+/// `color` 为 1 表示正在显式 DFS 栈上，2 表示已完成并写入 `memo`。
 fn pre_of(
   cfg : OverCfg,
-  si : Int32,
+  start : Int32,
   color : Array[Int32],
   memo : Array[Int32],
 ) -> Int32 {
-  if si < 0 || si >= cfg.segs.length() {
+  if start < 0 || start >= cfg.segs.length() {
     return 0
   }
-  if seg_is_check(cfg.segs[si]) {
+  if seg_is_check(cfg.segs[start]) {
     return 0
   }
-  if color[si] == 1 {
+  if color[start] == 2 {
+    return memo[start]
+  }
+  if color[start] == 1 {
     return -1
   }
-  if color[si] == 2 {
-    return memo[si]
-  }
-  color[si] = 1
-  let mut best = 0
-  for s in succs(cfg, si) {
-    let v = pre_of(cfg, s, color, memo)
-    if v < 0 {
-      color[si] = 0
-      return -1
+  // 显式帧：(节点, 邻接表, 下一个待访问后继下标, 当前最大后继成本)
+  let stack : Array[(Int32, Array[Int32], Int32, Int64)] = []
+  color[start] = 1
+  stack.push((start, succs(cfg, start), 0, 0L))
+  while stack.length() > 0 {
+    let top = stack.length() - 1
+    let (si, ss, idx, best) = stack[top]
+    if idx < ss.length() {
+      stack[top] = (si, ss, idx + 1, best)
+      let s = ss[idx]
+      if s < 0 || s >= cfg.segs.length() || seg_is_check(cfg.segs[s]) {
+        continue
+      }
+      if color[s] == 1 {
+        return -1
+      }
+      if color[s] == 2 {
+        let v = memo[s].to_int64()
+        if v < 0L {
+          return -1
+        }
+        if v > best {
+          stack[top] = (si, ss, idx + 1, v)
+        }
+      } else {
+        color[s] = 1
+        stack.push((s, succs(cfg, s), 0, 0L))
+      }
+    } else {
+      let cost = cfg.segs[si].cost.to_int64()
+      if cost < 0L || best > 2147483647L - cost {
+        return -1
+      }
+      let val = (cost + best).to_int()
+      memo[si] = val
+      color[si] = 2
+      let _ = stack.pop()
+      if stack.length() > 0 {
+        let ptop = stack.length() - 1
+        let (psi, pss, pidx, pbest) = stack[ptop]
+        if val.to_int64() > pbest {
+          stack[ptop] = (psi, pss, pidx, val.to_int64())
+        }
+      }
     }
-    if v > best {
-      best = v
-    }
   }
-  let val = cfg.segs[si].cost + best
-  memo[si] = val
-  color[si] = 2
-  val
+  memo[start]
 }
 
 ///|
@@ -376,6 +408,11 @@ fn max_overrun_one(scan : ScanResult) -> Int32 {
   if scan.segments.length() == 0 {
     return 0
   }
+  for seg in scan.segments {
+    if seg.cost < 0 {
+      return -1
+    }
+  }
   let cfg = build_over_cfg(scan.erased, scan.segments)
   if !cfg.provable {
     return -1
@@ -383,23 +420,27 @@ fn max_overrun_one(scan : ScanResult) -> Int32 {
   let reach = reachable_from_entry(cfg)
   let color : Array[Int32] = Array::make(cfg.segs.length(), 0)
   let memo : Array[Int32] = Array::make(cfg.segs.length(), 0)
-  let mut best = 0
+  let mut best : Int64 = 0L
   let mut si = 0
   while si < cfg.segs.length() {
     if reach[si] && seg_is_check(cfg.segs[si]) {
-      let cost = cfg.segs[si].cost
-      let mut pmax = 0
+      let cost = cfg.segs[si].cost.to_int64()
+      let mut pmax : Int64 = 0L
       for s in succs(cfg, si) {
         let v = pre_of(cfg, s, color, memo)
         if v < 0 {
           return -1
         }
-        if v > pmax {
-          pmax = v
+        if v.to_int64() > pmax {
+          pmax = v.to_int64()
         }
       }
-      if cost + pmax > best {
-        best = cost + pmax
+      if cost < 0L || pmax > 2147483647L - cost {
+        return -1
+      }
+      let total = cost + pmax
+      if total > best {
+        best = total
       }
     }
     si = si + 1
@@ -411,12 +452,12 @@ fn max_overrun_one(scan : ScanResult) -> Int32 {
     if v < 0 {
       return -1
     }
-    if v > best {
-      best = v
+    if v.to_int64() > best {
+      best = v.to_int64()
     }
   }
-  if !cfg.provable {
+  if !cfg.provable || best > 2147483647L {
     return -1
   }
-  best
+  best.to_int()
 }
