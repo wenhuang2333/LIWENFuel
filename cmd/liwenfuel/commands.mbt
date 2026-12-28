@@ -99,12 +99,11 @@ async fn instrument_one(
     result.warnings,
   )
   match opts.report {
-    Some(rp) => {
+    Some(rp) =>
       if !write_text_atomic(rp, report) {
         eprintln("cannot write the instrument report to " + rp)
         return 2
       }
-    }
     None => ()
   }
   // R-10：`-o -` 时 stdout 必须**只有** Wasm 二进制，管道下游才能直接落盘。
@@ -858,7 +857,11 @@ async fn symbolic_bound_report(
               @facade.bound_unbounded_json(
                 exported,
                 "Loop",
-                if chain.length() > 0 { chain[chain.length() - 1] } else { fi },
+                if chain.length() > 0 {
+                  chain[chain.length() - 1]
+                } else {
+                  fi
+                },
                 off,
                 chain,
               ),

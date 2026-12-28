@@ -395,8 +395,8 @@ def main():
 
     emit = sub.add_parser("emit")
     emit.add_argument("--root", default=".")
-    emit.add_argument("--assets", default="docs/evidence/release-assets.json")
-    emit.add_argument("--toolchain-evidence", default="docs/evidence/toolchain-lock.txt")
+    emit.add_argument("--assets", default="_build/evidence/release-assets.json")
+    emit.add_argument("--toolchain-evidence", default="_build/evidence/toolchain-lock.txt")
     emit.add_argument("--gate-command", default="sh script/check.sh")
     emit.add_argument("--gate-exit", type=int, default=0)
     emit.add_argument("--out", required=True)

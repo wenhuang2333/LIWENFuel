@@ -21,10 +21,10 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "script/corpus_history.py"
-SCHEMA = ROOT / "docs/schema/corpus-history.schema.json"
-EVIDENCE = ROOT / "docs/evidence/corpus-history.json"
-CURRENT_REPORT = ROOT / "docs/evidence/corpus.json"
-PREVIOUS_REPORT = ROOT / "docs/evidence/history/corpus-0.2.0.json"
+SCHEMA = ROOT / "contracts/schemas/corpus-history.schema.json"
+EVIDENCE = ROOT / "_build/evidence/corpus-history.json"
+CURRENT_REPORT = ROOT / "_build/evidence/corpus.json"
+PREVIOUS_REPORT = ROOT / "tests/baselines/corpus-0.2.0.json"
 CHECKS = 0
 FAILURES: list[str] = []
 

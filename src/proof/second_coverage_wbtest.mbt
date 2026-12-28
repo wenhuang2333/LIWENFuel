@@ -33,7 +33,8 @@ fn scw_module_with_body(body : Bytes) -> Bytes {
     payload.push(b)
   }
   res.push(b'\x0a')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -70,17 +71,10 @@ fn scw_evidence_from_module(bytes : Bytes) -> SecondCoverageEvidence {
 fn scw_scan(
   segments : Array[SecondSeg],
   charges : Array[SecondCharge],
-  dyn_calls : Array[(Int, Int)],
-  dyn_sites : Array[(Int, Int)],
+  dyn_calls : Array[(Int32, Int32)],
+  dyn_sites : Array[(Int32, Int32)],
 ) -> SecondScan {
-  {
-    erased: [],
-    charges,
-    segments,
-    max_segment_cost: 0,
-    dyn_calls,
-    dyn_sites,
-  }
+  { erased: [], charges, segments, max_segment_cost: 0, dyn_calls, dyn_sites, }
 }
 
 ///|
@@ -121,7 +115,7 @@ test "second coverage invariant rejects a dynamic site without a helper" {
     is_entry: false,
     call_target: -1,
   }
-  let charge : SecondCharge = { pos: 1, amount: 1L, has_check: false }
+  let charge : SecondCharge = { pos: 1, amount: 1L, has_check: false, }
   let scan = scw_scan([seg], [charge], [], [(1, 0x40)])
   match second_coverage_invariant_error(scan, scw_abi()) {
     Some(message) => assert_true(message.contains("no helper call"))

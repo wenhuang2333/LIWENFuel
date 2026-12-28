@@ -10,6 +10,50 @@ permissions:
   contents: read
 
 jobs:
+  cross-platform:
+    name: check & test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+      - name: Show toolchain
+        run: moon version --all
+      - name: Update registry index
+        run: moon update
+      - name: Format check
+        run: moon fmt --check
+      - name: Check library and integration packages (four backends)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for t in wasm wasm-gc js native; do
+            moon check --target "$t" --deny-warn \
+              src/wasm src/cost src/plan src/instrument src/verify src/cert src/lab \
+              src/symbolic src/engine src/identity src/liwenfuel src/proof src/proof_lemmas src/contract \
+              src/abi src/gate src/invocation src/component src/future src/stream \
+              src/gcprofile src/wcet src/cfg src/policy src/opt \
+              src/trace src/verify_v2 src/web_abi tests/integration
+          done
+      - name: Check and build CLI (native)
+        run: |
+          moon check --target native --deny-warn cmd/liwenfuel
+          moon build --target native cmd/liwenfuel
+      - name: Run native tests (incl. CLI integration tests)
+        run: moon test --target native
+      - name: Run facade tests across non-native backends
+        shell: bash
+        run: |
+          set -euo pipefail
+          for t in wasm wasm-gc js; do
+            moon test --target "$t" src/liwenfuel
+          done
+
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -66,7 +110,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sh script/build_wasm5.sh | tee docs/evidence/wasm5-build.txt
+          mkdir -p _build/evidence
+          sh script/build_wasm5.sh | tee _build/evidence/wasm5-build.txt
           echo "LIWENFUEL_WASM5=$GITHUB_WORKSPACE/_build/wasm5/wasm5" >> "$GITHUB_ENV"
       - name: Check (four backends)
         run: |
@@ -128,5 +173,5 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gate-evidence-${{ github.sha }}
-          path: docs/evidence/
+          path: _build/evidence/
           if-no-files-found: warn

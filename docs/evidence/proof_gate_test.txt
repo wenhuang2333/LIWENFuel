@@ -1,1 +1,0 @@
-proof-gate: 51 cases passed (admission and rejection controls)

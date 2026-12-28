@@ -20,11 +20,11 @@ pub const COVERAGE_PROOF_FORMAT : String = "coverage-v1"
 
 ///|
 /// 证明文件上限（字节）。
-pub const PROOF_MAX_BYTES : Int = 1048576
+pub const PROOF_MAX_BYTES : Int32 = 1048576
 
 ///|
 /// 单份证明允许的函数见证上限。
-pub const PROOF_MAX_FUNCTIONS : Int = 10000
+pub const PROOF_MAX_FUNCTIONS : Int32 = 10000
 
 ///|
 /// 证明对象绑定的制品与规则身份。
@@ -63,21 +63,21 @@ pub(all) struct ProofArtifact {
 /// 一个函数的覆盖见证。
 pub(all) struct ProofFunction {
   /// 原函数索引
-  func : Int
+  func : Int32
   /// 擦除后指令条数
-  erased_instructions : Int
+  erased_instructions : Int32
   /// 分段数
-  segments : Int
+  segments : Int32
   /// 扣费记录数
-  charges : Int
+  charges : Int32
   /// 扣费总额
   charge_total : Int64
   /// 最大分段成本
-  max_segment_cost : Int
+  max_segment_cost : Int32
   /// 动态辅助调用数
-  dynamic_calls : Int
+  dynamic_calls : Int32
   /// 动态成本指令数
-  dynamic_sites : Int
+  dynamic_sites : Int32
   /// 分段见证摘要
   segments_sha256 : String
   /// 扣费见证摘要
@@ -94,9 +94,9 @@ pub(all) struct CoverageProof {
   /// 逐函数覆盖见证
   functions : Array[ProofFunction]
   /// 总计量点数
-  charge_points : Int
+  charge_points : Int32
   /// 最大分段成本
-  max_segment_cost : Int
+  max_segment_cost : Int32
   /// 分析规则标识
   analysis_rule : String
   /// 共享可信计算基声明
@@ -132,7 +132,7 @@ pub(all) struct ProofCheck {
   /// 反例码；`verified` 时为空
   code : String
   /// 反例所在函数；无关时为 -1
-  func : Int
+  func : Int32
   /// 说明；`verified` 时为空
   message : String
   /// 证明对象声明摘要
@@ -167,8 +167,8 @@ pub fn parse_coverage_proof(text : String) -> CoverageProof raise ProofError {
   require_keys(
     top,
     [
-      "schema_version", "proposition", "format", "artifact", "witness",
-      "checker", "proof_sha256",
+      "schema_version", "proposition", "format", "artifact", "witness", "checker",
+      "proof_sha256",
     ],
     "proof",
   )
@@ -207,14 +207,16 @@ pub fn parse_coverage_proof(text : String) -> CoverageProof raise ProofError {
   while i < function_items.length() {
     let item = match function_items[i] {
       Object(fields) => fields
-      _ => raise ProofError::ProofMalformed("witness.functions entry is not an object")
+      _ =>
+        raise ProofError::ProofMalformed(
+          "witness.functions entry is not an object",
+        )
     }
     require_keys(
       item,
       [
-        "func", "erased_instructions", "segments", "charges", "charge_total",
-        "max_segment_cost", "dynamic_calls", "dynamic_sites", "segments_sha256",
-        "charges_sha256", "dynamic_sha256",
+        "func", "erased_instructions", "segments", "charges", "charge_total", "max_segment_cost",
+        "dynamic_calls", "dynamic_sites", "segments_sha256", "charges_sha256", "dynamic_sha256",
       ],
       "witness.functions entry",
     )
@@ -227,16 +229,30 @@ pub fn parse_coverage_proof(text : String) -> CoverageProof raise ProofError {
         func.to_string(),
       )
     }
-    let erased = require_int(item, "erased_instructions", "witness.functions entry")
+    let erased = require_int(
+      item, "erased_instructions", "witness.functions entry",
+    )
     let segments = require_int(item, "segments", "witness.functions entry")
     let charges = require_int(item, "charges", "witness.functions entry")
     let total = require_i64(item, "charge_total", "witness.functions entry")
-    let max_seg = require_int(item, "max_segment_cost", "witness.functions entry")
-    let dyn_calls = require_int(item, "dynamic_calls", "witness.functions entry")
-    let dyn_sites = require_int(item, "dynamic_sites", "witness.functions entry")
-    let seg_sha = require_hex64(item, "segments_sha256", "witness.functions entry")
-    let chg_sha = require_hex64(item, "charges_sha256", "witness.functions entry")
-    let dyn_sha = require_hex64(item, "dynamic_sha256", "witness.functions entry")
+    let max_seg = require_int(
+      item, "max_segment_cost", "witness.functions entry",
+    )
+    let dyn_calls = require_int(
+      item, "dynamic_calls", "witness.functions entry",
+    )
+    let dyn_sites = require_int(
+      item, "dynamic_sites", "witness.functions entry",
+    )
+    let seg_sha = require_hex64(
+      item, "segments_sha256", "witness.functions entry",
+    )
+    let chg_sha = require_hex64(
+      item, "charges_sha256", "witness.functions entry",
+    )
+    let dyn_sha = require_hex64(
+      item, "dynamic_sha256", "witness.functions entry",
+    )
     functions.push({
       func,
       erased_instructions: erased,
@@ -253,7 +269,11 @@ pub fn parse_coverage_proof(text : String) -> CoverageProof raise ProofError {
     i = i + 1
   }
   let checker = require_object(top, "checker", "proof")
-  require_keys(checker, ["analysis_rule", "shared_tcb", "assumptions"], "checker")
+  require_keys(
+    checker,
+    ["analysis_rule", "shared_tcb", "assumptions"],
+    "checker",
+  )
   let analysis_rule = require_string(checker, "analysis_rule", "checker")
   if analysis_rule != COVERAGE_PROOF_FORMAT {
     raise ProofError::ProofUnsupported(
@@ -269,17 +289,21 @@ pub fn parse_coverage_proof(text : String) -> CoverageProof raise ProofError {
     match item {
       String(s) =>
         if s == "" {
-          raise ProofError::ProofMalformed("checker.shared_tcb contains an empty entry")
+          raise ProofError::ProofMalformed(
+            "checker.shared_tcb contains an empty entry",
+          )
         } else {
           shared_tcb.push(s)
         }
-      _ => raise ProofError::ProofMalformed("checker.shared_tcb must contain strings")
+      _ =>
+        raise ProofError::ProofMalformed(
+          "checker.shared_tcb must contain strings",
+        )
     }
   }
   let expected_tcb = [
-    "wasm-decoder", "cost-v1", "verify", "verify-scan", "second-decode-v1",
-    "second-cost-v1", "second-encode-v1", "second-sha256-v1",
-    "second-coverage-v1",
+    "wasm-decoder", "cost-v1", "verify", "verify-scan", "second-decode-v1", "second-cost-v1",
+    "second-encode-v1", "second-sha256-v1", "second-coverage-v1",
   ]
   if shared_tcb.length() != expected_tcb.length() {
     raise ProofError::ProofMalformed(
@@ -313,10 +337,9 @@ fn parse_artifact(fields : Map[String, Json]) -> ProofArtifact raise ProofError 
   require_keys(
     fields,
     [
-      "cost_model_id", "rule_id", "rule_sha256", "ruleset_sha256",
-      "support_profile", "support_profile_sha256", "abi_version", "abi_sha256",
-      "enforcement", "policy", "emit", "original_sha256", "metered_sha256",
-      "erased_sha256",
+      "cost_model_id", "rule_id", "rule_sha256", "ruleset_sha256", "support_profile",
+      "support_profile_sha256", "abi_version", "abi_sha256", "enforcement", "policy",
+      "emit", "original_sha256", "metered_sha256", "erased_sha256",
     ],
     "artifact",
   )
@@ -326,7 +349,9 @@ fn parse_artifact(fields : Map[String, Json]) -> ProofArtifact raise ProofError 
     rule_sha256: require_hex64(fields, "rule_sha256", "artifact"),
     ruleset_sha256: require_hex64(fields, "ruleset_sha256", "artifact"),
     support_profile: require_string(fields, "support_profile", "artifact"),
-    support_profile_sha256: require_hex64(fields, "support_profile_sha256", "artifact"),
+    support_profile_sha256: require_hex64(
+      fields, "support_profile_sha256", "artifact",
+    ),
     abi_version: require_string(fields, "abi_version", "artifact"),
     abi_sha256: require_hex64(fields, "abi_sha256", "artifact"),
     enforcement: require_string(fields, "enforcement", "artifact"),
@@ -342,7 +367,7 @@ fn parse_artifact(fields : Map[String, Json]) -> ProofArtifact raise ProofError 
 /// 给证明对象封上内容摘要。摘要输入是不含 `proof_sha256` 的规范编码。
 pub fn CoverageProof::seal(self : CoverageProof) -> CoverageProof {
   let id = @cert.sha256_hex(@utf8.encode(self.canonical_body()))
-  { ..self, proof_sha256: id }
+  { ..self, proof_sha256: id, }
 }
 
 ///|
@@ -350,7 +375,9 @@ pub fn CoverageProof::seal(self : CoverageProof) -> CoverageProof {
 pub fn CoverageProof::canonical_body(self : CoverageProof) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
-  b.write_string("  \"schema_version\": " + json_q(PROOF_SCHEMA_VERSION) + ",\n")
+  b.write_string(
+    "  \"schema_version\": " + json_q(PROOF_SCHEMA_VERSION) + ",\n",
+  )
   b.write_string("  \"proposition\": \"coverage\",\n")
   b.write_string("  \"format\": " + json_q(COVERAGE_PROOF_FORMAT) + ",\n")
   b.write_string("  \"artifact\": {\n")
@@ -364,7 +391,9 @@ pub fn CoverageProof::canonical_body(self : CoverageProof) -> String {
       b.write_string(",")
     }
     b.write_string("\n      { \"func\": " + f.func.to_string())
-    b.write_string(", \"erased_instructions\": " + f.erased_instructions.to_string())
+    b.write_string(
+      ", \"erased_instructions\": " + f.erased_instructions.to_string(),
+    )
     b.write_string(", \"segments\": " + f.segments.to_string())
     b.write_string(", \"charges\": " + f.charges.to_string())
     b.write_string(", \"charge_total\": " + f.charge_total.to_string())
@@ -380,8 +409,12 @@ pub fn CoverageProof::canonical_body(self : CoverageProof) -> String {
     b.write_string("\n    ")
   }
   b.write_string("],\n")
-  b.write_string("    \"charge_points\": " + self.charge_points.to_string() + ",\n")
-  b.write_string("    \"max_segment_cost\": " + self.max_segment_cost.to_string() + "\n")
+  b.write_string(
+    "    \"charge_points\": " + self.charge_points.to_string() + ",\n",
+  )
+  b.write_string(
+    "    \"max_segment_cost\": " + self.max_segment_cost.to_string() + "\n",
+  )
   b.write_string("  },\n")
   b.write_string("  \"checker\": {\n")
   b.write_string("    \"analysis_rule\": " + json_q(self.analysis_rule) + ",\n")
@@ -417,16 +450,22 @@ fn write_artifact(b : StringBuilder, a : ProofArtifact) -> Unit {
   b.write_string("    \"rule_id\": " + json_q(a.rule_id) + ",\n")
   b.write_string("    \"rule_sha256\": " + json_q(a.rule_sha256) + ",\n")
   b.write_string("    \"ruleset_sha256\": " + json_q(a.ruleset_sha256) + ",\n")
-  b.write_string("    \"support_profile\": " + json_q(a.support_profile) + ",\n")
   b.write_string(
-    "    \"support_profile_sha256\": " + json_q(a.support_profile_sha256) + ",\n",
+    "    \"support_profile\": " + json_q(a.support_profile) + ",\n",
+  )
+  b.write_string(
+    "    \"support_profile_sha256\": " +
+    json_q(a.support_profile_sha256) +
+    ",\n",
   )
   b.write_string("    \"abi_version\": " + json_q(a.abi_version) + ",\n")
   b.write_string("    \"abi_sha256\": " + json_q(a.abi_sha256) + ",\n")
   b.write_string("    \"enforcement\": " + json_q(a.enforcement) + ",\n")
   b.write_string("    \"policy\": " + json_q(a.policy) + ",\n")
   b.write_string("    \"emit\": " + json_q(a.emit) + ",\n")
-  b.write_string("    \"original_sha256\": " + json_q(a.original_sha256) + ",\n")
+  b.write_string(
+    "    \"original_sha256\": " + json_q(a.original_sha256) + ",\n",
+  )
   b.write_string("    \"metered_sha256\": " + json_q(a.metered_sha256) + ",\n")
   b.write_string("    \"erased_sha256\": " + json_q(a.erased_sha256) + "\n")
 }
@@ -544,15 +583,8 @@ pub fn prove_coverage(
     max_segment_cost,
     analysis_rule: COVERAGE_PROOF_FORMAT,
     shared_tcb: [
-      "wasm-decoder",
-      "cost-v1",
-      "verify",
-      "verify-scan",
-      "second-decode-v1",
-      "second-cost-v1",
-      "second-encode-v1",
-      "second-sha256-v1",
-      "second-coverage-v1",
+      "wasm-decoder", "cost-v1", "verify", "verify-scan", "second-decode-v1", "second-cost-v1",
+      "second-encode-v1", "second-sha256-v1", "second-coverage-v1",
     ],
     assumptions: coverage_assumptions(),
     proof_sha256: "",
@@ -609,7 +641,8 @@ fn require_object(
 ) -> Map[String, Json] raise ProofError {
   match fields.get(key) {
     Some(Object(inner)) => inner
-    _ => raise ProofError::ProofMalformed(what + "." + key + " must be an object")
+    _ =>
+      raise ProofError::ProofMalformed(what + "." + key + " must be an object")
   }
 }
 
@@ -621,7 +654,8 @@ fn require_array(
 ) -> Array[Json] raise ProofError {
   match fields.get(key) {
     Some(Array(items)) => items
-    _ => raise ProofError::ProofMalformed(what + "." + key + " must be an array")
+    _ =>
+      raise ProofError::ProofMalformed(what + "." + key + " must be an array")
   }
 }
 
@@ -633,7 +667,8 @@ fn require_string(
 ) -> String raise ProofError {
   match fields.get(key) {
     Some(String(s)) => s
-    _ => raise ProofError::ProofMalformed(what + "." + key + " must be a string")
+    _ =>
+      raise ProofError::ProofMalformed(what + "." + key + " must be a string")
   }
 }
 
@@ -642,7 +677,7 @@ fn require_int(
   fields : Map[String, Json],
   key : String,
   what : String,
-) -> Int raise ProofError {
+) -> Int32 raise ProofError {
   match fields.get(key) {
     Some(Number(d, ..)) =>
       if d < 0.0 || d > 2147483647.0 || d.to_int().to_double() != d {
@@ -652,7 +687,8 @@ fn require_int(
       } else {
         d.to_int().to_int()
       }
-    _ => raise ProofError::ProofMalformed(what + "." + key + " must be an integer")
+    _ =>
+      raise ProofError::ProofMalformed(what + "." + key + " must be an integer")
   }
 }
 
@@ -661,16 +697,18 @@ fn require_signed_int(
   fields : Map[String, Json],
   key : String,
   what : String,
-) -> Int raise ProofError {
+) -> Int32 raise ProofError {
   match fields.get(key) {
     Some(Number(d, ..)) =>
-      if d < -2147483648.0 || d > 2147483647.0 ||
-        d.to_int().to_double() != d {
-        raise ProofError::ProofMalformed(what + "." + key + " must be an integer")
+      if d < -2147483648.0 || d > 2147483647.0 || d.to_int().to_double() != d {
+        raise ProofError::ProofMalformed(
+          what + "." + key + " must be an integer",
+        )
       } else {
         d.to_int().to_int()
       }
-    _ => raise ProofError::ProofMalformed(what + "." + key + " must be an integer")
+    _ =>
+      raise ProofError::ProofMalformed(what + "." + key + " must be an integer")
   }
 }
 
@@ -679,7 +717,8 @@ fn require_i64(
   fields : Map[String, Json],
   key : String,
   what : String,
-) -> Int64 raise ProofError {  match fields.get(key) {
+) -> Int64 raise ProofError {
+  match fields.get(key) {
     Some(Number(d, ..)) =>
       if d < 0.0 || d > 9007199254740992.0 || d.to_int64().to_double() != d {
         raise ProofError::ProofMalformed(
@@ -688,7 +727,8 @@ fn require_i64(
       } else {
         d.to_int64()
       }
-    _ => raise ProofError::ProofMalformed(what + "." + key + " must be an integer")
+    _ =>
+      raise ProofError::ProofMalformed(what + "." + key + " must be an integer")
   }
 }
 
@@ -714,8 +754,7 @@ fn is_hex64(s : String) -> Bool {
   }
   for i in 0..<s.length() {
     let c = s[i].to_int()
-    let digit = (c >= 0x30 && c <= 0x39) ||
-      (c >= 0x61 && c <= 0x66)
+    let digit = (c >= 0x30 && c <= 0x39) || (c >= 0x61 && c <= 0x66)
     if !digit {
       return false
     }

@@ -11,7 +11,7 @@
 ///|
 priv enum SecondExpr {
   Const(Int64)
-  Param(Int)
+  Param(Int32)
   Add(SecondExpr, SecondExpr)
   Sub(SecondExpr, SecondExpr)
   MulConst(SecondExpr, Int64)
@@ -22,7 +22,7 @@ priv enum SecondExpr {
 priv struct SecondLoop {
   func : Int32
   offset : Int32
-  counter : Int
+  counter : Int32
   iterations : SecondExpr
   zero_check_cost : Int64
   iteration_cost : Int64
@@ -45,28 +45,34 @@ fn second_canonical(expr : SecondExpr) -> String {
   match expr {
     SecondExpr::Const(v) => v.to_string()
     SecondExpr::Param(i) => "n" + i.to_string()
-    SecondExpr::Add(a, b) => "(" + second_canonical(a) + " + " + second_canonical(b) + ")"
-    SecondExpr::Sub(a, b) => "(" + second_canonical(a) + " - " + second_canonical(b) + ")"
-    SecondExpr::MulConst(a, c) => "(" + second_canonical(a) + " * " + c.to_string() + ")"
+    SecondExpr::Add(a, b) =>
+      "(" + second_canonical(a) + " + " + second_canonical(b) + ")"
+    SecondExpr::Sub(a, b) =>
+      "(" + second_canonical(a) + " - " + second_canonical(b) + ")"
+    SecondExpr::MulConst(a, c) =>
+      "(" + second_canonical(a) + " * " + c.to_string() + ")"
     SecondExpr::CeilDiv(a, c) =>
       "ceil_div(" + second_canonical(a) + ", " + c.to_string() + ")"
   }
 }
 
 ///|
-fn second_eval(expr : SecondExpr, args : Array[Int64]) -> Int64 raise SecondShapeError {
+fn second_eval(
+  expr : SecondExpr,
+  args : Array[Int64],
+) -> Int64 raise SecondShapeError {
   match expr {
     SecondExpr::Const(v) => v
     SecondExpr::Param(i) =>
       if i < 0 || i >= args.length() {
-        raise SecondShapeError::SecondUnsupported("expression reads an absent parameter")
+        raise SecondShapeError::SecondUnsupported(
+          "expression reads an absent parameter",
+        )
       } else {
         args[i]
       }
-    SecondExpr::Add(a, b) => second_add_checked(
-      second_eval(a, args),
-      second_eval(b, args),
-    )
+    SecondExpr::Add(a, b) =>
+      second_add_checked(second_eval(a, args), second_eval(b, args))
     SecondExpr::Sub(a, b) => {
       let x = second_eval(a, args)
       let y = second_eval(b, args)
@@ -81,7 +87,9 @@ fn second_eval(expr : SecondExpr, args : Array[Int64]) -> Int64 raise SecondShap
       }
       let x = second_eval(a, args)
       if x < 0L {
-        raise SecondShapeError::SecondUnsupported("negative value in multiplication")
+        raise SecondShapeError::SecondUnsupported(
+          "negative value in multiplication",
+        )
       }
       if x != 0L && x > 9223372036854775807L / c {
         raise SecondShapeError::SecondUnsupported("expression overflows i64")
@@ -110,7 +118,11 @@ fn second_add_checked(a : Int64, b : Int64) -> Int64 raise SecondShapeError {
 }
 
 ///|
-fn second_add_cost(st : Int64, c : Int64, offset : Int32) -> Int64 raise SecondShapeError {
+fn second_add_cost(
+  st : Int64,
+  c : Int64,
+  offset : Int32,
+) -> Int64 raise SecondShapeError {
   if st < 0L || c < 0L || st > 9223372036854775807L - c {
     raise SecondShapeError::SecondUnsupported(
       "cost accumulation overflows at offset " + offset.to_string(),
@@ -136,7 +148,9 @@ fn second_shape(
   visiting : Array[Bool],
 ) -> SecondShape raise SecondShapeError {
   if fi < 0 || fi >= m.codes.length() {
-    raise SecondShapeError::SecondUnsupported("function index is outside the module")
+    raise SecondShapeError::SecondUnsupported(
+      "function index is outside the module",
+    )
   }
   match memo[fi] {
     Some(s) => s
@@ -212,7 +226,8 @@ fn second_shape(
                   None => ()
                   Some(d) => {
                     let pcount = second_param_count(m, lf)
-                    let args = match second_call_args(instrs, i, pcount, stable) {
+                    let args = match
+                      second_call_args(instrs, i, pcount, stable) {
                       Some(a) => a
                       None =>
                         raise SecondShapeError::SecondUnsupported(
@@ -307,7 +322,10 @@ fn second_expression(shape : SecondShape) -> SecondExpr {
 }
 
 ///|
-fn second_substitute(expr : SecondExpr, args : Array[SecondExpr?]) -> SecondExpr? {
+fn second_substitute(
+  expr : SecondExpr,
+  args : Array[SecondExpr?],
+) -> SecondExpr? {
   match expr {
     SecondExpr::Const(v) => Some(SecondExpr::Const(v))
     SecondExpr::Param(i) =>
@@ -340,7 +358,7 @@ fn second_substitute(expr : SecondExpr, args : Array[SecondExpr?]) -> SecondExpr
 }
 
 ///|
-fn second_dynamic_opcode(code : Int) -> Bool {
+fn second_dynamic_opcode(code : Int32) -> Bool {
   match code {
     0x40 | 0xFC08 | 0xFC0A | 0xFC0B | 0xFC0C | 0xFC0E => true
     _ => false
@@ -350,7 +368,7 @@ fn second_dynamic_opcode(code : Int) -> Bool {
 ///|
 fn second_dynamic_term(
   instrs : Array[@wasm.Instr],
-  i : Int,
+  i : Int32,
   stable : Array[Bool],
 ) -> (Int64, SecondExpr?)? {
   let code = instrs[i].opcode
@@ -382,10 +400,8 @@ fn second_dynamic_term(
             _ => SECOND_DYN_BASE
           }
           let unit = match code {
-            0x40 => SecondExpr::MulConst(
-              SecondExpr::Param(k),
-              SECOND_GROW_PER_PAGE,
-            )
+            0x40 =>
+              SecondExpr::MulConst(SecondExpr::Param(k), SECOND_GROW_PER_PAGE)
             0xFC0A | 0xFC0B => SecondExpr::CeilDiv(SecondExpr::Param(k), 8L)
             _ => SecondExpr::Param(k)
           }
@@ -399,8 +415,8 @@ fn second_dynamic_term(
 }
 
 ///|
-fn second_writes(instrs : Array[@wasm.Instr], count : Int) -> Array[Int] {
-  let writes : Array[Int] = Array::make(count, 0)
+fn second_writes(instrs : Array[@wasm.Instr], count : Int32) -> Array[Int32] {
+  let writes : Array[Int32] = Array::make(count, 0)
   for instr in instrs {
     if instr.opcode == 0x21 || instr.opcode == 0x22 {
       match instr.imm {
@@ -478,7 +494,7 @@ fn second_param_count(m : @wasm.Module, fi : Int32) -> Int32 {
 ///|
 fn second_call_args(
   instrs : Array[@wasm.Instr],
-  call_pos : Int,
+  call_pos : Int32,
   pcount : Int32,
   stable : Array[Bool],
 ) -> Array[SecondExpr?]? {
@@ -519,8 +535,8 @@ fn second_call_args(
 
 ///|
 priv struct SecondCountdown {
-  counter_param : Int
-  end_index : Int
+  counter_param : Int32
+  end_index : Int32
   zero_check_cost : Int64
   iteration_cost : Int64
 }
@@ -528,24 +544,28 @@ priv struct SecondCountdown {
 ///|
 fn second_countdown(
   instrs : Array[@wasm.Instr],
-  loop_index : Int,
+  loop_index : Int32,
   param_types : Array[Byte],
-  writes : Array[Int],
+  writes : Array[Int32],
 ) -> SecondCountdown? {
   if loop_index < 1 || loop_index >= instrs.length() - 10 {
     return None
   }
   let block_op = instrs[loop_index - 1]
   let loop_op = instrs[loop_index]
-  if block_op.opcode != 0x02 || !(block_op.imm is BlockType(b'\x40')) ||
-    loop_op.opcode != 0x03 || !(loop_op.imm is BlockType(b'\x40')) {
+  if block_op.opcode != 0x02 ||
+    !(block_op.imm is BlockType(b'\x40')) ||
+    loop_op.opcode != 0x03 ||
+    !(loop_op.imm is BlockType(b'\x40')) {
     return None
   }
   let head = loop_index + 1
   let counter = match instrs[head] {
-    { opcode: 0x20, imm: Idx(idx), .. } if
-      idx >= 0 && idx < param_types.length() && idx < writes.length() &&
-        param_types[idx] == b'\x7F' && writes[idx] == 1 => idx
+    { opcode: 0x20, imm: Idx(idx), .. } if idx >= 0 &&
+      idx < param_types.length() &&
+      idx < writes.length() &&
+      param_types[idx] == b'\x7F' &&
+      writes[idx] == 1 => idx
     _ => return None
   }
   if instrs[head + 1].opcode != 0x45 || !second_index(instrs[head + 2], 0x0D, 1) {
@@ -555,7 +575,8 @@ fn second_countdown(
   while back_edge < instrs.length() && second_body_op(instrs[back_edge].opcode) {
     back_edge += 1
   }
-  if back_edge < head + 7 || back_edge >= instrs.length() - 2 ||
+  if back_edge < head + 7 ||
+    back_edge >= instrs.length() - 2 ||
     !second_index(instrs[back_edge], 0x0C, 0) ||
     instrs[back_edge + 1].opcode != 0x0B ||
     instrs[back_edge + 2].opcode != 0x0B {
@@ -564,7 +585,8 @@ fn second_countdown(
   let decrement = back_edge - 4
   let one = instrs[decrement + 1]
   if !second_index(instrs[decrement], 0x20, counter) ||
-    one.opcode != 0x41 || !(one.imm is I32(1)) ||
+    one.opcode != 0x41 ||
+    !(one.imm is I32(1)) ||
     instrs[decrement + 2].opcode != 0x6B ||
     !second_index(instrs[decrement + 3], 0x21, counter) {
     return None
@@ -574,7 +596,7 @@ fn second_countdown(
     guard_cost += second_segment_cost(instrs[i].opcode).to_int64()
   }
   let mut iteration_cost = guard_cost
-  for i in (head + 3)..=back_edge {
+  for i in (head + 3)..<=back_edge {
     iteration_cost += second_segment_cost(instrs[i].opcode).to_int64()
   }
   let exit_cost = second_segment_cost(0x0B).to_int64()
@@ -582,21 +604,29 @@ fn second_countdown(
     counter_param: counter,
     end_index: back_edge + 2,
     zero_check_cost: second_segment_cost(0x03).to_int64() +
-      guard_cost +
-      exit_cost * 2L,
+    guard_cost +
+    exit_cost * 2L,
     iteration_cost,
   })
 }
 
 ///|
-fn second_index(instr : @wasm.Instr, opcode : Int, index : Int) -> Bool {
-  instr.opcode == opcode && (instr.imm is Idx(target) && target == index)
+fn second_index(instr : @wasm.Instr, opcode : Int32, index : Int32) -> Bool {
+  instr.opcode == opcode && instr.imm is Idx(target) && target == index
 }
 
 ///|
-fn second_body_op(opcode : Int) -> Bool {
+fn second_body_op(opcode : Int32) -> Bool {
   match opcode {
-    0x02..=0x15 | 0xD5 | 0xD6 | 0x40 | 0xFC08 | 0xFC0A | 0xFC0B | 0xFC0C | 0xFC0E => false
+    0x02..<=0x15
+    | 0xD5
+    | 0xD6
+    | 0x40
+    | 0xFC08
+    | 0xFC0A
+    | 0xFC0B
+    | 0xFC0C
+    | 0xFC0E => false
     _ => true
   }
 }
@@ -607,9 +637,9 @@ fn second_body_op(opcode : Int) -> Bool {
 /// 使用队列按层遍历，而不是第一实现的栈式深度优先；只记录 `call` /
 /// `return_call` 的静态目标，不把 `call_indirect` 当作可展开调用。
 priv struct SecondCall {
-  func : Int
-  offset : Int
-  target : Int
+  func : Int32
+  offset : Int32
+  target : Int32
 }
 
 ///|

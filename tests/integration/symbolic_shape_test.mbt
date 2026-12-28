@@ -52,7 +52,8 @@ fn ss_pair_module(f0 : Bytes, f1 : Bytes) -> Bytes {
     }
   }
   res.push(b'\x0a')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -81,7 +82,9 @@ fn ss_param_module(prefix~ : Bytes = b"") -> Bytes {
   for b in b"\x07\x07\x01\x03\x72\x75\x6e\x00\x00".to_array() {
     res.push(b)
   }
-  let body = b"\x00" + prefix + b"\x41\x00\x41\x01\x20\x00\xfc\x0b\x00\x20\x00\x0b"
+  let body = b"\x00" +
+    prefix +
+    b"\x41\x00\x41\x01\x20\x00\xfc\x0b\x00\x20\x00\x0b"
   let payload : Array[Byte] = [b'\x01']
   for x in @wasm.encode_uleb32(body.length().reinterpret_as_uint()).to_array() {
     payload.push(x)
@@ -90,7 +93,8 @@ fn ss_param_module(prefix~ : Bytes = b"") -> Bytes {
     payload.push(b)
   }
   res.push(b'\x0a')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -101,12 +105,12 @@ fn ss_param_module(prefix~ : Bytes = b"") -> Bytes {
 
 ///|
 /// 跑一次 `bound --symbolic`，返回（退出码，stdout）。
-async fn ss_run(path : String, extra : Array[String]) -> (Int, String) {
+async fn ss_run(path : String, extra : Array[String]) -> (Int32, String) {
   let args : Array[String] = ["bound", path, "--symbolic"]
   for a in extra {
     args.push(a)
   }
-  let (code, out) = @process.collect_stdout(ss_cli(), args) catch {
+  let (code, out) = try @process.collect_stdout(ss_cli(), args) catch {
     _ => (1, "")
   } noraise {
     (c, o) => (c, o.text())
@@ -136,7 +140,7 @@ async test "I-03 internal call cost is counted, not a flat 20" {
   ]
   many.push(b'\x0b')
   let path = fixture_tmp("liwenfuel_sym_call.wasm")
-  try @fs.write_bytes_to_file(
+  @fs.write_bytes_to_file(
     path,
     ss_pair_module(Bytes::from_array(f0), Bytes::from_array(many)),
   ) catch {
@@ -156,14 +160,11 @@ async test "I-03 a loop is refused, not silently linearised" {
   }
   // loop ( i32.const 0 ; i32.const 0 ; i32.const 8 ; memory.fill ; br 0 ) end
   let f0 : Array[Byte] = [
-    b'\x03', b'\x40',
-    b'\x41', b'\x00', b'\x41', b'\x00', b'\x41', b'\x08',
-    b'\xfc', b'\x0b', b'\x00',
-    b'\x0c', b'\x00',
-    b'\x0b', b'\x0b',
+    b'\x03', b'\x40', b'\x41', b'\x00', b'\x41', b'\x00', b'\x41', b'\x08', b'\xfc',
+    b'\x0b', b'\x00', b'\x0c', b'\x00', b'\x0b', b'\x0b',
   ]
   let path = fixture_tmp("liwenfuel_sym_loop.wasm")
-  try @fs.write_bytes_to_file(path, ss_pair_module(Bytes::from_array(f0), b"\x0b")) catch {
+  @fs.write_bytes_to_file(path, ss_pair_module(Bytes::from_array(f0), b"\x0b")) catch {
     _ => ()
   }
   let (code, text) = ss_run(path, ["--param", "0:0:1024"])
@@ -180,12 +181,11 @@ async test "I-03 a size taken from a local is refused" {
   // locals=1(i32) ; i32.const 0 ; i32.const 0 ; local.get 0 ; memory.fill ; end
   // local.get 0 指向局部变量而不是参数，调用方无法为它给出约束。
   let f0 : Array[Byte] = [
-    b'\x01', b'\x01', b'\x7f',
-    b'\x41', b'\x00', b'\x41', b'\x00', b'\x20', b'\x00',
+    b'\x01', b'\x01', b'\x7f', b'\x41', b'\x00', b'\x41', b'\x00', b'\x20', b'\x00',
     b'\xfc', b'\x0b', b'\x00', b'\x0b',
   ]
   let path = fixture_tmp("liwenfuel_sym_local.wasm")
-  try @fs.write_bytes_to_file(path, ss_pair_module(Bytes::from_array(f0), b"\x0b")) catch {
+  @fs.write_bytes_to_file(path, ss_pair_module(Bytes::from_array(f0), b"\x0b")) catch {
     _ => ()
   }
   let (code, text) = ss_run(path, ["--param", "0:0:1024"])
@@ -201,7 +201,7 @@ async test "I-03 parameter semantics are part of the conditional bound" {
     return
   }
   let path = fixture_tmp("liwenfuel_sym_param.wasm")
-  try @fs.write_bytes_to_file(path, ss_param_module()) catch {
+  @fs.write_bytes_to_file(path, ss_param_module()) catch {
     _ => ()
   }
   let (code, text) = ss_run(path, ["--param", "0:0:1024", "--json"])
@@ -236,7 +236,7 @@ async test "I-03 a constraint outside the u32 domain is refused" {
     return
   }
   let path = fixture_tmp("liwenfuel_sym_u32.wasm")
-  try @fs.write_bytes_to_file(path, ss_param_module()) catch {
+  @fs.write_bytes_to_file(path, ss_param_module()) catch {
     _ => ()
   }
   let (code, text) = ss_run(path, ["--param", "0:0:4294967296"])
@@ -251,7 +251,7 @@ async test "I-03 a parameter that drives cost must carry a constraint" {
     return
   }
   let path = fixture_tmp("liwenfuel_sym_unconstrained.wasm")
-  try @fs.write_bytes_to_file(path, ss_param_module()) catch {
+  @fs.write_bytes_to_file(path, ss_param_module()) catch {
     _ => ()
   }
   // 成本由 n0 驱动，却只约束了 n1：条件缺了真正决定成本的那个参数。
@@ -267,7 +267,7 @@ async test "I-03 a constraint that admits negative sizes is refused" {
     return
   }
   let path = fixture_tmp("liwenfuel_sym_negative.wasm")
-  try @fs.write_bytes_to_file(path, ss_param_module()) catch {
+  @fs.write_bytes_to_file(path, ss_param_module()) catch {
     _ => ()
   }
   // 规模参数按 u32 解释：-1 会被零扩展成 4294967295，表达式在该点不是上界。
@@ -292,7 +292,8 @@ fn ss_caller_module() -> Bytes {
     res.push(b)
   }
   // 两个类型：(i32)->i32，然后 (i32,i32)->i32
-  for b in b"\x01\x0c\x02\x60\x01\x7f\x01\x7f\x60\x02\x7f\x7f\x01\x7f".to_array() {
+  for
+    b in b"\x01\x0c\x02\x60\x01\x7f\x01\x7f\x60\x02\x7f\x7f\x01\x7f".to_array() {
     res.push(b)
   }
   // 两个函数：func0 = type1（caller），func1 = type0（callee）
@@ -308,7 +309,8 @@ fn ss_caller_module() -> Bytes {
     res.push(b)
   }
   // code：caller（6 字节）、callee（13 字节）
-  for b in b"\x0a\x16\x02\x06\x00\x20\x01\x10\x01\x0b\x0d\x00\x41\x00\x41\x01\x20\x00\xfc\x0b\x00\x20\x00\x0b".to_array() {
+  for
+    b in b"\x0a\x16\x02\x06\x00\x20\x01\x10\x01\x0b\x0d\x00\x41\x00\x41\x01\x20\x00\xfc\x0b\x00\x20\x00\x0b".to_array() {
     res.push(b)
   }
   Bytes::from_array(res)
@@ -321,7 +323,7 @@ async test "R-07 callee parameters are substituted with caller arguments" {
     return
   }
   let path = fixture_tmp("liwenfuel_sym_subst.wasm")
-  try @fs.write_bytes_to_file(path, ss_caller_module()) catch {
+  @fs.write_bytes_to_file(path, ss_caller_module()) catch {
     _ => ()
   }
   let (code, text) = ss_run(path, [

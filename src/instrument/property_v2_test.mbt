@@ -18,17 +18,17 @@
 ///|
 /// 确定性 32 位 xorshift PRNG。
 struct Pv2Rng {
-  mut state : UInt
+  mut state : UInt32
 }
 
 ///|
-fn pv2_rng(seed : Int) -> Pv2Rng {
+fn pv2_rng(seed : Int32) -> Pv2Rng {
   let s = (seed.reinterpret_as_uint() * 2654435761U) | 1U
-  { state: if s == 0U { 0x9E3779B9U } else { s } }
+  { state: if s == 0U { 0x9E3779B9U } else { s }, }
 }
 
 ///|
-fn Pv2Rng::next(self : Pv2Rng) -> UInt {
+fn Pv2Rng::next(self : Pv2Rng) -> UInt32 {
   let mut x = self.state
   x = x ^ (x << 13)
   x = x ^ (x >> 17)
@@ -39,7 +39,7 @@ fn Pv2Rng::next(self : Pv2Rng) -> UInt {
 
 ///|
 /// `[0, n)` 上的均匀整数。
-fn Pv2Rng::below(self : Pv2Rng, n : Int) -> Int {
+fn Pv2Rng::below(self : Pv2Rng, n : Int32) -> Int32 {
   if n <= 0 {
     0
   } else {
@@ -48,42 +48,57 @@ fn Pv2Rng::below(self : Pv2Rng, n : Int) -> Int {
 }
 
 ///|
-fn Pv2Rng::chance(self : Pv2Rng, percent : Int) -> Bool {
+fn Pv2Rng::chance(self : Pv2Rng, percent : Int32) -> Bool {
   self.below(100) < percent
 }
 
 ///|
 /// 构造一条无立即数指令。
-fn pv2_op(op : Int) -> @wasm.Instr {
-  { opcode: op, name: @wasm.opcode_name(op), imm: @wasm.Imm::None, offset: -1 }
+fn pv2_op(op : Int32) -> @wasm.Instr {
+  { opcode: op, name: @wasm.opcode_name(op), imm: @wasm.Imm::None, offset: -1, }
 }
 
 ///|
 /// 构造一条带 i32 立即数的指令。
-fn pv2_i32(v : Int) -> @wasm.Instr {
-  { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(v), offset: -1 }
+fn pv2_i32(v : Int32) -> @wasm.Instr {
+  { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(v), offset: -1, }
 }
 
 ///|
 /// 构造一条带 f32 原始位模式的指令。
-fn pv2_f32(bits : Int) -> @wasm.Instr {
-  { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(bits), offset: -1 }
+fn pv2_f32(bits : Int32) -> @wasm.Instr {
+  {
+    opcode: 0x43,
+    name: "f32.const",
+    imm: @wasm.Imm::F32Bits(bits),
+    offset: -1,
+  }
 }
 
 ///|
 /// 构造一条带 f64 原始位模式的指令。
 fn pv2_f64(bits : Int64) -> @wasm.Instr {
-  { opcode: 0x44, name: "f64.const", imm: @wasm.Imm::F64Bits(bits), offset: -1 }
+  {
+    opcode: 0x44,
+    name: "f64.const",
+    imm: @wasm.Imm::F64Bits(bits),
+    offset: -1,
+  }
 }
 
 ///|
 /// 构造一条带索引立即数的指令。
-fn pv2_idx(op : Int, i : Int) -> @wasm.Instr {
-  { opcode: op, name: @wasm.opcode_name(op), imm: @wasm.Imm::Idx(i), offset: -1 }
+fn pv2_idx(op : Int32, i : Int32) -> @wasm.Instr {
+  {
+    opcode: op,
+    name: @wasm.opcode_name(op),
+    imm: @wasm.Imm::Idx(i),
+    offset: -1,
+  }
 }
 
 ///|
-fn pv2_block(op : Int, kind : Int) -> @wasm.Instr {
+fn pv2_block(op : Int32, kind : Int32) -> @wasm.Instr {
   {
     opcode: op,
     name: @wasm.opcode_name(op),
@@ -98,7 +113,7 @@ fn pv2_block(op : Int, kind : Int) -> @wasm.Instr {
 fn pv2_statement(
   rng : Pv2Rng,
   out : Array[@wasm.Instr],
-  next_func : Int,
+  next_func : Int32,
 ) -> Unit {
   match rng.below(9) {
     0 => {
@@ -161,7 +176,7 @@ fn pv2_statement(
       out.push(pv2_op(0x70)) // i32.rem_u
       out.push(pv2_op(0x1A))
     }
-    7 => {
+    7 =>
       if next_func >= 0 {
         out.push(pv2_idx(0x20, 1))
         out.push(pv2_idx(0x10, next_func))
@@ -172,7 +187,6 @@ fn pv2_statement(
         out.push(pv2_op(0x6A))
         out.push(pv2_idx(0x21, 1))
       }
-    }
     _ => {
       // 纯算术链
       out.push(pv2_idx(0x20, 1))
@@ -189,15 +203,11 @@ fn pv2_statement(
 /// 生成一个 `(i32) -> (i32)` 函数体。
 fn pv2_func_body(
   rng : Pv2Rng,
-  func_index : Int,
-  n_funcs : Int,
+  func_index : Int32,
+  n_funcs : Int32,
   with_memory : Bool,
 ) -> @wasm.FuncBody {
-  let next_func = if func_index + 1 < n_funcs {
-    func_index + 1
-  } else {
-    -1
-  }
+  let next_func = if func_index + 1 < n_funcs { func_index + 1 } else { -1 }
   let instrs : Array[@wasm.Instr] = []
   // 局部：0 参数；1 i32 acc；2 i32 i；3 f32；4 f64
   instrs.push(pv2_idx(0x20, 0))
@@ -252,9 +262,9 @@ fn pv2_func_body(
   instrs.push(pv2_op(0x0B))
   {
     locals: [
-      { count: 2, valtype: b"\x7f" }, // i32 acc / i
-      { count: 1, valtype: b"\x7d" }, // f32
-      { count: 1, valtype: b"\x7c" }, // f64
+      { count: 2, valtype: b"\x7f", }, // i32 acc / i
+      { count: 1, valtype: b"\x7d", }, // f32
+      { count: 1, valtype: b"\x7c", }, // f64
     ],
     instrs,
   }
@@ -262,11 +272,11 @@ fn pv2_func_body(
 
 ///|
 /// 生成一个完整模块。`with_memory` 决定是否带 `min=1, max=16` 的线性内存。
-fn pv2_module(rng : Pv2Rng, sample : Int) -> Bytes {
+fn pv2_module(rng : Pv2Rng, sample : Int32) -> Bytes {
   let n_funcs = 1 + rng.below(4)
   let with_memory = rng.chance(60)
   let types : Array[Bytes] = [@policy.func_type_entry([0x7F], [0x7F])]
-  let funcs : Array[Int] = []
+  let funcs : Array[Int32] = []
   let codes : Array[@wasm.FuncBody] = []
   let mut i = 0
   while i < n_funcs {
@@ -274,7 +284,7 @@ fn pv2_module(rng : Pv2Rng, sample : Int) -> Bytes {
     codes.push(pv2_func_body(rng, i, n_funcs, with_memory))
     i = i + 1
   }
-  let passthrough : Array[(Int, Bytes)] = []
+  let passthrough : Array[(Int32, Bytes)] = []
   if with_memory {
     passthrough.push((0x05, b"\x01\x01\x01\x10"))
   }
@@ -284,7 +294,7 @@ fn pv2_module(rng : Pv2Rng, sample : Int) -> Bytes {
     imports: [],
     funcs,
     globals: [],
-    exports: [{ name: "run", kind: 0x00, index: 0 }],
+    exports: [{ name: "run", kind: 0x00, index: 0, }],
     start: None,
     codes,
     passthrough,
@@ -300,15 +310,11 @@ fn pv2_policy(rng : Pv2Rng) -> @cost.PolicyIdentity {
   let mem = rng.chance(50)
   let opt = rng.chance(70)
   let trace = rng.chance(40)
-  let slack = (if rng.chance(50) { 16L } else { 64L })
+  let slack = if rng.chance(50) { 16L } else { 64L }
   let start_fuel = 100000000L
   {
     schema_version: @cost.POLICY_V1_SCHEMA_VERSION,
-    fuel: Some({
-      enforcement: "strict",
-      start_fuel,
-      max_segment_cost: 1000L,
-    }),
+    fuel: Some({ enforcement: "strict", start_fuel, max_segment_cost: 1000L, }),
     memory_quota: if mem {
       Some({
         max_pages: 64,
@@ -354,7 +360,7 @@ fn pv2_policy(rng : Pv2Rng) -> @cost.PolicyIdentity {
       None
     },
     trace: if trace {
-      Some({ enabled: true, mode: "digest", include_edges: true })
+      Some({ enabled: true, mode: "digest", include_edges: true, })
     } else {
       None
     },
@@ -373,14 +379,17 @@ test "property 1: multi-pass reverse erasure identity over 220 random modules" {
     let orig = pv2_module(rng, sample)
     let policy = pv2_policy(rng)
     let result = try @instrument.instrument_v2(orig, policy) catch {
-      e => abort(
-        "seed " + sample.to_string() + ": govern failed: " + e.describe(),
-      )
+      e =>
+        abort("seed " + sample.to_string() + ": govern failed: " + e.describe())
     } noraise {
       r => r
     }
     let report = @verify_v2.verify_v2(
-      result.bytes, Some(orig), policy, Some(result.witness), false,
+      result.bytes,
+      Some(orig),
+      policy,
+      Some(result.witness),
+      false,
     )
     if !report.ok {
       let codes : Array[String] = []
@@ -393,7 +402,9 @@ test "property 1: multi-pass reverse erasure identity over 220 random modules" {
     }
     assert_eq(report.erased_sha256, @cert.sha256_hex(orig))
     // Property 2（静态）：优化不会增加计费点，且合并区域数一致。
-    assert_true(result.stats.opt_charge_points <= result.stats.orig_charge_points)
+    assert_true(
+      result.stats.opt_charge_points <= result.stats.orig_charge_points,
+    )
     let mut region_count = 0
     for f in result.witness.functions {
       region_count = region_count + f.coalesced_regions.length()

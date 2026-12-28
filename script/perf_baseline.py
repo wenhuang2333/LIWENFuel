@@ -33,7 +33,7 @@ SCALE_POINTS = (
     ("scale:medium", 8, 160),
     ("scale:large", 2200, 160),
 )
-VECTOR_PACK = "docs/vectors/version/vector-pack-v1.json"
+VECTOR_PACK = "tests/vectors/version/vector-pack-v1.json"
 GENERATOR = "tests/large/gen_large.py"
 DEFAULT_CLI = os.environ.get(
     "LIWENFUEL_BIN", "_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"

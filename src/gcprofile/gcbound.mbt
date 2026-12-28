@@ -34,11 +34,11 @@ pub(all) struct GcBoundReport {
   /// 判定原因
   reason : String
   /// GC 成本站点数
-  gc_sites : Int
+  gc_sites : Int32
   /// GC 静态成本合计
   gc_cost : Int64
   /// Core 收费点数量
-  core_sites : Int
+  core_sites : Int32
   /// Core 静态成本合计
   core_cost : Int64
 }
@@ -65,16 +65,14 @@ fn gc_bound_unbounded(
 
 ///|
 /// 指令是否会让同一段代码重复执行：`loop`、异常控制与 `try_table`。
-fn gc_bound_loop_opcode(opcode : Int) -> Bool {
-  opcode == 0x03 ||
-  (opcode >= 0x06 && opcode <= 0x0A) ||
-  opcode == 0x1F
+fn gc_bound_loop_opcode(opcode : Int32) -> Bool {
+  opcode == 0x03 || (opcode >= 0x06 && opcode <= 0x0A) || opcode == 0x1F
 }
 
 ///|
 /// 无法静态确定唯一目标的调用：`call_indirect`、`return_call*` 与
 /// `call_ref`。直接 `call` 由调用图分析单独处理。
-fn gc_bound_indirect_call_opcode(opcode : Int) -> Bool {
+fn gc_bound_indirect_call_opcode(opcode : Int32) -> Bool {
   opcode >= 0x11 && opcode <= 0x15
 }
 
@@ -82,7 +80,7 @@ fn gc_bound_indirect_call_opcode(opcode : Int) -> Bool {
 /// 指令是否形成前向控制流但不会重复执行：`block`、`if`/`else`、`br`、
 /// `br_if`、`br_table`、`return`、`br_on_null`、`br_on_non_null` 与
 /// `br_on_cast*`。没有循环时，每个静态站点在一条执行路径上最多经过一次。
-fn gc_bound_branch_opcode(opcode : Int) -> Bool {
+fn gc_bound_branch_opcode(opcode : Int32) -> Bool {
   opcode == 0x02 ||
   opcode == 0x04 ||
   opcode == 0x05 ||
@@ -152,7 +150,7 @@ pub fn gc_bound_v2(
     return gc_bound_unbounded(target_name, module_sha256, "imported-function")
   }
   let body_count = decoded.codes.length()
-  let edges : Array[Array[Int]] = []
+  let edges : Array[Array[Int32]] = []
   for _ in 0..<body_count {
     edges.push([])
   }
@@ -202,10 +200,9 @@ pub fn gc_bound_v2(
   }
   let (core_sites, core_cost) = match core {
     Some(value) => value
-    None => return gc_bound_unbounded(
-        target_name,
-        module_sha256,
-        "dynamic-core-instruction",
+    None =>
+      return gc_bound_unbounded(
+        target_name, module_sha256, "dynamic-core-instruction",
       )
   }
   let gc_cost = match costs.total_cost {
@@ -220,18 +217,16 @@ pub fn gc_bound_v2(
         if index >= 0 && index < body_count {
           body_costs[index] = match gc_bound_i64_add(body_costs[index], value) {
             Some(next) => next
-            None => return gc_bound_unbounded(
-                target_name,
-                module_sha256,
-                "cost-overflow",
+            None =>
+              return gc_bound_unbounded(
+                target_name, module_sha256, "cost-overflow",
               )
           }
         }
       }
-      None => return gc_bound_unbounded(
-          target_name,
-          module_sha256,
-          "runtime-length-site",
+      None =>
+        return gc_bound_unbounded(
+          target_name, module_sha256, "runtime-length-site",
         )
     }
   }
@@ -243,22 +238,18 @@ pub fn gc_bound_v2(
         match gc5_core_cost(cm, ins, imported) {
           Some(value) =>
             if value > 0 {
-              body_costs[core_body] = match gc_bound_i64_add(
-                body_costs[core_body],
-                value.to_int64(),
-              ) {
+              body_costs[core_body] = match
+                gc_bound_i64_add(body_costs[core_body], value.to_int64()) {
                 Some(next) => next
-                None => return gc_bound_unbounded(
-                    target_name,
-                    module_sha256,
-                    "cost-overflow",
+                None =>
+                  return gc_bound_unbounded(
+                    target_name, module_sha256, "cost-overflow",
                   )
               }
             }
-          None => return gc_bound_unbounded(
-              target_name,
-              module_sha256,
-              "dynamic-core-instruction",
+          None =>
+            return gc_bound_unbounded(
+              target_name, module_sha256, "dynamic-core-instruction",
             )
         }
       }
@@ -270,19 +261,19 @@ pub fn gc_bound_v2(
   // 口径（2 次执行），不会出现 4 与 18 的矛盾。
   let mut bound = 0L
   {
-    let indegree : Array[Int] = Array::make(body_count, 0)
+    let indegree : Array[Int32] = Array::make(body_count, 0)
     for source in 0..<body_count {
       for target in edges[source] {
         indegree[target] = indegree[target] + 1
       }
     }
-    let queue : Array[Int] = []
+    let queue : Array[Int32] = []
     for index in 0..<body_count {
       if indegree[index] == 0 {
         queue.push(index)
       }
     }
-    let order : Array[Int] = []
+    let order : Array[Int32] = []
     let mut head = 0
     while head < queue.length() {
       let node = queue[head]
@@ -309,15 +300,12 @@ pub fn gc_bound_v2(
           if start_body < 0 || start_body >= body_count {
             return gc_bound_unbounded(target_name, module_sha256, "call-target")
           }
-          executions[start_body] = match gc_bound_i64_add(
-            executions[start_body],
-            1L,
-          ) {
+          executions[start_body] = match
+            gc_bound_i64_add(executions[start_body], 1L) {
             Some(value) => value
-            None => return gc_bound_unbounded(
-                target_name,
-                module_sha256,
-                "cost-overflow",
+            None =>
+              return gc_bound_unbounded(
+                target_name, module_sha256, "cost-overflow",
               )
           }
         }
@@ -325,15 +313,12 @@ pub fn gc_bound_v2(
     }
     for node in order {
       for target in edges[node] {
-        executions[target] = match gc_bound_i64_add(
-          executions[target],
-          executions[node],
-        ) {
+        executions[target] = match
+          gc_bound_i64_add(executions[target], executions[node]) {
           Some(value) => value
-          None => return gc_bound_unbounded(
-              target_name,
-              module_sha256,
-              "cost-overflow",
+          None =>
+            return gc_bound_unbounded(
+              target_name, module_sha256, "cost-overflow",
             )
         }
       }
@@ -341,19 +326,13 @@ pub fn gc_bound_v2(
     for index in 0..<body_count {
       let term = match gc_bound_i64_mul(executions[index], body_costs[index]) {
         Some(value) => value
-        None => return gc_bound_unbounded(
-            target_name,
-            module_sha256,
-            "cost-overflow",
-          )
+        None =>
+          return gc_bound_unbounded(target_name, module_sha256, "cost-overflow")
       }
       bound = match gc_bound_i64_add(bound, term) {
         Some(value) => value
-        None => return gc_bound_unbounded(
-            target_name,
-            module_sha256,
-            "cost-overflow",
-          )
+        None =>
+          return gc_bound_unbounded(target_name, module_sha256, "cost-overflow")
       }
     }
   }

@@ -30,7 +30,9 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
   if opts.profile == Some("gc-restricted-2") {
     match opts.report {
       Some(_) => {
-        eprintln("gc-check-instrument does not bind a report for gc-restricted-2")
+        eprintln(
+          "gc-check-instrument does not bind a report for gc-restricted-2",
+        )
         return 1
       }
       None => ()
@@ -45,7 +47,8 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
     }
     if opts.independent {
       let report = @gcprofile.verify_gc_restricted_2_independent(
-        metered, Some(original),
+        metered,
+        Some(original),
       )
       let text = "{\"schema_version\":\"gc-check-instrument-v2\",\"ok\":" +
         (if report.ok { "true" } else { "false" }) +
@@ -61,12 +64,11 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
         gc_violations_json(report.violations) +
         "]}\n"
       match opts.output {
-        Some(path) if path != "-" => {
+        Some(path) if path != "-" =>
           if !write_text_atomic(path, text) {
             eprintln("cannot write the GC instrument check report")
             return 2
           }
-        }
         _ => ()
       }
       if opts.json {
@@ -128,12 +130,11 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
         gc_violations_json(report.violations) +
         "]}\n"
       match opts.output {
-        Some(path) if path != "-" => {
+        Some(path) if path != "-" =>
           if !write_text_atomic(path, text) {
             eprintln("cannot write the GC instrument check report")
             return 2
           }
-        }
         _ => ()
       }
       if opts.json {
@@ -190,11 +191,12 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
           print_gc_instrument2_check_summary(check)
         }
       }
-      _ => if opts.json {
-        println(text)
-      } else {
-        print_gc_instrument2_check_summary(check)
-      }
+      _ =>
+        if opts.json {
+          println(text)
+        } else {
+          print_gc_instrument2_check_summary(check)
+        }
     }
     if check.status == "verified" {
       return 0
@@ -205,7 +207,8 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
     None | Some("gc-restricted-1") => ()
     Some(other) => {
       eprintln(
-        "gc-check-instrument supports gc-restricted-1 or gc-restricted-2, got " + other,
+        "gc-check-instrument supports gc-restricted-1 or gc-restricted-2, got " +
+        other,
       )
       return 1
     }
@@ -250,7 +253,9 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
     }
     None => None
   }
-  let check = try @gcprofile.gc_instrument_check_v1(original, metered, report) catch {
+  let check = try
+    @gcprofile.gc_instrument_check_v1(original, metered, report)
+  catch {
     error => {
       eprintln("gc-check-instrument: " + error.describe())
       return 2
@@ -271,11 +276,12 @@ async fn cmd_gc_check_instrument(argv : Array[String]) -> Int32 {
         print_gc_instrument_check_summary(check)
       }
     }
-    _ => if opts.json {
-      println(text)
-    } else {
-      print_gc_instrument_check_summary(check)
-    }
+    _ =>
+      if opts.json {
+        println(text)
+      } else {
+        print_gc_instrument_check_summary(check)
+      }
   }
   if check.status == "verified" {
     0
@@ -289,11 +295,7 @@ fn print_gc_instrument_check_summary(
   check : @gcprofile.GcInstrumentCheckReport,
 ) -> Unit {
   println(
-    "gc-check-instrument: " +
-    check.status +
-    " (" +
-    check.profile_version +
-    ")",
+    "gc-check-instrument: " + check.status + " (" + check.profile_version + ")",
   )
   println(
     "  expected_sites=" +
@@ -319,11 +321,7 @@ fn print_gc_instrument2_check_summary(
   check : @gcprofile.GcInstrument2CheckReport,
 ) -> Unit {
   println(
-    "gc-check-instrument: " +
-    check.status +
-    " (" +
-    check.profile_version +
-    ")",
+    "gc-check-instrument: " + check.status + " (" + check.profile_version + ")",
   )
   println(
     "  expected_sites=" +

@@ -37,8 +37,8 @@ fn diff_add(
 fn diff_int(
   differences : Array[String],
   path : String,
-  expected : Int,
-  actual : Int,
+  expected : Int32,
+  actual : Int32,
 ) -> Unit {
   if expected != actual {
     diff_add(differences, path, expected.to_string(), actual.to_string())
@@ -73,8 +73,8 @@ fn diff_bool(
 fn diff_length(
   differences : Array[String],
   path : String,
-  expected : Int,
-  actual : Int,
+  expected : Int32,
+  actual : Int32,
 ) -> Unit {
   if expected != actual {
     diff_add(
@@ -87,7 +87,7 @@ fn diff_length(
 }
 
 ///|
-fn diff_min(a : Int, b : Int) -> Int {
+fn diff_min(a : Int32, b : Int32) -> Int32 {
   if a < b {
     a
   } else {
@@ -188,7 +188,10 @@ pub fn diff_component_graph(
       e.argument_items.length(),
       a.argument_items.length(),
     )
-    let arg_count = diff_min(e.argument_items.length(), a.argument_items.length())
+    let arg_count = diff_min(
+      e.argument_items.length(),
+      a.argument_items.length(),
+    )
     for j in 0..<arg_count {
       let (en, ei) = e.argument_items[j]
       let (an, ai) = a.argument_items[j]
@@ -220,10 +223,7 @@ pub fn diff_component_graph(
     expected.aliases.length(),
     actual.aliases.length(),
   )
-  let alias_count = diff_min(
-    expected.aliases.length(),
-    actual.aliases.length(),
-  )
+  let alias_count = diff_min(expected.aliases.length(), actual.aliases.length())
   for i in 0..<alias_count {
     let e = expected.aliases[i]
     let a = actual.aliases[i]
@@ -238,18 +238,8 @@ pub fn diff_component_graph(
       a.instance_index,
     )
     diff_string(differences, path + ".name", e.name, a.name)
-    diff_int(
-      differences,
-      path + ".outer_count",
-      e.outer_count,
-      a.outer_count,
-    )
-    diff_int(
-      differences,
-      path + ".outer_index",
-      e.outer_index,
-      a.outer_index,
-    )
+    diff_int(differences, path + ".outer_count", e.outer_count, a.outer_count)
+    diff_int(differences, path + ".outer_index", e.outer_index, a.outer_index)
   }
 
   diff_length(
@@ -271,18 +261,8 @@ pub fn diff_component_graph(
       e.core_func_index,
       a.core_func_index,
     )
-    diff_int(
-      differences,
-      path + ".func_index",
-      e.func_index,
-      a.func_index,
-    )
-    diff_int(
-      differences,
-      path + ".type_index",
-      e.type_index,
-      a.type_index,
-    )
+    diff_int(differences, path + ".func_index", e.func_index, a.func_index)
+    diff_int(differences, path + ".type_index", e.type_index, a.type_index)
     diff_string(
       differences,
       path + ".options",
@@ -351,11 +331,7 @@ pub fn diff_component_graph(
     diff_add(differences, "raw-bytes-changed", expected.sha256, actual.sha256)
   }
 
-  let status = if differences.length() == 0 {
-    "identical"
-  } else {
-    "changed"
-  }
+  let status = if differences.length() == 0 { "identical" } else { "changed" }
   {
     status,
     expected_sha256: expected.sha256,

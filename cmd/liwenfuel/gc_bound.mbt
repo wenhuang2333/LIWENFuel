@@ -14,19 +14,21 @@ async fn cmd_gc_bound(argv : Array[String]) -> Int32 {
     }
   }
   if opts.positional.length() != 1 {
-    eprintln("usage: liwenfuel gc-bound <module.wasm> [--export NAME] [--json] [-o FILE]")
+    eprintln(
+      "usage: liwenfuel gc-bound <module.wasm> [--export NAME] [--json] [-o FILE]",
+    )
     return 1
   }
   let input = match read_input(opts.positional[0]) {
     Some(bytes) => bytes
     None => return 2
   }
-  let report = try (
+  let report = try {
     match opts.export_name {
       Some(name) => @gcprofile.gc_bound_v2(input, export_name=name)
       None => @gcprofile.gc_bound_v2(input)
     }
-  ) catch {
+  } catch {
     error => {
       eprintln("gc-bound: " + error.describe())
       return 2
@@ -50,10 +52,21 @@ async fn cmd_gc_bound(argv : Array[String]) -> Int32 {
       None => "-"
     }
     println(
-      "gc-bound: " + report.kind + " export=" + report.export_name +
-      " reason=" + report.reason + " bound=" + bound + " gc=" +
-      report.gc_cost.to_string() + "/" + report.gc_sites.to_string() +
-      " core=" + report.core_cost.to_string() + "/" +
+      "gc-bound: " +
+      report.kind +
+      " export=" +
+      report.export_name +
+      " reason=" +
+      report.reason +
+      " bound=" +
+      bound +
+      " gc=" +
+      report.gc_cost.to_string() +
+      "/" +
+      report.gc_sites.to_string() +
+      " core=" +
+      report.core_cost.to_string() +
+      "/" +
       report.core_sites.to_string(),
     )
   }

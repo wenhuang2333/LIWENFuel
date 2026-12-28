@@ -60,7 +60,7 @@ fn json_quote(s : String) -> String {
 
 ///|
 /// 一个十六进制数字字符。
-fn hex_digit(v : Int) -> Byte {
+fn hex_digit(v : Int32) -> Byte {
   if v < 10 {
     (0x30 + v).to_byte()
   } else {
@@ -80,7 +80,7 @@ fn j_bool(v : Bool) -> String {
 
 ///|
 /// JSON 整数（`Int`）。
-fn j_int(v : Int) -> String {
+fn j_int(v : Int32) -> String {
   v.to_string()
 }
 
@@ -99,11 +99,17 @@ fn error_json(message : String) -> String {
 ///|
 /// 一条 V2 违规。
 fn violation_to_json(v : @verify_v2.ViolationV2) -> String {
-  "{\"code\":" + json_quote(v.code) +
-  ",\"name\":" + json_quote(@verify_v2.violation_v2_name(v.code)) +
-  ",\"func_index\":" + j_int(v.func_index) +
-  ",\"instr_offset\":" + j_int(v.instr_offset) +
-  ",\"detail\":" + json_quote(v.detail) + "}"
+  "{\"code\":" +
+  json_quote(v.code) +
+  ",\"name\":" +
+  json_quote(@verify_v2.violation_v2_name(v.code)) +
+  ",\"func_index\":" +
+  j_int(v.func_index) +
+  ",\"instr_offset\":" +
+  j_int(v.instr_offset) +
+  ",\"detail\":" +
+  json_quote(v.detail) +
+  "}"
 }
 
 ///|
@@ -143,18 +149,31 @@ fn verify_report_to_json(r : @verify_v2.VerifyV2Report) -> String {
 ///|
 /// 插桩统计 JSON。
 fn stats_to_json(s : @instrument.InstrumentV2Stats) -> String {
-  "{\"orig_charge_points\":" + j_int(s.orig_charge_points) +
-  ",\"opt_charge_points\":" + j_int(s.opt_charge_points) +
-  ",\"coalesced_regions\":" + j_int(s.coalesced_regions) +
-  ",\"elided_leaf_funcs\":" + j_int(s.elided_leaf_funcs) +
-  ",\"elided_nan_sites\":" + j_int(s.elided_nan_sites) +
-  ",\"nan_inserts\":" + j_int(s.nan_inserts) +
-  ",\"mem_rewrites\":" + j_int(s.mem_rewrites) +
-  ",\"tbl_rewrites\":" + j_int(s.tbl_rewrites) +
-  ",\"stack_guarded\":" + j_int(s.stack_guarded) +
-  ",\"trace_sites\":" + j_int(s.trace_sites) +
-  ",\"input_bytes\":" + j_int(s.input_bytes) +
-  ",\"output_bytes\":" + j_int(s.output_bytes) + "}"
+  "{\"orig_charge_points\":" +
+  j_int(s.orig_charge_points) +
+  ",\"opt_charge_points\":" +
+  j_int(s.opt_charge_points) +
+  ",\"coalesced_regions\":" +
+  j_int(s.coalesced_regions) +
+  ",\"elided_leaf_funcs\":" +
+  j_int(s.elided_leaf_funcs) +
+  ",\"elided_nan_sites\":" +
+  j_int(s.elided_nan_sites) +
+  ",\"nan_inserts\":" +
+  j_int(s.nan_inserts) +
+  ",\"mem_rewrites\":" +
+  j_int(s.mem_rewrites) +
+  ",\"tbl_rewrites\":" +
+  j_int(s.tbl_rewrites) +
+  ",\"stack_guarded\":" +
+  j_int(s.stack_guarded) +
+  ",\"trace_sites\":" +
+  j_int(s.trace_sites) +
+  ",\"input_bytes\":" +
+  j_int(s.input_bytes) +
+  ",\"output_bytes\":" +
+  j_int(s.output_bytes) +
+  "}"
 }
 
 ///|
@@ -184,10 +203,15 @@ fn capability_to_json(c : @policy.CapabilityAuditResult) -> String {
 ///|
 /// 一个计费点 JSON。
 fn fuel_point_to_json(p : @opt.FuelPoint) -> String {
-  "{\"instr_idx\":" + j_int(p.instr_idx) +
-  ",\"cost\":" + j_i64(p.cost) +
-  ",\"is_check_only\":" + j_bool(p.is_check_only) +
-  ",\"is_charge_only\":" + j_bool(p.is_charge_only) + "}"
+  "{\"instr_idx\":" +
+  j_int(p.instr_idx) +
+  ",\"cost\":" +
+  j_i64(p.cost) +
+  ",\"is_check_only\":" +
+  j_bool(p.is_check_only) +
+  ",\"is_charge_only\":" +
+  j_bool(p.is_charge_only) +
+  "}"
 }
 
 ///|
@@ -276,10 +300,15 @@ fn cfg_summary_json(orig : Bytes) -> String {
     }
     None => ()
   }
-  "{\"functions\":" + j_int(functions) +
-  ",\"regions\":" + j_int(regions) +
-  ",\"loops\":" + j_int(loops) +
-  ",\"recursive_sccs\":" + j_int(recursive_sccs) + "}"
+  "{\"functions\":" +
+  j_int(functions) +
+  ",\"regions\":" +
+  j_int(regions) +
+  ",\"loops\":" +
+  j_int(loops) +
+  ",\"recursive_sccs\":" +
+  j_int(recursive_sccs) +
+  "}"
 }
 
 // ---------------------------------------------------------------------------
@@ -328,7 +357,11 @@ fn parse_i64_text(text : String) -> Int64? {
   if i >= t.length() {
     return None
   }
-  let limit : Int64 = if neg { -9223372036854775808L } else { 9223372036854775807L }
+  let limit : Int64 = if neg {
+    -9223372036854775808L
+  } else {
+    9223372036854775807L
+  }
   let cutoff = limit / 10L
   let cutlim = if neg { -(limit % 10L) } else { limit % 10L }
   let mut v : Int64 = 0L
@@ -362,8 +395,11 @@ fn json_i64_value(v : @json.Json) -> Int64? {
       match repr {
         Some(s) => parse_i64_text(s)
         None =>
-          if d.is_nan() || d.is_inf() || d.floor() != d ||
-            d < -9007199254740991.0 || d > 9007199254740991.0 {
+          if d.is_nan() ||
+            d.is_inf() ||
+            d.floor() != d ||
+            d < -9007199254740991.0 ||
+            d > 9007199254740991.0 {
             None
           } else {
             Some(d.to_int64())
@@ -384,20 +420,17 @@ fn parse_param_spec(text : String) -> @wcet.ParamConstraint? {
   if parts.length() != 3 {
     return None
   }
-  match (
-    parse_i64_text(parts[0]),
-    parse_i64_text(parts[1]),
-    parse_i64_text(parts[2]),
-  ) {
+  match
+    (
+      parse_i64_text(parts[0]),
+      parse_i64_text(parts[1]),
+      parse_i64_text(parts[2]),
+    ) {
     (Some(idx), Some(min), Some(max)) =>
       if idx < 0L || idx > 2147483647L {
         None
       } else {
-        Some({
-          param_idx: idx.to_int(),
-          min,
-          max,
-        })
+        Some({ param_idx: idx.to_int(), min, max, })
       }
     _ => None
   }
@@ -408,9 +441,7 @@ fn parse_param_spec(text : String) -> @wcet.ParamConstraint? {
 /// - `["0:0:1024"]`
 /// - `[[0, 0, 1024]]`
 /// - `[{"param_idx":0,"min":0,"max":1024}]`
-fn parse_params_json(
-  text : String,
-) -> Array[@wcet.ParamConstraint]? {
+fn parse_params_json(text : String) -> Array[@wcet.ParamConstraint]? {
   if is_blank(text) {
     return Some([])
   }
@@ -435,16 +466,17 @@ fn parse_params_json(
         if triple.length() != 3 {
           return None
         } else {
-          match (
-            json_i64_value(triple[0]),
-            json_i64_value(triple[1]),
-            json_i64_value(triple[2]),
-          ) {
+          match
+            (
+              json_i64_value(triple[0]),
+              json_i64_value(triple[1]),
+              json_i64_value(triple[2]),
+            ) {
             (Some(idx), Some(min), Some(max)) =>
               if idx < 0L || idx > 2147483647L {
                 return None
               } else {
-                out.push({ param_idx: idx.to_int(), min, max })
+                out.push({ param_idx: idx.to_int(), min, max, })
               }
             _ => return None
           }
@@ -473,7 +505,7 @@ fn parse_params_json(
             if idx < 0L || idx > 2147483647L {
               return None
             } else {
-              out.push({ param_idx: idx.to_int(), min, max })
+              out.push({ param_idx: idx.to_int(), min, max, })
             }
           _ => return None
         }
@@ -512,7 +544,10 @@ pub fn web_govern(wasm_base64 : String, policy_json : String) -> String {
     r => r
   }
   let verify = @liwenfuel.verify_v2(
-    governed.bytes, policy, original=bytes, witness=governed.witness,
+    governed.bytes,
+    policy,
+    original=bytes,
+    witness=governed.witness,
   )
   let b = StringBuilder()
   b.write_string("{")
@@ -523,18 +558,17 @@ pub fn web_govern(wasm_base64 : String, policy_json : String) -> String {
   b.write_string(",\"cert_v2\":" + @cert.encode_certificate_v2(governed.cert))
   // 以 JSON 字符串给出，浏览器可以把该字段原样回传给 web_verify_v2。
   b.write_string(
-    ",\"opt_witness\":" +
-    json_quote(@cert.encode_opt_witness(governed.witness)),
+    ",\"opt_witness\":" + json_quote(@cert.encode_opt_witness(governed.witness)),
   )
   b.write_string(",\"stats\":" + stats_to_json(governed.stats))
   b.write_string(",\"functions\":" + functions_to_json(governed.functions))
   b.write_string(
     ",\"capability_audit\":" + capability_to_json(governed.capability_audit),
   )
-  b.write_string(",\"trace_edges\":" + trace_edges_to_json(governed.trace_edges))
   b.write_string(
-    ",\"policy_summary\":" + @policy.encode_policy_json(policy),
+    ",\"trace_edges\":" + trace_edges_to_json(governed.trace_edges),
   )
+  b.write_string(",\"policy_summary\":" + @policy.encode_policy_json(policy))
   b.write_string(",\"cfg_summary\":" + cfg_summary_json(bytes))
   b.write_string(",\"verify_initial\":" + verify_report_to_json(verify))
   b.write_string("}")
@@ -586,7 +620,8 @@ pub fn web_verify_v2(
   let report = match original {
     Some(orig) =>
       match witness {
-        Some(w) => @liwenfuel.verify_v2(metered, policy, original=orig, witness=w)
+        Some(w) =>
+          @liwenfuel.verify_v2(metered, policy, original=orig, witness=w)
         None => @liwenfuel.verify_v2(metered, policy, original=orig)
       }
     None =>

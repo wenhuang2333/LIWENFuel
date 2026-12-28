@@ -18,8 +18,8 @@ pub const GC_TYPE_CHECK_SCHEMA_VERSION : String = "gc-type-check-v1"
 ///|
 pub(all) struct GcTypeIssue {
   code : String
-  type_index : Int
-  offset : Int
+  type_index : Int32
+  offset : Int32
   detail : String
 }
 
@@ -29,11 +29,11 @@ pub(all) struct GcTypeCheckReport {
   profile_version : String
   status : String
   module_sha256 : String
-  type_count : Int
-  supertype_edges : Int
-  concrete_refs : Int
-  runtime_type_uses : Int
-  module_type_uses : Int
+  type_count : Int32
+  supertype_edges : Int32
+  concrete_refs : Int32
+  runtime_type_uses : Int32
+  module_type_uses : Int32
   checks : Array[String]
   not_checked : Array[String]
   admission_unchanged : Bool
@@ -46,26 +46,12 @@ pub(all) struct GcTypeCheckReport {
 /// 本检查执行的二十条规则，顺序固定。
 fn gc_type_check_rules() -> Array[String] {
   [
-    "type-index-bounds",
-    "type-reference-order",
-    "supertype-count",
-    "supertype-kind",
-    "supertype-final",
-    "field-subtyping",
-    "function-signature-subtyping",
-    "gc-instruction-type-use",
-    "gc-defaultable-storage-use",
-    "field-access-compatibility",
-    "array-copy-element-compatibility",
-    "gc-segment-use",
-    "core-instruction-type-use",
-    "call-indirect-table-use",
-    "ref-func-use",
-    "table-defaultability",
-    "element-segment-table-use",
-    "module-shape-type-use",
-    "limits-min-max-order",
-    "memory-page-limit",
+    "type-index-bounds", "type-reference-order", "supertype-count", "supertype-kind",
+    "supertype-final", "field-subtyping", "function-signature-subtyping", "gc-instruction-type-use",
+    "gc-defaultable-storage-use", "field-access-compatibility", "array-copy-element-compatibility",
+    "gc-segment-use", "core-instruction-type-use", "call-indirect-table-use", "ref-func-use",
+    "table-defaultability", "element-segment-table-use", "module-shape-type-use",
+    "limits-min-max-order", "memory-page-limit",
   ]
 }
 
@@ -77,9 +63,9 @@ fn gc_type_check_exclusions() -> Array[String] {
 
 ///|
 /// 扫描渲染后的值类型文本中的 `type#N` 具体引用。
-fn gc_type_refs_in(text : String) -> Array[Int] {
+fn gc_type_refs_in(text : String) -> Array[Int32] {
   let bytes = @utf8.encode(text)
-  let out : Array[Int] = []
+  let out : Array[Int32] = []
   let n = bytes.length()
   let mut i = 0
   while i + 5 <= n {
@@ -113,10 +99,10 @@ fn gc_type_check_ref_text(
   text : String,
   label : String,
   type_def : @wasm.GcTypeDef,
-  type_count : Int,
-  group_end : Int,
+  type_count : Int32,
+  group_end : Int32,
   issues : Array[GcTypeIssue],
-) -> Int {
+) -> Int32 {
   let refs = gc_type_refs_in(text)
   for index in refs {
     if index >= type_count {
@@ -167,7 +153,10 @@ fn gct_value(text : String) -> GctValue {
       text.replace(old="(ref null ", new="").replace(old=")", new=""),
     )
   } else if text.has_prefix("(ref ") {
-    GctReference(false, text.replace(old="(ref ", new="").replace(old=")", new=""))
+    GctReference(
+      false,
+      text.replace(old="(ref ", new="").replace(old=")", new=""),
+    )
   } else if text == "funcref" {
     GctReference(true, "func")
   } else if text == "externref" {
@@ -178,7 +167,7 @@ fn gct_value(text : String) -> GctValue {
 }
 
 ///|
-fn gct_type_index(heap : String) -> Int? {
+fn gct_type_index(heap : String) -> Int32? {
   if !heap.has_prefix("type#") {
     return None
   }
@@ -205,8 +194,8 @@ fn gct_type_index(heap : String) -> Int? {
 /// 这里视为匹配，避免同一缺陷重复计错。
 fn gct_concrete_sub(
   types : Array[@wasm.GcTypeDef],
-  sub : Int,
-  sup : Int,
+  sub : Int32,
+  sup : Int32,
 ) -> Bool {
   if sub < 0 || sup < 0 || sub >= types.length() || sup >= types.length() {
     true
@@ -227,7 +216,7 @@ fn gct_concrete_sub(
 ///|
 fn gct_concrete_abstract(
   types : Array[@wasm.GcTypeDef],
-  sub : Int,
+  sub : Int32,
   sup : String,
 ) -> Bool {
   if sub < 0 || sub >= types.length() {
@@ -249,7 +238,7 @@ fn gct_concrete_abstract(
 fn gct_abstract_concrete(
   types : Array[@wasm.GcTypeDef],
   sub : String,
-  sup : Int,
+  sup : Int32,
 ) -> Bool {
   if sup < 0 || sup >= types.length() {
     return true
@@ -264,7 +253,10 @@ fn gct_abstract_sub(sub : String, sup : String) -> Bool {
   if sub == sup {
     true
   } else if sub == "none" {
-    sup == "any" || sup == "eq" || sup == "i31" || sup == "struct" ||
+    sup == "any" ||
+    sup == "eq" ||
+    sup == "i31" ||
+    sup == "struct" ||
     sup == "array"
   } else if sub == "i31" || sub == "struct" || sub == "array" {
     sup == "eq" || sup == "any"
@@ -320,7 +312,7 @@ fn gct_value_equal(
 }
 
 ///|
-fn gct_seen_has(seen : Array[Int], left : Int, right : Int) -> Bool {
+fn gct_seen_has(seen : Array[Int32], left : Int32, right : Int32) -> Bool {
   let mut found = false
   let mut i = 0
   while i + 1 < seen.length() {
@@ -340,7 +332,7 @@ fn gct_heap_equiv(
   types : Array[@wasm.GcTypeDef],
   left : String,
   right : String,
-  seen : Array[Int],
+  seen : Array[Int32],
 ) -> Bool {
   match (gct_type_index(left), gct_type_index(right)) {
     (Some(a), Some(b)) => gct_concrete_equiv(types, a, b, seen)
@@ -355,7 +347,7 @@ fn gct_value_equiv(
   types : Array[@wasm.GcTypeDef],
   left : String,
   right : String,
-  seen : Array[Int],
+  seen : Array[Int32],
 ) -> Bool {
   match (gct_value(left), gct_value(right)) {
     (GctPrimitive(a), GctPrimitive(b)) => a == b
@@ -370,8 +362,8 @@ fn gct_value_equiv(
 /// rec group，环内引用只能在组内按相同成员位置对齐。
 fn gct_group_bounds(
   types : Array[@wasm.GcTypeDef],
-  index : Int,
-) -> (Int, Int) {
+  index : Int32,
+) -> (Int32, Int32) {
   match types[index].rec_group {
     None => (index, 1)
     Some(group) => {
@@ -411,9 +403,9 @@ fn gct_group_bounds(
 /// 字段可变性与存储、final 与 supertype；嵌套具体引用仍走整组等价。
 fn gct_member_shape_equiv(
   types : Array[@wasm.GcTypeDef],
-  left : Int,
-  right : Int,
-  seen : Array[Int],
+  left : Int32,
+  right : Int32,
+  seen : Array[Int32],
 ) -> Bool {
   let a = types[left]
   let b = types[right]
@@ -440,18 +432,16 @@ fn gct_member_shape_equiv(
         r = r + 1
       }
     }
+  } else if a.fields.length() != b.fields.length() {
+    ok = false
   } else {
-    if a.fields.length() != b.fields.length() {
-      ok = false
-    } else {
-      let mut i = 0
-      while i < a.fields.length() {
-        if a.fields[i].mutable != b.fields[i].mutable ||
-          !gct_value_equiv(types, a.fields[i].storage, b.fields[i].storage, seen) {
-          ok = false
-        }
-        i = i + 1
+    let mut i = 0
+    while i < a.fields.length() {
+      if a.fields[i].mutable != b.fields[i].mutable ||
+        !gct_value_equiv(types, a.fields[i].storage, b.fields[i].storage, seen) {
+        ok = false
       }
+      i = i + 1
     }
   }
   if ok {
@@ -477,17 +467,14 @@ fn gct_member_shape_equiv(
 /// 的成员对即视为等价，从而按互模拟截断自递归与互递归。
 fn gct_concrete_equiv(
   types : Array[@wasm.GcTypeDef],
-  left : Int,
-  right : Int,
-  seen : Array[Int],
+  left : Int32,
+  right : Int32,
+  seen : Array[Int32],
 ) -> Bool {
   if left == right {
     return true
   }
-  if left < 0 ||
-    right < 0 ||
-    left >= types.length() ||
-    right >= types.length() {
+  if left < 0 || right < 0 || left >= types.length() || right >= types.length() {
     return true
   }
   if gct_seen_has(seen, left, right) {
@@ -495,8 +482,7 @@ fn gct_concrete_equiv(
   }
   let (left_start, left_len) = gct_group_bounds(types, left)
   let (right_start, right_len) = gct_group_bounds(types, right)
-  if left_len != right_len ||
-    left - left_start != right - right_start {
+  if left_len != right_len || left - left_start != right - right_start {
     return false
   }
   let mark = seen.length()
@@ -550,7 +536,7 @@ fn gct_cast_ok(
 }
 
 ///|
-fn gct_cast_type_index(src_heap : String, dst_heap : String) -> Int {
+fn gct_cast_type_index(src_heap : String, dst_heap : String) -> Int32 {
   match (gct_type_index(src_heap), gct_type_index(dst_heap)) {
     (Some(src), _) => src
     (None, Some(dst)) => dst
@@ -639,7 +625,7 @@ fn gct_supertype_match(
 
 ///|
 /// 解析十进制立即数文本。
-fn gct_decimal(text : String) -> Int? {
+fn gct_decimal(text : String) -> Int32? {
   let bytes = @utf8.encode(text)
   if bytes.length() == 0 {
     return None
@@ -681,8 +667,8 @@ fn gct_storage_defaultable(storage : String) -> Bool {
 
 ///|
 /// 首个不能默认初始化的字段索引；全部可默认时返回 `None`。
-fn gct_first_non_defaultable_field(definition : @wasm.GcTypeDef) -> Int? {
-  let mut found : Int? = None
+fn gct_first_non_defaultable_field(definition : @wasm.GcTypeDef) -> Int32? {
+  let mut found : Int32? = None
   let mut i = 0
   while i < definition.fields.length() {
     match found {
@@ -707,14 +693,13 @@ fn gct_storage_packed(storage : String) -> Bool {
 /// 检查 GC 字段访问指令与目标存储种类、可变性的匹配。
 fn gct_check_field_access(
   instruction : @wasm.GcInstrUse,
-  type_index : Int,
-  field_index : Int,
+  type_index : Int32,
+  field_index : Int32,
   field : @wasm.GcFieldDef,
-  offset : Int,
+  offset : Int32,
   issues : Array[GcTypeIssue],
 ) -> Unit {
-  let is_array = instruction.subopcode >= 0x0B &&
-    instruction.subopcode <= 0x11
+  let is_array = instruction.subopcode >= 0x0B && instruction.subopcode <= 0x11
   let target = if is_array {
     "element"
   } else {
@@ -784,23 +769,23 @@ fn gct_check_field_access(
 fn gct_check_instructions(
   uses : Array[@wasm.GcInstrUse],
   types : Array[@wasm.GcTypeDef],
-  type_count : Int,
+  type_count : Int32,
   segments : @wasm.GcSegmentCounts,
   issues : Array[GcTypeIssue],
-) -> Int {
+) -> Int32 {
   let mut count = 0
   for instruction in uses {
-    let mut first_type : Int? = None
+    let mut first_type : Int32? = None
     let mut first_type_offset = -1
-    let mut second_type : Int? = None
+    let mut second_type : Int32? = None
     let mut second_type_offset = -1
-    let mut field_value : Int? = None
+    let mut field_value : Int32? = None
     let mut field_offset = -1
-    let mut data_value : Int? = None
+    let mut data_value : Int32? = None
     let mut data_offset = -1
-    let mut elem_value : Int? = None
+    let mut elem_value : Int32? = None
     let mut elem_offset = -1
-    let mut cast_flags : Int? = None
+    let mut cast_flags : Int32? = None
     let mut cast_flags_offset = -1
     let mut cast_src : String? = None
     let mut cast_dst : String? = None
@@ -939,7 +924,7 @@ fn gct_check_instructions(
           if field_index >= types[type_index].fields.length() {
             issues.push({
               code: "field-index-out-of-bounds",
-              type_index: type_index,
+              type_index,
               offset: field_offset,
               detail: instruction.name +
               " references field " +
@@ -997,7 +982,10 @@ fn gct_check_instructions(
             let src_storage = types[src].fields[0].storage
             let mut compatible = gct_value_sub(types, src_storage, dst_storage)
             match (gct_value(src_storage), gct_value(dst_storage)) {
-              (GctReference(src_nullable, src_heap), GctReference(dst_nullable, dst_heap)) =>
+              (
+                GctReference(src_nullable, src_heap),
+                GctReference(dst_nullable, dst_heap),
+              ) =>
                 if (dst_nullable || !src_nullable) &&
                   gct_heap_equiv(types, src_heap, dst_heap, []) {
                   compatible = true
@@ -1030,8 +1018,8 @@ fn gct_check_instructions(
             let src_nullable = (flags & 1) != 0
             let dst_nullable = (flags & 2) != 0
             if !gct_cast_ok(
-              types, src_heap, src_nullable, dst_heap, dst_nullable,
-            ) {
+                types, src_heap, src_nullable, dst_heap, dst_nullable,
+              ) {
               let src_text = if src_nullable {
                 "(ref null " + src_heap + ")"
               } else {
@@ -1175,9 +1163,9 @@ fn gct_check_instructions(
 fn gct_check_core_uses(
   uses : Array[@wasm.GcCoreTypeUse],
   types : Array[@wasm.GcTypeDef],
-  type_count : Int,
+  type_count : Int32,
   issues : Array[GcTypeIssue],
-) -> Int {
+) -> Int32 {
   let mut count = 0
   for entry in uses {
     count = count + 1
@@ -1243,7 +1231,11 @@ fn gct_check_table_uses(
         tables.length().to_string() +
         " tables",
       })
-    } else if !gct_value_sub(types, tables[entry.value].element_type, "(ref null func)") {
+    } else if !gct_value_sub(
+        types,
+        tables[entry.value].element_type,
+        "(ref null func)",
+      ) {
       issues.push({
         code: "table-type-mismatch",
         type_index: entry.value,
@@ -1316,7 +1308,11 @@ fn gct_check_table_init_uses(
         segments.element_count.to_string() +
         " element segments",
       })
-    } else if !gct_value_sub(types, segments.element_types[entry.elem_index], tables[entry.table_index].element_type) {
+    } else if !gct_value_sub(
+        types,
+        segments.element_types[entry.elem_index],
+        tables[entry.table_index].element_type,
+      ) {
       issues.push({
         code: "table-type-mismatch",
         type_index: entry.table_index,
@@ -1362,7 +1358,11 @@ fn gct_check_table_copy_uses(
         entry.source.to_string() +
         " is outside the module's table index space",
       })
-    } else if !gct_value_sub(types, tables[entry.source].element_type, tables[entry.dest].element_type) {
+    } else if !gct_value_sub(
+        types,
+        tables[entry.source].element_type,
+        tables[entry.dest].element_type,
+      ) {
       issues.push({
         code: "table-type-mismatch",
         type_index: entry.dest,
@@ -1384,7 +1384,7 @@ fn gct_check_table_copy_uses(
 /// 检查 `elem.drop`：元素段索引必须界内。
 fn gct_check_elem_index_uses(
   uses : Array[@wasm.GcElemUse],
-  element_count : Int,
+  element_count : Int32,
   issues : Array[GcTypeIssue],
 ) -> Unit {
   for entry in uses {
@@ -1412,7 +1412,8 @@ fn gct_check_table_defaultability(
 ) -> Unit {
   let mut index = 0
   for table in tables {
-    if !table.imported && !table.has_init &&
+    if !table.imported &&
+      !table.has_init &&
       !table.element_type.has_prefix("(ref null ") {
       issues.push({
         code: "non-defaultable-table",
@@ -1432,19 +1433,15 @@ fn gct_check_table_defaultability(
 ///|
 /// limits 的 min/max 是以完整 u32 位模式存入 `Int` 的值：超过 `2^31−1`
 /// 时为负。比较按无符号语义进行。
-fn gct_u32_gt(left : Int, right : Int) -> Bool {
+fn gct_u32_gt(left : Int32, right : Int32) -> Bool {
   left.reinterpret_as_uint() > right.reinterpret_as_uint()
 }
 
 ///|
 /// 把 limits 的位模式渲染成无符号十进制文本。
-fn gct_u32_text(value : Int) -> String {
+fn gct_u32_text(value : Int32) -> String {
   let v = value.to_int64()
-  let unsigned = if v < 0L {
-    v + 4294967296L
-  } else {
-    v
-  }
+  let unsigned = if v < 0L { v + 4294967296L } else { v }
   unsigned.to_string()
 }
 
@@ -1487,7 +1484,8 @@ fn gct_check_memory_pages(
       match entry.max {
         Some(max) =>
           if gct_u32_gt(entry.min, 65536) || gct_u32_gt(max, 65536) {
-            let detail = if gct_u32_gt(entry.min, 65536) && gct_u32_gt(max, 65536) {
+            let detail = if gct_u32_gt(entry.min, 65536) &&
+              gct_u32_gt(max, 65536) {
               "memory limits declare minimum " +
               gct_u32_text(entry.min) +
               " and maximum " +
@@ -1550,7 +1548,7 @@ fn gct_check_ref_funcs(
       })
     }
   }
-  let declared : Map[Int, Bool] = Map([])
+  let declared : Map[Int32, Bool] = Map([])
   for index in scope.declared {
     declared.set(index, true)
   }
@@ -1634,7 +1632,7 @@ fn gct_check_call_uses(
 /// 由模块形状规则报告。
 fn gct_check_local_uses(
   uses : Array[@wasm.GcLocalUse],
-  local_counts : Array[Int],
+  local_counts : Array[Int32],
   scope : @wasm.GcRefFuncScope,
   types : Array[@wasm.GcTypeDef],
   issues : Array[GcTypeIssue],
@@ -1659,8 +1657,12 @@ fn gct_check_local_uses(
         code: "local-index-out-of-bounds",
         type_index: entry.value,
         offset: entry.offset,
-        detail: entry.kind + " references local#" + entry.value.to_string() +
-        " but the function has " + available.to_string() + " locals",
+        detail: entry.kind +
+        " references local#" +
+        entry.value.to_string() +
+        " but the function has " +
+        available.to_string() +
+        " locals",
       })
     }
   }
@@ -1703,14 +1705,14 @@ fn gct_check_global_sets(
     if entry.kind != "global.set" {
       continue
     }
-    if entry.value >= 0 && entry.value < scope.global_count &&
+    if entry.value >= 0 &&
+      entry.value < scope.global_count &&
       !scope.global_mutable[entry.value] {
       issues.push({
         code: "immutable-global",
         type_index: entry.value,
         offset: entry.offset,
-        detail: "global.set targets immutable global#" +
-        entry.value.to_string(),
+        detail: "global.set targets immutable global#" + entry.value.to_string(),
       })
     }
   }
@@ -1725,14 +1727,15 @@ fn gct_check_export_uses(
   scope : @wasm.GcRefFuncScope,
   issues : Array[GcTypeIssue],
 ) -> Unit {
-  let seen : Map[String, Int] = Map([])
+  let seen : Map[String, Int32] = Map([])
   let mut i = 0
   while i < uses.length() {
     let entry = uses[i]
-    let kind_info : (Int, String, String)? = match entry.kind {
+    let kind_info : (Int32, String, String)? = match entry.kind {
       "function" =>
         Some((scope.func_count, "function-index-out-of-bounds", "functions"))
-      "table" => Some((scope.table_count, "table-index-out-of-bounds", "tables"))
+      "table" =>
+        Some((scope.table_count, "table-index-out-of-bounds", "tables"))
       "memory" =>
         Some((scope.memory_count, "memory-index-out-of-bounds", "memories"))
       "global" =>
@@ -1746,7 +1749,9 @@ fn gct_check_export_uses(
             code,
             type_index: entry.value,
             offset: entry.offset,
-            detail: "export references " + entry.kind + "#" +
+            detail: "export references " +
+            entry.kind +
+            "#" +
             entry.value.to_string() +
             " but the module has " +
             count.to_string() +
@@ -1775,7 +1780,7 @@ fn gct_check_export_uses(
 /// 解码时拒绝，因此所有此类指令都要求内存索引空间非空。
 fn gct_check_memory_uses(
   uses : Array[@wasm.GcMemoryUse],
-  memory_count : Int,
+  memory_count : Int32,
   issues : Array[GcTypeIssue],
 ) -> Unit {
   if memory_count > 0 {
@@ -1796,7 +1801,7 @@ fn gct_check_memory_uses(
 /// 检查活动数据段使用的内存索引：索引必须小于模块声明或导入的内存数。
 fn gct_check_data_memories(
   uses : Array[@wasm.GcDataMemoryUse],
-  memory_count : Int,
+  memory_count : Int32,
   issues : Array[GcTypeIssue],
 ) -> Unit {
   for entry in uses {
@@ -1805,8 +1810,11 @@ fn gct_check_data_memories(
         code: "memory-index-out-of-bounds",
         type_index: entry.value,
         offset: entry.offset,
-        detail: "data segment targets memory#" + entry.value.to_string() +
-        " but the module declares " + memory_count.to_string() + " memories",
+        detail: "data segment targets memory#" +
+        entry.value.to_string() +
+        " but the module declares " +
+        memory_count.to_string() +
+        " memories",
       })
     }
   }
@@ -1888,7 +1896,7 @@ fn gct_check_const_types(
 /// 的数据段索引空间内。缺少数据计数节时索引空间为零。
 fn gct_check_data_uses(
   uses : Array[@wasm.GcDataUse],
-  data_count : Int,
+  data_count : Int32,
   issues : Array[GcTypeIssue],
 ) -> Unit {
   for entry in uses {
@@ -1915,7 +1923,7 @@ fn gct_check_data_uses(
 fn gct_check_start(
   scope : @wasm.GcRefFuncScope,
   types : Array[@wasm.GcTypeDef],
-  type_count : Int,
+  type_count : Int32,
   issues : Array[GcTypeIssue],
 ) -> Unit {
   match scope.start_index {
@@ -1982,7 +1990,11 @@ fn gct_check_element_tables(
         tables.length().to_string() +
         " tables",
       })
-    } else if !gct_value_sub(types, element.element_type, tables[element.table_index].element_type) {
+    } else if !gct_value_sub(
+        types,
+        element.element_type,
+        tables[element.table_index].element_type,
+      ) {
       issues.push({
         code: "table-type-mismatch",
         type_index: element.table_index,
@@ -2005,9 +2017,9 @@ fn gct_check_element_tables(
 fn gct_check_module_uses(
   uses : Array[@wasm.GcModuleTypeUse],
   types : Array[@wasm.GcTypeDef],
-  type_count : Int,
+  type_count : Int32,
   issues : Array[GcTypeIssue],
-) -> Int {
+) -> Int32 {
   let mut count = 0
   for entry in uses {
     count = count + 1
@@ -2044,7 +2056,9 @@ fn gct_check_module_uses(
 ///|
 /// 检查类型节与代码节并生成报告。解析错误仍抛 `@wasm.LfError`（退出码 2）；
 /// 结构可解析但违反规则时返回 `status=\"invalid\"`。
-pub fn gc_type_check_report(bytes : Bytes) -> GcTypeCheckReport raise @wasm.LfError {
+pub fn gc_type_check_report(
+  bytes : Bytes,
+) -> GcTypeCheckReport raise @wasm.LfError {
   let graph = @wasm.parse_gc_type_graph(bytes)
   let type_count = graph.types.length()
   let issues : Array[GcTypeIssue] = []
@@ -2139,7 +2153,12 @@ pub fn gc_type_check_report(bytes : Bytes) -> GcTypeCheckReport raise @wasm.LfEr
     for param in type_def.params {
       concrete_refs = concrete_refs +
         gc_type_check_ref_text(
-          param, "param " + pi.to_string(), type_def, type_count, group_end, issues,
+          param,
+          "param " + pi.to_string(),
+          type_def,
+          type_count,
+          group_end,
+          issues,
         )
       pi = pi + 1
     }
@@ -2147,7 +2166,12 @@ pub fn gc_type_check_report(bytes : Bytes) -> GcTypeCheckReport raise @wasm.LfEr
     for result in type_def.results {
       concrete_refs = concrete_refs +
         gc_type_check_ref_text(
-          result, "result " + ri.to_string(), type_def, type_count, group_end, issues,
+          result,
+          "result " + ri.to_string(),
+          type_def,
+          type_count,
+          group_end,
+          issues,
         )
       ri = ri + 1
     }
@@ -2155,7 +2179,12 @@ pub fn gc_type_check_report(bytes : Bytes) -> GcTypeCheckReport raise @wasm.LfEr
     for field in type_def.fields {
       concrete_refs = concrete_refs +
         gc_type_check_ref_text(
-          field.storage, "field " + fi.to_string(), type_def, type_count, group_end, issues,
+          field.storage,
+          "field " + fi.to_string(),
+          type_def,
+          type_count,
+          group_end,
+          issues,
         )
       fi = fi + 1
     }
@@ -2163,53 +2192,82 @@ pub fn gc_type_check_report(bytes : Bytes) -> GcTypeCheckReport raise @wasm.LfEr
   let inventory = @wasm.scan_gc_instructions(bytes)
   let segments = @wasm.scan_segment_counts(bytes)
   let gc_type_uses = gct_check_instructions(
-    inventory.instructions, graph.types, type_count, segments, issues,
+    inventory.instructions,
+    graph.types,
+    type_count,
+    segments,
+    issues,
   )
   let core_type_uses = gct_check_core_uses(
-    inventory.core_type_uses, graph.types, type_count, issues,
+    inventory.core_type_uses,
+    graph.types,
+    type_count,
+    issues,
   )
   let table_decls = @wasm.scan_table_decls(bytes)
-  gct_check_table_uses(
-    inventory.table_uses, table_decls, graph.types, issues,
-  )
-  gct_check_table_index_uses(
-    inventory.table_index_uses, table_decls, issues,
-  )
+  gct_check_table_uses(inventory.table_uses, table_decls, graph.types, issues)
+  gct_check_table_index_uses(inventory.table_index_uses, table_decls, issues)
   gct_check_table_init_uses(
-    inventory.table_init_uses, table_decls, segments, graph.types, issues,
+    inventory.table_init_uses,
+    table_decls,
+    segments,
+    graph.types,
+    issues,
   )
   gct_check_table_copy_uses(
-    inventory.table_copy_uses, table_decls, graph.types, issues,
+    inventory.table_copy_uses,
+    table_decls,
+    graph.types,
+    issues,
   )
   gct_check_elem_index_uses(
-    inventory.elem_index_uses, segments.element_count, issues,
+    inventory.elem_index_uses,
+    segments.element_count,
+    issues,
   )
   let ref_scope = @wasm.scan_ref_func_scope(bytes)
   gct_check_ref_funcs(
-    inventory.ref_func_uses, ref_scope.const_uses, ref_scope, issues,
+    inventory.ref_func_uses,
+    ref_scope.const_uses,
+    ref_scope,
+    issues,
   )
   gct_check_elem_funcs(ref_scope.elem_func_uses, ref_scope, issues)
   gct_check_call_uses(inventory.call_uses, ref_scope, issues)
   gct_check_global_uses(inventory.global_uses, ref_scope, issues)
   gct_check_global_sets(inventory.global_uses, ref_scope, issues)
   gct_check_local_uses(
-    inventory.local_uses, inventory.local_counts, ref_scope, graph.types, issues,
+    inventory.local_uses,
+    inventory.local_counts,
+    ref_scope,
+    graph.types,
+    issues,
   )
   gct_check_const_globals(ref_scope.const_global_uses, ref_scope, issues)
   gct_check_const_types(ref_scope.const_type_uses, graph.types, issues)
   gct_check_data_uses(inventory.data_uses, segments.data_count, issues)
   gct_check_memory_uses(inventory.memory_uses, ref_scope.memory_count, issues)
-  gct_check_data_memories(ref_scope.data_memories, ref_scope.memory_count, issues)
+  gct_check_data_memories(
+    ref_scope.data_memories,
+    ref_scope.memory_count,
+    issues,
+  )
   gct_check_export_uses(ref_scope.export_uses, ref_scope, issues)
   gct_check_start(ref_scope, graph.types, type_count, issues)
   gct_check_table_defaultability(table_decls, issues)
   gct_check_limits(ref_scope.limits, issues)
   gct_check_memory_pages(ref_scope.limits, issues)
   gct_check_element_tables(
-    @wasm.scan_element_decls(bytes), table_decls, graph.types, issues,
+    @wasm.scan_element_decls(bytes),
+    table_decls,
+    graph.types,
+    issues,
   )
   let module_type_uses = gct_check_module_uses(
-    @wasm.scan_module_type_uses(bytes), graph.types, type_count, issues,
+    @wasm.scan_module_type_uses(bytes),
+    graph.types,
+    type_count,
+    issues,
   )
   let runtime_type_uses = gc_type_uses + core_type_uses
   let status = if issues.length() == 0 { "valid" } else { "invalid" }
@@ -2241,11 +2299,11 @@ pub fn gc_type_check_report(bytes : Bytes) -> GcTypeCheckReport raise @wasm.LfEr
 fn gc_type_check_canonical(
   status : String,
   module_sha : String,
-  type_count : Int,
-  supertype_edges : Int,
-  concrete_refs : Int,
-  runtime_type_uses : Int,
-  module_type_uses : Int,
+  type_count : Int32,
+  supertype_edges : Int32,
+  concrete_refs : Int32,
+  runtime_type_uses : Int32,
+  module_type_uses : Int32,
   checks : Array[String],
   not_checked : Array[String],
   issues : Array[GcTypeIssue],
@@ -2307,12 +2365,18 @@ pub fn GcTypeCheckReport::to_json(self : GcTypeCheckReport) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
   b.write_string("  \"module_sha256\": " + json_q(self.module_sha256) + ",\n")
   b.write_string("  \"type_count\": " + self.type_count.to_string() + ",\n")
-  b.write_string("  \"supertype_edges\": " + self.supertype_edges.to_string() + ",\n")
-  b.write_string("  \"concrete_refs\": " + self.concrete_refs.to_string() + ",\n")
+  b.write_string(
+    "  \"supertype_edges\": " + self.supertype_edges.to_string() + ",\n",
+  )
+  b.write_string(
+    "  \"concrete_refs\": " + self.concrete_refs.to_string() + ",\n",
+  )
   b.write_string(
     "  \"runtime_type_uses\": " + self.runtime_type_uses.to_string() + ",\n",
   )
@@ -2328,7 +2392,9 @@ pub fn GcTypeCheckReport::to_json(self : GcTypeCheckReport) -> String {
   b.write_string(
     "  \"admission_unchanged\": " + bool_text(self.admission_unchanged) + ",\n",
   )
-  b.write_string("  \"receipt_ready\": " + bool_text(self.receipt_ready) + ",\n")
+  b.write_string(
+    "  \"receipt_ready\": " + bool_text(self.receipt_ready) + ",\n",
+  )
   b.write_string("  \"issues\": [")
   let mut i = 0
   for issue in self.issues {

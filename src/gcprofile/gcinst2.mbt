@@ -67,9 +67,9 @@ pub fn gc_metering_layout_v2_sha256() -> String {
 ///|
 /// 一个被插桩的 GC 站点。
 pub(all) struct GcInstrument2Site {
-  body_index : Int
-  offset : Int
-  subopcode : Int
+  body_index : Int32
+  offset : Int32
+  subopcode : Int32
   name : String
   checkpoint : String
   units : Int64?
@@ -94,17 +94,17 @@ pub(all) struct GcInstrument2Report {
   instrumented_sha256 : String
   erased_sha256 : String
   start_fuel : Int64
-  body_count : Int
-  instruction_count : Int
-  site_count : Int
+  body_count : Int32
+  instruction_count : Int32
+  site_count : Int32
   /// GC 静态预扣点与 Core 分段预扣点合计
-  precharge_sites : Int
-  runtime_sites : Int
+  precharge_sites : Int32
+  runtime_sites : Int32
   /// GC 扣费片段与 Core 分段预扣点合计
-  charge_points : Int
+  charge_points : Int32
   static_cost_total : Int64?
   /// Core 预扣分段数量（`cost-v1` R1–R6，遇到 GC 站点截断）
-  core_charge_sites : Int
+  core_charge_sites : Int32
   /// Core 指令静态预扣总额
   core_static_cost_total : Int64
   runtime_operand : String
@@ -128,12 +128,12 @@ pub(all) struct GcInstrument2CheckReport {
   erased_sha256 : String
   erased_bytes_equal : Bool
   report_bound : Bool
-  expected_sites : Int
-  checked_sites : Int
+  expected_sites : Int32
+  checked_sites : Int32
   /// 原模块应计费的 Core 指令数
-  expected_core_sites : Int
+  expected_core_sites : Int32
   /// 擦除时识别到的 Core 预扣片段数
-  checked_core_sites : Int
+  checked_core_sites : Int32
   mismatches : Array[String]
   check_sha256 : String
 }
@@ -141,14 +141,14 @@ pub(all) struct GcInstrument2CheckReport {
 ///|
 /// v2 追加布局使用的索引。
 priv struct Gc5Indices {
-  fuel_global : Int
-  status_global : Int
-  len_global : Int
-  exhaust_func : Int
-  overflow_func : Int
-  fuel_get : Int
-  fuel_set : Int
-  status_fget : Int
+  fuel_global : Int32
+  status_global : Int32
+  len_global : Int32
+  exhaust_func : Int32
+  overflow_func : Int32
+  fuel_get : Int32
+  fuel_set : Int32
+  status_fget : Int32
 }
 
 ///|
@@ -166,10 +166,10 @@ fn gc5_as_v1(idx : Gc5Indices) -> Gc3Indices {
 
 ///|
 fn gc5_indices(
-  imported_funcs : Int,
-  defined_funcs : Int,
-  imported_globals : Int,
-  defined_globals : Int,
+  imported_funcs : Int32,
+  defined_funcs : Int32,
+  imported_globals : Int32,
+  defined_globals : Int32,
 ) -> Gc5Indices {
   let g_fuel = imported_globals + defined_globals
   let f_base = imported_funcs + defined_funcs
@@ -187,10 +187,10 @@ fn gc5_indices(
 
 ///|
 fn gc5_eager_fragment(
-  fuel_global : Int,
-  exhaust_func : Int,
+  fuel_global : Int32,
+  exhaust_func : Int32,
   amount : Int64,
-  offset : Int,
+  offset : Int32,
 ) -> Array[@wasm.Instr] {
   [
     gc3_mk(0x23, @wasm.Imm::Idx(fuel_global), offset),
@@ -208,7 +208,7 @@ fn gc5_eager_fragment(
 
 ///|
 /// 运行期站点允许的最大长度；超过即按 `checked-i64` 溢出拒绝。
-fn gc5_threshold(base : Int, per_unit : Int) -> Int64 {
+fn gc5_threshold(base : Int32, per_unit : Int32) -> Int64 {
   let max : Int64 = 9223372036854775807L
   let b = base.to_int64()
   if per_unit > 0 {
@@ -222,9 +222,9 @@ fn gc5_threshold(base : Int, per_unit : Int) -> Int64 {
 /// 运行期扣费片段：暂存长度、检查溢出、扣费、放回长度。
 fn gc5_runtime_fragment(
   idx : Gc5Indices,
-  base : Int,
-  per_unit : Int,
-  offset : Int,
+  base : Int32,
+  per_unit : Int32,
+  offset : Int32,
 ) -> Array[@wasm.Instr] {
   let threshold = gc5_threshold(base, per_unit)
   [
@@ -301,18 +301,18 @@ fn gc5_append_layout(
   for c in new_codes {
     codes.push(c)
   }
-  codes.push({ locals: [], instrs: gc3_exhaust_body(gc5_as_v1(idx)) })
-  codes.push({ locals: [], instrs: gc5_overflow_body(idx) })
-  codes.push({ locals: [], instrs: gc3_fuel_get_body(gc5_as_v1(idx)) })
-  codes.push({ locals: [], instrs: gc3_fuel_set_body(gc5_as_v1(idx)) })
-  codes.push({ locals: [], instrs: gc3_status_body(gc5_as_v1(idx)) })
+  codes.push({ locals: [], instrs: gc3_exhaust_body(gc5_as_v1(idx)), })
+  codes.push({ locals: [], instrs: gc5_overflow_body(idx), })
+  codes.push({ locals: [], instrs: gc3_fuel_get_body(gc5_as_v1(idx)), })
+  codes.push({ locals: [], instrs: gc3_fuel_set_body(gc5_as_v1(idx)), })
+  codes.push({ locals: [], instrs: gc3_status_body(gc5_as_v1(idx)), })
   let exports = []
   for e in m.exports {
     exports.push(e)
   }
-  exports.push({ name: "__lf_fuel_get", kind: 0x00, index: idx.fuel_get })
-  exports.push({ name: "__lf_fuel_set", kind: 0x00, index: idx.fuel_set })
-  exports.push({ name: "__lf_status", kind: 0x00, index: idx.status_fget })
+  exports.push({ name: "__lf_fuel_get", kind: 0x00, index: idx.fuel_get, })
+  exports.push({ name: "__lf_fuel_set", kind: 0x00, index: idx.fuel_set, })
+  exports.push({ name: "__lf_status", kind: 0x00, index: idx.status_fget, })
   {
     types,
     imports: m.imports,
@@ -343,7 +343,7 @@ fn gc5_is_gc(instr : @wasm.Instr) -> Bool {
 /// `cost-v1` 中成本由运行期操作数决定的 Core 指令（K6）。它们在
 /// `gc-restricted-2` 中没有对应的运行期预扣片段，必须 fail-closed，
 /// 不能按静态 0 放行。
-fn gc5_is_dynamic_core_opcode(opcode : Int) -> Bool {
+fn gc5_is_dynamic_core_opcode(opcode : Int32) -> Bool {
   opcode == 0x40 || // memory.grow
   opcode == 0xFC08 || // memory.init
   opcode == 0xFC0A || // memory.copy
@@ -362,8 +362,8 @@ fn gc5_is_dynamic_core_opcode(opcode : Int) -> Bool {
 fn gc5_core_cost(
   cm : @cost.CostModel,
   ins : @wasm.Instr,
-  imported_funcs : Int,
-) -> Int? {
+  imported_funcs : Int32,
+) -> Int32? {
   if ins.opcode >= 0xFB00 {
     return None
   }
@@ -398,7 +398,7 @@ fn gc5_core_cost(
 /// 站点截断——GC 站点自带预扣片段，位于其后的 Core 指令必须单独成段，
 /// 以免在 GC 站点 trap 之前先扣掉未执行的成本。
 priv struct Gc5CoreRun {
-  start : Int
+  start : Int32
   amount : Int64
 }
 
@@ -411,7 +411,7 @@ priv struct Gc5CoreRun {
 fn gc5_core_runs(
   instrs : Array[@wasm.Instr],
   cm : @cost.CostModel,
-  imported_funcs : Int,
+  imported_funcs : Int32,
 ) -> Array[Gc5CoreRun] raise @wasm.LfError {
   for ins in instrs {
     if !gc5_is_gc(ins) {
@@ -434,7 +434,7 @@ fn gc5_core_runs(
   }
   // 先让树解析失败显式暴露，而不是被 `plan_func` 归为“无分段”。
   let _tree = @plan.build_tree(instrs)
-  let body : @wasm.FuncBody = { locals: [], instrs }
+  let body : @wasm.FuncBody = { locals: [], instrs, }
   let plan = @plan.Planner::new(cm, imported_funcs).plan_func(0, body)
   if plan.dynamic_sites.length() > 0 {
     let (pos, _) = plan.dynamic_sites[0]
@@ -453,7 +453,7 @@ fn gc5_core_runs(
       let ins = instrs[j]
       if gc5_is_gc(ins) {
         if amount > 0L {
-          runs.push({ start: run_start, amount })
+          runs.push({ start: run_start, amount, })
         }
         run_start = j + 1
         amount = 0L
@@ -470,7 +470,7 @@ fn gc5_core_runs(
       }
     }
     if amount > 0L {
-      runs.push({ start: run_start, amount })
+      runs.push({ start: run_start, amount, })
     }
   }
   runs
@@ -483,8 +483,8 @@ fn gc5_core_runs(
 fn gc5_core_runs_coalesced(
   instrs : Array[@wasm.Instr],
   cm : @cost.CostModel,
-  imported_funcs : Int,
-  static_costs : Map[Int, Int64],
+  imported_funcs : Int32,
+  static_costs : Map[Int32, Int64],
 ) -> Array[Gc5CoreRun] raise @wasm.LfError {
   for ins in instrs {
     if !gc5_is_gc(ins) {
@@ -532,7 +532,7 @@ fn gc5_core_runs_coalesced(
       }
       if !folded {
         if !dead && amount > 0L {
-          runs.push({ start: run_start, amount })
+          runs.push({ start: run_start, amount, })
         }
         amount = 0L
         seen = false
@@ -552,7 +552,7 @@ fn gc5_core_runs_coalesced(
         dead_depth = dead_depth + 1
       }
       if amount > 0L {
-        runs.push({ start: run_start, amount })
+        runs.push({ start: run_start, amount, })
       }
       amount = 0L
       seen = false
@@ -569,7 +569,7 @@ fn gc5_core_runs_coalesced(
         amount = amount + cost.to_int64()
       }
       if amount > 0L {
-        runs.push({ start: run_start, amount })
+        runs.push({ start: run_start, amount, })
       }
       amount = 0L
       seen = false
@@ -578,7 +578,7 @@ fn gc5_core_runs_coalesced(
       }
     } else if code == 0x0B {
       if amount > 0L {
-        runs.push({ start: run_start, amount })
+        runs.push({ start: run_start, amount, })
       }
       amount = 0L
       seen = false
@@ -602,7 +602,7 @@ fn gc5_core_runs_coalesced(
         amount = amount + cost.to_int64()
       }
       if amount > 0L {
-        runs.push({ start: run_start, amount })
+        runs.push({ start: run_start, amount, })
       }
       amount = 0L
       seen = false
@@ -624,13 +624,13 @@ fn gc5_core_runs_coalesced(
     i = i + 1
   }
   if amount > 0L {
-    runs.push({ start: run_start, amount })
+    runs.push({ start: run_start, amount, })
   }
   runs
 }
 
 ///|
-fn gc5_is_core_terminator(code : Int) -> Bool {
+fn gc5_is_core_terminator(code : Int32) -> Bool {
   match code {
     0x0C | 0x0D | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 | 0xD5 | 0xD6 => true
     _ => false
@@ -638,7 +638,7 @@ fn gc5_is_core_terminator(code : Int) -> Bool {
 }
 
 ///|
-fn gc5_is_unconditional(code : Int) -> Bool {
+fn gc5_is_unconditional(code : Int32) -> Bool {
   match code {
     0x0C | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 => true
     _ => false
@@ -650,7 +650,7 @@ fn gc5_is_unconditional(code : Int) -> Bool {
 fn gc5_rescan_core_runs(
   instrs : Array[@wasm.Instr],
   cm : @cost.CostModel,
-  imported_funcs : Int,
+  imported_funcs : Int32,
 ) -> Array[Gc5CoreRun] raise @wasm.LfError {
   let runs : Array[Gc5CoreRun] = []
   let mut run_start = 0
@@ -679,7 +679,7 @@ fn gc5_rescan_core_runs(
     }
     if gc5_is_gc(ins) {
       if !dead && amount > 0L {
-        runs.push({ start: run_start, amount })
+        runs.push({ start: run_start, amount, })
       }
       amount = 0L
       seen = false
@@ -695,7 +695,7 @@ fn gc5_rescan_core_runs(
         dead_depth = dead_depth + 1
       }
       if amount > 0L {
-        runs.push({ start: run_start, amount })
+        runs.push({ start: run_start, amount, })
       }
       amount = 0L
       seen = false
@@ -709,7 +709,7 @@ fn gc5_rescan_core_runs(
         amount = amount + cost.to_int64()
       }
       if amount > 0L {
-        runs.push({ start: run_start, amount })
+        runs.push({ start: run_start, amount, })
       }
       amount = 0L
       seen = false
@@ -718,7 +718,7 @@ fn gc5_rescan_core_runs(
       }
     } else if code == 0x0B {
       if amount > 0L {
-        runs.push({ start: run_start, amount })
+        runs.push({ start: run_start, amount, })
       }
       amount = 0L
       seen = false
@@ -739,7 +739,7 @@ fn gc5_rescan_core_runs(
         amount = amount + cost.to_int64()
       }
       if amount > 0L {
-        runs.push({ start: run_start, amount })
+        runs.push({ start: run_start, amount, })
       }
       amount = 0L
       seen = false
@@ -758,7 +758,7 @@ fn gc5_rescan_core_runs(
     i = i + 1
   }
   if amount > 0L {
-    runs.push({ start: run_start, amount })
+    runs.push({ start: run_start, amount, })
   }
   runs
 }
@@ -768,11 +768,12 @@ fn gc5_rescan_core_runs(
 fn gc5_core_charge_count_independent(
   m : @wasm.Module,
   cm : @cost.CostModel,
-  imported_funcs : Int,
-) -> Int raise @wasm.LfError {
+  imported_funcs : Int32,
+) -> Int32 raise @wasm.LfError {
   let mut count = 0
   for body in m.codes {
-    count = count + gc5_rescan_core_runs(body.instrs, cm, imported_funcs).length()
+    count = count +
+      gc5_rescan_core_runs(body.instrs, cm, imported_funcs).length()
   }
   count
 }
@@ -780,7 +781,9 @@ fn gc5_core_charge_count_independent(
 ///|
 /// 公开的 Core 预扣汇总：返回 (站点数, 静态成本总额)。运行期报告用它把
 /// Core 指令的预扣计入 `site_count` 与 `static_cost_total`。
-pub fn gc_core_charge_summary_v2(bytes : Bytes) -> (Int, Int64) raise @wasm.LfError {
+pub fn gc_core_charge_summary_v2(
+  bytes : Bytes,
+) -> (Int32, Int64) raise @wasm.LfError {
   let m = @wasm.decode_module_gc_v2(bytes)
   let cm = @cost.default_cost_model()
   let imported_funcs = m.imported_func_count()
@@ -796,13 +799,15 @@ pub fn gc_core_charge_summary_v2(bytes : Bytes) -> (Int, Int64) raise @wasm.LfEr
 }
 
 ///|
-fn gc5_site_key(body_index : Int, offset : Int) -> String {
+fn gc5_site_key(body_index : Int32, offset : Int32) -> String {
   body_index.to_string() + ":" + offset.to_string()
 }
 
 ///|
 /// 站点检查点、单位与成本由成本站点报告给出；负长度和溢出站点 fail-closed。
-fn gc5_site_from_cost(site : GcCostSite) -> GcInstrument2Site raise @wasm.LfError {
+fn gc5_site_from_cost(
+  site : GcCostSite,
+) -> GcInstrument2Site raise @wasm.LfError {
   let rule = match gc_cost_rule_v2(site.subopcode) {
     Some(value) => value
     None =>
@@ -864,7 +869,9 @@ fn gc5_site_from_cost(site : GcCostSite) -> GcInstrument2Site raise @wasm.LfErro
 
 ///|
 /// 插桩 `gc-restricted-2` 模块；输入必须是规范编码。
-pub fn gc_instrument_v2(bytes : Bytes) -> (Bytes, GcInstrument2Report) raise @wasm.LfError {
+pub fn gc_instrument_v2(
+  bytes : Bytes,
+) -> (Bytes, GcInstrument2Report) raise @wasm.LfError {
   gc_instrument_v2_opts(bytes, false)
 }
 
@@ -878,8 +885,7 @@ pub fn gc_instrument_v2_opts(
   let canonical = @wasm.encode_module(m)
   if canonical != bytes {
     raise @wasm.LfError::Unsupported(
-      "module encoding is not canonical; erase equivalence cannot be proven",
-      -1,
+      "module encoding is not canonical; erase equivalence cannot be proven", -1,
     )
   }
   let reserved = ["__lf_fuel_get", "__lf_fuel_set", "__lf_status"]
@@ -893,12 +899,11 @@ pub fn gc_instrument_v2_opts(
   let costs = gc_cost_sites_v2(bytes)
   if costs.sites.length() == 0 {
     raise @wasm.LfError::Unsupported(
-      "module has no gc-restricted-2 cost sites",
-      -1,
+      "module has no gc-restricted-2 cost sites", -1,
     )
   }
   let sites : Array[GcInstrument2Site] = []
-  let site_index : Map[String, Int] = Map([])
+  let site_index : Map[String, Int32] = Map([])
   let mut static_total : Int64 = 0L
   let mut runtime_count = 0
   for item in costs.sites {
@@ -934,7 +939,7 @@ pub fn gc_instrument_v2_opts(
   let mut fi = 0
   while fi < m.codes.length() {
     let body = m.codes[fi]
-    let static_costs : Map[Int, Int64] = Map([])
+    let static_costs : Map[Int32, Int64] = Map([])
     if coalesce {
       let mut sj = 0
       for ins in body.instrs {
@@ -965,9 +970,13 @@ pub fn gc_instrument_v2_opts(
     for ins in body.instrs {
       instruction_count = instruction_count + 1
       if precharge[ji] > 0L {
-        for fragment in gc5_eager_fragment(
-          idx.fuel_global, idx.exhaust_func, precharge[ji], ins.offset,
-        ) {
+        for
+          fragment in gc5_eager_fragment(
+            idx.fuel_global,
+            idx.exhaust_func,
+            precharge[ji],
+            ins.offset,
+          ) {
           instrs.push(fragment)
         }
       }
@@ -983,9 +992,13 @@ pub fn gc_instrument_v2_opts(
           match site.cost {
             Some(amount) =>
               if !coalesce {
-                for fragment in gc5_eager_fragment(
-                  idx.fuel_global, idx.exhaust_func, amount, ins.offset,
-                ) {
+                for
+                  fragment in gc5_eager_fragment(
+                    idx.fuel_global,
+                    idx.exhaust_func,
+                    amount,
+                    ins.offset,
+                  ) {
                   instrs.push(fragment)
                 }
               }
@@ -998,35 +1011,35 @@ pub fn gc_instrument_v2_opts(
                     site.offset,
                   )
               }
-              for fragment in gc5_runtime_fragment(
-                idx, rule.base, rule.per_unit, ins.offset,
-              ) {
+              for
+                fragment in gc5_runtime_fragment(
+                  idx,
+                  rule.base,
+                  rule.per_unit,
+                  ins.offset,
+                ) {
                 instrs.push(fragment)
               }
             }
           }
           inserted = inserted + 1
         }
-        None => {
+        None =>
           if ins.opcode >= 0xFB00 {
             raise @wasm.LfError::Unsupported(
               "GC instruction without a gc-cost-v2 rule: " + ins.name,
               ins.offset,
             )
           }
-        }
       }
       instrs.push(ins)
       ji = ji + 1
     }
-    new_codes.push({ locals: body.locals, instrs })
+    new_codes.push({ locals: body.locals, instrs, })
     fi = fi + 1
   }
   if inserted != sites.length() {
-    raise @wasm.LfError::Malformed(
-      "scan and decoder disagree on GC sites",
-      -1,
-    )
+    raise @wasm.LfError::Malformed("scan and decoder disagree on GC sites", -1)
   }
   let out = gc5_append_layout(m, idx, new_codes)
   let metered = @wasm.encode_module(out)
@@ -1038,7 +1051,11 @@ pub fn gc_instrument_v2_opts(
   } else {
     GC_INSTRUMENT2_STATUS_STATIC
   }
-  let static_cost_total = if runtime_count > 0 { None } else { Some(static_total) }
+  let static_cost_total = if runtime_count > 0 {
+    None
+  } else {
+    Some(static_total)
+  }
   let mut runtime_operand = GC_INSTRUMENT2_RUNTIME_OPERAND
   if runtime_count == 0 {
     runtime_operand = "-"
@@ -1090,7 +1107,10 @@ pub fn gc_instrument_v2_opts(
     sites,
     report_sha256: "",
   }
-  let report = { ..draft, report_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())) }
+  let report = {
+    ..draft,
+    report_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())),
+  }
   (metered, report)
 }
 
@@ -1098,7 +1118,7 @@ pub fn gc_instrument_v2_opts(
 /// 匹配运行期扣费片段；返回 `Some((base, per_unit, threshold))`。
 fn gc5_match_runtime(
   instrs : Array[@wasm.Instr],
-  i : Int,
+  i : Int32,
   idx : Gc5Indices,
 ) -> (Int64, Int64, Int64)? {
   if i + 24 >= instrs.length() {
@@ -1130,7 +1150,8 @@ fn gc5_match_runtime(
     instrs[i + 7].opcode != 0x0B {
     return None
   }
-  if instrs[i + 8].opcode != 0x23 || gc3_imm_idx(instrs[i + 8].imm) != Some(fuel) {
+  if instrs[i + 8].opcode != 0x23 ||
+    gc3_imm_idx(instrs[i + 8].imm) != Some(fuel) {
     return None
   }
   let per_unit = match gc3_imm_i64(instrs[i + 9].imm) {
@@ -1140,7 +1161,8 @@ fn gc5_match_runtime(
   if instrs[i + 9].opcode != 0x42 {
     return None
   }
-  if instrs[i + 10].opcode != 0x23 || gc3_imm_idx(instrs[i + 10].imm) != Some(len) {
+  if instrs[i + 10].opcode != 0x23 ||
+    gc3_imm_idx(instrs[i + 10].imm) != Some(len) {
     return None
   }
   if instrs[i + 11].opcode != 0xAD || instrs[i + 12].opcode != 0x7E {
@@ -1150,17 +1172,21 @@ fn gc5_match_runtime(
     Some(value) => value
     None => return None
   }
-  if instrs[i + 13].opcode != 0x42 || instrs[i + 14].opcode != 0x7C ||
+  if instrs[i + 13].opcode != 0x42 ||
+    instrs[i + 14].opcode != 0x7C ||
     instrs[i + 15].opcode != 0x7D {
     return None
   }
-  if instrs[i + 16].opcode != 0x24 || gc3_imm_idx(instrs[i + 16].imm) != Some(fuel) {
+  if instrs[i + 16].opcode != 0x24 ||
+    gc3_imm_idx(instrs[i + 16].imm) != Some(fuel) {
     return None
   }
-  if instrs[i + 17].opcode != 0x23 || gc3_imm_idx(instrs[i + 17].imm) != Some(fuel) {
+  if instrs[i + 17].opcode != 0x23 ||
+    gc3_imm_idx(instrs[i + 17].imm) != Some(fuel) {
     return None
   }
-  if instrs[i + 18].opcode != 0x42 || gc3_imm_i64(instrs[i + 18].imm) != Some(0L) ||
+  if instrs[i + 18].opcode != 0x42 ||
+    gc3_imm_i64(instrs[i + 18].imm) != Some(0L) ||
     instrs[i + 19].opcode != 0x53 {
     return None
   }
@@ -1172,7 +1198,8 @@ fn gc5_match_runtime(
     instrs[i + 22].opcode != 0x0B {
     return None
   }
-  if instrs[i + 23].opcode != 0x23 || gc3_imm_idx(instrs[i + 23].imm) != Some(len) {
+  if instrs[i + 23].opcode != 0x23 ||
+    gc3_imm_idx(instrs[i + 23].imm) != Some(len) {
     return None
   }
   Some((base, per_unit, threshold))
@@ -1193,18 +1220,18 @@ fn gc5_void_if(instr : @wasm.Instr) -> Bool {
 /// 擦除阶段记录到的一枚预扣片段，按逻辑位置（擦除后指令流的下标）登记。
 priv enum Gc5ErasedCharge {
   /// Core 分段预扣：擦除后下标、金额、片段偏移
-  Core(Int, Int64, Int)
+  Core(Int32, Int64, Int32)
   /// GC 静态预扣：擦除后下标、子操作码、金额、片段偏移
-  GcStatic(Int, Int, Int64, Int)
+  GcStatic(Int32, Int32, Int64, Int32)
   /// GC 运行期预扣：擦除后下标、子操作码、base、per_unit、阈值、片段偏移
-  GcRuntime(Int, Int, Int64, Int64, Int64, Int)
+  GcRuntime(Int32, Int32, Int64, Int64, Int64, Int32)
 }
 
 ///|
 /// 独立重建的 GC 站点预期扣费。
 priv enum Gc5ExpectedCharge {
   Static(Int64)
-  Runtime(Int, Int, Int64)
+  Runtime(Int32, Int32, Int64)
 }
 
 ///|
@@ -1215,7 +1242,7 @@ priv enum Gc5ExpectedCharge {
 /// 其余 `operand-length` 站点走运行期片段。
 fn gc5_gc_expect(
   instrs : Array[@wasm.Instr],
-  j : Int,
+  j : Int32,
   rule : GcCostRule,
 ) -> Gc5ExpectedCharge raise @wasm.LfError {
   let offset = instrs[j].offset
@@ -1225,8 +1252,7 @@ fn gc5_gc_expect(
         Some(amount) => Gc5ExpectedCharge::Static(amount)
         None =>
           raise @wasm.LfError::Malformed(
-            "gc-cost-v2 rule cannot price a static site",
-            offset,
+            "gc-cost-v2 rule cannot price a static site", offset,
           )
       }
     GcCostSource::ImmediateCount =>
@@ -1236,25 +1262,18 @@ fn gc5_gc_expect(
             Some(amount) => Gc5ExpectedCharge::Static(amount)
             None =>
               raise @wasm.LfError::Malformed(
-                "gc-cost-v2 immediate count overflows",
-                offset,
+                "gc-cost-v2 immediate count overflows", offset,
               )
           }
         _ =>
           raise @wasm.LfError::Malformed(
-            "immediate-count site has no element count",
-            offset,
+            "immediate-count site has no element count", offset,
           )
       }
     GcCostSource::OperandLength(_) => {
       let literal = if j > 0 && instrs[j - 1].opcode == 0x41 {
         match instrs[j - 1].imm {
-          @wasm.Imm::I32(value) =>
-            if value >= 0 {
-              Some(value)
-            } else {
-              None
-            }
+          @wasm.Imm::I32(value) => if value >= 0 { Some(value) } else { None }
           _ => None
         }
       } else {
@@ -1266,8 +1285,7 @@ fn gc5_gc_expect(
             Some(amount) => Gc5ExpectedCharge::Static(amount)
             None =>
               raise @wasm.LfError::Malformed(
-                "gc-cost-v2 operand length overflows",
-                offset,
+                "gc-cost-v2 operand length overflows", offset,
               )
           }
         None =>
@@ -1285,7 +1303,7 @@ fn gc5_gc_expect(
 /// 静态 GC 站点报告里的 `units`；运行期站点为 `None`。
 fn gc5_gc_units(
   instrs : Array[@wasm.Instr],
-  j : Int,
+  j : Int32,
   rule : GcCostRule,
 ) -> Int64? {
   match rule.source {
@@ -1318,13 +1336,13 @@ fn gc5_gc_units(
 fn gc5_expect_charges(
   instrs : Array[@wasm.Instr],
   cm : @cost.CostModel,
-  imported_funcs : Int,
-) -> (Map[Int, Int64], Map[Int, Gc5ExpectedCharge]) raise @wasm.LfError {
-  let core : Map[Int, Int64] = Map([])
+  imported_funcs : Int32,
+) -> (Map[Int32, Int64], Map[Int32, Gc5ExpectedCharge]) raise @wasm.LfError {
+  let core : Map[Int32, Int64] = Map([])
   for run in gc5_rescan_core_runs(instrs, cm, imported_funcs) {
     core.set(run.start, run.amount)
   }
-  let gc : Map[Int, Gc5ExpectedCharge] = Map([])
+  let gc : Map[Int32, Gc5ExpectedCharge] = Map([])
   let mut j = 0
   for ins in instrs {
     if gc5_is_gc(ins) {
@@ -1361,9 +1379,9 @@ fn gc5_rule_for_site(ins : @wasm.Instr) -> GcCostRule raise @wasm.LfError {
 /// 追加一条擦除阶段识别到的 GC 站点记录。
 fn gc5_push_site(
   sites : Array[GcInstrument2Site],
-  body_index : Int,
+  body_index : Int32,
   ins : @wasm.Instr,
-  sub : Int,
+  sub : Int32,
   checkpoint : String,
   units : Int64?,
   cost : Int64?,
@@ -1389,12 +1407,12 @@ fn gc5_push_site(
 /// 擦除一个函数体中的全部 v2 片段。
 fn gc5_strip_body(
   body : @wasm.FuncBody,
-  body_index : Int,
+  body_index : Int32,
   idx : Gc5Indices,
   sites : Array[GcInstrument2Site],
   cm : @cost.CostModel,
-  imported_funcs : Int,
-) -> (Array[@wasm.Instr], Int) raise @wasm.LfError {
+  imported_funcs : Int32,
+) -> (Array[@wasm.Instr], Int32) raise @wasm.LfError {
   let out : Array[@wasm.Instr] = []
   let records : Array[Gc5ErasedCharge] = []
   let instrs = body.instrs
@@ -1403,8 +1421,11 @@ fn gc5_strip_body(
   let mut core_count = 0
   while i < instrs.length() {
     if pending &&
-      (gc3_match_fragment(instrs, i, idx.fuel_global, idx.exhaust_func) is Some(_) ||
-       gc5_match_runtime(instrs, i, idx) is Some(_)) {
+      (
+        gc3_match_fragment(instrs, i, idx.fuel_global, idx.exhaust_func)
+        is Some(_) ||
+        gc5_match_runtime(instrs, i, idx) is Some(_)
+      ) {
       raise @wasm.LfError::Malformed(
         "charge fragment is stacked after another fragment",
         instrs[i].offset,
@@ -1436,7 +1457,7 @@ fn gc5_strip_body(
         pending = true
         i = next
       }
-      None => {
+      None =>
         match gc5_match_runtime(instrs, i, idx) {
           Some((base, per_unit, threshold)) => {
             let next = i + 24
@@ -1465,13 +1486,11 @@ fn gc5_strip_body(
             i = i + 1
           }
         }
-      }
     }
   }
   if pending {
     raise @wasm.LfError::Malformed(
-      "charge fragment is not followed by an instruction",
-      -1,
+      "charge fragment is not followed by an instruction", -1,
     )
   }
   // 独立重建整段函数体的期望扣费点：Core 分段（`cost-v1` R1–R6，遇到 GC
@@ -1479,29 +1498,26 @@ fn gc5_strip_body(
   // 金额必须与重建结果一致——这样才不能把片段挪出循环或堆叠而不改变擦除
   // 字节。
   let (core_exp, gc_exp) = gc5_expect_charges(out, cm, imported_funcs)
-  let core_seen : Map[Int, Bool] = Map([])
-  let gc_seen : Map[Int, Bool] = Map([])
+  let core_seen : Map[Int32, Bool] = Map([])
+  let gc_seen : Map[Int32, Bool] = Map([])
   for record in records {
     match record {
       Gc5ErasedCharge::Core(index, amount, offset) => {
         if core_seen.contains(index) {
           raise @wasm.LfError::Malformed(
-            "duplicate core charge fragment",
-            offset,
+            "duplicate core charge fragment", offset,
           )
         }
         match core_exp.get(index) {
           Some(expected) =>
             if expected != amount {
               raise @wasm.LfError::Malformed(
-                "core charge fragment amount does not match cost-v1 segments",
-                offset,
+                "core charge fragment amount does not match cost-v1 segments", offset,
               )
             }
           None =>
             raise @wasm.LfError::Malformed(
-              "core charge fragment is not at a cost-v1 segment start",
-              offset,
+              "core charge fragment is not at a cost-v1 segment start", offset,
             )
         }
         core_seen.set(index, true)
@@ -1511,30 +1527,27 @@ fn gc5_strip_body(
         if gc_seen.contains(index) {
           raise @wasm.LfError::Malformed("duplicate GC charge fragment", offset)
         }
-        if index >= out.length() || !gc5_is_gc(out[index]) ||
+        if index >= out.length() ||
+          !gc5_is_gc(out[index]) ||
           out[index].opcode - 0xFB00 != sub {
           raise @wasm.LfError::Malformed(
-            "charge fragment is not followed by the matching GC instruction",
-            offset,
+            "charge fragment is not followed by the matching GC instruction", offset,
           )
         }
         match gc_exp.get(index) {
           Some(Gc5ExpectedCharge::Static(expected)) =>
             if expected != amount {
               raise @wasm.LfError::Malformed(
-                "charge fragment amount does not match gc-cost-v2",
-                offset,
+                "charge fragment amount does not match gc-cost-v2", offset,
               )
             }
           Some(Gc5ExpectedCharge::Runtime(_, _, _)) =>
             raise @wasm.LfError::Malformed(
-              "runtime site was instrumented as a static charge",
-              offset,
+              "runtime site was instrumented as a static charge", offset,
             )
           None =>
             raise @wasm.LfError::Malformed(
-              "GC charge fragment is not at a gc-cost-v2 site",
-              offset,
+              "GC charge fragment is not at a gc-cost-v2 site", offset,
             )
         }
         let rule = gc5_rule_for_site(out[index])
@@ -1554,34 +1567,32 @@ fn gc5_strip_body(
       Gc5ErasedCharge::GcRuntime(index, sub, base, per_unit, threshold, offset) => {
         if gc_seen.contains(index) {
           raise @wasm.LfError::Malformed(
-            "duplicate GC runtime fragment",
-            offset,
+            "duplicate GC runtime fragment", offset,
           )
         }
-        if index >= out.length() || !gc5_is_gc(out[index]) ||
+        if index >= out.length() ||
+          !gc5_is_gc(out[index]) ||
           out[index].opcode - 0xFB00 != sub {
           raise @wasm.LfError::Malformed(
-            "runtime fragment is not followed by the matching GC instruction",
-            offset,
+            "runtime fragment is not followed by the matching GC instruction", offset,
           )
         }
         match gc_exp.get(index) {
           Some(Gc5ExpectedCharge::Runtime(eb, ep, et)) =>
-            if eb.to_int64() != base || ep.to_int64() != per_unit || et != threshold {
+            if eb.to_int64() != base ||
+              ep.to_int64() != per_unit ||
+              et != threshold {
               raise @wasm.LfError::Malformed(
-                "runtime fragment does not match gc-cost-v2",
-                offset,
+                "runtime fragment does not match gc-cost-v2", offset,
               )
             }
           Some(Gc5ExpectedCharge::Static(_)) =>
             raise @wasm.LfError::Malformed(
-              "static site was instrumented as a runtime charge",
-              offset,
+              "static site was instrumented as a runtime charge", offset,
             )
           None =>
             raise @wasm.LfError::Malformed(
-              "runtime fragment is not at a gc-cost-v2 site",
-              offset,
+              "runtime fragment is not at a gc-cost-v2 site", offset,
             )
         }
         let rule = gc5_rule_for_site(out[index])
@@ -1602,17 +1613,13 @@ fn gc5_strip_body(
   }
   for key in core_exp.keys() {
     if !core_seen.contains(key) {
-      raise @wasm.LfError::Malformed(
-        "core segment has no charge fragment",
-        -1,
-      )
+      raise @wasm.LfError::Malformed("core segment has no charge fragment", -1)
     }
   }
   for key in gc_exp.keys() {
     if !gc_seen.contains(key) {
       raise @wasm.LfError::Malformed(
-        "GC instruction has no charge fragment",
-        -1,
+        "GC instruction has no charge fragment", -1,
       )
     }
   }
@@ -1623,11 +1630,11 @@ fn gc5_strip_body(
 /// 校验模块末尾的 `gc-metering-layout-v2`。
 fn gc5_validate_layout(
   m : @wasm.Module,
-  orig_types : Int,
-  orig_funcs : Int,
-  orig_globals : Int,
-  orig_exports : Int,
-  orig_codes : Int,
+  orig_types : Int32,
+  orig_funcs : Int32,
+  orig_globals : Int32,
+  orig_exports : Int32,
+  orig_codes : Int32,
 ) -> Unit raise @wasm.LfError {
   if m.types.length() != orig_types + 4 ||
     m.funcs.length() != orig_funcs + 5 ||
@@ -1635,16 +1642,14 @@ fn gc5_validate_layout(
     m.exports.length() != orig_exports + 3 ||
     m.codes.length() != orig_codes + 5 {
     raise @wasm.LfError::Malformed(
-      "module does not carry gc-metering-layout-v2 appends",
-      -1,
+      "module does not carry gc-metering-layout-v2 appends", -1,
     )
   }
   let mut k = 0
   while k < 4 {
     if m.types[orig_types + k] != gc3_layout_type_bytes(k) {
       raise @wasm.LfError::Malformed(
-        "gc-metering-layout-v2 type entry mismatch",
-        -1,
+        "gc-metering-layout-v2 type entry mismatch", -1,
       )
     }
     k = k + 1
@@ -1662,16 +1667,14 @@ fn gc5_validate_layout(
     m.funcs[orig_funcs + 3] != t_base + 2 ||
     m.funcs[orig_funcs + 4] != t_base + 3 {
     raise @wasm.LfError::Malformed(
-      "gc-metering-layout-v2 function type index mismatch",
-      -1,
+      "gc-metering-layout-v2 function type index mismatch", -1,
     )
   }
   if m.globals[orig_globals] != gc3_global_i64(GC_INSTRUMENT_START_FUEL) ||
     m.globals[orig_globals + 1] != gc3_global_i32(0) ||
     m.globals[orig_globals + 2] != gc3_global_i32(0) {
     raise @wasm.LfError::Malformed(
-      "gc-metering-layout-v2 global entry mismatch",
-      -1,
+      "gc-metering-layout-v2 global entry mismatch", -1,
     )
   }
   let idx = gc5_indices(
@@ -1683,12 +1686,17 @@ fn gc5_validate_layout(
   let e0 = m.exports[orig_exports]
   let e1 = m.exports[orig_exports + 1]
   let e2 = m.exports[orig_exports + 2]
-  if e0.name != "__lf_fuel_get" || e0.kind != b'\x00' || e0.index != idx.fuel_get ||
-    e1.name != "__lf_fuel_set" || e1.kind != b'\x00' || e1.index != idx.fuel_set ||
-    e2.name != "__lf_status" || e2.kind != b'\x00' || e2.index != idx.status_fget {
+  if e0.name != "__lf_fuel_get" ||
+    e0.kind != b'\x00' ||
+    e0.index != idx.fuel_get ||
+    e1.name != "__lf_fuel_set" ||
+    e1.kind != b'\x00' ||
+    e1.index != idx.fuel_set ||
+    e2.name != "__lf_status" ||
+    e2.kind != b'\x00' ||
+    e2.index != idx.status_fget {
     raise @wasm.LfError::Malformed(
-      "gc-metering-layout-v2 export entry mismatch",
-      -1,
+      "gc-metering-layout-v2 export entry mismatch", -1,
     )
   }
   gc3_compare_body(m.codes[orig_codes], gc3_exhaust_body(gc5_as_v1(idx)))
@@ -1699,15 +1707,16 @@ fn gc5_validate_layout(
 }
 
 ///|
-fn gc5_erase_module(metered : @wasm.Module) -> (@wasm.Module, Array[GcInstrument2Site], Int, Int) raise @wasm.LfError {
+fn gc5_erase_module(
+  metered : @wasm.Module,
+) -> (@wasm.Module, Array[GcInstrument2Site], Int32, Int32) raise @wasm.LfError {
   if metered.types.length() < 4 ||
     metered.funcs.length() < 5 ||
     metered.globals.length() < 3 ||
     metered.exports.length() < 3 ||
     metered.codes.length() < 5 {
     raise @wasm.LfError::Malformed(
-      "module does not carry gc-metering-layout-v2 appends",
-      -1,
+      "module does not carry gc-metering-layout-v2 appends", -1,
     )
   }
   let orig_types = metered.types.length() - 4
@@ -1736,7 +1745,7 @@ fn gc5_erase_module(metered : @wasm.Module) -> (@wasm.Module, Array[GcInstrument
       body, fi, idx, sites, cm, imported_funcs,
     )
     core_count = core_count + body_core
-    erased_codes.push({ locals: body.locals, instrs })
+    erased_codes.push({ locals: body.locals, instrs, })
     fi = fi + 1
   }
   let types = []
@@ -1786,11 +1795,15 @@ pub fn gc_erase_v2(metered : Bytes) -> Bytes raise @wasm.LfError {
 
 ///|
 fn gc5_site_equal(a : GcInstrument2Site, b : GcInstrument2Site) -> Bool {
-  a.body_index == b.body_index && a.subopcode == b.subopcode &&
-  a.name == b.name && a.checkpoint == b.checkpoint &&
-  a.units == b.units && a.cost == b.cost &&
+  a.body_index == b.body_index &&
+  a.subopcode == b.subopcode &&
+  a.name == b.name &&
+  a.checkpoint == b.checkpoint &&
+  a.units == b.units &&
+  a.cost == b.cost &&
   a.runtime_operand == b.runtime_operand &&
-  a.zero_length == b.zero_length && a.overflow == b.overflow &&
+  a.zero_length == b.zero_length &&
+  a.overflow == b.overflow &&
   a.trap_order == b.trap_order
 }
 
@@ -1904,7 +1917,9 @@ fn gc5_check_prefix(
 
 ///|
 /// 从第二实现的成本站点重建期望站点；不可插桩的站点直接拒绝。
-fn gc5_expected_sites(bytes : Bytes) -> Array[GcInstrument2Site] raise @wasm.LfError {
+fn gc5_expected_sites(
+  bytes : Bytes,
+) -> Array[GcInstrument2Site] raise @wasm.LfError {
   let costs = gc_cost_sites_second_v2(bytes)
   let sites : Array[GcInstrument2Site] = []
   for item in costs.sites {
@@ -1928,7 +1943,9 @@ pub fn gc_instrument_check_v2(
   }
   let core_cm = @cost.default_cost_model()
   let expected_core = gc5_core_charge_count_independent(
-    orig, core_cm, orig.imported_func_count(),
+    orig,
+    core_cm,
+    orig.imported_func_count(),
   )
   let mut erased_bytes = b""
   let mut found : Array[GcInstrument2Site] = []
@@ -1983,11 +2000,7 @@ pub fn gc_instrument_check_v2(
     }
   }
   let model = gc_cost_model_report_v2()
-  let erased_sha = if erase_ok {
-    @cert.sha256_hex(erased_bytes)
-  } else {
-    ""
-  }
+  let erased_sha = if erase_ok { @cert.sha256_hex(erased_bytes) } else { "" }
   let status = if mismatches.length() == 0 && erased_equal {
     GC_INSTRUMENT2_CHECK_STATUS
   } else {
@@ -2013,7 +2026,7 @@ pub fn gc_instrument_check_v2(
     mismatches,
     check_sha256: "",
   }
-  { ..draft, check_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())) }
+  { ..draft, check_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())), }
 }
 
 ///|
@@ -2070,7 +2083,7 @@ pub fn gc_run_report_build_v2(
     incomparable,
     run_sha256: "",
   }
-  { ..draft, run_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())) }
+  { ..draft, run_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())), }
 }
 
 ///|
@@ -2091,11 +2104,28 @@ fn gc5_json_str_opt(value : String?) -> String {
 
 ///|
 pub fn GcInstrument2Site::canonical(self : GcInstrument2Site) -> String {
-  "site|" + self.body_index.to_string() + "|" + self.offset.to_string() + "|" +
-  self.subopcode.to_string() + "|" + self.name + "|" + self.checkpoint + "|" +
-  gc5_json_opt(self.units) + "|" + gc5_json_opt(self.cost) + "|" +
-  gc5_json_str_opt(self.runtime_operand) + "|" + self.zero_length + "|" +
-  self.overflow + "|" + self.trap_order
+  "site|" +
+  self.body_index.to_string() +
+  "|" +
+  self.offset.to_string() +
+  "|" +
+  self.subopcode.to_string() +
+  "|" +
+  self.name +
+  "|" +
+  self.checkpoint +
+  "|" +
+  gc5_json_opt(self.units) +
+  "|" +
+  gc5_json_opt(self.cost) +
+  "|" +
+  gc5_json_str_opt(self.runtime_operand) +
+  "|" +
+  self.zero_length +
+  "|" +
+  self.overflow +
+  "|" +
+  self.trap_order
 }
 
 ///|
@@ -2103,7 +2133,9 @@ pub fn GcInstrument2Report::canonical(self : GcInstrument2Report) -> String {
   let b = StringBuilder()
   b.write_string("gc-instrument-v2\n")
   b.write_string("profile|" + self.profile_version + "\n")
-  b.write_string("cost_model|" + self.cost_model + "|" + self.cost_model_sha256 + "\n")
+  b.write_string(
+    "cost_model|" + self.cost_model + "|" + self.cost_model_sha256 + "\n",
+  )
   b.write_string("layout|" + self.layout_id + "|" + self.layout_sha256 + "\n")
   b.write_string("status|" + self.status + "\n")
   b.write_string("original|" + self.original_sha256 + "\n")
@@ -2116,9 +2148,15 @@ pub fn GcInstrument2Report::canonical(self : GcInstrument2Report) -> String {
   b.write_string("precharge|" + self.precharge_sites.to_string() + "\n")
   b.write_string("runtime|" + self.runtime_sites.to_string() + "\n")
   b.write_string("charge_points|" + self.charge_points.to_string() + "\n")
-  b.write_string("static_cost_total|" + gc5_json_opt(self.static_cost_total) + "\n")
-  b.write_string("core_charge_sites|" + self.core_charge_sites.to_string() + "\n")
-  b.write_string("core_static_cost_total|" + self.core_static_cost_total.to_string() + "\n")
+  b.write_string(
+    "static_cost_total|" + gc5_json_opt(self.static_cost_total) + "\n",
+  )
+  b.write_string(
+    "core_charge_sites|" + self.core_charge_sites.to_string() + "\n",
+  )
+  b.write_string(
+    "core_static_cost_total|" + self.core_static_cost_total.to_string() + "\n",
+  )
   b.write_string("runtime_operand|" + self.runtime_operand + "\n")
   let ready = if self.receipt_ready { "true" } else { "false" }
   b.write_string("receipt_ready|" + ready + "\n")
@@ -2133,26 +2171,52 @@ pub fn GcInstrument2Report::to_json(self : GcInstrument2Report) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"cost_model\": " + json_q(self.cost_model) + ",\n")
-  b.write_string("  \"cost_model_sha256\": " + json_q(self.cost_model_sha256) + ",\n")
+  b.write_string(
+    "  \"cost_model_sha256\": " + json_q(self.cost_model_sha256) + ",\n",
+  )
   b.write_string("  \"layout_id\": " + json_q(self.layout_id) + ",\n")
   b.write_string("  \"layout_sha256\": " + json_q(self.layout_sha256) + ",\n")
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
-  b.write_string("  \"original_sha256\": " + json_q(self.original_sha256) + ",\n")
-  b.write_string("  \"instrumented_sha256\": " + json_q(self.instrumented_sha256) + ",\n")
+  b.write_string(
+    "  \"original_sha256\": " + json_q(self.original_sha256) + ",\n",
+  )
+  b.write_string(
+    "  \"instrumented_sha256\": " + json_q(self.instrumented_sha256) + ",\n",
+  )
   b.write_string("  \"erased_sha256\": " + json_q(self.erased_sha256) + ",\n")
   b.write_string("  \"start_fuel\": " + self.start_fuel.to_string() + ",\n")
   b.write_string("  \"body_count\": " + self.body_count.to_string() + ",\n")
-  b.write_string("  \"instruction_count\": " + self.instruction_count.to_string() + ",\n")
+  b.write_string(
+    "  \"instruction_count\": " + self.instruction_count.to_string() + ",\n",
+  )
   b.write_string("  \"site_count\": " + self.site_count.to_string() + ",\n")
-  b.write_string("  \"precharge_sites\": " + self.precharge_sites.to_string() + ",\n")
-  b.write_string("  \"runtime_sites\": " + self.runtime_sites.to_string() + ",\n")
-  b.write_string("  \"charge_points\": " + self.charge_points.to_string() + ",\n")
-  b.write_string("  \"static_cost_total\": " + gc5_json_opt(self.static_cost_total) + ",\n")
-  b.write_string("  \"core_charge_sites\": " + self.core_charge_sites.to_string() + ",\n")
-  b.write_string("  \"core_static_cost_total\": " + self.core_static_cost_total.to_string() + ",\n")
-  b.write_string("  \"runtime_operand\": " + json_q(self.runtime_operand) + ",\n")
+  b.write_string(
+    "  \"precharge_sites\": " + self.precharge_sites.to_string() + ",\n",
+  )
+  b.write_string(
+    "  \"runtime_sites\": " + self.runtime_sites.to_string() + ",\n",
+  )
+  b.write_string(
+    "  \"charge_points\": " + self.charge_points.to_string() + ",\n",
+  )
+  b.write_string(
+    "  \"static_cost_total\": " + gc5_json_opt(self.static_cost_total) + ",\n",
+  )
+  b.write_string(
+    "  \"core_charge_sites\": " + self.core_charge_sites.to_string() + ",\n",
+  )
+  b.write_string(
+    "  \"core_static_cost_total\": " +
+    self.core_static_cost_total.to_string() +
+    ",\n",
+  )
+  b.write_string(
+    "  \"runtime_operand\": " + json_q(self.runtime_operand) + ",\n",
+  )
   let ready = if self.receipt_ready { "true" } else { "false" }
   b.write_string("  \"receipt_ready\": " + ready + ",\n")
   b.write_string("  \"sites\": [")
@@ -2169,7 +2233,9 @@ pub fn GcInstrument2Report::to_json(self : GcInstrument2Report) -> String {
     b.write_string(", \"checkpoint\": " + json_q(site.checkpoint))
     b.write_string(", \"units\": " + gc5_json_opt(site.units))
     b.write_string(", \"cost\": " + gc5_json_opt(site.cost))
-    b.write_string(", \"runtime_operand\": " + gc5_json_str_opt(site.runtime_operand))
+    b.write_string(
+      ", \"runtime_operand\": " + gc5_json_str_opt(site.runtime_operand),
+    )
     b.write_string(", \"zero_length\": " + json_q(site.zero_length))
     b.write_string(", \"overflow\": " + json_q(site.overflow))
     b.write_string(", \"trap_order\": " + json_q(site.trap_order))
@@ -2183,11 +2249,15 @@ pub fn GcInstrument2Report::to_json(self : GcInstrument2Report) -> String {
 }
 
 ///|
-pub fn GcInstrument2CheckReport::canonical(self : GcInstrument2CheckReport) -> String {
+pub fn GcInstrument2CheckReport::canonical(
+  self : GcInstrument2CheckReport,
+) -> String {
   let b = StringBuilder()
   b.write_string("gc-instrument-check-v2\n")
   b.write_string("profile|" + self.profile_version + "\n")
-  b.write_string("cost_model|" + self.cost_model + "|" + self.cost_model_sha256 + "\n")
+  b.write_string(
+    "cost_model|" + self.cost_model + "|" + self.cost_model_sha256 + "\n",
+  )
   b.write_string("layout|" + self.layout_id + "|" + self.layout_sha256 + "\n")
   b.write_string("status|" + self.status + "\n")
   b.write_string("original|" + self.original_sha256 + "\n")
@@ -2199,8 +2269,12 @@ pub fn GcInstrument2CheckReport::canonical(self : GcInstrument2CheckReport) -> S
   b.write_string("report_bound|" + bound + "\n")
   b.write_string("expected_sites|" + self.expected_sites.to_string() + "\n")
   b.write_string("checked_sites|" + self.checked_sites.to_string() + "\n")
-  b.write_string("expected_core_sites|" + self.expected_core_sites.to_string() + "\n")
-  b.write_string("checked_core_sites|" + self.checked_core_sites.to_string() + "\n")
+  b.write_string(
+    "expected_core_sites|" + self.expected_core_sites.to_string() + "\n",
+  )
+  b.write_string(
+    "checked_core_sites|" + self.checked_core_sites.to_string() + "\n",
+  )
   for m in self.mismatches {
     b.write_string("mismatch|" + m + "\n")
   }
@@ -2208,27 +2282,45 @@ pub fn GcInstrument2CheckReport::canonical(self : GcInstrument2CheckReport) -> S
 }
 
 ///|
-pub fn GcInstrument2CheckReport::to_json(self : GcInstrument2CheckReport) -> String {
+pub fn GcInstrument2CheckReport::to_json(
+  self : GcInstrument2CheckReport,
+) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"cost_model\": " + json_q(self.cost_model) + ",\n")
-  b.write_string("  \"cost_model_sha256\": " + json_q(self.cost_model_sha256) + ",\n")
+  b.write_string(
+    "  \"cost_model_sha256\": " + json_q(self.cost_model_sha256) + ",\n",
+  )
   b.write_string("  \"layout_id\": " + json_q(self.layout_id) + ",\n")
   b.write_string("  \"layout_sha256\": " + json_q(self.layout_sha256) + ",\n")
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
-  b.write_string("  \"original_sha256\": " + json_q(self.original_sha256) + ",\n")
-  b.write_string("  \"instrumented_sha256\": " + json_q(self.instrumented_sha256) + ",\n")
+  b.write_string(
+    "  \"original_sha256\": " + json_q(self.original_sha256) + ",\n",
+  )
+  b.write_string(
+    "  \"instrumented_sha256\": " + json_q(self.instrumented_sha256) + ",\n",
+  )
   b.write_string("  \"erased_sha256\": " + json_q(self.erased_sha256) + ",\n")
   let equal = if self.erased_bytes_equal { "true" } else { "false" }
   b.write_string("  \"erased_bytes_equal\": " + equal + ",\n")
   let bound = if self.report_bound { "true" } else { "false" }
   b.write_string("  \"report_bound\": " + bound + ",\n")
-  b.write_string("  \"expected_sites\": " + self.expected_sites.to_string() + ",\n")
-  b.write_string("  \"checked_sites\": " + self.checked_sites.to_string() + ",\n")
-  b.write_string("  \"expected_core_sites\": " + self.expected_core_sites.to_string() + ",\n")
-  b.write_string("  \"checked_core_sites\": " + self.checked_core_sites.to_string() + ",\n")
+  b.write_string(
+    "  \"expected_sites\": " + self.expected_sites.to_string() + ",\n",
+  )
+  b.write_string(
+    "  \"checked_sites\": " + self.checked_sites.to_string() + ",\n",
+  )
+  b.write_string(
+    "  \"expected_core_sites\": " + self.expected_core_sites.to_string() + ",\n",
+  )
+  b.write_string(
+    "  \"checked_core_sites\": " + self.checked_core_sites.to_string() + ",\n",
+  )
   b.write_string("  \"mismatches\": [")
   let mut i = 0
   for m in self.mismatches {

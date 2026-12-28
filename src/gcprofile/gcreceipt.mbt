@@ -14,7 +14,7 @@ pub const GC_RECEIPT_SCHEMA_VERSION : String = "gc-receipt-v1"
 pub const GC_RECEIPT_CHECK_SCHEMA_VERSION : String = "gc-receipt-check-v1"
 
 ///|
-pub const GC_RECEIPT_MAX_BYTES : Int = 1048576
+pub const GC_RECEIPT_MAX_BYTES : Int32 = 1048576
 
 ///|
 pub(all) struct GcReceipt {
@@ -68,8 +68,7 @@ fn gcr_args_validate(args : Array[String]) -> Unit raise @wasm.LfError {
   for arg in args {
     if arg.contains(",") || arg.contains("\n") || arg.contains("\r") {
       raise @wasm.LfError::Malformed(
-        "gc-receipt.arguments must not contain ',', CR or LF",
-        -1,
+        "gc-receipt.arguments must not contain ',', CR or LF", -1,
       )
     }
   }
@@ -91,28 +90,37 @@ pub fn GcReceipt::canonical_body(self : GcReceipt) -> String {
   b.write_string(GC_RECEIPT_SCHEMA_VERSION + "\n")
   b.write_string("profile_version=" + gcr_escape(self.profile_version) + "\n")
   b.write_string("cost_model=" + gcr_escape(self.cost_model) + "\n")
-  b.write_string("cost_model_sha256=" + gcr_escape(self.cost_model_sha256) + "\n")
+  b.write_string(
+    "cost_model_sha256=" + gcr_escape(self.cost_model_sha256) + "\n",
+  )
   b.write_string("layout_id=" + gcr_escape(self.layout_id) + "\n")
   b.write_string("layout_sha256=" + gcr_escape(self.layout_sha256) + "\n")
   b.write_string("original_sha256=" + gcr_escape(self.original_sha256) + "\n")
   b.write_string("metered_sha256=" + gcr_escape(self.metered_sha256) + "\n")
   b.write_string("erased_sha256=" + gcr_escape(self.erased_sha256) + "\n")
   b.write_string(
-    "erased_bytes_equal=" + (if self.erased_bytes_equal { "true" } else { "false" }) +
+    "erased_bytes_equal=" +
+    (if self.erased_bytes_equal { "true" } else { "false" }) +
     "\n",
   )
   b.write_string("instrument_check=" + gcr_escape(self.instrument_check) + "\n")
   b.write_string("export=" + gcr_escape(self.export_name) + "\n")
-  b.write_string("arguments=" + gcr_escape(gcr_args_line(self.arguments)) + "\n")
+  b.write_string(
+    "arguments=" + gcr_escape(gcr_args_line(self.arguments)) + "\n",
+  )
   b.write_string("budget=" + self.budget.to_string() + "\n")
   b.write_string(
-    "budget_explicit=" + (if self.budget_explicit { "true" } else { "false" }) + "\n",
+    "budget_explicit=" +
+    (if self.budget_explicit { "true" } else { "false" }) +
+    "\n",
   )
   b.write_string("start_fuel=" + self.start_fuel.to_string() + "\n")
   b.write_string("engine=" + gcr_escape(self.engine) + "\n")
   b.write_string("engine_version=" + gcr_escape(self.engine_version) + "\n")
   b.write_string("class=" + gcr_escape(self.class_name) + "\n")
-  b.write_string("trapped=" + (if self.trapped { "true" } else { "false" }) + "\n")
+  b.write_string(
+    "trapped=" + (if self.trapped { "true" } else { "false" }) + "\n",
+  )
   b.write_string("result=" + gcr_escape(self.result) + "\n")
   b.write_string("printed=" + gcr_escape(self.printed) + "\n")
   b.write_string("status=" + gcr_escape(self.status) + "\n")
@@ -137,19 +145,28 @@ pub fn GcReceipt::to_json(self : GcReceipt) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"cost_model\": " + json_q(self.cost_model) + ",\n")
-  b.write_string("  \"cost_model_sha256\": " + json_q(self.cost_model_sha256) + ",\n")
+  b.write_string(
+    "  \"cost_model_sha256\": " + json_q(self.cost_model_sha256) + ",\n",
+  )
   b.write_string("  \"layout_id\": " + json_q(self.layout_id) + ",\n")
   b.write_string("  \"layout_sha256\": " + json_q(self.layout_sha256) + ",\n")
-  b.write_string("  \"original_sha256\": " + json_q(self.original_sha256) + ",\n")
+  b.write_string(
+    "  \"original_sha256\": " + json_q(self.original_sha256) + ",\n",
+  )
   b.write_string("  \"metered_sha256\": " + json_q(self.metered_sha256) + ",\n")
   b.write_string("  \"erased_sha256\": " + json_q(self.erased_sha256) + ",\n")
   b.write_string(
-    "  \"erased_bytes_equal\": " + (if self.erased_bytes_equal { "true" } else { "false" }) +
+    "  \"erased_bytes_equal\": " +
+    (if self.erased_bytes_equal { "true" } else { "false" }) +
     ",\n",
   )
-  b.write_string("  \"instrument_check\": " + json_q(self.instrument_check) + ",\n")
+  b.write_string(
+    "  \"instrument_check\": " + json_q(self.instrument_check) + ",\n",
+  )
   b.write_string("  \"export\": " + json_q(self.export_name) + ",\n")
   b.write_string("  \"arguments\": [")
   let mut first = true
@@ -163,14 +180,17 @@ pub fn GcReceipt::to_json(self : GcReceipt) -> String {
   b.write_string("],\n")
   b.write_string("  \"budget\": " + self.budget.to_string() + ",\n")
   b.write_string(
-    "  \"budget_explicit\": " + (if self.budget_explicit { "true" } else { "false" }) +
+    "  \"budget_explicit\": " +
+    (if self.budget_explicit { "true" } else { "false" }) +
     ",\n",
   )
   b.write_string("  \"start_fuel\": " + self.start_fuel.to_string() + ",\n")
   b.write_string("  \"engine\": " + json_q(self.engine) + ",\n")
   b.write_string("  \"engine_version\": " + json_q(self.engine_version) + ",\n")
   b.write_string("  \"class\": " + json_q(self.class_name) + ",\n")
-  b.write_string("  \"trapped\": " + (if self.trapped { "true" } else { "false" }) + ",\n")
+  b.write_string(
+    "  \"trapped\": " + (if self.trapped { "true" } else { "false" }) + ",\n",
+  )
   b.write_string("  \"result\": " + json_q(self.result) + ",\n")
   b.write_string("  \"printed\": " + json_q(self.printed) + ",\n")
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
@@ -192,7 +212,8 @@ fn gcr_string(
 ) -> String raise @wasm.LfError {
   let value = match planr_field(fields, key, what) {
     String(v) => v
-    _ => raise @wasm.LfError::Malformed(what + "." + key + " must be a string", -1)
+    _ =>
+      raise @wasm.LfError::Malformed(what + "." + key + " must be a string", -1)
   }
   if !allow_empty && value.length() == 0 {
     raise @wasm.LfError::Malformed(what + "." + key + " must not be empty", -1)
@@ -225,17 +246,19 @@ fn gcr_i64_between(
       // 2^53-1。超界值一律拒绝而不是静默截断。
       if d < min || d > 9007199254740991.0 || d.to_int64().to_double() != d {
         raise @wasm.LfError::Malformed(
-          what + "." + key + " must be an exact integer in the range [" +
-          min.to_int64().to_string() + ", 9007199254740991]",
+          what +
+          "." +
+          key +
+          " must be an exact integer in the range [" +
+          min.to_int64().to_string() +
+          ", 9007199254740991]",
           -1,
         )
       } else {
         d.to_int64()
       }
-    _ => raise @wasm.LfError::Malformed(
-      what + "." + key + " must be a number",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(what + "." + key + " must be a number", -1)
   }
 }
 
@@ -258,11 +281,10 @@ pub fn parse_gc_receipt(text : String) -> GcReceipt raise @wasm.LfError {
   planr_require_keys(
     top,
     [
-      "schema_version", "profile_version", "cost_model", "cost_model_sha256",
-      "layout_id", "layout_sha256", "original_sha256", "metered_sha256",
-      "erased_sha256", "erased_bytes_equal", "instrument_check", "export",
-      "arguments", "budget", "budget_explicit", "start_fuel", "engine",
-      "engine_version", "class", "trapped", "result", "printed", "status",
+      "schema_version", "profile_version", "cost_model", "cost_model_sha256", "layout_id",
+      "layout_sha256", "original_sha256", "metered_sha256", "erased_sha256", "erased_bytes_equal",
+      "instrument_check", "export", "arguments", "budget", "budget_explicit", "start_fuel",
+      "engine", "engine_version", "class", "trapped", "result", "printed", "status",
       "fuel_before", "fuel_after", "charged", "run_status", "receipt_sha256",
     ],
     what,
@@ -280,10 +302,15 @@ pub fn parse_gc_receipt(text : String) -> GcReceipt raise @wasm.LfError {
       for item in items {
         match item {
           String(v) => arguments.push(v)
-          _ => raise @wasm.LfError::Malformed(what + ".arguments must be strings", -1)
+          _ =>
+            raise @wasm.LfError::Malformed(
+              what + ".arguments must be strings",
+              -1,
+            )
         }
       }
-    _ => raise @wasm.LfError::Malformed(what + ".arguments must be an array", -1)
+    _ =>
+      raise @wasm.LfError::Malformed(what + ".arguments must be an array", -1)
   }
   gcr_args_validate(arguments)
   {
@@ -440,7 +467,9 @@ pub fn gc_receipt_check(
   match (rerun_before, rerun_after) {
     (Some(before), Some(after)) =>
       if before != receipt.fuel_before || after != receipt.fuel_after {
-        mismatches.push("fuel ledger changed between the receipt and the replay")
+        mismatches.push(
+          "fuel ledger changed between the receipt and the replay",
+        )
       }
     _ =>
       // 缺失或不可解析的重跑账本不能回退成哨兵值——-1 恰好是燃料耗尽的

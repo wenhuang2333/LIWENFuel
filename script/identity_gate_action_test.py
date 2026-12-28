@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / ".github/actions/liwenfuel-audit/identity_gate.sh"
 ACTION = ROOT / ".github/actions/liwenfuel-audit/action.yml"
-VECTOR = ROOT / "docs/vectors/identity/identity-manifest-v1.json"
+VECTOR = ROOT / "tests/vectors/identity/identity-manifest-v1.json"
 sys.path.insert(0, str(ROOT / "script"))
 import identity_test as fixtures  # noqa: E402
 

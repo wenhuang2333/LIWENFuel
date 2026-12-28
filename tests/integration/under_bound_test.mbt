@@ -17,7 +17,7 @@ async fn ub_ready() -> Bool {
     println("skipped: CLI binary not built")
     return false
   }
-  let (nc, _) = @process.collect_stdout("node", ["--version"]) catch {
+  let (nc, _) = try @process.collect_stdout("node", ["--version"]) catch {
     _ => (1, "")
   } noraise {
     (c, o) => (c, o.text())
@@ -39,13 +39,13 @@ async fn ub_setup(tag : String) -> String? {
     _ => ()
   }
   let orig = dir + "/orig.wasm"
-  try @fs.write_bytes_to_file(orig, sym_module()) catch {
+  @fs.write_bytes_to_file(orig, sym_module()) catch {
     _ => return None
   }
   let metered = dir + "/metered.wasm"
-  let (ic, _) = @process.collect_stdout(sym_cli(), [
-    "instrument", orig, "-o", metered,
-  ]) catch {
+  let (ic, _) = try
+    @process.collect_stdout(sym_cli(), ["instrument", orig, "-o", metered])
+  catch {
     _ => return None
   } noraise {
     r => r
@@ -54,9 +54,11 @@ async fn ub_setup(tag : String) -> String? {
     return None
   }
   let claim = dir + "/claim.json"
-  let (bc, _) = @process.collect_stdout(sym_cli(), [
-    "bound", orig, "--symbolic", "--param", "0:0:1024", "--report", claim, "--json",
-  ]) catch {
+  let (bc, _) = try
+    @process.collect_stdout(sym_cli(), [
+      "bound", orig, "--symbolic", "--param", "0:0:1024", "--report", claim, "--json",
+    ])
+  catch {
     _ => return None
   } noraise {
     r => r
@@ -103,14 +105,27 @@ async test "P1 run --under-bound succeeds within the claim and reports the measu
   }
   let dir = match ub_setup("ok") {
     Some(d) => d
-    None => {
-      abort("under-bound setup failed")
-    }
+    None => abort("under-bound setup failed")
   }
-  let (code, out) = @process.collect_stdout(sym_cli(), [
-    "run", dir + "/metered.wasm", "--invoke", "run", "--engine", "v8",
-    "--fuel", "100", "--arg", "5", "--under-bound", dir + "/claim.json", "--original", dir + "/orig.wasm", "--json",
-  ]) catch {
+  let (code, out) = try
+    @process.collect_stdout(sym_cli(), [
+      "run",
+      dir + "/metered.wasm",
+      "--invoke",
+      "run",
+      "--engine",
+      "v8",
+      "--fuel",
+      "100",
+      "--arg",
+      "5",
+      "--under-bound",
+      dir + "/claim.json",
+      "--original",
+      dir + "/orig.wasm",
+      "--json",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -131,14 +146,26 @@ async test "P1 run --under-bound refuses a budget below the claim" {
   }
   let dir = match ub_setup("budget") {
     Some(d) => d
-    None => {
-      abort("under-bound setup failed")
-    }
+    None => abort("under-bound setup failed")
   }
-  let (code, _) = @process.collect_stdout(sym_cli(), [
-    "run", dir + "/metered.wasm", "--invoke", "run", "--engine", "v8",
-    "--fuel", "10", "--arg", "5", "--under-bound", dir + "/claim.json", "--original", dir + "/orig.wasm",
-  ]) catch {
+  let (code, _) = try
+    @process.collect_stdout(sym_cli(), [
+      "run",
+      dir + "/metered.wasm",
+      "--invoke",
+      "run",
+      "--engine",
+      "v8",
+      "--fuel",
+      "10",
+      "--arg",
+      "5",
+      "--under-bound",
+      dir + "/claim.json",
+      "--original",
+      dir + "/orig.wasm",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -154,14 +181,26 @@ async test "P1 run --under-bound refuses an argument outside the precondition" {
   }
   let dir = match ub_setup("arg") {
     Some(d) => d
-    None => {
-      abort("under-bound setup failed")
-    }
+    None => abort("under-bound setup failed")
   }
-  let (code, _) = @process.collect_stdout(sym_cli(), [
-    "run", dir + "/metered.wasm", "--invoke", "run", "--engine", "v8",
-    "--fuel", "100", "--arg", "1025", "--under-bound", dir + "/claim.json", "--original", dir + "/orig.wasm",
-  ]) catch {
+  let (code, _) = try
+    @process.collect_stdout(sym_cli(), [
+      "run",
+      dir + "/metered.wasm",
+      "--invoke",
+      "run",
+      "--engine",
+      "v8",
+      "--fuel",
+      "100",
+      "--arg",
+      "1025",
+      "--under-bound",
+      dir + "/claim.json",
+      "--original",
+      dir + "/orig.wasm",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -176,28 +215,43 @@ async test "P1 run --under-bound rejects a smaller claim before execution" {
   }
   let dir = match ub_setup("forged") {
     Some(d) => d
-    None => {
-      abort("under-bound setup failed")
-    }
+    None => abort("under-bound setup failed")
   }
   let sha = @cert.digest_hex(sym_module())
   // 1）只改表达式、不重算摘要：R-08 要求在**执行前**就拒绝（退出 2）。
   let forged = dir + "/forged.json"
   let forged_text = "{\n" +
     "  \"export\": \"run\",\n" +
-    "  \"module_sha256\": \"" + sha + "\",\n" +
+    "  \"module_sha256\": \"" +
+    sha +
+    "\",\n" +
     "  \"bound_type\": \"conditional\",\n" +
     "  \"expression\": \"n0\",\n" +
     "  \"verification_level\": \"conditional-bound\",\n" +
     "  \"constraints\": \"n0 in [0, 1024]\\n\"\n" +
     "}\n"
-  try @fs.write_bytes_to_file(forged, @utf8.encode(forged_text)) catch {
+  @fs.write_bytes_to_file(forged, @utf8.encode(forged_text)) catch {
     _ => return
   }
-  let (code, _) = @process.collect_stdout(sym_cli(), [
-    "run", dir + "/metered.wasm", "--invoke", "run", "--engine", "v8",
-    "--fuel", "100", "--arg", "5", "--under-bound", forged, "--original", dir + "/orig.wasm", "--json",
-  ]) catch {
+  let (code, _) = try
+    @process.collect_stdout(sym_cli(), [
+      "run",
+      dir + "/metered.wasm",
+      "--invoke",
+      "run",
+      "--engine",
+      "v8",
+      "--fuel",
+      "100",
+      "--arg",
+      "5",
+      "--under-bound",
+      forged,
+      "--original",
+      dir + "/orig.wasm",
+      "--json",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -205,32 +259,53 @@ async test "P1 run --under-bound rejects a smaller claim before execution" {
   assert_eq(code, 2)
 
   // 2）表达式和摘要一致时，原件重算仍需在调用前拒绝偏小的上界。
-  let expr = @symbolic.parse_expr("n0") catch {
+  let expr = try @symbolic.parse_expr("n0") catch {
     _ => abort("cannot parse n0")
   } noraise {
     x => x
   }
   let cons : Array[@symbolic.ParamConstraint] = [
-    { param_index: 0, lo: 0L, hi: 1024L },
+    { param_index: 0, lo: 0L, hi: 1024L, },
   ]
   let signed = dir + "/signed.json"
   let signed_text = "{\n" +
     "  \"export\": \"run\",\n" +
-    "  \"module_sha256\": \"" + sha + "\",\n" +
+    "  \"module_sha256\": \"" +
+    sha +
+    "\",\n" +
     "  \"bound_type\": \"conditional\",\n" +
     "  \"expression\": \"n0\",\n" +
-    "  \"expression_hash\": \"" + expr.sha256() + "\",\n" +
+    "  \"expression_hash\": \"" +
+    expr.sha256() +
+    "\",\n" +
     "  \"verification_level\": \"conditional-bound\",\n" +
     "  \"constraints\": \"n0 in [0, 1024]\\n\",\n" +
-    "  \"constraint_hash\": \"" + @symbolic.constraints_sha256(cons) + "\"\n" +
+    "  \"constraint_hash\": \"" +
+    @symbolic.constraints_sha256(cons) +
+    "\"\n" +
     "}\n"
-  try @fs.write_bytes_to_file(signed, @utf8.encode(signed_text)) catch {
+  @fs.write_bytes_to_file(signed, @utf8.encode(signed_text)) catch {
     _ => return
   }
-  let (code2, out) = @process.collect_stdout(sym_cli(), [
-    "run", dir + "/metered.wasm", "--invoke", "run", "--engine", "v8",
-    "--fuel", "100", "--arg", "5", "--under-bound", signed, "--original", dir + "/orig.wasm", "--json",
-  ]) catch {
+  let (code2, out) = try
+    @process.collect_stdout(sym_cli(), [
+      "run",
+      dir + "/metered.wasm",
+      "--invoke",
+      "run",
+      "--engine",
+      "v8",
+      "--fuel",
+      "100",
+      "--arg",
+      "5",
+      "--under-bound",
+      signed,
+      "--original",
+      dir + "/orig.wasm",
+      "--json",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -247,18 +322,21 @@ async test "P1 run --under-bound binds the claim to the module and export" {
   }
   let dir = match ub_setup("binding") {
     Some(d) => d
-    None => {
-      abort("under-bound setup failed")
-    }
+    None => abort("under-bound setup failed")
   }
   // 另一个模块：claim 的 module_sha256 不匹配。
   let other = dir + "/other.wasm"
-  try @fs.write_bytes_to_file(other, ub_other_module()) catch {
+  @fs.write_bytes_to_file(other, ub_other_module()) catch {
     _ => return
   }
-  let (oc, _) = @process.collect_stdout(sym_cli(), [
-    "instrument", other, "-o", dir + "/other_metered.wasm",
-  ]) catch {
+  let (oc, _) = try
+    @process.collect_stdout(sym_cli(), [
+      "instrument",
+      other,
+      "-o",
+      dir + "/other_metered.wasm",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -266,20 +344,46 @@ async test "P1 run --under-bound binds the claim to the module and export" {
   if oc != 0 {
     abort("instrument of the second module failed")
   }
-  let (c1, _) = @process.collect_stdout(sym_cli(), [
-    "run", dir + "/other_metered.wasm", "--invoke", "run", "--engine", "v8",
-    "--fuel", "100", "--under-bound", dir + "/claim.json", "--original", dir + "/orig.wasm",
-  ]) catch {
+  let (c1, _) = try
+    @process.collect_stdout(sym_cli(), [
+      "run",
+      dir + "/other_metered.wasm",
+      "--invoke",
+      "run",
+      "--engine",
+      "v8",
+      "--fuel",
+      "100",
+      "--under-bound",
+      dir + "/claim.json",
+      "--original",
+      dir + "/orig.wasm",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
   }
   assert_eq(c1, 2)
   // 导出名不匹配。
-  let (c2, _) = @process.collect_stdout(sym_cli(), [
-    "run", dir + "/metered.wasm", "--invoke", "other", "--engine", "v8",
-    "--fuel", "100", "--arg", "5", "--under-bound", dir + "/claim.json", "--original", dir + "/orig.wasm",
-  ]) catch {
+  let (c2, _) = try
+    @process.collect_stdout(sym_cli(), [
+      "run",
+      dir + "/metered.wasm",
+      "--invoke",
+      "other",
+      "--engine",
+      "v8",
+      "--fuel",
+      "100",
+      "--arg",
+      "5",
+      "--under-bound",
+      dir + "/claim.json",
+      "--original",
+      dir + "/orig.wasm",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -294,25 +398,47 @@ async test "P1 run --under-bound fails closed without a budget or a receipt" {
   }
   let dir = match ub_setup("closed") {
     Some(d) => d
-    None => {
-      abort("under-bound setup failed")
-    }
+    None => abort("under-bound setup failed")
   }
   // 没有 --original：不能做 V3 擦除等价，退出 2。
-  let (c0, _) = @process.collect_stdout(sym_cli(), [
-    "run", dir + "/metered.wasm", "--invoke", "run", "--engine", "v8",
-    "--fuel", "100", "--arg", "5", "--under-bound", dir + "/claim.json",
-  ]) catch {
+  let (c0, _) = try
+    @process.collect_stdout(sym_cli(), [
+      "run",
+      dir + "/metered.wasm",
+      "--invoke",
+      "run",
+      "--engine",
+      "v8",
+      "--fuel",
+      "100",
+      "--arg",
+      "5",
+      "--under-bound",
+      dir + "/claim.json",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
   }
   assert_eq(c0, 2)
   // 没有 --fuel：没有预算就无法比较，退出 1。
-  let (c1, _) = @process.collect_stdout(sym_cli(), [
-    "run", dir + "/metered.wasm", "--invoke", "run", "--engine", "v8",
-    "--arg", "5", "--under-bound", dir + "/claim.json", "--original", dir + "/orig.wasm",
-  ]) catch {
+  let (c1, _) = try
+    @process.collect_stdout(sym_cli(), [
+      "run",
+      dir + "/metered.wasm",
+      "--invoke",
+      "run",
+      "--engine",
+      "v8",
+      "--arg",
+      "5",
+      "--under-bound",
+      dir + "/claim.json",
+      "--original",
+      dir + "/orig.wasm",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -320,9 +446,16 @@ async test "P1 run --under-bound fails closed without a budget or a receipt" {
   assert_eq(c1, 1)
   // --cert off 的模块没有证书，无法绑定 claim，退出 2。
   let nocert = dir + "/nocert.wasm"
-  let (ic, _) = @process.collect_stdout(sym_cli(), [
-    "instrument", dir + "/orig.wasm", "-o", nocert, "--cert", "off",
-  ]) catch {
+  let (ic, _) = try
+    @process.collect_stdout(sym_cli(), [
+      "instrument",
+      dir + "/orig.wasm",
+      "-o",
+      nocert,
+      "--cert",
+      "off",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -330,10 +463,24 @@ async test "P1 run --under-bound fails closed without a budget or a receipt" {
   if ic != 0 {
     abort("instrument --cert off failed")
   }
-  let (c2, _) = @process.collect_stdout(sym_cli(), [
-    "run", nocert, "--invoke", "run", "--engine", "v8",
-    "--fuel", "100", "--arg", "5", "--under-bound", dir + "/claim.json", "--original", dir + "/orig.wasm",
-  ]) catch {
+  let (c2, _) = try
+    @process.collect_stdout(sym_cli(), [
+      "run",
+      nocert,
+      "--invoke",
+      "run",
+      "--engine",
+      "v8",
+      "--fuel",
+      "100",
+      "--arg",
+      "5",
+      "--under-bound",
+      dir + "/claim.json",
+      "--original",
+      dir + "/orig.wasm",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -353,14 +500,23 @@ async test "P1 run --under-bound checks measured fuel on a guest-trap path" {
   let m = @wasm.decode_module(sym_module())
   let instrs = m.codes[0].instrs.copy()
   instrs.insert(instrs.length() - 1, {
-    opcode: 0x00, name: "unreachable", imm: @wasm.Imm::None, offset: -1,
+    opcode: 0x00,
+    name: "unreachable",
+    imm: @wasm.Imm::None,
+    offset: -1,
   })
   let codes = m.codes.copy()
-  codes[0] = { locals: m.codes[0].locals, instrs }
+  codes[0] = { locals: m.codes[0].locals, instrs, }
   let trap_module = @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
-    exports: m.exports, start: m.start, codes,
-    passthrough: m.passthrough, customs: m.customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports: m.exports,
+    start: m.start,
+    codes,
+    passthrough: m.passthrough,
+    customs: m.customs,
   })
   let orig = dir + "/trap.wasm"
   try @fs.write_bytes_to_file(orig, trap_module) catch {
@@ -369,9 +525,9 @@ async test "P1 run --under-bound checks measured fuel on a guest-trap path" {
     _ => ()
   }
   let metered = dir + "/trap_metered.wasm"
-  let (ic, _) = @process.collect_stdout(sym_cli(), [
-    "instrument", orig, "-o", metered,
-  ]) catch {
+  let (ic, _) = try
+    @process.collect_stdout(sym_cli(), ["instrument", orig, "-o", metered])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -379,13 +535,16 @@ async test "P1 run --under-bound checks measured fuel on a guest-trap path" {
   assert_eq(ic, 0)
   let claim = dir + "/trap_claim.json"
   let (analysis, _) = @process.collect_stdout(sym_cli(), [
-    "bound", orig, "--export", "run", "--symbolic", "--param", "0:0:1024", "--report", claim, "--json",
+    "bound", orig, "--export", "run", "--symbolic", "--param", "0:0:1024", "--report",
+    claim, "--json",
   ])
   assert_eq(analysis, 0)
-  let (code, out) = @process.collect_stdout(sym_cli(), [
-    "run", metered, "--invoke", "run", "--engine", "v8",
-    "--fuel", "100", "--arg", "5", "--under-bound", claim, "--original", orig, "--json",
-  ]) catch {
+  let (code, out) = try
+    @process.collect_stdout(sym_cli(), [
+      "run", metered, "--invoke", "run", "--engine", "v8", "--fuel", "100", "--arg",
+      "5", "--under-bound", claim, "--original", orig, "--json",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -403,7 +562,9 @@ async test "countdown conditional bound agrees with V8 across its small domain a
     return
   }
   let dir = fixture_tmp("liwenfuel_countdown")
-  @fs.create_dir(dir) catch { _ => () }
+  @fs.create_dir(dir) catch {
+    _ => ()
+  }
   let original = dir + "/original.wasm"
   let metered = dir + "/metered.wasm"
   let claim = dir + "/claim.json"
@@ -412,25 +573,61 @@ async test "countdown conditional bound agrees with V8 across its small domain a
     b"\x02\x40\x03\x40\x20\x00\x45\x0d\x01\x41\x07\x1a\x20\x00\x41\x01\x6b\x21\x00\x0c\x00\x0b\x0b\x20\x00\x0b"
   @fs.write_bytes_to_file(original, module_bytes)
   let (analysis, proof) = @process.collect_stdout(sym_cli(), [
-    "bound", original, "--export", "run", "--symbolic", "--param", "0:0:8", "--report", claim, "--json",
+    "bound", original, "--export", "run", "--symbolic", "--param", "0:0:8", "--report",
+    claim, "--json",
   ])
   assert_eq(analysis, 0)
   assert_true(proof.text().contains("\"max_over_domain\": 8"))
-  let (instrumented, _) = @process.collect_stdout(sym_cli(), ["instrument", original, "-o", metered])
+  let (instrumented, _) = @process.collect_stdout(sym_cli(), [
+    "instrument", original, "-o", metered,
+  ])
   assert_eq(instrumented, 0)
-  for n in 0..=8 {
+  for n in 0..<=8 {
     let fuel = 5 + n * 12
     let (rc, output) = @process.collect_stdout(sym_cli(), [
-      "run", metered, "--engine", "v8", "--invoke", "run", "--original", original,
-      "--under-bound", claim, "--fuel", fuel.to_string(), "--arg", n.to_string(), "--json",
+      "run",
+      metered,
+      "--engine",
+      "v8",
+      "--invoke",
+      "run",
+      "--original",
+      original,
+      "--under-bound",
+      claim,
+      "--fuel",
+      fuel.to_string(),
+      "--arg",
+      n.to_string(),
+      "--json",
     ])
     assert_eq(rc, 0)
-    assert_true(output.text().contains("\"measured\": " + fuel.to_string() + ", \"within_bound\": true"))
+    assert_true(
+      output
+      .text()
+      .contains(
+        "\"measured\": " + fuel.to_string() + ", \"within_bound\": true",
+      ),
+    )
   }
   for (budget, arg, expected) in [(41, 3, 0), (40, 3, 20), (200, 9, 2)] {
     let (rc, output) = @process.collect_stdout(sym_cli(), [
-      "run", metered, "--engine", "v8", "--invoke", "run", "--original", original,
-      "--under-bound", claim, "--fuel", budget.to_string(), "--arg", arg.to_string(), "--admission-only", "--json",
+      "run",
+      metered,
+      "--engine",
+      "v8",
+      "--invoke",
+      "run",
+      "--original",
+      original,
+      "--under-bound",
+      claim,
+      "--fuel",
+      budget.to_string(),
+      "--arg",
+      arg.to_string(),
+      "--admission-only",
+      "--json",
     ])
     assert_eq(rc, expected)
     if expected != 2 {
@@ -441,18 +638,30 @@ async test "countdown conditional bound agrees with V8 across its small domain a
 
   let decoded = @wasm.decode_module(module_bytes)
   let trap_instrs = decoded.codes[0].instrs.copy()
-  trap_instrs[5] = { opcode: 0, name: "unreachable", imm: @wasm.Imm::None, offset: -1 }
+  trap_instrs[5] = {
+    opcode: 0,
+    name: "unreachable",
+    imm: @wasm.Imm::None,
+    offset: -1,
+  }
   let trap = dir + "/early-trap.wasm"
   let trap_metered = dir + "/early-trap.metered.wasm"
   let trap_claim = dir + "/early-trap.json"
-  @fs.write_bytes_to_file(trap, @wasm.encode_module({
-    ..decoded, codes: [{ locals: decoded.codes[0].locals, instrs: trap_instrs }],
-  }))
+  @fs.write_bytes_to_file(
+    trap,
+    @wasm.encode_module({
+      ..decoded,
+      codes: [{ locals: decoded.codes[0].locals, instrs: trap_instrs, }],
+    }),
+  )
   let (trap_analysis, _) = @process.collect_stdout(sym_cli(), [
-    "bound", trap, "--export", "run", "--symbolic", "--param", "0:0:8", "--report", trap_claim, "--json",
+    "bound", trap, "--export", "run", "--symbolic", "--param", "0:0:8", "--report",
+    trap_claim, "--json",
   ])
   assert_eq(trap_analysis, 0)
-  let (trap_instrumented, _) = @process.collect_stdout(sym_cli(), ["instrument", trap, "-o", trap_metered])
+  let (trap_instrumented, _) = @process.collect_stdout(sym_cli(), [
+    "instrument", trap, "-o", trap_metered,
+  ])
   assert_eq(trap_instrumented, 0)
   let (trap_code, trap_output) = @process.collect_stdout(sym_cli(), [
     "run", trap_metered, "--engine", "v8", "--invoke", "run", "--original", trap,
@@ -474,9 +683,7 @@ async test "R-03 run --under-bound verifies the module before executing" {
   }
   let dir = match ub_setup("verify") {
     Some(d) => d
-    None => {
-      abort("under-bound setup failed")
-    }
+    None => abort("under-bound setup failed")
   }
   let path = dir + "/metered.wasm"
   let bytes = try @fs.read_file_to_bytes(path) catch {
@@ -486,13 +693,28 @@ async test "R-03 run --under-bound verifies the module before executing" {
   }
   let m = @wasm.decode_module(bytes)
   let tampered = delete_range(m, first_eager(m), eager_len())
-  try @fs.write_bytes_to_file(path, tampered) catch {
+  @fs.write_bytes_to_file(path, tampered) catch {
     _ => abort("cannot write tampered module")
   }
-  let (code, _) = @process.collect_stdout(sym_cli(), [
-    "run", path, "--invoke", "run", "--engine", "v8",
-    "--fuel", "100", "--arg", "5", "--under-bound", dir + "/claim.json", "--original", dir + "/orig.wasm", "--json",
-  ]) catch {
+  let (code, _) = try
+    @process.collect_stdout(sym_cli(), [
+      "run",
+      path,
+      "--invoke",
+      "run",
+      "--engine",
+      "v8",
+      "--fuel",
+      "100",
+      "--arg",
+      "5",
+      "--under-bound",
+      dir + "/claim.json",
+      "--original",
+      dir + "/orig.wasm",
+      "--json",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -528,7 +750,10 @@ async test "R-03 run --under-bound rejects a structurally valid business mutatio
   }
   assert_true(is_one)
   instrs[value_index] = {
-    opcode: old.opcode, name: old.name, imm: @wasm.Imm::I32(2), offset: old.offset,
+    opcode: old.opcode,
+    name: old.name,
+    imm: @wasm.Imm::I32(2),
+    offset: old.offset,
   }
   let mutated = replace_func0(m, instrs)
   let stale = @verify.verify(mutated, None, @verify.VerifyConfig::default())
@@ -541,39 +766,64 @@ async test "R-03 run --under-bound rejects a structurally valid business mutatio
     }
   }
   let cert = match payload {
-    Some(p) => @cert.parse_certificate_strict(p) catch {
-      _ => abort("cannot parse fixture certificate")
-    } noraise {
-      c => c
-    }
+    Some(p) =>
+      try @cert.parse_certificate_strict(p) catch {
+        _ => abort("cannot parse fixture certificate")
+      } noraise {
+        c => c
+      }
     None => abort("fixture certificate missing")
   }
   // 证书不是签名；重算 erased_sha256 后，structural 会接受同一业务篡改。
-  let forged_cert = { ..cert, erased_sha256: stale.erased_sha256 }
+  let forged_cert = { ..cert, erased_sha256: stale.erased_sha256, }
   let customs = mutated_module.customs.copy()
   for i in 0..<customs.length() {
     if customs[i].name == @cert.CERT_SECTION_NAME {
-      customs[i] = { name: @cert.CERT_SECTION_NAME, payload: forged_cert.to_bytes() }
+      customs[i] = {
+        name: @cert.CERT_SECTION_NAME,
+        payload: forged_cert.to_bytes(),
+      }
     }
   }
   let forged = @wasm.encode_module({
-    types: mutated_module.types, imports: mutated_module.imports,
-    funcs: mutated_module.funcs, globals: mutated_module.globals,
-    exports: mutated_module.exports, start: mutated_module.start,
-    codes: mutated_module.codes, passthrough: mutated_module.passthrough, customs,
+    types: mutated_module.types,
+    imports: mutated_module.imports,
+    funcs: mutated_module.funcs,
+    globals: mutated_module.globals,
+    exports: mutated_module.exports,
+    start: mutated_module.start,
+    codes: mutated_module.codes,
+    passthrough: mutated_module.passthrough,
+    customs,
   })
   assert_true(@verify.verify(forged, None, @verify.VerifyConfig::default()).ok)
-  assert_false(@verify.verify(forged, Some(sym_module()), @verify.VerifyConfig::default()).ok)
+  assert_false(
+    @verify.verify(forged, Some(sym_module()), @verify.VerifyConfig::default()).ok,
+  )
   try @fs.write_bytes_to_file(path, forged) catch {
     _ => abort("cannot write business-mutated module")
   } noraise {
     _ => ()
   }
-  let (code, _) = @process.collect_stdout(sym_cli(), [
-    "run", path, "--invoke", "run", "--engine", "v8",
-    "--fuel", "100", "--arg", "5", "--under-bound", dir + "/claim.json",
-    "--original", dir + "/orig.wasm", "--json",
-  ]) catch {
+  let (code, _) = try
+    @process.collect_stdout(sym_cli(), [
+      "run",
+      path,
+      "--invoke",
+      "run",
+      "--engine",
+      "v8",
+      "--fuel",
+      "100",
+      "--arg",
+      "5",
+      "--under-bound",
+      dir + "/claim.json",
+      "--original",
+      dir + "/orig.wasm",
+      "--json",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r

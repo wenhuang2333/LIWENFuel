@@ -32,7 +32,7 @@ fn t_pipeline_module() -> @wasm.Module {
     t_op(0x0F), // return
     t_op(0x0B),
   ])
-  let passthrough : Array[(Int, Bytes)] = [
+  let passthrough : Array[(Int32, Bytes)] = [
     (@wasm.SEC_TABLE, b"\x01\x70\x00\x01"),
     (@wasm.SEC_MEMORY, b"\x01\x00\x01"),
   ]
@@ -44,7 +44,9 @@ test "default pipeline appends ABI v2 and preserves original indices" {
   let mod = t_pipeline_module()
   let spec = @policy.PolicySpec::default_lfs2()
   let result = @policy.apply_policy_passes(
-    mod, spec, @policy.PolicyBases::from_module(mod),
+    mod,
+    spec,
+    @policy.PolicyBases::from_module(mod),
   )
   assert_eq(result.audit.imported_functions, 1)
   assert_eq(result.nan_inserts, 1)
@@ -78,12 +80,14 @@ test "existing export name collision is rejected" {
   let types : Array[Bytes] = [t_func_type([], [])]
   let body = t_body([t_op(0x0B)])
   let exports : Array[@wasm.Export] = [
-    { name: "__lf_status_reset", kind: 0x00, index: 0 },
+    { name: "__lf_status_reset", kind: 0x00, index: 0, },
   ]
   let mod = t_module_full(types, [], [0], [body], [], exports, None)
   let err = try {
     let _ = @policy.apply_policy_passes(
-      mod, @policy.PolicySpec::default_lfs2(), @policy.PolicyBases::from_module(mod),
+      mod,
+      @policy.PolicySpec::default_lfs2(),
+      @policy.PolicyBases::from_module(mod),
     )
     abort("expected collision")
   } catch {
@@ -134,7 +138,10 @@ test "leaf margins use the callee weight for direct pure-leaf calls" {
 test "apply_policy_bytes decodes, rewrites, and returns a module" {
   let mod = t_pipeline_module()
   let bytes = @wasm.encode_module(mod)
-  let result = @policy.apply_policy_bytes(bytes, @policy.PolicySpec::default_lfs2())
+  let result = @policy.apply_policy_bytes(
+    bytes,
+    @policy.PolicySpec::default_lfs2(),
+  )
   assert_eq(result.appended_functions, 9)
   let decoded = try t_roundtrip(result.rewritten) catch {
     e => abort("roundtrip failed: " + e.describe())
@@ -162,7 +169,9 @@ test "cv09: stack_depth fails closed on GC ref result functions" {
   }
   let rejected = try {
     let _ = @policy.apply_policy_passes(
-      mod, spec, @policy.PolicyBases::from_module(mod),
+      mod,
+      spec,
+      @policy.PolicyBases::from_module(mod),
     )
     false
   } catch {

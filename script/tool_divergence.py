@@ -742,7 +742,7 @@ def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
     record = sub.add_parser("record")
-    record.add_argument("--pack", default="docs/vectors/version/vector-pack-v1.json")
+    record.add_argument("--pack", default="tests/vectors/version/vector-pack-v1.json")
     record.add_argument("--root", default=".")
     record.add_argument("--out")
     record.add_argument(

@@ -1,8 +1,7 @@
 ///|
 /// Generated from script/v8_exec.mjs by script/embed_v8_exec.py.
 /// Do not edit by hand; run the generator and commit the result.
-const V8_EXEC_SOURCE : String =
-  "// 第二运行时（V8/Node）执行器——同一实例上的 set → call → get。\n" +
+const V8_EXEC_SOURCE : String = "// 第二运行时（V8/Node）执行器——同一实例上的 set → call → get。\n" +
   "//\n" +
   "// 为什么需要它：进程级 wasm5 适配器每次新起实例，trap 后读到的 `__lf_status`\n" +
   "// 属于新实例，无法区分 `fuel_exhausted` 与 `guest_trap`，也不能真正设置运行期\n" +

@@ -9,7 +9,10 @@ test "T4 verify: minimal valid module passes" {
 
 ///|
 test "V3 violation names include dynamic helper failures" {
-  assert_eq(@verify.violation_name("VF-205"), "动态辅助调用缺失、重复或错误")
+  assert_eq(
+    @verify.violation_name("VF-205"),
+    "动态辅助调用缺失、重复或错误",
+  )
 }
 
 ///|
@@ -41,7 +44,9 @@ test "V3 br_table erases equal (no false positive)" {
     b"\x01\x04\x01\x60\x00\x00" +
     b"\x03\x02\x01\x00" +
     b"\x0a"
-  mod_ = mod_ + @wasm.encode_uleb32((1 + fb.length()).reinterpret_as_uint()) + b"\x01"
+  mod_ = mod_ +
+    @wasm.encode_uleb32((1 + fb.length()).reinterpret_as_uint()) +
+    b"\x01"
   mod_ = mod_ + @wasm.encode_uleb32(fb.length().reinterpret_as_uint()) + fb
   let r = @verify.verify(mod_, Some(mod_), @verify.VerifyConfig::default())
   let mut saw_301 = false
@@ -62,7 +67,9 @@ test "V3 block type index erases equal (no false positive)" {
     b"\x01\x07\x02\x60\x00\x00\x60\x00\x00" +
     b"\x03\x02\x01\x01" +
     b"\x0a"
-  mod_ = mod_ + @wasm.encode_uleb32((1 + fb.length()).reinterpret_as_uint()) + b"\x01"
+  mod_ = mod_ +
+    @wasm.encode_uleb32((1 + fb.length()).reinterpret_as_uint()) +
+    b"\x01"
   mod_ = mod_ + @wasm.encode_uleb32(fb.length().reinterpret_as_uint()) + fb
   let r = @verify.verify(mod_, Some(mod_), @verify.VerifyConfig::default())
   let mut saw_301 = false
@@ -85,8 +92,8 @@ test "cv05: VerifyConfig default enforces check_points" {
 test "cv10: duplicate liwenfuel.cert sections are rejected" {
   let payload = b"{}"
   let customs : Array[@wasm.Custom] = [
-    { name: @cert.CERT_SECTION_NAME, payload },
-    { name: @cert.CERT_SECTION_NAME, payload },
+    { name: @cert.CERT_SECTION_NAME, payload, },
+    { name: @cert.CERT_SECTION_NAME, payload, },
   ]
   let m : @wasm.Module = {
     types: [],

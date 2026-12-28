@@ -10,8 +10,8 @@
 /// 32 位无符号量用 `UInt32` 承载，因为 MoonBit 的 `Int` 是 32 位有符号数。
 pub fn read_uleb32(r : Reader) -> UInt32 raise LfError {
   let mut acc : UInt32 = 0U
-  let mut shift : Int = 0
-  let mut count : Int = 0
+  let mut shift : Int32 = 0
+  let mut count : Int32 = 0
   let start = r.offset()
   while true {
     if count >= 5 {
@@ -26,7 +26,7 @@ pub fn read_uleb32(r : Reader) -> UInt32 raise LfError {
     }
     acc = acc | (payload.reinterpret_as_uint() << shift)
     shift = shift + 7
-    if ((b.to_int()) & 0x80) == 0 {
+    if (b.to_int() & 0x80) == 0 {
       break
     }
   }
@@ -35,10 +35,10 @@ pub fn read_uleb32(r : Reader) -> UInt32 raise LfError {
 
 ///|
 /// 有符号 LEB128 解码（32 位）。
-pub fn read_sleb32(r : Reader) -> Int raise LfError {
+pub fn read_sleb32(r : Reader) -> Int32 raise LfError {
   let mut acc : UInt32 = 0U
-  let mut shift : Int = 0
-  let mut count : Int = 0
+  let mut shift : Int32 = 0
+  let mut count : Int32 = 0
   let start = r.offset()
   while true {
     if count >= 5 {
@@ -49,7 +49,7 @@ pub fn read_sleb32(r : Reader) -> Int raise LfError {
     let payload = b.to_int() & 0x7F
     if count == 5 {
       // 第 5 字节覆盖值位 28..34；位 32..34 必须与符号位一致
-      if ((payload & 0x78) != 0) && ((payload & 0x78) != 0x78) {
+      if (payload & 0x78) != 0 && (payload & 0x78) != 0x78 {
         raise LfError::Malformed("i32 LEB128 overflow", start)
       }
       acc = acc | ((payload & 0x0F).reinterpret_as_uint() << 28)
@@ -57,10 +57,10 @@ pub fn read_sleb32(r : Reader) -> Int raise LfError {
       acc = acc | (payload.reinterpret_as_uint() << shift)
     }
     shift = shift + 7
-    if ((b.to_int()) & 0x80) == 0 {
+    if (b.to_int() & 0x80) == 0 {
       if count < 5 {
         // 符号扩展：末字节位 6 为 1 时把高位补 1
-        if ((b.to_int()) & 0x40) != 0 {
+        if (b.to_int() & 0x40) != 0 {
           acc = acc | (4294967295U << shift)
         }
         // 填充编码在规范中合法，不再做最短性检查（D01 同类修正）
@@ -91,7 +91,7 @@ pub fn encode_uleb32(value : UInt32) -> Bytes {
 
 ///|
 /// 有符号 LEB128 编码（32 位），输出最短形式。
-pub fn encode_sleb32(value : Int) -> Bytes {
+pub fn encode_sleb32(value : Int32) -> Bytes {
   let out = []
   let mut v = value
   while true {
@@ -112,8 +112,8 @@ pub fn encode_sleb32(value : Int) -> Bytes {
 /// 无符号 LEB128 解码（64 位）。
 pub fn read_uleb64(r : Reader) -> UInt64 raise LfError {
   let mut acc : UInt64 = 0UL
-  let mut shift : Int = 0
-  let mut count : Int = 0
+  let mut shift : Int32 = 0
+  let mut count : Int32 = 0
   let start = r.offset()
   while true {
     if count >= 10 {
@@ -127,7 +127,7 @@ pub fn read_uleb64(r : Reader) -> UInt64 raise LfError {
     }
     acc = acc | ((b.to_uint64() & 0x7FUL) << shift)
     shift = shift + 7
-    if ((b.to_int()) & 0x80) == 0 {
+    if (b.to_int() & 0x80) == 0 {
       // 填充编码在规范中合法，只要不超过 10 字节位宽上限（与 read_uleb32 一致）。
       break
     }
@@ -139,8 +139,8 @@ pub fn read_uleb64(r : Reader) -> UInt64 raise LfError {
 /// 有符号 LEB128 解码（64 位）。
 pub fn read_sleb64(r : Reader) -> Int64 raise LfError {
   let mut acc : UInt64 = 0UL
-  let mut shift : Int = 0
-  let mut count : Int = 0
+  let mut shift : Int32 = 0
+  let mut count : Int32 = 0
   let start = r.offset()
   while true {
     if count >= 10 {
@@ -156,14 +156,14 @@ pub fn read_sleb64(r : Reader) -> Int64 raise LfError {
         raise LfError::Malformed("i64 LEB128 overflow", start)
       }
       if payload == 0x7F {
-        acc = acc | (0x8000000000000000UL)
+        acc = acc | 0x8000000000000000UL
       }
     } else {
       acc = acc | ((b.to_uint64() & 0x7FUL) << shift)
     }
     shift = shift + 7
-    if ((b.to_int()) & 0x80) == 0 {
-      if count < 10 && ((b.to_int()) & 0x40) != 0 {
+    if (b.to_int() & 0x80) == 0 {
+      if count < 10 && (b.to_int() & 0x40) != 0 {
         acc = acc | (0xFFFFFFFFFFFFFFFFUL << shift)
       }
       break
@@ -211,7 +211,7 @@ pub fn encode_uleb64(value : UInt64) -> Bytes {
 
 ///|
 /// 把 `UInt32` 转为可用作索引的 `Int`，超出 `Int` 正数范围时视为畸形。
-pub fn u32_index(v : UInt32) -> Int raise LfError {
+pub fn u32_index(v : UInt32) -> Int32 raise LfError {
   if v > 2147483647U {
     raise LfError::Malformed("u32 value exceeds addressable range", -1)
   }
@@ -223,6 +223,6 @@ pub fn u32_index(v : UInt32) -> Int raise LfError {
 ///
 /// 用于 memarg 的 align/offset：规范允许取值到 `0xFFFFFFFF`，它们不是数组
 /// 下标。编码时 `push_uleb` 会经 `reinterpret_as_uint` 还原同样的位模式。
-pub fn u32_bits(v : UInt32) -> Int {
+pub fn u32_bits(v : UInt32) -> Int32 {
   v.reinterpret_as_int()
 }

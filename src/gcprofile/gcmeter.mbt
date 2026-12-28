@@ -17,16 +17,16 @@ pub const GC_METERING_PLAN_SCHEMA_VERSION : String = "gc-metering-plan-v1"
 /// 一个计量点。`checkpoint` 是 `precharge`（预扣）或 `runtime-charge`
 /// （运行期读操作数后扣费）。
 pub(all) struct GcMeteringSite {
-  body_index : Int
-  offset : Int
-  subopcode : Int
+  body_index : Int32
+  offset : Int32
+  subopcode : Int32
   name : String
   /// 成本来源：`static` / `operand-length` / `immediate-count`
   source : String
   /// `precharge` / `runtime-charge`
   checkpoint : String
-  base : Int
-  per_unit : Int
+  base : Int32
+  per_unit : Int32
   unit : String
   /// 立即数规则的计数；其余为 `None`
   units : Int64?
@@ -47,11 +47,11 @@ pub(all) struct GcMeteringPlan {
   cost_model_sha256 : String
   module_sha256 : String
   status : String
-  body_count : Int
-  instruction_count : Int
-  static_sites : Int
-  immediate_sites : Int
-  dynamic_sites : Int
+  body_count : Int32
+  instruction_count : Int32
+  static_sites : Int32
+  immediate_sites : Int32
+  dynamic_sites : Int32
   static_precharge_total : Int64
   /// 是否所有站点都能静态结算
   static_complete : Bool
@@ -81,7 +81,7 @@ pub fn gc_metering_plan_for(
   profile_version : String,
 ) -> GcMeteringPlan raise @wasm.LfError {
   if profile_version != GC_PROFILE_VERSION &&
-      profile_version != GC_PROFILE_V1_VERSION {
+    profile_version != GC_PROFILE_V1_VERSION {
     raise @wasm.LfError::Unsupported(
       "unknown GC profile: " + profile_version,
       -1,
@@ -202,7 +202,7 @@ pub fn gc_metering_plan_for(
 /// 在所选成本模型内查找子操作码对应的规则。
 fn cost_rule_from_model(
   rules : Array[GcCostRule],
-  subopcode : Int,
+  subopcode : Int32,
 ) -> GcCostRule? {
   for rule in rules {
     if rule.subopcode == subopcode {
@@ -216,7 +216,7 @@ fn cost_rule_from_model(
 /// 从 `array.new_fixed` 的立即数中取元素计数。
 fn immediate_count(
   immediates : Array[@wasm.GcImmUse],
-  offset : Int,
+  offset : Int32,
 ) -> Int64 raise @wasm.LfError {
   for imm in immediates {
     if imm.kind == "u32" {
@@ -224,15 +224,13 @@ fn immediate_count(
         Some(value) => return value
         None =>
           raise @wasm.LfError::Malformed(
-            "GC immediate count is not a decimal u32",
-            offset,
+            "GC immediate count is not a decimal u32", offset,
           )
       }
     }
   }
   raise @wasm.LfError::Malformed(
-    "GC immediate-count instruction has no count immediate",
-    offset,
+    "GC immediate-count instruction has no count immediate", offset,
   )
 }
 
@@ -264,10 +262,10 @@ fn gc_metering_canonical(
   module_sha : String,
   cost_sha : String,
   status : String,
-  body_count : Int,
-  static_sites : Int,
-  immediate_sites : Int,
-  dynamic_sites : Int,
+  body_count : Int32,
+  static_sites : Int32,
+  immediate_sites : Int32,
+  dynamic_sites : Int32,
   total : Int64,
   static_complete : Bool,
   sites : Array[GcMeteringSite],
@@ -360,7 +358,9 @@ pub fn GcMeteringPlan::to_json(self : GcMeteringPlan) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"cost_model\": " + json_q(self.cost_model) + ",\n")
   b.write_string(
     "  \"cost_model_sha256\": " + json_q(self.cost_model_sha256) + ",\n",
@@ -375,7 +375,9 @@ pub fn GcMeteringPlan::to_json(self : GcMeteringPlan) -> String {
   b.write_string(
     "  \"immediate_sites\": " + self.immediate_sites.to_string() + ",\n",
   )
-  b.write_string("  \"dynamic_sites\": " + self.dynamic_sites.to_string() + ",\n")
+  b.write_string(
+    "  \"dynamic_sites\": " + self.dynamic_sites.to_string() + ",\n",
+  )
   b.write_string(
     "  \"static_precharge_total\": " +
     self.static_precharge_total.to_string() +

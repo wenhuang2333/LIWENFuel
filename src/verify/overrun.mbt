@@ -26,7 +26,7 @@
 pub fn recompute_max_overrun(
   scans : Array[ScanResult],
   is_lazy : Bool,
-) -> Int {
+) -> Int32 {
   // strict：检查紧跟扣费，耗尽发生在该段业务指令执行之前，超额恒为 0。
   // 这与 `instrument` 在 strict 下把 `max_overrun_fuel` 记为 0 的口径一致。
   if !is_lazy {
@@ -53,15 +53,15 @@ priv struct OverCfg {
   /// 重新切分得到的分段
   segs : Array[SegReq]
   /// 指令位置 -> 所属分段下标（不属于任何分段为 -1）
-  seg_at : Array[Int]
+  seg_at : Array[Int32]
   /// `if` 开括号位置 -> 匹配的 `else` 位置（无 else 为 -1）
-  else_of : Array[Int]
+  else_of : Array[Int32]
   /// 结构开括号位置 -> 匹配的 `end` 位置
-  end_of : Array[Int]
+  end_of : Array[Int32]
   /// `else` 位置 -> 匹配的 `end` 位置
-  else_after : Array[Int]
+  else_after : Array[Int32]
   /// 分支位置 -> 解析后的跳转目标（指令下标；函数末尾为指令总数）
-  jumps : Array[Array[Int]]
+  jumps : Array[Array[Int32]]
   /// 结构无法解析时为 false；此时上界不可证明
   mut provable : Bool
 }
@@ -70,10 +70,10 @@ priv struct OverCfg {
 /// 构造一个函数的分段级 CFG。
 fn build_over_cfg(instrs : Array[@wasm.Instr], segs : Array[SegReq]) -> OverCfg {
   let n = instrs.length()
-  let else_of : Array[Int] = Array::make(n, -1)
-  let end_of : Array[Int] = Array::make(n, -1)
-  let else_after : Array[Int] = Array::make(n, -1)
-  let stack : Array[Int] = []
+  let else_of : Array[Int32] = Array::make(n, -1)
+  let end_of : Array[Int32] = Array::make(n, -1)
+  let else_after : Array[Int32] = Array::make(n, -1)
+  let stack : Array[Int32] = []
   let mut sp = 0
   // 第一遍：配平结构开闭，记录 else/end 位置。
   let mut i = 0
@@ -103,7 +103,7 @@ fn build_over_cfg(instrs : Array[@wasm.Instr], segs : Array[SegReq]) -> OverCfg 
     i = i + 1
   }
   // 第二遍：解析分支目标。标签栈与第一遍同构，但此时 end 位置已全部就绪。
-  let jumps : Array[Array[Int]] = Array::makei(n, fn(_) { [] })
+  let jumps : Array[Array[Int32]] = Array::makei(n, fn(_) { [] })
   let mut provable = true
   sp = 0
   i = 0
@@ -156,7 +156,7 @@ fn build_over_cfg(instrs : Array[@wasm.Instr], segs : Array[SegReq]) -> OverCfg 
     i = i + 1
   }
   // 指令位置 -> 分段下标
-  let seg_at : Array[Int] = Array::make(n, -1)
+  let seg_at : Array[Int32] = Array::make(n, -1)
   let mut si = 0
   for seg in segs {
     let mut p = seg.start
@@ -167,16 +167,7 @@ fn build_over_cfg(instrs : Array[@wasm.Instr], segs : Array[SegReq]) -> OverCfg 
     }
     si = si + 1
   }
-  {
-    instrs,
-    segs,
-    seg_at,
-    else_of,
-    end_of,
-    else_after,
-    jumps,
-    provable,
-  }
+  { instrs, segs, seg_at, else_of, end_of, else_after, jumps, provable, }
 }
 
 ///|
@@ -188,11 +179,11 @@ fn build_over_cfg(instrs : Array[@wasm.Instr], segs : Array[SegReq]) -> OverCfg 
 /// - 指向函数级标签：目标为指令总数（等价于 `return`）。
 fn label_target(
   instrs : Array[@wasm.Instr],
-  end_of : Array[Int],
-  stack : Array[Int],
-  sp : Int,
-  depth : Int,
-) -> Int {
+  end_of : Array[Int32],
+  stack : Array[Int32],
+  sp : Int32,
+  depth : Int32,
+) -> Int32 {
   if depth < 0 {
     return -1
   }
@@ -216,7 +207,7 @@ fn label_target(
 
 ///|
 /// 从 `pos` 起找下一个有分段的指令，返回分段下标；没有则返回 -1（退出）。
-fn next_seg(cfg : OverCfg, pos : Int) -> Int {
+fn next_seg(cfg : OverCfg, pos : Int32) -> Int32 {
   let mut p = if pos < 0 { 0 } else { pos }
   while p < cfg.instrs.length() {
     if cfg.seg_at[p] >= 0 {
@@ -229,7 +220,7 @@ fn next_seg(cfg : OverCfg, pos : Int) -> Int {
 
 ///|
 /// 追加一个后继（去重，忽略 -1）。
-fn push_unique(arr : Array[Int], v : Int) -> Unit {
+fn push_unique(arr : Array[Int32], v : Int32) -> Unit {
   if v < 0 {
     return
   }
@@ -243,8 +234,8 @@ fn push_unique(arr : Array[Int], v : Int) -> Unit {
 
 ///|
 /// 分段的后继集合。
-fn succs(cfg : OverCfg, si : Int) -> Array[Int] {
-  let out : Array[Int] = []
+fn succs(cfg : OverCfg, si : Int32) -> Array[Int32] {
+  let out : Array[Int32] = []
   let seg = cfg.segs[si]
   let last = seg.start + seg.length - 1
   if last < 0 || last >= cfg.instrs.length() {
@@ -262,24 +253,12 @@ fn succs(cfg : OverCfg, si : Int) -> Array[Int] {
     let after = next_seg(cfg, end + 1)
     let els = cfg.else_of[last]
     if els >= 0 {
-      let then_s = if last + 1 >= els {
-        after
-      } else {
-        next_seg(cfg, last + 1)
-      }
-      let else_s = if els + 1 >= end {
-        after
-      } else {
-        next_seg(cfg, els + 1)
-      }
+      let then_s = if last + 1 >= els { after } else { next_seg(cfg, last + 1) }
+      let else_s = if els + 1 >= end { after } else { next_seg(cfg, els + 1) }
       push_unique(out, then_s)
       push_unique(out, else_s)
     } else {
-      let then_s = if last + 1 >= end {
-        after
-      } else {
-        next_seg(cfg, last + 1)
-      }
+      let then_s = if last + 1 >= end { after } else { next_seg(cfg, last + 1) }
       push_unique(out, then_s)
       push_unique(out, after)
     }
@@ -294,7 +273,10 @@ fn succs(cfg : OverCfg, si : Int) -> Array[Int] {
   } else if code == 0x02 || code == 0x03 {
     // block / loop：进入分支体
     push_unique(out, next_seg(cfg, last + 1))
-  } else if code == 0x0C || code == 0x0D || code == 0x0E || code == 0xD5 ||
+  } else if code == 0x0C ||
+    code == 0x0D ||
+    code == 0x0E ||
+    code == 0xD5 ||
     code == 0xD6 {
     // br / br_if / br_table / br_on_null / br_on_non_null：跳到解析后的目标
     if cfg.jumps[last].length() == 0 {
@@ -331,7 +313,7 @@ fn reachable_from_entry(cfg : OverCfg) -> Array[Bool] {
   if n == 0 {
     return seen
   }
-  let queue : Array[Int] = [0]
+  let queue : Array[Int32] = [0]
   seen[0] = true
   let mut q = 0
   while q < queue.length() {
@@ -354,10 +336,10 @@ fn reachable_from_entry(cfg : OverCfg) -> Array[Bool] {
 /// 非检查点回路返回 -1（不可证明）；`color` 为 1 表示正在递归栈上。
 fn pre_of(
   cfg : OverCfg,
-  si : Int,
-  color : Array[Int],
-  memo : Array[Int],
-) -> Int {
+  si : Int32,
+  color : Array[Int32],
+  memo : Array[Int32],
+) -> Int32 {
   if si < 0 || si >= cfg.segs.length() {
     return 0
   }
@@ -390,7 +372,7 @@ fn pre_of(
 
 ///|
 /// 单函数路径级超额上界；不可证明返回 -1。
-fn max_overrun_one(scan : ScanResult) -> Int {
+fn max_overrun_one(scan : ScanResult) -> Int32 {
   if scan.segments.length() == 0 {
     return 0
   }
@@ -399,8 +381,8 @@ fn max_overrun_one(scan : ScanResult) -> Int {
     return -1
   }
   let reach = reachable_from_entry(cfg)
-  let color : Array[Int] = Array::make(cfg.segs.length(), 0)
-  let memo : Array[Int] = Array::make(cfg.segs.length(), 0)
+  let color : Array[Int32] = Array::make(cfg.segs.length(), 0)
+  let memo : Array[Int32] = Array::make(cfg.segs.length(), 0)
   let mut best = 0
   let mut si = 0
   while si < cfg.segs.length() {

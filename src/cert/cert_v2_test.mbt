@@ -152,21 +152,41 @@ test "cert-v2: trailing bytes are rejected" {
 ///|
 test "cert-v2: non-integer and out-of-range fields are rejected" {
   let text = @cert.encode_certificate_v2(sample_cert_v2())
-  assert_true(cert_v2_rejects(replace_once(text, "\"start_fuel\":100000", "\"start_fuel\":1.5")))
-  assert_true(cert_v2_rejects(replace_once(text, "\"max_mem_pages\":64", "\"max_mem_pages\":-1")))
-  assert_true(cert_v2_rejects(replace_once(text, "\"start_fuel\":100000", "\"start_fuel\":true")))
+  assert_true(
+    cert_v2_rejects(
+      replace_once(text, "\"start_fuel\":100000", "\"start_fuel\":1.5"),
+    ),
+  )
+  assert_true(
+    cert_v2_rejects(
+      replace_once(text, "\"max_mem_pages\":64", "\"max_mem_pages\":-1"),
+    ),
+  )
+  assert_true(
+    cert_v2_rejects(
+      replace_once(text, "\"start_fuel\":100000", "\"start_fuel\":true"),
+    ),
+  )
 }
 
 ///|
 test "cert-v2: missing field is rejected" {
   let text = @cert.encode_certificate_v2(sample_cert_v2())
-  assert_true(cert_v2_rejects(replace_once(text, ",\"tool\":\"liwenfuel/1.0.0\"", "")))
+  assert_true(
+    cert_v2_rejects(replace_once(text, ",\"tool\":\"liwenfuel/1.0.0\"", "")),
+  )
 }
 
 ///|
 test "cert-v2: wrong schema and non-canonical key order are rejected" {
   let text = @cert.encode_certificate_v2(sample_cert_v2())
-  assert_true(cert_v2_rejects(replace_once(text, "\"schema_version\":\"cert-v2\"", "\"schema_version\":\"cert-v1\"")))
+  assert_true(
+    cert_v2_rejects(
+      replace_once(
+        text, "\"schema_version\":\"cert-v2\"", "\"schema_version\":\"cert-v1\"",
+      ),
+    ),
+  )
   // 把 tool 移到最前面：键序不再规范。
   let reordered = "{\"tool\":\"liwenfuel/1.0.0\"," + text[1:].to_owned()
   assert_true(cert_v2_rejects(reordered))
@@ -181,7 +201,10 @@ test "opt-witness: canonical round-trip and deterministic digest" {
   assert_eq(back.functions.length(), 1)
   assert_eq(back.functions[0].coalesced_regions.length(), 1)
   assert_eq(back.functions[0].coalesced_regions[0].hoisted_cost, 11L)
-  assert_eq(back.functions[0].elided_nan_sites[0].reason, "consumed_by_float_cmp")
+  assert_eq(
+    back.functions[0].elided_nan_sites[0].reason,
+    "consumed_by_float_cmp",
+  )
   assert_eq(@cert.encode_opt_witness(back), text)
   assert_eq(@cert.opt_witness_sha256(back), @cert.opt_witness_sha256(w))
   assert_eq(@cert.opt_witness_sha256(w).length(), 64)
@@ -190,24 +213,53 @@ test "opt-witness: canonical round-trip and deterministic digest" {
 ///|
 test "opt-witness: changed slack changes the digest" {
   let w = sample_witness()
-  let altered = { ..w, max_coalesce_slack: 15L }
+  let altered = { ..w, max_coalesce_slack: 15L, }
   assert_true(@cert.opt_witness_sha256(w) != @cert.opt_witness_sha256(altered))
 }
 
 ///|
 test "opt-witness: strict parser rejects unknown keys and bad schema" {
   let text = @cert.encode_opt_witness(sample_witness())
-  assert_true(witness_rejects(text[0:text.length() - 1].to_owned() + ",\"extra\":1}"))
-  assert_true(witness_rejects(replace_once(text, "\"schema_version\":\"opt-witness-v1\"", "\"schema_version\":\"v2\"")))
+  assert_true(
+    witness_rejects(text[0:text.length() - 1].to_owned() + ",\"extra\":1}"),
+  )
+  assert_true(
+    witness_rejects(
+      replace_once(
+        text, "\"schema_version\":\"opt-witness-v1\"", "\"schema_version\":\"v2\"",
+      ),
+    ),
+  )
   assert_true(witness_rejects(text + " "))
 }
 
 ///|
 test "ruleset-v2 hash is deterministic and domain-separated" {
-  let a = @cert.compute_ruleset_v2_sha256(h64(), h64(), h64(), h64(), h64(), h64())
-  let b = @cert.compute_ruleset_v2_sha256(h64(), h64(), h64(), h64(), h64(), h64())
+  let a = @cert.compute_ruleset_v2_sha256(
+    h64(),
+    h64(),
+    h64(),
+    h64(),
+    h64(),
+    h64(),
+  )
+  let b = @cert.compute_ruleset_v2_sha256(
+    h64(),
+    h64(),
+    h64(),
+    h64(),
+    h64(),
+    h64(),
+  )
   assert_eq(a, b)
   assert_eq(a.length(), 64)
-  let c = @cert.compute_ruleset_v2_sha256(h64(), h64(), h64(), h64(), h64(), "00")
+  let c = @cert.compute_ruleset_v2_sha256(
+    h64(),
+    h64(),
+    h64(),
+    h64(),
+    h64(),
+    "00",
+  )
   assert_true(a != c)
 }

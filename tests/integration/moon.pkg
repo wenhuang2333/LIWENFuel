@@ -14,12 +14,13 @@ import {
   "moonbitlang/x/fs",
   "moonbitlang/async",
   "moonbitlang/core/random",
-  "moonbitlang/async/process" @process,
+  "moonbitlang/async/process",
 } for "test"
 
 // `symbolic`, `component` 与 `moonbitlang/async(/process)` 只被 native-only
 // 的测试文件使用；`moon` 不支持条件导入，非 native 目标上的
 // `unused_package` 告警按设计抑制（与 `src/engine/moon.pkg` 同一做法）。
+
 warnings = "-unused_package"
 
 pkgtype(kind: "library")
@@ -38,5 +39,6 @@ options(
     "corpus_mutation_test.mbt": [ "native" ],
     "gc_phase_b_decode_test.mbt": [ "native" ],
     "component_graph_test.mbt": [ "native" ],
+    "cli_v2_test.mbt": [ "native" ],
   },
 )

@@ -98,7 +98,7 @@ pub(all) struct LabObservation {
   /// 剩余燃料的观测阶段
   fuel_phase : ObservationPhase
   /// 状态码
-  status : Int?
+  status : Int32?
   /// 状态码的观测阶段
   status_phase : ObservationPhase
   /// 四态分类
@@ -264,18 +264,18 @@ pub(all) struct LabReport {
   /// 参与运行时
   engines : Array[String]
   /// 总向量数
-  total : Int
+  total : Int32
   /// 返回值：通过数 / 可比较数
-  result_pass : Int
-  result_measured : Int
+  result_pass : Int32
+  result_measured : Int32
   /// trap：通过数 / 可比较数
-  trap_pass : Int
-  trap_measured : Int
+  trap_pass : Int32
+  trap_measured : Int32
   /// 账本：通过数 / 可比较数
-  ledger_pass : Int
-  ledger_measured : Int
+  ledger_pass : Int32
+  ledger_measured : Int32
   /// 执行错误数
-  execution_errors : Int
+  execution_errors : Int32
 }
 
 ///|
@@ -338,7 +338,7 @@ pub fn Comparison::is_error(self : Comparison) -> Bool {
 /// 退出码：执行错误 4；返回值、Trap 分类或账本任一不一致 3；其余 0。
 ///
 /// **不可比较不算失败**：它是能力差异，不是计量不一致。
-pub fn exit_code_of(r : LabReport) -> Int {
+pub fn exit_code_of(r : LabReport) -> Int32 {
   if r.execution_errors > 0 {
     return 4
   }

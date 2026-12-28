@@ -1,1 +1,0 @@
-failure-vector: 38 checks passed

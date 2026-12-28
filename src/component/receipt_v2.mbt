@@ -104,9 +104,7 @@ fn rv2_checked_sub(a : Int64, b : Int64) -> Int64? {
 ///|
 /// 规范编码一份 `component-receipt-v2`（不含 `receipt_sha256`）。
 /// 所有可变字符串字段采用 UTF-8 字节长度前缀，防止分隔符冲突伪造摘要。
-pub fn ComponentReceiptV2::canonical_body(
-  self : ComponentReceiptV2,
-) -> String {
+pub fn ComponentReceiptV2::canonical_body(self : ComponentReceiptV2) -> String {
   let b = StringBuilder()
   b.write_string(lp_str(self.schema_version) + "\n")
   b.write_string("graph|" + lp_str(self.component_graph_sha256) + "\n")
@@ -117,22 +115,38 @@ pub fn ComponentReceiptV2::canonical_body(
   b.write_string("ctx_root|" + self.context.root_fuel_budget.to_string() + "\n")
   b.write_string("ctx_final|" + self.context.remaining_fuel.to_string() + "\n")
   b.write_string("ctx_depth|" + self.context.current_depth.to_string() + "\n")
-  b.write_string("ctx_max_depth|" + self.context.max_stack_depth.to_string() + "\n")
+  b.write_string(
+    "ctx_max_depth|" + self.context.max_stack_depth.to_string() + "\n",
+  )
   b.write_string("ctx_policy|" + lp_str(self.context.policy_sha256) + "\n")
   for m in self.modules {
     b.write_string(
-      "module|" + lp_str(m.module_sha256) + "|" + lp_str(m.policy_sha256) + "|" +
-      lp_str(m.ruleset_v2_sha256) + "\n",
+      "module|" +
+      lp_str(m.module_sha256) +
+      "|" +
+      lp_str(m.policy_sha256) +
+      "|" +
+      lp_str(m.ruleset_v2_sha256) +
+      "\n",
     )
   }
   for frame in self.context.frames {
     b.write_string(
-      "frame|" + frame.component_instance.to_string() + "|" +
-      lp_str(frame.export_name) + "|" + frame.entry_fuel.to_string() + "|" +
-      frame.exit_fuel.to_string() + "|" +
-      frame.canonical_abi_lift_cost.to_string() + "|" +
-      frame.canonical_abi_lower_cost.to_string() + "|" +
-      frame.status.to_string() + "\n",
+      "frame|" +
+      frame.component_instance.to_string() +
+      "|" +
+      lp_str(frame.export_name) +
+      "|" +
+      frame.entry_fuel.to_string() +
+      "|" +
+      frame.exit_fuel.to_string() +
+      "|" +
+      frame.canonical_abi_lift_cost.to_string() +
+      "|" +
+      frame.canonical_abi_lower_cost.to_string() +
+      "|" +
+      frame.status.to_string() +
+      "\n",
     )
   }
   b.to_string()
@@ -151,7 +165,7 @@ pub fn compute_component_receipt_v2_sha256(
 pub fn ComponentReceiptV2::seal(
   self : ComponentReceiptV2,
 ) -> ComponentReceiptV2 {
-  { ..self, receipt_sha256: compute_component_receipt_v2_sha256(self) }
+  { ..self, receipt_sha256: compute_component_receipt_v2_sha256(self), }
 }
 
 ///|
@@ -187,7 +201,9 @@ pub fn verify_component_receipt_v2(
 
   checks.push("schema")
   if receipt.schema_version != COMPONENT_RECEIPT_V2_SCHEMA_VERSION {
-    mismatches.push("schema_version 不是 " + COMPONENT_RECEIPT_V2_SCHEMA_VERSION)
+    mismatches.push(
+      "schema_version 不是 " + COMPONENT_RECEIPT_V2_SCHEMA_VERSION,
+    )
   }
 
   checks.push("identity.graph")
@@ -233,7 +249,8 @@ pub fn verify_component_receipt_v2(
     mismatches.push("modules 绑定为空")
   }
   for m in receipt.modules {
-    if !is_hex64(m.module_sha256) || !is_hex64(m.policy_sha256) ||
+    if !is_hex64(m.module_sha256) ||
+      !is_hex64(m.policy_sha256) ||
       !is_hex64(m.ruleset_v2_sha256) {
       mismatches.push("内层模块绑定含非 SHA-256 字段")
     }
@@ -279,7 +296,10 @@ pub fn verify_component_receipt_v2(
     match rv2_checked_add(frame.entry_fuel, frame.canonical_abi_lift_cost) {
       Some(entry_with_lift) =>
         if entry_with_lift > prev_entry {
-          mismatches.push(tag + " 入口余额加 lift 成本超过上一帧结算余额，疑似预算重置")
+          mismatches.push(
+            tag +
+            " 入口余额加 lift 成本超过上一帧结算余额，疑似预算重置",
+          )
         }
       None => mismatches.push(tag + " entry_fuel + lift_cost 溢出")
     }
@@ -314,14 +334,19 @@ pub fn verify_component_receipt_v2(
   if total_overflow {
     mismatches.push("帧消耗之和溢出 Int64")
   } else {
-    match rv2_checked_sub(receipt.root_fuel_budget, receipt.final_remaining_fuel) {
+    match
+      rv2_checked_sub(receipt.root_fuel_budget, receipt.final_remaining_fuel) {
       Some(want) =>
         if total != want {
           mismatches.push(
-            "帧消耗之和 " + total.to_string() + " 不等于 " + want.to_string(),
+            "帧消耗之和 " +
+            total.to_string() +
+            " 不等于 " +
+            want.to_string(),
           )
         }
-      None => mismatches.push("root_fuel_budget - final_remaining_fuel 溢出 Int64")
+      None =>
+        mismatches.push("root_fuel_budget - final_remaining_fuel 溢出 Int64")
     }
   }
 
@@ -334,7 +359,11 @@ pub fn verify_component_receipt_v2(
   let ok = mismatches.length() == 0
   {
     schema_version: COMPONENT_RECEIPT_V2_CHECK_SCHEMA_VERSION,
-    status: if ok { "verified" } else { "rejected" },
+    status: if ok {
+      "verified"
+    } else {
+      "rejected"
+    },
     ok,
     checks,
     mismatches,
@@ -345,39 +374,54 @@ pub fn verify_component_receipt_v2(
 
 ///|
 /// 规范 JSON 输出（字段顺序固定，便于跨语言复核）。
-pub fn ComponentReceiptV2::to_json(
-  self : ComponentReceiptV2,
-) -> String {
+pub fn ComponentReceiptV2::to_json(self : ComponentReceiptV2) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
-  b.write_string("  \"schema_version\": " + @cert.json_escape(self.schema_version) + ",\n")
+  b.write_string(
+    "  \"schema_version\": " + @cert.json_escape(self.schema_version) + ",\n",
+  )
   b.write_string(
     "  \"component_graph_sha256\": " +
-    @cert.json_escape(self.component_graph_sha256) + ",\n",
+    @cert.json_escape(self.component_graph_sha256) +
+    ",\n",
   )
-  b.write_string("  \"root_fuel_budget\": " + self.root_fuel_budget.to_string() + ",\n")
   b.write_string(
-    "  \"final_remaining_fuel\": " + self.final_remaining_fuel.to_string() + ",\n",
+    "  \"root_fuel_budget\": " + self.root_fuel_budget.to_string() + ",\n",
   )
-  b.write_string("  \"policy_sha256\": " + @cert.json_escape(self.policy_sha256) + ",\n")
+  b.write_string(
+    "  \"final_remaining_fuel\": " +
+    self.final_remaining_fuel.to_string() +
+    ",\n",
+  )
+  b.write_string(
+    "  \"policy_sha256\": " + @cert.json_escape(self.policy_sha256) + ",\n",
+  )
   b.write_string("  \"context\": {\n")
   b.write_string(
-    "    \"invocation_id\": " + @cert.json_escape(self.context.invocation_id) + ",\n",
+    "    \"invocation_id\": " +
+    @cert.json_escape(self.context.invocation_id) +
+    ",\n",
   )
   b.write_string(
-    "    \"root_fuel_budget\": " + self.context.root_fuel_budget.to_string() + ",\n",
+    "    \"root_fuel_budget\": " +
+    self.context.root_fuel_budget.to_string() +
+    ",\n",
   )
   b.write_string(
     "    \"remaining_fuel\": " + self.context.remaining_fuel.to_string() + ",\n",
   )
   b.write_string(
-    "    \"max_stack_depth\": " + self.context.max_stack_depth.to_string() + ",\n",
+    "    \"max_stack_depth\": " +
+    self.context.max_stack_depth.to_string() +
+    ",\n",
   )
   b.write_string(
     "    \"current_depth\": " + self.context.current_depth.to_string() + ",\n",
   )
   b.write_string(
-    "    \"policy_sha256\": " + @cert.json_escape(self.context.policy_sha256) + ",\n",
+    "    \"policy_sha256\": " +
+    @cert.json_escape(self.context.policy_sha256) +
+    ",\n",
   )
   b.write_string("    \"frames\": [")
   let mut fi = 0
@@ -386,7 +430,9 @@ pub fn ComponentReceiptV2::to_json(
       b.write_string(",")
     }
     b.write_string("\n      {")
-    b.write_string(" \"component_instance\": " + f.component_instance.to_string())
+    b.write_string(
+      " \"component_instance\": " + f.component_instance.to_string(),
+    )
     b.write_string(", \"export_name\": " + @cert.json_escape(f.export_name))
     b.write_string(", \"entry_fuel\": " + f.entry_fuel.to_string())
     b.write_string(", \"exit_fuel\": " + f.exit_fuel.to_string())
@@ -394,7 +440,8 @@ pub fn ComponentReceiptV2::to_json(
       ", \"canonical_abi_lift_cost\": " + f.canonical_abi_lift_cost.to_string(),
     )
     b.write_string(
-      ", \"canonical_abi_lower_cost\": " + f.canonical_abi_lower_cost.to_string(),
+      ", \"canonical_abi_lower_cost\": " +
+      f.canonical_abi_lower_cost.to_string(),
     )
     b.write_string(", \"status\": " + f.status.to_string())
     b.write_string(" }")
@@ -423,7 +470,9 @@ pub fn ComponentReceiptV2::to_json(
     b.write_string("\n  ")
   }
   b.write_string("],\n")
-  b.write_string("  \"receipt_sha256\": " + @cert.json_escape(self.receipt_sha256) + "\n")
+  b.write_string(
+    "  \"receipt_sha256\": " + @cert.json_escape(self.receipt_sha256) + "\n",
+  )
   b.write_string("}\n")
   b.to_string()
 }

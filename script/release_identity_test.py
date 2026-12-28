@@ -23,18 +23,15 @@ class ReleaseIdentityTest(unittest.TestCase):
         self.write("build/liwenfuel", b"test-cli")
         cli_sha = hashlib.sha256(b"test-cli").hexdigest()
         func_sha = hashlib.sha256(b"test-self-identity").hexdigest()
-        self.write("docs/evidence/cli-identity.txt",
+        self.write("_build/evidence/cli-identity.txt",
                    f"path=build/liwenfuel\nversion=liwenfuel 0.1.1 (LFS-1)\n"
                    f"sha256={cli_sha}\nself_identity_sha256={func_sha}\n")
         for relative in release_assets.ROLES:
             self.write(relative, b"asset\n")
-        for relative in ("docs/schema/audit-summary.schema.json", "docs/schema/lia-manifest.schema.json",
-                         "docs/schema/verify-report.schema.json"):
+        for relative in ("contracts/schemas/audit-summary.schema.json", "contracts/schemas/lia-manifest.schema.json",
+                         "contracts/schemas/verify-report.schema.json"):
             self.write(relative, b"{}\n")
-        self.write("docs/RELEASE-INDEX.md",
-                   "[identity](evidence/release-identity.json)\n"
-                   "[assets](evidence/release-assets.json)\n"
-                   "[evidence](evidence/evidence-manifest.json)\n")
+        self.write("README.md", "# LIWENFuel\n")
         self.commit("source")
         self.source_commit = self.git("rev-parse", "HEAD")
         summary = {key: "ok" for key in release_identity.REQUIRED_STATUSES}
@@ -51,10 +48,10 @@ class ReleaseIdentityTest(unittest.TestCase):
             "summary": summary,
             "report_validation": {"errors": []},
         }
-        self.write("docs/evidence/evidence-manifest.json", json.dumps(evidence))
-        assets = release_assets.build(self.root, self.root / "docs/evidence/release-assets.json")
-        release_assets.atomic_write(self.root / "docs/evidence/release-assets.json", assets)
-        self.output = self.root / "docs/evidence/release-identity.json"
+        self.write("_build/evidence/evidence-manifest.json", json.dumps(evidence))
+        assets = release_assets.build(self.root, self.root / "_build/evidence/release-assets.json")
+        release_assets.atomic_write(self.root / "_build/evidence/release-assets.json", assets)
+        self.output = self.root / "_build/evidence/release-identity.json"
         self.cli_sha = cli_sha
         self.func_sha = func_sha
 
@@ -93,8 +90,8 @@ class ReleaseIdentityTest(unittest.TestCase):
             "source": "public-registry",
         }
         record.update(changes)
-        self.write("docs/evidence/consumer-install.json", json.dumps(record))
-        return "docs/evidence/consumer-install.json"
+        self.write("_build/evidence/consumer-install.json", json.dumps(record))
+        return "_build/evidence/consumer-install.json"
 
     def released_fixture(self):
         self.git("tag", "v0.1.1", self.source_commit)
@@ -150,18 +147,18 @@ class ReleaseIdentityTest(unittest.TestCase):
 
     def test_later_evidence_only_commit_is_allowed(self):
         document = self.released_fixture()
-        self.write("docs/evidence/release-identity.json", json.dumps(document))
+        self.write("_build/evidence/release-identity.json", json.dumps(document))
         later = self.commit("later evidence")
         rebuilt = release_identity.build(self.root, self.output, "v0.1.1",
                                          document["evidence"]["commit"],
-                                         "docs/evidence/consumer-install.json")
+                                         "_build/evidence/consumer-install.json")
         self.assertEqual(rebuilt["release"]["status"], "released")
         self.assertEqual(rebuilt["source"]["current_commit"], later)
         self.assertEqual(rebuilt["release"]["blockers"], [])
 
     def test_committed_identity_document_still_verifies(self):
         document = self.released_fixture()
-        self.write("docs/evidence/release-identity.json", json.dumps(document))
+        self.write("_build/evidence/release-identity.json", json.dumps(document))
         self.commit("later evidence")
         self.assertEqual(release_identity.verify(self.root, document, self.output), [])
         result = subprocess.run(["python3", str(Path(__file__).with_name("release_identity.py")),
@@ -179,7 +176,7 @@ class ReleaseIdentityTest(unittest.TestCase):
         self.commit("later source")
         rebuilt = release_identity.build(self.root, self.output, "v0.1.1",
                                          document["evidence"]["commit"],
-                                         "docs/evidence/consumer-install.json")
+                                         "_build/evidence/consumer-install.json")
         self.assertEqual(rebuilt["release"]["status"], "blocked")
         self.assertIn("HEAD is neither the tested source commit nor a later evidence-only commit",
                       rebuilt["release"]["blockers"])
@@ -187,13 +184,13 @@ class ReleaseIdentityTest(unittest.TestCase):
     def test_consumer_version_and_digest_must_match(self):
         document = self.released_fixture()
         self.assertEqual(document["release"]["status"], "released")
-        record_path = self.root / "docs/evidence/consumer-install.json"
+        record_path = self.root / "_build/evidence/consumer-install.json"
         record = json.loads(record_path.read_text())
         record["cli_output_sha256"] = "0" * 64
         record_path.write_text(json.dumps(record))
         rebuilt = release_identity.build(self.root, self.output, "v0.1.1",
                                          document["evidence"]["commit"],
-                                         "docs/evidence/consumer-install.json")
+                                         "_build/evidence/consumer-install.json")
         self.assertTrue(any("consumer CLI functional identity" in item
                             for item in rebuilt["release"]["blockers"]))
         record["cli_output_sha256"] = self.func_sha
@@ -201,7 +198,7 @@ class ReleaseIdentityTest(unittest.TestCase):
         record_path.write_text(json.dumps(record))
         rebuilt = release_identity.build(self.root, self.output, "v0.1.1",
                                          document["evidence"]["commit"],
-                                         "docs/evidence/consumer-install.json")
+                                         "_build/evidence/consumer-install.json")
         self.assertIn("consumer CLI identity does not match the tested CLI",
                       rebuilt["release"]["blockers"])
 
@@ -218,8 +215,8 @@ class ReleaseIdentityTest(unittest.TestCase):
             "executed_at": "2026-11-29T00:00:00Z",
             "source": "public-registry",
         }
-        self.write("docs/evidence/consumer-install.json", json.dumps(legacy))
-        consumer = "docs/evidence/consumer-install.json"
+        self.write("_build/evidence/consumer-install.json", json.dumps(legacy))
+        consumer = "_build/evidence/consumer-install.json"
         evidence_commit = self.commit("evidence")
         document = release_identity.build(self.root, self.output, "v0.1.1", evidence_commit, consumer)
         self.assertEqual(document["release"]["status"], "candidate")
@@ -244,19 +241,19 @@ class ReleaseIdentityTest(unittest.TestCase):
         self.write("build/liwenfuel", b"changed-cli")
         rebuilt = release_identity.build(self.root, self.output, "v0.1.1",
                                          document["evidence"]["commit"],
-                                         "docs/evidence/consumer-install.json")
+                                         "_build/evidence/consumer-install.json")
         self.assertIn("CLI binary does not match its evidence digest", rebuilt["release"]["blockers"])
 
     def test_evidence_commit_must_contain_current_manifests(self):
         document = self.released_fixture()
-        path = self.root / "docs/evidence/evidence-manifest.json"
+        path = self.root / "_build/evidence/evidence-manifest.json"
         evidence = json.loads(path.read_text())
         evidence["uncommitted_change"] = True
         path.write_text(json.dumps(evidence))
         rebuilt = release_identity.build(self.root, self.output, "v0.1.1",
                                          document["evidence"]["commit"],
-                                         "docs/evidence/consumer-install.json")
-        self.assertTrue(any("does not contain the current docs/evidence/evidence-manifest.json" in item
+                                         "_build/evidence/consumer-install.json")
+        self.assertTrue(any("does not contain the current _build/evidence/evidence-manifest.json" in item
                             for item in rebuilt["release"]["blockers"]))
 
     def test_malformed_nested_identity_fails_without_traceback(self):
@@ -274,7 +271,7 @@ class ReleaseIdentityTest(unittest.TestCase):
                 self.assertNotIn(b"Traceback", result.stderr)
 
     def test_skipped_core_evidence_blocks_release(self):
-        path = self.root / "docs/evidence/evidence-manifest.json"
+        path = self.root / "_build/evidence/evidence-manifest.json"
         baseline = path.read_text()
         for key in ("spec_suite", "schema_contract", "external_validator"):
             with self.subTest(command=key):
@@ -293,7 +290,7 @@ class ReleaseIdentityTest(unittest.TestCase):
                       document["release"]["blockers"])
 
     def test_command_failure_blocks_release(self):
-        path = self.root / "docs/evidence/evidence-manifest.json"
+        path = self.root / "_build/evidence/evidence-manifest.json"
         evidence = json.loads(path.read_text())
         evidence["summary"]["corpus"] = "not executed (node missing)"
         path.write_text(json.dumps(evidence))

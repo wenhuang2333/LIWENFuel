@@ -8,7 +8,7 @@
 test "second decoder matches the shared decoder on a simple module" {
   let input = wb_module_with_body(b"\x00\x41\x01\x0b")
   let m = @wasm.decode_module(input)
-  let d = second_decode_module(input) catch {
+  let d = try second_decode_module(input) catch {
     _ => abort("second decoder must accept the simple module")
   } noraise {
     d => d
@@ -24,28 +24,28 @@ fn sdw_rich_body() -> Bytes {
   // block; br_table; i32.load; select_t; f32.const; f64.const;
   // memory.fill; memory.copy; memory.init; call_indirect; ref.null.
   b"\x00" +
-    b"\x02\x7f" +
-    b"\x41\x01\x0e\x02\x00\x00\x00" +
-    b"\x41\x00\x28\x02\x10" +
-    b"\x41\x00\x28\x02\xff\xff\xff\xff\x0f" +
-    b"\x41\x7f\x1a" +
-    b"\x42\x7f\x1a" +
-    b"\x41\x00\x41\x00\x41\x00\x1c\x01\x7f" +
-    b"\x43\x00\x00\x80\x3f\x1a" +
-    b"\x44\x00\x00\x00\x00\x00\x00\xf0\x3f\x1a" +
-    b"\xfc\x0b\x00" +
-    b"\xfc\x0a\x00\x00" +
-    b"\xfc\x08\x00\x00" +
-    b"\x11\x00\x00" +
-    b"\xd0\x70\x1a" +
-    b"\x0b\x0b"
+  b"\x02\x7f" +
+  b"\x41\x01\x0e\x02\x00\x00\x00" +
+  b"\x41\x00\x28\x02\x10" +
+  b"\x41\x00\x28\x02\xff\xff\xff\xff\x0f" +
+  b"\x41\x7f\x1a" +
+  b"\x42\x7f\x1a" +
+  b"\x41\x00\x41\x00\x41\x00\x1c\x01\x7f" +
+  b"\x43\x00\x00\x80\x3f\x1a" +
+  b"\x44\x00\x00\x00\x00\x00\x00\xf0\x3f\x1a" +
+  b"\xfc\x0b\x00" +
+  b"\xfc\x0a\x00\x00" +
+  b"\xfc\x08\x00\x00" +
+  b"\x11\x00\x00" +
+  b"\xd0\x70\x1a" +
+  b"\x0b\x0b"
 }
 
 ///|
 test "second decoder matches immediates across supported instruction forms" {
   let input = wb_module_with_body(sdw_rich_body())
   let m = @wasm.decode_module(input)
-  let d = second_decode_module(input) catch {
+  let d = try second_decode_module(input) catch {
     _ => abort("second decoder must accept the instruction forms")
   } noraise {
     d => d
@@ -60,12 +60,12 @@ test "second decoder matches immediates across supported instruction forms" {
 test "second-built module mirrors decoded instructions" {
   let input = wb_module_with_body(sdw_rich_body())
   let shared = @wasm.decode_module(input)
-  let decoded = second_decode_module(input) catch {
+  let decoded = try second_decode_module(input) catch {
     _ => abort("second decoder must accept the instruction forms")
   } noraise {
     d => d
   }
-  let built = second_module_from_bytes(input) catch {
+  let built = try second_module_from_bytes(input) catch {
     _ => abort("second module construction must accept the instruction forms")
   } noraise {
     m => m
@@ -93,7 +93,7 @@ test "second decoder locates an immediate mismatch" {
   let first = wb_module_with_body(b"\x00\x41\x01\x0b")
   let second = wb_module_with_body(b"\x00\x41\x02\x0b")
   let m = @wasm.decode_module(first)
-  let d = second_decode_module(second) catch {
+  let d = try second_decode_module(second) catch {
     _ => abort("second decoder must accept the changed module")
   } noraise {
     d => d
@@ -106,7 +106,7 @@ test "second decoder locates an immediate mismatch" {
 
 ///|
 fn sdw_kind_matches(
-  opcode : Int,
+  opcode : Int32,
   shared : @wasm.ImmKind,
   second : SecondImmKind,
 ) -> Bool {
@@ -128,10 +128,10 @@ fn sdw_kind_matches(
     (@wasm.ImmKind::Table2, TwoIndexKind) => true
     (@wasm.ImmKind::ElemIdx, TwoIndexKind) => true
     (@wasm.ImmKind::SelectT, SelectTKind) => true
-    (@wasm.ImmKind::Special, TwoIndexKind) =>
-      opcode == 0x11 || opcode == 0x13
+    (@wasm.ImmKind::Special, TwoIndexKind) => opcode == 0x11 || opcode == 0x13
     (@wasm.ImmKind::Special, RefTypeKind) => opcode == 0xD0
-    (@wasm.ImmKind::Special, NoImm) => opcode != 0x11 && opcode != 0x13 && opcode != 0xD0
+    (@wasm.ImmKind::Special, NoImm) =>
+      opcode != 0x11 && opcode != 0x13 && opcode != 0xD0
     _ => false
   }
 }
@@ -139,8 +139,9 @@ fn sdw_kind_matches(
 ///|
 test "second decoder classifies every opcode in the shared table" {
   for info in @wasm.op_table() {
-    let second = second_imm_kind(info.opcode) catch {
-      _ => abort("second decoder is missing opcode 0x" + info.opcode.to_string())
+    let second = try second_imm_kind(info.opcode) catch {
+      _ =>
+        abort("second decoder is missing opcode 0x" + info.opcode.to_string())
     } noraise {
       k => k
     }
@@ -153,19 +154,19 @@ test "second decoder classifies every opcode in the shared table" {
 /// 参数让负例只改一个字段，其余节保持逐字节相同。
 fn sdw_full_module(
   module_name : String,
-  global_init : Int,
-  start : Int?,
-  mem_min : Int,
+  global_init : Int32,
+  start : Int32?,
+  mem_min : Int32,
   custom_payload : Bytes,
 ) -> Bytes {
   let types : Array[Bytes] = [b"\x60\x00\x00"]
   // 单表/单内存 Profile：表与内存在这里取定义节形态，不再同时导入，
   // 避免导入项与定义项相加超过一张表/一张内存。
   let imports : Array[@wasm.Import] = [
-    { module_name, field_name: "log", kind: b'\x00', desc: b"\x00" },
-    { module_name, field_name: "base", kind: b'\x03', desc: b"\x7f\x00" },
+    { module_name, field_name: "log", kind: b'\x00', desc: b"\x00", },
+    { module_name, field_name: "base", kind: b'\x03', desc: b"\x7f\x00", },
   ]
-  let funcs : Array[Int] = [0]
+  let funcs : Array[Int32] = [0]
   let global_one = if global_init == 0 {
     b"\x7f\x01\x41\x00\x0b"
   } else {
@@ -173,18 +174,18 @@ fn sdw_full_module(
   }
   let globals : Array[Bytes] = [global_one, b"\x7e\x00\x42\x00\x0b"]
   let exports : Array[@wasm.Export] = [
-    { name: "run", kind: b'\x00', index: 1 },
-    { name: "mem", kind: b'\x02', index: 0 },
-    { name: "tbl", kind: b'\x01', index: 0 },
-    { name: "g", kind: b'\x03', index: 1 },
+    { name: "run", kind: b'\x00', index: 1, },
+    { name: "mem", kind: b'\x02', index: 0, },
+    { name: "tbl", kind: b'\x01', index: 0, },
+    { name: "g", kind: b'\x03', index: 1, },
   ]
   let codes : Array[@wasm.FuncBody] = [
     {
-      locals: [{ count: 1, valtype: b"\x7f" }],
+      locals: [{ count: 1, valtype: b"\x7f", }],
       instrs: [
-        { opcode: 0x41, name: "", imm: @wasm.Imm::I32(0), offset: 0 },
-        { opcode: 0x1A, name: "", imm: @wasm.Imm::None, offset: 0 },
-        { opcode: 0x0B, name: "", imm: @wasm.Imm::None, offset: 0 },
+        { opcode: 0x41, name: "", imm: @wasm.Imm::I32(0), offset: 0, },
+        { opcode: 0x1A, name: "", imm: @wasm.Imm::None, offset: 0, },
+        { opcode: 0x0B, name: "", imm: @wasm.Imm::None, offset: 0, },
       ],
     },
   ]
@@ -193,7 +194,7 @@ fn sdw_full_module(
   } else {
     b"\x01\x00\x02"
   }
-  let passthrough : Array[(Int, Bytes)] = [
+  let passthrough : Array[(Int32, Bytes)] = [
     (4, b"\x01\x70\x00\x01"),
     (5, memory_payload),
     (9, b"\x01\x00\x41\x00\x0b\x00"),
@@ -201,8 +202,8 @@ fn sdw_full_module(
     (11, b"\x01\x00\x41\x00\x0b\x01\x61"),
   ]
   let customs : Array[@wasm.Custom] = [
-    { name: "liwenfuel.cert", payload: custom_payload },
-    { name: "empty", payload: b"" },
+    { name: "liwenfuel.cert", payload: custom_payload, },
+    { name: "empty", payload: b"", },
   ]
   @wasm.encode_module({
     types,
@@ -225,7 +226,7 @@ test "second decoder mirrors every section of a full module" {
     Some(message) => abort(message)
     None => ()
   }
-  let built = second_module_from_bytes(bytes) catch {
+  let built = try second_module_from_bytes(bytes) catch {
     _ => abort("second module construction must accept the full module")
   } noraise {
     m => m
@@ -236,7 +237,9 @@ test "second decoder mirrors every section of a full module" {
     assert_eq(built.imports[i].module_name, shared.imports[i].module_name)
     assert_eq(built.imports[i].field_name, shared.imports[i].field_name)
     assert_eq(built.imports[i].kind, shared.imports[i].kind)
-    assert_true(second_bytes_equal(built.imports[i].desc, shared.imports[i].desc))
+    assert_true(
+      second_bytes_equal(built.imports[i].desc, shared.imports[i].desc),
+    )
     i = i + 1
   }
   assert_eq(built.imported_func_count(), 1)
@@ -255,7 +258,9 @@ test "second decoder mirrors every section of a full module" {
   i = 0
   while i < built.customs.length() {
     assert_eq(built.customs[i].name, shared.customs[i].name)
-    assert_true(second_bytes_equal(built.customs[i].payload, shared.customs[i].payload))
+    assert_true(
+      second_bytes_equal(built.customs[i].payload, shared.customs[i].payload),
+    )
     i = i + 1
   }
 }
@@ -273,7 +278,7 @@ test "second decoder locates mismatches in every preserved section" {
   ]
   for entry in cases {
     let (bytes, what) = entry
-    let d = second_decode_module(bytes) catch {
+    let d = try second_decode_module(bytes) catch {
       _ => abort("second decoder must accept the changed module")
     } noraise {
       d => d
@@ -332,14 +337,15 @@ test "second decoder rejects multi-table and multi-memory totals" {
 ///|
 test "second decoder rejects unpaired control flow" {
   let prefix = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" + b"\x03\x02\x01\x00" + b"\x0A"
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
+    b"\x0A"
   let bodies : Array[Bytes] = [
-    b"\x01\x03\x00\x02\x40",
-    b"\x01\x03\x00\x0B\x0B",
-    b"\x01\x06\x00\x02\x40\x05\x0B\x0B",
+    b"\x01\x03\x00\x02\x40", b"\x01\x03\x00\x0B\x0B", b"\x01\x06\x00\x02\x40\x05\x0B\x0B",
   ]
   for body in bodies {
-    let bytes = prefix + @wasm.encode_uleb32((2 + body.length()).reinterpret_as_uint()) +
+    let bytes = prefix +
+      @wasm.encode_uleb32((2 + body.length()).reinterpret_as_uint()) +
       body
     let rejected = try second_decode_module(bytes) catch {
       _ => true
@@ -348,7 +354,8 @@ test "second decoder rejects unpaired control flow" {
     }
     assert_true(rejected)
   }
-  let paired = prefix + @wasm.encode_uleb32(8U) +
+  let paired = prefix +
+    @wasm.encode_uleb32(8U) +
     b"\x01\x06\x00\x04\x40\x05\x0B\x0B"
   let _ = second_decode_module(paired)
 }
@@ -356,7 +363,8 @@ test "second decoder rejects unpaired control flow" {
 ///|
 test "second decoder rejects branch labels beyond depth" {
   let prefix = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" + b"\x03\x02\x01\x00"
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00"
   let cases : Array[Bytes] = [
     prefix + b"\x0A\x09\x01\x07\x00\x02\x40\x0C\x05\x0B\x0B",
     prefix + b"\x0A\x0D\x01\x0B\x00\x02\x40\x41\x00\x0E\x01\x05\x05\x0B\x0B",

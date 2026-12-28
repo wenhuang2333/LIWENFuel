@@ -1,8 +1,11 @@
 ///|
 /// LFS-2 limits 解码与收紧测试（Doc 03 §2.1）。
-fn sample_module(memory_payload : Bytes?, table_payload : Bytes?) -> @wasm.Module {
+fn sample_module(
+  memory_payload : Bytes?,
+  table_payload : Bytes?,
+) -> @wasm.Module {
   let imports : Array[@wasm.Import] = []
-  let passthrough : Array[(Int, Bytes)] = []
+  let passthrough : Array[(Int32, Bytes)] = []
   match memory_payload {
     Some(p) => passthrough.push((@wasm.SEC_MEMORY, p))
     None => ()
@@ -44,7 +47,7 @@ test "limits: decode defined and imported memory limits in index order" {
     passthrough: [(@wasm.SEC_MEMORY, mem_payload)],
     customs: [],
   }
-  let ls = try @wasm.decode_memory_limits(mod) catch { _ => abort("decode failed") }
+  let ls = @wasm.decode_memory_limits(mod) catch { _ => abort("decode failed") }
   assert_eq(ls.length(), 2)
   assert_eq(ls[0].min, 2)
   assert_eq(ls[0].max, Some(3))
@@ -57,7 +60,7 @@ test "limits: decode defined and imported memory limits in index order" {
 test "limits: decode defined table limits" {
   let table_payload = b"\x01\x70\x01\x02\x08"
   let mod = sample_module(None, Some(table_payload))
-  let ls = try @wasm.decode_table_limits(mod) catch { _ => abort("decode failed") }
+  let ls = @wasm.decode_table_limits(mod) catch { _ => abort("decode failed") }
   assert_eq(ls.length(), 1)
   assert_eq(ls[0].min, 2)
   assert_eq(ls[0].max, Some(8))
@@ -67,7 +70,7 @@ test "limits: decode defined table limits" {
 ///|
 test "limits: tighten memory max preserves min and clamps max" {
   let input = b"\x01\x01\x02\x08"
-  let out = try @wasm.tighten_memory_section_max(input, 4) catch {
+  let out = @wasm.tighten_memory_section_max(input, 4) catch {
     _ => abort("tighten failed")
   }
   assert_eq(out, b"\x01\x01\x02\x04")
@@ -76,7 +79,7 @@ test "limits: tighten memory max preserves min and clamps max" {
 ///|
 test "limits: tighten memory adds a max when absent" {
   let input = b"\x01\x00\x01"
-  let out = try @wasm.tighten_memory_section_max(input, 6) catch {
+  let out = @wasm.tighten_memory_section_max(input, 6) catch {
     _ => abort("tighten failed")
   }
   assert_eq(out, b"\x01\x01\x01\x06")
@@ -106,7 +109,7 @@ test "limits: unsigned u32 quota checks prevent signed wraparound bypass" {
   assert_eq(e1.code(), "LF-E005")
   // min = 1, max = 0x80000000 -> tightened max must be 4
   let huge_max = b"\x01\x01\x01\x80\x80\x80\x80\x08"
-  let out = try @wasm.tighten_memory_section_max(huge_max, 4) catch {
+  let out = @wasm.tighten_memory_section_max(huge_max, 4) catch {
     _ => abort("tighten failed")
   }
   assert_eq(out, b"\x01\x01\x01\x04")
@@ -176,7 +179,7 @@ test "decode: rejects bogus 0xCC const expr and invalid memory limits" {
 ///|
 test "limits: tighten table max preserves reftype" {
   let input = b"\x01\x70\x01\x01\x08"
-  let out = try @wasm.tighten_table_section_max(input, 3) catch {
+  let out = @wasm.tighten_table_section_max(input, 3) catch {
     _ => abort("tighten failed")
   }
   assert_eq(out, b"\x01\x70\x01\x01\x03")
@@ -185,7 +188,7 @@ test "limits: tighten table max preserves reftype" {
 ///|
 test "func types: parse params and results; locals counted" {
   let ty = b"\x60\x01\x7f\x01\x7f"
-  let funcs : Array[Int] = [0]
+  let funcs : Array[Int32] = [0]
   let mod = @wasm.Module::{
     types: [ty],
     imports: [],
@@ -197,7 +200,9 @@ test "func types: parse params and results; locals counted" {
     passthrough: [],
     customs: [],
   }
-  let ts = try @wasm.module_all_func_types(mod) catch { _ => abort("decode failed") }
+  let ts = @wasm.module_all_func_types(mod) catch {
+    _ => abort("decode failed")
+  }
   assert_eq(ts.length(), 1)
   match ts[0] {
     Some(t) => {
@@ -206,10 +211,10 @@ test "func types: parse params and results; locals counted" {
     }
     None => abort("expected a function type")
   }
-  let ft = try @wasm.func_type_of(mod, 0) catch { _ => abort("lookup failed") }
+  let ft = @wasm.func_type_of(mod, 0) catch { _ => abort("lookup failed") }
   assert_true(ft is Some(_))
   let body = @wasm.FuncBody::{
-    locals: [@wasm.LocalDecl::{ count: 3, valtype: b"\x7f" }],
+    locals: [@wasm.LocalDecl::{ count: 3, valtype: b"\x7f", }],
     instrs: [],
   }
   assert_eq(@wasm.func_local_count(body), 3)

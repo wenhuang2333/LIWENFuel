@@ -38,9 +38,9 @@ pub(all) struct AdapterCall {
   /// 四态分类
   class : CallClass
   /// 业务函数返回值（无返回值或 trap 时为 `None`）
-  result : Int?
+  result : Int32?
   /// trap 后读到的状态（读不到为 `None`）
-  status : Int?
+  status : Int32?
   /// 调用后剩余燃料（读不到为 `None`）
   fuel : Int64?
 }
@@ -125,7 +125,10 @@ pub fn wasmoon_capabilities() -> AdapterCapabilities {
 /// 能力对象是否满足某一测试等级的最低要求。
 ///
 /// 这是 C0–C4 分级的判据：达不到就报 `NOT_APPLICABLE`，而不是硬跑再判失败。
-pub fn AdapterCapabilities::meets(self : AdapterCapabilities, need : AdapterCapabilities) -> Bool {
+pub fn AdapterCapabilities::meets(
+  self : AdapterCapabilities,
+  need : AdapterCapabilities,
+) -> Bool {
   (!need.same_instance_execution || self.same_instance_execution) &&
   (!need.pre_execution_budget || self.pre_execution_budget) &&
   (!need.post_execution_ledger || self.post_execution_ledger) &&
@@ -160,7 +163,6 @@ pub fn needs_trap_classification() -> AdapterCapabilities {
   }
 }
 
-
 ///|
 /// 按适配器能力与观测结果分类。
 ///
@@ -169,7 +171,7 @@ pub fn needs_trap_classification() -> AdapterCapabilities {
 pub fn classify_for(
   capability : AdapterCapability,
   trapped : Bool,
-  status : Int?,
+  status : Int32?,
 ) -> CallClass {
   if !trapped {
     return CallClass::Completed

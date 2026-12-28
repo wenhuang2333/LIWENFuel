@@ -50,7 +50,7 @@ def gc_branch():
                   [uleb(3) + b"run" + bytes([0]) + uleb(0)], body)
 
 def gc_static():
-    # resolved-fixed from docs/vectors/gc/vector-pack-v2.json: array.new_fixed 3
+    # resolved-fixed from tests/vectors/gc/vector-pack-v2.json: array.new_fixed 3
     return bytes.fromhex(
         "0061736d010000000109025e7f006000016400030201010707010372756e00"
         "000a0e010c00410141024103fb0800030b000b046e616d65040401000161")

@@ -2,7 +2,7 @@
 """CLI JSON contract check (P1-2).
 
 Runs every machine-readable command once, then validates stdout against the
-JSON Schema in docs/schema. The schemas themselves are meta-validated with
+JSON Schema in contracts/schemas. The schemas themselves are meta-validated with
 Draft 2020-12 first, so a broken schema cannot silently skip every case.
 
 Missing optional tools (node / wasm5 / python3 levels generator) are recorded
@@ -328,7 +328,7 @@ def main():
 
     root = Path(__file__).resolve().parent.parent
     cli = Path(args.cli).resolve() if args.cli else root / "_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"
-    schema_dir = Path(args.schema_dir).resolve() if args.schema_dir else root / "docs/schema"
+    schema_dir = Path(args.schema_dir).resolve() if args.schema_dir else root / "contracts/schemas"
     work = Path(args.work).resolve() if args.work else Path(tempfile.mkdtemp(prefix="lf_schema_"))
 
     if not cli.exists():
@@ -981,7 +981,7 @@ def main():
         "component-receipt-error.schema.json", expected_rc=6)
     add("capabilities", ["capabilities"], "capabilities.schema.json")
     add("identity-manifest", ["identity-manifest", "--json"], "identity-manifest.schema.json")
-    add("identity-compat", ["check-identity", "docs/vectors/identity/identity-manifest-v1.json", "--json"],
+    add("identity-compat", ["check-identity", "tests/vectors/identity/identity-manifest-v1.json", "--json"],
         "identity-compat.schema.json")
     add("run", ["run", str(work / "add.metered.wasm"), "--invoke", "run", "--engine", "v8", "--fuel", "100", "--json"], "run-report.schema.json")
     add("run-wasm5", ["run", str(work / "add.metered.wasm"), "--invoke", "run", "--engine", "wasm5", "--json"], "run-report.schema.json")

@@ -35,6 +35,6 @@ jobs:
         with:
           name: fuzz-nightly-evidence
           path: |
-            docs/evidence/fuzz-nightly.txt
+            _build/evidence/fuzz-nightly.txt
             temp/fuzz-archive/
           if-no-files-found: warn

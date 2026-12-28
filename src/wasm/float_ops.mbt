@@ -12,7 +12,7 @@
 
 ///|
 /// 规范 Quiet NaN 的 f32 位模式（正号、payload = 0）。
-pub const CANON_NAN_F32_BITS : Int = 0x7FC00000
+pub const CANON_NAN_F32_BITS : Int32 = 0x7FC00000
 
 ///|
 /// 规范 Quiet NaN 的 f64 位模式（正号、payload = 0）。
@@ -58,7 +58,7 @@ pub fn FloatOpClass::name(self : FloatOpClass) -> String {
 ///|
 /// 按规范操作码分类。操作码空间与 [`OpInfo::opcode`] 一致：单字节指令取其值，
 /// 0xFC 前缀指令取 `0xFC00 + 子操作码`。
-pub fn classify_float_op(opcode : Int) -> FloatOpClass {
+pub fn classify_float_op(opcode : Int32) -> FloatOpClass {
   // A 类：f32.ceil .. f32.max（0x8D..0x97）+ f32.demote_f64（0xB6）
   if (opcode >= 0x8D && opcode <= 0x97) || opcode == 0xB6 {
     return FloatOpClass::ArithF32
@@ -68,8 +68,12 @@ pub fn classify_float_op(opcode : Int) -> FloatOpClass {
     return FloatOpClass::ArithF64
   }
   // C 类：abs / neg / copysign
-  if opcode == 0x8B || opcode == 0x8C || opcode == 0x98 ||
-    opcode == 0x99 || opcode == 0x9A || opcode == 0xA6 {
+  if opcode == 0x8B ||
+    opcode == 0x8C ||
+    opcode == 0x98 ||
+    opcode == 0x99 ||
+    opcode == 0x9A ||
+    opcode == 0xA6 {
     return FloatOpClass::BitExact
   }
   // D 类：整数转浮点（f32/f64.convert_i32/i64_s/u）
@@ -77,8 +81,12 @@ pub fn classify_float_op(opcode : Int) -> FloatOpClass {
     return FloatOpClass::IntConvert
   }
   // E 类：常量、加载、位重解释
-  if opcode == 0x43 || opcode == 0x44 || opcode == 0x2A || opcode == 0x2B ||
-    opcode == 0xBE || opcode == 0xBF {
+  if opcode == 0x43 ||
+    opcode == 0x44 ||
+    opcode == 0x2A ||
+    opcode == 0x2B ||
+    opcode == 0xBE ||
+    opcode == 0xBF {
     return FloatOpClass::Passthrough
   }
   // 浮点比较
@@ -86,7 +94,10 @@ pub fn classify_float_op(opcode : Int) -> FloatOpClass {
     return FloatOpClass::FloatCmp
   }
   // 存储 / 重解释为整数 / 截断转换 / 饱和截断
-  if opcode == 0x38 || opcode == 0x39 || opcode == 0xBC || opcode == 0xBD ||
+  if opcode == 0x38 ||
+    opcode == 0x39 ||
+    opcode == 0xBC ||
+    opcode == 0xBD ||
     (opcode >= 0xA8 && opcode <= 0xAB) ||
     (opcode >= 0xAE && opcode <= 0xB1) ||
     (opcode >= 0xFC00 && opcode <= 0xFC07) {
@@ -97,24 +108,24 @@ pub fn classify_float_op(opcode : Int) -> FloatOpClass {
 
 ///|
 /// 该 f32 结果是否必须经过 `$__lf_canon_f32` 规范化。
-pub fn needs_nan_canon_f32(opcode : Int) -> Bool {
+pub fn needs_nan_canon_f32(opcode : Int32) -> Bool {
   classify_float_op(opcode) == FloatOpClass::ArithF32
 }
 
 ///|
 /// 该 f64 结果是否必须经过 `$__lf_canon_f64` 规范化。
-pub fn needs_nan_canon_f64(opcode : Int) -> Bool {
+pub fn needs_nan_canon_f64(opcode : Int32) -> Bool {
   classify_float_op(opcode) == FloatOpClass::ArithF64
 }
 
 ///|
 /// 是否属于任一浮点相关操作码（A–E、比较、存储/重解释）。
-pub fn is_float_opcode(opcode : Int) -> Bool {
+pub fn is_float_opcode(opcode : Int32) -> Bool {
   classify_float_op(opcode) != FloatOpClass::NonFloat
 }
 
 ///|
 /// 是否为浮点比较指令（输出确定性 i32 布尔值）。
-pub fn is_float_cmp(opcode : Int) -> Bool {
+pub fn is_float_cmp(opcode : Int32) -> Bool {
   classify_float_op(opcode) == FloatOpClass::FloatCmp
 }

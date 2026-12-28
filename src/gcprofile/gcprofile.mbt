@@ -89,10 +89,7 @@ pub(all) struct GcProfile {
 /// 模块形状约束。
 pub fn gc_module_shape() -> Array[String] {
   [
-    "core-module-version-1",
-    "no-0xfb-instructions",
-    "no-gc-type-forms",
-    "no-gc-reference-types",
+    "core-module-version-1", "no-0xfb-instructions", "no-gc-type-forms", "no-gc-reference-types",
     "no-gc-heap-types",
   ]
 }
@@ -101,12 +98,8 @@ pub fn gc_module_shape() -> Array[String] {
 /// Phase C 分析准入 Profile 的模块形状约束。
 pub fn gc_module_shape_v1() -> Array[String] {
   [
-    "core-module-version-1",
-    "gc-casts-func-extern-only",
-    "no-other-0xfb-instructions",
-    "no-gc-type-forms",
-    "no-gc-reference-types",
-    "no-gc-heap-types",
+    "core-module-version-1", "gc-casts-func-extern-only", "no-other-0xfb-instructions",
+    "no-gc-type-forms", "no-gc-reference-types", "no-gc-heap-types",
   ]
 }
 
@@ -141,10 +134,7 @@ pub fn gc_profile_v1() -> GcProfile {
     cost_model: GC_PROFILE_V1_COST_MODEL,
     cost_status: GC_PROFILE_V1_COST_STATUS,
     supported_instructions: [
-      "ref.test",
-      "ref.test null",
-      "ref.cast",
-      "ref.cast null",
+      "ref.test", "ref.test null", "ref.cast", "ref.cast null",
     ],
     supported_types: ["func", "extern"],
     instructions: @wasm.gc_opcode_table(),
@@ -217,7 +207,9 @@ fn gc_profile_v1_canonical() -> String {
   for line in gc_module_shape_v1() {
     b.write_string("shape|" + line + "\n")
   }
-  b.write_string("supported_instructions=ref.test,ref.test null,ref.cast,ref.cast null\n")
+  b.write_string(
+    "supported_instructions=ref.test,ref.test null,ref.cast,ref.cast null\n",
+  )
   b.write_string("supported_types=func,extern\n")
   b.to_string()
 }
@@ -229,113 +221,114 @@ pub fn gc_profile_v1_sha256() -> String {
 }
 
 ///|
- /// Phase B 解码 Profile 的模块形状约束。
- pub fn gc_module_shape_v2() -> Array[String] {
-   [
-     "core-module-version-1",
-     "gc-type-forms-rec-sub-final-struct-array",
-     "gc-typed-references-and-heap-types",
-     "gc-array-struct-instructions-0x0-0x13",
-     "gc-casts-any-heaptype",
-     "gc-conversions-and-i31-0x18-0x1e",
-     "no-gc-table-element-expressions",
-     "no-runtime-receipts",
-   ]
- }
-
- ///|
- /// 构造 Phase B 解码 Profile。
- pub fn gc_profile_v2() -> GcProfile {
-   {
-     schema_version: GC_PROFILE_SCHEMA_VERSION,
-     profile_version: GC_PROFILE_V2_VERSION,
-     status: GC_PROFILE_V2_STATUS,
-     cost_model: GC_PROFILE_V2_COST_MODEL,
-     cost_status: GC_PROFILE_V2_COST_STATUS,
-     supported_instructions: gc_v2_supported_instructions(),
-     supported_types: gc_v2_supported_types(),
-     instructions: @wasm.gc_opcode_table(),
-     type_forms: @wasm.gc_type_form_table(),
-     module_shape: gc_module_shape_v2(),
-     profile_sha256: gc_profile_v2_sha256(),
-   }
- }
-
- ///|
- /// Phase B 解码 Profile 支持的指令名（0x00–0x1E）。
- pub fn gc_v2_supported_instructions() -> Array[String] {
-   let out : Array[String] = []
-   for info in @wasm.gc_opcode_table() {
-     if info.subopcode <= 0x1E {
-       out.push(info.name)
-     }
-   }
-   out
- }
-
- ///|
- /// Phase B 解码 Profile 支持的堆类型集合。
- pub fn gc_v2_supported_types() -> Array[String] {
-   [
-     "func", "extern", "struct", "array", "i31", "eq", "any", "none",
-     "nofunc", "noextern", "exn", "noexn", "type-index",
-   ]
- }
-
- ///|
- /// Phase B 解码 Profile 的规范化文本。
- fn gc_profile_v2_canonical() -> String {
-   let b = StringBuilder()
-   b.write_string(GC_PROFILE_SCHEMA_VERSION + "\n")
-   b.write_string("profile_version=" + GC_PROFILE_V2_VERSION + "\n")
-   b.write_string("status=" + GC_PROFILE_V2_STATUS + "\n")
-   b.write_string("cost_model=" + GC_PROFILE_V2_COST_MODEL + "\n")
-   b.write_string("cost_status=" + GC_PROFILE_V2_COST_STATUS + "\n")
-   for info in @wasm.gc_opcode_table() {
-     b.write_string(
-       "op|0x" +
-       hex2(info.subopcode) +
-       "|" +
-       info.name +
-       "|" +
-       info.immediate +
-       "\n",
-     )
-   }
-   for form in @wasm.gc_type_form_table() {
-     b.write_string("type|0x" + hex2(form.tag) + "|" + form.name + "\n")
-   }
-   for line in gc_module_shape_v2() {
-     b.write_string("shape|" + line + "\n")
-   }
-   b.write_string("supported_instructions=" + join_names(gc_v2_supported_instructions()) + "\n")
-   b.write_string("supported_types=" + join_names(gc_v2_supported_types()) + "\n")
-   b.to_string()
- }
-
- ///|
- /// Phase B 解码 Profile 的目录摘要。
- pub fn gc_profile_v2_sha256() -> String {
-   @cert.sha256_hex(@utf8.encode(gc_profile_v2_canonical()))
- }
-
- ///|
- /// 逗号连接名字列表；没有逗号转义（名字由目录固定）。
- fn join_names(values : Array[String]) -> String {
-   let b = StringBuilder()
-   let mut i = 0
-   for value in values {
-     if i > 0 {
-       b.write_string(",")
-     }
-     b.write_string(value)
-     i = i + 1
-   }
-   b.to_string()
- }
+/// Phase B 解码 Profile 的模块形状约束。
+pub fn gc_module_shape_v2() -> Array[String] {
+  [
+    "core-module-version-1", "gc-type-forms-rec-sub-final-struct-array", "gc-typed-references-and-heap-types",
+    "gc-array-struct-instructions-0x0-0x13", "gc-casts-any-heaptype", "gc-conversions-and-i31-0x18-0x1e",
+    "no-gc-table-element-expressions", "no-runtime-receipts",
+  ]
+}
 
 ///|
-fn hex2(value : Int) -> String {
+/// 构造 Phase B 解码 Profile。
+pub fn gc_profile_v2() -> GcProfile {
+  {
+    schema_version: GC_PROFILE_SCHEMA_VERSION,
+    profile_version: GC_PROFILE_V2_VERSION,
+    status: GC_PROFILE_V2_STATUS,
+    cost_model: GC_PROFILE_V2_COST_MODEL,
+    cost_status: GC_PROFILE_V2_COST_STATUS,
+    supported_instructions: gc_v2_supported_instructions(),
+    supported_types: gc_v2_supported_types(),
+    instructions: @wasm.gc_opcode_table(),
+    type_forms: @wasm.gc_type_form_table(),
+    module_shape: gc_module_shape_v2(),
+    profile_sha256: gc_profile_v2_sha256(),
+  }
+}
+
+///|
+/// Phase B 解码 Profile 支持的指令名（0x00–0x1E）。
+pub fn gc_v2_supported_instructions() -> Array[String] {
+  let out : Array[String] = []
+  for info in @wasm.gc_opcode_table() {
+    if info.subopcode <= 0x1E {
+      out.push(info.name)
+    }
+  }
+  out
+}
+
+///|
+/// Phase B 解码 Profile 支持的堆类型集合。
+pub fn gc_v2_supported_types() -> Array[String] {
+  [
+    "func", "extern", "struct", "array", "i31", "eq", "any", "none", "nofunc", "noextern",
+    "exn", "noexn", "type-index",
+  ]
+}
+
+///|
+/// Phase B 解码 Profile 的规范化文本。
+fn gc_profile_v2_canonical() -> String {
+  let b = StringBuilder()
+  b.write_string(GC_PROFILE_SCHEMA_VERSION + "\n")
+  b.write_string("profile_version=" + GC_PROFILE_V2_VERSION + "\n")
+  b.write_string("status=" + GC_PROFILE_V2_STATUS + "\n")
+  b.write_string("cost_model=" + GC_PROFILE_V2_COST_MODEL + "\n")
+  b.write_string("cost_status=" + GC_PROFILE_V2_COST_STATUS + "\n")
+  for info in @wasm.gc_opcode_table() {
+    b.write_string(
+      "op|0x" +
+      hex2(info.subopcode) +
+      "|" +
+      info.name +
+      "|" +
+      info.immediate +
+      "\n",
+    )
+  }
+  for form in @wasm.gc_type_form_table() {
+    b.write_string("type|0x" + hex2(form.tag) + "|" + form.name + "\n")
+  }
+  for line in gc_module_shape_v2() {
+    b.write_string("shape|" + line + "\n")
+  }
+  b.write_string(
+    "supported_instructions=" +
+    join_names(gc_v2_supported_instructions()) +
+    "\n",
+  )
+  b.write_string(
+    "supported_types=" + join_names(gc_v2_supported_types()) + "\n",
+  )
+  b.to_string()
+}
+
+///|
+/// Phase B 解码 Profile 的目录摘要。
+pub fn gc_profile_v2_sha256() -> String {
+  @cert.sha256_hex(@utf8.encode(gc_profile_v2_canonical()))
+}
+
+///|
+/// 逗号连接名字列表；没有逗号转义（名字由目录固定）。
+fn join_names(values : Array[String]) -> String {
+  let b = StringBuilder()
+  let mut i = 0
+  for value in values {
+    if i > 0 {
+      b.write_string(",")
+    }
+    b.write_string(value)
+    i = i + 1
+  }
+  b.to_string()
+}
+
+///|
+fn hex2(value : Int32) -> String {
   let chars = "0123456789abcdef"
   let hi = (value >> 4) & 0x0F
   let lo = value & 0x0F
@@ -374,7 +367,7 @@ pub(all) struct GcAdmission {
   /// 观察到的特性名
   feature : String?
   /// 首个拒绝点的绝对字节偏移
-  offset : Int?
+  offset : Int32?
   /// 可读说明
   reason : String
 }
@@ -405,7 +398,12 @@ pub fn admit_gc(module_bytes : Bytes) -> GcAdmission {
       )
     @wasm.LfError::Malformed(reason, offset) =>
       make_admission(
-        module_sha256, "malformed", Some("LF-E001"), None, Some(offset), reason,
+        module_sha256,
+        "malformed",
+        Some("LF-E001"),
+        None,
+        Some(offset),
+        reason,
       )
     error =>
       make_admission(
@@ -435,7 +433,7 @@ pub fn admit_gc(module_bytes : Bytes) -> GcAdmission {
 
 ///|
 /// 统计解码后模块代码节中的 Phase C 转换指令。
-fn count_gc_cast_instructions(decoded : @wasm.Module) -> Int {
+fn count_gc_cast_instructions(decoded : @wasm.Module) -> Int32 {
   let mut n = 0
   for body in decoded.codes {
     for instr in body.instrs {
@@ -621,7 +619,7 @@ pub fn admit_gc_v2(module_bytes : Bytes) -> GcAdmission {
 }
 
 ///|
-fn count_gc_instructions(decoded : @wasm.Module) -> Int {
+fn count_gc_instructions(decoded : @wasm.Module) -> Int32 {
   let mut n = 0
   for body in decoded.codes {
     for instr in body.instrs {
@@ -634,7 +632,7 @@ fn count_gc_instructions(decoded : @wasm.Module) -> Int {
 }
 
 ///|
-fn count_gc_type_entries(decoded : @wasm.Module) -> Int {
+fn count_gc_type_entries(decoded : @wasm.Module) -> Int32 {
   let mut n = 0
   for entry in decoded.types {
     if entry.length() > 0 && entry[0] != b'\x60' {
@@ -650,7 +648,7 @@ fn make_admission(
   status : String,
   code : String?,
   feature : String?,
-  offset : Int?,
+  offset : Int32?,
   reason : String,
 ) -> GcAdmission {
   make_admission_for(
@@ -673,7 +671,7 @@ fn make_admission_for(
   status : String,
   code : String?,
   feature : String?,
-  offset : Int?,
+  offset : Int32?,
   reason : String,
 ) -> GcAdmission {
   {
@@ -698,7 +696,7 @@ fn string_or_null(value : String?) -> String {
 }
 
 ///|
-fn int_or_null(value : Int?) -> String {
+fn int_or_null(value : Int32?) -> String {
   match value {
     Some(value) => value.to_string()
     None => "null"
@@ -716,7 +714,9 @@ pub fn GcProfile::to_json(self : GcProfile) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
   b.write_string("  \"cost_model\": " + json_q(self.cost_model) + ",\n")
   b.write_string("  \"cost_status\": " + json_q(self.cost_status) + ",\n")

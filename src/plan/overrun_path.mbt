@@ -16,7 +16,10 @@
 /// integration 的篡改测试与独立路径枚举 Oracle 交叉验证。
 ///
 /// 无法证明（结构解析失败、可达的非检查点回路）时返回 -1。
-pub fn max_overrun_paths(instrs : Array[@wasm.Instr], segs : Array[Segment]) -> Int {
+pub fn max_overrun_paths(
+  instrs : Array[@wasm.Instr],
+  segs : Array[Segment],
+) -> Int32 {
   let n = segs.length()
   if n == 0 {
     return 0
@@ -26,7 +29,7 @@ pub fn max_overrun_paths(instrs : Array[@wasm.Instr], segs : Array[Segment]) -> 
     return -1
   }
   // 一次性求出所有后继，后续步骤只读。
-  let succ : Array[Array[Int]] = []
+  let succ : Array[Array[Int32]] = []
   let mut si = 0
   while si < n {
     succ.push(path_succs(cfg, si))
@@ -37,7 +40,7 @@ pub fn max_overrun_paths(instrs : Array[@wasm.Instr], segs : Array[Segment]) -> 
   }
   let reach = path_reachable(succ, n)
   // 可达的非检查点回路无法给出有限上界。
-  let color : Array[Int] = Array::make(n, 0)
+  let color : Array[Int32] = Array::make(n, 0)
   si = 0
   while si < n {
     if reach[si] && !path_is_check(cfg.segs[si]) {
@@ -48,7 +51,7 @@ pub fn max_overrun_paths(instrs : Array[@wasm.Instr], segs : Array[Segment]) -> 
     si = si + 1
   }
   // 工作表：val 从已知节点向外放松，直到不再变化。
-  let val : Array[Int] = Array::make(n, -1)
+  let val : Array[Int32] = Array::make(n, -1)
   si = 0
   while si < n {
     if path_is_check(cfg.segs[si]) {
@@ -130,26 +133,29 @@ priv struct PathCfg {
   instrs : Array[@wasm.Instr]
   segs : Array[Segment]
   /// 指令位置 -> 分段下标
-  seg_at : Array[Int]
+  seg_at : Array[Int32]
   /// if 开括号 -> else 位置（无 else 为 -1）
-  else_of : Array[Int]
+  else_of : Array[Int32]
   /// 开括号 -> end 位置
-  end_of : Array[Int]
+  end_of : Array[Int32]
   /// else 位置 -> end 位置
-  else_after : Array[Int]
+  else_after : Array[Int32]
   /// 分支位置 -> 目标指令下标
-  jumps : Array[Array[Int]]
+  jumps : Array[Array[Int32]]
   mut provable : Bool
 }
 
 ///|
 /// 解析结构与分支目标。
-fn build_path_cfg(instrs : Array[@wasm.Instr], segs : Array[Segment]) -> PathCfg {
+fn build_path_cfg(
+  instrs : Array[@wasm.Instr],
+  segs : Array[Segment],
+) -> PathCfg {
   let n = instrs.length()
-  let else_of : Array[Int] = Array::make(n, -1)
-  let end_of : Array[Int] = Array::make(n, -1)
-  let else_after : Array[Int] = Array::make(n, -1)
-  let stack : Array[Int] = []
+  let else_of : Array[Int32] = Array::make(n, -1)
+  let end_of : Array[Int32] = Array::make(n, -1)
+  let else_after : Array[Int32] = Array::make(n, -1)
+  let stack : Array[Int32] = []
   let mut sp = 0
   let mut i = 0
   // 第一遍：配平结构。
@@ -179,7 +185,7 @@ fn build_path_cfg(instrs : Array[@wasm.Instr], segs : Array[Segment]) -> PathCfg
     i = i + 1
   }
   // 第二遍：解析跳转。必须为每个指令分配独立的数组，避免 Array::make 共享引用。
-  let jumps : Array[Array[Int]] = Array::makei(n, fn(_) { [] })
+  let jumps : Array[Array[Int32]] = Array::makei(n, fn(_) { [] })
   let mut provable = true
   sp = 0
   i = 0
@@ -231,7 +237,7 @@ fn build_path_cfg(instrs : Array[@wasm.Instr], segs : Array[Segment]) -> PathCfg
     }
     i = i + 1
   }
-  let seg_at : Array[Int] = Array::make(n, -1)
+  let seg_at : Array[Int32] = Array::make(n, -1)
   let mut si = 0
   for seg in segs {
     let mut p = seg.start_index
@@ -242,27 +248,18 @@ fn build_path_cfg(instrs : Array[@wasm.Instr], segs : Array[Segment]) -> PathCfg
     }
     si = si + 1
   }
-  {
-    instrs,
-    segs,
-    seg_at,
-    else_of,
-    end_of,
-    else_after,
-    jumps,
-    provable,
-  }
+  { instrs, segs, seg_at, else_of, end_of, else_after, jumps, provable, }
 }
 
 ///|
 /// 标签深度 -> 目标指令下标。
 fn path_label_target(
   instrs : Array[@wasm.Instr],
-  end_of : Array[Int],
-  stack : Array[Int],
-  sp : Int,
-  depth : Int,
-) -> Int {
+  end_of : Array[Int32],
+  stack : Array[Int32],
+  sp : Int32,
+  depth : Int32,
+) -> Int32 {
   if depth < 0 || depth > sp {
     return -1
   }
@@ -281,7 +278,7 @@ fn path_label_target(
 
 ///|
 /// 从 `pos` 起找下一个有分段的指令。
-fn path_next_seg(cfg : PathCfg, pos : Int) -> Int {
+fn path_next_seg(cfg : PathCfg, pos : Int32) -> Int32 {
   let mut p = if pos < 0 { 0 } else { pos }
   while p < cfg.instrs.length() {
     if cfg.seg_at[p] >= 0 {
@@ -294,7 +291,7 @@ fn path_next_seg(cfg : PathCfg, pos : Int) -> Int {
 
 ///|
 /// 追加后继（去重，忽略 -1）。
-fn path_push(arr : Array[Int], v : Int) -> Unit {
+fn path_push(arr : Array[Int32], v : Int32) -> Unit {
   if v < 0 {
     return
   }
@@ -308,8 +305,8 @@ fn path_push(arr : Array[Int], v : Int) -> Unit {
 
 ///|
 /// 分段的后继。
-fn path_succs(cfg : PathCfg, si : Int) -> Array[Int] {
-  let out : Array[Int] = []
+fn path_succs(cfg : PathCfg, si : Int32) -> Array[Int32] {
+  let out : Array[Int32] = []
   let seg = cfg.segs[si]
   let last = seg.start_index + seg.length - 1
   if last < 0 || last >= cfg.instrs.length() {
@@ -356,7 +353,10 @@ fn path_succs(cfg : PathCfg, si : Int) -> Array[Int] {
     }
   } else if code == 0x02 || code == 0x03 {
     path_push(out, path_next_seg(cfg, last + 1))
-  } else if code == 0x0C || code == 0x0D || code == 0x0E || code == 0xD5 ||
+  } else if code == 0x0C ||
+    code == 0x0D ||
+    code == 0x0E ||
+    code == 0xD5 ||
     code == 0xD6 {
     if cfg.jumps[last].length() == 0 {
       cfg.provable = false
@@ -367,7 +367,10 @@ fn path_succs(cfg : PathCfg, si : Int) -> Array[Int] {
     if code == 0x0D || code == 0xD5 || code == 0xD6 {
       path_push(out, path_next_seg(cfg, last + 1))
     }
-  } else if code == 0x0F || code == 0x12 || code == 0x13 || code == 0x15 ||
+  } else if code == 0x0F ||
+    code == 0x12 ||
+    code == 0x13 ||
+    code == 0x15 ||
     code == 0x00 {
     ()
   } else {
@@ -384,12 +387,12 @@ fn path_is_check(seg : Segment) -> Bool {
 
 ///|
 /// 从第一个分段出发的可达集合。
-fn path_reachable(succ : Array[Array[Int]], n : Int) -> Array[Bool] {
+fn path_reachable(succ : Array[Array[Int32]], n : Int32) -> Array[Bool] {
   let seen : Array[Bool] = Array::make(n, false)
   if n == 0 {
     return seen
   }
-  let queue : Array[Int] = [0]
+  let queue : Array[Int32] = [0]
   seen[0] = true
   let mut q = 0
   while q < queue.length() {
@@ -408,10 +411,10 @@ fn path_reachable(succ : Array[Array[Int]], n : Int) -> Array[Bool] {
 ///|
 /// 只沿非检查点节点走，检测是否存在回路。
 fn path_cycle(
-  si : Int,
+  si : Int32,
   segs : Array[Segment],
-  succ : Array[Array[Int]],
-  color : Array[Int],
+  succ : Array[Array[Int32]],
+  color : Array[Int32],
 ) -> Bool {
   if color[si] == 1 {
     return true

@@ -7,8 +7,7 @@
 ///
 /// fail-closed：未知子操作码、无法解析的块类型或 Core 解码失败直接报错，
 /// 不产生部分清单。
-
-pub const MAX_GC_INSTRUCTIONS : Int = 1048576
+pub const MAX_GC_INSTRUCTIONS : Int32 = 1048576
 
 ///|
 /// 一个 GC 指令立即数。`kind` 是目录中的字段形状，`value` 是数值或堆类型
@@ -16,15 +15,15 @@ pub const MAX_GC_INSTRUCTIONS : Int = 1048576
 pub(all) struct GcImmUse {
   kind : String
   value : String
-  offset : Int
+  offset : Int32
 }
 
 ///|
 /// 一条 GC 指令。`body_index` 是代码节中的函数体序号（不包含导入函数）。
 pub(all) struct GcInstrUse {
-  body_index : Int
-  offset : Int
-  subopcode : Int
+  body_index : Int32
+  offset : Int32
+  subopcode : Int32
   name : String
   immediates : Array[GcImmUse]
 }
@@ -35,15 +34,15 @@ pub(all) struct GcInstrUse {
 /// 或 `heaptype`（引用类型中的具体堆类型索引，只检查界内）。
 pub(all) struct GcCoreTypeUse {
   kind : String
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 一条间接调用使用的表索引。`offset` 是指令操作码首字节的模块绝对偏移。
 pub(all) struct GcTableUse {
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
@@ -52,55 +51,55 @@ pub(all) struct GcTableUse {
 /// `offset` 是指令操作码首字节的模块绝对偏移。
 pub(all) struct GcTableIndexUse {
   kind : String
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 一条 `table.init`：元素段索引与目标表索引。
 pub(all) struct GcTableInitUse {
-  table_index : Int
-  elem_index : Int
-  offset : Int
+  table_index : Int32
+  elem_index : Int32
+  offset : Int32
 }
 
 ///|
 /// 一条 `table.copy`：目标表与源表索引。
 pub(all) struct GcTableCopyUse {
-  dest : Int
-  source : Int
-  offset : Int
+  dest : Int32
+  source : Int32
+  offset : Int32
 }
 
 ///|
 /// 一条 `elem.drop` 使用的元素段索引。
 pub(all) struct GcElemUse {
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 一条直接调用的函数索引（`call` 或 `return_call`）。
 pub(all) struct GcCallUse {
   kind : String
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 一条 `global.get` / `global.set` 的全局索引。
 pub(all) struct GcGlobalUse {
   kind : String
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 一条 `memory.init` / `data.drop` 使用的数据段索引。
 pub(all) struct GcDataUse {
   kind : String
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
@@ -108,7 +107,7 @@ pub(all) struct GcDataUse {
 /// `memory.init`/`memory.copy`/`memory.fill`。
 pub(all) struct GcMemoryUse {
   kind : String
-  offset : Int
+  offset : Int32
 }
 
 ///|
@@ -116,15 +115,15 @@ pub(all) struct GcMemoryUse {
 /// 所在函数体序号与索引立即数的模块绝对偏移。
 pub(all) struct GcLocalUse {
   kind : String
-  body_index : Int
-  value : Int
-  offset : Int
+  body_index : Int32
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 代码节 GC 指令清单与 Core 指令类型引用清单。
 pub(all) struct GcInventory {
-  body_count : Int
+  body_count : Int32
   instructions : Array[GcInstrUse]
   core_type_uses : Array[GcCoreTypeUse]
   table_uses : Array[GcTableUse]
@@ -138,7 +137,7 @@ pub(all) struct GcInventory {
   data_uses : Array[GcDataUse]
   memory_uses : Array[GcMemoryUse]
   local_uses : Array[GcLocalUse]
-  local_counts : Array[Int]
+  local_counts : Array[Int32]
 }
 
 ///|
@@ -157,7 +156,10 @@ fn scan_gc_instructions_body(bytes : Bytes) -> GcInventory raise LfError {
   }
   let r = Reader::new(bytes)
   let magic = r.read_bytes(4)
-  if magic[0] != b'\x00' || magic[1] != b'\x61' || magic[2] != b'\x73' || magic[3] != b'\x6d' {
+  if magic[0] != b'\x00' ||
+    magic[1] != b'\x61' ||
+    magic[2] != b'\x73' ||
+    magic[3] != b'\x6d' {
     raise LfError::Malformed("bad magic", 0)
   }
   let version = r.read_u32_le()
@@ -180,11 +182,11 @@ fn scan_gc_instructions_body(bytes : Bytes) -> GcInventory raise LfError {
   let data_uses : Array[GcDataUse] = []
   let memory_uses : Array[GcMemoryUse] = []
   let local_uses : Array[GcLocalUse] = []
-  let local_counts : Array[Int] = []
+  let local_counts : Array[Int32] = []
   let mut body_count = 0
   let mut saw_code = false
   let mut last_rank = 0
-  let mut data_count_declared : Int? = None
+  let mut data_count_declared : Int32? = None
   let mut data_count_offset = 0
   let mut data_segments = 0
   let mut data_present = false
@@ -200,16 +202,22 @@ fn scan_gc_instructions_body(bytes : Bytes) -> GcInventory raise LfError {
     }
     // 13 = tag 节，属于异常处理提案；按不支持特性拒绝（LF-E002）。
     if id == 13 {
-      raise LfError::Unsupported("exception handling (tag section)", section_start)
+      raise LfError::Unsupported(
+        "exception handling (tag section)", section_start,
+      )
     }
     if id < 1 || id > 12 {
-      raise LfError::Malformed("unknown section id " + id.to_string(), section_start)
+      raise LfError::Malformed(
+        "unknown section id " + id.to_string(),
+        section_start,
+      )
     }
     // 节序与重复检查：规范物理秩必须严格递增；秩持平或回退即重复或乱序。
     let rank = section_rank(id)
     if rank <= last_rank {
       raise LfError::Malformed(
-        "section out of order: " + section_name(id), section_start,
+        "section out of order: " + section_name(id),
+        section_start,
       )
     }
     last_rank = rank
@@ -219,10 +227,9 @@ fn scan_gc_instructions_body(bytes : Bytes) -> GcInventory raise LfError {
       }
       saw_code = true
       body_count = scan_code_section(
-        payload, payload_start, uses, core_uses, table_uses, ref_func_uses,
-        table_index_uses, table_init_uses, table_copy_uses, elem_index_uses,
-        call_uses, global_uses, data_uses, memory_uses, local_uses,
-        local_counts,
+        payload, payload_start, uses, core_uses, table_uses, ref_func_uses, table_index_uses,
+        table_init_uses, table_copy_uses, elem_index_uses, call_uses, global_uses,
+        data_uses, memory_uses, local_uses, local_counts,
       )
     } else if id == SEC_IMPORT {
       // 导入节只提供一个类型索引空间入口；结构必须合法（名称 UTF-8、
@@ -240,7 +247,8 @@ fn scan_gc_instructions_body(bytes : Bytes) -> GcInventory raise LfError {
       let declared = read_u32_inv(pr, payload_start)
       if !pr.at_end() {
         raise LfError::Malformed(
-          "trailing bytes in data count section", payload_start + pr.offset(),
+          "trailing bytes in data count section",
+          payload_start + pr.offset(),
         )
       }
       data_count_declared = Some(declared)
@@ -283,7 +291,7 @@ fn scan_gc_instructions_body(bytes : Bytes) -> GcInventory raise LfError {
 /// 扫描代码节。返回函数体数量。
 fn scan_code_section(
   payload : Bytes,
-  base : Int,
+  base : Int32,
   uses : Array[GcInstrUse],
   core_uses : Array[GcCoreTypeUse],
   table_uses : Array[GcTableUse],
@@ -297,8 +305,8 @@ fn scan_code_section(
   data_uses : Array[GcDataUse],
   memory_uses : Array[GcMemoryUse],
   local_uses : Array[GcLocalUse],
-  local_counts : Array[Int],
-) -> Int raise LfError {
+  local_counts : Array[Int32],
+) -> Int32 raise LfError {
   let r = Reader::new(payload)
   let n = read_u32_inv(r, base)
   let decoder = InstrDecoder::new()
@@ -327,7 +335,7 @@ fn scan_code_section(
       g = g + 1
     }
     local_counts.push(declared_locals)
-    let frames : Array[Int] = []
+    let frames : Array[Int32] = []
     let mut closed = false
     while !br.at_end() {
       let opcode = match br.peek_byte() {
@@ -347,7 +355,10 @@ fn scan_code_section(
             )
         }
         let immediates = parse_gc_immediates(
-          br, body_abs, sub, Some(frames.length()),
+          br,
+          body_abs,
+          sub,
+          Some(frames.length()),
         )
         uses.push({
           body_index,
@@ -370,9 +381,7 @@ fn scan_code_section(
         let else_offset = br.offset()
         let _ = read_byte_inv(br, body_abs)
         if frames.length() == 0 || frames[frames.length() - 1] != 1 {
-          raise LfError::Malformed(
-            "else outside if", body_abs + else_offset,
-          )
+          raise LfError::Malformed("else outside if", body_abs + else_offset)
         }
         frames[frames.length() - 1] = 2
       } else if opcode == 0x0B {
@@ -382,7 +391,8 @@ fn scan_code_section(
         } else {
           if !br.at_end() {
             raise LfError::Malformed(
-              "trailing bytes after function end", body_abs + br.offset(),
+              "trailing bytes after function end",
+              body_abs + br.offset(),
             )
           }
           closed = true
@@ -395,7 +405,8 @@ fn scan_code_section(
         let count = read_u32_inv(br, body_abs)
         if count != 1 {
           raise LfError::Malformed(
-            "select result arity must be 1", body_abs + arity_off,
+            "select result arity must be 1",
+            body_abs + arity_off,
           )
         }
         let mut t = 0
@@ -414,12 +425,16 @@ fn scan_code_section(
         } noraise {
           value => value
         }
-        if instr.opcode == 0x0C || instr.opcode == 0x0D ||
-          instr.opcode == 0xD5 || instr.opcode == 0xD6 {
+        if instr.opcode == 0x0C ||
+          instr.opcode == 0x0D ||
+          instr.opcode == 0xD5 ||
+          instr.opcode == 0xD6 {
           match instr.imm {
             Imm::Idx(label) =>
               check_inventory_label(
-                label, frames.length(), body_abs + instr.offset,
+                label,
+                frames.length(),
+                body_abs + instr.offset,
               )
             _ => ()
           }
@@ -428,11 +443,15 @@ fn scan_code_section(
             Imm::BrTable(targets, default) => {
               for label in targets {
                 check_inventory_label(
-                  label, frames.length(), body_abs + instr.offset,
+                  label,
+                  frames.length(),
+                  body_abs + instr.offset,
                 )
               }
               check_inventory_label(
-                default, frames.length(), body_abs + instr.offset,
+                default,
+                frames.length(),
+                body_abs + instr.offset,
               )
             }
             _ => ()
@@ -475,13 +494,18 @@ fn scan_code_section(
           match instr.imm {
             Imm::Idx(funcidx) =>
               call_uses.push({
-                kind: if instr.opcode == 0x10 { "call" } else { "return_call" },
+                kind: if instr.opcode == 0x10 {
+                  "call"
+                } else {
+                  "return_call"
+                },
                 value: funcidx,
                 offset: body_abs + instr.offset + 1,
               })
             _ => ()
           }
-        } else if instr.opcode == 0x20 || instr.opcode == 0x21 ||
+        } else if instr.opcode == 0x20 ||
+          instr.opcode == 0x21 ||
           instr.opcode == 0x22 {
           match instr.imm {
             Imm::Idx(localidx) => {
@@ -505,7 +529,11 @@ fn scan_code_section(
           match instr.imm {
             Imm::Idx(globalidx) =>
               global_uses.push({
-                kind: if instr.opcode == 0x23 { "global.get" } else { "global.set" },
+                kind: if instr.opcode == 0x23 {
+                  "global.get"
+                } else {
+                  "global.set"
+                },
                 value: globalidx,
                 offset: body_abs + instr.offset + 1,
               })
@@ -563,7 +591,11 @@ fn scan_code_section(
           match instr.imm {
             Imm::Idx(tableidx) =>
               table_index_uses.push({
-                kind: if instr.opcode == 0x25 { "table.get" } else { "table.set" },
+                kind: if instr.opcode == 0x25 {
+                  "table.get"
+                } else {
+                  "table.set"
+                },
                 value: tableidx,
                 offset: body_abs + instr.offset,
               })
@@ -598,7 +630,9 @@ fn scan_code_section(
               })
             _ => ()
           }
-        } else if instr.opcode == 0xFC0F || instr.opcode == 0xFC10 || instr.opcode == 0xFC11 {
+        } else if instr.opcode == 0xFC0F ||
+          instr.opcode == 0xFC10 ||
+          instr.opcode == 0xFC11 {
           match instr.imm {
             Imm::Idx(tableidx) =>
               table_index_uses.push({
@@ -623,13 +657,16 @@ fn scan_code_section(
     body_index = body_index + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in code section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in code section",
+      base + r.offset(),
+    )
   }
   n
 }
 
 ///|
-fn read_u32_inv(r : Reader, base : Int) -> Int raise LfError {
+fn read_u32_inv(r : Reader, base : Int32) -> Int32 raise LfError {
   try u32_index(read_uleb32(r)) catch {
     LfError::Malformed(reason, offset) =>
       raise LfError::Malformed(reason, base + offset)
@@ -642,7 +679,7 @@ fn read_u32_inv(r : Reader, base : Int) -> Int raise LfError {
 }
 
 ///|
-fn read_byte_inv(r : Reader, base : Int) -> Byte raise LfError {
+fn read_byte_inv(r : Reader, base : Int32) -> Byte raise LfError {
   try r.read_byte() catch {
     LfError::Malformed(reason, offset) =>
       raise LfError::Malformed(reason, base + offset)
@@ -655,7 +692,7 @@ fn read_byte_inv(r : Reader, base : Int) -> Byte raise LfError {
 }
 
 ///|
-fn rebase_inventory_error(error : LfError, base : Int) -> LfError {
+fn rebase_inventory_error(error : LfError, base : Int32) -> LfError {
   match error {
     LfError::Malformed(reason, offset) =>
       LfError::Malformed(reason, base + offset)
@@ -669,7 +706,7 @@ fn rebase_inventory_error(error : LfError, base : Int) -> LfError {
 /// 记录一个具体堆类型引用；抽象堆类型不产生引用。
 fn inventory_record_heaptype(
   text : String,
-  offset : Int,
+  offset : Int32,
   uses : Array[GcCoreTypeUse],
 ) -> Unit {
   if text.has_prefix("type#") {
@@ -689,7 +726,7 @@ fn inventory_record_heaptype(
         i = i + 1
       }
       if ok {
-        uses.push({ kind: "heaptype", value, offset })
+        uses.push({ kind: "heaptype", value, offset, })
       }
     }
   }
@@ -700,13 +737,30 @@ fn inventory_record_heaptype(
 /// 记录为必须指向 func 类型的类型引用。
 fn scan_inventory_blocktype(
   r : Reader,
-  base : Int,
+  base : Int32,
   uses : Array[GcCoreTypeUse],
 ) -> Unit raise LfError {
   let offset = r.offset()
   let b = read_byte_inv(r, base)
   let v = b.to_int()
-  if v == 0x40 || v == 0x7F || v == 0x7E || v == 0x7D || v == 0x7C || v == 0x7B || v == 0x70 || v == 0x6F || v == 0x69 || v == 0x6A || v == 0x6B || v == 0x6C || v == 0x6D || v == 0x6E || v == 0x71 || v == 0x72 || v == 0x73 || v == 0x74 {
+  if v == 0x40 ||
+    v == 0x7F ||
+    v == 0x7E ||
+    v == 0x7D ||
+    v == 0x7C ||
+    v == 0x7B ||
+    v == 0x70 ||
+    v == 0x6F ||
+    v == 0x69 ||
+    v == 0x6A ||
+    v == 0x6B ||
+    v == 0x6C ||
+    v == 0x6D ||
+    v == 0x6E ||
+    v == 0x71 ||
+    v == 0x72 ||
+    v == 0x73 ||
+    v == 0x74 {
     return
   }
   if v == 0x63 || v == 0x64 {
@@ -715,20 +769,36 @@ fn scan_inventory_blocktype(
     return
   }
   let value = parse_inventory_s33_tail(r, base, v, offset)
-  uses.push({ kind: "blocktype", value, offset: base + offset })
+  uses.push({ kind: "blocktype", value, offset: base + offset, })
 }
 
 ///|
 /// 扫描 select 的一个值类型；块类型之外的具体引用同样记录。
 fn scan_inventory_valtype_use(
   r : Reader,
-  base : Int,
+  base : Int32,
   uses : Array[GcCoreTypeUse],
 ) -> Unit raise LfError {
   let offset = r.offset()
   let b = read_byte_inv(r, base)
   let v = b.to_int()
-  if v == 0x7F || v == 0x7E || v == 0x7D || v == 0x7C || v == 0x7B || v == 0x70 || v == 0x6F || v == 0x69 || v == 0x6A || v == 0x6B || v == 0x6C || v == 0x6D || v == 0x6E || v == 0x71 || v == 0x72 || v == 0x73 || v == 0x74 {
+  if v == 0x7F ||
+    v == 0x7E ||
+    v == 0x7D ||
+    v == 0x7C ||
+    v == 0x7B ||
+    v == 0x70 ||
+    v == 0x6F ||
+    v == 0x69 ||
+    v == 0x6A ||
+    v == 0x6B ||
+    v == 0x6C ||
+    v == 0x6D ||
+    v == 0x6E ||
+    v == 0x71 ||
+    v == 0x72 ||
+    v == 0x73 ||
+    v == 0x74 {
     return
   }
   if v == 0x63 || v == 0x64 {
@@ -744,11 +814,27 @@ fn scan_inventory_valtype_use(
 
 ///|
 /// 跳过局部变量值类型；支持 GC 引用类型与抽象堆类型简写。
-fn skip_inventory_valtype(r : Reader, base : Int) -> Unit raise LfError {
+fn skip_inventory_valtype(r : Reader, base : Int32) -> Unit raise LfError {
   let offset = r.offset()
   let b = read_byte_inv(r, base)
   let v = b.to_int()
-  if v == 0x7F || v == 0x7E || v == 0x7D || v == 0x7C || v == 0x7B || v == 0x70 || v == 0x6F || v == 0x69 || v == 0x6A || v == 0x6B || v == 0x6C || v == 0x6D || v == 0x6E || v == 0x71 || v == 0x72 || v == 0x73 || v == 0x74 {
+  if v == 0x7F ||
+    v == 0x7E ||
+    v == 0x7D ||
+    v == 0x7C ||
+    v == 0x7B ||
+    v == 0x70 ||
+    v == 0x6F ||
+    v == 0x69 ||
+    v == 0x6A ||
+    v == 0x6B ||
+    v == 0x6C ||
+    v == 0x6D ||
+    v == 0x6E ||
+    v == 0x71 ||
+    v == 0x72 ||
+    v == 0x73 ||
+    v == 0x74 {
     return
   }
   if v == 0x63 || v == 0x64 {
@@ -763,7 +849,7 @@ fn skip_inventory_valtype(r : Reader, base : Int) -> Unit raise LfError {
 
 ///|
 /// 解析 GC 指令的立即数字段形状。
-fn gc_immediate_kinds(sub : Int) -> Array[String] {
+fn gc_immediate_kinds(sub : Int32) -> Array[String] {
   match sub {
     0x00 | 0x01 => ["typeidx"]
     0x02 | 0x03 | 0x04 | 0x05 => ["typeidx", "fieldidx"]
@@ -781,22 +867,22 @@ fn gc_immediate_kinds(sub : Int) -> Array[String] {
 ///|
 fn parse_gc_immediates(
   r : Reader,
-  base : Int,
-  sub : Int,
-  label_limit : Int?,
+  base : Int32,
+  sub : Int32,
+  label_limit : Int32?,
 ) -> Array[GcImmUse] raise LfError {
   let out : Array[GcImmUse] = []
   for kind in gc_immediate_kinds(sub) {
     let offset = r.offset()
     if kind == "heaptype" {
       let (text, text_offset) = parse_inventory_heaptype(r, base)
-      out.push({ kind, value: text, offset: text_offset })
+      out.push({ kind, value: text, offset: text_offset, })
     } else if kind == "castflags" {
       let flags = read_byte_inv(r, base).to_int()
       if flags > 3 {
         raise LfError::Malformed("invalid cast flags", base + offset)
       }
-      out.push({ kind, value: flags.to_string(), offset: base + offset })
+      out.push({ kind, value: flags.to_string(), offset: base + offset, })
     } else {
       let value = read_u32_inv(r, base)
       if kind == "labelidx" {
@@ -804,13 +890,14 @@ fn parse_gc_immediates(
           Some(limit) =>
             if value > limit {
               raise LfError::Malformed(
-                "control label index out of bounds", base + offset,
+                "control label index out of bounds",
+                base + offset,
               )
             }
           None => ()
         }
       }
-      out.push({ kind, value: value.to_string(), offset: base + offset })
+      out.push({ kind, value: value.to_string(), offset: base + offset, })
     }
   }
   out
@@ -820,9 +907,9 @@ fn parse_gc_immediates(
 /// 检查分支标签索引。标签数包含函数体自身的隐含标签，因此
 /// `label <= labels` 时仍在界内；超出报畸形并给出绝对偏移。
 fn check_inventory_label(
-  label : Int,
-  labels : Int,
-  offset : Int,
+  label : Int32,
+  labels : Int32,
+  offset : Int32,
 ) -> Unit raise LfError {
   if label > labels {
     raise LfError::Malformed("control label index out of bounds", offset)
@@ -833,8 +920,8 @@ fn check_inventory_label(
 /// 解析堆类型立即数，返回文本与绝对偏移。
 fn parse_inventory_heaptype(
   r : Reader,
-  base : Int,
-) -> (String, Int) raise LfError {
+  base : Int32,
+) -> (String, Int32) raise LfError {
   let offset = r.offset()
   let first = read_byte_inv(r, base)
   let v = first.to_int()
@@ -863,9 +950,9 @@ fn parse_inventory_heaptype(
 /// 解码以 `first` 开头的有符号 LEB33；返回非负类型索引。
 fn parse_inventory_s33_tail(
   r : Reader,
-  base : Int,
-  first : Int,
-  offset : Int,
-) -> Int raise LfError {
+  base : Int32,
+  first : Int32,
+  offset : Int32,
+) -> Int32 raise LfError {
   read_blocktype_index(r, first, base + offset)
 }

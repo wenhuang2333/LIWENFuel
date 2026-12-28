@@ -35,7 +35,12 @@ test "NFR-07 single-byte mutations never panic" {
       _ => 0
     } noraise {
       _m => {
-        let _s = try @instrument.instrument(Bytes::from_array(mutated), @instrument.Config::default()) catch {
+        let _s = try
+          @instrument.instrument(
+            Bytes::from_array(mutated),
+            @instrument.Config::default(),
+          )
+        catch {
           _ => 0
         } noraise {
           _res => 1
@@ -64,14 +69,26 @@ test "NFR-07 deep control nesting returns LF-E005" {
     i = i + 1
   }
   let res : Array[Byte] = []
-  for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() { res.push(b) }
-  for b in b"\x01\x04\x01\x60\x00\x00".to_array() { res.push(b) }
-  for b in b"\x03\x02\x01\x00".to_array() { res.push(b) }
+  for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() {
+    res.push(b)
+  }
+  for b in b"\x01\x04\x01\x60\x00\x00".to_array() {
+    res.push(b)
+  }
+  for b in b"\x03\x02\x01\x00".to_array() {
+    res.push(b)
+  }
   let fb : Array[Byte] = [b'\x00']
-  for b in body { fb.push(b) }
+  for b in body {
+    fb.push(b)
+  }
   let cp : Array[Byte] = [b'\x01']
-  for b in @wasm.encode_uleb32(fb.length().reinterpret_as_uint()).to_array() { cp.push(b) }
-  for b in fb { cp.push(b) }
+  for b in @wasm.encode_uleb32(fb.length().reinterpret_as_uint()).to_array() {
+    cp.push(b)
+  }
+  for b in fb {
+    cp.push(b)
+  }
   push_section(res, 10, cp)
   let input = Bytes::from_array(res)
   // 期望：要么成功（未触发上限），要么返回 LF-E005；都不得 panic
@@ -86,7 +103,9 @@ test "NFR-07 deep control nesting returns LF-E005" {
 
 ///|
 test "NFR-02 determinism: same input twice gives identical bytes" {
-  let input = build_module(b"\x41\x01\x04\x40\x41\x02\x05\x41\x03\x0b\x0b", false, false, "run")
+  let input = build_module(
+    b"\x41\x01\x04\x40\x41\x02\x05\x41\x03\x0b\x0b", false, false, "run",
+  )
   let r1 = @instrument.instrument(input, @instrument.Config::default())
   let r2 = @instrument.instrument(input, @instrument.Config::default())
   assert_eq(r1.bytes, r2.bytes)

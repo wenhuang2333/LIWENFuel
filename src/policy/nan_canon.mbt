@@ -74,10 +74,10 @@ pub fn build_canon_f64_body() -> @wasm.FuncBody {
 /// - 返回 `(新函数体, 插入调用数)`。
 pub fn rewrite_body_nan_canon(
   body : @wasm.FuncBody,
-  canon_f32_fn : Int,
-  canon_f64_fn : Int,
-  elided_indices : Map[Int, Bool],
-) -> (@wasm.FuncBody, Int) {
+  canon_f32_fn : Int32,
+  canon_f64_fn : Int32,
+  elided_indices : Map[Int32, Bool],
+) -> (@wasm.FuncBody, Int32) {
   let instrs : Array[@wasm.Instr] = []
   let mut inserted = 0
   let mut i = 0
@@ -99,5 +99,5 @@ pub fn rewrite_body_nan_canon(
     }
     i = i + 1
   }
-  ({ locals: body.locals, instrs }, inserted)
+  ({ locals: body.locals, instrs, }, inserted)
 }

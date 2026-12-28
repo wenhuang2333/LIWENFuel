@@ -24,7 +24,7 @@ import tempfile
 
 ROOT = pathlib.Path.cwd()
 DEFAULT_CLI = ROOT / "_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"
-DEFAULT_PACK = ROOT / "docs/vectors/gc/vector-pack-v2.json"
+DEFAULT_PACK = ROOT / "tests/vectors/gc/vector-pack-v2.json"
 DEFAULT_COMPONENT = ROOT / "examples/component/moonbit-add.component.wasm"
 
 

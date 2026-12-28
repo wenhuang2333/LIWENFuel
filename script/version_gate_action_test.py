@@ -21,9 +21,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GATE = ROOT / ".github/actions/liwenfuel-audit/version_gate.sh"
 ACTION = ROOT / ".github/actions/liwenfuel-audit/action.yml"
-BASELINE = ROOT / "docs/vectors/version/baseline-0.2.0.json"
-PACK = ROOT / "docs/vectors/version/vector-pack-v1.json"
-SCHEMA = ROOT / "docs/schema/version-replay-comparison.schema.json"
+BASELINE = ROOT / "tests/vectors/version/baseline-0.2.0.json"
+PACK = ROOT / "tests/vectors/version/vector-pack-v1.json"
+SCHEMA = ROOT / "contracts/schemas/version-replay-comparison.schema.json"
 CATEGORIES = (
     "input-domain",
     "rule",

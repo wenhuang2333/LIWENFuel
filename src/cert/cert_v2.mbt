@@ -12,7 +12,7 @@ pub const CERT_V2_SECTION_NAME : String = "liwenfuel.cert.v2"
 
 ///|
 /// `cert-v2` 载荷的最大字节数。
-pub const CERT_V2_MAX_BYTES : Int = 32768
+pub const CERT_V2_MAX_BYTES : Int32 = 32768
 
 ///|
 /// `cert-v2` 的 schema 版本。
@@ -64,11 +64,11 @@ pub(all) struct CertificateV2 {
   /// 最大合并松弛
   max_coalesce_slack : Int64
   /// 最大栈深限额
-  max_stack_limit : Int
+  max_stack_limit : Int32
   /// 最大内存页数
-  max_mem_pages : Int
+  max_mem_pages : Int32
   /// 最大表元素数
-  max_tbl_elems : Int
+  max_tbl_elems : Int32
   /// 计费点数量
   charge_points : Int64
   /// 原始业务模块规范字节摘要
@@ -83,9 +83,9 @@ pub(all) struct CertificateV2 {
 /// 一个被合并计费的无环区域。
 pub(all) struct CoalesceRegion {
   /// 起始指令下标（含）
-  start_idx : Int
+  start_idx : Int32
   /// 结束指令下标（不含）
-  end_idx : Int
+  end_idx : Int32
   /// 提升到区域入口的预扣成本
   hoisted_cost : Int64
   /// 独立重算的最短路径成本
@@ -98,7 +98,7 @@ pub(all) struct CoalesceRegion {
 /// 一个被省略 NaN 规范化的站点。
 pub(all) struct ElidedNanSite {
   /// 指令下标
-  instr_idx : Int
+  instr_idx : Int32
   /// 省略理由（如 `consumed_by_float_cmp`）
   reason : String
 }
@@ -107,13 +107,13 @@ pub(all) struct ElidedNanSite {
 /// 单函数的优化见证。
 pub(all) struct FuncOptWitness {
   /// 函数索引
-  func_index : Int
+  func_index : Int32
   /// 合并区域
   coalesced_regions : Array[CoalesceRegion]
   /// 是否消除了叶函数栈守卫
   elided_leaf_stack : Bool
   /// 调用方需要预留的叶被调余量
-  leaf_callee_margin : Int
+  leaf_callee_margin : Int32
   /// 省略的 NaN 规范化站点
   elided_nan_sites : Array[ElidedNanSite]
 }
@@ -133,19 +133,21 @@ pub(all) struct OptWitness {
 /// `cert-v2` 的全部字段键（字典序）。
 fn cert_v2_keys() -> Array[String] {
   [
-    "abi_sha256", "abi_version", "charge_points", "cost_model_id",
-    "enabled_passes", "erased_sha256", "max_coalesce_slack", "max_mem_pages",
-    "max_overrun_fuel", "max_segment_cost", "max_stack_limit", "max_tbl_elems",
-    "opt_profile_sha256", "opt_witness_sha256", "orig_sha256", "policy_sha256",
-    "rule_sha256", "ruleset_v2_sha256", "schema_version", "spec",
-    "spec_version", "start_fuel", "support_profile", "support_profile_sha256",
+    "abi_sha256", "abi_version", "charge_points", "cost_model_id", "enabled_passes",
+    "erased_sha256", "max_coalesce_slack", "max_mem_pages", "max_overrun_fuel", "max_segment_cost",
+    "max_stack_limit", "max_tbl_elems", "opt_profile_sha256", "opt_witness_sha256",
+    "orig_sha256", "policy_sha256", "rule_sha256", "ruleset_v2_sha256", "schema_version",
+    "spec", "spec_version", "start_fuel", "support_profile", "support_profile_sha256",
     "tool", "trace_profile_sha256",
   ]
 }
 
 ///|
 /// 取必填非空字符串字段。
-fn jobj_nonempty_str(obj : Array[(String, JVal)], key : String) -> String raise CertError {
+fn jobj_nonempty_str(
+  obj : Array[(String, JVal)],
+  key : String,
+) -> String raise CertError {
   let v = jobj_str(obj, key)
   if v == "" {
     raise CertError::CertMissingField(key)
@@ -204,7 +206,9 @@ pub fn encode_certificate_v2(c : CertificateV2) -> String {
 /// 3. 键集（未知键拒绝）与必填性；
 /// 4. 取值（枚举、摘要长度、非负范围）；
 /// 5. 规范性（重新序列化后与输入逐字节相同）。
-pub fn parse_certificate_v2_strict(text : String) -> CertificateV2 raise CertError {
+pub fn parse_certificate_v2_strict(
+  text : String,
+) -> CertificateV2 raise CertError {
   if text.length() > CERT_V2_MAX_BYTES {
     raise CertError::CertTooLarge
   }
@@ -314,7 +318,9 @@ pub fn encode_opt_witness(w : OptWitness) -> String {
 
 ///|
 /// 解析一个合并区域。
-fn parse_coalesce_region(obj : Array[(String, JVal)]) -> CoalesceRegion raise CertError {
+fn parse_coalesce_region(
+  obj : Array[(String, JVal)],
+) -> CoalesceRegion raise CertError {
   let keys = ["start_idx", "end_idx", "hoisted_cost", "min_cost", "max_cost"]
   jobj_check_keys(obj, keys, "coalesce region")
   let region = CoalesceRegion::{
@@ -332,7 +338,9 @@ fn parse_coalesce_region(obj : Array[(String, JVal)]) -> CoalesceRegion raise Ce
 
 ///|
 /// 解析一个 NaN 消除站点。
-fn parse_elided_nan_site(obj : Array[(String, JVal)]) -> ElidedNanSite raise CertError {
+fn parse_elided_nan_site(
+  obj : Array[(String, JVal)],
+) -> ElidedNanSite raise CertError {
   jobj_check_keys(obj, ["instr_idx", "reason"], "elided nan site")
   ElidedNanSite::{
     instr_idx: jobj_nonneg_int(obj, "instr_idx"),
@@ -342,10 +350,12 @@ fn parse_elided_nan_site(obj : Array[(String, JVal)]) -> ElidedNanSite raise Cer
 
 ///|
 /// 解析单函数见证。
-fn parse_func_opt_witness(obj : Array[(String, JVal)]) -> FuncOptWitness raise CertError {
+fn parse_func_opt_witness(
+  obj : Array[(String, JVal)],
+) -> FuncOptWitness raise CertError {
   let keys = [
-    "func_index", "coalesced_regions", "elided_leaf_stack",
-    "leaf_callee_margin", "elided_nan_sites",
+    "func_index", "coalesced_regions", "elided_leaf_stack", "leaf_callee_margin",
+    "elided_nan_sites",
   ]
   jobj_check_keys(obj, keys, "function witness")
   let regions : Array[CoalesceRegion] = []
@@ -373,7 +383,11 @@ pub fn parse_opt_witness_strict(text : String) -> OptWitness raise CertError {
     JVal::JObj(fields) => fields
     _ => raise CertError::CertBadField("opt-witness", "expected an object")
   }
-  jobj_check_keys(obj, ["schema_version", "max_coalesce_slack", "functions"], "opt-witness")
+  jobj_check_keys(
+    obj,
+    ["schema_version", "max_coalesce_slack", "functions"],
+    "opt-witness",
+  )
   let funcs : Array[FuncOptWitness] = []
   for f in jobj_obj_arr(obj, "functions") {
     funcs.push(parse_func_opt_witness(f))

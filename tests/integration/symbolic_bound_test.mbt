@@ -39,8 +39,8 @@ fn sym_module() -> Bytes {
   }
   // code
   let body : Array[Byte] = [
-    b'\x00', b'\x41', b'\x00', b'\x41', b'\x01', b'\x20', b'\x00', b'\xfc', b'\x0b', b'\x00',
-    b'\x20', b'\x00', b'\x0b',
+    b'\x00', b'\x41', b'\x00', b'\x41', b'\x01', b'\x20', b'\x00', b'\xfc', b'\x0b',
+    b'\x00', b'\x20', b'\x00', b'\x0b',
   ]
   let code_payload : Array[Byte] = [b'\x01']
   let n = body.length()
@@ -63,12 +63,14 @@ async test "I-03 symbolic bound is conditional and carries both hashes" {
     return
   }
   let path = fixture_tmp("liwenfuel_sym_bound.wasm")
-  try @fs.write_bytes_to_file(path, sym_module()) catch {
+  @fs.write_bytes_to_file(path, sym_module()) catch {
     _ => ()
   }
-  let (code, out) = @process.collect_stdout(sym_cli(), [
-    "bound", path, "--symbolic", "--param", "0:0:1024", "--json",
-  ]) catch {
+  let (code, out) = try
+    @process.collect_stdout(sym_cli(), [
+      "bound", path, "--symbolic", "--param", "0:0:1024", "--json",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -93,12 +95,12 @@ async test "I-03 symbolic bound without constraints is refused" {
     return
   }
   let path = fixture_tmp("liwenfuel_sym_noconstraint.wasm")
-  try @fs.write_bytes_to_file(path, sym_module()) catch {
+  @fs.write_bytes_to_file(path, sym_module()) catch {
     _ => ()
   }
-  let (code, out) = @process.collect_stdout(sym_cli(), [
-    "bound", path, "--symbolic",
-  ]) catch {
+  let (code, out) = try
+    @process.collect_stdout(sym_cli(), ["bound", path, "--symbolic"])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -114,10 +116,13 @@ test "I-03 formula matches evaluation of the expression language" {
   // 与 CLI 输出同一形态：(14 + ceil_div(n, 8))。
   let e = @symbolic.Expr::Add(
     @symbolic.Expr::Const(14L),
-    @symbolic.Expr::MulConst(@symbolic.Expr::CeilDiv(@symbolic.Expr::Param(0), 8L), 1L),
+    @symbolic.Expr::MulConst(
+      @symbolic.Expr::CeilDiv(@symbolic.Expr::Param(0), 8L),
+      1L,
+    ),
   )
   for (n, want) in [(0L, 14L), (1L, 15L), (8L, 15L), (1024L, 142L)] {
-    let got = e.eval([n]) catch {
+    let got = try e.eval([n]) catch {
       _ => abort("eval failed")
     } noraise {
       x => x

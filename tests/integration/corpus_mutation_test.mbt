@@ -18,14 +18,13 @@
 /// 与 corpus.sh 相同的两个语料目录。
 fn corpus_mut_dirs() -> Array[String] {
   [
-    ".mooncakes/moonbitlang/wasm5/smith",
-    ".mooncakes/moonbitlang/wasm5/test/simple",
+    ".mooncakes/moonbitlang/wasm5/smith", ".mooncakes/moonbitlang/wasm5/test/simple",
   ]
 }
 
 ///|
 /// 插桩后 G_FUEL 的全局索引：定义全局里最后追加的两个是 G_FUEL、G_STATUS。
-fn corpus_fuel_global(m : @wasm.Module) -> Int {
+fn corpus_fuel_global(m : @wasm.Module) -> Int32 {
   m.imported_global_count() + m.globals.length() - 2
 }
 
@@ -36,16 +35,19 @@ fn corpus_fuel_global(m : @wasm.Module) -> Int {
 /// global.set G_FUEL`。用 G_FUEL 的具体索引把原始代码里碰巧同形的算术排除掉。
 fn corpus_charge_positions(
   instrs : Array[@wasm.Instr],
-  fuel_global : Int,
-) -> Array[(Int, Int64)] {
-  let out : Array[(Int, Int64)] = []
+  fuel_global : Int32,
+) -> Array[(Int32, Int64)] {
+  let out : Array[(Int32, Int64)] = []
   let mut i = 0
   while i + 3 < instrs.length() {
     let a = instrs[i]
     let b = instrs[i + 1]
     let c = instrs[i + 2]
     let d = instrs[i + 3]
-    if a.opcode == 0x23 && b.opcode == 0x42 && c.opcode == 0x7D && d.opcode == 0x24 {
+    if a.opcode == 0x23 &&
+      b.opcode == 0x42 &&
+      c.opcode == 0x7D &&
+      d.opcode == 0x24 {
       match (a.imm, b.imm, d.imm) {
         (@wasm.Imm::Idx(g1), @wasm.Imm::I64(amount), @wasm.Imm::Idx(g2)) =>
           if g1 == fuel_global && g2 == fuel_global && amount > 0L {
@@ -63,9 +65,9 @@ fn corpus_charge_positions(
 /// 片段的完整长度：带检查的 S-EAGER 是 10 条，纯扣费的 S-LAZY 是 4 条。
 fn corpus_fragment_len(
   instrs : Array[@wasm.Instr],
-  start : Int,
-  fuel_global : Int,
-) -> Int {
+  start : Int32,
+  fuel_global : Int32,
+) -> Int32 {
   let n = instrs.length()
   if start + 9 < n &&
     instrs[start + 4].opcode == 0x23 &&
@@ -89,14 +91,14 @@ fn corpus_fragment_len(
 /// 用新的指令序列替换第 `fi` 个函数体，其余函数与各节原样保留。
 fn corpus_replace_func(
   m : @wasm.Module,
-  fi : Int,
+  fi : Int32,
   instrs : Array[@wasm.Instr],
 ) -> Bytes {
   let codes : Array[@wasm.FuncBody] = []
   let mut k = 0
   while k < m.codes.length() {
     if k == fi {
-      codes.push({ locals: m.codes[k].locals, instrs })
+      codes.push({ locals: m.codes[k].locals, instrs, })
     } else {
       codes.push(m.codes[k])
     }
@@ -120,17 +122,14 @@ fn corpus_replace_func(
 /// `F_DYN_GROW = base+4`、`F_DYN_BULK8 = base+5`、`F_DYN_BULK1 = base+6`。
 fn corpus_dynamic_positions(
   instrs : Array[@wasm.Instr],
-  dyn_ids : Array[Int],
-) -> Array[Int] {
-  let out : Array[Int] = []
+  dyn_ids : Array[Int32],
+) -> Array[Int32] {
+  let out : Array[Int32] = []
   let mut i = 0
   while i < instrs.length() {
     if instrs[i].opcode == 0x10 {
       match instrs[i].imm {
-        @wasm.Imm::Idx(t) =>
-          if dyn_ids.contains(t) {
-            out.push(i)
-          }
+        @wasm.Imm::Idx(t) => if dyn_ids.contains(t) { out.push(i) }
         _ => ()
       }
     }
@@ -143,8 +142,8 @@ fn corpus_dynamic_positions(
 /// 删除 `[start, start+len)` 的指令。
 fn corpus_without(
   instrs : Array[@wasm.Instr],
-  start : Int,
-  len : Int,
+  start : Int32,
+  len : Int32,
 ) -> Array[@wasm.Instr] {
   let out : Array[@wasm.Instr] = []
   let mut i = 0
@@ -163,7 +162,7 @@ fn corpus_without(
 /// 把第 `at` 条指令的 i64 立即数改成 `value`（用于金额 ±1）。
 fn corpus_with_amount(
   instrs : Array[@wasm.Instr],
-  at : Int,
+  at : Int32,
   value : Int64,
 ) -> Array[@wasm.Instr] {
   let out : Array[@wasm.Instr] = []
@@ -171,7 +170,12 @@ fn corpus_with_amount(
   while i < instrs.length() {
     if i == at {
       let x = instrs[i]
-      out.push({ opcode: x.opcode, name: x.name, imm: @wasm.Imm::I64(value), offset: x.offset })
+      out.push({
+        opcode: x.opcode,
+        name: x.name,
+        imm: @wasm.Imm::I64(value),
+        offset: x.offset,
+      })
     } else {
       out.push(instrs[i])
     }
@@ -223,9 +227,7 @@ test "T4 G-06: every charge position in every corpus module is mutation-tested" 
       } noraise {
         b => b
       }
-      let instrumented = try {
-        Some(@instrument.instrument(input, cfg))
-      } catch {
+      let instrumented = try Some(@instrument.instrument(input, cfg)) catch {
         _ => None
       } noraise {
         r => r
@@ -243,15 +245,18 @@ test "T4 G-06: every charge position in every corpus module is mutation-tested" 
       let honest = @verify.verify(out.bytes, Some(input), vcfg)
       if !honest.ok {
         abort(
-          "honest instrumented output fails verification: " + name + " [" +
-          corpus_violation_text(honest) + "]",
+          "honest instrumented output fails verification: " +
+          name +
+          " [" +
+          corpus_violation_text(honest) +
+          "]",
         )
       }
       modules_ok = modules_ok + 1
       let m = @wasm.decode_module(out.bytes)
       let fuel_global = corpus_fuel_global(m)
       let dyn_base = m.imported_func_count() + out.input_functions
-      let dyn_ids : Array[Int] = [dyn_base + 4, dyn_base + 5, dyn_base + 6]
+      let dyn_ids : Array[Int32] = [dyn_base + 4, dyn_base + 5, dyn_base + 6]
       let mut fi = 0
       while fi < out.input_functions {
         let instrs = m.codes[fi].instrs
@@ -261,12 +266,20 @@ test "T4 G-06: every charge position in every corpus module is mutation-tested" 
           positions = positions + 1
           dynamic_sites = dynamic_sites + 1
           unsound = unsound + 1
-          let stripped = corpus_replace_func(m, fi, corpus_without(instrs, at, 1))
+          let stripped = corpus_replace_func(
+            m,
+            fi,
+            corpus_without(instrs, at, 1),
+          )
           let r_dyn = @verify.verify(stripped, Some(input), vcfg)
           if r_dyn.ok {
             abort(
-              "unsound mutant survived: delete dynamic helper call " + name +
-              " func=" + fi.to_string() + " at=" + at.to_string(),
+              "unsound mutant survived: delete dynamic helper call " +
+              name +
+              " func=" +
+              fi.to_string() +
+              " at=" +
+              at.to_string(),
             )
           }
           killed = killed + 1
@@ -276,13 +289,21 @@ test "T4 G-06: every charge position in every corpus module is mutation-tested" 
           positions = positions + 1
           // 1) 删除整个片段。
           let len = corpus_fragment_len(instrs, start, fuel_global)
-          let deleted = corpus_replace_func(m, fi, corpus_without(instrs, start, len))
+          let deleted = corpus_replace_func(
+            m,
+            fi,
+            corpus_without(instrs, start, len),
+          )
           unsound = unsound + 1
           let r_del = @verify.verify(deleted, Some(input), vcfg)
           if r_del.ok {
             abort(
-              "unsound mutant survived: delete fragment " + name + " func=" +
-              fi.to_string() + " at=" + start.to_string(),
+              "unsound mutant survived: delete fragment " +
+              name +
+              " func=" +
+              fi.to_string() +
+              " at=" +
+              start.to_string(),
             )
           }
           killed = killed + 1
@@ -296,8 +317,12 @@ test "T4 G-06: every charge position in every corpus module is mutation-tested" 
           let r_low = @verify.verify(lowered, Some(input), vcfg)
           if r_low.ok {
             abort(
-              "unsound mutant survived: charge-1 " + name + " func=" +
-              fi.to_string() + " at=" + start.to_string(),
+              "unsound mutant survived: charge-1 " +
+              name +
+              " func=" +
+              fi.to_string() +
+              " at=" +
+              start.to_string(),
             )
           }
           killed = killed + 1
@@ -311,9 +336,15 @@ test "T4 G-06: every charge position in every corpus module is mutation-tested" 
           let r_high = @verify.verify(raised, Some(input), vcfg)
           if !r_high.ok {
             abort(
-              "equivalent mutant (charge+1) was rejected: " + name + " func=" +
-              fi.to_string() + " at=" + start.to_string() + " [" +
-              corpus_violation_text(r_high) + "]",
+              "equivalent mutant (charge+1) was rejected: " +
+              name +
+              " func=" +
+              fi.to_string() +
+              " at=" +
+              start.to_string() +
+              " [" +
+              corpus_violation_text(r_high) +
+              "]",
             )
           }
           equiv_accepted = equiv_accepted + 1
@@ -325,17 +356,32 @@ test "T4 G-06: every charge position in every corpus module is mutation-tested" 
   // 分母为空等于没跑，按失败处理（与 corpus.sh 的 fail-closed 一致）。
   if modules_ok == 0 || positions == 0 || unsound == 0 {
     abort(
-      "empty mutation denominator: modules=" + modules_ok.to_string() +
-      " positions=" + positions.to_string() + " unsound=" + unsound.to_string(),
+      "empty mutation denominator: modules=" +
+      modules_ok.to_string() +
+      " positions=" +
+      positions.to_string() +
+      " unsound=" +
+      unsound.to_string(),
     )
   }
   assert_eq(killed, unsound)
   assert_eq(equiv_accepted, equivalent)
   println(
-    "CORPUS_MUT modules=" + modules_ok.to_string() + " skipped=" +
-    modules_skipped.to_string() + " positions=" + positions.to_string() +
-    " dynamic=" + dynamic_sites.to_string() + " unsound=" + unsound.to_string() +
-    " killed=" + killed.to_string() + " equivalent=" + equivalent.to_string() +
-    " accepted=" + equiv_accepted.to_string(),
+    "CORPUS_MUT modules=" +
+    modules_ok.to_string() +
+    " skipped=" +
+    modules_skipped.to_string() +
+    " positions=" +
+    positions.to_string() +
+    " dynamic=" +
+    dynamic_sites.to_string() +
+    " unsound=" +
+    unsound.to_string() +
+    " killed=" +
+    killed.to_string() +
+    " equivalent=" +
+    equivalent.to_string() +
+    " accepted=" +
+    equiv_accepted.to_string(),
   )
 }

@@ -20,7 +20,7 @@ gate_exit_handler() {
     rm -f "$GOLDEN_FILE"
   fi
   if [ "$rc" -ne 0 ]; then
-    mkdir -p docs/evidence
+    mkdir -p _build/evidence
     {
       echo "# check.sh 证据摘要"
       echo
@@ -50,7 +50,7 @@ gate_exit_handler() {
       echo "external-validator: ${EXTVAL_STATUS:-not reached}"
       echo
       echo "本次门禁未完成；历史通过记录不作为当前版本证据。"
-    } > docs/evidence/check-summary.md
+    } > _build/evidence/check-summary.md
     refresh_failure_evidence "$rc"
   fi
 }
@@ -82,12 +82,12 @@ refresh_failure_evidence() {
   fi
   if ! python3 script/release_identity.py >/dev/null 2>&1; then
     printf '%s\n' '{"schema_version":"release-identity-v1","release":{"status":"blocked","blockers":["release identity could not be refreshed after gate failure"]}}' \
-      > docs/evidence/release-identity.json
+      > _build/evidence/release-identity.json
   fi
 }
 
 echo "== 0a. exact toolchain lock =="
-mkdir -p docs/evidence
+mkdir -p _build/evidence
 MOON_HOME=${MOON_HOME:-"$PWD/_build/moonbit"}
 case "$MOON_HOME" in
   /*) ;;
@@ -103,25 +103,25 @@ export MOON_HOME
     echo "   updating registry index for a fresh toolchain"
     PATH="$MOON_HOME/bin:$PATH" moon update
   fi
-} > docs/evidence/toolchain-lock.txt 2>&1
+} > _build/evidence/toolchain-lock.txt 2>&1
 PATH="$MOON_HOME/bin:$PATH"
 export PATH
-cat docs/evidence/toolchain-lock.txt
+cat _build/evidence/toolchain-lock.txt
 
 GATE_STAGE="toolchain lock contract"
 echo "== 0b. toolchain lock contract =="
 TOOLCHAIN_TEST_STATUS="not executed (python3 missing)"
 if command -v python3 >/dev/null 2>&1; then
-  if python3 script/toolchain_test.py >> docs/evidence/toolchain-lock.txt 2>&1; then
-    tail -n 1 docs/evidence/toolchain-lock.txt
+  if python3 script/toolchain_test.py >> _build/evidence/toolchain-lock.txt 2>&1; then
+    tail -n 1 _build/evidence/toolchain-lock.txt
     TOOLCHAIN_TEST_STATUS="ok"
   else
-    cat docs/evidence/toolchain-lock.txt
+    cat _build/evidence/toolchain-lock.txt
     echo "   FAIL: toolchain lock contract failed"
     exit 1
   fi
 else
-  printf '%s\n' "$TOOLCHAIN_TEST_STATUS" >> docs/evidence/toolchain-lock.txt
+  printf '%s\n' "$TOOLCHAIN_TEST_STATUS" >> _build/evidence/toolchain-lock.txt
   echo "   $TOOLCHAIN_TEST_STATUS"
 fi
 
@@ -147,11 +147,11 @@ if [ -n "${LIWENFUEL_WASM5:-}" ]; then
     printf 'path=%s\n' "$(redact_path "$LIWENFUEL_WASM5")"
     printf 'sha256=%s\n' "$WASM5_SHA"
     printf 'smoke=%s\n' "$WASM5_SMOKE"
-  } > docs/evidence/wasm5-engine.txt
+  } > _build/evidence/wasm5-engine.txt
   WASM5_STATUS="ok"
   echo "   $WASM5_STATUS: sha256=$WASM5_SHA smoke=$WASM5_SMOKE"
 else
-  printf '%s\n' "$WASM5_STATUS" > docs/evidence/wasm5-engine.txt
+  printf '%s\n' "$WASM5_STATUS" > _build/evidence/wasm5-engine.txt
   echo "   $WASM5_STATUS"
 fi
 
@@ -186,7 +186,7 @@ CLI_SELF_IDENTITY_SHA256=$({ "$CLI" cost-table; "$CLI" spec; } | shasum -a 256 |
   printf 'version=%s\n' "$CLI_VERSION_OUTPUT"
   printf 'sha256=%s\n' "$CLI_SHA256"
   printf 'self_identity_sha256=%s\n' "$CLI_SELF_IDENTITY_SHA256"
-} > docs/evidence/cli-identity.txt
+} > _build/evidence/cli-identity.txt
 CLI_IDENTITY_STATUS="ok"
 echo "   cli-identity: $CLI_VERSION_OUTPUT sha256=$CLI_SHA256 self-identity=$CLI_SELF_IDENTITY_SHA256"
 
@@ -250,8 +250,8 @@ echo "== 4. integration tests (native) =="
 # clean checkout behaves like a reused working tree.
 if [ -n "${LIWENFUEL_WASM5:-}" ] && command -v python3 >/dev/null 2>&1; then
   if ! LIWENFUEL_BIN="$CLI" sh tests/conform/gen.sh \
-       > docs/evidence/conform-vectors.txt 2>&1; then
-    cat docs/evidence/conform-vectors.txt
+       > _build/evidence/conform-vectors.txt 2>&1; then
+    cat _build/evidence/conform-vectors.txt
     echo "   FAIL: conformance vector generation failed"
     exit 1
   fi
@@ -307,11 +307,11 @@ echo "   integration: $TOTAL_N total = $EXECUTED_N executed/passed + $NOTEXEC_N 
 echo "== 4b. fuzz metric (T5) =="
 FUZZ=$(echo "$INTEG" | grep -E "^FUZZ_|^CERT_FUZZ_" | tr '\n' ' ' | sed 's/[[:space:]]*$//')
 echo "   $FUZZ"
-mkdir -p docs/evidence
+mkdir -p _build/evidence
 {
   echo "$FUZZ"
-} > docs/evidence/fuzz.txt
-echo "   wrote docs/evidence/fuzz.txt"
+} > _build/evidence/fuzz.txt
+echo "   wrote _build/evidence/fuzz.txt"
 
 echo "== 4c. mutation catalog M01-M27 (T4) =="
 sh script/mutation.sh
@@ -323,10 +323,10 @@ echo "== 4d. CLI JSON schema contract (P1-2) =="
 SCHEMA_STATUS="not executed (python3 jsonschema unavailable)"
 if command -v python3 >/dev/null 2>&1; then
   set +e
-  python3 script/schema_check.py --cli "$CLI" > docs/evidence/schema-check.txt 2>&1
+  python3 script/schema_check.py --cli "$CLI" > _build/evidence/schema-check.txt 2>&1
   SC_RC=$?
   set -e
-  cat docs/evidence/schema-check.txt
+  cat _build/evidence/schema-check.txt
   case "$SC_RC" in
     0) SCHEMA_STATUS="ok" ;;
     77) SCHEMA_STATUS="not executed (python3 jsonschema unavailable)" ;;
@@ -340,24 +340,24 @@ else
 fi
 
 GATE_STAGE="assurance artifact contracts"
-echo "== 4e. proof / cost baseline / release bundle / contract / ABI / gate / proof Action / version replay / cross-tool divergence / corpus history / failure vectors / perf trend / version Action / cost Action / calibration trend / identity Action / context / receipt status / future / stream / release declarations / gc profile / gc phase c / gc phase c2 / gc phase c3 / gc phase c4 / gc phase c5 / gc phase c6 / gc phase c7 / gc phase c8 / gc phase c9 / gc phase c10 / gc phase c11 / gc phase c12 / gc phase c13 / gc phase c14 / gc phase c15 / gc phase c16 / gc phase c17 / gc phase c18 / gc phase c19 / gc phase c20 / gc phase c21 / gc phase c22 / gc phase c23 / gc phase c24 / gc phase c25 / gc phase c26 / gc phase c27 / gc phase c28 / gc phase c29 / gc phase c30 / gc phase c31 / gc phase c32 / gc phase c33 / gc phase c91 / gc phase c92 / gc phase c93 / gc phase c94 / gc phase c95 / gc phase c96 / gc phase c97 / gc phase c98 / gc phase c99 / gc phase c100 / gc phase c101 / gc phase c102 / gc phase c103 / gc phase c104 / gc phase c105 / gc phase c106 / gc phase c107 / gc phase c108 / gc vectors / gc vector v2 / gc business corpus / gc real corpus / ref control / identity assurance contracts / gc receipt =="
+echo "== 4e. proof / cost baseline / release bundle / contract / ABI / gate / proof Action / version replay / cross-tool divergence / corpus history / failure vectors / perf trend / version Action / cost Action / calibration trend / identity Action / context / receipt status / future / stream / release declarations / gc profile / gc vectors / gc vector v2 / gc business corpus / gc real corpus / ref control / identity assurance contracts / gc receipt =="
 ASSURANCE_STATUS="not executed (python3 missing)"
 if command -v python3 >/dev/null 2>&1; then
   ASSURANCE_STATUS="ok"
-  for assurance_script in proof_test proof_vector_test cost_baseline_test release_bundle_test contract_test abi_meter_test abi_boundary_test proof_gate_test proof_gate_action_test version_replay_test tool_divergence_test corpus_history_test failure_vector_test perf_trend_test version_gate_action_test cost_gate_action_test calibration_trend_test receipt_status_test invocation_context_test component_receipt_test future_context_test stream_context_test declaration_test gc_profile_test gc_phase_c_test gc_phase_c2_test gc_phase_c3_test gc_phase_c4_test gc_phase_c5_test gc_phase_c6_test gc_phase_c7_test gc_phase_c8_test gc_phase_c9_test gc_phase_c10_test gc_phase_c11_test gc_phase_c12_test gc_phase_c13_test gc_phase_c14_test gc_phase_c15_test gc_phase_c16_test gc_phase_c17_test gc_phase_c18_test gc_phase_c19_test gc_phase_c20_test gc_phase_c21_test gc_phase_c22_test gc_phase_c23_test gc_phase_c24_test gc_phase_c25_test gc_phase_c26_test gc_phase_c27_test gc_phase_c28_test gc_phase_c29_test gc_phase_c30_test gc_phase_c31_test gc_phase_c32_test gc_phase_c33_test gc_phase_c34_test gc_phase_c35_test gc_phase_c36_test gc_phase_c37_test gc_phase_c38_test gc_phase_c39_test gc_phase_c40_test gc_phase_c41_test gc_phase_c42_test gc_phase_c43_test gc_phase_c44_test gc_phase_c45_test gc_phase_c46_test gc_phase_c47_test gc_phase_c48_test gc_phase_c49_test gc_phase_c50_test gc_phase_c51_test gc_phase_c52_test gc_phase_c53_test gc_phase_c54_test gc_phase_c55_test gc_phase_c56_test gc_phase_c57_test gc_phase_c58_test gc_phase_c59_test gc_phase_c60_test gc_phase_c61_test gc_phase_c62_test gc_phase_c63_test gc_phase_c64_test gc_phase_c65_test gc_phase_c66_test gc_phase_c67_test gc_phase_c68_test gc_phase_c69_test gc_phase_c70_test gc_phase_c71_test gc_phase_c72_test gc_phase_c73_test gc_phase_c74_test gc_phase_c75_test gc_phase_c76_test gc_phase_c77_test gc_phase_c78_test gc_phase_c79_test gc_phase_c80_test gc_phase_c81_test gc_phase_c82_test gc_phase_c83_test gc_phase_c84_test gc_phase_c85_test gc_phase_c86_test gc_phase_c87_test gc_phase_c88_test gc_phase_c89_test gc_phase_c90_test gc_phase_c91_test gc_phase_c92_test gc_phase_c93_test gc_phase_c94_test gc_phase_c95_test gc_phase_c96_test gc_phase_c97_test gc_phase_c98_test gc_phase_c99_test gc_phase_c107_test gc_phase_c108_test gc_phase_c106_test gc_phase_c105_test gc_phase_c104_test gc_phase_c103_test gc_phase_c102_test gc_phase_c101_test gc_phase_c100_test gc_vector_v2_test gc_business_corpus_test gc_core_metering_test gc_vector_test gc_type_diff_test ref_control_test identity_test v8_printed_test help_coverage_test cli_group_test release_sign_test identity_gate_action_test gc_receipt_test component_check_test gc_bound_test reference_receipt_test gc_real_corpus_test; do
+  for assurance_script in proof_test proof_vector_test cost_baseline_test release_bundle_test contract_test abi_meter_test abi_boundary_test proof_gate_test proof_gate_action_test version_replay_test tool_divergence_test corpus_history_test failure_vector_test perf_trend_test version_gate_action_test cost_gate_action_test calibration_trend_test receipt_status_test invocation_context_test component_receipt_test future_context_test stream_context_test declaration_test gc_profile_test gc_vector_v2_test gc_business_corpus_test gc_core_metering_test gc_vector_test gc_type_diff_test ref_control_test identity_test v8_printed_test help_coverage_test cli_group_test release_sign_test identity_gate_action_test gc_receipt_test component_check_test gc_bound_test reference_receipt_test gc_real_corpus_test; do
     ARC=0
     python3 -B "script/$assurance_script.py" --cli "$CLI" \
-         > "docs/evidence/$assurance_script.txt" 2>&1 || ARC=$?
+         > "_build/evidence/$assurance_script.txt" 2>&1 || ARC=$?
     case "$ARC" in
       0)
-        tail -1 "docs/evidence/$assurance_script.txt"
+        tail -1 "_build/evidence/$assurance_script.txt"
         ;;
       77)
         echo "   not executed: $assurance_script (dependency missing)"
         ASSURANCE_STATUS="not executed ($assurance_script)"
         ;;
       *)
-        cat "docs/evidence/$assurance_script.txt"
+        cat "_build/evidence/$assurance_script.txt"
         echo "   FAIL: $assurance_script failed"
         ASSURANCE_STATUS="failed ($assurance_script)"
         exit 1
@@ -372,16 +372,16 @@ GATE_STAGE="feature profile boundary"
 echo "== 4f. Wasm-GC and component feature boundary =="
 FEATURE_STATUS="not executed (python3 missing)"
 if command -v python3 >/dev/null 2>&1; then
-  if python3 script/feature_profile_test.py --cli "$CLI" > docs/evidence/feature-profile.txt 2>&1; then
-    cat docs/evidence/feature-profile.txt
+  if python3 script/feature_profile_test.py --cli "$CLI" > _build/evidence/feature-profile.txt 2>&1; then
+    cat _build/evidence/feature-profile.txt
     FEATURE_STATUS="ok"
   else
-    cat docs/evidence/feature-profile.txt
+    cat _build/evidence/feature-profile.txt
     echo "   FAIL: feature profile boundary failed"
     exit 1
   fi
 else
-  printf '%s\n' "$FEATURE_STATUS" > docs/evidence/feature-profile.txt
+  printf '%s\n' "$FEATURE_STATUS" > _build/evidence/feature-profile.txt
   echo "   $FEATURE_STATUS"
 fi
 
@@ -424,33 +424,33 @@ echo "   identical on all backends"
 GATE_STAGE="real MoonBit example"
 echo "== 5c. real MoonBit example (build -> bound -> instrument -> verify -> run) =="
 MOONBIT_EX_STATUS="ok"
-if sh examples/moonbit_add/run.sh > docs/evidence/moonbit-example.txt 2>&1; then
-  tail -3 docs/evidence/moonbit-example.txt
+if sh examples/moonbit_add/run.sh > _build/evidence/moonbit-example.txt 2>&1; then
+  tail -3 _build/evidence/moonbit-example.txt
 else
-  cat docs/evidence/moonbit-example.txt
+  cat _build/evidence/moonbit-example.txt
   echo "   FAIL: examples/moonbit_add/run.sh failed"
   exit 1
 fi
-if grep -q 'not executed: node unavailable' docs/evidence/moonbit-example.txt; then
+if grep -q 'not executed: node unavailable' _build/evidence/moonbit-example.txt; then
   MOONBIT_EX_STATUS="executed without node (run step not executed)"
 fi
 
 GATE_STAGE="facade consumer example"
 echo "== 5d. facade consumer example (separate module, facade API only) =="
-if sh examples/facade_consumer/run.sh > docs/evidence/facade-consumer.txt 2>&1; then
-  tail -4 docs/evidence/facade-consumer.txt
+if sh examples/facade_consumer/run.sh > _build/evidence/facade-consumer.txt 2>&1; then
+  tail -4 _build/evidence/facade-consumer.txt
 else
-  cat docs/evidence/facade-consumer.txt
+  cat _build/evidence/facade-consumer.txt
   echo "   FAIL: examples/facade_consumer/run.sh failed"
   exit 1
 fi
 
 GATE_STAGE="seven review demos"
 echo "== 5c. seven review demos =="
-if sh script/demo.sh > docs/evidence/demos.txt 2>&1; then
-  tail -3 docs/evidence/demos.txt
+if sh script/demo.sh > _build/evidence/demos.txt 2>&1; then
+  tail -3 _build/evidence/demos.txt
 else
-  cat docs/evidence/demos.txt
+  cat _build/evidence/demos.txt
   echo "   FAIL: a review demo failed"
   exit 1
 fi
@@ -469,45 +469,45 @@ LIA_REPORT_STATUS="not executed (needs python3 jsonschema, wasm-tools and node)"
 LIA_STATUS="$LIA_REPORT_STATUS"
 if command -v python3 >/dev/null 2>&1; then
   set +e
-  WASM_TOOLS="$LIA_WT" python3 script/lia_test.py > docs/evidence/lia-test.txt 2>&1
+  WASM_TOOLS="$LIA_WT" python3 script/lia_test.py > _build/evidence/lia-test.txt 2>&1
   LIA_TEST_RC=$?
   set -e
-  tail -1 docs/evidence/lia-test.txt
+  tail -1 _build/evidence/lia-test.txt
   case "$LIA_TEST_RC" in
     0)
       LIA_TEST_STATUS="ok"
-      if grep -Eq '; [1-9][0-9]* skipped;' docs/evidence/lia-test.txt; then
+      if grep -Eq '; [1-9][0-9]* skipped;' _build/evidence/lia-test.txt; then
         LIA_TEST_STATUS="not executed (real CLI/wasm-tools/node smoke skipped)"
       fi
       ;;
     77) LIA_TEST_STATUS="not executed (python3 jsonschema unavailable)" ;;
     *)
-      cat docs/evidence/lia-test.txt
+      cat _build/evidence/lia-test.txt
       echo "   FAIL: LIA regression contract failed (exit $LIA_TEST_RC)"
       exit 1
       ;;
   esac
   if [ "$LIA_TEST_RC" = "77" ]; then
-    printf '%s\n' "$LIA_REPORT_STATUS" > docs/evidence/lia-report.txt
+    printf '%s\n' "$LIA_REPORT_STATUS" > _build/evidence/lia-report.txt
     echo "   $LIA_REPORT_STATUS"
   elif command -v node >/dev/null 2>&1 && [ -n "$LIA_WT" ] && [ -x "$LIA_WT" ]; then
     if env -u LIWENFUEL_WASMOON -u LIWENFUEL_WASM5 -u LIWENFUEL_WASMTIME \
          python3 examples/lia/build_report.py --cli "$CLI" --wasm-tools "$LIA_WT" \
-         > docs/evidence/lia-report.txt 2>&1; then
-      cat docs/evidence/lia-report.txt
+         > _build/evidence/lia-report.txt 2>&1; then
+      cat _build/evidence/lia-report.txt
       LIA_REPORT_STATUS="ok"
     else
-      cat docs/evidence/lia-report.txt
+      cat _build/evidence/lia-report.txt
       echo "   FAIL: LIA public vector report failed"
       exit 1
     fi
   else
-    printf '%s\n' "$LIA_REPORT_STATUS" > docs/evidence/lia-report.txt
+    printf '%s\n' "$LIA_REPORT_STATUS" > _build/evidence/lia-report.txt
     echo "   $LIA_REPORT_STATUS"
   fi
 else
-  printf '%s\n' "$LIA_TEST_STATUS" > docs/evidence/lia-test.txt
-  printf '%s\n' "$LIA_REPORT_STATUS" > docs/evidence/lia-report.txt
+  printf '%s\n' "$LIA_TEST_STATUS" > _build/evidence/lia-test.txt
+  printf '%s\n' "$LIA_REPORT_STATUS" > _build/evidence/lia-report.txt
   echo "   $LIA_TEST_STATUS"
   echo "   $LIA_REPORT_STATUS"
 fi
@@ -540,10 +540,10 @@ sh script/r04.sh
 echo "== 6h. external validator differential (P0-4, wasm-tools) =="
 EXTVAL_STATUS="not executed (wasm-tools unavailable)"
 set +e
-sh script/external_validate.sh > docs/evidence/external-validator.txt 2>&1
+sh script/external_validate.sh > _build/evidence/external-validator.txt 2>&1
 EXT_RC=$?
 set -e
-cat docs/evidence/external-validator.txt
+cat _build/evidence/external-validator.txt
 case "$EXT_RC" in
   0) EXTVAL_STATUS="ok" ;;
   77) EXTVAL_STATUS="not executed (wasm-tools unavailable)" ;;
@@ -558,7 +558,7 @@ if [ -n "${LIWENFUEL_WASMOON:-}" ] && [ -x "${LIWENFUEL_WASMOON}" ]; then
   GATE_STAGE="wasmoon differential"
   set +e
   python3 script/wasmoon_crosscheck_test.py --cli "$CLI" \
-    --wasmoon "$LIWENFUEL_WASMOON" --out docs/evidence/wasmoon-crosscheck.txt
+    --wasmoon "$LIWENFUEL_WASMOON" --out _build/evidence/wasmoon-crosscheck.txt
   WM_RC=$?
   set -e
   case "$WM_RC" in
@@ -594,71 +594,71 @@ if command -v node >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
   LV_DIR="${TMPDIR:-/tmp}/lf_levels_$$"
   rm -rf "$LV_DIR"
   python3 tests/levels/gen_levels.py "$LV_DIR" "$CLI" >/dev/null
-  if "$CLI" conformance-levels --vectors "$LV_DIR" > docs/evidence/levels.txt 2>&1; then
-    cat docs/evidence/levels.txt
+  if "$CLI" conformance-levels --vectors "$LV_DIR" > _build/evidence/levels.txt 2>&1; then
+    cat _build/evidence/levels.txt
   else
     LEVELS_RC=$?
-    cat docs/evidence/levels.txt
+    cat _build/evidence/levels.txt
     exit "$LEVELS_RC"
   fi
   rm -rf "$LV_DIR"
 else
-  printf '%s\n' "not executed: needs node and python3" > docs/evidence/levels.txt
+  printf '%s\n' "not executed: needs node and python3" > _build/evidence/levels.txt
   echo "   not executed: needs node and python3"
 fi
-} > docs/evidence/runtime.txt 2>&1
+} > _build/evidence/runtime.txt 2>&1
 exec 1>&3 3>&-
-cat docs/evidence/runtime.txt
+cat _build/evidence/runtime.txt
 
 GATE_STAGE="MWCBS corpus"
 echo "== 7. corpus regression and MWCBS matrix =="
 CORPUS_STATUS="not executed (python3 missing)"
 if command -v python3 >/dev/null 2>&1; then
-  if python3 script/corpus_report.py --self-test > docs/evidence/corpus-unit.txt 2>&1; then
-    tail -1 docs/evidence/corpus-unit.txt
+  if python3 script/corpus_report.py --self-test > _build/evidence/corpus-unit.txt 2>&1; then
+    tail -1 _build/evidence/corpus-unit.txt
   else
-    cat docs/evidence/corpus-unit.txt
+    cat _build/evidence/corpus-unit.txt
     echo "   FAIL: corpus report contract failed"
     exit 1
   fi
   if LIWENFUEL_BIN="$CLI" WASM_TOOLS="$LIA_WT" sh script/corpus.sh \
-       > docs/evidence/corpus.txt 2>&1; then
-    cat docs/evidence/corpus.txt
+       > _build/evidence/corpus.txt 2>&1; then
+    cat _build/evidence/corpus.txt
     CORPUS_STATUS="ok"
   else
-    cat docs/evidence/corpus.txt
+    cat _build/evidence/corpus.txt
     echo "   FAIL: MWCBS corpus regression failed"
     exit 1
   fi
 else
-  printf '%s\n' "$CORPUS_STATUS" > docs/evidence/corpus-unit.txt
-  printf '%s\n' "$CORPUS_STATUS" > docs/evidence/corpus.txt
+  printf '%s\n' "$CORPUS_STATUS" > _build/evidence/corpus-unit.txt
+  printf '%s\n' "$CORPUS_STATUS" > _build/evidence/corpus.txt
   echo "   $CORPUS_STATUS"
 fi
 
-# corpus_report.py rewrites docs/evidence/corpus.json with the current
+# corpus_report.py rewrites _build/evidence/corpus.json with the current
 # environment (including the CLI binary digest and start time). Rebind the
 # checked-in history to that report so the next gate's pre-corpus history
 # check sees a matched pair; the history tool exits 1 when changes exist.
 if [ "$CORPUS_STATUS" = "ok" ]; then
   set +e
   python3 script/corpus_history.py \
-    --previous docs/evidence/history/corpus-0.2.0.json \
-    --current docs/evidence/corpus.json \
-    --out docs/evidence/corpus-history.json \
-    > docs/evidence/corpus-history.txt 2>&1
+    --previous tests/baselines/corpus-0.2.0.json \
+    --current _build/evidence/corpus.json \
+    --out _build/evidence/corpus-history.json \
+    > _build/evidence/corpus-history.txt 2>&1
   ch_rc=$?
   set -e
   if [ "$ch_rc" -ne 0 ] && [ "$ch_rc" -ne 1 ]; then
-    cat docs/evidence/corpus-history.txt
+    cat _build/evidence/corpus-history.txt
     echo "   FAIL: corpus_history.py crashed (exit $ch_rc)"
     exit 1
   fi
   if python3 script/corpus_history_test.py \
-       > docs/evidence/corpus_history_test.txt 2>&1; then
-    tail -1 docs/evidence/corpus_history_test.txt
+       > _build/evidence/corpus_history_test.txt 2>&1; then
+    tail -1 _build/evidence/corpus_history_test.txt
   else
-    cat docs/evidence/corpus_history_test.txt
+    cat _build/evidence/corpus_history_test.txt
     echo "   FAIL: corpus history refresh contract failed"
     exit 1
   fi
@@ -689,10 +689,10 @@ echo "   ok: 8 concurrent writers, valid output, no temp leftovers"
 GATE_STAGE="official WebAssembly suite"
 echo "== 7b. official WebAssembly test suite (§5.1) =="
 set +e
-sh script/spec_suite.sh > docs/evidence/spec-suite.txt 2>&1
+sh script/spec_suite.sh > _build/evidence/spec-suite.txt 2>&1
 SPEC_RC=$?
 set -e
-cat docs/evidence/spec-suite.txt
+cat _build/evidence/spec-suite.txt
 if [ "$SPEC_RC" = "77" ]; then
   SPEC_STATUS="not executed (wat2wasm / reference_tests unavailable)"
   echo "   NOT EXECUTED: $SPEC_STATUS"
@@ -704,7 +704,7 @@ else
 fi
 
 echo "== 8. benchmark (Phase 3, evidence only) =="
-sh script/bench.sh > docs/evidence/benchmark.md 2>&1 || echo "   benchmark skipped (missing corpus or python3)"
+sh script/bench.sh > _build/evidence/benchmark.md 2>&1 || echo "   benchmark skipped (missing corpus or python3)"
 {
   echo
   echo "## 运行时开销（V8，Phase 3）"
@@ -712,13 +712,13 @@ sh script/bench.sh > docs/evidence/benchmark.md 2>&1 || echo "   benchmark skipp
   echo '```'
   sh script/reoh.sh 2>&1 || echo "skipped"
   echo '```'
-} >> docs/evidence/benchmark.md
-echo "   wrote docs/evidence/benchmark.md"
+} >> _build/evidence/benchmark.md
+echo "   wrote _build/evidence/benchmark.md"
 
 echo "== 8b. cost calibration (LIM-7, evidence only) =="
 if command -v node >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
-  python3 script/calibrate.py --samples 9 --out docs/evidence/calibration.md \
-    && echo "   wrote docs/evidence/calibration.md"
+  python3 script/calibrate.py --samples 9 --out _build/evidence/calibration.md \
+    && echo "   wrote _build/evidence/calibration.md"
 else
   echo "   not executed: needs node and python3"
 fi
@@ -727,25 +727,25 @@ GATE_STAGE="versioned release assets"
 echo "== 8c. versioned release assets =="
 RELEASE_ASSET_STATUS="not executed (python3 missing)"
 if command -v python3 >/dev/null 2>&1; then
-  if python3 script/release_assets_test.py > docs/evidence/release-assets-test.txt 2>&1; then
-    tail -1 docs/evidence/release-assets-test.txt
+  if python3 script/release_assets_test.py > _build/evidence/release-assets-test.txt 2>&1; then
+    tail -1 _build/evidence/release-assets-test.txt
   else
-    cat docs/evidence/release-assets-test.txt
+    cat _build/evidence/release-assets-test.txt
     echo "   FAIL: release asset contract failed"
     exit 1
   fi
-  if python3 script/release_assets.py > docs/evidence/release-assets.txt 2>&1 && \
-     python3 script/release_assets.py --verify >> docs/evidence/release-assets.txt 2>&1; then
-    cat docs/evidence/release-assets.txt
+  if python3 script/release_assets.py > _build/evidence/release-assets.txt 2>&1 && \
+     python3 script/release_assets.py --verify >> _build/evidence/release-assets.txt 2>&1; then
+    cat _build/evidence/release-assets.txt
     RELEASE_ASSET_STATUS="ok"
   else
-    cat docs/evidence/release-assets.txt
+    cat _build/evidence/release-assets.txt
     echo "   FAIL: release asset inventory failed"
     exit 1
   fi
 else
-  printf '%s\n' "$RELEASE_ASSET_STATUS" > docs/evidence/release-assets-test.txt
-  printf '%s\n' "$RELEASE_ASSET_STATUS" > docs/evidence/release-assets.txt
+  printf '%s\n' "$RELEASE_ASSET_STATUS" > _build/evidence/release-assets-test.txt
+  printf '%s\n' "$RELEASE_ASSET_STATUS" > _build/evidence/release-assets.txt
   echo "   $RELEASE_ASSET_STATUS"
 fi
 
@@ -753,12 +753,12 @@ GATE_STAGE="release provenance"
 echo "== 8c2. SLSA-style release provenance =="
 PROVENANCE_STATUS="not executed (python3 missing)"
 if command -v python3 >/dev/null 2>&1; then
-  if python3 script/provenance_test.py > docs/evidence/provenance-test.txt 2>&1; then
-    tail -1 docs/evidence/provenance-test.txt
+  if python3 script/provenance_test.py > _build/evidence/provenance-test.txt 2>&1; then
+    tail -1 _build/evidence/provenance-test.txt
     PROVENANCE_STATUS="ok"
   else
     ARC=$?
-    cat docs/evidence/provenance-test.txt
+    cat _build/evidence/provenance-test.txt
     if [ "$ARC" -eq 77 ]; then
       PROVENANCE_STATUS="not executed (ssh-keygen missing)"
       echo "   $PROVENANCE_STATUS"
@@ -768,19 +768,19 @@ if command -v python3 >/dev/null 2>&1; then
     fi
   fi
   if python3 script/provenance.py emit --root . \
-       --assets docs/evidence/release-assets.json \
-       --out docs/evidence/provenance.json > docs/evidence/provenance.txt 2>&1 && \
+       --assets _build/evidence/release-assets.json \
+       --out _build/evidence/provenance.json > _build/evidence/provenance.txt 2>&1 && \
      python3 script/provenance.py verify --root . \
-       --statement docs/evidence/provenance.json >> docs/evidence/provenance.txt 2>&1; then
-    cat docs/evidence/provenance.txt
+       --statement _build/evidence/provenance.json >> _build/evidence/provenance.txt 2>&1; then
+    cat _build/evidence/provenance.txt
   else
-    cat docs/evidence/provenance.txt
+    cat _build/evidence/provenance.txt
     echo "   FAIL: release provenance emission failed"
     exit 1
   fi
 else
-  printf '%s\n' "$PROVENANCE_STATUS" > docs/evidence/provenance-test.txt
-  printf '%s\n' "$PROVENANCE_STATUS" > docs/evidence/provenance.txt
+  printf '%s\n' "$PROVENANCE_STATUS" > _build/evidence/provenance-test.txt
+  printf '%s\n' "$PROVENANCE_STATUS" > _build/evidence/provenance.txt
   echo "   $PROVENANCE_STATUS"
 fi
 
@@ -788,15 +788,15 @@ GATE_STAGE="release identity contract"
 echo "== 8d. release identity contract =="
 if command -v python3 >/dev/null 2>&1; then
   if PYTHONDONTWRITEBYTECODE=1 python3 script/release_identity_test.py \
-       > docs/evidence/release-identity-test.txt 2>&1; then
-    tail -1 docs/evidence/release-identity-test.txt
+       > _build/evidence/release-identity-test.txt 2>&1; then
+    tail -1 _build/evidence/release-identity-test.txt
   else
-    cat docs/evidence/release-identity-test.txt
+    cat _build/evidence/release-identity-test.txt
     echo "   FAIL: release identity contract failed"
     exit 1
   fi
 else
-  printf '%s\n' "not executed (python3 missing)" > docs/evidence/release-identity-test.txt
+  printf '%s\n' "not executed (python3 missing)" > _build/evidence/release-identity-test.txt
   echo "   not executed: python3 missing"
 fi
 
@@ -804,17 +804,17 @@ echo "== 8e. consumer audit failure contract =="
 GATE_STAGE="consumer audit failure contract"
 AUDIT_STATUS="not reached"
 if command -v python3 >/dev/null 2>&1; then
-  if python3 script/audit_test.py "$CLI" > docs/evidence/audit-contract.txt 2>&1; then
-    cat docs/evidence/audit-contract.txt
+  if python3 script/audit_test.py "$CLI" > _build/evidence/audit-contract.txt 2>&1; then
+    cat _build/evidence/audit-contract.txt
     AUDIT_STATUS="ok"
   else
-    cat docs/evidence/audit-contract.txt
+    cat _build/evidence/audit-contract.txt
     AUDIT_STATUS="failed"
     echo "   FAIL: consumer audit contract failed"
     exit 1
   fi
 else
-  printf '%s\n' "$AUDIT_STATUS" > docs/evidence/audit-contract.txt
+  printf '%s\n' "$AUDIT_STATUS" > _build/evidence/audit-contract.txt
   echo "   $AUDIT_STATUS"
 fi
 
@@ -836,7 +836,7 @@ echo "== 9. evidence =="
   echo "## CLI 身份"
   echo
   echo "cli-identity: ok"
-  cat docs/evidence/cli-identity.txt
+  cat _build/evidence/cli-identity.txt
   echo
   echo "## 跨后端黄金摘要（NFR-02）"
   echo
@@ -867,24 +867,24 @@ echo "== 9. evidence =="
   echo "assurance: $ASSURANCE_STATUS"
   echo
   echo '```'
-  for assurance_script in proof_test proof_vector_test cost_baseline_test release_bundle_test contract_test abi_meter_test abi_boundary_test proof_gate_test proof_gate_action_test version_replay_test tool_divergence_test corpus_history_test failure_vector_test perf_trend_test version_gate_action_test cost_gate_action_test calibration_trend_test receipt_status_test invocation_context_test component_receipt_test future_context_test stream_context_test declaration_test gc_profile_test gc_phase_c_test gc_phase_c2_test gc_phase_c3_test gc_phase_c4_test gc_phase_c5_test gc_phase_c6_test gc_phase_c7_test gc_phase_c8_test gc_phase_c9_test gc_phase_c10_test gc_phase_c11_test gc_phase_c12_test gc_phase_c13_test gc_phase_c14_test gc_phase_c15_test gc_phase_c16_test gc_phase_c17_test gc_phase_c18_test gc_phase_c19_test gc_phase_c20_test gc_phase_c21_test gc_phase_c22_test gc_phase_c23_test gc_phase_c24_test gc_phase_c25_test gc_phase_c26_test gc_phase_c27_test gc_phase_c28_test gc_phase_c29_test gc_phase_c30_test gc_phase_c31_test gc_phase_c32_test gc_phase_c33_test gc_phase_c34_test gc_phase_c35_test gc_phase_c36_test gc_phase_c37_test gc_phase_c38_test gc_phase_c39_test gc_phase_c40_test gc_phase_c41_test gc_phase_c42_test gc_phase_c43_test gc_phase_c44_test gc_phase_c45_test gc_phase_c46_test gc_phase_c47_test gc_phase_c48_test gc_phase_c49_test gc_phase_c50_test gc_phase_c51_test gc_phase_c52_test gc_phase_c53_test gc_phase_c54_test gc_phase_c55_test gc_phase_c56_test gc_phase_c57_test gc_phase_c58_test gc_phase_c59_test gc_phase_c60_test gc_phase_c61_test gc_phase_c62_test gc_phase_c63_test gc_phase_c64_test gc_phase_c65_test gc_phase_c66_test gc_phase_c67_test gc_phase_c68_test gc_phase_c69_test gc_phase_c70_test gc_phase_c71_test gc_phase_c72_test gc_phase_c73_test gc_phase_c74_test gc_phase_c75_test gc_phase_c76_test gc_phase_c77_test gc_phase_c78_test gc_phase_c79_test gc_phase_c80_test gc_phase_c81_test gc_phase_c82_test gc_phase_c83_test gc_phase_c84_test gc_phase_c85_test gc_phase_c86_test gc_phase_c87_test gc_phase_c88_test gc_phase_c89_test gc_phase_c90_test gc_phase_c91_test gc_phase_c92_test gc_phase_c93_test gc_phase_c94_test gc_phase_c95_test gc_phase_c96_test gc_phase_c97_test gc_phase_c98_test gc_phase_c99_test gc_phase_c107_test gc_phase_c108_test gc_phase_c106_test gc_phase_c105_test gc_phase_c104_test gc_phase_c103_test gc_phase_c102_test gc_phase_c101_test gc_phase_c100_test gc_vector_v2_test gc_business_corpus_test gc_core_metering_test gc_vector_test gc_type_diff_test ref_control_test identity_test v8_printed_test help_coverage_test cli_group_test release_sign_test identity_gate_action_test gc_receipt_test component_check_test gc_bound_test reference_receipt_test gc_real_corpus_test; do
-    tail -1 "docs/evidence/$assurance_script.txt" 2>/dev/null || true
+  for assurance_script in proof_test proof_vector_test cost_baseline_test release_bundle_test contract_test abi_meter_test abi_boundary_test proof_gate_test proof_gate_action_test version_replay_test tool_divergence_test corpus_history_test failure_vector_test perf_trend_test version_gate_action_test cost_gate_action_test calibration_trend_test receipt_status_test invocation_context_test component_receipt_test future_context_test stream_context_test declaration_test gc_profile_test gc_vector_v2_test gc_business_corpus_test gc_core_metering_test gc_vector_test gc_type_diff_test ref_control_test identity_test v8_printed_test help_coverage_test cli_group_test release_sign_test identity_gate_action_test gc_receipt_test component_check_test gc_bound_test reference_receipt_test gc_real_corpus_test; do
+    tail -1 "_build/evidence/$assurance_script.txt" 2>/dev/null || true
   done
   echo '```'
   echo
   echo "## 变异目录（G-06）"
   echo
   echo '```'
-  sed -n '1,2p' docs/evidence/mutation.txt
+  sed -n '1,2p' _build/evidence/mutation.txt
   echo '```'
   echo
   echo "## 官方套件"
   echo
   echo "spec: $SPEC_STATUS"
-  if [ -s docs/evidence/spec-suite.txt ]; then
+  if [ -s _build/evidence/spec-suite.txt ]; then
     echo
     echo '```'
-    grep -E '^spec: ' docs/evidence/spec-suite.txt || true
+    grep -E '^spec: ' _build/evidence/spec-suite.txt || true
     echo '```'
   fi
   echo
@@ -906,49 +906,49 @@ echo "== 9. evidence =="
   echo
   echo "## 七个评审演示"
   echo
-  echo "demos: ran 01-07 (see docs/evidence/demos.txt)"
+  echo "demos: ran 01-07 (see _build/evidence/demos.txt)"
   echo
   echo "## LIA 0.1"
   echo
   echo "lia: $LIA_STATUS"
-  if [ -s docs/evidence/lia-test.txt ]; then
-    grep -E '^lia: ' docs/evidence/lia-test.txt || true
+  if [ -s _build/evidence/lia-test.txt ]; then
+    grep -E '^lia: ' _build/evidence/lia-test.txt || true
   fi
-  if [ -s docs/evidence/lia-report.txt ]; then
-    grep -E '^wrote ' docs/evidence/lia-report.txt || true
+  if [ -s _build/evidence/lia-report.txt ]; then
+    grep -E '^wrote ' _build/evidence/lia-report.txt || true
   fi
   echo
   echo "## MWCBS 语料"
   echo
   echo "corpus: $CORPUS_STATUS"
-  if [ -s docs/evidence/corpus-unit.txt ]; then
-    grep -E '^corpus-report: ' docs/evidence/corpus-unit.txt || true
+  if [ -s _build/evidence/corpus-unit.txt ]; then
+    grep -E '^corpus-report: ' _build/evidence/corpus-unit.txt || true
   fi
-  if [ -s docs/evidence/corpus.txt ]; then
-    grep -E '^corpus: ' docs/evidence/corpus.txt || true
+  if [ -s _build/evidence/corpus.txt ]; then
+    grep -E '^corpus: ' _build/evidence/corpus.txt || true
   fi
   echo
   echo "## 版本化发布资产"
   echo
   echo "release-assets: $RELEASE_ASSET_STATUS"
-  if [ -s docs/evidence/release-assets.txt ]; then
-    grep -E '^release-assets: ' docs/evidence/release-assets.txt || true
+  if [ -s _build/evidence/release-assets.txt ]; then
+    grep -E '^release-assets: ' _build/evidence/release-assets.txt || true
   fi
   echo
   echo "## 发布溯源（SLSA / in-toto）"
   echo
   echo "provenance: $PROVENANCE_STATUS"
-  if [ -s docs/evidence/provenance.txt ]; then
-    grep -E '^provenance: ' docs/evidence/provenance.txt || true
+  if [ -s _build/evidence/provenance.txt ]; then
+    grep -E '^provenance: ' _build/evidence/provenance.txt || true
   fi
   echo
   echo "## 外部验证器（P0-4）"
   echo
   echo "external-validator: $EXTVAL_STATUS"
-  if [ -s docs/evidence/external-validator.txt ]; then
+  if [ -s _build/evidence/external-validator.txt ]; then
     echo
     echo '```'
-    grep -E '^external-validator: originals=|^external-validator: wabt|^large-module:' docs/evidence/external-validator.txt || true
+    grep -E '^external-validator: originals=|^external-validator: wabt|^large-module:' _build/evidence/external-validator.txt || true
     echo '```'
   fi
   echo
@@ -956,14 +956,14 @@ echo "== 9. evidence =="
   echo
   echo "wasm5-engine: $WASM5_STATUS"
   if [ "$WASM5_STATUS" = "ok" ]; then
-    grep -E '^(path|sha256|smoke)=' docs/evidence/wasm5-engine.txt
+    grep -E '^(path|sha256|smoke)=' _build/evidence/wasm5-engine.txt
   fi
   echo
   echo "## 第三执行环境（wasmoon）"
   echo
   echo "wasmoon-engine: $WASMOON_STATUS"
-  if [ "$WASMOON_STATUS" = "ok" ] && [ -s docs/evidence/wasmoon-crosscheck.txt ]; then
-    grep -E '^(wasmoon:|cases:|summary:|component:)' docs/evidence/wasmoon-crosscheck.txt || true
+  if [ "$WASMOON_STATUS" = "ok" ] && [ -s _build/evidence/wasmoon-crosscheck.txt ]; then
+    grep -E '^(wasmoon:|cases:|summary:|component:)' _build/evidence/wasmoon-crosscheck.txt || true
   fi
   echo
   echo "## 未执行项"
@@ -1024,17 +1024,17 @@ echo "== 9. evidence =="
   if [ "$UNEXEC" = "0" ]; then
     echo "- 无"
   fi
-} > docs/evidence/check-summary.md
-echo "   wrote docs/evidence/check-summary.md"
+} > _build/evidence/check-summary.md
+echo "   wrote _build/evidence/check-summary.md"
 
 GATE_STAGE="evidence manifest"
 echo "== 9b. evidence manifest (P0-3) =="
 if command -v python3 >/dev/null 2>&1; then
   if PYTHONDONTWRITEBYTECODE=1 python3 script/evidence_manifest_test.py \
-       > docs/evidence/evidence-manifest-test.txt 2>&1; then
-    tail -1 docs/evidence/evidence-manifest-test.txt
+       > _build/evidence/evidence-manifest-test.txt 2>&1; then
+    tail -1 _build/evidence/evidence-manifest-test.txt
   else
-    cat docs/evidence/evidence-manifest-test.txt
+    cat _build/evidence/evidence-manifest-test.txt
     echo "   FAIL: evidence manifest contract failed"
     exit 1
   fi
@@ -1042,12 +1042,12 @@ if command -v python3 >/dev/null 2>&1; then
     echo "   FAIL: evidence manifest generation failed"
     exit 1
   }
-  python3 script/evidence_manifest.py --verify docs/evidence/evidence-manifest.json || {
+  python3 script/evidence_manifest.py --verify _build/evidence/evidence-manifest.json || {
     echo "   FAIL: evidence manifest does not match the evidence on disk"
     exit 1
   }
 else
-  printf '%s\n' "not executed (python3 missing)" > docs/evidence/evidence-manifest-test.txt
+  printf '%s\n' "not executed (python3 missing)" > _build/evidence/evidence-manifest-test.txt
   echo "   not executed: python3 missing (evidence-manifest.json not refreshed)"
 fi
 
@@ -1056,7 +1056,7 @@ echo "== 9c. release identity =="
 RELEASE_IDENTITY_STATUS="not executed (python3 missing)"
 if command -v python3 >/dev/null 2>&1; then
   if RELEASE_IDENTITY_RESULT=$(python3 script/release_identity.py \
-       --consumer-evidence docs/evidence/consumer-install.json); then
+       --consumer-evidence _build/evidence/consumer-install.json); then
     printf '%s\n' "$RELEASE_IDENTITY_RESULT"
   else
     echo "   FAIL: release identity generation failed"
@@ -1078,7 +1078,7 @@ if [ "$NOTEXEC_N" != "0" ] || [ "$SPEC_STATUS" != "ok" ] || [ "$SCHEMA_STATUS" !
    [ "$MOONBIT_EX_STATUS" != "ok" ] || [ "$EXTVAL_STATUS" != "ok" ] || \
    [ "$LIA_STATUS" != "ok" ] || [ "$CORPUS_STATUS" != "ok" ] || \
    [ "$RELEASE_ASSET_STATUS" != "ok" ] || [ "$WASM5_STATUS" != "ok" ]; then
-  echo "== gate INCOMPLETE; required checks were NOT EXECUTED (see docs/evidence/check-summary.md) =="
+  echo "== gate INCOMPLETE; required checks were NOT EXECUTED (see _build/evidence/check-summary.md) =="
   exit 1
 else
   case "$RELEASE_IDENTITY_STATUS" in

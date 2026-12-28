@@ -17,19 +17,19 @@ pub struct InstrDecoder {
 ///|
 /// 新建解码器。
 pub fn InstrDecoder::new() -> InstrDecoder {
-  { index: OpIndex::new(), gc_casts: false, gc_types: false }
+  { index: OpIndex::new(), gc_casts: false, gc_types: false, }
 }
 
 ///|
 /// 新建允许 Core 堆类型 `ref.test` / `ref.cast` 子集的解码器。
 pub fn InstrDecoder::new_gc_casts() -> InstrDecoder {
-  { index: OpIndex::new(), gc_casts: true, gc_types: false }
+  { index: OpIndex::new(), gc_casts: true, gc_types: false, }
 }
 
 ///|
 /// 新建 Phase B 解码器：GC 类型引用、堆类型与 array/struct 指令。
 pub fn InstrDecoder::new_gc_types() -> InstrDecoder {
-  { index: OpIndex::new(), gc_casts: true, gc_types: true }
+  { index: OpIndex::new(), gc_casts: true, gc_types: true, }
 }
 
 ///|
@@ -39,7 +39,7 @@ pub fn InstrDecoder::new_gc_types() -> InstrDecoder {
 pub fn InstrDecoder::decode_instr(
   self : InstrDecoder,
   r : Reader,
-  depth : Int,
+  depth : Int32,
 ) -> Instr raise LfError {
   if depth > 1000 {
     raise LfError::LimitExceeded("control nesting depth")
@@ -54,15 +54,15 @@ pub fn InstrDecoder::decode_instr(
     let sub = u32_index(read_uleb32(r))
     if self.gc_types && sub >= 0x00 && sub <= 0x13 {
       let (name, imm) = decode_gc_mem_op_imm(sub, r)
-      return { opcode: 0xFB00 + sub, name, imm, offset }
+      return { opcode: 0xFB00 + sub, name, imm, offset, }
     }
     if self.gc_types && sub >= 0x14 && sub <= 0x17 {
       let (name, imm) = decode_gc_mem_op_imm(sub, r)
-      return { opcode: 0xFB00 + sub, name, imm, offset }
+      return { opcode: 0xFB00 + sub, name, imm, offset, }
     }
     if self.gc_types && sub >= 0x18 && sub <= 0x1E {
       let (name, imm) = decode_gc_mem_op_imm(sub, r)
-      return { opcode: 0xFB00 + sub, name, imm, offset }
+      return { opcode: 0xFB00 + sub, name, imm, offset, }
     }
     if self.gc_casts && sub >= 0x14 && sub <= 0x17 {
       let heap = r.read_byte()
@@ -73,12 +73,7 @@ pub fn InstrDecoder::decode_instr(
           0x16 => "ref.cast"
           _ => "ref.cast null"
         }
-        return {
-          opcode: 0xFB00 + sub,
-          name,
-          imm: Imm::RefType(heap),
-          offset,
-        }
+        return { opcode: 0xFB00 + sub, name, imm: Imm::RefType(heap), offset, }
       }
       let reason = match gc_heap_type_name(heap.to_int()) {
         Some(name) => "GC (" + name + ")"
@@ -103,17 +98,22 @@ pub fn InstrDecoder::decode_instr(
     let opcode = 0xFC00 + sub
     let info = match self.index.get(opcode) {
       Some(i) => i
-      None => raise LfError::Unsupported("unknown opcode 0xfc " + sub.to_string(), offset)
+      None =>
+        raise LfError::Unsupported(
+          "unknown opcode 0xfc " + sub.to_string(),
+          offset,
+        )
     }
     let imm = decode_imm(info, r, self.gc_types)
-    return { opcode, name: info.name, imm, offset }
+    return { opcode, name: info.name, imm, offset, }
   }
   let info = match self.index.get(code) {
     Some(i) => i
-    None => raise LfError::Unsupported("unknown opcode 0x" + hex_of(code), offset)
+    None =>
+      raise LfError::Unsupported("unknown opcode 0x" + hex_of(code), offset)
   }
   let imm = decode_imm(info, r, self.gc_types)
-  { opcode: code, name: info.name, imm, offset }
+  { opcode: code, name: info.name, imm, offset, }
 }
 
 ///|
@@ -126,7 +126,13 @@ fn decode_blocktype(r : Reader, gc_types : Bool) -> Imm raise LfError {
   let off = r.offset()
   let b = r.read_byte()
   let v = b.to_int()
-  if v == 0x40 || v == 0x7F || v == 0x7E || v == 0x7D || v == 0x7C || v == 0x70 || v == 0x6F {
+  if v == 0x40 ||
+    v == 0x7F ||
+    v == 0x7E ||
+    v == 0x7D ||
+    v == 0x7C ||
+    v == 0x70 ||
+    v == 0x6F {
     return Imm::BlockType(b)
   }
   if v == 0x7B {
@@ -176,7 +182,7 @@ fn read_valtype_bytes_gc(r : Reader, gc_types : Bool) -> Bytes raise LfError {
 ///|
 /// 读一个堆类型立即数。正值是类型索引，负值是抽象堆类型字节的相反数
 /// （例如 `0x70` 记为 `-0x70`）。单字节抽象形式与多字节 s33 索引都接受。
-pub fn read_heaptype_imm(r : Reader) -> Int raise LfError {
+pub fn read_heaptype_imm(r : Reader) -> Int32 raise LfError {
   let off = r.offset()
   let first = r.read_byte()
   let v = first.to_int()
@@ -193,12 +199,16 @@ pub fn read_heaptype_imm(r : Reader) -> Int raise LfError {
 /// `0xFB 0x00`–`0x17` 的立即数：typeidx、typeidx+fieldidx、typeidx+u32、
 /// typeidx+索引或 heap type。返回规范助记符与立即数。
 pub fn decode_gc_mem_op_imm(
-  sub : Int,
+  sub : Int32,
   r : Reader,
 ) -> (String, Imm) raise LfError {
   let name = match gc_opcode_name(sub) {
     Some(value) => value
-    None => raise LfError::Unsupported("GC unknown opcode 0xfb " + sub.to_string(), r.offset())
+    None =>
+      raise LfError::Unsupported(
+        "GC unknown opcode 0xfb " + sub.to_string(),
+        r.offset(),
+      )
   }
   let imm = match sub {
     0x00 | 0x01 | 0x06 | 0x07 | 0x0B | 0x0C | 0x0D | 0x0E | 0x10 =>
@@ -239,7 +249,11 @@ pub fn decode_gc_mem_op_imm(
 
 ///|
 /// 从首字节之后继续读正数 s33 类型索引；最多 5 字节，负数与溢出拒绝。
-pub fn read_blocktype_index(r : Reader, first : Int, off : Int) -> Int raise LfError {
+pub fn read_blocktype_index(
+  r : Reader,
+  first : Int32,
+  off : Int32,
+) -> Int32 raise LfError {
   let mut value : Int64 = (first & 0x7F).to_int64()
   let mut last = first
   let mut count = 1
@@ -273,11 +287,7 @@ pub fn read_blocktype_index(r : Reader, first : Int, off : Int) -> Int raise LfE
 
 ///|
 /// 按 `OpInfo` 的立即数种类读取立即数。
-fn decode_imm(
-  info : OpInfo,
-  r : Reader,
-  gc_types : Bool,
-) -> Imm raise LfError {
+fn decode_imm(info : OpInfo, r : Reader, gc_types : Bool) -> Imm raise LfError {
   match info.imm {
     ImmKind::None => Imm::None
     ImmKind::BlockType => decode_blocktype(r, gc_types)
@@ -359,7 +369,7 @@ fn decode_imm(
       let table = u32_index(read_uleb32(r))
       Imm::Idx2(elem, table)
     }
-    ImmKind::Special => {
+    ImmKind::Special =>
       match info.opcode {
         0x11 => {
           // call_indirect：类型索引 + 表索引
@@ -384,7 +394,8 @@ fn decode_imm(
           let h = heap.to_int()
           if h != 0x70 && h != 0x6F {
             match gc_heap_type_name(h) {
-              Some(name) => raise LfError::Unsupported("GC (" + name + ")", hoff)
+              Some(name) =>
+                raise LfError::Unsupported("GC (" + name + ")", hoff)
               None =>
                 raise LfError::Unsupported(
                   "ref.null heap type 0x" + hex_of(h),
@@ -396,7 +407,6 @@ fn decode_imm(
         }
         _ => Imm::None
       }
-    }
     ImmKind::SelectT => {
       // select：vec(valtype)。规范要求类型向量恰好一个元素；0 个或多个
       // 结果类型是畸形。GC 模式下 valtype 可以是多字节具体引用或抽象 GC

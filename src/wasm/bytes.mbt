@@ -8,24 +8,24 @@
 /// LEB128 最长 5（32 位）或 10（64 位）字节。
 pub struct Reader {
   data : Bytes
-  mut pos : Int
+  mut pos : Int32
 }
 
 ///|
 /// 新建读取器，读到 `data` 末尾为止。
 pub fn Reader::new(data : Bytes) -> Reader {
-  { data, pos: 0 }
+  { data, pos: 0, }
 }
 
 ///|
 /// 剩余可读字节数。
-pub fn Reader::remaining(self : Reader) -> Int {
+pub fn Reader::remaining(self : Reader) -> Int32 {
   self.data.length() - self.pos
 }
 
 ///|
 /// 当前读位置（字节偏移）。
-pub fn Reader::offset(self : Reader) -> Int {
+pub fn Reader::offset(self : Reader) -> Int32 {
   self.pos
 }
 
@@ -48,14 +48,14 @@ pub fn Reader::read_byte(self : Reader) -> Byte raise LfError {
 
 ///|
 /// 读 `n` 个字节。
-pub fn Reader::read_bytes(self : Reader, n : Int) -> Bytes raise LfError {
+pub fn Reader::read_bytes(self : Reader, n : Int32) -> Bytes raise LfError {
   if n < 0 {
     raise LfError::Malformed("negative length", self.pos)
   }
   if n > self.data.length() - self.pos {
     raise LfError::Malformed("unexpected end of input", self.pos)
   }
-  let out = self.data[self.pos : self.pos + n].to_owned()
+  let out = self.data[self.pos:self.pos + n].to_owned()
   self.pos = self.pos + n
   out
 }
@@ -72,7 +72,7 @@ pub fn Reader::peek_byte(self : Reader) -> Byte? {
 
 ///|
 /// 跳过 `n` 个字节。
-pub fn Reader::skip(self : Reader, n : Int) -> Unit raise LfError {
+pub fn Reader::skip(self : Reader, n : Int32) -> Unit raise LfError {
   if n < 0 || n > self.data.length() - self.pos {
     raise LfError::Malformed("unexpected end of input", self.pos)
   }
@@ -91,7 +91,7 @@ pub fn Reader::read_u32_le(self : Reader) -> UInt32 raise LfError {
 
 ///|
 /// 读 4 字节小端 i32（按位重解释，故与 `read_u32_le` 同源）。
-pub fn Reader::read_i32_le(self : Reader) -> Int raise LfError {
+pub fn Reader::read_i32_le(self : Reader) -> Int32 raise LfError {
   self.read_u32_le().reinterpret_as_int()
 }
 
@@ -116,6 +116,6 @@ pub fn Reader::read_u64_le(self : Reader) -> UInt64 raise LfError {
 
 ///|
 /// 已读区间 `[start, end)` 的原始字节拷贝；用于保留多字节值类型的编码。
-pub fn Reader::slice(self : Reader, start : Int, end : Int) -> Bytes {
+pub fn Reader::slice(self : Reader, start : Int32, end : Int32) -> Bytes {
   self.data[start:end].to_owned()
 }

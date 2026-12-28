@@ -34,11 +34,11 @@ pub const GC_INSTRUMENT_START_FUEL : Int64 = 100000000L
 ///|
 /// 一条被插桩的转换指令站点。
 pub(all) struct GcInstrumentSite {
-  body_index : Int
-  offset : Int
-  subopcode : Int
+  body_index : Int32
+  offset : Int32
+  subopcode : Int32
   name : String
-  cost : Int
+  cost : Int32
 }
 
 ///|
@@ -88,10 +88,10 @@ pub(all) struct GcInstrumentReport {
   instrumented_sha256 : String
   erased_sha256 : String
   start_fuel : Int64
-  body_count : Int
-  instruction_count : Int
-  site_count : Int
-  charge_points : Int
+  body_count : Int32
+  instruction_count : Int32
+  site_count : Int32
+  charge_points : Int32
   static_cost_total : Int64
   receipt_ready : Bool
   sites : Array[GcInstrumentSite]
@@ -113,8 +113,8 @@ pub(all) struct GcInstrumentCheckReport {
   erased_sha256 : String
   erased_bytes_equal : Bool
   report_bound : Bool
-  expected_sites : Int
-  checked_sites : Int
+  expected_sites : Int32
+  checked_sites : Int32
   mismatches : Array[String]
   check_sha256 : String
 }
@@ -122,21 +122,21 @@ pub(all) struct GcInstrumentCheckReport {
 ///|
 /// 追加布局使用的索引。
 priv struct Gc3Indices {
-  fuel_global : Int
-  status_global : Int
-  exhaust_func : Int
-  fuel_get : Int
-  fuel_set : Int
-  status_fget : Int
+  fuel_global : Int32
+  status_global : Int32
+  exhaust_func : Int32
+  fuel_get : Int32
+  fuel_set : Int32
+  status_fget : Int32
 }
 
 ///|
-fn gc3_mk(opcode : Int, imm : @wasm.Imm, offset : Int) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm, offset }
+fn gc3_mk(opcode : Int32, imm : @wasm.Imm, offset : Int32) -> @wasm.Instr {
+  { opcode, name: @wasm.opcode_name(opcode), imm, offset, }
 }
 
 ///|
-fn gc3_op(code : Int) -> @wasm.Instr {
+fn gc3_op(code : Int32) -> @wasm.Instr {
   gc3_mk(code, @wasm.Imm::None, -1)
 }
 
@@ -144,14 +144,14 @@ fn gc3_op(code : Int) -> @wasm.Instr {
 /// 静态预扣片段（S-EAGER）：先扣费，再在余额为负时进入耗尽函数。
 /// 片段栈中性，插入在转换指令之前。
 fn gc3_eager_fragment(
-  fuel_global : Int,
-  exhaust_func : Int,
-  cost : Int,
-  offset : Int,
+  fuel_global : Int32,
+  exhaust_func : Int32,
+  cost : Int32,
+  offset : Int32,
 ) -> Array[@wasm.Instr] {
   [
     gc3_mk(0x23, @wasm.Imm::Idx(fuel_global), offset),
-    gc3_mk(0x42, @wasm.Imm::I64((cost).to_int64()), offset),
+    gc3_mk(0x42, @wasm.Imm::I64(cost.to_int64()), offset),
     gc3_op(0x7D), // i64.sub
     gc3_mk(0x24, @wasm.Imm::Idx(fuel_global), offset),
     gc3_mk(0x23, @wasm.Imm::Idx(fuel_global), offset),
@@ -165,7 +165,7 @@ fn gc3_eager_fragment(
 
 ///|
 /// 追加布局的四个类型条目。
-fn gc3_layout_type_bytes(index : Int) -> Bytes {
+fn gc3_layout_type_bytes(index : Int32) -> Bytes {
   match index {
     0 => b"\x60\x00\x00"
     1 => b"\x60\x00\x01\x7e"
@@ -188,7 +188,7 @@ fn gc3_global_i64(init : Int64) -> Bytes {
 }
 
 ///|
-fn gc3_global_i32(init : Int) -> Bytes {
+fn gc3_global_i32(init : Int32) -> Bytes {
   let out = []
   out.push(b'\x7f')
   out.push(b'\x01')
@@ -245,10 +245,10 @@ fn gc3_status_body(idx : Gc3Indices) -> Array[@wasm.Instr] {
 ///|
 /// 计算追加布局的索引。
 fn gc3_indices(
-  imported_funcs : Int,
-  defined_funcs : Int,
-  imported_globals : Int,
-  defined_globals : Int,
+  imported_funcs : Int32,
+  defined_funcs : Int32,
+  imported_globals : Int32,
+  defined_globals : Int32,
 ) -> Gc3Indices {
   let g_fuel = imported_globals + defined_globals
   let g_status = g_fuel + 1
@@ -298,17 +298,17 @@ fn gc3_append_layout(
   for c in new_codes {
     codes.push(c)
   }
-  codes.push({ locals: [], instrs: gc3_exhaust_body(idx) })
-  codes.push({ locals: [], instrs: gc3_fuel_get_body(idx) })
-  codes.push({ locals: [], instrs: gc3_fuel_set_body(idx) })
-  codes.push({ locals: [], instrs: gc3_status_body(idx) })
+  codes.push({ locals: [], instrs: gc3_exhaust_body(idx), })
+  codes.push({ locals: [], instrs: gc3_fuel_get_body(idx), })
+  codes.push({ locals: [], instrs: gc3_fuel_set_body(idx), })
+  codes.push({ locals: [], instrs: gc3_status_body(idx), })
   let exports = []
   for e in m.exports {
     exports.push(e)
   }
-  exports.push({ name: "__lf_fuel_get", kind: 0x00, index: idx.fuel_get })
-  exports.push({ name: "__lf_fuel_set", kind: 0x00, index: idx.fuel_set })
-  exports.push({ name: "__lf_status", kind: 0x00, index: idx.status_fget })
+  exports.push({ name: "__lf_fuel_get", kind: 0x00, index: idx.fuel_get, })
+  exports.push({ name: "__lf_fuel_set", kind: 0x00, index: idx.fuel_set, })
+  exports.push({ name: "__lf_status", kind: 0x00, index: idx.status_fget, })
   {
     types,
     imports: m.imports,
@@ -324,7 +324,7 @@ fn gc3_append_layout(
 
 ///|
 /// 子操作码对应的规范名称。
-fn gc3_name(subopcode : Int) -> String {
+fn gc3_name(subopcode : Int32) -> String {
   match subopcode {
     0x14 => "ref.test"
     0x15 => "ref.test null"
@@ -347,7 +347,7 @@ fn gc3_is_cast(instr : @wasm.Instr) -> Bool {
 }
 
 ///|
-fn gc3_imm_idx(imm : @wasm.Imm) -> Int? {
+fn gc3_imm_idx(imm : @wasm.Imm) -> Int32? {
   match imm {
     @wasm.Imm::Idx(value) => Some(value)
     _ => None
@@ -368,9 +368,9 @@ fn gc3_imm_i64(imm : @wasm.Imm) -> Int64? {
 /// 只按指令形态与索引匹配，金额由调用方按成本规则核对。
 fn gc3_match_fragment(
   instrs : Array[@wasm.Instr],
-  i : Int,
-  fuel_global : Int,
-  exhaust_func : Int,
+  i : Int32,
+  fuel_global : Int32,
+  exhaust_func : Int32,
 ) -> Int64? {
   if i + 9 >= instrs.length() {
     return None
@@ -388,10 +388,12 @@ fn gc3_match_fragment(
   if instrs[i + 2].opcode != 0x7D {
     return None
   }
-  if instrs[i + 3].opcode != 0x24 || gc3_imm_idx(instrs[i + 3].imm) != Some(fuel_global) {
+  if instrs[i + 3].opcode != 0x24 ||
+    gc3_imm_idx(instrs[i + 3].imm) != Some(fuel_global) {
     return None
   }
-  if instrs[i + 4].opcode != 0x23 || gc3_imm_idx(instrs[i + 4].imm) != Some(fuel_global) {
+  if instrs[i + 4].opcode != 0x23 ||
+    gc3_imm_idx(instrs[i + 4].imm) != Some(fuel_global) {
     return None
   }
   if instrs[i + 5].opcode != 0x42 || gc3_imm_i64(instrs[i + 5].imm) != Some(0L) {
@@ -404,14 +406,11 @@ fn gc3_match_fragment(
     return None
   }
   match instrs[i + 7].imm {
-    @wasm.Imm::BlockType(value) => {
-      if value != b'\x40' {
-        return None
-      }
-    }
+    @wasm.Imm::BlockType(value) => if value != b'\x40' { return None }
     _ => return None
   }
-  if instrs[i + 8].opcode != 0x10 || gc3_imm_idx(instrs[i + 8].imm) != Some(exhaust_func) {
+  if instrs[i + 8].opcode != 0x10 ||
+    gc3_imm_idx(instrs[i + 8].imm) != Some(exhaust_func) {
     return None
   }
   if instrs[i + 9].opcode != 0x0B {
@@ -427,7 +426,7 @@ fn gc3_match_fragment(
 /// 都按失败处理，不产生“看起来擦干净”的部分结果。
 fn gc3_strip_body(
   body : @wasm.FuncBody,
-  body_index : Int,
+  body_index : Int32,
   idx : Gc3Indices,
   sites : Array[GcInstrumentSite],
 ) -> Array[@wasm.Instr] raise @wasm.LfError {
@@ -454,7 +453,7 @@ fn gc3_strip_body(
               instrs[next].offset,
             )
         }
-        if amount != (found.base).to_int64() {
+        if amount != found.base.to_int64() {
           raise @wasm.LfError::Malformed(
             "charge fragment amount does not match gc-cost-v1",
             instrs[i].offset,
@@ -493,8 +492,7 @@ fn gc3_strip_body(
   }
   if just_stripped {
     raise @wasm.LfError::Malformed(
-      "charge fragment is not followed by a supported cast",
-      -1,
+      "charge fragment is not followed by a supported cast", -1,
     )
   }
   out
@@ -504,11 +502,11 @@ fn gc3_strip_body(
 /// 校验模块末尾的 `gc-metering-layout-v1`；前缀计数来自擦除目标。
 fn gc3_validate_layout(
   m : @wasm.Module,
-  orig_types : Int,
-  orig_funcs : Int,
-  orig_globals : Int,
-  orig_exports : Int,
-  orig_codes : Int,
+  orig_types : Int32,
+  orig_funcs : Int32,
+  orig_globals : Int32,
+  orig_exports : Int32,
+  orig_codes : Int32,
 ) -> Unit raise @wasm.LfError {
   if m.types.length() != orig_types + 4 ||
     m.funcs.length() != orig_funcs + 4 ||
@@ -516,8 +514,7 @@ fn gc3_validate_layout(
     m.exports.length() != orig_exports + 3 ||
     m.codes.length() != orig_codes + 4 {
     raise @wasm.LfError::Malformed(
-      "module does not carry gc-metering-layout-v1 appends",
-      -1,
+      "module does not carry gc-metering-layout-v1 appends", -1,
     )
   }
   let prefix : Array[Bytes] = []
@@ -531,14 +528,12 @@ fn gc3_validate_layout(
   while k < 4 {
     if m.types[orig_types + k] != gc3_layout_type_bytes(k) {
       raise @wasm.LfError::Malformed(
-        "gc-metering-layout-v1 type entry mismatch",
-        -1,
+        "gc-metering-layout-v1 type entry mismatch", -1,
       )
     }
     if m.funcs[orig_funcs + k] != t_base + k {
       raise @wasm.LfError::Malformed(
-        "gc-metering-layout-v1 function type index mismatch",
-        -1,
+        "gc-metering-layout-v1 function type index mismatch", -1,
       )
     }
     k = k + 1
@@ -546,8 +541,7 @@ fn gc3_validate_layout(
   if m.globals[orig_globals] != gc3_global_i64(GC_INSTRUMENT_START_FUEL) ||
     m.globals[orig_globals + 1] != gc3_global_i32(0) {
     raise @wasm.LfError::Malformed(
-      "gc-metering-layout-v1 global entry mismatch",
-      -1,
+      "gc-metering-layout-v1 global entry mismatch", -1,
     )
   }
   let idx = gc3_indices(
@@ -559,12 +553,17 @@ fn gc3_validate_layout(
   let e0 = m.exports[orig_exports]
   let e1 = m.exports[orig_exports + 1]
   let e2 = m.exports[orig_exports + 2]
-  if e0.name != "__lf_fuel_get" || e0.kind != b'\x00' || e0.index != idx.fuel_get ||
-    e1.name != "__lf_fuel_set" || e1.kind != b'\x00' || e1.index != idx.fuel_set ||
-    e2.name != "__lf_status" || e2.kind != b'\x00' || e2.index != idx.status_fget {
+  if e0.name != "__lf_fuel_get" ||
+    e0.kind != b'\x00' ||
+    e0.index != idx.fuel_get ||
+    e1.name != "__lf_fuel_set" ||
+    e1.kind != b'\x00' ||
+    e1.index != idx.fuel_set ||
+    e2.name != "__lf_status" ||
+    e2.kind != b'\x00' ||
+    e2.index != idx.status_fget {
     raise @wasm.LfError::Malformed(
-      "gc-metering-layout-v1 export entry mismatch",
-      -1,
+      "gc-metering-layout-v1 export entry mismatch", -1,
     )
   }
   // 追加函数体必须与规范体逐指令一致。
@@ -581,7 +580,7 @@ fn gc3_imm_eq(a : @wasm.Imm, b : @wasm.Imm) -> Bool {
     (@wasm.Imm::U32(x), @wasm.Imm::U32(y)) => x == y
     (@wasm.Imm::Idx(x), @wasm.Imm::Idx(y)) => x == y
     (@wasm.Imm::Idx2(x1, x2), @wasm.Imm::Idx2(y1, y2)) => x1 == y1 && x2 == y2
-    (@wasm.Imm::BrTable(xs, xd), @wasm.Imm::BrTable(ys, yd)) => {
+    (@wasm.Imm::BrTable(xs, xd), @wasm.Imm::BrTable(ys, yd)) =>
       if xd != yd || xs.length() != ys.length() {
         false
       } else {
@@ -595,20 +594,19 @@ fn gc3_imm_eq(a : @wasm.Imm, b : @wasm.Imm) -> Bool {
         }
         ok
       }
-    }
     (@wasm.Imm::I32(x), @wasm.Imm::I32(y)) => x == y
     (@wasm.Imm::I64(x), @wasm.Imm::I64(y)) => x == y
     (@wasm.Imm::F32Bits(x), @wasm.Imm::F32Bits(y)) => x == y
     (@wasm.Imm::F64Bits(x), @wasm.Imm::F64Bits(y)) => x == y
-    (@wasm.Imm::MemArg(xa, xo), @wasm.Imm::MemArg(ya, yo)) => xa == ya && xo == yo
+    (@wasm.Imm::MemArg(xa, xo), @wasm.Imm::MemArg(ya, yo)) =>
+      xa == ya && xo == yo
     (@wasm.Imm::BlockType(x), @wasm.Imm::BlockType(y)) => x == y
     (@wasm.Imm::BlockTypeIdx(x), @wasm.Imm::BlockTypeIdx(y)) => x == y
-    (@wasm.Imm::CallIndirect(x, xt), @wasm.Imm::CallIndirect(y, yt)) => {
+    (@wasm.Imm::CallIndirect(x, xt), @wasm.Imm::CallIndirect(y, yt)) =>
       x == y && xt == yt
-    }
     (@wasm.Imm::RefType(x), @wasm.Imm::RefType(y)) => x == y
     (@wasm.Imm::SelectTypeBytes(xs), @wasm.Imm::SelectTypeBytes(ys)) => xs == ys
-    (@wasm.Imm::ValTypes(xs), @wasm.Imm::ValTypes(ys)) => {
+    (@wasm.Imm::ValTypes(xs), @wasm.Imm::ValTypes(ys)) =>
       if xs.length() != ys.length() {
         false
       } else {
@@ -622,17 +620,18 @@ fn gc3_imm_eq(a : @wasm.Imm, b : @wasm.Imm) -> Bool {
         }
         ok
       }
-    }
     _ => false
   }
 }
 
 ///|
-fn gc3_compare_body(actual : @wasm.FuncBody, expected : Array[@wasm.Instr]) -> Unit raise @wasm.LfError {
+fn gc3_compare_body(
+  actual : @wasm.FuncBody,
+  expected : Array[@wasm.Instr],
+) -> Unit raise @wasm.LfError {
   if actual.locals.length() != 0 || actual.instrs.length() != expected.length() {
     raise @wasm.LfError::Malformed(
-      "gc-metering-layout-v1 function body shape mismatch",
-      -1,
+      "gc-metering-layout-v1 function body shape mismatch", -1,
     )
   }
   let mut i = 0
@@ -640,8 +639,7 @@ fn gc3_compare_body(actual : @wasm.FuncBody, expected : Array[@wasm.Instr]) -> U
     if actual.instrs[i].opcode != expected[i].opcode ||
       !gc3_imm_eq(actual.instrs[i].imm, expected[i].imm) {
       raise @wasm.LfError::Malformed(
-        "gc-metering-layout-v1 function body mismatch",
-        -1,
+        "gc-metering-layout-v1 function body mismatch", -1,
       )
     }
     i = i + 1
@@ -653,15 +651,16 @@ fn gc3_compare_body(actual : @wasm.FuncBody, expected : Array[@wasm.Instr]) -> U
 ///
 /// 两次独立调用（`gc-erase` 与 `gc-check-instrument`）使用同一擦除规则，
 /// 但站点重建在复核实现中另行完成并逐项比对。
-fn gc3_erase_module(metered : @wasm.Module) -> (@wasm.Module, Array[GcInstrumentSite], Int) raise @wasm.LfError {
+fn gc3_erase_module(
+  metered : @wasm.Module,
+) -> (@wasm.Module, Array[GcInstrumentSite], Int32) raise @wasm.LfError {
   if metered.types.length() < 4 ||
     metered.funcs.length() < 4 ||
     metered.globals.length() < 2 ||
     metered.exports.length() < 3 ||
     metered.codes.length() < 4 {
     raise @wasm.LfError::Malformed(
-      "module does not carry gc-metering-layout-v1 appends",
-      -1,
+      "module does not carry gc-metering-layout-v1 appends", -1,
     )
   }
   let orig_types = metered.types.length() - 4
@@ -684,7 +683,7 @@ fn gc3_erase_module(metered : @wasm.Module) -> (@wasm.Module, Array[GcInstrument
   while fi < orig_codes {
     let body = metered.codes[fi]
     let instrs = gc3_strip_body(body, fi, idx, sites)
-    erased_codes.push({ locals: body.locals, instrs })
+    erased_codes.push({ locals: body.locals, instrs, })
     fi = fi + 1
   }
   let types = []
@@ -738,13 +737,14 @@ pub fn gc_erase_v1(metered : Bytes) -> Bytes raise @wasm.LfError {
 ///
 /// 输入必须是规范编码：解码后重编码必须逐字节等于输入，否则擦除等价无法
 /// 证明，直接拒绝。Profile 外指令、无站点、导出名冲突同样拒绝。
-pub fn gc_instrument_v1(bytes : Bytes) -> (Bytes, GcInstrumentReport) raise @wasm.LfError {
+pub fn gc_instrument_v1(
+  bytes : Bytes,
+) -> (Bytes, GcInstrumentReport) raise @wasm.LfError {
   let m = @wasm.decode_module_gc_casts(bytes)
   let canonical = @wasm.encode_module(m)
   if canonical != bytes {
     raise @wasm.LfError::Unsupported(
-      "module encoding is not canonical; erase equivalence cannot be proven",
-      -1,
+      "module encoding is not canonical; erase equivalence cannot be proven", -1,
     )
   }
   let reserved = ["__lf_fuel_get", "__lf_fuel_set", "__lf_status"]
@@ -758,12 +758,11 @@ pub fn gc_instrument_v1(bytes : Bytes) -> (Bytes, GcInstrumentReport) raise @was
   let inventory = @wasm.scan_gc_instructions(bytes)
   if inventory.instructions.length() == 0 {
     raise @wasm.LfError::Unsupported(
-      "module has no gc-restricted-1 cast sites",
-      -1,
+      "module has no gc-restricted-1 cast sites", -1,
     )
   }
   let sites : Array[GcInstrumentSite] = []
-  let site_index : Map[Int, Int] = Map([])
+  let site_index : Map[Int32, Int32] = Map([])
   let mut static_total : Int64 = 0L
   for item in inventory.instructions {
     gc_v1_require_supported_use(item)
@@ -796,7 +795,7 @@ pub fn gc_instrument_v1(bytes : Bytes) -> (Bytes, GcInstrumentReport) raise @was
       name: item.name,
       cost: found.base,
     })
-    static_total = static_total + (found.base).to_int64()
+    static_total = static_total + found.base.to_int64()
   }
   let idx = gc3_indices(
     m.imported_func_count(),
@@ -816,16 +815,21 @@ pub fn gc_instrument_v1(bytes : Bytes) -> (Bytes, GcInstrumentReport) raise @was
       match site_index.get(ins.offset) {
         Some(index) => {
           let site = sites[index]
-          if site.body_index != fi || ins.opcode != 0xFB00 + site.subopcode ||
+          if site.body_index != fi ||
+            ins.opcode != 0xFB00 + site.subopcode ||
             !gc3_is_cast(ins) {
             raise @wasm.LfError::Malformed(
               "GC site does not match the decoded instruction",
               ins.offset,
             )
           }
-          for fragment in gc3_eager_fragment(
-            idx.fuel_global, idx.exhaust_func, site.cost, ins.offset,
-          ) {
+          for
+            fragment in gc3_eager_fragment(
+              idx.fuel_global,
+              idx.exhaust_func,
+              site.cost,
+              ins.offset,
+            ) {
             instrs.push(fragment)
           }
           inserted = inserted + 1
@@ -834,14 +838,11 @@ pub fn gc_instrument_v1(bytes : Bytes) -> (Bytes, GcInstrumentReport) raise @was
       }
       instrs.push(ins)
     }
-    new_codes.push({ locals: body.locals, instrs })
+    new_codes.push({ locals: body.locals, instrs, })
     fi = fi + 1
   }
   if inserted != sites.length() {
-    raise @wasm.LfError::Malformed(
-      "scan and decoder disagree on GC sites",
-      -1,
-    )
+    raise @wasm.LfError::Malformed("scan and decoder disagree on GC sites", -1)
   }
   let out = gc3_append_layout(m, idx, new_codes)
   let metered = @wasm.encode_module(out)
@@ -877,8 +878,8 @@ fn gc3_report_build(
   instrumented_sha256 : String,
   erased_sha256 : String,
   start_fuel : Int64,
-  body_count : Int,
-  instruction_count : Int,
+  body_count : Int32,
+  instruction_count : Int32,
   sites : Array[GcInstrumentSite],
   static_cost_total : Int64,
   receipt_ready : Bool,
@@ -904,7 +905,7 @@ fn gc3_report_build(
     sites,
     report_sha256: "",
   }
-  { ..draft, report_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())) }
+  { ..draft, report_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())), }
 }
 
 ///|
@@ -932,9 +933,17 @@ pub fn GcInstrumentReport::canonical(self : GcInstrumentReport) -> String {
   b.write_string("receipt_ready|" + ready + "\n")
   for site in self.sites {
     b.write_string(
-      "site|" + site.body_index.to_string() + "|" + site.offset.to_string() +
-      "|" + site.subopcode.to_string() + "|" + site.name + "|" +
-      site.cost.to_string() + "\n",
+      "site|" +
+      site.body_index.to_string() +
+      "|" +
+      site.offset.to_string() +
+      "|" +
+      site.subopcode.to_string() +
+      "|" +
+      site.name +
+      "|" +
+      site.cost.to_string() +
+      "\n",
     )
   }
   b.to_string()
@@ -946,7 +955,9 @@ pub fn GcInstrumentReport::to_json(self : GcInstrumentReport) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"cost_model\": " + json_q(self.cost_model) + ",\n")
   b.write_string(
     "  \"cost_model_sha256\": " + json_q(self.cost_model_sha256) + ",\n",
@@ -954,7 +965,9 @@ pub fn GcInstrumentReport::to_json(self : GcInstrumentReport) -> String {
   b.write_string("  \"layout_id\": " + json_q(self.layout_id) + ",\n")
   b.write_string("  \"layout_sha256\": " + json_q(self.layout_sha256) + ",\n")
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
-  b.write_string("  \"original_sha256\": " + json_q(self.original_sha256) + ",\n")
+  b.write_string(
+    "  \"original_sha256\": " + json_q(self.original_sha256) + ",\n",
+  )
   b.write_string(
     "  \"instrumented_sha256\": " + json_q(self.instrumented_sha256) + ",\n",
   )
@@ -965,7 +978,9 @@ pub fn GcInstrumentReport::to_json(self : GcInstrumentReport) -> String {
     "  \"instruction_count\": " + self.instruction_count.to_string() + ",\n",
   )
   b.write_string("  \"site_count\": " + self.site_count.to_string() + ",\n")
-  b.write_string("  \"charge_points\": " + self.charge_points.to_string() + ",\n")
+  b.write_string(
+    "  \"charge_points\": " + self.charge_points.to_string() + ",\n",
+  )
   b.write_string(
     "  \"static_cost_total\": " + self.static_cost_total.to_string() + ",\n",
   )
@@ -994,7 +1009,9 @@ pub fn GcInstrumentReport::to_json(self : GcInstrumentReport) -> String {
 
 ///|
 /// 复核报告的规范文本。
-pub fn GcInstrumentCheckReport::canonical(self : GcInstrumentCheckReport) -> String {
+pub fn GcInstrumentCheckReport::canonical(
+  self : GcInstrumentCheckReport,
+) -> String {
   let b = StringBuilder()
   b.write_string("gc-instrument-check-v1\n")
   b.write_string("profile|" + self.profile_version + "\n")
@@ -1020,11 +1037,15 @@ pub fn GcInstrumentCheckReport::canonical(self : GcInstrumentCheckReport) -> Str
 
 ///|
 /// 复核报告的规范 JSON。
-pub fn GcInstrumentCheckReport::to_json(self : GcInstrumentCheckReport) -> String {
+pub fn GcInstrumentCheckReport::to_json(
+  self : GcInstrumentCheckReport,
+) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"cost_model\": " + json_q(self.cost_model) + ",\n")
   b.write_string(
     "  \"cost_model_sha256\": " + json_q(self.cost_model_sha256) + ",\n",
@@ -1032,7 +1053,9 @@ pub fn GcInstrumentCheckReport::to_json(self : GcInstrumentCheckReport) -> Strin
   b.write_string("  \"layout_id\": " + json_q(self.layout_id) + ",\n")
   b.write_string("  \"layout_sha256\": " + json_q(self.layout_sha256) + ",\n")
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
-  b.write_string("  \"original_sha256\": " + json_q(self.original_sha256) + ",\n")
+  b.write_string(
+    "  \"original_sha256\": " + json_q(self.original_sha256) + ",\n",
+  )
   b.write_string(
     "  \"instrumented_sha256\": " + json_q(self.instrumented_sha256) + ",\n",
   )
@@ -1041,8 +1064,12 @@ pub fn GcInstrumentCheckReport::to_json(self : GcInstrumentCheckReport) -> Strin
   b.write_string("  \"erased_bytes_equal\": " + equal + ",\n")
   let bound = if self.report_bound { "true" } else { "false" }
   b.write_string("  \"report_bound\": " + bound + ",\n")
-  b.write_string("  \"expected_sites\": " + self.expected_sites.to_string() + ",\n")
-  b.write_string("  \"checked_sites\": " + self.checked_sites.to_string() + ",\n")
+  b.write_string(
+    "  \"expected_sites\": " + self.expected_sites.to_string() + ",\n",
+  )
+  b.write_string(
+    "  \"checked_sites\": " + self.checked_sites.to_string() + ",\n",
+  )
   b.write_string("  \"mismatches\": [")
   let mut i = 0
   for m in self.mismatches {
@@ -1061,8 +1088,10 @@ pub fn GcInstrumentCheckReport::to_json(self : GcInstrumentCheckReport) -> Strin
 ///|
 /// 导入条目逐字段相等（`gc-restricted-2` 独立复核复用）。
 fn gc3_import_equal(a : @wasm.Import, b : @wasm.Import) -> Bool {
-  a.module_name == b.module_name && a.field_name == b.field_name &&
-  a.kind == b.kind && a.desc == b.desc
+  a.module_name == b.module_name &&
+  a.field_name == b.field_name &&
+  a.kind == b.kind &&
+  a.desc == b.desc
 }
 
 ///|
@@ -1080,8 +1109,8 @@ fn gc3_custom_equal(a : @wasm.Custom, b : @wasm.Custom) -> Bool {
 ///|
 /// 透传节（内存/表/元素/数据）逐条相等。
 fn gc3_passthrough_equal(
-  a : Array[(Int, Bytes)],
-  b : Array[(Int, Bytes)],
+  a : Array[(Int32, Bytes)],
+  b : Array[(Int32, Bytes)],
 ) -> Bool {
   if a.length() != b.length() {
     return false

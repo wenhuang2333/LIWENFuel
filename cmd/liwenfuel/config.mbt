@@ -41,7 +41,8 @@ pub fn build_config(opts : Opts) -> @instrument.Config raise UsageError {
   let cert_on = match opts.cert {
     Some("on") | None => true
     Some("off") => false
-    Some(other) => raise UsageError("unknown --cert value: " + other + " (use on or off)")
+    Some(other) =>
+      raise UsageError("unknown --cert value: " + other + " (use on or off)")
   }
   {
     policy,

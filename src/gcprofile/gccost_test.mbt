@@ -64,17 +64,18 @@ test "gc cost: no rule is receipt-ready in the evaluating model" {
     assert_false(rule.receipt_ready)
     assert_eq(rule.trap_order, "precharge-then-trap")
   }
-  assert_eq(
-    report.ledgers,
-    ["allocation-failure", "cast-failure", "budget-exhaustion"],
-  )
+  assert_eq(report.ledgers, [
+    "allocation-failure", "cast-failure", "budget-exhaustion",
+  ])
   assert_eq(report.host_recorded, ["collector-pause", "heap-peak"])
 }
 
 ///|
 test "gc cost: model digest is canonical and deterministic" {
   let report = @gcprofile.gc_cost_model_report()
-  let digest = @cert.sha256_hex(@utf8.encode(@gcprofile.gc_cost_model_canonical()))
+  let digest = @cert.sha256_hex(
+    @utf8.encode(@gcprofile.gc_cost_model_canonical()),
+  )
   assert_eq(report.model_sha256, digest)
   let again = @gcprofile.gc_cost_model_report()
   assert_eq(again.model_sha256, report.model_sha256)
@@ -117,12 +118,14 @@ test "gc cost: the analysis model keeps its own digest" {
   let again = @gcprofile.gc_cost_model_report_v1()
   assert_eq(again.model_sha256, report.model_sha256)
   assert_eq(again.to_json(), report.to_json())
-  assert_true(report.model_sha256 != @gcprofile.gc_cost_model_report().model_sha256)
+  assert_true(
+    report.model_sha256 != @gcprofile.gc_cost_model_report().model_sha256,
+  )
   assert_eq(
-    @gcprofile.gc_cost_model_report_for_profile("gc-restricted-1")
-      .unwrap()
-      .model_sha256,
+    @gcprofile.gc_cost_model_report_for_profile("gc-restricted-1").unwrap().model_sha256,
     report.model_sha256,
   )
-  assert_true(@gcprofile.gc_cost_model_report_for_profile("gc-restricted-9") is None)
+  assert_true(
+    @gcprofile.gc_cost_model_report_for_profile("gc-restricted-9") is None,
+  )
 }

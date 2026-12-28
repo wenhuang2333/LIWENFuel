@@ -38,8 +38,16 @@ pub fn verify_v2(
 ) -> @verify_v2.VerifyV2Report {
   match cost {
     Some(cm) =>
-      @verify_v2.verify_v2(metered_bytes, original, policy, witness, false, cost=cm)
-    None => @verify_v2.verify_v2(metered_bytes, original, policy, witness, false)
+      @verify_v2.verify_v2(
+        metered_bytes,
+        original,
+        policy,
+        witness,
+        false,
+        cost=cm,
+      )
+    None =>
+      @verify_v2.verify_v2(metered_bytes, original, policy, witness, false)
   }
 }
 
@@ -52,7 +60,8 @@ pub fn bound_v2(
   stack_mode? : @cost.StackLimitMode,
 ) -> @wcet.BoundV2Report raise @wcet.WcetError {
   match stack_mode {
-    Some(mode) => @wcet.analyze_bound_v2(orig_bytes, export_name, params, stack_mode=mode)
+    Some(mode) =>
+      @wcet.analyze_bound_v2(orig_bytes, export_name, params, stack_mode=mode)
     None => @wcet.analyze_bound_v2(orig_bytes, export_name, params)
   }
 }
@@ -82,7 +91,12 @@ pub fn verify_gc_independent(
   let violations : Array[@verify_v2.ViolationV2] = []
   let result = match cost {
     Some(cm) =>
-      @verify_v2.verify_gc_v2(metered_bytes, Some(orig_bytes), violations, cost=cm)
+      @verify_v2.verify_gc_v2(
+        metered_bytes,
+        Some(orig_bytes),
+        violations,
+        cost=cm,
+      )
     None => @verify_v2.verify_gc_v2(metered_bytes, Some(orig_bytes), violations)
   }
   {
@@ -150,12 +164,7 @@ pub fn cfg_overview(input : Bytes) -> CfgOverview raise @wasm.LfError {
       recursive_sccs = recursive_sccs + 1
     }
   }
-  {
-    functions: m.codes.length(),
-    regions,
-    loops,
-    recursive_sccs,
-  }
+  { functions: m.codes.length(), regions, loops, recursive_sccs, }
 }
 
 ///|

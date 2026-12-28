@@ -8,28 +8,28 @@
 /// 结构化配对表。
 pub(all) struct StructMapV2 {
   /// 控制头 -> 匹配 end
-  end_of : Array[Int]
+  end_of : Array[Int32]
   /// if -> else（无则 -1）
-  else_of : Array[Int]
+  else_of : Array[Int32]
   /// 每条指令处的外层结构数量
-  depth_at : Array[Int]
+  depth_at : Array[Int32]
   /// 每条指令处的外层结构起始下标栈快照（展平）
-  frame_starts : Array[Array[Int]]
+  frame_starts : Array[Array[Int32]]
 }
 
 ///|
 /// 建立结构化配对表。
 pub fn build_struct_map_v2(instrs : Array[@wasm.Instr]) -> StructMapV2 {
   let n = instrs.length()
-  let end_of : Array[Int] = Array::make(n, -1)
-  let else_of : Array[Int] = Array::make(n, -1)
-  let depth_at : Array[Int] = Array::make(n, 0)
-  let frame_starts : Array[Array[Int]] = Array::make(n, [])
-  let stack : Array[Int] = []
+  let end_of : Array[Int32] = Array::make(n, -1)
+  let else_of : Array[Int32] = Array::make(n, -1)
+  let depth_at : Array[Int32] = Array::make(n, 0)
+  let frame_starts : Array[Array[Int32]] = Array::make(n, [])
+  let stack : Array[Int32] = []
   let mut i = 0
   while i < n {
     depth_at[i] = stack.length()
-    let copy : Array[Int] = []
+    let copy : Array[Int32] = []
     for s in stack {
       copy.push(s)
     }
@@ -52,7 +52,7 @@ pub fn build_struct_map_v2(instrs : Array[@wasm.Instr]) -> StructMapV2 {
     }
     i = i + 1
   }
-  { end_of, else_of, depth_at, frame_starts }
+  { end_of, else_of, depth_at, frame_starts, }
 }
 
 ///|
@@ -61,7 +61,7 @@ priv struct MMV2 {
   mut end_reach : Bool
   mut end_min : Int64
   mut end_max : Int64
-  exits : Array[(Int, Int64, Int64)]
+  exits : Array[(Int32, Int64, Int64)]
   mut func_reach : Bool
   mut func_min : Int64
   mut func_max : Int64
@@ -106,7 +106,7 @@ fn mm_record_end(mm : MMV2, mn : Int64, mx : Int64) -> Unit {
 
 ///|
 /// 记录一条跳出 `depth` 层祖先的路径。
-fn mm_record_exit(mm : MMV2, depth : Int, mn : Int64, mx : Int64) -> Unit {
+fn mm_record_exit(mm : MMV2, depth : Int32, mn : Int64, mx : Int64) -> Unit {
   let mut i = 0
   while i < mm.exits.length() {
     let (d, emn, emx) = mm.exits[i]
@@ -198,11 +198,11 @@ fn mm_combine_v2(a : MMV2, b : MMV2) -> MMV2 {
 /// 分析一段直接指令序列 `[lo, hi)`。
 fn analyze_range_v2(
   instrs : Array[@wasm.Instr],
-  lo : Int,
-  hi : Int,
+  lo : Int32,
+  hi : Int32,
   sm : StructMapV2,
   cm : @cost.CostModel,
-  imported_funcs : Int,
+  imported_funcs : Int32,
   is_loop : Bool,
 ) -> MMV2 {
   let acc = mm_empty_v2()
@@ -269,7 +269,8 @@ fn analyze_range_v2(
           }
         } else if op == 0x0D || op == 0xD5 || op == 0xD6 {
           match ins.imm {
-            @wasm.Imm::Idx(l) => mm_record_branch_v2(acc, is_loop, l, cur_min, cur_max)
+            @wasm.Imm::Idx(l) =>
+              mm_record_branch_v2(acc, is_loop, l, cur_min, cur_max)
             _ => ()
           }
         } else if op == 0x0E {
@@ -306,7 +307,7 @@ fn analyze_range_v2(
 fn mm_record_branch_v2(
   mm : MMV2,
   is_loop : Bool,
-  label : Int,
+  label : Int32,
   mn : Int64,
   mx : Int64,
 ) -> Unit {
@@ -323,11 +324,11 @@ fn mm_record_branch_v2(
 /// 分析一个控制结构 `[i, j]`（含头与匹配 end）。
 fn analyze_struct_v2(
   instrs : Array[@wasm.Instr],
-  i : Int,
-  j : Int,
+  i : Int32,
+  j : Int32,
   sm : StructMapV2,
   cm : @cost.CostModel,
-  imported_funcs : Int,
+  imported_funcs : Int32,
 ) -> MMV2 {
   let op = instrs[i].opcode
   let head = segment_cost_v2(cm, imported_funcs, instrs[i]).to_int64()
@@ -339,7 +340,15 @@ fn analyze_struct_v2(
   if op == 0x04 {
     let else_pos = sm.else_of[i]
     let then_hi = if else_pos >= 0 { else_pos } else { j }
-    let then_mm = analyze_range_v2(instrs, i + 1, then_hi, sm, cm, imported_funcs, false)
+    let then_mm = analyze_range_v2(
+      instrs,
+      i + 1,
+      then_hi,
+      sm,
+      cm,
+      imported_funcs,
+      false,
+    )
     let else_mm = if else_pos >= 0 {
       analyze_range_v2(instrs, else_pos + 1, j, sm, cm, imported_funcs, false)
     } else {
@@ -425,8 +434,8 @@ pub(all) enum RegionClassV2 {
 pub fn classify_region_v2(
   m3 : Array[@wasm.Instr],
   sm : StructMapV2,
-  start : Int,
-  end : Int,
+  start : Int32,
+  end : Int32,
 ) -> RegionClassV2 {
   if start < 0 || end > m3.length() || start >= end {
     return RegionClassV2::Invalid
@@ -452,15 +461,22 @@ pub fn region_minmax_v2(
   m3 : Array[@wasm.Instr],
   sm : StructMapV2,
   cm : @cost.CostModel,
-  imported_funcs : Int,
-  start : Int,
-  end : Int,
+  imported_funcs : Int32,
+  start : Int32,
+  end : Int32,
   class : RegionClassV2,
 ) -> (Int64, Int64, Bool) {
   match class {
     RegionClassV2::Invalid => (0L, 0L, false)
     RegionClassV2::BlockRegion => {
-      let mm = analyze_struct_v2(m3, start, sm.end_of[start], sm, cm, imported_funcs)
+      let mm = analyze_struct_v2(
+        m3,
+        start,
+        sm.end_of[start],
+        sm,
+        cm,
+        imported_funcs,
+      )
       if mm.malformed || mm.has_loop || mm.has_call {
         return (0L, 0L, false)
       }
@@ -497,10 +513,10 @@ pub fn check_coverage_v2(
   abi : AbiV2,
   cm : @cost.CostModel,
   violations : Array[ViolationV2],
-  func_index : Int,
+  func_index : Int32,
 ) -> CoverageV2 {
   if !flags.has_fuel {
-    return { charge_points: 0L, max_segment_cost: 0L }
+    return { charge_points: 0L, max_segment_cost: 0L, }
   }
   let sm = build_struct_map_v2(m3)
   let regions : Array[@cert.CoalesceRegion] = match fw {
@@ -517,7 +533,10 @@ pub fn check_coverage_v2(
   }
   if regions.length() > m3.length() + 1 {
     push_violation(
-      violations, VF_604, func_index, -1,
+      violations,
+      VF_604,
+      func_index,
+      -1,
       "合并区域数量超过函数体指令数，见证不可信",
     )
   }
@@ -531,10 +550,13 @@ pub fn check_coverage_v2(
   }
   if regions.length() > 0 && !coalesce_allowed {
     push_violation(
-      violations, VF_604, func_index, -1,
+      violations,
+      VF_604,
+      func_index,
+      -1,
       "策略未启用区域合并，见证却登记了合并区域",
     )
-    return { charge_points: 0L, max_segment_cost: 0L }
+    return { charge_points: 0L, max_segment_cost: 0L, }
   }
   // 区域互不重叠。
   let valid_regions : Array[Bool] = Array::make(regions.length(), true)
@@ -542,7 +564,13 @@ pub fn check_coverage_v2(
   while ri < regions.length() {
     let r = regions[ri]
     if r.start_idx < 0 || r.end_idx > m3.length() || r.start_idx >= r.end_idx {
-      push_violation(violations, VF_604, func_index, r.start_idx, "合并区域越界")
+      push_violation(
+        violations,
+        VF_604,
+        func_index,
+        r.start_idx,
+        "合并区域越界",
+      )
       valid_regions[ri] = false
     }
     let mut rj = ri + 1
@@ -550,7 +578,10 @@ pub fn check_coverage_v2(
       let q = regions[rj]
       if r.start_idx < q.end_idx && q.start_idx < r.end_idx {
         push_violation(
-          violations, VF_604, func_index, r.start_idx,
+          violations,
+          VF_604,
+          func_index,
+          r.start_idx,
           "合并区域相互重叠",
         )
         valid_regions[ri] = false
@@ -560,15 +591,21 @@ pub fn check_coverage_v2(
     ri = ri + 1
   }
   // 扣费表：同一位置取第一次出现。
-  let charge_map : Map[Int, (Int64, Bool)] = Map([])
+  let charge_map : Map[Int32, (Int64, Bool)] = Map([])
   for (pos, amount, has_check) in scan.charges {
     if !charge_map.contains(pos) {
       charge_map.set(pos, (amount, has_check))
     } else {
-      push_violation(violations, VF_203, func_index, pos, "同一位置存在多条扣费记录")
+      push_violation(
+        violations,
+        VF_203,
+        func_index,
+        pos,
+        "同一位置存在多条扣费记录",
+      )
     }
   }
-  let used : Map[Int, Bool] = Map([])
+  let used : Map[Int32, Bool] = Map([])
   // 区域检查。
   ri = 0
   while ri < regions.length() {
@@ -577,13 +614,19 @@ pub fn check_coverage_v2(
       let class = classify_region_v2(m3, sm, r.start_idx, r.end_idx)
       if class == RegionClassV2::Invalid {
         push_violation(
-          violations, VF_604, func_index, r.start_idx,
+          violations,
+          VF_604,
+          func_index,
+          r.start_idx,
           "合并区域不是对齐的 block/if 或循环体区域",
         )
         valid_regions[ri] = false
       } else if class == RegionClassV2::LoopBody && !loop_allowed {
         push_violation(
-          violations, VF_604, func_index, r.start_idx,
+          violations,
+          VF_604,
+          func_index,
+          r.start_idx,
           "策略未启用循环体检查点精简，见证却登记了循环体区域",
         )
         valid_regions[ri] = false
@@ -594,28 +637,42 @@ pub fn check_coverage_v2(
           let op = m3[k].opcode
           if op == 0x03 {
             push_violation(
-              violations, VF_601, func_index, k,
+              violations,
+              VF_601,
+              func_index,
+              k,
               "合并区域含 loop，违反无环前提",
             )
             valid_regions[ri] = false
           }
           if op >= 0x10 && op <= 0x15 {
             push_violation(
-              violations, VF_602, func_index, k,
+              violations,
+              VF_602,
+              func_index,
+              k,
               "合并区域含调用指令",
             )
             valid_regions[ri] = false
           }
           if dyn_kind_v2_verify(op) >= 0 {
             push_violation(
-              violations, VF_602, func_index, k,
+              violations,
+              VF_602,
+              func_index,
+              k,
               "合并区域含动态成本指令",
             )
             valid_regions[ri] = false
           }
-          if op == 0x0C || op == 0x0D || op == 0x0E || op == 0xD5 || op == 0xD6 ||
-            op == 0xFB18 || op == 0xFB19 {
-            let labels : Array[Int] = []
+          if op == 0x0C ||
+            op == 0x0D ||
+            op == 0x0E ||
+            op == 0xD5 ||
+            op == 0xD6 ||
+            op == 0xFB18 ||
+            op == 0xFB19 {
+            let labels : Array[Int32] = []
             match m3[k].imm {
               @wasm.Imm::Idx(l) => labels.push(l)
               @wasm.Imm::BrOnCast(_, l, _, _) => labels.push(l)
@@ -627,12 +684,19 @@ pub fn check_coverage_v2(
               }
               _ => ()
             }
-            let frames = if k < sm.frame_starts.length() { sm.frame_starts[k] } else { [] }
+            let frames = if k < sm.frame_starts.length() {
+              sm.frame_starts[k]
+            } else {
+              []
+            }
             for l in labels {
               let ti = frames.length() - 1 - l
               if ti < 0 {
                 push_violation(
-                  violations, VF_601, func_index, k,
+                  violations,
+                  VF_601,
+                  func_index,
+                  k,
                   "合并区域内的分支目标越界",
                 )
                 valid_regions[ri] = false
@@ -649,7 +713,10 @@ pub fn check_coverage_v2(
                 }
                 if target_start < lower {
                   push_violation(
-                    violations, VF_601, func_index, k,
+                    violations,
+                    VF_601,
+                    func_index,
+                    k,
                     "合并区域内的分支跳出区域",
                   )
                   valid_regions[ri] = false
@@ -661,30 +728,49 @@ pub fn check_coverage_v2(
         }
         if valid_regions[ri] {
           let (min_cost, max_cost, ok) = region_minmax_v2(
-            m3, sm, cm, abi.n_imp_f, r.start_idx, r.end_idx, class,
+            m3,
+            sm,
+            cm,
+            abi.n_imp_f,
+            r.start_idx,
+            r.end_idx,
+            class,
           )
           if !ok {
             push_violation(
-              violations, VF_602, func_index, r.start_idx,
+              violations,
+              VF_602,
+              func_index,
+              r.start_idx,
               "合并区域含循环/调用/动态成本或结构无法解析",
             )
             valid_regions[ri] = false
           } else {
             if r.min_cost != min_cost || r.max_cost != max_cost {
               push_violation(
-                violations, VF_604, func_index, r.start_idx,
+                violations,
+                VF_604,
+                func_index,
+                r.start_idx,
                 "见证的 min_cost/max_cost 与独立重算不一致",
               )
             }
             if r.hoisted_cost < max_cost {
               push_violation(
-                violations, VF_603, func_index, r.start_idx,
+                violations,
+                VF_603,
+                func_index,
+                r.start_idx,
                 "hoisted_cost 小于独立重算的最长路径成本",
               )
             }
-            if r.hoisted_cost > policy_seg_max || max_cost - min_cost > max_slack {
+            if r.hoisted_cost > policy_seg_max ||
+              max_cost - min_cost > max_slack {
               push_violation(
-                violations, VF_604, func_index, r.start_idx,
+                violations,
+                VF_604,
+                func_index,
+                r.start_idx,
                 "预扣超过最大段成本或松弛超过 max_coalesce_slack",
               )
             }
@@ -693,20 +779,29 @@ pub fn check_coverage_v2(
                 used.set(r.start_idx, true)
                 if amount < r.hoisted_cost {
                   push_violation(
-                    violations, VF_202, func_index, r.start_idx,
+                    violations,
+                    VF_202,
+                    func_index,
+                    r.start_idx,
                     "区域入口扣费低于 hoisted_cost",
                   )
                 }
                 if !has_check {
                   push_violation(
-                    violations, VF_204, func_index, r.start_idx,
+                    violations,
+                    VF_204,
+                    func_index,
+                    r.start_idx,
                     "区域入口缺少检查",
                   )
                 }
               }
               None =>
                 push_violation(
-                  violations, VF_201, func_index, r.start_idx,
+                  violations,
+                  VF_201,
+                  func_index,
+                  r.start_idx,
                   "区域入口缺少扣费点",
                 )
             }
@@ -730,12 +825,13 @@ pub fn check_coverage_v2(
     }
     let mut expected = seg.cost.to_int64()
     for r in regions {
-      if r.start_idx != seg.start && r.start_idx >= seg.start &&
-        r.start_idx < seg.start + seg.length && r.start_idx < m3.length() &&
+      if r.start_idx != seg.start &&
+        r.start_idx >= seg.start &&
+        r.start_idx < seg.start + seg.length &&
+        r.start_idx < m3.length() &&
         (m3[r.start_idx].opcode == 0x02 || m3[r.start_idx].opcode == 0x04) {
-        expected = expected - segment_cost_v2(
-          cm, abi.n_imp_f, m3[r.start_idx],
-        ).to_int64()
+        expected = expected -
+          segment_cost_v2(cm, abi.n_imp_f, m3[r.start_idx]).to_int64()
       }
     }
     if expected < 0L {
@@ -751,26 +847,38 @@ pub fn check_coverage_v2(
         used.set(seg.start, true)
         if amount < expected {
           push_violation(
-            violations, VF_202, func_index, seg.start,
+            violations,
+            VF_202,
+            func_index,
+            seg.start,
             "分段扣费低于独立重算的分段成本",
           )
         }
         if policy_seg_max > 0L && amount > expected && amount > policy_seg_max {
           push_violation(
-            violations, VF_202, func_index, seg.start,
+            violations,
+            VF_202,
+            func_index,
+            seg.start,
             "非合并分段被超额扣费且超过策略 max_segment_cost",
           )
         }
         if needs_check && !has_check {
           push_violation(
-            violations, VF_204, func_index, seg.start,
+            violations,
+            VF_204,
+            func_index,
+            seg.start,
             "检查点分段缺少检查",
           )
         }
       }
       None =>
         push_violation(
-          violations, VF_201, func_index, seg.start,
+          violations,
+          VF_201,
+          func_index,
+          seg.start,
           "分段起点缺少扣费点",
         )
     }
@@ -782,13 +890,19 @@ pub fn check_coverage_v2(
         Some((_, has_check)) =>
           if !has_check {
             push_violation(
-              violations, VF_204, func_index, 0,
+              violations,
+              VF_204,
+              func_index,
+              0,
               "函数入口缺少检查",
             )
           }
         None =>
           push_violation(
-            violations, VF_201, func_index, 0,
+            violations,
+            VF_201,
+            func_index,
+            0,
             "函数入口缺少扣费点",
           )
       }
@@ -809,13 +923,19 @@ pub fn check_coverage_v2(
           Some((_, has_check)) =>
             if !has_check {
               push_violation(
-                violations, VF_204, func_index, 0,
+                violations,
+                VF_204,
+                func_index,
+                0,
                 "函数入口缺少检查",
               )
             }
           None =>
             push_violation(
-              violations, VF_201, func_index, 0,
+              violations,
+              VF_201,
+              func_index,
+              0,
               "函数入口缺少扣费点",
             )
         }
@@ -836,15 +956,21 @@ pub fn check_coverage_v2(
       }
     }
     if !known {
-      push_violation(violations, VF_203, func_index, pos, "扣费点不在任何分段或区域入口")
+      push_violation(
+        violations,
+        VF_203,
+        func_index,
+        pos,
+        "扣费点不在任何分段或区域入口",
+      )
     }
   }
   // 动态成本辅助调用。
-  let dyn_by_pos : Map[Int, Int] = Map([])
+  let dyn_by_pos : Map[Int32, Int32] = Map([])
   for (pos, target) in scan.dyn_calls {
     dyn_by_pos.set(pos, target)
   }
-  let site_positions : Map[Int, Bool] = Map([])
+  let site_positions : Map[Int32, Bool] = Map([])
   for (pos, code) in scan.dyn_sites {
     site_positions.set(pos, true)
     let want = match dyn_kind_v2_verify(code) {
@@ -857,13 +983,19 @@ pub fn check_coverage_v2(
       Some(target) =>
         if target != want {
           push_violation(
-            violations, VF_205, func_index, pos,
+            violations,
+            VF_205,
+            func_index,
+            pos,
             "动态成本指令前的辅助调用种类错误",
           )
         }
       None =>
         push_violation(
-          violations, VF_205, func_index, pos,
+          violations,
+          VF_205,
+          func_index,
+          pos,
           "动态成本指令前缺少辅助调用",
         )
     }
@@ -871,7 +1003,10 @@ pub fn check_coverage_v2(
   for (pos, _) in scan.dyn_calls {
     if !site_positions.contains(pos) {
       push_violation(
-        violations, VF_205, func_index, pos,
+        violations,
+        VF_205,
+        func_index,
+        pos,
         "辅助调用不在任何动态成本指令之前",
       )
     }
@@ -893,13 +1028,16 @@ pub fn check_nan_elision_v2(
   m0 : Array[@wasm.Instr],
   sites : Array[@cert.ElidedNanSite],
   violations : Array[ViolationV2],
-  func_index : Int,
+  func_index : Int32,
 ) -> Unit {
   for s in sites {
     let idx = s.instr_idx
     if idx < 0 || idx >= m0.length() {
       push_violation(
-        violations, VF_606, func_index, idx,
+        violations,
+        VF_606,
+        func_index,
+        idx,
         "省略站点下标越界",
       )
       continue
@@ -909,7 +1047,10 @@ pub fn check_nan_elision_v2(
     let is_f64 = @wasm.needs_nan_canon_f64(op)
     if !is_f32 && !is_f64 {
       push_violation(
-        violations, VF_606, func_index, idx,
+        violations,
+        VF_606,
+        func_index,
+        idx,
         "省略站点不是 A/B 类浮点产生指令",
       )
       continue
@@ -917,8 +1058,12 @@ pub fn check_nan_elision_v2(
     let mut consumer = idx + 1
     if consumer < m0.length() {
       let cop = m0[consumer].opcode
-      if cop == 0x20 || cop == 0x23 || cop == 0x41 || cop == 0x42 ||
-        cop == 0x43 || cop == 0x44 {
+      if cop == 0x20 ||
+        cop == 0x23 ||
+        cop == 0x41 ||
+        cop == 0x42 ||
+        cop == 0x43 ||
+        cop == 0x44 {
         consumer = consumer + 1
       }
     }
@@ -934,7 +1079,10 @@ pub fn check_nan_elision_v2(
     }
     if !valid {
       push_violation(
-        violations, VF_606, func_index, idx,
+        violations,
+        VF_606,
+        func_index,
+        idx,
         "省略站点未直接流入同类型浮点比较，结果可能泄漏",
       )
     }

@@ -6,7 +6,7 @@
 
 ///|
 /// 一个十进制 ULEB32。
-fn demo_uleb(out : Array[Byte], value : Int) -> Unit {
+fn demo_uleb(out : Array[Byte], value : Int32) -> Unit {
   let mut v = value
   let mut more = true
   while more {
@@ -23,7 +23,7 @@ fn demo_uleb(out : Array[Byte], value : Int) -> Unit {
 
 ///|
 /// 追加一个 section。
-fn demo_section(out : Array[Byte], id : Int, payload : Array[Byte]) -> Unit {
+fn demo_section(out : Array[Byte], id : Int32, payload : Array[Byte]) -> Unit {
   out.push(id.to_byte())
   demo_uleb(out, payload.length())
   for b in payload {
@@ -33,7 +33,7 @@ fn demo_section(out : Array[Byte], id : Int, payload : Array[Byte]) -> Unit {
 
 ///|
 /// `Int` 数组转字节数组。
-fn demo_ib(xs : Array[Int]) -> Array[Byte] {
+fn demo_ib(xs : Array[Int32]) -> Array[Byte] {
   let out : Array[Byte] = []
   for x in xs {
     out.push(x.to_byte())
@@ -51,7 +51,7 @@ fn demo_push(out : Array[Byte], xs : Array[Byte]) -> Unit {
 
 ///|
 /// 一个函数类型条目。
-fn demo_type(params : Array[Int], results : Array[Int]) -> Array[Byte] {
+fn demo_type(params : Array[Int32], results : Array[Int32]) -> Array[Byte] {
   let out : Array[Byte] = [0x60]
   out.push(params.length().to_byte())
   for p in params {
@@ -69,7 +69,7 @@ fn demo_type(params : Array[Int], results : Array[Int]) -> Array[Byte] {
 ///
 /// 每个局部类型编码为一个独立的声明组 `(count=1, type)`；局部声明组的
 /// 数量是类型的个数，不是编码字节的长度。
-fn demo_body(local_types : Array[Int], instrs : Array[Int]) -> Array[Byte] {
+fn demo_body(local_types : Array[Int32], instrs : Array[Int32]) -> Array[Byte] {
   let out : Array[Byte] = [local_types.length().to_byte()]
   for t in local_types {
     out.push(0x01)
@@ -86,9 +86,9 @@ fn demo_body(local_types : Array[Int], instrs : Array[Int]) -> Array[Byte] {
 /// 组装模块。`memory` 为真时追加 `min=1, max=16` 的线性内存。
 fn demo_module(
   types : Array[Array[Byte]],
-  func_types : Array[Int],
+  func_types : Array[Int32],
   memory : Bool,
-  exports : Array[(String, Int)],
+  exports : Array[(String, Int32)],
   bodies : Array[Array[Byte]],
 ) -> Bytes {
   let out : Array[Byte] = []
@@ -139,101 +139,50 @@ fn demo_module(
 ///
 /// 这个模块同时包含六种攻击需要的全部站点，供 Studio v2 一键演示。
 fn demo_sandbox_all() -> Bytes {
-  let func0 = demo_body(
-    [0x7F],
-    [
-      // sum = 0
-      0x41, 0x00, 0x21, 0x01,
-      // block { loop { if (sum >= n) break; sum += 1 } }
-      0x02, 0x40,
-      0x03, 0x40,
-      0x20, 0x01, 0x20, 0x00, 0x4E, 0x0D, 0x01,
-      0x20, 0x01, 0x41, 0x01, 0x6A, 0x21, 0x01,
-      0x0C, 0x00,
-      0x0B, 0x0B,
-      // 1.5f + 2.5f > 0f
-      0x43, 0x00, 0x00, 0xC0, 0x3F,
-      0x43, 0x00, 0x00, 0x20, 0x40,
-      0x92,
-      0x43, 0x00, 0x00, 0x00, 0x00,
-      0x5E,
-      0x04, 0x40,
-      0x41, 0x01, 0x40, 0x00, 0x1A,
-      0x0B,
-      // recursion
-      0x20, 0x00, 0x10, 0x01, 0x1A,
-      // guest arithmetic
-      0x20, 0x01, 0x20, 0x00, 0x6A,
-    ],
-  )
-  let func1 = demo_body(
-    [],
-    [
-      0x20, 0x00, 0x45,
-      0x04, 0x7F,
-      0x41, 0x00,
-      0x05,
-      0x20, 0x00, 0x41, 0x01, 0x6B, 0x10, 0x01,
-      0x0B,
-    ],
-  )
-  demo_module(
-    [demo_type([0x7F], [0x7F])],
-    [0, 0],
-    true,
-    [("run", 0)],
-    [func0, func1],
-  )
+  let func0 = demo_body([0x7F], [
+    // sum = 0
+    0x41, 0x00, 0x21, 0x01,
+    // block { loop { if (sum >= n) break; sum += 1 } }
+     0x02, 0x40, 0x03, 0x40, 0x20, 0x01, 0x20, 0x00, 0x4E, 0x0D, 0x01, 0x20, 0x01,
+    0x41, 0x01, 0x6A, 0x21, 0x01, 0x0C, 0x00, 0x0B, 0x0B,
+    // 1.5f + 2.5f > 0f
+     0x43, 0x00, 0x00, 0xC0, 0x3F, 0x43, 0x00, 0x00, 0x20, 0x40, 0x92, 0x43, 0x00,
+    0x00, 0x00, 0x00, 0x5E, 0x04, 0x40, 0x41, 0x01, 0x40, 0x00, 0x1A, 0x0B,
+    // recursion
+     0x20, 0x00, 0x10, 0x01, 0x1A,
+    // guest arithmetic
+     0x20, 0x01, 0x20, 0x00, 0x6A,
+  ])
+  let func1 = demo_body([], [
+    0x20, 0x00, 0x45, 0x04, 0x7F, 0x41, 0x00, 0x05, 0x20, 0x00, 0x41, 0x01, 0x6B,
+    0x10, 0x01, 0x0B,
+  ])
+  demo_module([demo_type([0x7F], [0x7F])], [0, 0], true, [("run", 0)], [
+    func0, func1,
+  ])
 }
 
 ///|
 /// `affine_loop`：`for (i = 0; i < n; i++)` 的标准仿射循环。
 fn demo_affine_loop() -> Bytes {
-  let body = demo_body(
-    [0x7F],
-    [
-      0x41, 0x00, 0x21, 0x01,
-      0x02, 0x40,
-      0x03, 0x40,
-      0x20, 0x01, 0x20, 0x00, 0x4F, 0x0D, 0x01,
-      0x20, 0x01, 0x41, 0x01, 0x6A, 0x21, 0x01,
-      0x0C, 0x00,
-      0x0B, 0x0B,
-      0x20, 0x01,
-    ],
-  )
-  demo_module(
-    [demo_type([0x7F], [0x7F])],
-    [0],
-    false,
-    [("process", 0)],
-    [body],
-  )
+  let body = demo_body([0x7F], [
+    0x41, 0x00, 0x21, 0x01, 0x02, 0x40, 0x03, 0x40, 0x20, 0x01, 0x20, 0x00, 0x4F,
+    0x0D, 0x01, 0x20, 0x01, 0x41, 0x01, 0x6A, 0x21, 0x01, 0x0C, 0x00, 0x0B, 0x0B,
+    0x20, 0x01,
+  ])
+  demo_module([demo_type([0x7F], [0x7F])], [0], false, [("process", 0)], [body])
 }
 
 ///|
 /// `tail_recursive`：`return_call` 自递归求和。
 fn demo_tail_recursive() -> Bytes {
-  let body = demo_body(
-    [],
-    [
-      0x20, 0x00, 0x45,
-      0x04, 0x7F,
-      0x20, 0x01,
-      0x05,
-      0x20, 0x00, 0x41, 0x01, 0x6B,
-      0x20, 0x01, 0x20, 0x00, 0x6A,
-      0x12, 0x00,
-      0x0B,
-    ],
-  )
-  demo_module(
-    [demo_type([0x7F, 0x7F], [0x7F])],
-    [0],
-    false,
-    [("sum", 0)],
-    [body],
-  )
+  let body = demo_body([], [
+    0x20, 0x00, 0x45, 0x04, 0x7F, 0x20, 0x01, 0x05, 0x20, 0x00, 0x41, 0x01, 0x6B,
+    0x20, 0x01, 0x20, 0x00, 0x6A, 0x12, 0x00, 0x0B,
+  ])
+  demo_module([demo_type([0x7F, 0x7F], [0x7F])], [0], false, [("sum", 0)], [
+    body,
+  ])
 }
 
 ///|
@@ -264,9 +213,10 @@ fn demo_tail_recursive() -> Bytes {
 /// 该形状让 `opt-v1` 同时命中三件事：循环体检查点合并、叶函数栈消除、
 /// NaN 格消除，因此 `opt_charge_points` 相对 `orig_charge_points` 显著下降。
 fn demo_branch_loop_opt() -> Bytes {
-  match base64_decode(
-    "AGFzbQEAAAABBgFgAX8BfwMDAgAABwcBA3J1bgABCtABAiwBAX0gALJDAADAP5RDAAAgQJIiAUMAAMhCXQR/IABBA2xBB2oFIABBBWsLC6ABAQN/IAAQACECQQAhAQJAA0AgASAATw0BIAFBA3AhAyADRQR/IAIgAWoFIANBAUYEfyACIAFBAmxrBSACIAFBBWpqCwshAiABQQVwRQR/IAJBA2oFIAJBA2sLIQIgAUEHcEECSQR/IAIgAXMFIAIgAXILIQIgAUEBaiEBDAALCyAAskMAAAA/lEMAAKA/kkMAAEhCXgR/IAJBAWoFIAILCwArBG5hbWUBDAIABGxlYWYBA3J1bgIWAgABAQF0AQQAAW4BAWkCA2FjYwMBbQ==",
-  ) {
+  match
+    base64_decode(
+      "AGFzbQEAAAABBgFgAX8BfwMDAgAABwcBA3J1bgABCtABAiwBAX0gALJDAADAP5RDAAAgQJIiAUMAAMhCXQR/IABBA2xBB2oFIABBBWsLC6ABAQN/IAAQACECQQAhAQJAA0AgASAATw0BIAFBA3AhAyADRQR/IAIgAWoFIANBAUYEfyACIAFBAmxrBSACIAFBBWpqCwshAiABQQVwRQR/IAJBA2oFIAJBA2sLIQIgAUEHcEECSQR/IAIgAXMFIAIgAXILIQIgAUEBaiEBDAALCyAAskMAAAA/lEMAAKA/kkMAAEhCXgR/IAJBAWoFIAILCwArBG5hbWUBDAIABGxlYWYBA3J1bgIWAgABAQF0AQQAAW4BAWkCA2FjYwMBbQ==",
+    ) {
     Some(b) => b
     None => b""
   }
@@ -301,12 +251,12 @@ pub fn web_demo_samples() -> String {
   let b = StringBuilder()
   b.write_string("[")
   b.write_string("{\"id\":\"sandbox_all\"")
-  b.write_string(
-    ",\"title\":" + json_quote("Sandbox All"),
-  )
+  b.write_string(",\"title\":" + json_quote("Sandbox All"))
   b.write_string(
     ",\"description\":" +
-    json_quote("分支 + 循环 + 浮点 + memory.grow + 递归；六种攻击的站点全部保留"),
+    json_quote(
+      "分支 + 循环 + 浮点 + memory.grow + 递归；六种攻击的站点全部保留",
+    ),
   )
   b.write_string(
     ",\"wasm_base64\":" + json_quote(base64_encode(demo_sandbox_all())),
@@ -328,7 +278,9 @@ pub fn web_demo_samples() -> String {
   b.write_string(",\"title\":" + json_quote("Tail Recursive"))
   b.write_string(
     ",\"description\":" +
-    json_quote("return_call 自递归，演示尾调用栈守卫与优化合并"),
+    json_quote(
+      "return_call 自递归，演示尾调用栈守卫与优化合并",
+    ),
   )
   b.write_string(
     ",\"wasm_base64\":" + json_quote(base64_encode(demo_tail_recursive())),
@@ -338,13 +290,16 @@ pub fn web_demo_samples() -> String {
   b.write_string(",\"title\":" + json_quote("Branch Loop Opt"))
   b.write_string(
     ",\"description\":" +
-    json_quote("仿射循环内多分支 if-else + 纯叶函数 + 浮点比较；opt-v1 合并循环体、消除叶栈守卫与 NaN 规范化"),
+    json_quote(
+      "仿射循环内多分支 if-else + 纯叶函数 + 浮点比较；opt-v1 合并循环体、消除叶栈守卫与 NaN 规范化",
+    ),
   )
   b.write_string(
     ",\"wasm_base64\":" + json_quote(base64_encode(demo_branch_loop_opt())),
   )
   b.write_string(
-    ",\"policy_json\":" + json_quote(demo_branch_loop_policy_json()) + "}")
+    ",\"policy_json\":" + json_quote(demo_branch_loop_policy_json()) + "}",
+  )
   b.write_string("]")
   b.to_string()
 }

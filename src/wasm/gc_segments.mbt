@@ -19,14 +19,14 @@
 ///|
 /// 模块声明的数据段与元素段数量，以及每个元素段的声明类型。
 pub(all) struct GcSegmentCounts {
-  data_count : Int
-  element_count : Int
+  data_count : Int32
+  element_count : Int32
   element_types : Array[String]
 }
 
 ///|
 /// 给载荷内部的错误偏移加上模块绝对基址。
-fn seg_rebase(error : LfError, base : Int) -> LfError {
+fn seg_rebase(error : LfError, base : Int32) -> LfError {
   match error {
     LfError::Malformed(reason, offset) =>
       LfError::Malformed(reason, base + offset)
@@ -38,7 +38,7 @@ fn seg_rebase(error : LfError, base : Int) -> LfError {
 
 ///|
 /// 读一个 u32 LEB，错误偏移换算成模块绝对偏移。
-fn read_u32_seg(r : Reader, base : Int) -> Int raise LfError {
+fn read_u32_seg(r : Reader, base : Int32) -> Int32 raise LfError {
   try u32_index(read_uleb32(r)) catch {
     err => raise seg_rebase(err, base)
   } noraise {
@@ -48,7 +48,7 @@ fn read_u32_seg(r : Reader, base : Int) -> Int raise LfError {
 
 ///|
 /// 读 `n` 个字节，错误偏移换算成模块绝对偏移。
-fn read_bytes_seg(r : Reader, base : Int, n : Int) -> Unit raise LfError {
+fn read_bytes_seg(r : Reader, base : Int32, n : Int32) -> Unit raise LfError {
   let _ = try r.read_bytes(n) catch {
     err => raise seg_rebase(err, base)
   } noraise {
@@ -63,8 +63,8 @@ fn read_bytes_seg(r : Reader, base : Int, n : Int) -> Unit raise LfError {
 /// 表达式。返回值供 DataCount 一致性核对。
 pub fn scan_data_section_layout(
   payload : Bytes,
-  base : Int,
-) -> Int raise LfError {
+  base : Int32,
+) -> Int32 raise LfError {
   let r = Reader::new(payload)
   let n = read_u32_seg(r, base)
   let mut i = 0
@@ -80,7 +80,8 @@ pub fn scan_data_section_layout(
       skip_const_expr_ext_at(r, base)
     } else {
       raise LfError::Malformed(
-        "bad data segment flags " + flags.to_string(), base + flags_off,
+        "bad data segment flags " + flags.to_string(),
+        base + flags_off,
       )
     }
     let size = read_u32_seg(r, base)
@@ -88,7 +89,10 @@ pub fn scan_data_section_layout(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in data section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in data section",
+      base + r.offset(),
+    )
   }
   n
 }
@@ -97,7 +101,10 @@ pub fn scan_data_section_layout(
 /// 校验内存节载荷并返回条目数：逐条读取 limits（flags 与可选 max），
 /// memory64/table64 按不支持特性拒绝；末尾多余字节按畸形拒绝，与准入
 /// 解码器使用同一套 limits 解析。
-pub fn scan_memory_section(payload : Bytes, base : Int) -> Int raise LfError {
+pub fn scan_memory_section(
+  payload : Bytes,
+  base : Int32,
+) -> Int32 raise LfError {
   scan_memory_section_core(payload, base, true)
 }
 
@@ -106,9 +113,9 @@ pub fn scan_memory_section(payload : Bytes, base : Int) -> Int raise LfError {
 /// 使其能够报告 `memory-limit-min-greater-than-max` 而不是在解析阶段提前中止。
 fn scan_memory_section_core(
   payload : Bytes,
-  base : Int,
+  base : Int32,
   check_order : Bool,
-) -> Int raise LfError {
+) -> Int32 raise LfError {
   let r = Reader::new(payload)
   let n = read_u32_seg(r, base)
   let mut i = 0
@@ -121,14 +128,17 @@ fn scan_memory_section_core(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in memory section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in memory section",
+      base + r.offset(),
+    )
   }
   n
 }
 
 ///|
 /// 读一个元素段声明类型（reftype）并渲染为文本。
-fn module_reftype_text(r : Reader, base : Int) -> String raise LfError {
+fn module_reftype_text(r : Reader, base : Int32) -> String raise LfError {
   let off = r.offset()
   let first = read_byte_inv(r, base).to_int()
   if first == 0x63 || first == 0x64 {
@@ -153,10 +163,7 @@ fn module_reftype_text(r : Reader, base : Int) -> String raise LfError {
       0x73 => "(ref null nofunc)"
       0x74 => "(ref null noexn)"
       _ =>
-        raise LfError::Malformed(
-          "bad reftype 0x" + hex_of(first),
-          base + off,
-        )
+        raise LfError::Malformed("bad reftype 0x" + hex_of(first), base + off)
     }
   }
 }
@@ -165,7 +172,7 @@ fn module_reftype_text(r : Reader, base : Int) -> String raise LfError {
 /// 解析一个元素段，返回声明的元素类型文本。
 fn scan_element_segment(
   r : Reader,
-  base : Int,
+  base : Int32,
   uses : Array[GcModuleTypeUse],
 ) -> String raise LfError {
   let flags_off = r.offset()
@@ -218,8 +225,8 @@ fn scan_element_segment(
 /// 解析 Element 节，返回段数量与逐段元素类型。
 fn scan_element_section(
   payload : Bytes,
-  base : Int,
-) -> (Int, Array[String]) raise LfError {
+  base : Int32,
+) -> (Int32, Array[String]) raise LfError {
   let r = Reader::new(payload)
   let n = read_u32_inv(r, base)
   let uses : Array[GcModuleTypeUse] = []
@@ -230,7 +237,10 @@ fn scan_element_section(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in element section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in element section",
+      base + r.offset(),
+    )
   }
   (n, types)
 }
@@ -243,7 +253,10 @@ pub fn scan_segment_counts(bytes : Bytes) -> GcSegmentCounts raise LfError {
   }
   let r = Reader::new(bytes)
   let magic = r.read_bytes(4)
-  if magic[0] != b'\x00' || magic[1] != b'\x61' || magic[2] != b'\x73' || magic[3] != b'\x6d' {
+  if magic[0] != b'\x00' ||
+    magic[1] != b'\x61' ||
+    magic[2] != b'\x73' ||
+    magic[3] != b'\x6d' {
     raise LfError::Malformed("bad magic", 0)
   }
   let version = r.read_u32_le()
@@ -254,7 +267,7 @@ pub fn scan_segment_counts(bytes : Bytes) -> GcSegmentCounts raise LfError {
     raise LfError::Malformed("unsupported version", 4)
   }
   let mut data_count = 0
-  let mut data_declared : Int? = None
+  let mut data_declared : Int32? = None
   let mut data_count_offset = 0
   let mut data_segments = 0
   let mut data_present = false
@@ -273,16 +286,22 @@ pub fn scan_segment_counts(bytes : Bytes) -> GcSegmentCounts raise LfError {
     }
     // 13 = tag 节，属于异常处理提案；按不支持特性拒绝（LF-E002）。
     if id == 13 {
-      raise LfError::Unsupported("exception handling (tag section)", section_start)
+      raise LfError::Unsupported(
+        "exception handling (tag section)", section_start,
+      )
     }
     if id < 1 || id > 12 {
-      raise LfError::Malformed("unknown section id " + id.to_string(), section_start)
+      raise LfError::Malformed(
+        "unknown section id " + id.to_string(),
+        section_start,
+      )
     }
     // 节序与重复检查：规范物理秩必须严格递增；秩持平或回退即重复或乱序。
     let rank = section_rank(id)
     if rank <= last_rank {
       raise LfError::Malformed(
-        "section out of order: " + section_name(id), section_start,
+        "section out of order: " + section_name(id),
+        section_start,
       )
     }
     last_rank = rank
@@ -291,7 +310,8 @@ pub fn scan_segment_counts(bytes : Bytes) -> GcSegmentCounts raise LfError {
       let declared = read_u32_seg(pr, payload_start)
       if !pr.at_end() {
         raise LfError::Malformed(
-          "trailing bytes in data count section", payload_start + pr.offset(),
+          "trailing bytes in data count section",
+          payload_start + pr.offset(),
         )
       }
       data_count = declared
@@ -319,5 +339,5 @@ pub fn scan_segment_counts(bytes : Bytes) -> GcSegmentCounts raise LfError {
       }
     None => ()
   }
-  { data_count, element_count, element_types }
+  { data_count, element_count, element_types, }
 }

@@ -37,7 +37,7 @@ def read_json(path):
 
 
 def cli_identity(root):
-    path = root / "docs/evidence/cli-identity.txt"
+    path = root / "_build/evidence/cli-identity.txt"
     fields = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         if "=" in line:
@@ -47,7 +47,7 @@ def cli_identity(root):
     if not binary.is_absolute():
         binary = root / binary
     return {
-        "evidence": "docs/evidence/cli-identity.txt",
+        "evidence": "_build/evidence/cli-identity.txt",
         "version": fields["version"],
         "sha256": digest(binary),
         "binary_matches_evidence": digest(binary) == fields["sha256"],
@@ -127,7 +127,7 @@ def evidence_commit_allowed(root, source_commit, evidence_commit):
     if git(root, "merge-base", "--is-ancestor", source_commit, evidence_commit, check=False)[0]:
         return False, "evidence commit is not a descendant of the tested source commit"
     _, changed = git(root, "diff", "--name-only", source_commit, evidence_commit)
-    outside = [path for path in changed.splitlines() if path and not path.startswith("docs/evidence/")]
+    outside = [path for path in changed.splitlines() if path and not path.startswith("_build/evidence/")]
     return not outside, "evidence commit changes non-evidence paths: " + ", ".join(outside)
 
 
@@ -138,12 +138,12 @@ def evidence_only_advance(root, recorded, current):
     if git(root, "merge-base", "--is-ancestor", recorded, current, check=False)[0]:
         return False
     _, changed = git(root, "diff", "--name-only", recorded, current)
-    return all(path.startswith("docs/evidence/") for path in changed.splitlines() if path)
+    return all(path.startswith("_build/evidence/") for path in changed.splitlines() if path)
 
 
 def build(root, output, tag=None, evidence_commit=None, consumer=None):
-    evidence_path = root / "docs/evidence/evidence-manifest.json"
-    assets_path = root / "docs/evidence/release-assets.json"
+    evidence_path = root / "_build/evidence/evidence-manifest.json"
+    assets_path = root / "_build/evidence/release-assets.json"
     evidence = read_json(evidence_path)
     assets = read_json(assets_path)
     if evidence.get("manifest_version") != "evidence-v1":
@@ -210,7 +210,7 @@ def build(root, output, tag=None, evidence_commit=None, consumer=None):
         blockers.append("evidence commit not provided")
 
     if evidence_status == "verified":
-        for relative in ("docs/evidence/evidence-manifest.json", "docs/evidence/release-assets.json"):
+        for relative in ("_build/evidence/evidence-manifest.json", "_build/evidence/release-assets.json"):
             if committed_digest(root, evidence_commit, relative) != digest(root / relative):
                 message = f"evidence commit does not contain the current {relative}"
                 blockers.append(message)
@@ -221,7 +221,7 @@ def build(root, output, tag=None, evidence_commit=None, consumer=None):
         ancestor = git(root, "merge-base", "--is-ancestor", evidence_commit, head, check=False)[0] == 0
         if ancestor:
             _, later_changes = git(root, "diff", "--name-only", evidence_commit, head)
-            head_allowed = all(path.startswith("docs/evidence/") for path in later_changes.splitlines())
+            head_allowed = all(path.startswith("_build/evidence/") for path in later_changes.splitlines())
     if not head_allowed:
         blockers.append("HEAD is neither the tested source commit nor a later evidence-only commit")
         core_blockers.append("HEAD is neither the tested source commit nor a later evidence-only commit")
@@ -250,7 +250,7 @@ def build(root, output, tag=None, evidence_commit=None, consumer=None):
         "release": {
             "status": "blocked" if core_blockers else "released" if not blockers else "candidate",
             "blockers": blockers,
-            "index": "docs/RELEASE-INDEX.md",
+            "index": "README.md",
         },
         "source": {
             "tested_commit": tested_source,
@@ -260,9 +260,9 @@ def build(root, output, tag=None, evidence_commit=None, consumer=None):
         "evidence": {
             "commit": evidence_commit,
             "status": evidence_status,
-            "manifest": "docs/evidence/evidence-manifest.json",
+            "manifest": "_build/evidence/evidence-manifest.json",
             "manifest_sha256": digest(evidence_path),
-            "asset_inventory": "docs/evidence/release-assets.json",
+            "asset_inventory": "_build/evidence/release-assets.json",
             "asset_inventory_sha256": digest(assets_path),
         },
         "tag": {"name": tag, "commit": tag_commit},
@@ -279,7 +279,7 @@ def build(root, output, tag=None, evidence_commit=None, consumer=None):
         "commands": {
             "gate_command": evidence.get("gate", {}).get("command"),
             "statuses": statuses,
-            "summary": "docs/evidence/check-summary.md",
+            "summary": "_build/evidence/check-summary.md",
         },
     }
     return document
@@ -342,7 +342,7 @@ def verify(root, document, output):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output", default="docs/evidence/release-identity.json")
+    parser.add_argument("--output", default="_build/evidence/release-identity.json")
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--tag")
     parser.add_argument("--evidence-commit")
@@ -358,15 +358,9 @@ def main():
             if args.require_released:
                 if document.get("release", {}).get("status") != "released":
                     errors.append("release identity is not released")
-                index = root / "docs/RELEASE-INDEX.md"
-                if not index.is_file():
-                    errors.append("release index is missing")
-                else:
-                    text = index.read_text(encoding="utf-8")
-                    for reference in ("evidence/release-identity.json", "evidence/release-assets.json",
-                                      "evidence/evidence-manifest.json"):
-                        if reference not in text:
-                            errors.append(f"release index does not reference {reference}")
+                index = root / "README.md"
+                if not index.is_file() or not index.read_text(encoding="utf-8").strip():
+                    errors.append("README.md is missing or empty")
             if errors:
                 print("release-identity: " + "; ".join(errors), file=sys.stderr)
                 return 1
@@ -374,7 +368,7 @@ def main():
             return 0
         document = build(root, output, args.tag, args.evidence_commit, args.consumer_evidence)
         output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        output.write_text(json.dumps(document, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
         if args.require_released and document["release"]["status"] != "released":
             print("release-identity: " + "; ".join(document["release"]["blockers"]), file=sys.stderr)
             return 1

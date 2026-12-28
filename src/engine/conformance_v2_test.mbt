@@ -6,12 +6,27 @@ test "classify v2: every G_STATUS maps to its dimension" {
   assert_eq(@engine.classify_status_v2(false, None).name(), "completed")
   assert_eq(@engine.classify_status_v2(true, Some(0)).name(), "guest_trap")
   assert_eq(@engine.classify_status_v2(true, Some(1)).name(), "fuel_exhausted")
-  assert_eq(@engine.classify_status_v2(true, Some(2)).name(), "stack_depth_exceeded")
-  assert_eq(@engine.classify_status_v2(true, Some(3)).name(), "memory_quota_exceeded")
-  assert_eq(@engine.classify_status_v2(true, Some(4)).name(), "table_quota_exceeded")
-  assert_eq(@engine.classify_status_v2(true, Some(5)).name(), "policy_violation_trap")
+  assert_eq(
+    @engine.classify_status_v2(true, Some(2)).name(),
+    "stack_depth_exceeded",
+  )
+  assert_eq(
+    @engine.classify_status_v2(true, Some(3)).name(),
+    "memory_quota_exceeded",
+  )
+  assert_eq(
+    @engine.classify_status_v2(true, Some(4)).name(),
+    "table_quota_exceeded",
+  )
+  assert_eq(
+    @engine.classify_status_v2(true, Some(5)).name(),
+    "policy_violation_trap",
+  )
   assert_eq(@engine.classify_status_v2(true, None).name(), "unclassified_trap")
-  assert_eq(@engine.classify_status_v2(true, Some(9)).name(), "unclassified_trap")
+  assert_eq(
+    @engine.classify_status_v2(true, Some(9)).name(),
+    "unclassified_trap",
+  )
 }
 
 ///|
@@ -45,8 +60,8 @@ fn obs(
   engine : String,
   ret : Int64,
   fuel : Int64,
-  stack : Int,
-  quota : Int,
+  stack : Int32,
+  quota : Int32,
   trace : Int64,
 ) -> @engine.EngineObservation {
   {

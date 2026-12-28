@@ -53,7 +53,12 @@ async fn cmd_gc_cost_sites(argv : Array[String]) -> Int32 {
         print_gc_cost_sites_summary(report)
       }
     }
-    _ => if opts.json { println(text) } else { print_gc_cost_sites_summary(report) }
+    _ =>
+      if opts.json {
+        println(text)
+      } else {
+        print_gc_cost_sites_summary(report)
+      }
   }
   0
 }
@@ -61,11 +66,7 @@ async fn cmd_gc_cost_sites(argv : Array[String]) -> Int32 {
 ///|
 fn print_gc_cost_sites_summary(report : @gcprofile.GcCostSitesReport) -> Unit {
   println(
-    "gc-cost-sites: " +
-    report.cost_model +
-    " (" +
-    report.profile_version +
-    ")",
+    "gc-cost-sites: " + report.cost_model + " (" + report.profile_version + ")",
   )
   println(
     "  status=" +

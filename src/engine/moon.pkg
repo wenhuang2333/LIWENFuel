@@ -7,6 +7,7 @@ import {
 // wasm/wasm-gc/js the imports above are unused by design. Suppress the
 // package-level unused_package warning there instead of dropping the
 // process adapters from the library.
+
 warnings = "-unused_package"
 
 options(

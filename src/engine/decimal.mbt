@@ -19,7 +19,11 @@ pub fn parse_decimal_i64(s : String) -> Int64? {
   if i >= s.length() {
     return None
   }
-  let limit : Int64 = if neg { -9223372036854775808L } else { 9223372036854775807L }
+  let limit : Int64 = if neg {
+    -9223372036854775808L
+  } else {
+    9223372036854775807L
+  }
   let cutoff = limit / 10L
   let cutlim = if neg { -(limit % 10L) } else { limit % 10L }
   while i < s.length() {

@@ -24,7 +24,7 @@ test "component graph reads the real moonbit add component" {
   let entry = graph.core_modules[0]
   assert_eq(
     entry.sha256,
-    @cert.sha256_hex(bytes[entry.offset : entry.offset + entry.bytes].to_owned()),
+    @cert.sha256_hex(bytes[entry.offset:entry.offset + entry.bytes].to_owned()),
   )
   assert_eq(graph.core_instances.length(), 1)
   assert_eq(graph.core_instances[0].module_index, 0)

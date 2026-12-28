@@ -5,16 +5,18 @@
 /// `orig_sha256` / `erased_sha256`。
 ///
 /// 常量取自 FIPS 180-4。
-fn k_table() -> Array[Int] {
+fn k_table() -> Array[Int32] {
   [
-  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+    0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+    0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+    0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+    0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+    0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+    0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+    0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+    0xc67178f2,
   ]
 }
 
@@ -22,11 +24,11 @@ fn k_table() -> Array[Int] {
 /// SHA-256 摘要上下文。
 pub struct Sha256 {
   /// 8 个状态字
-  h : Array[Int]
+  h : Array[Int32]
   /// 消息缓冲区（64 字节块）
   buffer : Array[Byte]
   /// 缓冲区已填字节数
-  mut buffered : Int
+  mut buffered : Int32
   /// 已处理的总字节数（64 位，避免长输入溢出）
   mut total_len : Int64
 }
@@ -36,8 +38,8 @@ pub struct Sha256 {
 pub fn Sha256::new() -> Sha256 {
   {
     h: [
-      0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-      0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+      0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+      0x5be0cd19,
     ],
     buffer: Array::make(64, b'\x00'),
     buffered: 0,
@@ -47,13 +49,13 @@ pub fn Sha256::new() -> Sha256 {
 
 ///|
 /// 32 位右旋（逻辑右移，不保留符号位）。
-fn rotr(x : Int, n : Int) -> Int {
+fn rotr(x : Int32, n : Int32) -> Int32 {
   (x.reinterpret_as_uint() >> n).reinterpret_as_int() | (x << (32 - n))
 }
 
 ///|
 /// 32 位逻辑右移。
-fn shr(x : Int, n : Int) -> Int {
+fn shr(x : Int32, n : Int32) -> Int32 {
   (x.reinterpret_as_uint() >> n).reinterpret_as_int()
 }
 
@@ -79,17 +81,17 @@ fn Sha256::compress(self : Sha256) -> Unit {
   let w = Array::make(64, 0)
   let mut t = 0
   while t < 16 {
-    w[t] = ((self.buffer[t * 4].to_int() << 24) |
+    w[t] = (self.buffer[t * 4].to_int() << 24) |
       (self.buffer[t * 4 + 1].to_int() << 16) |
       (self.buffer[t * 4 + 2].to_int() << 8) |
-      self.buffer[t * 4 + 3].to_int())
+      self.buffer[t * 4 + 3].to_int()
     t = t + 1
   }
   let mut t = 16
   while t < 64 {
     let s0 = rotr(w[t - 15], 7) ^ rotr(w[t - 15], 18) ^ shr(w[t - 15], 3)
     let s1 = rotr(w[t - 2], 17) ^ rotr(w[t - 2], 19) ^ shr(w[t - 2], 10)
-    w[t] = (w[t - 16] + s0 + w[t - 7] + s1)
+    w[t] = w[t - 16] + s0 + w[t - 7] + s1
     t = t + 1
   }
   let k = k_table()
@@ -104,19 +106,19 @@ fn Sha256::compress(self : Sha256) -> Unit {
   let mut i = 0
   while i < 64 {
     let s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)
-    let ch = (e & f) ^ ((e.lnot()) & g)
-    let temp1 = (hh + s1 + ch + k[i] + w[i])
+    let ch = (e & f) ^ (e.lnot() & g)
+    let temp1 = hh + s1 + ch + k[i] + w[i]
     let s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)
     let maj = (a & b) ^ (a & c) ^ (b & c)
     let temp2 = s0 + maj
     hh = g
     g = f
     f = e
-    e = (d + temp1)
+    e = d + temp1
     d = c
     c = b
     b = a
-    a = (temp1 + temp2)
+    a = temp1 + temp2
     i = i + 1
   }
   self.h[0] = self.h[0] + a
@@ -187,7 +189,9 @@ pub fn sha256_hex(data : Bytes) -> String {
 ///|
 /// 把字节串写成小写十六进制字符串。
 pub fn to_hex(data : Bytes) -> String {
-  let chars : Array[Char] = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f']
+  let chars : Array[Char] = [
+    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f',
+  ]
   let out = StringBuilder()
   for b in data.to_array() {
     let v = b.to_int()

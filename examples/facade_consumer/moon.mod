@@ -9,6 +9,6 @@ preferred_target = "native"
 description = "A consumer module that imports only the LIWENFuel facade package"
 
 import {
-  "zhanshishan/liwenfuel@0.5.0",
+  "zhanshishan/liwenfuel@0.5.1",
   "moonbitlang/x@0.5.6",
 }

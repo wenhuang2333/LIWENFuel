@@ -14,15 +14,19 @@
 pub const GC_COST_RECHECK_SCHEMA_VERSION : String = "gc-cost-recheck-v1"
 
 ///|
-pub const GC_COST_MODEL_MAX_BYTES : Int = 1048576
+pub const GC_COST_MODEL_MAX_BYTES : Int32 = 1048576
 
 ///|
-pub const GC_COST_MODEL_MAX_RULES : Int = 64
+pub const GC_COST_MODEL_MAX_RULES : Int32 = 64
 
 ///|
 /// 第二实现的静态规则构造器。字段口径与 `gccost.mbt` 相同，但由本文件
 /// 独立填写，不复用第一实现的构造器。
-fn gcc2_static_rule(subopcode : Int, name : String, cost : Int) -> GcCostRule {
+fn gcc2_static_rule(
+  subopcode : Int32,
+  name : String,
+  cost : Int32,
+) -> GcCostRule {
   {
     subopcode,
     name,
@@ -40,11 +44,11 @@ fn gcc2_static_rule(subopcode : Int, name : String, cost : Int) -> GcCostRule {
 ///|
 /// 第二实现的动态规则构造器。
 fn gcc2_dynamic_rule(
-  subopcode : Int,
+  subopcode : Int32,
   name : String,
   operand : String,
-  base : Int,
-  per_unit : Int,
+  base : Int32,
+  per_unit : Int32,
 ) -> GcCostRule {
   {
     subopcode,
@@ -63,10 +67,10 @@ fn gcc2_dynamic_rule(
 ///|
 /// 第二实现的立即数计数规则构造器；操作数文本固定为 `-`。
 fn gcc2_immediate_rule(
-  subopcode : Int,
+  subopcode : Int32,
   name : String,
-  base : Int,
-  per_unit : Int,
+  base : Int32,
+  per_unit : Int32,
 ) -> GcCostRule {
   {
     subopcode,
@@ -164,7 +168,7 @@ fn gcc2_host_recorded() -> Array[String] {
 }
 
 ///|
-fn gcc2_ready_count(rules : Array[GcCostRule]) -> Int {
+fn gcc2_ready_count(rules : Array[GcCostRule]) -> Int32 {
   let mut count = 0
   for rule in rules {
     if rule.receipt_ready {
@@ -192,7 +196,7 @@ fn gcc2_cost_canonical(
   cost_model : String,
   status : String,
   core_cost_model : String,
-  total_instructions : Int,
+  total_instructions : Int32,
   rules : Array[GcCostRule],
   ledgers : Array[String],
   host_recorded : Array[String],
@@ -281,7 +285,7 @@ pub fn gc2_cost_model_sha256_for(profile_version : String) -> String? {
 ///|
 /// 一条成本模型差异。`index` 对规则差异是规则序号，对报告级差异是 -1。
 pub(all) struct GcCostMismatch {
-  index : Int
+  index : Int32
   field : String
   expected : String
   actual : String
@@ -296,10 +300,10 @@ pub(all) struct GcCostCheckReport {
   status : String
   expected_model_sha256 : String
   actual_model_sha256 : String
-  expected_rules : Int
-  actual_rules : Int
-  expected_receipt_ready_rules : Int
-  actual_receipt_ready_rules : Int
+  expected_rules : Int32
+  actual_rules : Int32
+  expected_receipt_ready_rules : Int32
+  actual_receipt_ready_rules : Int32
   mismatches : Array[GcCostMismatch]
   recheck_sha256 : String
 }
@@ -347,23 +351,21 @@ pub fn GcCostCheckReport::canonical(self : GcCostCheckReport) -> String {
 pub fn GcCostCheckReport::to_json(self : GcCostCheckReport) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
-  b.write_string(
-    "  \"schema_version\": " + json_q(self.schema_version) + ",\n",
-  )
+  b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
   b.write_string(
     "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
   )
   b.write_string("  \"cost_model\": " + json_q(self.cost_model) + ",\n")
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
   b.write_string(
-    "  \"expected_model_sha256\": " +
-    json_q(self.expected_model_sha256) +
-    ",\n",
+    "  \"expected_model_sha256\": " + json_q(self.expected_model_sha256) + ",\n",
   )
   b.write_string(
     "  \"actual_model_sha256\": " + json_q(self.actual_model_sha256) + ",\n",
   )
-  b.write_string("  \"expected_rules\": " + self.expected_rules.to_string() + ",\n")
+  b.write_string(
+    "  \"expected_rules\": " + self.expected_rules.to_string() + ",\n",
+  )
   b.write_string("  \"actual_rules\": " + self.actual_rules.to_string() + ",\n")
   b.write_string(
     "  \"expected_receipt_ready_rules\": " +
@@ -397,34 +399,29 @@ pub fn GcCostCheckReport::to_json(self : GcCostCheckReport) -> String {
 ///|
 fn gcc2_cmp(
   out : Array[GcCostMismatch],
-  index : Int,
+  index : Int32,
   field : String,
   expected : String,
   actual : String,
 ) -> Unit {
   if expected != actual {
-    out.push({
-      index: index,
-      field: field,
-      expected: expected,
-      actual: actual,
-    })
+    out.push({ index, field, expected, actual, })
   }
 }
 
 ///|
 fn gcc2_cmp_int(
   out : Array[GcCostMismatch],
-  index : Int,
+  index : Int32,
   field : String,
-  expected : Int,
-  actual : Int,
+  expected : Int32,
+  actual : Int32,
 ) -> Unit {
   gcc2_cmp(out, index, field, expected.to_string(), actual.to_string())
 }
 
 ///|
-fn gcc2_min(a : Int, b : Int) -> Int {
+fn gcc2_min(a : Int32, b : Int32) -> Int32 {
   if a < b {
     a
   } else {
@@ -452,7 +449,8 @@ pub fn gc_cost_check_for(
     Some(value) => value
     None => gc2_cost_rules()
   }
-  let (expected_model, expected_status) = match gcc2_model_header(profile_version) {
+  let (expected_model, expected_status) = match
+    gcc2_model_header(profile_version) {
     Some(value) => value
     None => ("", "")
   }
@@ -480,16 +478,29 @@ pub fn gc_cost_check_for(
   )
   let mismatches : Array[GcCostMismatch] = []
   gcc2_cmp(mismatches, -1, "model_sha256", model.model_sha256, declared_sha)
-  gcc2_cmp(mismatches, -1, "profile_version", model.profile_version, profile_version)
+  gcc2_cmp(
+    mismatches,
+    -1,
+    "profile_version",
+    model.profile_version,
+    profile_version,
+  )
   gcc2_cmp(mismatches, -1, "cost_model", model.cost_model, expected_model)
   gcc2_cmp(mismatches, -1, "status", model.status, expected_status)
   gcc2_cmp(mismatches, -1, "core_cost_model", model.core_cost_model, "cost-v1")
   gcc2_cmp_int(
-    mismatches, -1, "total_instructions", model.total_instructions,
+    mismatches,
+    -1,
+    "total_instructions",
+    model.total_instructions,
     gc2_cost_rules().length(),
   )
   gcc2_cmp_int(
-    mismatches, -1, "defined_rules", model.defined_rules, rules.length(),
+    mismatches,
+    -1,
+    "defined_rules",
+    model.defined_rules,
+    rules.length(),
   )
   gcc2_cmp_int(
     mismatches,
@@ -499,7 +510,11 @@ pub fn gc_cost_check_for(
     ready,
   )
   gcc2_cmp_int(
-    mismatches, -1, "ledgers.length", model.ledgers.length(), ledgers.length(),
+    mismatches,
+    -1,
+    "ledgers.length",
+    model.ledgers.length(),
+    ledgers.length(),
   )
   let ledger_count = gcc2_min(model.ledgers.length(), ledgers.length())
   let mut li = 0
@@ -520,7 +535,10 @@ pub fn gc_cost_check_for(
     model.host_recorded.length(),
     host_recorded.length(),
   )
-  let host_count = gcc2_min(model.host_recorded.length(), host_recorded.length())
+  let host_count = gcc2_min(
+    model.host_recorded.length(),
+    host_recorded.length(),
+  )
   let mut hi = 0
   while hi < host_count {
     gcc2_cmp(
@@ -533,7 +551,11 @@ pub fn gc_cost_check_for(
     hi = hi + 1
   }
   gcc2_cmp_int(
-    mismatches, -1, "rules.length", model.rules.length(), rules.length(),
+    mismatches,
+    -1,
+    "rules.length",
+    model.rules.length(),
+    rules.length(),
   )
   let rule_count = gcc2_min(model.rules.length(), rules.length())
   let mut i = 0
@@ -542,7 +564,11 @@ pub fn gc_cost_check_for(
     let actual = rules[i]
     let prefix = "rules[" + i.to_string() + "]."
     gcc2_cmp_int(
-      mismatches, i, prefix + "subopcode", expected.subopcode, actual.subopcode,
+      mismatches,
+      i,
+      prefix + "subopcode",
+      expected.subopcode,
+      actual.subopcode,
     )
     gcc2_cmp(mismatches, i, prefix + "name", expected.name, actual.name)
     gcc2_cmp(
@@ -561,7 +587,11 @@ pub fn gc_cost_check_for(
     )
     gcc2_cmp_int(mismatches, i, prefix + "base", expected.base, actual.base)
     gcc2_cmp_int(
-      mismatches, i, prefix + "per_unit", expected.per_unit, actual.per_unit,
+      mismatches,
+      i,
+      prefix + "per_unit",
+      expected.per_unit,
+      actual.per_unit,
     )
     gcc2_cmp(mismatches, i, prefix + "unit", expected.unit, actual.unit)
     gcc2_cmp(
@@ -572,7 +602,11 @@ pub fn gc_cost_check_for(
       actual.zero_length,
     )
     gcc2_cmp(
-      mismatches, i, prefix + "overflow", expected.overflow, actual.overflow,
+      mismatches,
+      i,
+      prefix + "overflow",
+      expected.overflow,
+      actual.overflow,
     )
     gcc2_cmp(
       mismatches,
@@ -590,11 +624,7 @@ pub fn gc_cost_check_for(
     )
     i = i + 1
   }
-  let status = if mismatches.length() == 0 {
-    "verified"
-  } else {
-    "mismatch"
-  }
+  let status = if mismatches.length() == 0 { "verified" } else { "mismatch" }
   let report : GcCostCheckReport = {
     schema_version: GC_COST_RECHECK_SCHEMA_VERSION,
     profile_version,
@@ -610,7 +640,7 @@ pub fn gc_cost_check_for(
     recheck_sha256: "",
   }
   let digest = @cert.sha256_hex(@utf8.encode(report.canonical()))
-  { ..report, recheck_sha256: digest }
+  { ..report, recheck_sha256: digest, }
 }
 
 ///|
@@ -618,12 +648,12 @@ pub fn gc_cost_check_for(
 ///
 /// 只校验字段集合与类型；声明值是否与第二实现一致由 `gc_cost_check`
 /// 逐项比对。未知 `schema_version` 按不支持的格式拒绝，不按当前格式猜测。
-pub fn parse_gc_cost_model(text : String) -> GcCostModelReport raise @wasm.LfError {
+pub fn parse_gc_cost_model(
+  text : String,
+) -> GcCostModelReport raise @wasm.LfError {
   if @utf8.encode(text).length() > GC_COST_MODEL_MAX_BYTES {
     raise @wasm.LfError::LimitExceeded(
-      "GC cost model exceeds " +
-      GC_COST_MODEL_MAX_BYTES.to_string() +
-      " bytes",
+      "GC cost model exceeds " + GC_COST_MODEL_MAX_BYTES.to_string() + " bytes",
     )
   }
   let value = try @json.parse(text, reject_duplicate_keys=true) catch {
@@ -633,18 +663,15 @@ pub fn parse_gc_cost_model(text : String) -> GcCostModelReport raise @wasm.LfErr
   }
   let top = match value {
     Object(fields) => fields
-    _ => raise @wasm.LfError::Malformed(
-      "GC cost model must be a JSON object",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed("GC cost model must be a JSON object", -1)
   }
   planr_require_keys(
     top,
     [
-      "schema_version", "profile_version", "cost_model", "status",
-      "core_cost_model", "total_instructions", "defined_rules",
-      "receipt_ready_rules", "ledgers", "host_recorded", "rules",
-      "model_sha256",
+      "schema_version", "profile_version", "cost_model", "status", "core_cost_model",
+      "total_instructions", "defined_rules", "receipt_ready_rules", "ledgers", "host_recorded",
+      "rules", "model_sha256",
     ],
     "GC cost model",
   )
@@ -657,10 +684,8 @@ pub fn parse_gc_cost_model(text : String) -> GcCostModelReport raise @wasm.LfErr
   }
   let items = match planr_field(top, "rules", "GC cost model") {
     Array(list) => list
-    _ => raise @wasm.LfError::Malformed(
-      "GC cost model.rules must be an array",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed("GC cost model.rules must be an array", -1)
   }
   if items.length() > GC_COST_MODEL_MAX_RULES {
     raise @wasm.LfError::LimitExceeded(
@@ -682,7 +707,9 @@ pub fn parse_gc_cost_model(text : String) -> GcCostModelReport raise @wasm.LfErr
     total_instructions: planr_int(
       top, "total_instructions", "GC cost model", 2147483647.0,
     ),
-    defined_rules: planr_int(top, "defined_rules", "GC cost model", 2147483647.0),
+    defined_rules: planr_int(
+      top, "defined_rules", "GC cost model", 2147483647.0,
+    ),
     receipt_ready_rules: planr_int(
       top, "receipt_ready_rules", "GC cost model", 2147483647.0,
     ),
@@ -694,7 +721,7 @@ pub fn parse_gc_cost_model(text : String) -> GcCostModelReport raise @wasm.LfErr
 }
 
 ///|
-fn costr_rule(item : Json, index : Int) -> GcCostRule raise @wasm.LfError {
+fn costr_rule(item : Json, index : Int32) -> GcCostRule raise @wasm.LfError {
   let what = "GC cost model.rules[" + index.to_string() + "]"
   let fields = match item {
     Object(inner) => inner
@@ -703,8 +730,8 @@ fn costr_rule(item : Json, index : Int) -> GcCostRule raise @wasm.LfError {
   planr_require_keys(
     fields,
     [
-      "subopcode", "name", "source", "operand", "base", "per_unit", "unit",
-      "zero_length", "overflow", "trap_order", "receipt_ready",
+      "subopcode", "name", "source", "operand", "base", "per_unit", "unit", "zero_length",
+      "overflow", "trap_order", "receipt_ready",
     ],
     what,
   )
@@ -742,10 +769,8 @@ fn costr_strings(
 ) -> Array[String] raise @wasm.LfError {
   let items = match planr_field(fields, key, what) {
     Array(list) => list
-    _ => raise @wasm.LfError::Malformed(
-      what + "." + key + " must be an array",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(what + "." + key + " must be an array", -1)
   }
   let out : Array[String] = []
   for item in items {
@@ -776,7 +801,9 @@ fn costr_strings(
 
 ///|
 /// 读取一份已发布成本模型并交给第二实现复查。
-pub fn gc_cost_report_check(text : String) -> GcCostCheckReport raise @wasm.LfError {
+pub fn gc_cost_report_check(
+  text : String,
+) -> GcCostCheckReport raise @wasm.LfError {
   gc_cost_report_check_for(text, GC_PROFILE_VERSION)
 }
 

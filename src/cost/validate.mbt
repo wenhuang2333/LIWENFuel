@@ -49,7 +49,7 @@ pub fn validate_cost_model(m : CostModel) -> Unit raise @wasm.LfError {
 
 ///|
 /// CT-1 适用的操作码：控制转移类。
-fn is_ct1_opcode(opcode : Int) -> Bool {
+fn is_ct1_opcode(opcode : Int32) -> Bool {
   match opcode {
     0x0C => true // br
     0x0D => true // br_if

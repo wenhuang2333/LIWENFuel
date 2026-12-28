@@ -43,7 +43,7 @@ def schema_ok(document, schema_name):
         import jsonschema
     except ImportError:
         return True
-    schema = json.loads((ROOT / "docs/schema" / schema_name).read_text())
+    schema = json.loads((ROOT / "contracts/schemas" / schema_name).read_text())
     try:
         jsonschema.validate(document, schema)
         return True

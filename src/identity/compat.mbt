@@ -16,7 +16,7 @@
 pub const IDENTITY_COMPAT_SCHEMA_VERSION : String = "identity-compat-v1"
 
 ///|
-pub const IDENTITY_VECTOR_MAX_BYTES : Int = 1048576
+pub const IDENTITY_VECTOR_MAX_BYTES : Int32 = 1048576
 
 ///|
 pub(all) suberror IdentityCompatError {
@@ -80,13 +80,13 @@ pub(all) struct IdentityCompatReport {
   formats : Array[FormatCompatEntry]
   /// 运行时适配器的存续与能力位变化，顺序同上
   adapters : Array[AdapterCompatEntry]
-  unchanged_entries : Int
-  added_entries : Int
-  incompatible_entries : Int
+  unchanged_entries : Int32
+  added_entries : Int32
+  incompatible_entries : Int32
   /// 参考清单中存在、当前构建已不再发布的格式数
-  incompatible_formats : Int
+  incompatible_formats : Int32
   /// 消失或能力位变化的适配器数
-  incompatible_adapters : Int
+  incompatible_adapters : Int32
 }
 
 ///|
@@ -182,7 +182,7 @@ pub fn compare_identity_formats(
     if !found {
       changes.push("added")
     }
-    entries.push({ id: item.id, changes })
+    entries.push({ id: item.id, changes, })
   }
   for r in reference {
     let mut found = false
@@ -192,7 +192,7 @@ pub fn compare_identity_formats(
       }
     }
     if !found {
-      entries.push({ id: r.id, changes: ["removed"] })
+      entries.push({ id: r.id, changes: ["removed"], })
     }
   }
   entries
@@ -299,11 +299,7 @@ pub fn compare_identity_adapters(
       }
     }
     if !found {
-      entries.push({
-        id: r.id,
-        changes: ["removed"],
-        changed_capabilities: [],
-      })
+      entries.push({ id: r.id, changes: ["removed"], changed_capabilities: [], })
     }
   }
   entries
@@ -382,7 +378,10 @@ fn compat_require_keys(
 ) -> Unit raise IdentityCompatError {
   if fields.length() != keys.length() {
     raise IdentityCompatMalformed(
-      what + " has " + fields.length().to_string() + " fields, expected " +
+      what +
+      " has " +
+      fields.length().to_string() +
+      " fields, expected " +
       keys.length().to_string(),
     )
   }
@@ -427,7 +426,10 @@ fn compat_string(
 }
 
 ///|
-fn reject_compat_control(value : String, what : String) -> Unit raise IdentityCompatError {
+fn reject_compat_control(
+  value : String,
+  what : String,
+) -> Unit raise IdentityCompatError {
   for i in 0..<value.length() {
     let c = value[i].to_int()
     if c < 0x20 || c == 0x7F {
@@ -447,13 +449,17 @@ fn compat_hex64(
 ) -> String raise IdentityCompatError {
   let value = compat_string(fields, key, what)
   if value.length() != 64 {
-    raise IdentityCompatMalformed(what + "." + key + " must be 64 lowercase hex")
+    raise IdentityCompatMalformed(
+      what + "." + key + " must be 64 lowercase hex",
+    )
   }
   for i in 0..<64 {
     let c = value[i].to_int()
     let ok = (c >= 0x30 && c <= 0x39) || (c >= 0x61 && c <= 0x66)
     if !ok {
-      raise IdentityCompatMalformed(what + "." + key + " must be 64 lowercase hex")
+      raise IdentityCompatMalformed(
+        what + "." + key + " must be 64 lowercase hex",
+      )
     }
   }
   value
@@ -473,9 +479,13 @@ fn compat_bool(
 }
 
 ///|
-fn compat_parse_identities(items : Array[Json]) -> Array[IdentityEntry] raise IdentityCompatError {
+fn compat_parse_identities(
+  items : Array[Json],
+) -> Array[IdentityEntry] raise IdentityCompatError {
   if items.length() > 64 {
-    raise IdentityCompatResourceLimit("identity manifest has too many identities")
+    raise IdentityCompatResourceLimit(
+      "identity manifest has too many identities",
+    )
   }
   let out : Array[IdentityEntry] = []
   let kinds : Array[String] = []
@@ -484,7 +494,11 @@ fn compat_parse_identities(items : Array[Json]) -> Array[IdentityEntry] raise Id
       Object(inner) => inner
       _ => raise IdentityCompatMalformed("identities entry is not an object")
     }
-    compat_require_keys(f, ["kind", "id", "status", "sha256"], "identities entry")
+    compat_require_keys(
+      f,
+      ["kind", "id", "status", "sha256"],
+      "identities entry",
+    )
     let kind = compat_string(f, "kind", "identities entry")
     for seen in kinds {
       if seen == kind {
@@ -503,7 +517,9 @@ fn compat_parse_identities(items : Array[Json]) -> Array[IdentityEntry] raise Id
 }
 
 ///|
-fn compat_parse_formats(items : Array[Json]) -> Array[FormatEntry] raise IdentityCompatError {
+fn compat_parse_formats(
+  items : Array[Json],
+) -> Array[FormatEntry] raise IdentityCompatError {
   if items.length() > 64 {
     raise IdentityCompatResourceLimit("identity manifest has too many formats")
   }
@@ -522,16 +538,15 @@ fn compat_parse_formats(items : Array[Json]) -> Array[FormatEntry] raise Identit
       }
     }
     ids.push(id)
-    out.push({
-      id,
-      purpose: compat_string(f, "purpose", "formats entry"),
-    })
+    out.push({ id, purpose: compat_string(f, "purpose", "formats entry"), })
   }
   out
 }
 
 ///|
-fn compat_parse_levels(items : Array[Json]) -> Array[VerificationLevel] raise IdentityCompatError {
+fn compat_parse_levels(
+  items : Array[Json],
+) -> Array[VerificationLevel] raise IdentityCompatError {
   if items.length() > 16 {
     raise IdentityCompatResourceLimit("identity manifest has too many levels")
   }
@@ -540,7 +555,10 @@ fn compat_parse_levels(items : Array[Json]) -> Array[VerificationLevel] raise Id
   for item in items {
     let f = match item {
       Object(inner) => inner
-      _ => raise IdentityCompatMalformed("verification_levels entry is not an object")
+      _ =>
+        raise IdentityCompatMalformed(
+          "verification_levels entry is not an object",
+        )
     }
     compat_require_keys(f, ["id", "scope"], "verification_levels entry")
     let id = compat_string(f, "id", "verification_levels entry")
@@ -563,14 +581,19 @@ fn compat_parse_evidence(
   items : Array[Json],
 ) -> Array[EvidenceCapability] raise IdentityCompatError {
   if items.length() > 16 {
-    raise IdentityCompatResourceLimit("identity manifest has too many evidence capabilities")
+    raise IdentityCompatResourceLimit(
+      "identity manifest has too many evidence capabilities",
+    )
   }
   let out : Array[EvidenceCapability] = []
   let ids : Array[String] = []
   for item in items {
     let f = match item {
       Object(inner) => inner
-      _ => raise IdentityCompatMalformed("evidence_capabilities entry is not an object")
+      _ =>
+        raise IdentityCompatMalformed(
+          "evidence_capabilities entry is not an object",
+        )
     }
     compat_require_keys(f, ["id", "format"], "evidence_capabilities entry")
     let id = compat_string(f, "id", "evidence_capabilities entry")
@@ -589,7 +612,9 @@ fn compat_parse_evidence(
 }
 
 ///|
-fn compat_parse_adapters(items : Array[Json]) -> Array[AdapterEntry] raise IdentityCompatError {
+fn compat_parse_adapters(
+  items : Array[Json],
+) -> Array[AdapterEntry] raise IdentityCompatError {
   if items.length() > 16 {
     raise IdentityCompatResourceLimit("identity manifest has too many adapters")
   }
@@ -603,9 +628,8 @@ fn compat_parse_adapters(items : Array[Json]) -> Array[AdapterEntry] raise Ident
     compat_require_keys(
       f,
       [
-        "id", "same_instance_execution", "pre_execution_budget",
-        "post_execution_ledger", "trap_classification", "memory_limit",
-        "wall_clock_limit",
+        "id", "same_instance_execution", "pre_execution_budget", "post_execution_ledger",
+        "trap_classification", "memory_limit", "wall_clock_limit",
       ],
       "adapters entry",
     )
@@ -618,10 +642,18 @@ fn compat_parse_adapters(items : Array[Json]) -> Array[AdapterEntry] raise Ident
     ids.push(id)
     out.push({
       id,
-      same_instance_execution: compat_bool(f, "same_instance_execution", "adapters entry"),
-      pre_execution_budget: compat_bool(f, "pre_execution_budget", "adapters entry"),
-      post_execution_ledger: compat_bool(f, "post_execution_ledger", "adapters entry"),
-      trap_classification: compat_bool(f, "trap_classification", "adapters entry"),
+      same_instance_execution: compat_bool(
+        f, "same_instance_execution", "adapters entry",
+      ),
+      pre_execution_budget: compat_bool(
+        f, "pre_execution_budget", "adapters entry",
+      ),
+      post_execution_ledger: compat_bool(
+        f, "post_execution_ledger", "adapters entry",
+      ),
+      trap_classification: compat_bool(
+        f, "trap_classification", "adapters entry",
+      ),
       memory_limit: compat_bool(f, "memory_limit", "adapters entry"),
       wall_clock_limit: compat_bool(f, "wall_clock_limit", "adapters entry"),
     })
@@ -637,19 +669,26 @@ fn compat_parse_strings(
 ) -> Array[String] raise IdentityCompatError {
   let items = compat_array(fields, key, what)
   if items.length() > 32 {
-    raise IdentityCompatResourceLimit(what + "." + key + " has too many entries")
+    raise IdentityCompatResourceLimit(
+      what + "." + key + " has too many entries",
+    )
   }
   let out : Array[String] = []
   for item in items {
     match item {
       String(value) => {
         if value.length() > 256 {
-          raise IdentityCompatResourceLimit(what + "." + key + " entry is too long")
+          raise IdentityCompatResourceLimit(
+            what + "." + key + " entry is too long",
+          )
         }
         reject_compat_control(value, what + "." + key)
         out.push(value)
       }
-      _ => raise IdentityCompatMalformed(what + "." + key + " entry must be a string")
+      _ =>
+        raise IdentityCompatMalformed(
+          what + "." + key + " entry must be a string",
+        )
     }
   }
   out
@@ -657,10 +696,14 @@ fn compat_parse_strings(
 
 ///|
 /// 解析并自校验一份参考身份清单。
-pub fn parse_identity_manifest(text : String) -> IdentityManifest raise IdentityCompatError {
+pub fn parse_identity_manifest(
+  text : String,
+) -> IdentityManifest raise IdentityCompatError {
   if @utf8.encode(text).length() > IDENTITY_VECTOR_MAX_BYTES {
     raise IdentityCompatResourceLimit(
-      "identity vector exceeds " + IDENTITY_VECTOR_MAX_BYTES.to_string() + " bytes",
+      "identity vector exceeds " +
+      IDENTITY_VECTOR_MAX_BYTES.to_string() +
+      " bytes",
     )
   }
   let value = try @json.parse(text, reject_duplicate_keys=true) catch {
@@ -675,9 +718,9 @@ pub fn parse_identity_manifest(text : String) -> IdentityManifest raise Identity
   compat_require_keys(
     top,
     [
-      "schema_version", "tool", "spec", "identities", "formats",
-      "verification_levels", "evidence_capabilities", "adapters",
-      "observation_phases", "incomparability", "manifest_sha256",
+      "schema_version", "tool", "spec", "identities", "formats", "verification_levels",
+      "evidence_capabilities", "adapters", "observation_phases", "incomparability",
+      "manifest_sha256",
     ],
     "identity vector",
   )
@@ -687,28 +730,30 @@ pub fn parse_identity_manifest(text : String) -> IdentityManifest raise Identity
   }
   let tool = compat_string(top, "tool", "identity vector")
   let spec = compat_string(top, "spec", "identity vector")
-  let identities = compat_parse_identities(compat_array(top, "identities", "identity vector"))
-  let formats = compat_parse_formats(compat_array(top, "formats", "identity vector"))
+  let identities = compat_parse_identities(
+    compat_array(top, "identities", "identity vector"),
+  )
+  let formats = compat_parse_formats(
+    compat_array(top, "formats", "identity vector"),
+  )
   let levels = compat_parse_levels(
     compat_array(top, "verification_levels", "identity vector"),
   )
   let evidence = compat_parse_evidence(
     compat_array(top, "evidence_capabilities", "identity vector"),
   )
-  let adapters = compat_parse_adapters(compat_array(top, "adapters", "identity vector"))
-  let phases = compat_parse_strings(top, "observation_phases", "identity vector")
-  let incomparable = compat_parse_strings(top, "incomparability", "identity vector")
+  let adapters = compat_parse_adapters(
+    compat_array(top, "adapters", "identity vector"),
+  )
+  let phases = compat_parse_strings(
+    top, "observation_phases", "identity vector",
+  )
+  let incomparable = compat_parse_strings(
+    top, "incomparability", "identity vector",
+  )
   let digest = compat_hex64(top, "manifest_sha256", "identity vector")
   let canonical = identity_canonical_for(
-    schema,
-    tool,
-    spec,
-    identities,
-    formats,
-    levels,
-    evidence,
-    adapters,
-    phases,
+    schema, tool, spec, identities, formats, levels, evidence, adapters, phases,
     incomparable,
   )
   let actual = @cert.sha256_hex(@utf8.encode(canonical))
@@ -737,9 +782,7 @@ pub fn parse_identity_manifest(text : String) -> IdentityManifest raise Identity
 pub fn IdentityCompatReport::to_json(self : IdentityCompatReport) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
-  b.write_string(
-    "  \"schema_version\": " + json_q(self.schema_version) + ",\n",
-  )
+  b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
   b.write_string(
     "  \"reference_manifest_sha256\": " +
     json_q(self.reference_manifest_sha256) +
@@ -820,13 +863,19 @@ pub fn IdentityCompatReport::to_json(self : IdentityCompatReport) -> String {
     "  \"added_entries\": " + self.added_entries.to_string() + ",\n",
   )
   b.write_string(
-    "  \"incompatible_entries\": " + self.incompatible_entries.to_string() + ",\n",
+    "  \"incompatible_entries\": " +
+    self.incompatible_entries.to_string() +
+    ",\n",
   )
   b.write_string(
-    "  \"incompatible_formats\": " + self.incompatible_formats.to_string() + ",\n",
+    "  \"incompatible_formats\": " +
+    self.incompatible_formats.to_string() +
+    ",\n",
   )
   b.write_string(
-    "  \"incompatible_adapters\": " + self.incompatible_adapters.to_string() + "\n",
+    "  \"incompatible_adapters\": " +
+    self.incompatible_adapters.to_string() +
+    "\n",
   )
   b.write_string("}\n")
   b.to_string()

@@ -1,1 +1,0 @@
-reference-receipt: 24/24 cases passed

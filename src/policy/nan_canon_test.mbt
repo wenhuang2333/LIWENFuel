@@ -3,7 +3,10 @@
 
 ///|
 /// 检查一段指令序列的操作码。
-fn t_assert_opcodes(instrs : Array[@wasm.Instr], expected : Array[Int]) -> Unit raise {
+fn t_assert_opcodes(
+  instrs : Array[@wasm.Instr],
+  expected : Array[Int32],
+) -> Unit raise {
   assert_eq(instrs.length(), expected.length())
   let mut i = 0
   while i < instrs.length() {
@@ -46,8 +49,10 @@ test "rewrite inserts only after class A and B opcodes" {
     t_op(0xBB), // promote_f32  (B)
     t_op(0x0B),
   ])
-  let elided : Map[Int, Bool] = Map([])
-  let (rewritten, inserted) = @policy.rewrite_body_nan_canon(body, 10, 20, elided)
+  let elided : Map[Int32, Bool] = Map([])
+  let (rewritten, inserted) = @policy.rewrite_body_nan_canon(
+    body, 10, 20, elided,
+  )
   assert_eq(inserted, 4)
   assert_eq(rewritten.instrs.length(), 14)
   let mut c32 = 0
@@ -72,9 +77,11 @@ test "rewrite inserts only after class A and B opcodes" {
 ///|
 test "elided indices suppress canonicalization" {
   let body = t_body([t_op(0x92), t_op(0x0B)])
-  let elided : Map[Int, Bool] = Map([])
+  let elided : Map[Int32, Bool] = Map([])
   elided.set(0, true)
-  let (rewritten, inserted) = @policy.rewrite_body_nan_canon(body, 10, 20, elided)
+  let (rewritten, inserted) = @policy.rewrite_body_nan_canon(
+    body, 10, 20, elided,
+  )
   assert_eq(inserted, 0)
   assert_eq(rewritten.instrs.length(), 2)
 }
@@ -92,7 +99,7 @@ test "rewritten module with canonical helpers re-encodes and decodes" {
     t_op(0x92), // f32.add
     t_op(0x0B),
   ])
-  let elided : Map[Int, Bool] = Map([])
+  let elided : Map[Int32, Bool] = Map([])
   let (rewritten, inserted) = @policy.rewrite_body_nan_canon(main, 1, 2, elided)
   assert_eq(inserted, 1)
   // 插入的 call 在 f32.add 之后、函数 end 之前；补一个 drop 保持栈平衡。

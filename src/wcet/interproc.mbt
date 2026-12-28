@@ -7,10 +7,10 @@
 ///|
 /// 单函数摘要（`bound-v2` 的三维符号摘要）。
 pub(all) struct FuncSummaryV2 {
-  func_index : Int
+  func_index : Int32
   bounded : Bool
   fuel_poly : PolyExpr?
-  max_depth : Int
+  max_depth : Int32
   max_mem_pages : Int64
   loop_proofs : Array[AffineLoopProof]
   unbounded : UnboundedExplanation?
@@ -37,22 +37,22 @@ pub fn WcetUnbounded::describe(self : WcetUnbounded) -> String {
 priv struct WcetState {
   m : @wasm.Module
   cm : @cost.CostModel
-  imported : Int
+  imported : Int32
   cg : @cfg.CallGraph
   mode : @cost.StackLimitMode
   proofs : Array[AffineLoopProof]
-  depth_memo : Array[Int?]
+  depth_memo : Array[Int32?]
   depth_visiting : Array[Bool]
 }
 
 ///|
 /// 单次调用分析上下文。
 priv struct FuncCtx {
-  abs_idx : Int
+  abs_idx : Int32
   tree : @cfg.RegionTree
   instrs : Array[@wasm.Instr]
   param_types : Array[Byte]
-  writes : Array[Int]
+  writes : Array[Int32]
   domain : Array[ParamRange?]
   chain : Array[String]
 }
@@ -68,7 +68,7 @@ priv struct Contrib {
 /// 实参表达式：参数或常数。
 priv enum ArgExpr {
   ArgConst(Int64)
-  ArgParam(Int)
+  ArgParam(Int32)
 }
 
 // ---------------------------------------------------------------------------
@@ -119,9 +119,8 @@ fn wpceil(atom : SymAtom, d : Int64) -> PolyExpr raise WcetUnbounded {
 ///|
 fn wpsubst(e : PolyExpr, env : Array[PolyExpr]) -> PolyExpr raise WcetUnbounded {
   try poly_subst(e, env) catch {
-    PolyError::MissingParam(i) => raise WcetUnbounded::WcetPoly(
-      PolyError::MissingParam(i),
-    )
+    PolyError::MissingParam(i) =>
+      raise WcetUnbounded::WcetPoly(PolyError::MissingParam(i))
     err => raise poly_to_wcet(err)
   } noraise {
     x => x
@@ -130,12 +129,12 @@ fn wpsubst(e : PolyExpr, env : Array[PolyExpr]) -> PolyExpr raise WcetUnbounded 
 
 ///|
 fn zero_contrib() -> Contrib {
-  { fuel: poly_zero(), mem: poly_zero() }
+  { fuel: poly_zero(), mem: poly_zero(), }
 }
 
 ///|
 fn add_contrib(a : Contrib, b : Contrib) -> Contrib raise WcetUnbounded {
-  { fuel: wpadd(a.fuel, b.fuel), mem: wpadd(a.mem, b.mem) }
+  { fuel: wpadd(a.fuel, b.fuel), mem: wpadd(a.mem, b.mem), }
 }
 
 // ---------------------------------------------------------------------------
@@ -143,12 +142,12 @@ fn add_contrib(a : Contrib, b : Contrib) -> Contrib raise WcetUnbounded {
 // ---------------------------------------------------------------------------
 
 ///|
-fn func_name(abs_idx : Int) -> String {
+fn func_name(abs_idx : Int32) -> String {
   "func#" + abs_idx.to_string()
 }
 
 ///|
-fn chain_with(chain : Array[String], abs_idx : Int) -> Array[String] {
+fn chain_with(chain : Array[String], abs_idx : Int32) -> Array[String] {
   let out : Array[String] = []
   for c in chain {
     out.push(c)
@@ -160,8 +159,8 @@ fn chain_with(chain : Array[String], abs_idx : Int) -> Array[String] {
 ///|
 fn make_explanation(
   reason : String,
-  abs_idx : Int,
-  offset : Int,
+  abs_idx : Int32,
+  offset : Int32,
   opcode : String,
   chain : Array[String],
   detail : String,
@@ -187,22 +186,22 @@ fn[T] stop(e : UnboundedExplanation) -> T raise WcetUnbounded {
 }
 
 ///|
-fn param_types_of(m : @wasm.Module, local_idx : Int) -> Array[Byte] {
+fn param_types_of(m : @wasm.Module, local_idx : Int32) -> Array[Byte] {
   @symbolic.func_param_types(m, local_idx)
 }
 
 ///|
-fn param_count_of(m : @wasm.Module, local_idx : Int) -> Int {
+fn param_count_of(m : @wasm.Module, local_idx : Int32) -> Int32 {
   param_types_of(m, local_idx).length()
 }
 
 ///|
-fn local_of_abs(st : WcetState, abs_idx : Int) -> Int {
+fn local_of_abs(st : WcetState, abs_idx : Int32) -> Int32 {
   abs_idx - st.imported
 }
 
 ///|
-fn is_defined(st : WcetState, abs_idx : Int) -> Bool {
+fn is_defined(st : WcetState, abs_idx : Int32) -> Bool {
   abs_idx >= st.imported && abs_idx < st.imported + st.m.codes.length()
 }
 
@@ -223,11 +222,11 @@ fn initial_memory_pages(m : @wasm.Module) -> Int64 {
 
 ///|
 /// 从导出函数出发的可达函数集合（绝对索引）。
-fn reachable_set(st : WcetState, start : Int) -> Array[Int] {
+fn reachable_set(st : WcetState, start : Int32) -> Array[Int32] {
   let total = st.imported + st.m.codes.length()
   let seen = Array::make(total, false)
-  let order : Array[Int] = []
-  let stack : Array[Int] = [start]
+  let order : Array[Int32] = []
+  let stack : Array[Int32] = [start]
   while stack.length() > 0 {
     let cur = match stack.pop() {
       Some(x) => x
@@ -248,18 +247,18 @@ fn reachable_set(st : WcetState, start : Int) -> Array[Int] {
 
 ///|
 /// 从 `start` 到 `target` 的一条调用路径。
-fn call_path(st : WcetState, start : Int, target : Int) -> Array[String] {
+fn call_path(st : WcetState, start : Int32, target : Int32) -> Array[String] {
   let total = st.imported + st.m.codes.length()
   let parent = Array::make(total, -1)
   let seen = Array::make(total, false)
-  let queue : Array[Int] = [start]
+  let queue : Array[Int32] = [start]
   seen[start] = true
   let mut head = 0
   while head < queue.length() {
     let cur = queue[head]
     head = head + 1
     if cur == target {
-      let rev : Array[Int] = []
+      let rev : Array[Int32] = []
       let mut c = cur
       while c >= 0 {
         rev.push(c)
@@ -286,7 +285,7 @@ fn call_path(st : WcetState, start : Int, target : Int) -> Array[String] {
 
 ///|
 /// 在函数体中找到第一条间接调用指令。
-fn find_indirect(instrs : Array[@wasm.Instr]) -> (@wasm.Instr, Int)? {
+fn find_indirect(instrs : Array[@wasm.Instr]) -> (@wasm.Instr, Int32)? {
   let mut i = 0
   while i < instrs.length() {
     let op = instrs[i].opcode
@@ -302,8 +301,8 @@ fn find_indirect(instrs : Array[@wasm.Instr]) -> (@wasm.Instr, Int)? {
 /// 在函数体中找到一条指向同一 SCC 的调用指令。
 fn find_recursive_call(
   st : WcetState,
-  local_idx : Int,
-) -> (@wasm.Instr, Int)? {
+  local_idx : Int32,
+) -> (@wasm.Instr, Int32)? {
   let abs = st.imported + local_idx
   let mine = st.cg.scc_of[abs]
   let instrs = st.m.codes[local_idx].instrs
@@ -329,7 +328,7 @@ fn find_recursive_call(
 // ---------------------------------------------------------------------------
 
 ///|
-fn compute_depth(st : WcetState, local_idx : Int) -> Int {
+fn compute_depth(st : WcetState, local_idx : Int32) -> Int32 {
   let abs = st.imported + local_idx
   if abs < 0 || abs >= st.depth_memo.length() {
     return 1
@@ -388,12 +387,8 @@ fn arg_poly(a : ArgExpr) -> PolyExpr raise WcetUnbounded {
 ///|
 fn arg_domain(a : ArgExpr, domain : Array[ParamRange?]) -> ParamRange? {
   match a {
-    ArgConst(c) => Some({ min: c, max: c })
-    ArgParam(k) => if k >= 0 && k < domain.length() {
-      domain[k]
-    } else {
-      None
-    }
+    ArgConst(c) => Some({ min: c, max: c, })
+    ArgParam(k) => if k >= 0 && k < domain.length() { domain[k] } else { None }
   }
 }
 
@@ -403,8 +398,8 @@ fn arg_domain(a : ArgExpr, domain : Array[ParamRange?]) -> ParamRange? {
 /// 只接受 `local.get <稳定参数>` 或 `i32/i64.const <非负常数>`。
 fn call_arg_exprs(
   instrs : Array[@wasm.Instr],
-  call_pos : Int,
-  pcount : Int,
+  call_pos : Int32,
+  pcount : Int32,
   stable : Array[Bool],
   param_types : Array[Byte],
 ) -> Array[ArgExpr?] {
@@ -418,7 +413,9 @@ fn call_arg_exprs(
     if x.opcode == 0x20 {
       match x.imm {
         @wasm.Imm::Idx(idx) =>
-          if idx >= 0 && idx < stable.length() && stable[idx] &&
+          if idx >= 0 &&
+            idx < stable.length() &&
+            stable[idx] &&
             idx < param_types.length() {
             out[k] = Some(ArgExpr::ArgParam(idx))
           }
@@ -426,16 +423,15 @@ fn call_arg_exprs(
       }
     } else if x.opcode == 0x41 {
       match x.imm {
-        @wasm.Imm::I32(c) => if c >= 0 {
-          out[k] = Some(ArgExpr::ArgConst(c.to_int64()))
-        }
+        @wasm.Imm::I32(c) =>
+          if c >= 0 {
+            out[k] = Some(ArgExpr::ArgConst(c.to_int64()))
+          }
         _ => ()
       }
     } else if x.opcode == 0x42 {
       match x.imm {
-        @wasm.Imm::I64(c) => if c >= 0L {
-          out[k] = Some(ArgExpr::ArgConst(c))
-        }
+        @wasm.Imm::I64(c) => if c >= 0L { out[k] = Some(ArgExpr::ArgConst(c)) }
         _ => ()
       }
     }
@@ -448,13 +444,13 @@ fn call_arg_exprs(
 /// 动态指令的操作数表达式：紧邻的常数或稳定 i32 参数。
 priv enum Operand {
   OpConst(Int64)
-  OpParam(Int)
+  OpParam(Int32)
 }
 
 ///|
 fn dynamic_operand(
   instrs : Array[@wasm.Instr],
-  pos : Int,
+  pos : Int32,
   stable : Array[Bool],
   param_types : Array[Byte],
 ) -> Operand? {
@@ -463,18 +459,23 @@ fn dynamic_operand(
   }
   let prev = instrs[pos - 1]
   match (prev.opcode, prev.imm) {
-    (0x41, @wasm.Imm::I32(c)) => if c >= 0 {
-      Some(Operand::OpConst(c.to_int64()))
-    } else {
-      None
-    }
-    (0x42, @wasm.Imm::I64(c)) => if c >= 0L {
-      Some(Operand::OpConst(c))
-    } else {
-      None
-    }
+    (0x41, @wasm.Imm::I32(c)) =>
+      if c >= 0 {
+        Some(Operand::OpConst(c.to_int64()))
+      } else {
+        None
+      }
+    (0x42, @wasm.Imm::I64(c)) =>
+      if c >= 0L {
+        Some(Operand::OpConst(c))
+      } else {
+        None
+      }
     (0x20, @wasm.Imm::Idx(k)) =>
-      if k >= 0 && k < stable.length() && stable[k] && k < param_types.length() &&
+      if k >= 0 &&
+        k < stable.length() &&
+        stable[k] &&
+        k < param_types.length() &&
         param_types[k].to_int() == 0x7F {
         Some(Operand::OpParam(k))
       } else {
@@ -494,27 +495,26 @@ fn operand_poly(op : Operand) -> PolyExpr raise WcetUnbounded {
 
 ///|
 /// 动态批量指令的成本多项式（与 `cost-v1` 的 K6 公式一致）。
-fn bulk_cost(code : Int, op : Operand) -> PolyExpr raise WcetUnbounded {
+fn bulk_cost(code : Int32, op : Operand) -> PolyExpr raise WcetUnbounded {
   match code {
-    0xFC0A | 0xFC0B => {
+    0xFC0A | 0xFC0B =>
       // 10 + ceil(n / 8)
       match op {
-        Operand::OpConst(c) => wpconst(@cost.DYN_BASE.to_int64() + ((c + 7L) >> 3))
+        Operand::OpConst(c) =>
+          wpconst(@cost.DYN_BASE.to_int64() + ((c + 7L) >> 3))
         Operand::OpParam(k) =>
           wpadd(
             wpconst(@cost.DYN_BASE.to_int64()),
             wpceil(SymAtom::Param(k), 8L),
           )
       }
-    }
-    0xFC08 | 0xFC0C | 0xFC0E => {
+    0xFC08 | 0xFC0C | 0xFC0E =>
       // 10 + n
       match op {
         Operand::OpConst(c) => wpconst(@cost.DYN_BASE.to_int64() + c)
         Operand::OpParam(k) =>
           wpadd(wpconst(@cost.DYN_BASE.to_int64()), poly_param(k))
       }
-    }
     _ => wpconst(0L)
   }
 }
@@ -533,7 +533,7 @@ fn grow_cost(delta : PolyExpr) -> PolyExpr raise WcetUnbounded {
 // ---------------------------------------------------------------------------
 
 ///|
-fn is_dynamic_code(code : Int) -> Bool {
+fn is_dynamic_code(code : Int32) -> Bool {
   match code {
     0x40 | 0xFC08 | 0xFC0A | 0xFC0B | 0xFC0C | 0xFC0E => true
     _ => false
@@ -541,13 +541,17 @@ fn is_dynamic_code(code : Int) -> Bool {
 }
 
 ///|
-fn is_indirect_call(code : Int) -> Bool {
+fn is_indirect_call(code : Int32) -> Bool {
   code == 0x11 || code == 0x13 || code == 0x14 || code == 0x15
 }
 
 ///|
 /// 一条直接指令的贡献。
-fn instr_contrib(st : WcetState, ctx : FuncCtx, i : Int) -> Contrib raise WcetUnbounded {
+fn instr_contrib(
+  st : WcetState,
+  ctx : FuncCtx,
+  i : Int32,
+) -> Contrib raise WcetUnbounded {
   let ins = ctx.instrs[i]
   let code = ins.opcode
   let stable = stable_params(ctx)
@@ -555,69 +559,98 @@ fn instr_contrib(st : WcetState, ctx : FuncCtx, i : Int) -> Contrib raise WcetUn
     return call_contrib(st, ctx, i, stable)
   }
   if is_indirect_call(code) {
-    stop(make_explanation(
-      "INDIRECT_CALL",
-      ctx.abs_idx,
-      ins.offset,
-      ins.name,
-      ctx.chain,
-      "indirect call target cannot be resolved statically",
-      "Replace the indirect call with a direct call, or provide a call-refinement policy.",
-    ))
+    stop(
+      make_explanation(
+        "INDIRECT_CALL",
+        ctx.abs_idx,
+        ins.offset,
+        ins.name,
+        ctx.chain,
+        "indirect call target cannot be resolved statically",
+        "Replace the indirect call with a direct call, or provide a call-refinement policy.",
+      ),
+    )
   }
   if code == 0x40 {
     // memory.grow：请求页数来自紧邻操作数。
     let op = match dynamic_operand(ctx.instrs, i, stable, ctx.param_types) {
       Some(o) => o
-      None => stop(make_explanation(
-        "MEMORY_GROW_UNBOUNDED",
-        ctx.abs_idx,
-        ins.offset,
-        ins.name,
-        ctx.chain,
-        "memory.grow request is not a constant or stable i32 parameter",
-        "Pass a constant or an unmodified i32 parameter as the grow request.",
-      ))
+      None =>
+        stop(
+          make_explanation(
+            "MEMORY_GROW_UNBOUNDED",
+            ctx.abs_idx,
+            ins.offset,
+            ins.name,
+            ctx.chain,
+            "memory.grow request is not a constant or stable i32 parameter",
+            "Pass a constant or an unmodified i32 parameter as the grow request.",
+          ),
+        )
     }
     let delta = operand_poly(op) catch {
-      e => raise WcetUnbounded::WcetUnbounded(make_explanation(
-        "BOUND_OVERFLOW", ctx.abs_idx, ins.offset, ins.name, ctx.chain,
-        e.describe(), "Reduce the size of the memory.grow request.",
-      ))
+      e =>
+        raise WcetUnbounded::WcetUnbounded(
+          make_explanation(
+            "BOUND_OVERFLOW",
+            ctx.abs_idx,
+            ins.offset,
+            ins.name,
+            ctx.chain,
+            e.describe(),
+            "Reduce the size of the memory.grow request.",
+          ),
+        )
     }
     let fuel = grow_cost(delta) catch {
-      e => raise WcetUnbounded::WcetUnbounded(make_explanation(
-        "BOUND_OVERFLOW", ctx.abs_idx, ins.offset, ins.name, ctx.chain,
-        e.describe(), "Reduce the size of the memory.grow request.",
-      ))
+      e =>
+        raise WcetUnbounded::WcetUnbounded(
+          make_explanation(
+            "BOUND_OVERFLOW",
+            ctx.abs_idx,
+            ins.offset,
+            ins.name,
+            ctx.chain,
+            e.describe(),
+            "Reduce the size of the memory.grow request.",
+          ),
+        )
     }
-    return { fuel, mem: delta }
+    return { fuel, mem: delta, }
   }
   if is_dynamic_code(code) {
     let op = match dynamic_operand(ctx.instrs, i, stable, ctx.param_types) {
       Some(o) => o
-      None => stop(make_explanation(
-        "DYNAMIC_OPERAND_UNBOUNDED",
-        ctx.abs_idx,
-        ins.offset,
-        ins.name,
-        ctx.chain,
-        "dynamic instruction length is not a constant or stable i32 parameter",
-        "Derive the length from an unmodified i32 parameter or a constant.",
-      ))
+      None =>
+        stop(
+          make_explanation(
+            "DYNAMIC_OPERAND_UNBOUNDED",
+            ctx.abs_idx,
+            ins.offset,
+            ins.name,
+            ctx.chain,
+            "dynamic instruction length is not a constant or stable i32 parameter",
+            "Derive the length from an unmodified i32 parameter or a constant.",
+          ),
+        )
     }
     let fuel = bulk_cost(code, op) catch {
-      e => raise WcetUnbounded::WcetUnbounded(make_explanation(
-        "BOUND_OVERFLOW", ctx.abs_idx, ins.offset, ins.name, ctx.chain,
-        e.describe(), "Reduce the dynamic length.",
-      ))
+      e =>
+        raise WcetUnbounded::WcetUnbounded(
+          make_explanation(
+            "BOUND_OVERFLOW",
+            ctx.abs_idx,
+            ins.offset,
+            ins.name,
+            ctx.chain,
+            e.describe(),
+            "Reduce the dynamic length.",
+          ),
+        )
     }
-    return { fuel, mem: poly_zero() }
+    return { fuel, mem: poly_zero(), }
   }
-  {
-    fuel: wpconst(st.cm.segment_cost(code).to_int64()),
-    mem: poly_zero(),
-  }
+  { fuel: wpconst(st.cm.segment_cost(code).to_int64()), mem: poly_zero(), }
 }
 
 ///|
@@ -634,17 +667,25 @@ fn stable_params(ctx : FuncCtx) -> Array[Bool] {
 fn call_contrib(
   st : WcetState,
   ctx : FuncCtx,
-  i : Int,
+  i : Int32,
   stable : Array[Bool],
 ) -> Contrib raise WcetUnbounded {
   let ins = ctx.instrs[i]
   let code = ins.opcode
   let target = match ins.imm {
     @wasm.Imm::Idx(t) => t
-    _ => stop(make_explanation(
-      "INDIRECT_CALL", ctx.abs_idx, ins.offset, ins.name, ctx.chain,
-      "call target is not an index", "Use a direct call.",
-    ))
+    _ =>
+      stop(
+        make_explanation(
+          "INDIRECT_CALL",
+          ctx.abs_idx,
+          ins.offset,
+          ins.name,
+          ctx.chain,
+          "call target is not an index",
+          "Use a direct call.",
+        ),
+      )
   }
   if !is_defined(st, target) {
     // 导入函数：固定权重。
@@ -653,7 +694,7 @@ fn call_contrib(
     } else {
       st.cm.cost_of(code).to_int64()
     }
-    return { fuel: wpconst(c), mem: poly_zero() }
+    return { fuel: wpconst(c), mem: poly_zero(), }
   }
   let callee_local = local_of_abs(st, target)
   let pcount = param_count_of(st.m, callee_local)
@@ -676,27 +717,52 @@ fn call_contrib(
   let mut k = 0
   while k < pcount {
     match args[k] {
-      Some(a) => env[k] = arg_poly(a) catch {
-        e => raise WcetUnbounded::WcetUnbounded(make_explanation(
-          "CALL_SUBSTITUTION_FAILED", ctx.abs_idx, ins.offset, ins.name, ctx.chain,
-          e.describe(), "Use a constant or stable parameter as the argument.",
-        ))
-      }
+      Some(a) =>
+        env[k] = arg_poly(a) catch {
+          e =>
+            raise WcetUnbounded::WcetUnbounded(
+              make_explanation(
+                "CALL_SUBSTITUTION_FAILED",
+                ctx.abs_idx,
+                ins.offset,
+                ins.name,
+                ctx.chain,
+                e.describe(),
+                "Use a constant or stable parameter as the argument.",
+              ),
+            )
+        }
       None => ()
     }
     k = k + 1
   }
   let fuel_sub = wpsubst(callee.fuel, env) catch {
-    e => raise WcetUnbounded::WcetUnbounded(make_explanation(
-      "CALL_SUBSTITUTION_FAILED", ctx.abs_idx, ins.offset, ins.name, ctx.chain,
-      e.describe(), "Use a constant or stable parameter as the argument.",
-    ))
+    e =>
+      raise WcetUnbounded::WcetUnbounded(
+        make_explanation(
+          "CALL_SUBSTITUTION_FAILED",
+          ctx.abs_idx,
+          ins.offset,
+          ins.name,
+          ctx.chain,
+          e.describe(),
+          "Use a constant or stable parameter as the argument.",
+        ),
+      )
   }
   let mem_sub = wpsubst(callee.mem, env) catch {
-    e => raise WcetUnbounded::WcetUnbounded(make_explanation(
-      "CALL_SUBSTITUTION_FAILED", ctx.abs_idx, ins.offset, ins.name, ctx.chain,
-      e.describe(), "Use a constant or stable parameter as the argument.",
-    ))
+    e =>
+      raise WcetUnbounded::WcetUnbounded(
+        make_explanation(
+          "CALL_SUBSTITUTION_FAILED",
+          ctx.abs_idx,
+          ins.offset,
+          ins.name,
+          ctx.chain,
+          e.describe(),
+          "Use a constant or stable parameter as the argument.",
+        ),
+      )
   }
   {
     fuel: wpadd(wpconst(st.cm.cost_of(code).to_int64()), fuel_sub),
@@ -713,17 +779,19 @@ fn check_args_resolved(
 ) -> Unit raise WcetUnbounded {
   for j in poly_params(callee_poly) {
     if j < 0 || j >= args.length() || args[j] is None {
-      stop(make_explanation(
-        "DATA_DEPENDENT_CALL_ARG",
-        ctx.abs_idx,
-        ins.offset,
-        ins.name,
-        ctx.chain,
-        "callee bound depends on parameter p" +
-        j.to_string() +
-        ", but the call passes a data-dependent value",
-        "Pass a constant or an unmodified parameter at the call site.",
-      ))
+      stop(
+        make_explanation(
+          "DATA_DEPENDENT_CALL_ARG",
+          ctx.abs_idx,
+          ins.offset,
+          ins.name,
+          ctx.chain,
+          "callee bound depends on parameter p" +
+          j.to_string() +
+          ", but the call passes a data-dependent value",
+          "Pass a constant or an unmodified parameter at the call site.",
+        ),
+      )
     }
   }
 }
@@ -732,41 +800,56 @@ fn check_args_resolved(
 fn seq_contrib(
   st : WcetState,
   ctx : FuncCtx,
-  node_id : Int,
-  lo : Int,
-  hi : Int,
+  node_id : Int32,
+  lo : Int32,
+  hi : Int32,
 ) -> Contrib raise WcetUnbounded {
   let mut acc = zero_contrib()
   let direct = direct_indices_range(ctx.tree, node_id, lo, hi)
   for i in direct {
     acc = add_contrib(acc, instr_contrib(st, ctx, i)) catch {
-      WcetUnbounded::WcetUnbounded(orig) => raise WcetUnbounded::WcetUnbounded(orig)
-      WcetUnbounded::WcetPoly(p) => raise WcetUnbounded::WcetUnbounded(make_explanation(
-        match p {
-          PolyError::Overflow => "BOUND_OVERFLOW"
-          PolyError::DegreeExceeded => "DEGREE_EXCEEDED"
-          _ => "POLY_FAILURE"
-        },
-        ctx.abs_idx, ctx.instrs[i].offset, ctx.instrs[i].name,
-        ctx.chain, p.describe(), "Reduce the size of the expression.",
-      ))
+      WcetUnbounded::WcetUnbounded(orig) =>
+        raise WcetUnbounded::WcetUnbounded(orig)
+      WcetUnbounded::WcetPoly(p) =>
+        raise WcetUnbounded::WcetUnbounded(
+          make_explanation(
+            match p {
+              PolyError::Overflow => "BOUND_OVERFLOW"
+              PolyError::DegreeExceeded => "DEGREE_EXCEEDED"
+              _ => "POLY_FAILURE"
+            },
+            ctx.abs_idx,
+            ctx.instrs[i].offset,
+            ctx.instrs[i].name,
+            ctx.chain,
+            p.describe(),
+            "Reduce the size of the expression.",
+          ),
+        )
     }
   }
   for child in ctx.tree.nodes[node_id].children {
     let start = ctx.tree.nodes[child].start_idx
     if start >= lo && start <= hi {
       acc = add_contrib(acc, region_contrib(st, ctx, child)) catch {
-        WcetUnbounded::WcetUnbounded(orig) => raise WcetUnbounded::WcetUnbounded(orig)
-        WcetUnbounded::WcetPoly(p) => raise WcetUnbounded::WcetUnbounded(make_explanation(
-          match p {
-            PolyError::Overflow => "BOUND_OVERFLOW"
-            PolyError::DegreeExceeded => "DEGREE_EXCEEDED"
-            _ => "POLY_FAILURE"
-          },
-          ctx.abs_idx, ctx.instrs[start].offset,
-          ctx.instrs[start].name, ctx.chain, p.describe(),
-          "Reduce the size of the expression.",
-        ))
+        WcetUnbounded::WcetUnbounded(orig) =>
+          raise WcetUnbounded::WcetUnbounded(orig)
+        WcetUnbounded::WcetPoly(p) =>
+          raise WcetUnbounded::WcetUnbounded(
+            make_explanation(
+              match p {
+                PolyError::Overflow => "BOUND_OVERFLOW"
+                PolyError::DegreeExceeded => "DEGREE_EXCEEDED"
+                _ => "POLY_FAILURE"
+              },
+              ctx.abs_idx,
+              ctx.instrs[start].offset,
+              ctx.instrs[start].name,
+              ctx.chain,
+              p.describe(),
+              "Reduce the size of the expression.",
+            ),
+          )
       }
     }
   }
@@ -778,14 +861,14 @@ fn seq_contrib(
 fn region_contrib(
   st : WcetState,
   ctx : FuncCtx,
-  node_id : Int,
+  node_id : Int32,
 ) -> Contrib raise WcetUnbounded {
   let node = ctx.tree.nodes[node_id]
   match node.kind {
     @cfg.RegionKind::FuncRoot =>
       seq_contrib(st, ctx, node_id, node.start_idx, node.end_idx)
     @cfg.RegionKind::Loop => {
-      let analysis = try prove_affine_loop(
+      let analysis = prove_affine_loop(
         ctx.tree,
         ctx.instrs,
         ctx.abs_idx,
@@ -818,52 +901,101 @@ fn region_contrib(
       if !present {
         st.proofs.push(analysis.proof)
       }
-      let body = seq_contrib(st, ctx, node_id, node.start_idx + 1, node.end_idx - 1)
+      let body = seq_contrib(
+        st,
+        ctx,
+        node_id,
+        node.start_idx + 1,
+        node.end_idx - 1,
+      )
       let iter = analysis.proof.iter_poly
-      let header = wpconst(st.cm.segment_cost(ctx.instrs[node.start_idx].opcode).to_int64())
-      let footer = wpconst(st.cm.segment_cost(ctx.instrs[node.end_idx].opcode).to_int64())
+      let header = wpconst(
+        st.cm.segment_cost(ctx.instrs[node.start_idx].opcode).to_int64(),
+      )
+      let footer = wpconst(
+        st.cm.segment_cost(ctx.instrs[node.end_idx].opcode).to_int64(),
+      )
       let fuel = wpadd(header, wpmul(iter, body.fuel)) catch {
-        e => raise WcetUnbounded::WcetUnbounded(make_explanation(
-          "BOUND_OVERFLOW", ctx.abs_idx, ctx.instrs[node.start_idx].offset, "loop",
-          ctx.chain, e.describe(), "Reduce the loop nesting or coefficient size.",
-        ))
+        e =>
+          raise WcetUnbounded::WcetUnbounded(
+            make_explanation(
+              "BOUND_OVERFLOW",
+              ctx.abs_idx,
+              ctx.instrs[node.start_idx].offset,
+              "loop",
+              ctx.chain,
+              e.describe(),
+              "Reduce the loop nesting or coefficient size.",
+            ),
+          )
       }
       let fuel = if analysis.top_tested {
         wpadd(fuel, body.fuel) catch {
-          e => raise WcetUnbounded::WcetUnbounded(make_explanation(
-            "BOUND_OVERFLOW", ctx.abs_idx, ctx.instrs[node.start_idx].offset, "loop",
-            ctx.chain, e.describe(), "Reduce the loop nesting or coefficient size.",
-          ))
+          e =>
+            raise WcetUnbounded::WcetUnbounded(
+              make_explanation(
+                "BOUND_OVERFLOW",
+                ctx.abs_idx,
+                ctx.instrs[node.start_idx].offset,
+                "loop",
+                ctx.chain,
+                e.describe(),
+                "Reduce the loop nesting or coefficient size.",
+              ),
+            )
         }
       } else {
         fuel
       }
       let fuel = wpadd(fuel, footer) catch {
-        e => raise WcetUnbounded::WcetUnbounded(make_explanation(
-          "BOUND_OVERFLOW", ctx.abs_idx, ctx.instrs[node.start_idx].offset, "loop",
-          ctx.chain, e.describe(), "Reduce the loop nesting or coefficient size.",
-        ))
+        e =>
+          raise WcetUnbounded::WcetUnbounded(
+            make_explanation(
+              "BOUND_OVERFLOW",
+              ctx.abs_idx,
+              ctx.instrs[node.start_idx].offset,
+              "loop",
+              ctx.chain,
+              e.describe(),
+              "Reduce the loop nesting or coefficient size.",
+            ),
+          )
       }
       let mut mem = wpmul(iter, body.mem) catch {
-        e => raise WcetUnbounded::WcetUnbounded(make_explanation(
-          "BOUND_OVERFLOW", ctx.abs_idx, ctx.instrs[node.start_idx].offset, "loop",
-          ctx.chain, e.describe(), "Reduce the loop nesting or coefficient size.",
-        ))
+        e =>
+          raise WcetUnbounded::WcetUnbounded(
+            make_explanation(
+              "BOUND_OVERFLOW",
+              ctx.abs_idx,
+              ctx.instrs[node.start_idx].offset,
+              "loop",
+              ctx.chain,
+              e.describe(),
+              "Reduce the loop nesting or coefficient size.",
+            ),
+          )
       }
       if analysis.top_tested {
         mem = wpadd(mem, body.mem) catch {
-          e => raise WcetUnbounded::WcetUnbounded(make_explanation(
-            "BOUND_OVERFLOW", ctx.abs_idx, ctx.instrs[node.start_idx].offset, "loop",
-            ctx.chain, e.describe(), "Reduce the loop nesting or coefficient size.",
-          ))
+          e =>
+            raise WcetUnbounded::WcetUnbounded(
+              make_explanation(
+                "BOUND_OVERFLOW",
+                ctx.abs_idx,
+                ctx.instrs[node.start_idx].offset,
+                "loop",
+                ctx.chain,
+                e.describe(),
+                "Reduce the loop nesting or coefficient size.",
+              ),
+            )
         }
       }
-      { fuel, mem }
+      { fuel, mem, }
     }
-    _ => {
+    _ =>
       // block / if：头、尾与两个分支全部计入（上界）。
       seq_contrib(st, ctx, node_id, node.start_idx, node.end_idx)
-    }
   }
 }
 
@@ -871,15 +1003,22 @@ fn region_contrib(
 /// 分析一个定义函数，返回其燃料/内存多项式。
 fn analyze_func(
   st : WcetState,
-  local_idx : Int,
+  local_idx : Int32,
   domain : Array[ParamRange?],
   chain : Array[String],
 ) -> Contrib raise WcetUnbounded {
   if local_idx < 0 || local_idx >= st.m.codes.length() {
-    raise WcetUnbounded::WcetUnbounded(make_explanation(
-      "UNDECODABLE", st.imported + local_idx, 0, "func",
-      chain, "function body is not available", "Check the module.",
-    ))
+    raise WcetUnbounded::WcetUnbounded(
+      make_explanation(
+        "UNDECODABLE",
+        st.imported + local_idx,
+        0,
+        "func",
+        chain,
+        "function body is not available",
+        "Check the module.",
+      ),
+    )
   }
   let body = st.m.codes[local_idx]
   let instrs = body.instrs
@@ -911,9 +1050,9 @@ pub fn analyze_bound_v2(
   orig_bytes : Bytes,
   export_name : String,
   params : Array[ParamConstraint],
-  stack_mode? : @cost.StackLimitMode = @cost.StackLimitMode::UnitDepth,
+  stack_mode~ : @cost.StackLimitMode = @cost.StackLimitMode::UnitDepth,
 ) -> BoundV2Report raise WcetError {
-  let m = @wasm.decode_module(orig_bytes) catch {
+  let m = try @wasm.decode_module(orig_bytes) catch {
     _ => raise WcetError::WcetDecode("cannot decode the module")
   } noraise {
     x => x
@@ -1045,14 +1184,15 @@ pub fn analyze_bound_v2(
               0,
               "func",
               [func_name(export_abs)],
-              "conflicting parameter constraints for p" + c.param_idx.to_string(),
+              "conflicting parameter constraints for p" +
+              c.param_idx.to_string(),
               "Pass a single non-empty interval [min, max] per parameter.",
             )
             return unbounded_report(sha, export_name, params, st.proofs, e)
           }
-          domain[c.param_idx] = Some({ min: lo, max: hi })
+          domain[c.param_idx] = Some({ min: lo, max: hi, })
         }
-        None => domain[c.param_idx] = Some({ min: c.min, max: c.max })
+        None => domain[c.param_idx] = Some({ min: c.min, max: c.max, })
       }
     }
   }
@@ -1083,7 +1223,7 @@ pub fn analyze_bound_v2(
     x => x
   }
   // 数值上界：只在全部使用参数都有域时求值。
-  let max_map : Map[Int, Int64] = Map([])
+  let max_map : Map[Int32, Int64] = Map([])
   for c in params {
     max_map.set(c.param_idx, c.max)
   }
@@ -1096,8 +1236,13 @@ pub fn analyze_bound_v2(
         params,
         st.proofs,
         make_explanation(
-          "BOUND_OVERFLOW", export_abs, 0, "func", [func_name(export_abs)],
-          "the fuel bound overflows i64", "Reduce the parameters' domain or the loop bounds.",
+          "BOUND_OVERFLOW",
+          export_abs,
+          0,
+          "func",
+          [func_name(export_abs)],
+          "the fuel bound overflows i64",
+          "Reduce the parameters' domain or the loop bounds.",
         ),
       )
     _ => None
@@ -1114,8 +1259,13 @@ pub fn analyze_bound_v2(
         params,
         st.proofs,
         make_explanation(
-          "BOUND_OVERFLOW", export_abs, 0, "func", [func_name(export_abs)],
-          "the memory page bound overflows i64", "Reduce the parameters' domain.",
+          "BOUND_OVERFLOW",
+          export_abs,
+          0,
+          "func",
+          [func_name(export_abs)],
+          "the memory page bound overflows i64",
+          "Reduce the parameters' domain.",
         ),
       )
     _ => None

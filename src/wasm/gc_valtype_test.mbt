@@ -4,22 +4,25 @@ test "gc valtypes: unknown bytes are malformed at admission" {
   let param_unknown = header + b"\x01\x05\x01\x60\x01\x7A\x00"
   let result_unknown = header + b"\x01\x05\x01\x60\x00\x01\x7A"
   let global_unknown = header + b"\x06\x04\x01\x7A\x00\x0B"
-  let local_unknown = header + b"\x01\x04\x01\x60\x00\x00" +
+  let local_unknown = header +
+    b"\x01\x04\x01\x60\x00\x00" +
     b"\x03\x02\x01\x00" +
     b"\x0A\x06\x01\x04\x01\x01\x7A\x0B"
   let table_unknown = header + b"\x04\x04\x01\x7A\x00\x00"
-  let import_table_unknown = header + b"\x02\x09\x01\x01\x6D\x01\x74\x01\x7A\x00\x00"
+  let import_table_unknown = header +
+    b"\x02\x09\x01\x01\x6D\x01\x74\x01\x7A\x00\x00"
   let element_unknown = header + b"\x09\x04\x01\x05\x7A\x00"
-  let select_unknown = header + b"\x01\x04\x01\x60\x00\x00" +
+  let select_unknown = header +
+    b"\x01\x04\x01\x60\x00\x00" +
     b"\x03\x02\x01\x00" +
     b"\x0A\x0B\x01\x09\x00\x41\x00\x41\x00\x1C\x01\x7A\x0B"
-  let block_unknown = header + b"\x01\x04\x01\x60\x00\x00" +
+  let block_unknown = header +
+    b"\x01\x04\x01\x60\x00\x00" +
     b"\x03\x02\x01\x00" +
     b"\x0A\x08\x01\x06\x00\x02\x7A\x01\x0B\x0B"
   let cases : Array[Bytes] = [
-    param_unknown, result_unknown, global_unknown, local_unknown,
-    table_unknown, import_table_unknown, element_unknown, select_unknown,
-    block_unknown,
+    param_unknown, result_unknown, global_unknown, local_unknown, table_unknown,
+    import_table_unknown, element_unknown, select_unknown, block_unknown,
   ]
   for bytes in cases {
     let err = try @wasm.decode_module(bytes) catch {
@@ -82,15 +85,16 @@ test "gc valtypes: defined GC bytes remain unsupported at admission" {
   let table_gc = header + b"\x04\x04\x01\x6B\x00\x00"
   let import_table_gc = header + b"\x02\x09\x01\x01\x6D\x01\x74\x01\x6B\x00\x00"
   let element_gc = header + b"\x09\x04\x01\x05\x6B\x00"
-  let select_gc = header + b"\x01\x04\x01\x60\x00\x00" +
+  let select_gc = header +
+    b"\x01\x04\x01\x60\x00\x00" +
     b"\x03\x02\x01\x00" +
     b"\x0A\x0B\x01\x09\x00\x41\x00\x41\x00\x1C\x01\x6B\x0B"
-  let block_gc = header + b"\x01\x04\x01\x60\x00\x00" +
+  let block_gc = header +
+    b"\x01\x04\x01\x60\x00\x00" +
     b"\x03\x02\x01\x00" +
     b"\x0A\x08\x01\x06\x00\x02\x6B\x01\x0B\x0B"
   let cases : Array[Bytes] = [
-    param_gc, global_gc, table_gc, import_table_gc, element_gc, select_gc,
-    block_gc,
+    param_gc, global_gc, table_gc, import_table_gc, element_gc, select_gc, block_gc,
   ]
   for bytes in cases {
     let err = try @wasm.decode_module(bytes) catch {
@@ -168,9 +172,7 @@ test "gc valtypes: invalid block type indices are malformed" {
 ///|
 test "gc valtypes: typed select result arity must be one" {
   let header = b"\x00\x61\x73\x6d\x01\x00\x00\x00"
-  let prefix = header +
-    b"\x01\x04\x01\x60\x00\x00" +
-    b"\x03\x02\x01\x00"
+  let prefix = header + b"\x01\x04\x01\x60\x00\x00" + b"\x03\x02\x01\x00"
   let zero = prefix + b"\x0A\x06\x01\x04\x00\x1C\x00\x0B"
   let two = prefix + b"\x0A\x08\x01\x06\x00\x1C\x02\x7F\x7F\x0B"
   for bytes in [zero, two] {
@@ -207,9 +209,7 @@ test "gc v5: type index count expands rec groups" {
 ///|
 test "CM-11 br_on_cast rejects OOB label and heaptype in decode_module_gc_v2" {
   let header = b"\x00\x61\x73\x6d\x01\x00\x00\x00"
-  let prefix = header +
-    b"\x01\x04\x01\x60\x00\x00" +
-    b"\x03\x02\x01\x00"
+  let prefix = header + b"\x01\x04\x01\x60\x00\x00" + b"\x03\x02\x01\x00"
   // br_on_cast flags=0 label=2 (OOB, frames=0) heap1=eq(0x6D) heap2=i31(0x6C)
   let oob_label = prefix + b"\x0A\x09\x01\x07\x00\xFB\x18\x00\x02\x6D\x6C\x0B"
   let err1 = try @wasm.decode_module_gc_v2(oob_label) catch {

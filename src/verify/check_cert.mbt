@@ -15,11 +15,11 @@ pub fn check_v4(
   original : Bytes?,
   cm : @cost.CostModel,
   /// `G_FUEL` 的全局索引（由 V1 识别）
-  fuel_global : Int,
+  fuel_global : Int32,
   erased_sha256 : String,
-  charge_points : Int,
-  max_segment_cost : Int,
-  max_overrun_fuel : Int,
+  charge_points : Int32,
+  max_segment_cost : Int32,
+  max_overrun_fuel : Int32,
   violations : Array[Violation],
 ) -> Unit {
   // 找到证书自定义节；拒绝重复的 `liwenfuel.cert` 节以防解析分歧。
@@ -36,7 +36,8 @@ pub fn check_v4(
       code: "VF-401",
       func: -1,
       offset: -1,
-      message: "duplicate liwenfuel.cert custom sections: " + cert_count.to_string(),
+      message: "duplicate liwenfuel.cert custom sections: " +
+      cert_count.to_string(),
     })
     return
   }
@@ -63,12 +64,18 @@ pub fn check_v4(
           code: "VF-401",
           func: -1,
           offset: -1,
-          message: "certificate schema_version unsupported: " + cert.schema_version,
+          message: "certificate schema_version unsupported: " +
+          cert.schema_version,
         })
       }
       // 2. 规则身份：子摘要逐项比对，再比合成摘要
       bind(violations, "rule_sha256", cert.rule_sha256, want.rule_sha256)
-      bind(violations, "dynamic_cost_sha256", cert.dynamic_cost_sha256, want.dynamic_cost_sha256)
+      bind(
+        violations,
+        "dynamic_cost_sha256",
+        cert.dynamic_cost_sha256,
+        want.dynamic_cost_sha256,
+      )
       bind(violations, "policy_sha256", cert.policy_sha256, want.policy_sha256)
       bind(
         violations,
@@ -77,14 +84,22 @@ pub fn check_v4(
         want.support_profile_sha256,
       )
       bind(violations, "abi_sha256", cert.abi_sha256, want.abi_sha256)
-      bind(violations, "ruleset_sha256", cert.ruleset_sha256, want.ruleset_sha256)
+      bind(
+        violations,
+        "ruleset_sha256",
+        cert.ruleset_sha256,
+        want.ruleset_sha256,
+      )
       // 3. 短 ID 与版本标签
       if cert.rule_id != want.rule_id {
         violations.push({
           code: "VF-401",
           func: -1,
           offset: -1,
-          message: "certificate rule_id mismatch: " + cert.rule_id + " vs " + want.rule_id,
+          message: "certificate rule_id mismatch: " +
+          cert.rule_id +
+          " vs " +
+          want.rule_id,
         })
       }
       // I-07：旧证书不得因新规则发布被静默解释为新规则。先判断验证器
@@ -96,7 +111,10 @@ pub fn check_v4(
           func: -1,
           offset: -1,
           message: "certificate cost_model_id unsupported by this verifier: " +
-            cert.cost_model_id + " (" + @cost.support_status(cert.cost_model_id) + ")",
+          cert.cost_model_id +
+          " (" +
+          @cost.support_status(cert.cost_model_id) +
+          ")",
         })
       } else if cert.cost_model_id != want.cost_model_id {
         violations.push({
@@ -119,7 +137,8 @@ pub fn check_v4(
           code: "VF-401",
           func: -1,
           offset: -1,
-          message: "certificate support_profile mismatch: " + cert.support_profile,
+          message: "certificate support_profile mismatch: " +
+          cert.support_profile,
         })
       }
       if cert.spec_version != "LFS-1" {
@@ -165,29 +184,35 @@ pub fn check_v4(
               code: "VF-105",
               func: -1,
               offset: -1,
-              message: "G_FUEL initializer " + v.to_string() +
-                " does not match certificate start_fuel " + cert.start_fuel.to_string(),
+              message: "G_FUEL initializer " +
+              v.to_string() +
+              " does not match certificate start_fuel " +
+              cert.start_fuel.to_string(),
             })
           }
         None => () // 形态问题已由 V1 报 VF-105
       }
       // 5. 计量声明必须与重算一致
-      if cert.charge_points != (charge_points).to_int64() {
+      if cert.charge_points != charge_points.to_int64() {
         violations.push({
           code: "VF-401",
           func: -1,
           offset: -1,
           message: "certificate charge_points mismatch: " +
-            cert.charge_points.to_string() + " vs " + charge_points.to_string(),
+          cert.charge_points.to_string() +
+          " vs " +
+          charge_points.to_string(),
         })
       }
-      if cert.max_segment_cost != (max_segment_cost).to_int64() {
+      if cert.max_segment_cost != max_segment_cost.to_int64() {
         violations.push({
           code: "VF-401",
           func: -1,
           offset: -1,
           message: "certificate max_segment_cost mismatch: " +
-            cert.max_segment_cost.to_string() + " vs " + max_segment_cost.to_string(),
+          cert.max_segment_cost.to_string() +
+          " vs " +
+          max_segment_cost.to_string(),
         })
       }
       // 超额上界：验证器独立重算（R-04）。证书声称的值必须与之相等——
@@ -199,15 +224,17 @@ pub fn check_v4(
           func: -1,
           offset: -1,
           message: "certificate max_overrun_fuel is not provable: " +
-            "the CFG contains a cycle without a check point",
+          "the CFG contains a cycle without a check point",
         })
-      } else if cert.max_overrun_fuel != (max_overrun_fuel).to_int64() {
+      } else if cert.max_overrun_fuel != max_overrun_fuel.to_int64() {
         violations.push({
           code: "VF-401",
           func: -1,
           offset: -1,
           message: "certificate max_overrun_fuel mismatch: " +
-            cert.max_overrun_fuel.to_string() + " vs " + max_overrun_fuel.to_string(),
+          cert.max_overrun_fuel.to_string() +
+          " vs " +
+          max_overrun_fuel.to_string(),
         })
       }
       // 策略标签与 enforcement 必须一致
@@ -221,8 +248,11 @@ pub fn check_v4(
           code: "VF-401",
           func: -1,
           offset: -1,
-          message: "certificate policy '" + cert.policy + "' contradicts enforcement '" +
-            cert.enforcement + "'",
+          message: "certificate policy '" +
+          cert.policy +
+          "' contradicts enforcement '" +
+          cert.enforcement +
+          "'",
         })
       }
     }

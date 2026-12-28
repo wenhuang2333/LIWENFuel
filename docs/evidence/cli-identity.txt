@@ -1,4 +1,0 @@
-path=_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe
-version=liwenfuel 0.5.1 (LFS-1/LFS-2)
-sha256=3b034c7690feb283d0e9ddee35835b4c02801d7387eeeda39e7248d0d8d3ffb3
-self_identity_sha256=99181e6e92846daa3096020590f9cdc234c05e21710edf66204331ce6856f105

@@ -7,21 +7,18 @@
 ///|
 fn gm_input() -> Bytes {
   Bytes::from_array([
-    0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-    0x01, 0x04, 0x01, 0x60, 0x00, 0x00,
-    0x03, 0x02, 0x01, 0x00,
-    0x0a, 0x0a, 0x01, 0x08, 0x00, 0xd0, 0x70, 0xfb, 0x14, 0x70, 0x1a, 0x0b,
+    0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x04, 0x01, 0x60, 0x00,
+    0x00, 0x03, 0x02, 0x01, 0x00, 0x0a, 0x0a, 0x01, 0x08, 0x00, 0xd0, 0x70, 0xfb,
+    0x14, 0x70, 0x1a, 0x0b,
   ])
 }
 
 ///|
 fn gm_runtime_input() -> Bytes {
   Bytes::from_array([
-    0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00,
-    0x01, 0x04, 0x01, 0x60, 0x00, 0x00,
-    0x03, 0x02, 0x01, 0x00,
-    0x0a, 0x0c, 0x01, 0x0a, 0x01, 0x01, 0x7f,
-    0x20, 0x00, 0xfb, 0x06, 0x00, 0x1a, 0x0b,
+    0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x04, 0x01, 0x60, 0x00,
+    0x00, 0x03, 0x02, 0x01, 0x00, 0x0a, 0x0c, 0x01, 0x0a, 0x01, 0x01, 0x7f, 0x20,
+    0x00, 0xfb, 0x06, 0x00, 0x1a, 0x0b,
   ])
 }
 
@@ -42,13 +39,18 @@ fn gm_policy() -> @cost.PolicyIdentity {
 
 ///|
 fn gm_i64(v : Int64) -> @wasm.Instr {
-  { opcode: 0x42, name: @wasm.opcode_name(0x42), imm: @wasm.Imm::I64(v), offset: -1 }
+  {
+    opcode: 0x42,
+    name: @wasm.opcode_name(0x42),
+    imm: @wasm.Imm::I64(v),
+    offset: -1,
+  }
 }
 
 ///|
 fn gm_insert_many(
   instrs : Array[@wasm.Instr],
-  pos : Int,
+  pos : Int32,
   extra : Array[@wasm.Instr],
 ) -> Array[@wasm.Instr] {
   let out : Array[@wasm.Instr] = []
@@ -66,7 +68,11 @@ fn gm_insert_many(
 }
 
 ///|
-fn gm_remove(instrs : Array[@wasm.Instr], pos : Int, count : Int) -> Array[@wasm.Instr] {
+fn gm_remove(
+  instrs : Array[@wasm.Instr],
+  pos : Int32,
+  count : Int32,
+) -> Array[@wasm.Instr] {
   let out : Array[@wasm.Instr] = []
   let mut i = 0
   while i < instrs.length() {
@@ -114,9 +120,7 @@ fn gm_expect(
 
 ///|
 test "M-GC5-1 追加类型条目被篡改" {
-  let report = gm_mutate(gm_input(), m => {
-    m.types[1] = b"\x60\x00\x01\x7f"
-  })
+  let report = gm_mutate(gm_input(), m => m.types[1] = b"\x60\x00\x01\x7f")
   gm_expect("M-GC5-1", report, @verify_v2.VF_804)
 }
 
@@ -141,16 +145,14 @@ test "M-GC5-3 耗尽辅助函数体被篡改" {
     for i, ins in c.instrs {
       xs.push(if i == 0 { gm_i64(0L) } else { ins })
     }
-    m.codes[1] = { locals: c.locals, instrs: xs }
+    m.codes[1] = { locals: c.locals, instrs: xs, }
   })
   gm_expect("M-GC5-3", report, @verify_v2.VF_804)
 }
 
 ///|
 test "M-GC5-4 Core 预扣金额被调高" {
-  let report = gm_mutate(gm_input(), m => {
-    m.codes[0].instrs[1] = gm_i64(2L)
-  })
+  let report = gm_mutate(gm_input(), m => m.codes[0].instrs[1] = gm_i64(2L))
   gm_expect("M-GC5-4", report, @verify_v2.VF_802)
 }
 
@@ -164,16 +166,17 @@ test "M-GC5-5 同一位置重复 Core 预扣" {
       extra.push(xs[i])
       i = i + 1
     }
-    m.codes[0] = { locals: m.codes[0].locals, instrs: gm_insert_many(xs, 0, extra) }
+    m.codes[0] = {
+      locals: m.codes[0].locals,
+      instrs: gm_insert_many(xs, 0, extra),
+    }
   })
   gm_expect("M-GC5-5", report, @verify_v2.VF_802)
 }
 
 ///|
 test "M-GC5-6 GC 站点预扣金额被调低" {
-  let report = gm_mutate(gm_input(), m => {
-    m.codes[0].instrs[12] = gm_i64(1L)
-  })
+  let report = gm_mutate(gm_input(), m => m.codes[0].instrs[12] = gm_i64(1L))
   gm_expect("M-GC5-6", report, @verify_v2.VF_803)
 }
 
@@ -181,7 +184,7 @@ test "M-GC5-6 GC 站点预扣金额被调低" {
 test "M-GC5-7 GC 站点预扣片段被删除" {
   let report = gm_mutate(gm_input(), m => {
     let xs = m.codes[0].instrs
-    m.codes[0] = { locals: m.codes[0].locals, instrs: gm_remove(xs, 11, 10) }
+    m.codes[0] = { locals: m.codes[0].locals, instrs: gm_remove(xs, 11, 10), }
   })
   gm_expect("M-GC5-7", report, @verify_v2.VF_803)
 }
@@ -190,7 +193,7 @@ test "M-GC5-7 GC 站点预扣片段被删除" {
 test "M-GC5-8 追加导出名被篡改" {
   let report = gm_mutate(gm_input(), m => {
     let e = m.exports[0]
-    m.exports[0] = { name: "__lf_fuel_get_x", kind: e.kind, index: e.index }
+    m.exports[0] = { name: "__lf_fuel_get_x", kind: e.kind, index: e.index, }
   })
   gm_expect("M-GC5-8", report, @verify_v2.VF_804)
 }
@@ -199,7 +202,7 @@ test "M-GC5-8 追加导出名被篡改" {
 test "M-GC5-9 Core 预扣片段被删除" {
   let report = gm_mutate(gm_input(), m => {
     let xs = m.codes[0].instrs
-    m.codes[0] = { locals: m.codes[0].locals, instrs: gm_remove(xs, 0, 10) }
+    m.codes[0] = { locals: m.codes[0].locals, instrs: gm_remove(xs, 0, 10), }
   })
   gm_expect("M-GC5-9", report, @verify_v2.VF_802)
 }
@@ -240,7 +243,10 @@ test "M-GC5-11 运行期片段被重复插入" {
       extra.push(xs[i])
       i = i + 1
     }
-    m.codes[0] = { locals: m.codes[0].locals, instrs: gm_insert_many(xs, 11, extra) }
+    m.codes[0] = {
+      locals: m.codes[0].locals,
+      instrs: gm_insert_many(xs, 11, extra),
+    }
   })
   gm_expect("M-GC5-11", report, @verify_v2.VF_803)
 }

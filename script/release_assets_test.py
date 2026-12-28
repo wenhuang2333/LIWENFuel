@@ -15,24 +15,17 @@ ENV.update({
     "GIT_TERMINAL_PROMPT": "0",
 })
 REQUIRED = [
-    "docs/LFS-1.md",
-    "docs/FEATURE-PROFILES.md",
-    "docs/LIA-0.1.md",
-    "docs/MWCBS.md",
-    "docs/vectors/release/bundle-v1.json",
-    "docs/vectors/failures/vector-pack-v1.json",
-    "docs/vectors/version/vector-pack-v1.json",
-    "docs/vectors/version/baseline-0.2.0.json",
-    "docs/evidence/corpus.json",
-    "docs/evidence/corpus.md",
-    "docs/schema/audit-summary.schema.json",
-    "docs/schema/lia-manifest.schema.json",
-    "docs/schema/verify-report.schema.json",
+    "tests/vectors/release/bundle-v1.json",
+    "tests/vectors/failures/vector-pack-v1.json",
+    "tests/vectors/version/vector-pack-v1.json",
+    "tests/vectors/version/baseline-0.2.0.json",
+    "contracts/schemas/audit-summary.schema.json",
+    "contracts/schemas/lia-manifest.schema.json",
+    "contracts/schemas/verify-report.schema.json",
     "examples/add.wasm",
     "examples/lia/lia_adapter.py",
     "examples/lia/build_report.py",
     "examples/lia/public-vectors.json",
-    "examples/lia/public-vectors.md",
     "examples/lia/vectors/fill.wasm",
     "examples/lia/vectors/loop.wasm",
     "examples/lia/vectors/trap.wasm",
@@ -59,9 +52,10 @@ def run(root, *args, env=None):
 
 def command(root, *args, input_text=None):
     return subprocess.run(
-        ["git", *args], cwd=root, check=True, input=input_text,
-        text=True, stdout=subprocess.PIPE, env=ENV, timeout=20,
-    ).stdout.strip()
+        ["git", *args], cwd=root, check=True,
+        input=None if input_text is None else input_text.encode("utf-8"),
+        stdout=subprocess.PIPE, env=ENV, timeout=20,
+    ).stdout.decode("utf-8").strip()
 
 
 def initialize(root):
@@ -95,17 +89,17 @@ def main():
     with tempfile.TemporaryDirectory(prefix="liwenfuel-release-assets-") as temporary:
         root = Path(temporary)
         initialize(root)
-        output = "docs/evidence/release-assets.json"
+        output = "_build/evidence/release-assets.json"
         count = len(REQUIRED)
         expect(root, ("--output", output), 0, f"wrote {count} file(s)")
         expect(root, ("--verify", "--output", output, "--require-clean"), 0, f"{count} file(s) match sha256")
 
-        asset = root / "docs/LFS-1.md"
+        asset = root / "tests/vectors/release/bundle-v1.json"
         asset.write_text("tampered\n", encoding="utf-8")
-        expect(root, ("--verify", "--output", output), 1, "release asset digest mismatch: docs/LFS-1.md")
-        asset.write_text("docs/LFS-1.md\n", encoding="utf-8")
+        expect(root, ("--verify", "--output", output), 1, "release asset digest mismatch: tests/vectors/release/bundle-v1.json")
+        asset.write_text("tests/vectors/release/bundle-v1.json\n", encoding="utf-8")
 
-        extra = root / "docs/schema/extra.schema.json"
+        extra = root / "contracts/schemas/extra.schema.json"
         extra.write_text("{}\n", encoding="utf-8")
         expect(root, ("--verify", "--output", output), 1, "inventory does not match")
         extra.unlink()

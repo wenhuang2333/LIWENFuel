@@ -183,10 +183,10 @@ def main():
     error_schema = None
     if jsonschema is not None:
         report_schema = jsonschema.Draft202012Validator(
-            json.loads((ROOT / "docs/schema/future-context-report.schema.json").read_text())
+            json.loads((ROOT / "contracts/schemas/future-context-report.schema.json").read_text())
         )
         error_schema = jsonschema.Draft202012Validator(
-            json.loads((ROOT / "docs/schema/future-context-error.schema.json").read_text())
+            json.loads((ROOT / "contracts/schemas/future-context-error.schema.json").read_text())
         )
 
     work = Path(tempfile.mkdtemp(prefix="lf_future_"))

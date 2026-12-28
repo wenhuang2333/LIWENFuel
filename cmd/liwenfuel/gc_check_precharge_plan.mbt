@@ -24,7 +24,9 @@ async fn cmd_gc_check_precharge_plan(argv : Array[String]) -> Int32 {
   match opts.profile {
     None | Some("gc-restricted-2") => ()
     Some(other) => {
-      eprintln("gc-check-precharge-plan supports gc-restricted-2 only: " + other)
+      eprintln(
+        "gc-check-precharge-plan supports gc-restricted-2 only: " + other,
+      )
       return 1
     }
   }
@@ -95,7 +97,11 @@ fn print_gc_precharge_check_summary(
   println("  actual_plan_sha256=" + report.actual_plan_sha256)
   for item in report.mismatches {
     println(
-      "  mismatch " + item.field + " expected=" + item.expected + " actual=" +
+      "  mismatch " +
+      item.field +
+      " expected=" +
+      item.expected +
+      " actual=" +
       item.actual,
     )
   }

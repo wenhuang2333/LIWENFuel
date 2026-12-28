@@ -11,23 +11,37 @@
 /// 用给定指令序列替换第 0 个函数的体，其余不动，返回新模块字节。
 fn replace_func0(m : @wasm.Module, instrs : Array[@wasm.Instr]) -> Bytes {
   let codes : Array[@wasm.FuncBody] = []
-  codes.push({ locals: m.codes[0].locals, instrs })
+  codes.push({ locals: m.codes[0].locals, instrs, })
   let mut k = 1
   while k < m.codes.length() {
     codes.push(m.codes[k])
     k = k + 1
   }
   @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
-    exports: m.exports, start: m.start, codes,
-    passthrough: m.passthrough, customs: m.customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports: m.exports,
+    start: m.start,
+    codes,
+    passthrough: m.passthrough,
+    customs: m.customs,
   })
 }
 
 ///|
 /// 验证并断言被拒。
-fn assert_rejected(instrumented : Bytes, original : Bytes, want : String) -> Unit raise {
-  let r = @verify.verify(instrumented, Some(original), @verify.VerifyConfig::default())
+fn assert_rejected(
+  instrumented : Bytes,
+  original : Bytes,
+  want : String,
+) -> Unit raise {
+  let r = @verify.verify(
+    instrumented,
+    Some(original),
+    @verify.VerifyConfig::default(),
+  )
   assert_false(r.ok)
   let mut hit = false
   for v in r.violations {
@@ -40,13 +54,16 @@ fn assert_rejected(instrumented : Bytes, original : Bytes, want : String) -> Uni
 
 ///|
 /// 找出第 0 个函数里匹配 eager 片段起点的指令下标列表。
-fn find_eager_starts(instrs : Array[@wasm.Instr]) -> Array[Int] {
-  let out : Array[Int] = []
+fn find_eager_starts(instrs : Array[@wasm.Instr]) -> Array[Int32] {
+  let out : Array[Int32] = []
   let mut i = 0
   while i + 9 < instrs.length() {
-    if instrs[i].opcode == 0x23 && instrs[i + 2].opcode == 0x7D &&
-      instrs[i + 6].opcode == 0x53 && instrs[i + 7].opcode == 0x04 &&
-      instrs[i + 8].opcode == 0x10 && instrs[i + 9].opcode == 0x0B {
+    if instrs[i].opcode == 0x23 &&
+      instrs[i + 2].opcode == 0x7D &&
+      instrs[i + 6].opcode == 0x53 &&
+      instrs[i + 7].opcode == 0x04 &&
+      instrs[i + 8].opcode == 0x10 &&
+      instrs[i + 9].opcode == 0x0B {
       out.push(i)
     }
     i = i + 1
@@ -75,7 +92,11 @@ test "T4 M01: deleting any charge point is rejected (VF-201 or VF-203)" {
       i = i + 1
     }
     let mutated = replace_func0(m, kept)
-    let r = @verify.verify(mutated, Some(input), @verify.VerifyConfig::default())
+    let r = @verify.verify(
+      mutated,
+      Some(input),
+      @verify.VerifyConfig::default(),
+    )
     assert_false(r.ok)
   }
 }
@@ -91,7 +112,12 @@ test "T4 M03: reducing a charge by 1 is rejected (VF-202)" {
   while i < instrs.length() {
     if i == 1 {
       // i64.const COST（原为 3）→ 2
-      new_instrs.push({ opcode: instrs[i].opcode, name: instrs[i].name, imm: @wasm.Imm::I64(2L), offset: instrs[i].offset })
+      new_instrs.push({
+        opcode: instrs[i].opcode,
+        name: instrs[i].name,
+        imm: @wasm.Imm::I64(2L),
+        offset: instrs[i].offset,
+      })
     } else {
       new_instrs.push(instrs[i])
     }
@@ -110,7 +136,12 @@ test "T4 M04: in default mode, +1 charge is accepted (equivalent mutant)" {
   let mut i = 0
   while i < instrs.length() {
     if i == 1 {
-      new_instrs.push({ opcode: instrs[i].opcode, name: instrs[i].name, imm: @wasm.Imm::I64(4L), offset: instrs[i].offset })
+      new_instrs.push({
+        opcode: instrs[i].opcode,
+        name: instrs[i].name,
+        imm: @wasm.Imm::I64(4L),
+        offset: instrs[i].offset,
+      })
     } else {
       new_instrs.push(instrs[i])
     }
@@ -138,9 +169,13 @@ test "T4 M04: in default mode, +1 charge is accepted (equivalent mutant)" {
 /// 这是本轮评审的反例：擦除视图看不见辅助调用，删除后 `erased_sha256`
 /// 不变，旧验证器直接放行。现在 V2 从动态指令本身独立推导应有的调用。
 test "T4 M10: deleting a dynamic helper call is rejected (VF-205)" {
-  let input = build_module(b"\x41\x00\x41\x01\x41\x10\xfc\x0b\x00\x0b", true, false, "run")
+  let input = build_module(
+    b"\x41\x00\x41\x01\x41\x10\xfc\x0b\x00\x0b", true, false, "run",
+  )
   let out = @instrument.instrument(input, @instrument.Config::default())
-  assert_true(@verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok)
+  assert_true(
+    @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok,
+  )
   let m = @wasm.decode_module(out.bytes)
   // 追加的 7 个函数里，F_DYN_BULK8 是倒数第 2 个。
   let dyn_bulk8 = m.funcs.length() - 2
@@ -165,7 +200,9 @@ test "T4 M10: deleting a dynamic helper call is rejected (VF-205)" {
 ///|
 /// T4 M10（替换变体）：把 bulk8 辅助调用换成 bulk1，同样是 VF-205。
 test "T4 M10b: substituting a dynamic helper call is rejected (VF-205)" {
-  let input = build_module(b"\x41\x00\x41\x01\x41\x10\xfc\x0b\x00\x0b", true, false, "run")
+  let input = build_module(
+    b"\x41\x00\x41\x01\x41\x10\xfc\x0b\x00\x0b", true, false, "run",
+  )
   let out = @instrument.instrument(input, @instrument.Config::default())
   let m = @wasm.decode_module(out.bytes)
   let dyn_bulk8 = m.funcs.length() - 2
@@ -175,7 +212,12 @@ test "T4 M10b: substituting a dynamic helper call is rejected (VF-205)" {
     match x.imm {
       @wasm.Imm::Idx(t) =>
         if x.opcode == 0x10 && t == dyn_bulk8 {
-          new_instrs.push({ opcode: 0x10, name: "call", imm: @wasm.Imm::Idx(dyn_bulk1), offset: x.offset })
+          new_instrs.push({
+            opcode: 0x10,
+            name: "call",
+            imm: @wasm.Imm::Idx(dyn_bulk1),
+            offset: x.offset,
+          })
         } else {
           new_instrs.push(x)
         }
@@ -199,11 +241,17 @@ test "T4 M09: F_EXHAUST without unreachable is rejected (VF-102)" {
     }
   }
   let codes = m.codes.copy()
-  codes[base] = { locals: body.locals, instrs: new_instrs }
+  codes[base] = { locals: body.locals, instrs: new_instrs, }
   let mutated = @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
-    exports: m.exports, start: m.start, codes,
-    passthrough: m.passthrough, customs: m.customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports: m.exports,
+    start: m.start,
+    codes,
+    passthrough: m.passthrough,
+    customs: m.customs,
   })
   assert_rejected(mutated, input, "VF-102")
 }
@@ -216,7 +264,12 @@ test "T4 M12: modifying an original instruction is rejected (VF-301)" {
   let new_instrs : Array[@wasm.Instr] = []
   for x in m.codes[0].instrs {
     if x.opcode == 0x6A {
-      new_instrs.push({ opcode: 0x6B, name: "i32.sub", imm: @wasm.Imm::None, offset: x.offset })
+      new_instrs.push({
+        opcode: 0x6B,
+        name: "i32.sub",
+        imm: @wasm.Imm::None,
+        offset: x.offset,
+      })
     } else {
       new_instrs.push(x)
     }
@@ -233,7 +286,12 @@ test "T4 M13: original code reading G_FUEL is rejected (VF-302)" {
   let fuel_global = m.globals.length() - 2 + m.imported_global_count()
   let new_instrs : Array[@wasm.Instr] = []
   // 先放一个伪片段以保持“擦除后”长度一致，再插越界 global.get
-  new_instrs.push({ opcode: 0x23, name: "global.get", imm: @wasm.Imm::Idx(fuel_global), offset: 0 })
+  new_instrs.push({
+    opcode: 0x23,
+    name: "global.get",
+    imm: @wasm.Imm::Idx(fuel_global),
+    offset: 0,
+  })
   for x in m.codes[0].instrs {
     new_instrs.push(x)
   }
@@ -253,9 +311,15 @@ test "T4 M14: removing an ABI export is rejected (VF-101)" {
     }
   }
   let mutated = @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
-    exports, start: m.start, codes: m.codes,
-    passthrough: m.passthrough, customs: m.customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports,
+    start: m.start,
+    codes: m.codes,
+    passthrough: m.passthrough,
+    customs: m.customs,
   })
   assert_rejected(mutated, input, "VF-101")
 }
@@ -272,10 +336,30 @@ test "T4 M16: stray fragment in a dead zone is rejected (VF-203)" {
     if x.opcode == 0x41 {
       // 插一个 global.get G_FUEL / i64.const 1 / i64.sub / global.set 片段
       let fg = m.globals.length() - 2 + m.imported_global_count()
-      new_instrs.push({ opcode: 0x23, name: "global.get", imm: @wasm.Imm::Idx(fg), offset: 0 })
-      new_instrs.push({ opcode: 0x42, name: "i64.const", imm: @wasm.Imm::I64(1L), offset: 0 })
-      new_instrs.push({ opcode: 0x7D, name: "i64.sub", imm: @wasm.Imm::None, offset: 0 })
-      new_instrs.push({ opcode: 0x24, name: "global.set", imm: @wasm.Imm::Idx(fg), offset: 0 })
+      new_instrs.push({
+        opcode: 0x23,
+        name: "global.get",
+        imm: @wasm.Imm::Idx(fg),
+        offset: 0,
+      })
+      new_instrs.push({
+        opcode: 0x42,
+        name: "i64.const",
+        imm: @wasm.Imm::I64(1L),
+        offset: 0,
+      })
+      new_instrs.push({
+        opcode: 0x7D,
+        name: "i64.sub",
+        imm: @wasm.Imm::None,
+        offset: 0,
+      })
+      new_instrs.push({
+        opcode: 0x24,
+        name: "global.set",
+        imm: @wasm.Imm::Idx(fg),
+        offset: 0,
+      })
     }
     new_instrs.push(x)
   }
@@ -297,15 +381,21 @@ fn with_cert_payload(m : @wasm.Module, payload : Bytes) -> Bytes {
   let customs : Array[@wasm.Custom] = []
   for c in m.customs {
     if c.name == "liwenfuel.cert" {
-      customs.push({ name: c.name, payload })
+      customs.push({ name: c.name, payload, })
     } else {
       customs.push(c)
     }
   }
   @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
-    exports: m.exports, start: m.start, codes: m.codes,
-    passthrough: m.passthrough, customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports: m.exports,
+    start: m.start,
+    codes: m.codes,
+    passthrough: m.passthrough,
+    customs,
   })
 }
 
@@ -320,7 +410,7 @@ fn replace_sub(s : String, from : String, to : String) -> String {
 
 ///|
 /// 简单子串查找。
-fn find_substring(s : String, needle : String) -> Int? {
+fn find_substring(s : String, needle : String) -> Int32? {
   if needle.length() == 0 {
     return Some(0)
   }
@@ -392,7 +482,9 @@ test "T4 M22: tampered erased_sha256 is rejected (VF-401)" {
       cert = @utf8.decode_lossy(c.payload)
     }
   }
-  let mutated_cert = replace_sub(cert, "erased_sha256\":\"", "erased_sha256\":\"0")
+  let mutated_cert = replace_sub(
+    cert, "erased_sha256\":\"", "erased_sha256\":\"0",
+  )
   // 去掉原来第一个字符之外的影响：直接把前缀后的首字符整体替换为 "0"+原值
   let mutated = with_cert_payload(m, @utf8.encode(mutated_cert))
   assert_rejected(mutated, input, "VF-401")
@@ -431,7 +523,7 @@ fn i64_global_entry(v : Int64) -> Bytes {
 
 ///|
 /// 构造 `mut i32` 全局条目，初值为 `v`。
-fn i32_global_entry(v : Int) -> Bytes {
+fn i32_global_entry(v : Int32) -> Bytes {
   let out : Array[Byte] = [b'\x7f', b'\x01', b'\x41']
   for b in @wasm.encode_sleb32(v).to_array() {
     out.push(b)
@@ -444,9 +536,15 @@ fn i32_global_entry(v : Int) -> Bytes {
 /// 用替换后的全局表重编码模块。
 fn with_globals(m : @wasm.Module, globals : Array[Bytes]) -> Bytes {
   @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals,
-    exports: m.exports, start: m.start, codes: m.codes,
-    passthrough: m.passthrough, customs: m.customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals,
+    exports: m.exports,
+    start: m.start,
+    codes: m.codes,
+    passthrough: m.passthrough,
+    customs: m.customs,
   })
 }
 
@@ -504,7 +602,9 @@ test "T4 M27: tampered certificate max_overrun_fuel is rejected (VF-401)" {
       cert = @utf8.decode_lossy(c.payload)
     }
   }
-  let tampered = replace_sub(cert, "\"max_overrun_fuel\":", "\"max_overrun_fuel\":1")
+  let tampered = replace_sub(
+    cert, "\"max_overrun_fuel\":", "\"max_overrun_fuel\":1",
+  )
   let mutated = with_cert_payload(m, @utf8.encode(tampered))
   assert_rejected(mutated, input, "VF-401")
 }

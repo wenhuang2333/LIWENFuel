@@ -58,21 +58,33 @@ pub fn append_abi(
   for c in new_codes {
     codes.push(c)
   }
-  codes.push({ locals: [], instrs: exhaust_body(idx) })
-  codes.push({ locals: [], instrs: fuel_get_body(idx) })
-  codes.push({ locals: bulk_locals(1), instrs: fuel_set_body(idx) })
-  codes.push({ locals: [], instrs: status_body(idx) })
-  codes.push({ locals: bulk_locals(1), instrs: dyn_grow_body(idx) })
-  codes.push({ locals: bulk_locals(3), instrs: dyn_bulk8_body(idx) })
-  codes.push({ locals: bulk_locals(3), instrs: dyn_bulk1_body(idx) })
+  codes.push({ locals: [], instrs: exhaust_body(idx), })
+  codes.push({ locals: [], instrs: fuel_get_body(idx), })
+  codes.push({ locals: bulk_locals(1), instrs: fuel_set_body(idx), })
+  codes.push({ locals: [], instrs: status_body(idx), })
+  codes.push({ locals: bulk_locals(1), instrs: dyn_grow_body(idx), })
+  codes.push({ locals: bulk_locals(3), instrs: dyn_bulk8_body(idx), })
+  codes.push({ locals: bulk_locals(3), instrs: dyn_bulk1_body(idx), })
   // 导出节：追加三个 ABI 导出
   let exports = []
   for e in m.exports {
     exports.push(e)
   }
-  exports.push({ name: cfg.prefix + "fuel_get", kind: 0x00, index: idx.fuel_get })
-  exports.push({ name: cfg.prefix + "fuel_set", kind: 0x00, index: idx.fuel_set })
-  exports.push({ name: cfg.prefix + "status", kind: 0x00, index: idx.status_fget })
+  exports.push({
+    name: cfg.prefix + "fuel_get",
+    kind: 0x00,
+    index: idx.fuel_get,
+  })
+  exports.push({
+    name: cfg.prefix + "fuel_set",
+    kind: 0x00,
+    index: idx.fuel_set,
+  })
+  exports.push({
+    name: cfg.prefix + "status",
+    kind: 0x00,
+    index: idx.status_fget,
+  })
   // 自定义节：默认丢弃 `.debug_*`（LFS-1 §4.10、FR-13），其余原样保留。
   // 函数索引未变，`.name` 等节仍然有效（LFS-1 §4.10）。
   let customs : Array[@wasm.Custom] = []
@@ -127,11 +139,11 @@ fn global_entry(valtype : Byte, mutable : Bool, init : Int64) -> Bytes {
 
 ///|
 /// 构造 n 个 i32 局部变量（每个计数为 1，便于按索引访问）。
-fn bulk_locals(n : Int) -> Array[@wasm.LocalDecl] {
+fn bulk_locals(n : Int32) -> Array[@wasm.LocalDecl] {
   let out : Array[@wasm.LocalDecl] = []
   let mut i = 0
   while i < n {
-    out.push({ count: 1, valtype: b"\x7f" })
+    out.push({ count: 1, valtype: b"\x7f", })
     i = i + 1
   }
   out

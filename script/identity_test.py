@@ -121,7 +121,7 @@ def main():
         check("gc profile identity matches gc-profile", by_kind["gc_profile"]["sha256"] == gp["profile_sha256"])
         check("gc cost identity matches gc-cost", by_kind["gc_cost_model"]["sha256"] == gc["model_sha256"])
 
-    golden = ROOT / "docs/vectors/identity/identity-manifest-v1.json"
+    golden = ROOT / "tests/vectors/identity/identity-manifest-v1.json"
     rc8, compat_out, err8 = run(cli, ["check-identity", str(golden), "--json"])
     check("golden vector compatible", rc8 == 0, f"exit={rc8} stderr={err8.strip()[:120]}")
     try:

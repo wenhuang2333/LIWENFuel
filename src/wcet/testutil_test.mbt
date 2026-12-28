@@ -6,8 +6,8 @@
 ///|
 pub(all) struct WcExport {
   name : String
-  kind : Int
-  index : Int
+  kind : Int32
+  index : Int32
 }
 
 ///|
@@ -22,7 +22,7 @@ fn wc_cat(parts : Array[Array[Byte]]) -> Array[Byte] {
 }
 
 ///|
-fn wc_u32(v : Int) -> Array[Byte] {
+fn wc_u32(v : Int32) -> Array[Byte] {
   @wasm.encode_uleb32(v.reinterpret_as_uint()).to_array()
 }
 
@@ -38,7 +38,7 @@ fn wc_vec(items : Array[Array[Byte]]) -> Array[Byte] {
 }
 
 ///|
-fn wc_section(id : Int, payload : Array[Byte]) -> Array[Byte] {
+fn wc_section(id : Int32, payload : Array[Byte]) -> Array[Byte] {
   let out : Array[Byte] = [id.to_byte()]
   for b in wc_u32(payload.length()) {
     out.push(b)
@@ -51,22 +51,31 @@ fn wc_section(id : Int, payload : Array[Byte]) -> Array[Byte] {
 
 ///|
 fn wc_func_type(params : Array[Byte], results : Array[Byte]) -> Array[Byte] {
-  wc_cat([b"\x60".to_array(), wc_u32(params.length()), params, wc_u32(results.length()), results])
+  wc_cat([
+    b"\x60".to_array(),
+    wc_u32(params.length()),
+    params,
+    wc_u32(results.length()),
+    results,
+  ])
 }
 
 ///|
 fn wc_export_entry(e : WcExport) -> Array[Byte] {
   let name = @utf8.encode(e.name)
   wc_cat([
-    wc_u32(name.length()), name.to_array(), [e.kind.to_byte()], wc_u32(e.index),
+    wc_u32(name.length()),
+    name.to_array(),
+    [e.kind.to_byte()],
+    wc_u32(e.index),
   ])
 }
 
 ///|
 fn wc_module(
   types : Array[Array[Byte]],
-  funcs : Array[Int],
-  mem_min : Int,
+  funcs : Array[Int32],
+  mem_min : Int32,
   exports : Array[WcExport],
   bodies : Array[Array[Byte]],
 ) -> Bytes {
@@ -92,7 +101,9 @@ fn wc_module(
   for b in wc_section(7, export_payload) {
     out.push(b)
   }
-  let code_entries = bodies.map(fn(body) { wc_cat([wc_u32(body.length()), body]) })
+  let code_entries = bodies.map(fn(body) {
+    wc_cat([wc_u32(body.length()), body])
+  })
   for b in wc_section(10, wc_vec(code_entries)) {
     out.push(b)
   }
@@ -100,7 +111,7 @@ fn wc_module(
 }
 
 ///|
-fn i32c(v : Int) -> Array[Byte] {
+fn i32c(v : Int32) -> Array[Byte] {
   wc_cat([[0x41], @wasm.encode_sleb32(v).to_array()])
 }
 
@@ -110,36 +121,36 @@ fn i64c(v : Int64) -> Array[Byte] {
 }
 
 ///|
-fn lget(k : Int) -> Array[Byte] {
+fn lget(k : Int32) -> Array[Byte] {
   wc_cat([[0x20], wc_u32(k)])
 }
 
 ///|
-fn lset(k : Int) -> Array[Byte] {
+fn lset(k : Int32) -> Array[Byte] {
   wc_cat([[0x21], wc_u32(k)])
 }
 
 ///|
-fn br(label : Int) -> Array[Byte] {
+fn br(label : Int32) -> Array[Byte] {
   wc_cat([[0x0C], wc_u32(label)])
 }
 
 ///|
-fn brif(label : Int) -> Array[Byte] {
+fn brif(label : Int32) -> Array[Byte] {
   wc_cat([[0x0D], wc_u32(label)])
 }
 
 ///|
-fn op(code : Int) -> Array[Byte] {
+fn op(code : Int32) -> Array[Byte] {
   [code.to_byte()]
 }
 
 ///|
-fn wc_body_locals(groups : Array[(Int, Byte)], instrs : Array[Byte]) -> Array[Byte] {
-  wc_cat([
-    wc_vec(groups.map(fn(g) { wc_cat([wc_u32(g.0), [g.1]]) })),
-    instrs,
-  ])
+fn wc_body_locals(
+  groups : Array[(Int32, Byte)],
+  instrs : Array[Byte],
+) -> Array[Byte] {
+  wc_cat([wc_vec(groups.map(fn(g) { wc_cat([wc_u32(g.0), [g.1]]) })), instrs])
 }
 
 ///|
@@ -153,7 +164,7 @@ fn wc_single_function(param_types : Array[Byte], body : Array[Byte]) -> Bytes {
     [wc_func_type(param_types, [])],
     [0],
     -1,
-    [{ name: "run", kind: 0, index: 0 }],
+    [{ name: "run", kind: 0, index: 0, }],
     [body],
   )
 }
@@ -162,24 +173,32 @@ fn wc_single_function(param_types : Array[Byte], body : Array[Byte]) -> Bytes {
 /// 底测自增循环：`i = 0; loop { i += step; if i < bound continue }`。
 fn wc_inc_loop_body(
   step : Array[Byte],
-  init : Int,
+  init : Int32,
   bound : Array[Byte],
-  cmp_code : Int,
+  cmp_code : Int32,
 ) -> Array[Byte] {
-  wc_body_one_i32(wc_cat([
-    i32c(init), lset(0),
-    [0x03, 0x40],
-    lget(0), step, op(0x6A), lset(0),
-    lget(0), bound, op(cmp_code), brif(0),
-    [0x0B, 0x0B],
-  ]))
+  wc_body_one_i32(
+    wc_cat([
+      i32c(init),
+      lset(0),
+      [0x03, 0x40],
+      lget(0),
+      step,
+      op(0x6A),
+      lset(0),
+      lget(0),
+      bound,
+      op(cmp_code),
+      brif(0),
+      [0x0B, 0x0B],
+    ]),
+  )
 }
-
 
 ///|
 /// 解码单函数测试模块，返回全部指令的静态成本总和与第一个 loop 体的成本。
 fn wc_loop_costs(body : Array[Byte]) -> (Int64, Int64) {
-  let m = @wasm.decode_module(wc_single_function([], body)) catch {
+  let m = try @wasm.decode_module(wc_single_function([], body)) catch {
     _ => abort("test module failed to decode")
   } noraise {
     x => x
@@ -226,37 +245,42 @@ fn wc_expected_loop_fuel(
   top_tested : Bool,
 ) -> Int64 {
   let (total, body_sum) = wc_loop_costs(body)
-  let extra = if top_tested {
-    iter
-  } else {
-    iter - 1L
-  }
+  let extra = if top_tested { iter } else { iter - 1L }
   total + extra * body_sum
 }
 
 ///|
 /// 参数界自增循环：`i = init; loop { i += step; if i <cmp> p0 continue }`。
 fn wc_param_inc_loop_body(
-  init : Int,
+  init : Int32,
   step : Array[Byte],
-  cmp_code : Int,
+  cmp_code : Int32,
 ) -> Array[Byte] {
-  wc_body_one_i32(wc_cat([
-    i32c(init), lset(1),
-    [0x03, 0x40],
-    lget(1), step, op(0x6A), lset(1),
-    lget(1), lget(0), op(cmp_code), brif(0),
-    [0x0B, 0x0B],
-  ]))
+  wc_body_one_i32(
+    wc_cat([
+      i32c(init),
+      lset(1),
+      [0x03, 0x40],
+      lget(1),
+      step,
+      op(0x6A),
+      lset(1),
+      lget(1),
+      lget(0),
+      op(cmp_code),
+      brif(0),
+      [0x0B, 0x0B],
+    ]),
+  )
 }
 
 ///|
-fn callf(k : Int) -> Array[Byte] {
+fn callf(k : Int32) -> Array[Byte] {
   wc_cat([[0x10], wc_u32(k)])
 }
 
 ///|
-fn rcall(k : Int) -> Array[Byte] {
+fn rcall(k : Int32) -> Array[Byte] {
   wc_cat([[0x12], wc_u32(k)])
 }
 
@@ -278,7 +302,7 @@ fn wc_body(instrs : Array[Byte]) -> Array[Byte] {
 ///|
 /// 单函数体全部指令的静态成本总和（用于跨函数期望值）。
 fn wc_body_static_sum(body : Array[Byte]) -> Int64 {
-  let m = @wasm.decode_module(wc_single_function([], body)) catch {
+  let m = try @wasm.decode_module(wc_single_function([], body)) catch {
     _ => abort("test module failed to decode")
   } noraise {
     x => x

@@ -83,8 +83,8 @@ test "policy identity: string array order does not change the digest" {
     Some(c) => c
     None => abort("expected capability")
   }
-  let reversed = { ..cap, deny_patterns: ["random_*", "clock_*"] }
-  let q = { ..p, capability: Some(reversed) }
+  let reversed = { ..cap, deny_patterns: ["random_*", "clock_*"], }
+  let q = { ..p, capability: Some(reversed), }
   assert_eq(@cost.policy_v2_sha256(p), @cost.policy_v2_sha256(q))
 }
 
@@ -95,7 +95,7 @@ test "policy identity: changing a threshold changes the digest" {
     Some(m) => m
     None => abort("expected memory quota")
   }
-  let q = { ..p, memory_quota: Some({ ..mem, max_pages: 32 }) }
+  let q = { ..p, memory_quota: Some({ ..mem, max_pages: 32, }), }
   assert_true(@cost.policy_v2_sha256(p) != @cost.policy_v2_sha256(q))
 }
 
@@ -106,10 +106,13 @@ test "opt profile: absent digest is the empty-string SHA-256" {
   let p = sample_policy()
   match p.opt {
     Some(o) => {
-      assert_true(@cost.opt_profile_sha256(Some(o)) != @cost.opt_profile_sha256(None))
-      let altered = { ..o, max_coalesce_slack: 15L }
       assert_true(
-        @cost.opt_profile_sha256(Some(o)) != @cost.opt_profile_sha256(Some(altered)),
+        @cost.opt_profile_sha256(Some(o)) != @cost.opt_profile_sha256(None),
+      )
+      let altered = { ..o, max_coalesce_slack: 15L, }
+      assert_true(
+        @cost.opt_profile_sha256(Some(o)) !=
+        @cost.opt_profile_sha256(Some(altered)),
       )
     }
     None => abort("expected opt")
@@ -118,11 +121,16 @@ test "opt profile: absent digest is the empty-string SHA-256" {
 
 ///|
 test "trace profile: absent and present digests differ" {
-  assert_eq(@cost.trace_profile_sha256(None), @cost.trace_profile_sha256_absent())
+  assert_eq(
+    @cost.trace_profile_sha256(None),
+    @cost.trace_profile_sha256_absent(),
+  )
   let p = sample_policy()
   match p.trace {
     Some(t) => {
-      assert_true(@cost.trace_profile_sha256(Some(t)) != @cost.trace_profile_sha256(None))
+      assert_true(
+        @cost.trace_profile_sha256(Some(t)) != @cost.trace_profile_sha256(None),
+      )
       assert_eq(@cost.trace_profile_sha256(Some(t)).length(), 64)
     }
     None => abort("expected trace")
@@ -132,7 +140,10 @@ test "trace profile: absent and present digests differ" {
 ///|
 test "abi v2 and support profile digests are stable and distinct" {
   assert_eq(@cost.abi_v2_sha256(), @cost.abi_v2_sha256())
-  assert_eq(@cost.support_profile_lfs2_sha256(), @cost.support_profile_lfs2_sha256())
+  assert_eq(
+    @cost.support_profile_lfs2_sha256(),
+    @cost.support_profile_lfs2_sha256(),
+  )
   assert_eq(@cost.abi_v2_sha256().length(), 64)
   assert_eq(@cost.support_profile_lfs2_sha256().length(), 64)
   assert_true(@cost.abi_v2_sha256() != @cost.support_profile_lfs2_sha256())
@@ -152,7 +163,7 @@ test "ruleset v2 combines policy dimensions deterministically" {
     Some(m) => m
     None => abort("expected memory quota")
   }
-  let q = { ..p, memory_quota: Some({ ..mem, max_pages: 32 }) }
+  let q = { ..p, memory_quota: Some({ ..mem, max_pages: 32, }), }
   assert_true(a != @cost.ruleset_v2_sha256(rule, q))
   // 与底层六段拼接入口一致。
   let direct = @cost.ruleset_v2_sha256_from_parts(

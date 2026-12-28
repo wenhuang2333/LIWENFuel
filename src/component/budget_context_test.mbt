@@ -19,7 +19,10 @@ fn bc_module(label : String) -> @component.ComponentModuleBinding {
 ///|
 fn bc_run_three() -> @component.InvocationBudgetContext raise {
   let ctx = @component.InvocationBudgetContext::new(
-    "inv-A-B-C", 1000L, 4, bc_policy_sha(),
+    "inv-A-B-C",
+    1000L,
+    4,
+    bc_policy_sha(),
   )
   match ctx.enter_frame(1, "A", 10L) {
     Ok(g) => assert_eq(g.initial_fuel, 990L)
@@ -65,7 +68,10 @@ test "component C3: sequential A -> B -> C conserves fuel" {
 ///|
 test "component C3: enter checks fuel and depth" {
   let ctx = @component.InvocationBudgetContext::new(
-    "inv-limits", 50L, 1, bc_policy_sha(),
+    "inv-limits",
+    50L,
+    1,
+    bc_policy_sha(),
   )
   match ctx.enter_frame(1, "A", 40L) {
     Ok(_) => ()
@@ -96,7 +102,10 @@ test "component C3: enter checks fuel and depth" {
 ///|
 test "component C3: trap never refunds consumed fuel" {
   let ctx = @component.InvocationBudgetContext::new(
-    "inv-trap", 100L, 2, bc_policy_sha(),
+    "inv-trap",
+    100L,
+    2,
+    bc_policy_sha(),
   )
   match ctx.enter_frame(1, "A", 10L) {
     Ok(_) => ()
@@ -117,7 +126,10 @@ test "component C3: trap never refunds consumed fuel" {
 ///|
 test "component C3: exit rejects fuel inflation" {
   let ctx = @component.InvocationBudgetContext::new(
-    "inv-inflate", 100L, 2, bc_policy_sha(),
+    "inv-inflate",
+    100L,
+    2,
+    bc_policy_sha(),
   )
   match ctx.enter_frame(1, "A", 10L) {
     Ok(_) => ()
@@ -165,11 +177,8 @@ test "component C4: tampered exit above entry is rejected" {
     [bc_module("1111")],
   )
   let frames = base.context.frames
-  frames[1] = { ..frames[1], exit_fuel: frames[1].entry_fuel + 50L }
-  let tampered = {
-    ..base,
-    context: { ..base.context, frames },
-  }.seal()
+  frames[1] = { ..frames[1], exit_fuel: frames[1].entry_fuel + 50L, }
+  let tampered = { ..base, context: { ..base.context, frames, }, }.seal()
   let check = @component.verify_component_receipt_v2(tampered)
   assert_true(!check.ok)
 }
@@ -183,11 +192,8 @@ test "component C4: budget reset between frames is rejected" {
   )
   let frames = base.context.frames
   // 在 B 帧把入口余额抬回接近根预算：典型的跨组件预算重置。
-  frames[1] = { ..frames[1], entry_fuel: 999L }
-  let tampered = {
-    ..base,
-    context: { ..base.context, frames },
-  }.seal()
+  frames[1] = { ..frames[1], entry_fuel: 999L, }
+  let tampered = { ..base, context: { ..base.context, frames, }, }.seal()
   let check = @component.verify_component_receipt_v2(tampered)
   assert_true(!check.ok)
 }
@@ -201,11 +207,8 @@ test "component C4: double-counted exit is rejected" {
   )
   let frames = base.context.frames
   // 让总账比 root - final 多扣一次，模拟重复计费。
-  frames[2] = { ..frames[2], canonical_abi_lower_cost: 6L }
-  let tampered = {
-    ..base,
-    context: { ..base.context, frames },
-  }.seal()
+  frames[2] = { ..frames[2], canonical_abi_lower_cost: 6L, }
+  let tampered = { ..base, context: { ..base.context, frames, }, }.seal()
   let check = @component.verify_component_receipt_v2(tampered)
   assert_true(!check.ok)
 }
@@ -213,7 +216,10 @@ test "component C4: double-counted exit is rejected" {
 ///|
 test "component C4: trap fuel refund is rejected" {
   let ctx = @component.InvocationBudgetContext::new(
-    "inv-trap-receipt", 100L, 2, bc_policy_sha(),
+    "inv-trap-receipt",
+    100L,
+    2,
+    bc_policy_sha(),
   )
   match ctx.enter_frame(1, "A", 10L) {
     Ok(_) => ()
@@ -230,11 +236,11 @@ test "component C4: trap fuel refund is rejected" {
   )
   // 伪造“Trap 后退款”：把 exit_fuel 和最终余额同时抬回入口值。
   let frames = base.context.frames
-  frames[0] = { ..frames[0], exit_fuel: 90L, status: 1 }
+  frames[0] = { ..frames[0], exit_fuel: 90L, status: 1, }
   let refunded = {
     ..base,
     final_remaining_fuel: 90L,
-    context: { ..base.context, remaining_fuel: 90L, frames },
+    context: { ..base.context, remaining_fuel: 90L, frames, },
   }.seal()
   let check = @component.verify_component_receipt_v2(refunded)
   assert_true(!check.ok)
@@ -252,7 +258,7 @@ test "component C4: policy hash mismatch is rejected" {
     policy_sha256: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
     ruleset_v2_sha256: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
   }
-  let tampered = { ..base, modules: [bad_module] }.seal()
+  let tampered = { ..base, modules: [bad_module], }.seal()
   let check = @component.verify_component_receipt_v2(tampered)
   assert_true(!check.ok)
 }
@@ -264,7 +270,10 @@ test "component C4: seal tamper is rejected" {
     bc_run_three(),
     [bc_module("1111")],
   )
-  let tampered = { ..base, receipt_sha256: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff" }
+  let tampered = {
+    ..base,
+    receipt_sha256: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  }
   let check = @component.verify_component_receipt_v2(tampered)
   assert_true(!check.ok)
   assert_eq(check.recomputed_sha256, base.receipt_sha256)
@@ -273,7 +282,10 @@ test "component C4: seal tamper is rejected" {
 ///|
 test "component C4: canonical hash resists delimiter injection (CM-07)" {
   let ctx1 = @component.InvocationBudgetContext::new(
-    "inv-1", 100L, 2, bc_policy_sha(),
+    "inv-1",
+    100L,
+    2,
+    bc_policy_sha(),
   )
   match ctx1.enter_frame(1, "a|100|0|0|0|0\nframe|2|b", 0L) {
     Ok(_) => ()
@@ -284,7 +296,10 @@ test "component C4: canonical hash resists delimiter injection (CM-07)" {
     Err(_) => fail("exit1")
   }
   let ctx2 = @component.InvocationBudgetContext::new(
-    "inv-1", 100L, 2, bc_policy_sha(),
+    "inv-1",
+    100L,
+    2,
+    bc_policy_sha(),
   )
   match ctx2.enter_frame(1, "a", 0L) {
     Ok(_) => ()
@@ -303,8 +318,12 @@ test "component C4: canonical hash resists delimiter injection (CM-07)" {
     Err(_) => fail("exit2b")
   }
   let graph_sha = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-  let r1 = @component.make_component_receipt_v2(graph_sha, ctx1, [bc_module("1")])
-  let r2 = @component.make_component_receipt_v2(graph_sha, ctx2, [bc_module("1")])
+  let r1 = @component.make_component_receipt_v2(graph_sha, ctx1, [
+    bc_module("1"),
+  ])
+  let r2 = @component.make_component_receipt_v2(graph_sha, ctx2, [
+    bc_module("1"),
+  ])
   assert_true(r1.receipt_sha256 != r2.receipt_sha256)
   assert_true(@component.verify_component_receipt_v2(r1).ok)
   assert_true(@component.verify_component_receipt_v2(r2).ok)
@@ -324,7 +343,7 @@ test "component C4: rejects empty modules and lower_cost exceeding exit_fuel (MS
     [bc_module("1")],
   )
   let frames = base.context.frames
-  frames[0] = { ..frames[0], canonical_abi_lower_cost: 901L }
-  let bad_lower = { ..base, context: { ..base.context, frames } }.seal()
+  frames[0] = { ..frames[0], canonical_abi_lower_cost: 901L, }
+  let bad_lower = { ..base, context: { ..base.context, frames, }, }.seal()
   assert_true(!@component.verify_component_receipt_v2(bad_lower).ok)
 }

@@ -14,7 +14,10 @@ fn planr_require_keys(
 ) -> Unit raise @wasm.LfError {
   if fields.length() != keys.length() {
     raise @wasm.LfError::Malformed(
-      what + " has " + fields.length().to_string() + " fields, expected " +
+      what +
+      " has " +
+      fields.length().to_string() +
+      " fields, expected " +
       keys.length().to_string(),
       -1,
     )
@@ -49,10 +52,11 @@ fn planr_bool(
   match planr_field(fields, key, what) {
     True => true
     False => false
-    _ => raise @wasm.LfError::Malformed(
-      what + "." + key + " must be a boolean",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        what + "." + key + " must be a boolean",
+        -1,
+      )
   }
 }
 
@@ -68,9 +72,7 @@ fn gc_v1_require_supported_use(
     )
   }
   for imm in item.immediates {
-    if imm.kind == "heaptype" &&
-        imm.value != "func" &&
-        imm.value != "extern" {
+    if imm.kind == "heaptype" && imm.value != "func" && imm.value != "extern" {
       raise @wasm.LfError::Unsupported(
         "GC heap type outside gc-restricted-1: " + imm.value,
         imm.offset,

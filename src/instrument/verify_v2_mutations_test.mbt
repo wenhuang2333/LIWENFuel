@@ -10,28 +10,48 @@
 // ---------------------------------------------------------------------------
 
 ///|
-fn mv_op(op : Int) -> @wasm.Instr {
-  { opcode: op, name: @wasm.opcode_name(op), imm: @wasm.Imm::None, offset: -1 }
+fn mv_op(op : Int32) -> @wasm.Instr {
+  { opcode: op, name: @wasm.opcode_name(op), imm: @wasm.Imm::None, offset: -1, }
 }
 
 ///|
-fn mv_idx(op : Int, i : Int) -> @wasm.Instr {
-  { opcode: op, name: @wasm.opcode_name(op), imm: @wasm.Imm::Idx(i), offset: -1 }
+fn mv_idx(op : Int32, i : Int32) -> @wasm.Instr {
+  {
+    opcode: op,
+    name: @wasm.opcode_name(op),
+    imm: @wasm.Imm::Idx(i),
+    offset: -1,
+  }
 }
 
 ///|
-fn mv_i32(v : Int) -> @wasm.Instr {
-  { opcode: 0x41, name: @wasm.opcode_name(0x41), imm: @wasm.Imm::I32(v), offset: -1 }
+fn mv_i32(v : Int32) -> @wasm.Instr {
+  {
+    opcode: 0x41,
+    name: @wasm.opcode_name(0x41),
+    imm: @wasm.Imm::I32(v),
+    offset: -1,
+  }
 }
 
 ///|
-fn mv_block(op : Int) -> @wasm.Instr {
-  { opcode: op, name: @wasm.opcode_name(op), imm: @wasm.Imm::BlockType(b'\x40'), offset: -1 }
+fn mv_block(op : Int32) -> @wasm.Instr {
+  {
+    opcode: op,
+    name: @wasm.opcode_name(op),
+    imm: @wasm.Imm::BlockType(b'\x40'),
+    offset: -1,
+  }
 }
 
 ///|
 fn mv_i64(v : Int64) -> @wasm.Instr {
-  { opcode: 0x42, name: @wasm.opcode_name(0x42), imm: @wasm.Imm::I64(v), offset: -1 }
+  {
+    opcode: 0x42,
+    name: @wasm.opcode_name(0x42),
+    imm: @wasm.Imm::I64(v),
+    offset: -1,
+  }
 }
 
 ///|
@@ -46,7 +66,11 @@ fn mv_has_code(report : @verify_v2.VerifyV2Report, code : String) -> Bool {
 
 ///|
 /// 断言验证失败且报出指定码；失败消息带上全部码与说明便于定位。
-fn mv_expect(label : String, report : @verify_v2.VerifyV2Report, code : String) -> Unit raise {
+fn mv_expect(
+  label : String,
+  report : @verify_v2.VerifyV2Report,
+  code : String,
+) -> Unit raise {
   if report.ok {
     fail(label + ": 变异未被杀死")
   }
@@ -98,15 +122,19 @@ fn mv_mutate_witness(
 ///|
 fn mv_replace_fn(
   codes : Array[@wasm.FuncBody],
-  fi : Int,
+  fi : Int32,
   instrs : Array[@wasm.Instr],
 ) -> Unit {
   let body = codes[fi]
-  codes[fi] = { locals: body.locals, instrs }
+  codes[fi] = { locals: body.locals, instrs, }
 }
 
 ///|
-fn mv_insert(instrs : Array[@wasm.Instr], pos : Int, ins : @wasm.Instr) -> Array[@wasm.Instr] {
+fn mv_insert(
+  instrs : Array[@wasm.Instr],
+  pos : Int32,
+  ins : @wasm.Instr,
+) -> Array[@wasm.Instr] {
   let out : Array[@wasm.Instr] = []
   let mut i = 0
   while i < instrs.length() {
@@ -125,7 +153,7 @@ fn mv_insert(instrs : Array[@wasm.Instr], pos : Int, ins : @wasm.Instr) -> Array
 ///|
 fn mv_insert_many(
   instrs : Array[@wasm.Instr],
-  pos : Int,
+  pos : Int32,
   extra : Array[@wasm.Instr],
 ) -> Array[@wasm.Instr] {
   let out : Array[@wasm.Instr] = []
@@ -148,7 +176,11 @@ fn mv_insert_many(
 }
 
 ///|
-fn mv_remove(instrs : Array[@wasm.Instr], pos : Int, count : Int) -> Array[@wasm.Instr] {
+fn mv_remove(
+  instrs : Array[@wasm.Instr],
+  pos : Int32,
+  count : Int32,
+) -> Array[@wasm.Instr] {
   let out : Array[@wasm.Instr] = []
   let mut i = 0
   while i < instrs.length() {
@@ -161,7 +193,7 @@ fn mv_remove(instrs : Array[@wasm.Instr], pos : Int, count : Int) -> Array[@wasm
 }
 
 ///|
-fn mv_set(instrs : Array[@wasm.Instr], pos : Int, ins : @wasm.Instr) -> Unit {
+fn mv_set(instrs : Array[@wasm.Instr], pos : Int32, ins : @wasm.Instr) -> Unit {
   instrs[pos] = ins
 }
 
@@ -172,13 +204,30 @@ fn mv_set(instrs : Array[@wasm.Instr], pos : Int, ins : @wasm.Instr) -> Unit {
 ///|
 fn mv_policy_memtbl() -> @cost.PolicyIdentity {
   let p = v2_full_policy()
-  { ..p, fuel: None, stack_depth: None, determinism: None, trace: None, opt: None, capability: None }
+  {
+    ..p,
+    fuel: None,
+    stack_depth: None,
+    determinism: None,
+    trace: None,
+    opt: None,
+    capability: None,
+  }
 }
 
 ///|
 fn mv_policy_stack() -> @cost.PolicyIdentity {
   let p = v2_full_policy()
-  { ..p, fuel: None, memory_quota: None, table_quota: None, determinism: None, trace: None, opt: None, capability: None }
+  {
+    ..p,
+    fuel: None,
+    memory_quota: None,
+    table_quota: None,
+    determinism: None,
+    trace: None,
+    opt: None,
+    capability: None,
+  }
 }
 
 ///|
@@ -205,7 +254,15 @@ fn mv_policy_nan(elide : Bool) -> @cost.PolicyIdentity {
 ///|
 fn mv_policy_trace() -> @cost.PolicyIdentity {
   let p = v2_full_policy()
-  { ..p, stack_depth: None, memory_quota: None, table_quota: None, determinism: None, opt: None, capability: None }
+  {
+    ..p,
+    stack_depth: None,
+    memory_quota: None,
+    table_quota: None,
+    determinism: None,
+    opt: None,
+    capability: None,
+  }
 }
 
 ///|
@@ -240,30 +297,25 @@ fn mv_policy_opt() -> @cost.PolicyIdentity {
 
 ///|
 fn mv_memtbl_input() -> Bytes {
-  v2_module(
-    [v2_type([], [])], [0], true, true, [("run", 0)],
-    [v2_body(b"\x41\x01\x40\x00\x1a\x41\x01\xfc\x0f\x00\x1a\x0b")],
-  )
+  v2_module([v2_type([], [])], [0], true, true, [("run", 0)], [
+    v2_body(b"\x41\x01\x40\x00\x1a\x41\x01\xfc\x0f\x00\x1a\x0b"),
+  ])
 }
 
 ///|
 fn mv_nan_input() -> Bytes {
-  v2_module(
-    [v2_type([], [0x7D])], [0], false, false, [("run", 0)],
-    [v2_body(b"\x43\x00\x00\x80\x3f\x43\x00\x00\x00\x40\x92\x0b")],
-  )
+  v2_module([v2_type([], [0x7D])], [0], false, false, [("run", 0)], [
+    v2_body(b"\x43\x00\x00\x80\x3f\x43\x00\x00\x00\x40\x92\x0b"),
+  ])
 }
 
 ///|
 fn mv_nan_elide_input() -> Bytes {
-  v2_module(
-    [v2_type([], [])], [0], false, false, [("run", 0)],
-    [
-      v2_body(
-        b"\x43\x00\x00\x80\x3f\x43\x00\x00\x00\x40\x92\x43\x00\x00\x40\x40\x5d\x1a\x0b",
-      ),
-    ],
-  )
+  v2_module([v2_type([], [])], [0], false, false, [("run", 0)], [
+    v2_body(
+      b"\x43\x00\x00\x80\x3f\x43\x00\x00\x00\x40\x92\x43\x00\x00\x40\x40\x5d\x1a\x0b",
+    ),
+  ])
 }
 
 ///|
@@ -306,7 +358,7 @@ fn mv_mutate_module(
 }
 
 ///|
-fn mv_find_export(m : @wasm.Module, name : String) -> Int {
+fn mv_find_export(m : @wasm.Module, name : String) -> Int32 {
   let mut i = 0
   while i < m.exports.length() {
     if m.exports[i].name == name {
@@ -318,7 +370,7 @@ fn mv_find_export(m : @wasm.Module, name : String) -> Int {
 }
 
 ///|
-fn mv_find_passthrough(m : @wasm.Module, id : Int) -> Int {
+fn mv_find_passthrough(m : @wasm.Module, id : Int32) -> Int32 {
   let mut i = 0
   while i < m.passthrough.length() {
     if m.passthrough[i].0 == id {
@@ -338,7 +390,12 @@ test "M-MEM-1 未守卫的 memory.grow" {
   let policy = mv_policy_memtbl()
   let report = mv_mutate(mv_memtbl_input(), policy, codes => {
     let xs = codes[0].instrs
-    mv_set(xs, 1, { opcode: 0x40, name: "memory.grow", imm: @wasm.Imm::U32(0), offset: -1 })
+    mv_set(xs, 1, {
+      opcode: 0x40,
+      name: "memory.grow",
+      imm: @wasm.Imm::U32(0),
+      offset: -1,
+    })
   })
   mv_expect("M-MEM-1", report, @verify_v2.VF_501)
 }
@@ -348,7 +405,12 @@ test "M-MEM-2 未守卫的 table.grow" {
   let policy = mv_policy_memtbl()
   let report = mv_mutate(mv_memtbl_input(), policy, codes => {
     let xs = codes[0].instrs
-    mv_set(xs, 4, { opcode: 0xFC0F, name: "table.grow", imm: @wasm.Imm::Idx(0), offset: -1 })
+    mv_set(xs, 4, {
+      opcode: 0xFC0F,
+      name: "table.grow",
+      imm: @wasm.Imm::Idx(0),
+      offset: -1,
+    })
   })
   mv_expect("M-MEM-2", report, @verify_v2.VF_503)
 }
@@ -373,7 +435,7 @@ test "M-MEM-4 重命名 __lf_mem_cap_set" {
   let report = mv_mutate_module(mv_memtbl_input(), policy, m => {
     let i = mv_find_export(m, "__lf_mem_cap_set")
     let e = m.exports[i]
-    m.exports[i] = { name: "__lf_mem_cap_set_x", kind: e.kind, index: e.index }
+    m.exports[i] = { name: "__lf_mem_cap_set_x", kind: e.kind, index: e.index, }
   })
   mv_expect("M-MEM-4", report, @verify_v2.VF_101)
 }
@@ -386,8 +448,8 @@ test "M-MEM-5 交换尾部导出顺序" {
     let j = mv_find_export(m, "__lf_tbl_cap_set")
     let a = m.exports[i]
     let b = m.exports[j]
-    m.exports[i] = { name: b.name, kind: b.kind, index: b.index }
-    m.exports[j] = { name: a.name, kind: a.kind, index: a.index }
+    m.exports[i] = { name: b.name, kind: b.kind, index: b.index, }
+    m.exports[j] = { name: a.name, kind: a.kind, index: a.index, }
   })
   mv_expect("M-MEM-5", report, @verify_v2.VF_101)
 }
@@ -407,7 +469,10 @@ test "M-MEM-7 内存初始页数超过 max_pages" {
   let policy = mv_policy_memtbl()
   let report = mv_mutate_module(mv_memtbl_input(), policy, m => {
     let i = mv_find_passthrough(m, @wasm.SEC_MEMORY)
-    m.passthrough[i] = (@wasm.SEC_MEMORY, Bytes::from_array([0x01, 0x01, 0x41, 0x41]))
+    m.passthrough[i] = (
+      @wasm.SEC_MEMORY,
+      Bytes::from_array([0x01, 0x01, 0x41, 0x41]),
+    )
   })
   mv_expect("M-MEM-7", report, @verify_v2.VF_106)
 }
@@ -430,7 +495,10 @@ test "M-MEM-9 表 limits 缺少 max" {
   let policy = mv_policy_memtbl()
   let report = mv_mutate_module(mv_memtbl_input(), policy, m => {
     let i = mv_find_passthrough(m, @wasm.SEC_TABLE)
-    m.passthrough[i] = (@wasm.SEC_TABLE, Bytes::from_array([0x01, 0x70, 0x00, 0x01]))
+    m.passthrough[i] = (
+      @wasm.SEC_TABLE,
+      Bytes::from_array([0x01, 0x70, 0x00, 0x01]),
+    )
   })
   mv_expect("M-MEM-9", report, @verify_v2.VF_106)
 }
@@ -450,7 +518,9 @@ test "M-MEM-10 篡改内存守卫函数体" {
 // ---------------------------------------------------------------------------
 
 ///|
-fn mv_stack_mutate(edit : (Array[@wasm.FuncBody]) -> Unit) -> @verify_v2.VerifyV2Report raise {
+fn mv_stack_mutate(
+  edit : (Array[@wasm.FuncBody]) -> Unit,
+) -> @verify_v2.VerifyV2Report raise {
   mv_mutate(v2_simple(b"\x41\x01\x1a\x0b"), mv_policy_stack(), edit)
 }
 
@@ -464,25 +534,19 @@ test "M-STK-1 守卫前缀首指令被替换" {
 
 ///|
 test "M-STK-2 有符号比较替换无符号比较" {
-  let report = mv_stack_mutate(codes => {
-    mv_set(codes[0].instrs, 4, mv_op(0x4A))
-  })
+  let report = mv_stack_mutate(codes => mv_set(codes[0].instrs, 4, mv_op(0x4A)))
   mv_expect("M-STK-2", report, @verify_v2.VF_504)
 }
 
 ///|
 test "M-STK-3 栈溢出状态码被篡改" {
-  let report = mv_stack_mutate(codes => {
-    mv_set(codes[0].instrs, 6, mv_i32(1))
-  })
+  let report = mv_stack_mutate(codes => mv_set(codes[0].instrs, 6, mv_i32(1)))
   mv_expect("M-STK-3", report, @verify_v2.VF_504)
 }
 
 ///|
 test "M-STK-4 unreachable 被替换为 nop" {
-  let report = mv_stack_mutate(codes => {
-    mv_set(codes[0].instrs, 8, mv_op(0x01))
-  })
+  let report = mv_stack_mutate(codes => mv_set(codes[0].instrs, 8, mv_op(0x01)))
   mv_expect("M-STK-4", report, @verify_v2.VF_504)
 }
 
@@ -505,9 +569,7 @@ test "M-STK-6 统一收尾被删除" {
 
 ///|
 test "M-STK-7 收尾提交权重被篡改" {
-  let report = mv_stack_mutate(codes => {
-    mv_set(codes[0].instrs, 19, mv_i32(2))
-  })
+  let report = mv_stack_mutate(codes => mv_set(codes[0].instrs, 19, mv_i32(2)))
   mv_expect("M-STK-7", report, @verify_v2.VF_504)
 }
 
@@ -543,23 +605,25 @@ test "M-STK-10 守卫前缀被截断" {
 // ---------------------------------------------------------------------------
 
 ///|
-fn mv_nan_mutate(edit : (Array[@wasm.FuncBody]) -> Unit) -> @verify_v2.VerifyV2Report raise {
+fn mv_nan_mutate(
+  edit : (Array[@wasm.FuncBody]) -> Unit,
+) -> @verify_v2.VerifyV2Report raise {
   mv_mutate(mv_nan_input(), mv_policy_nan(false), edit)
 }
 
 ///|
-fn mv_site(idx : Int) -> @cert.ElidedNanSite {
-  { instr_idx: idx, reason: "consumed_by_float_cmp" }
+fn mv_site(idx : Int32) -> @cert.ElidedNanSite {
+  { instr_idx: idx, reason: "consumed_by_float_cmp", }
 }
 
 ///|
 fn mv_set_sites(
   funcs : Array[@cert.FuncOptWitness],
-  fi : Int,
+  fi : Int32,
   sites : Array[@cert.ElidedNanSite],
 ) -> Unit {
   let f = funcs[fi]
-  funcs[fi] = { ..f, elided_nan_sites: sites }
+  funcs[fi] = { ..f, elided_nan_sites: sites, }
 }
 
 ///|
@@ -593,7 +657,13 @@ test "M-NAN-3 forbid_floats 下仍含浮点指令" {
       forbid_floats: true,
     }),
   }
-  let report = @verify_v2.verify_v2(r.bytes, Some(input), verify_p, Some(r.witness), false)
+  let report = @verify_v2.verify_v2(
+    r.bytes,
+    Some(input),
+    verify_p,
+    Some(r.witness),
+    false,
+  )
   mv_expect("M-NAN-3", report, @verify_v2.VF_703)
 }
 
@@ -615,14 +685,11 @@ test "M-NAN-5 省略站点下标越界" {
 
 ///|
 test "M-NAN-6 省略站点被异宽比较消费" {
-  let input = v2_module(
-    [v2_type([], [])], [0], false, false, [("run", 0)],
-    [
-      v2_body(
-        b"\x44\x00\x00\x00\x00\x00\x00\xf0\x3f\x44\x00\x00\x00\x00\x00\x00\x00\x40\xa0\x43\x00\x00\x00\x00\x5b\x1a\x0b",
-      ),
-    ],
-  )
+  let input = v2_module([v2_type([], [])], [0], false, false, [("run", 0)], [
+    v2_body(
+      b"\x44\x00\x00\x00\x00\x00\x00\xf0\x3f\x44\x00\x00\x00\x00\x00\x00\x00\x40\xa0\x43\x00\x00\x00\x00\x5b\x1a\x0b",
+    ),
+  ])
   let report = mv_mutate_witness(input, mv_policy_nan(true), funcs => {
     mv_set_sites(funcs, 0, [mv_site(2)])
   })
@@ -652,26 +719,20 @@ test "M-NAN-8 新增未规范的浮点产生指令" {
 
 ///|
 fn mv_region(
-  start : Int,
-  end : Int,
+  start : Int32,
+  end : Int32,
   hoisted : Int64,
   min_cost : Int64,
   max_cost : Int64,
 ) -> @cert.CoalesceRegion {
-  {
-    start_idx: start,
-    end_idx: end,
-    hoisted_cost: hoisted,
-    min_cost,
-    max_cost,
-  }
+  { start_idx: start, end_idx: end, hoisted_cost: hoisted, min_cost, max_cost, }
 }
 
 ///|
 test "M-OPT-1 合并区域起点被移动" {
   let report = mv_mutate_witness(mv_opt_input(), mv_policy_opt(), funcs => {
     let f = funcs[0]
-    funcs[0] = { ..f, coalesced_regions: [mv_region(1, 26, 16L, 16L, 16L)] }
+    funcs[0] = { ..f, coalesced_regions: [mv_region(1, 26, 16L, 16L, 16L)], }
   })
   mv_expect("M-OPT-1", report, @verify_v2.VF_604)
 }
@@ -680,7 +741,7 @@ test "M-OPT-1 合并区域起点被移动" {
 test "M-OPT-2 合并区域终点被移动" {
   let report = mv_mutate_witness(mv_opt_input(), mv_policy_opt(), funcs => {
     let f = funcs[0]
-    funcs[0] = { ..f, coalesced_regions: [mv_region(0, 27, 16L, 16L, 16L)] }
+    funcs[0] = { ..f, coalesced_regions: [mv_region(0, 27, 16L, 16L, 16L)], }
   })
   mv_expect("M-OPT-2", report, @verify_v2.VF_604)
 }
@@ -704,7 +765,7 @@ test "M-OPT-3 合并区域相互重叠" {
 test "M-OPT-4 区域 min_cost 被篡改" {
   let report = mv_mutate_witness(mv_opt_input(), mv_policy_opt(), funcs => {
     let f = funcs[0]
-    funcs[0] = { ..f, coalesced_regions: [mv_region(0, 26, 16L, 17L, 16L)] }
+    funcs[0] = { ..f, coalesced_regions: [mv_region(0, 26, 16L, 17L, 16L)], }
   })
   mv_expect("M-OPT-4", report, @verify_v2.VF_604)
 }
@@ -713,7 +774,7 @@ test "M-OPT-4 区域 min_cost 被篡改" {
 test "M-OPT-5 区域 max_cost 被篡改" {
   let report = mv_mutate_witness(mv_opt_input(), mv_policy_opt(), funcs => {
     let f = funcs[0]
-    funcs[0] = { ..f, coalesced_regions: [mv_region(0, 26, 16L, 16L, 17L)] }
+    funcs[0] = { ..f, coalesced_regions: [mv_region(0, 26, 16L, 16L, 17L)], }
   })
   mv_expect("M-OPT-5", report, @verify_v2.VF_604)
 }
@@ -722,7 +783,7 @@ test "M-OPT-5 区域 max_cost 被篡改" {
 test "M-OPT-6 入口预扣低于最长路径成本" {
   let report = mv_mutate_witness(mv_opt_input(), mv_policy_opt(), funcs => {
     let f = funcs[0]
-    funcs[0] = { ..f, coalesced_regions: [mv_region(0, 26, 15L, 16L, 16L)] }
+    funcs[0] = { ..f, coalesced_regions: [mv_region(0, 26, 15L, 16L, 16L)], }
   })
   mv_expect("M-OPT-6", report, @verify_v2.VF_603)
 }
@@ -764,20 +825,19 @@ test "M-OPT-10 区域内部含 loop" {
   let input = mv_loop_region_input()
   let report = mv_mutate_witness(input, mv_policy_opt(), funcs => {
     let f = funcs[0]
-    funcs[0] = { ..f, coalesced_regions: [mv_region(0, 5, 0L, 0L, 0L)] }
+    funcs[0] = { ..f, coalesced_regions: [mv_region(0, 5, 0L, 0L, 0L)], }
   })
   mv_expect("M-OPT-10", report, @verify_v2.VF_601)
 }
 
 ///|
 test "M-OPT-11 区域内部含调用" {
-  let input = v2_module(
-    [v2_type([], [])], [0], false, false, [("run", 0)],
-    [v2_body(b"\x02\x40\x10\x00\x0b\x0b")],
-  )
+  let input = v2_module([v2_type([], [])], [0], false, false, [("run", 0)], [
+    v2_body(b"\x02\x40\x10\x00\x0b\x0b"),
+  ])
   let report = mv_mutate_witness(input, mv_policy_opt(), funcs => {
     let f = funcs[0]
-    funcs[0] = { ..f, coalesced_regions: [mv_region(0, 3, 0L, 0L, 0L)] }
+    funcs[0] = { ..f, coalesced_regions: [mv_region(0, 3, 0L, 0L, 0L)], }
   })
   mv_expect("M-OPT-11", report, @verify_v2.VF_602)
 }
@@ -785,7 +845,12 @@ test "M-OPT-11 区域内部含调用" {
 ///|
 test "M-OPT-12 区域内部的分支越出区域" {
   let report = mv_mutate(mv_opt_input(), mv_policy_opt(), codes => {
-    mv_set(codes[0].instrs, 18, { opcode: 0x0C, name: "br", imm: @wasm.Imm::Idx(2), offset: -1 })
+    mv_set(codes[0].instrs, 18, {
+      opcode: 0x0C,
+      name: "br",
+      imm: @wasm.Imm::Idx(2),
+      offset: -1,
+    })
   })
   mv_expect("M-OPT-12", report, @verify_v2.VF_601)
 }
@@ -795,23 +860,21 @@ test "M-OPT-12 区域内部的分支越出区域" {
 // ---------------------------------------------------------------------------
 
 ///|
-fn mv_trace_mutate(edit : (Array[@wasm.FuncBody]) -> Unit) -> @verify_v2.VerifyV2Report raise {
+fn mv_trace_mutate(
+  edit : (Array[@wasm.FuncBody]) -> Unit,
+) -> @verify_v2.VerifyV2Report raise {
   mv_mutate(mv_trace_input(), mv_policy_trace(), edit)
 }
 
 ///|
 test "M-TRC-1 SplitMix64 乘数被篡改" {
-  let report = mv_trace_mutate(codes => {
-    mv_set(codes[0].instrs, 3, mv_i64(0L))
-  })
+  let report = mv_trace_mutate(codes => mv_set(codes[0].instrs, 3, mv_i64(0L)))
   mv_expect("M-TRC-1", report, @verify_v2.VF_901)
 }
 
 ///|
 test "M-TRC-2 加一常量被篡改" {
-  let report = mv_trace_mutate(codes => {
-    mv_set(codes[0].instrs, 5, mv_i64(2L))
-  })
+  let report = mv_trace_mutate(codes => mv_set(codes[0].instrs, 5, mv_i64(2L)))
   mv_expect("M-TRC-2", report, @verify_v2.VF_901)
 }
 
@@ -866,10 +929,9 @@ fn mv_policy_fuel() -> @cost.PolicyIdentity {
 
 ///|
 test "M-OPT-13 动态成本指令前缺少辅助调用" {
-  let input = v2_module(
-    [v2_type([], [])], [0], true, false, [("run", 0)],
-    [v2_body(b"\x41\x01\x40\x00\x1a\x0b")],
-  )
+  let input = v2_module([v2_type([], [])], [0], true, false, [("run", 0)], [
+    v2_body(b"\x41\x01\x40\x00\x1a\x0b"),
+  ])
   let report = mv_mutate(input, mv_policy_fuel(), codes => {
     let xs = codes[0].instrs
     let mut at = -1
@@ -889,10 +951,10 @@ test "M-OPT-13 动态成本指令前缺少辅助调用" {
 
 ///|
 test "M-STK-11 策略未允许却声明叶函数栈消除" {
-  let input = v2_module(
-    [v2_type([], [])], [0, 0], false, false, [("run", 0)],
-    [v2_body(b"\x10\x01\x0b"), v2_body(b"\x41\x01\x1a\x0b")],
-  )
+  let input = v2_module([v2_type([], [])], [0, 0], false, false, [("run", 0)], [
+    v2_body(b"\x10\x01\x0b"),
+    v2_body(b"\x41\x01\x1a\x0b"),
+  ])
   let p : @cost.PolicyIdentity = {
     ..mv_policy_stack(),
     stack_depth: Some(@cost.StackDepthPolicy::{
@@ -903,7 +965,7 @@ test "M-STK-11 策略未允许却声明叶函数栈消除" {
   }
   let report = mv_mutate_witness(input, p, funcs => {
     let f = funcs[1]
-    funcs[1] = { ..f, elided_leaf_stack: true }
+    funcs[1] = { ..f, elided_leaf_stack: true, }
   })
   mv_expect("M-STK-11", report, @verify_v2.VF_605)
 }
@@ -920,7 +982,7 @@ test "M-NAN-9 策略未启用 NaN 格消除却登记省略站点" {
 test "M-OPT-14 策略未启用区域合并却登记合并区域" {
   let report = mv_mutate_witness(mv_opt_input(), mv_policy_fuel(), funcs => {
     let f = funcs[0]
-    funcs[0] = { ..f, coalesced_regions: [mv_region(0, 26, 16L, 16L, 16L)] }
+    funcs[0] = { ..f, coalesced_regions: [mv_region(0, 26, 16L, 16L, 16L)], }
   })
   mv_expect("M-OPT-14", report, @verify_v2.VF_604)
 }
@@ -929,7 +991,7 @@ test "M-OPT-14 策略未启用区域合并却登记合并区域" {
 test "M-OPT-15 策略未启用循环体精简却登记循环体区域" {
   let report = mv_mutate_witness(mv_loop_region_input(), mv_policy_opt(), funcs => {
     let f = funcs[0]
-    funcs[0] = { ..f, coalesced_regions: [mv_region(2, 3, 0L, 0L, 0L)] }
+    funcs[0] = { ..f, coalesced_regions: [mv_region(2, 3, 0L, 0L, 0L)], }
   })
   mv_expect("M-OPT-15", report, @verify_v2.VF_604)
 }
@@ -964,7 +1026,11 @@ test "M-OPT-16 bounded_lazy 证书超额上界被篡改" {
     i = i + 1
   }
   let report = @verify_v2.verify_v2(
-    @wasm.encode_module(m), Some(input), policy, Some(r.witness), false,
+    @wasm.encode_module(m),
+    Some(input),
+    policy,
+    Some(r.witness),
+    false,
   )
   mv_expect("M-OPT-16", report, @verify_v2.VF_403)
 }

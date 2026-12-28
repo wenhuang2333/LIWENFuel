@@ -13,14 +13,16 @@ pub(all) struct GcTypeGraphReport {
   profile_version : String
   status : String
   module_sha256 : String
-  first_gc_offset : Int?
+  first_gc_offset : Int32?
   types : Array[@wasm.GcTypeDef]
   graph_sha256 : String
 }
 
 ///|
 /// 解析模块类型节并生成报告。
-pub fn gc_type_graph_report(bytes : Bytes) -> GcTypeGraphReport raise @wasm.LfError {
+pub fn gc_type_graph_report(
+  bytes : Bytes,
+) -> GcTypeGraphReport raise @wasm.LfError {
   let graph = @wasm.parse_gc_type_graph(bytes)
   let status = match graph.first_gc_offset {
     None => "no-gc-types"
@@ -49,7 +51,7 @@ pub fn gc_type_graph_report(bytes : Bytes) -> GcTypeGraphReport raise @wasm.LfEr
 fn gc_graph_canonical(
   status : String,
   module_sha : String,
-  first_gc : Int?,
+  first_gc : Int32?,
   types : Array[@wasm.GcTypeDef],
 ) -> String {
   let b = StringBuilder()
@@ -101,7 +103,7 @@ fn gc_graph_canonical(
 }
 
 ///|
-fn option_int_text(value : Int?) -> String {
+fn option_int_text(value : Int32?) -> String {
   match value {
     Some(value) => value.to_string()
     None => "none"
@@ -134,7 +136,9 @@ pub fn GcTypeGraphReport::to_json(self : GcTypeGraphReport) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
   b.write_string("  \"module_sha256\": " + json_q(self.module_sha256) + ",\n")
   b.write_string(

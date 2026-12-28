@@ -25,7 +25,7 @@
 /// 一个 Fuel 计费点。
 pub(all) struct FuelPoint {
   /// 在 pre-Fuel 函数体中的插入位置（在该指令之前）
-  instr_idx : Int
+  instr_idx : Int32
   /// 预扣金额
   cost : Int64
   /// 只检查、不扣费（BoundedLazy 的入口检查）
@@ -46,13 +46,13 @@ pub(all) struct OptFuelPlan {
   /// BoundedLazy 的可证明超额上界；strict 为 0；无法证明为 -1
   max_overrun_fuel : Int64
   /// 未优化时（同一 pre-Fuel 函数体）LFS-1 基础计费点数量，用于统计对比
-  base_charge_points : Int
+  base_charge_points : Int32
 }
 
 ///|
 /// 构造一条无立即数指令。
-fn opt_op(opcode : Int) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::None, offset: -1 }
+fn opt_op(opcode : Int32) -> @wasm.Instr {
+  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::None, offset: -1, }
 }
 
 ///|
@@ -76,7 +76,7 @@ fn opt_end() -> @wasm.Instr {
 /// 与 LFS-1 分段器完全一致的指令成本函数（含导入调用固定权重）。
 pub fn make_cost_fn(
   cm : @cost.CostModel,
-  imported_funcs : Int,
+  imported_funcs : Int32,
 ) -> (@wasm.Instr) -> Int64 {
   fn(instr : @wasm.Instr) -> Int64 {
     if instr.opcode == 0x10 {
@@ -102,16 +102,23 @@ pub fn make_cost_fn(
 /// 只有至少一个分裂点，合并才真正减少计费点。
 fn has_control_split(
   instrs : Array[@wasm.Instr],
-  lo : Int,
-  hi : Int,
+  lo : Int32,
+  hi : Int32,
 ) -> Bool {
   let mut i = lo
   while i < hi && i < instrs.length() {
     let op = instrs[i].opcode
-    if op == 0x02 || op == 0x03 || op == 0x04 || op == 0x05 ||
-      op == 0x0B || (op >= 0x0C && op <= 0x0F) ||
-      op == 0x12 || op == 0x13 || op == 0x15 ||
-      op == 0xD5 || op == 0xD6 {
+    if op == 0x02 ||
+      op == 0x03 ||
+      op == 0x04 ||
+      op == 0x05 ||
+      op == 0x0B ||
+      (op >= 0x0C && op <= 0x0F) ||
+      op == 0x12 ||
+      op == 0x13 ||
+      op == 0x15 ||
+      op == 0xD5 ||
+      op == 0xD6 {
       return true
     }
     i = i + 1
@@ -121,7 +128,11 @@ fn has_control_split(
 
 ///|
 /// 取出 `[lo, hi)` 的指令切片。
-fn slice_of(instrs : Array[@wasm.Instr], lo : Int, hi : Int) -> Array[@wasm.Instr] {
+fn slice_of(
+  instrs : Array[@wasm.Instr],
+  lo : Int32,
+  hi : Int32,
+) -> Array[@wasm.Instr] {
   let out : Array[@wasm.Instr] = []
   let mut i = lo
   while i < hi && i < instrs.length() {
@@ -168,7 +179,7 @@ fn coalesce_candidate(
   max_coalesce_slack : Int64,
   max_segment_cost : Int64,
   strict_exact_trap : Bool,
-) -> Option[(Int, Int, Int64, Int64)] {
+) -> (Int32, Int32, Int64, Int64)? {
   match node.kind {
     @cfg.RegionKind::Block => ()
     @cfg.RegionKind::IfThenElse => ()
@@ -228,9 +239,9 @@ pub fn select_block_regions(
   max_coalesce_slack : Int64,
   max_segment_cost : Int64,
   strict_exact_trap : Bool,
-  excluded : Array[(Int, Int)],
+  excluded : Array[(Int32, Int32)],
 ) -> Array[@cert.CoalesceRegion] {
-  let selected : Array[(Int, Int)] = []
+  let selected : Array[(Int32, Int32)] = []
   let out : Array[@cert.CoalesceRegion] = []
   let mut id = 1
   while id < tree.nodes.length() {
@@ -247,9 +258,10 @@ pub fn select_block_regions(
       }
     }
     if !skip {
-      match coalesce_candidate(
-        node, instrs, cost_fn, max_coalesce_slack, max_segment_cost, strict_exact_trap,
-      ) {
+      match
+        coalesce_candidate(
+          node, instrs, cost_fn, max_coalesce_slack, max_segment_cost, strict_exact_trap,
+        ) {
         Some((start_idx, end_idx, min_cost, max_cost)) => {
           selected.push((start_idx, end_idx))
           out.push({
@@ -279,14 +291,21 @@ pub fn plan_coalesce(
   strict_exact_trap : Bool,
 ) -> Array[@cert.CoalesceRegion] {
   select_block_regions(
-    tree, instrs, cost_fn, max_coalesce_slack, max_segment_cost,
-    strict_exact_trap, [],
+    tree,
+    instrs,
+    cost_fn,
+    max_coalesce_slack,
+    max_segment_cost,
+    strict_exact_trap,
+    [],
   )
 }
 
 ///|
 /// 按 `start_idx` 升序插入排序（区域数量很小，避免依赖自定义比较器）。
-fn sort_regions(regions : Array[@cert.CoalesceRegion]) -> Array[@cert.CoalesceRegion] {
+fn sort_regions(
+  regions : Array[@cert.CoalesceRegion],
+) -> Array[@cert.CoalesceRegion] {
   let out : Array[@cert.CoalesceRegion] = []
   for r in regions {
     out.push(r)
@@ -326,7 +345,7 @@ fn sort_points(points : Array[FuelPoint]) -> Array[FuelPoint] {
 pub fn plan_fuel(
   instrs : Array[@wasm.Instr],
   cm : @cost.CostModel,
-  imported_funcs : Int,
+  imported_funcs : Int32,
   max_coalesce_slack : Int64,
   max_segment_cost : Int64,
   strict_exact_trap : Bool,
@@ -345,14 +364,14 @@ pub fn plan_fuel(
   } else {
     []
   }
-  let loop_intervals : Array[(Int, Int)] = []
+  let loop_intervals : Array[(Int32, Int32)] = []
   for r in loop_regions {
     loop_intervals.push((r.start_idx, r.end_idx))
   }
   let block_regions = if enable_coalesce {
     select_block_regions(
-      tree, instrs, cost_fn, max_coalesce_slack, max_segment_cost,
-      strict_exact_trap, loop_intervals,
+      tree, instrs, cost_fn, max_coalesce_slack, max_segment_cost, strict_exact_trap,
+      loop_intervals,
     )
   } else {
     []
@@ -367,7 +386,7 @@ pub fn plan_fuel(
   let regions = sort_regions(all_regions)
   // LFS-1 基础分段，作为未合并部分的骨架。
   let planner = @plan.Planner::new(cm, imported_funcs)
-  let base = planner.plan_func(0, { locals: [], instrs })
+  let base = planner.plan_func(0, { locals: [], instrs, })
   let base_charge_points = base.segments.length()
   let segs = base.segments
   let removed : Array[Bool] = Array::make(segs.length(), false)

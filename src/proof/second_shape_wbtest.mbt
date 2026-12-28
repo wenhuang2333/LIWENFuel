@@ -27,7 +27,8 @@ fn wb_module_with_body(body : Bytes) -> Bytes {
     payload.push(b)
   }
   res.push(b'\x0a')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -40,7 +41,6 @@ fn wb_module_with_body(body : Bytes) -> Bytes {
 fn wb_countdown_module() -> Bytes {
   b"\x00\x61\x73\x6d\x01\x00\x00\x00\x01\x06\x01\x60\x01\x7f\x01\x7f\x03\x02\x01\x00\x07\x07\x01\x03\x72\x75\x6e\x00\x00\x0a\x1d\x01\x1b\x00\x02\x40\x03\x40\x20\x00\x45\x0d\x01\x41\x07\x1a\x20\x00\x41\x01\x6b\x21\x00\x0c\x00\x0b\x0b\x20\x00\x0b"
 }
-
 
 ///|
 fn wb_module_with_memory_body(body : Bytes) -> Bytes {
@@ -74,7 +74,8 @@ fn wb_module_with_memory_body(body : Bytes) -> Bytes {
     payload.push(b)
   }
   res.push(b'\x0a')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -134,7 +135,9 @@ test "second call reachability follows a two-level chain" {
 
 ///|
 test "second analyzer rejects a dynamic size that is not a parameter" {
-  let input = wb_module_with_memory_body(b"\x41\x00\x41\x00\x41\x01\x6a\xfc\x0b\x00\x0b")
+  let input = wb_module_with_memory_body(
+    b"\x41\x00\x41\x00\x41\x01\x6a\xfc\x0b\x00\x0b",
+  )
   let m = @wasm.decode_module(input)
   let memo : Array[SecondShape?] = Array::make(m.codes.length(), None)
   let visiting : Array[Bool] = Array::make(m.codes.length(), false)

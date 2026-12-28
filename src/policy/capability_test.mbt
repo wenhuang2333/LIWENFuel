@@ -32,7 +32,7 @@ fn t_cap_default() -> @cost.CapabilityPolicy {
 /// 只含导入的模块。
 fn t_import_module(
   imports : Array[@wasm.Import],
-  start : Int?,
+  start : Int32?,
 ) -> @wasm.Module {
   let types : Array[Bytes] = [t_func_type([], [])]
   t_module_full(types, imports, [], [], [], [], start)
@@ -186,10 +186,7 @@ test "start function is rejected when forbidden" {
 
 ///|
 test "imported function count limit is enforced" {
-  let imports = [
-    t_func_import("env", "a", 0),
-    t_func_import("env", "b", 0),
-  ]
+  let imports = [t_func_import("env", "a", 0), t_func_import("env", "b", 0)]
   let mod = t_import_module(imports, None)
   let cap : @cost.CapabilityPolicy = {
     allow_modules: [],
@@ -230,9 +227,21 @@ test "forbid_floats rejects any float opcode" {
 test "capability digest is deterministic and import-sensitive" {
   let mod_a = t_import_module([t_func_import("env", "foo", 0)], None)
   let mod_b = t_import_module([t_func_import("env", "bar", 0)], None)
-  let ra = @policy.audit_capability(mod_a, Some(t_cap_default()), Some(t_det_default()))
-  let rb = @policy.audit_capability(mod_a, Some(t_cap_default()), Some(t_det_default()))
-  let rc = @policy.audit_capability(mod_b, Some(t_cap_default()), Some(t_det_default()))
+  let ra = @policy.audit_capability(
+    mod_a,
+    Some(t_cap_default()),
+    Some(t_det_default()),
+  )
+  let rb = @policy.audit_capability(
+    mod_a,
+    Some(t_cap_default()),
+    Some(t_det_default()),
+  )
+  let rc = @policy.audit_capability(
+    mod_b,
+    Some(t_cap_default()),
+    Some(t_det_default()),
+  )
   assert_eq(ra.capability_digest, rb.capability_digest)
   assert_true(ra.capability_digest != rc.capability_digest)
   assert_eq(ra.imports.length(), 1)

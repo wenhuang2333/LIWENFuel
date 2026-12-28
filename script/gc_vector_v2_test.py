@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Replay the public GC Phase B vector pack against the CLI.
 
-Reads docs/vectors/gc/vector-pack-v2.json, materializes each module in a
+Reads tests/vectors/gc/vector-pack-v2.json, materializes each module in a
 temporary directory, runs decoding, cost sites, precharge plan, instrumentation,
 the independent check and byte-exact erasure under gc-restricted-2, and compares
 every pinned status, count and digest. The pack is data, not a support claim:
@@ -156,7 +156,7 @@ def main():
     )
     parser.add_argument(
         "--pack",
-        default=str(ROOT / "docs/vectors/gc/vector-pack-v2.json"),
+        default=str(ROOT / "tests/vectors/gc/vector-pack-v2.json"),
     )
     args = parser.parse_args()
     cli = Path(args.cli).resolve()

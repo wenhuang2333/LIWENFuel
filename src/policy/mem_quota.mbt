@@ -82,8 +82,8 @@ pub fn check_static_quotas(
 /// ```
 /// `ReturnNegOne` 模式把 `if` 体改为 `i32.const -1; return`。
 pub fn build_mem_grow_guard_body(
-  g_mem_cap : Int,
-  g_status : Int,
+  g_mem_cap : Int32,
+  g_status : Int32,
   action : @cost.QuotaExceedAction,
 ) -> @wasm.FuncBody {
   let instrs : Array[@wasm.Instr] = [
@@ -112,16 +112,16 @@ pub fn build_mem_grow_guard_body(
   instrs.push(idx(0x20, 0))
   instrs.push(mk(0x40, @wasm.Imm::U32(0))) // memory.grow 0
   instrs.push(end())
-  { locals: [], instrs }
+  { locals: [], instrs, }
 }
 
 ///|
 /// `(reftype, i32) -> (i32)` 表增长守卫：`local 0 = init_val`，
 /// `local 1 = delta`。`table.grow` 的成功返回值是新旧大小，失败返回 -1。
 pub fn build_tbl_grow_guard_body(
-  table_idx : Int,
-  g_tbl_cap : Int,
-  g_status : Int,
+  table_idx : Int32,
+  g_tbl_cap : Int32,
+  g_status : Int32,
   action : @cost.QuotaExceedAction,
 ) -> @wasm.FuncBody {
   let instrs : Array[@wasm.Instr] = [
@@ -151,7 +151,7 @@ pub fn build_tbl_grow_guard_body(
   instrs.push(idx(0x20, 1))
   instrs.push(mk(0xFC0F, @wasm.Imm::Idx(table_idx))) // table.grow
   instrs.push(end())
-  { locals: [], instrs }
+  { locals: [], instrs, }
 }
 
 ///|
@@ -161,9 +161,9 @@ pub fn build_tbl_grow_guard_body(
 /// 这样只启用一个维度时不会误改另一个维度。
 pub fn rewrite_body_quota(
   body : @wasm.FuncBody,
-  mem_guard_fn : Int?,
-  tbl_guard_fns : Map[Int, Int],
-) -> (@wasm.FuncBody, Int, Int) {
+  mem_guard_fn : Int32?,
+  tbl_guard_fns : Map[Int32, Int32],
+) -> (@wasm.FuncBody, Int32, Int32) {
   let instrs : Array[@wasm.Instr] = []
   let mut mem_n = 0
   let mut tbl_n = 0
@@ -192,18 +192,19 @@ pub fn rewrite_body_quota(
         _ => None
       }
       match table {
-        Some(t) => match tbl_guard_fns.get(t) {
-          Some(f) => {
-            instrs.push(idx(0x10, f))
-            tbl_n = tbl_n + 1
+        Some(t) =>
+          match tbl_guard_fns.get(t) {
+            Some(f) => {
+              instrs.push(idx(0x10, f))
+              tbl_n = tbl_n + 1
+            }
+            None => instrs.push(ins)
           }
-          None => instrs.push(ins)
-        }
         None => instrs.push(ins)
       }
     } else {
       instrs.push(ins)
     }
   }
-  ({ locals: body.locals, instrs }, mem_n, tbl_n)
+  ({ locals: body.locals, instrs, }, mem_n, tbl_n)
 }

@@ -40,7 +40,7 @@ fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
   }
   // opt-v1 覆盖。
   if opts.no_opt {
-    policy = { ..policy, opt: None }
+    policy = { ..policy, opt: None, }
   } else {
     match opts.opt_slack {
       Some(slack) => {
@@ -52,17 +52,19 @@ fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
         }
         policy = {
           ..policy,
-          opt: Some(match policy.opt {
-            Some(opt) => { ..opt, max_coalesce_slack: slack }
-            None =>
-              @cost.OptPolicyIdentity::{
-                coalesce: true,
-                max_coalesce_slack: slack,
-                loop_consolidate: true,
-                leaf_stack_elision: true,
-                nan_lattice_elision: true,
-              }
-          }),
+          opt: Some(
+            match policy.opt {
+              Some(opt) => { ..opt, max_coalesce_slack: slack, }
+              None =>
+                @cost.OptPolicyIdentity::{
+                  coalesce: true,
+                  max_coalesce_slack: slack,
+                  loop_consolidate: true,
+                  leaf_stack_elision: true,
+                  nan_lattice_elision: true,
+                }
+            },
+          ),
         }
       }
       None => ()
@@ -75,17 +77,27 @@ fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
         "unit_depth" => @cost.StackLimitMode::UnitDepth
         "weighted_frame" => @cost.StackLimitMode::WeightedFrame
         _ => {
-          eprintln("unknown --stack-mode '" + name + "'; use unit_depth or weighted_frame")
+          eprintln(
+            "unknown --stack-mode '" +
+            name +
+            "'; use unit_depth or weighted_frame",
+          )
           return None
         }
       }
       policy = {
         ..policy,
-        stack_depth: Some(match policy.stack_depth {
-          Some(s) => { ..s, mode }
-          None =>
-            @cost.StackDepthPolicy::{ mode, max_limit: 256, elide_leaf: false }
-        }),
+        stack_depth: Some(
+          match policy.stack_depth {
+            Some(s) => { ..s, mode, }
+            None =>
+              @cost.StackDepthPolicy::{
+                mode,
+                max_limit: 256,
+                elide_leaf: false,
+              }
+          },
+        ),
       }
     }
     None => ()
@@ -99,15 +111,17 @@ fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
       }
       policy = {
         ..policy,
-        memory_quota: Some(match policy.memory_quota {
-          Some(q) => { ..q, max_pages: pages.to_int() }
-          None =>
-            @cost.MemoryQuotaPolicy::{
-              max_pages: pages.to_int(),
-              on_exceed: @cost.QuotaExceedAction::TrapStatus,
-              enforce_static_initial: true,
-            }
-        }),
+        memory_quota: Some(
+          match policy.memory_quota {
+            Some(q) => { ..q, max_pages: pages.to_int(), }
+            None =>
+              @cost.MemoryQuotaPolicy::{
+                max_pages: pages.to_int(),
+                on_exceed: @cost.QuotaExceedAction::TrapStatus,
+                enforce_static_initial: true,
+              }
+          },
+        ),
       }
     }
     None => ()
@@ -120,14 +134,16 @@ fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
       }
       policy = {
         ..policy,
-        table_quota: Some(match policy.table_quota {
-          Some(q) => { ..q, max_elems: elems.to_int() }
-          None =>
-            @cost.TableQuotaPolicy::{
-              max_elems: elems.to_int(),
-              on_exceed: @cost.QuotaExceedAction::TrapStatus,
-            }
-        }),
+        table_quota: Some(
+          match policy.table_quota {
+            Some(q) => { ..q, max_elems: elems.to_int(), }
+            None =>
+              @cost.TableQuotaPolicy::{
+                max_elems: elems.to_int(),
+                on_exceed: @cost.QuotaExceedAction::TrapStatus,
+              }
+          },
+        ),
       }
     }
     None => ()
@@ -135,16 +151,18 @@ fn v2_load_policy(opts : Opts) -> @cost.PolicyIdentity? {
   if opts.forbid_floats {
     policy = {
       ..policy,
-      determinism: Some(match policy.determinism {
-        Some(d) => { ..d, forbid_floats: true }
-        None =>
-          @cost.DeterminismPolicy::{
-            canonicalize_nan: true,
-            reject_nondet_imports: false,
-            reject_mutable_imported_globals: false,
-            forbid_floats: true,
-          }
-      }),
+      determinism: Some(
+        match policy.determinism {
+          Some(d) => { ..d, forbid_floats: true, }
+          None =>
+            @cost.DeterminismPolicy::{
+              canonicalize_nan: true,
+              reject_nondet_imports: false,
+              reject_mutable_imported_globals: false,
+              forbid_floats: true,
+            }
+        },
+      ),
     }
   }
   Some(policy)
@@ -174,11 +192,15 @@ fn v2_verify_json(report : @verify_v2.VerifyV2Report) -> String {
     b.write_string("}")
   }
   b.write_string("]")
-  b.write_string(",\"functions_checked\":" + report.functions_checked.to_string())
+  b.write_string(
+    ",\"functions_checked\":" + report.functions_checked.to_string(),
+  )
   b.write_string(",\"charge_points\":" + report.charge_points.to_string())
   b.write_string(",\"max_segment_cost\":" + report.max_segment_cost.to_string())
   b.write_string(",\"erased_sha256\":" + json_q(report.erased_sha256))
-  b.write_string(",\"gc_checked\":" + (if report.gc_checked { "true" } else { "false" }))
+  b.write_string(
+    ",\"gc_checked\":" + (if report.gc_checked { "true" } else { "false" }),
+  )
   match report.cert {
     Some(cert) =>
       b.write_string(",\"cert_v2\":" + @cert.encode_certificate_v2(cert))
@@ -208,7 +230,9 @@ async fn cmd_govern(argv : Array[String]) -> Int32 {
   }
   let out_path = opts.output.unwrap_or("-")
   if opts.json && out_path == "-" {
-    eprintln("cannot print the JSON report and the governed module to standard output")
+    eprintln(
+      "cannot print the JSON report and the governed module to standard output",
+    )
     return 1
   }
   let input = match read_input_or_stdin(path) {
@@ -228,7 +252,10 @@ async fn cmd_govern(argv : Array[String]) -> Int32 {
     r => r
   }
   let verify = @facade.verify_v2(
-    governed.bytes, policy, original=input, witness=governed.witness,
+    governed.bytes,
+    policy,
+    original=input,
+    witness=governed.witness,
   )
   // CM-20 / MC-07：必须先通过 verify_v2 再落盘，避免留下未经验证的制品。
   if verify.ok {
@@ -237,21 +264,25 @@ async fn cmd_govern(argv : Array[String]) -> Int32 {
       return 2
     }
     match opts.witness {
-      Some(path_out) => {
-        if !write_text_atomic(path_out, @cert.encode_opt_witness(governed.witness)) {
+      Some(path_out) =>
+        if !write_text_atomic(
+            path_out,
+            @cert.encode_opt_witness(governed.witness),
+          ) {
           eprintln("cannot write the opt-witness")
           return 2
         }
-      }
       None => ()
     }
     match opts.cert_out {
-      Some(path_out) => {
-        if !write_text_atomic(path_out, @cert.encode_certificate_v2(governed.cert)) {
+      Some(path_out) =>
+        if !write_text_atomic(
+            path_out,
+            @cert.encode_certificate_v2(governed.cert),
+          ) {
           eprintln("cannot write the certificate")
           return 2
         }
-      }
       None => ()
     }
   }
@@ -281,7 +312,9 @@ async fn cmd_govern(argv : Array[String]) -> Int32 {
   } else {
     println("govern: " + (if verify.ok { "ok" } else { "FAILED" }))
     println("  output: " + out_path)
-    println("  enabled_passes: " + @policy.enabled_passes_canonical(policy).join(","))
+    println(
+      "  enabled_passes: " + @policy.enabled_passes_canonical(policy).join(","),
+    )
     println(
       "  verify: " +
       (if verify.ok { "ok" } else { "FAILED" }) +
@@ -413,7 +446,9 @@ async fn cmd_verify_v2(argv : Array[String]) -> Int32 {
 
 ///|
 /// 解析 `--param N:lo:hi`。
-fn parse_param_constraints(specs : Array[String]) -> Array[@wcet.ParamConstraint]? {
+fn parse_param_constraints(
+  specs : Array[String],
+) -> Array[@wcet.ParamConstraint]? {
   let out : Array[@wcet.ParamConstraint] = []
   for spec in specs {
     let parts : Array[String] = []
@@ -455,7 +490,7 @@ fn parse_param_constraints(specs : Array[String]) -> Array[@wcet.ParamConstraint
       eprintln("invalid range (hi < lo) in --param '" + spec + "'")
       return None
     }
-    out.push({ param_idx: idx.to_int(), min: lo, max: hi })
+    out.push({ param_idx: idx.to_int(), min: lo, max: hi, })
   }
   Some(out)
 }
@@ -484,7 +519,9 @@ async fn cmd_bound_v2(input : Bytes, opts : Opts) -> Int32 {
   }
   let report = match stack_mode {
     Some(mode) =>
-      try @wcet.analyze_bound_v2(input, export_name, params, stack_mode=mode) catch {
+      try
+        @wcet.analyze_bound_v2(input, export_name, params, stack_mode=mode)
+      catch {
         e => {
           eprintln("bound-v2: " + wcet_error_text(e))
           return 2
@@ -504,20 +541,17 @@ async fn cmd_bound_v2(input : Bytes, opts : Opts) -> Int32 {
   }
   let text = @wcet.encode_bound_v2_json(report)
   match opts.report {
-    Some(path) => {
+    Some(path) =>
       if !write_text_atomic(path, text) {
         eprintln("cannot write the bound-v2 report")
         return 2
       }
-    }
     None => ()
   }
   if opts.json {
     println(text)
   } else {
-    println(
-      "bound-v2: " + report.status + " export=" + report.export_name,
-    )
+    println("bound-v2: " + report.status + " export=" + report.export_name)
     match report.fuel_poly {
       Some(poly) => println("  fuel_poly: " + poly)
       None => ()
@@ -594,13 +628,14 @@ async fn cmd_admit(argv : Array[String]) -> Int32 {
   }
   let original_path = match opts.original {
     Some(p) => p
-    None => match opts.positional.get(0) {
-      Some(p) => p
-      None => {
-        eprintln("admit requires --original FILE")
-        return 1
+    None =>
+      match opts.positional.get(0) {
+        Some(p) => p
+        None => {
+          eprintln("admit requires --original FILE")
+          return 1
+        }
       }
-    }
   }
   let bound_text = try @fs.read_file_to_string(bound_path) catch {
     _ => {

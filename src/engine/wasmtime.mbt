@@ -52,7 +52,9 @@ pub async fn WasmtimeEngine::probe_version(self : WasmtimeEngine) -> String? {
   if !self.is_available() {
     return None
   }
-  let (code, out, err) = @process.collect_output(self.wasmtime_path, ["--version"])
+  let (code, out, err) = @process.collect_output(self.wasmtime_path, [
+    "--version",
+  ])
   if code != 0 {
     return None
   }
@@ -67,11 +69,7 @@ pub async fn WasmtimeEngine::info_probed(self : WasmtimeEngine) -> AdapterInfo {
     Some(v) => v
     None => "unknown"
   }
-  {
-    name: "wasmtime",
-    capability: AdapterCapability::ProcessPerCall,
-    version,
-  }
+  { name: "wasmtime", capability: AdapterCapability::ProcessPerCall, version, }
 }
 
 ///|
@@ -87,7 +85,7 @@ pub async fn WasmtimeEngine::invoke(
     argv.push(a)
   }
   let (code, out, err) = @process.collect_output(self.wasmtime_path, argv)
-  { exit_code: code, stdout: out.text(), stderr: err.text() }
+  { exit_code: code, stdout: out.text(), stderr: err.text(), }
 }
 
 ///|

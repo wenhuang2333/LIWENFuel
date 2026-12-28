@@ -18,7 +18,7 @@
 /// 单函数的优化计划。
 pub(all) struct FuncOptPlan {
   /// 绝对函数索引（导入函数在前）
-  func_index : Int
+  func_index : Int32
   /// Fuel 计划（含合并区域）
   fuel : OptFuelPlan
   /// 省略的 NaN 规范化站点（原始体下标）
@@ -26,7 +26,7 @@ pub(all) struct FuncOptPlan {
   /// 是否消除栈守卫
   elided_leaf : Bool
   /// 调用方预留的直接叶被调余量
-  leaf_margin : Int
+  leaf_margin : Int32
 }
 
 ///|
@@ -48,10 +48,10 @@ pub fn plan_optimizations(
   policy : @cost.PolicyIdentity,
   orig_bodies : Array[@wasm.FuncBody],
   pre_fuel_bodies : Array[@wasm.FuncBody],
-  _weights : Array[Int],
+  _weights : Array[Int32],
   leaf_plan : LeafStackPlan,
   cm : @cost.CostModel,
-  strict_exact_trap? : Bool = false,
+  strict_exact_trap~ : Bool = false,
 ) -> OptPlanResult {
   let n_imp = mod.imported_func_count()
   let opt = policy.opt
@@ -63,14 +63,16 @@ pub fn plan_optimizations(
     Some(o) => o.max_coalesce_slack
     None => 0L
   }
-  let enable_coalesce = has_fuel && (match opt {
-    Some(o) => o.coalesce
-    None => false
-  })
-  let enable_loop = has_fuel && (match opt {
-    Some(o) => o.loop_consolidate
-    None => false
-  })
+  let enable_coalesce = has_fuel &&
+    (match opt {
+      Some(o) => o.coalesce
+      None => false
+    })
+  let enable_loop = has_fuel &&
+    (match opt {
+      Some(o) => o.loop_consolidate
+      None => false
+    })
   let nan_lattice = match opt {
     Some(o) => o.nan_lattice_elision
     None => false

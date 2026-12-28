@@ -43,7 +43,7 @@ MOONBIT_INPUTS = {
     "examples/moonbit_add/lib/lib.mbt": corpus.MOONBIT_SOURCE_SHA,
 }
 SUPPORT_FILES = {
-    "README.md": "docs/MWCBS-PACK.md",
+    "README.md": "README.md",
     "runner/corpus_report.py": "script/corpus_report.py",
     "runner/corpus_pack.py": "script/corpus_pack.py",
 }

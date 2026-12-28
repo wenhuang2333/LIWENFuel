@@ -154,7 +154,7 @@ test "component graph diff JSON keeps the schema and escaped paths" {
 ///|
 test "component graph diff reports raw bytes changed when fields match" {
   let a = @component.parse_component_graph(diff_component_default())
-  let b : @component.ComponentGraph = { ..a, sha256: "0".repeat(64) }
+  let b : @component.ComponentGraph = { ..a, sha256: "0".repeat(64), }
   let diff = @component.diff_component_graph(a, b)
   assert_eq(diff.status, "changed")
   assert_eq(diff.differences.length(), 1)

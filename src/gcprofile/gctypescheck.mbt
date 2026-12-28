@@ -17,8 +17,8 @@ pub const GC_TYPE_RECHECK_SCHEMA_VERSION : String = "gc-type-recheck-v1"
 /// 第二实现记录的 issue；与第一实现相同，只保留可复算的三元组。
 pub(all) struct GcTypeSecondIssue {
   code : String
-  type_index : Int
-  offset : Int
+  type_index : Int32
+  offset : Int32
 }
 
 ///|
@@ -31,17 +31,17 @@ pub(all) struct GcTypeRecheck {
   status : String
   expected_status : String
   actual_status : String
-  expected_types : Int
-  actual_types : Int
-  expected_supertype_edges : Int
-  actual_supertype_edges : Int
-  expected_concrete_refs : Int
-  actual_concrete_refs : Int
-  expected_runtime_type_uses : Int
-  actual_runtime_type_uses : Int
-  expected_module_type_uses : Int
-  actual_module_type_uses : Int
-  expected_issues : Int
+  expected_types : Int32
+  actual_types : Int32
+  expected_supertype_edges : Int32
+  actual_supertype_edges : Int32
+  expected_concrete_refs : Int32
+  actual_concrete_refs : Int32
+  expected_runtime_type_uses : Int32
+  actual_runtime_type_uses : Int32
+  expected_module_type_uses : Int32
+  actual_module_type_uses : Int32
+  expected_issues : Int32
   actual_issues : Array[GcTypeSecondIssue]
   mismatches : Array[GcPlanMismatch]
 }
@@ -75,7 +75,10 @@ fn gtsc_value(text : String) -> GtscValue {
       text.replace(old="(ref null ", new="").replace(old=")", new=""),
     )
   } else if text.has_prefix("(ref ") {
-    GtscReference(false, text.replace(old="(ref ", new="").replace(old=")", new=""))
+    GtscReference(
+      false,
+      text.replace(old="(ref ", new="").replace(old=")", new=""),
+    )
   } else if text == "funcref" {
     GtscReference(true, "func")
   } else if text == "externref" {
@@ -86,7 +89,7 @@ fn gtsc_value(text : String) -> GtscValue {
 }
 
 ///|
-fn gtsc_type_index(heap : String) -> Int? {
+fn gtsc_type_index(heap : String) -> Int32? {
   if !heap.has_prefix("type#") {
     return None
   }
@@ -111,8 +114,8 @@ fn gtsc_type_index(heap : String) -> Int? {
 ///|
 fn gtsc_concrete_sub(
   metas : Array[Gcg2TypeMeta],
-  sub : Int,
-  sup : Int,
+  sub : Int32,
+  sup : Int32,
 ) -> Bool {
   if sub < 0 || sup < 0 || sub >= metas.length() || sup >= metas.length() {
     true
@@ -133,7 +136,7 @@ fn gtsc_concrete_sub(
 ///|
 fn gtsc_concrete_abstract(
   metas : Array[Gcg2TypeMeta],
-  sub : Int,
+  sub : Int32,
   sup : String,
 ) -> Bool {
   if sub < 0 || sub >= metas.length() {
@@ -155,7 +158,7 @@ fn gtsc_concrete_abstract(
 fn gtsc_abstract_concrete(
   metas : Array[Gcg2TypeMeta],
   sub : String,
-  sup : Int,
+  sup : Int32,
 ) -> Bool {
   if sup < 0 || sup >= metas.length() {
     return true
@@ -170,7 +173,10 @@ fn gtsc_abstract_sub(sub : String, sup : String) -> Bool {
   if sub == sup {
     true
   } else if sub == "none" {
-    sup == "any" || sup == "eq" || sup == "i31" || sup == "struct" ||
+    sup == "any" ||
+    sup == "eq" ||
+    sup == "i31" ||
+    sup == "struct" ||
     sup == "array"
   } else if sub == "i31" || sub == "struct" || sub == "array" {
     sup == "eq" || sup == "any"
@@ -209,7 +215,10 @@ fn gtsc_value_sub(
 ) -> Bool {
   match (gtsc_value(sub), gtsc_value(sup)) {
     (GtscPrimitive(left), GtscPrimitive(right)) => left == right
-    (GtscReference(sub_nullable, sub_heap), GtscReference(sup_nullable, sup_heap)) =>
+    (
+      GtscReference(sub_nullable, sub_heap),
+      GtscReference(sup_nullable, sup_heap),
+    ) =>
       (sub_nullable == sup_nullable || (!sub_nullable && sup_nullable)) &&
       gtsc_heap_sub(metas, sub_heap, sup_heap)
     _ => false
@@ -226,7 +235,7 @@ fn gtsc_value_equal(
 }
 
 ///|
-fn gtsc_seen_has(seen : Array[Int], left : Int, right : Int) -> Bool {
+fn gtsc_seen_has(seen : Array[Int32], left : Int32, right : Int32) -> Bool {
   let mut found = false
   let mut i = 0
   while i + 1 < seen.length() {
@@ -243,7 +252,7 @@ fn gtsc_heap_equiv(
   metas : Array[Gcg2TypeMeta],
   left : String,
   right : String,
-  seen : Array[Int],
+  seen : Array[Int32],
 ) -> Bool {
   match (gtsc_type_index(left), gtsc_type_index(right)) {
     (Some(a), Some(b)) => gtsc_concrete_equiv(metas, a, b, seen)
@@ -257,7 +266,7 @@ fn gtsc_value_equiv(
   metas : Array[Gcg2TypeMeta],
   left : String,
   right : String,
-  seen : Array[Int],
+  seen : Array[Int32],
 ) -> Bool {
   match (gtsc_value(left), gtsc_value(right)) {
     (GtscPrimitive(a), GtscPrimitive(b)) => a == b
@@ -271,8 +280,8 @@ fn gtsc_value_equiv(
 /// 第二实现的 rec group 边界：普通类型视为长度为 1 的隐式 rec group。
 fn gtsc_group_bounds(
   metas : Array[Gcg2TypeMeta],
-  index : Int,
-) -> (Int, Int) {
+  index : Int32,
+) -> (Int32, Int32) {
   match metas[index].rec_group {
     None => (index, 1)
     Some(group) => {
@@ -312,9 +321,9 @@ fn gtsc_group_bounds(
 /// final 与 supertype；嵌套具体引用仍走整组等价。
 fn gtsc_member_shape_equiv(
   metas : Array[Gcg2TypeMeta],
-  left : Int,
-  right : Int,
-  seen : Array[Int],
+  left : Int32,
+  right : Int32,
+  seen : Array[Int32],
 ) -> Bool {
   let a = metas[left]
   let b = metas[right]
@@ -341,18 +350,16 @@ fn gtsc_member_shape_equiv(
         r = r + 1
       }
     }
+  } else if a.fields.length() != b.fields.length() {
+    ok = false
   } else {
-    if a.fields.length() != b.fields.length() {
-      ok = false
-    } else {
-      let mut i = 0
-      while i < a.fields.length() {
-        if a.fields[i].mutable != b.fields[i].mutable ||
-          !gtsc_value_equiv(metas, a.fields[i].storage, b.fields[i].storage, seen) {
-          ok = false
-        }
-        i = i + 1
+    let mut i = 0
+    while i < a.fields.length() {
+      if a.fields[i].mutable != b.fields[i].mutable ||
+        !gtsc_value_equiv(metas, a.fields[i].storage, b.fields[i].storage, seen) {
+        ok = false
       }
+      i = i + 1
     }
   }
   if ok {
@@ -378,17 +385,14 @@ fn gtsc_member_shape_equiv(
 /// 即视为等价，按互模拟截断。
 fn gtsc_concrete_equiv(
   metas : Array[Gcg2TypeMeta],
-  left : Int,
-  right : Int,
-  seen : Array[Int],
+  left : Int32,
+  right : Int32,
+  seen : Array[Int32],
 ) -> Bool {
   if left == right {
     return true
   }
-  if left < 0 ||
-    right < 0 ||
-    left >= metas.length() ||
-    right >= metas.length() {
+  if left < 0 || right < 0 || left >= metas.length() || right >= metas.length() {
     return true
   }
   if gtsc_seen_has(seen, left, right) {
@@ -396,8 +400,7 @@ fn gtsc_concrete_equiv(
   }
   let (left_start, left_len) = gtsc_group_bounds(metas, left)
   let (right_start, right_len) = gtsc_group_bounds(metas, right)
-  if left_len != right_len ||
-    left - left_start != right - right_start {
+  if left_len != right_len || left - left_start != right - right_start {
     return false
   }
   let mark = seen.length()
@@ -449,7 +452,7 @@ fn gtsc_cast_ok(
 }
 
 ///|
-fn gtsc_cast_type_index(src_heap : String, dst_heap : String) -> Int {
+fn gtsc_cast_type_index(src_heap : String, dst_heap : String) -> Int32 {
   match (gtsc_type_index(src_heap), gtsc_type_index(dst_heap)) {
     (Some(src), _) => src
     (None, Some(dst)) => dst
@@ -543,7 +546,7 @@ fn gtsc_supertype_match(
 /// GC 指令、Core 指令与模块形状中的类型引用。
 fn gtsc_issues(
   metas : Array[Gcg2TypeMeta],
-  type_count : Int,
+  type_count : Int32,
 ) -> Array[GcTypeSecondIssue] {
   let issues : Array[GcTypeSecondIssue] = []
   for meta in metas {
@@ -613,7 +616,7 @@ fn gtsc_issues(
 }
 
 ///|
-fn gtsc_decimal(text : String) -> Int? {
+fn gtsc_decimal(text : String) -> Int32? {
   let bytes = @utf8.encode(text)
   if bytes.length() == 0 {
     return None
@@ -632,7 +635,7 @@ fn gtsc_decimal(text : String) -> Int? {
 }
 
 ///|
-fn gtsc_instr_expected_kind(sub : Int) -> String? {
+fn gtsc_instr_expected_kind(sub : Int32) -> String? {
   if sub >= 0x00 && sub <= 0x05 {
     Some("struct")
   } else if sub >= 0x06 && sub <= 0x13 {
@@ -654,8 +657,8 @@ fn gtsc_storage_defaultable(storage : String) -> Bool {
 
 ///|
 /// 首个不能默认初始化的字段索引；全部可默认时返回 `None`。
-fn gtsc_first_non_defaultable_field(definition : Gcg2TypeMeta) -> Int? {
-  let mut found : Int? = None
+fn gtsc_first_non_defaultable_field(definition : Gcg2TypeMeta) -> Int32? {
+  let mut found : Int32? = None
   let mut i = 0
   while i < definition.fields.length() {
     match found {
@@ -680,9 +683,9 @@ fn gtsc_storage_packed(storage : String) -> Bool {
 /// 第二实现检查 GC 字段访问指令与目标存储种类、可变性的匹配。
 fn gtsc_check_field_access(
   instruction : Gc2Use,
-  type_index : Int,
+  type_index : Int32,
   field : Gcg2FieldMeta,
-  offset : Int,
+  offset : Int32,
   issues : Array[GcTypeSecondIssue],
 ) -> Unit {
   let packed = gtsc_storage_packed(field.storage)
@@ -697,23 +700,11 @@ fn gtsc_check_field_access(
     instruction.subopcode == 0x10 ||
     instruction.subopcode == 0x11
   if requires_unpacked && packed {
-    issues.push({
-      code: "field-kind-mismatch",
-      type_index,
-      offset,
-    })
+    issues.push({ code: "field-kind-mismatch", type_index, offset, })
   } else if requires_packed && !packed {
-    issues.push({
-      code: "field-kind-mismatch",
-      type_index,
-      offset,
-    })
+    issues.push({ code: "field-kind-mismatch", type_index, offset, })
   } else if requires_mutable && !field.mutable {
-    issues.push({
-      code: "immutable-field",
-      type_index,
-      offset,
-    })
+    issues.push({ code: "immutable-field", type_index, offset, })
   }
 }
 
@@ -722,25 +713,25 @@ fn gtsc_check_field_access(
 fn gtsc_check_instructions(
   uses : Array[Gc2Use],
   metas : Array[Gcg2TypeMeta],
-  type_count : Int,
-  data_count : Int,
-  element_count : Int,
+  type_count : Int32,
+  data_count : Int32,
+  element_count : Int32,
   element_types : Array[String],
   issues : Array[GcTypeSecondIssue],
-) -> Int {
+) -> Int32 {
   let mut count = 0
   for instruction in uses {
-    let mut first_type : Int? = None
+    let mut first_type : Int32? = None
     let mut first_type_offset = -1
-    let mut second_type : Int? = None
+    let mut second_type : Int32? = None
     let mut second_type_offset = -1
-    let mut field_value : Int? = None
+    let mut field_value : Int32? = None
     let mut field_offset = -1
-    let mut data_value : Int? = None
+    let mut data_value : Int32? = None
     let mut data_offset = -1
-    let mut elem_value : Int? = None
+    let mut elem_value : Int32? = None
     let mut elem_offset = -1
-    let mut cast_flags : Int? = None
+    let mut cast_flags : Int32? = None
     let mut cast_flags_offset = -1
     let mut cast_src : String? = None
     let mut cast_dst : String? = None
@@ -852,8 +843,8 @@ fn gtsc_check_instructions(
             let src_nullable = (flags & 1) != 0
             let dst_nullable = (flags & 2) != 0
             if !gtsc_cast_ok(
-              metas, src_heap, src_nullable, dst_heap, dst_nullable,
-            ) {
+                metas, src_heap, src_nullable, dst_heap, dst_nullable,
+              ) {
               issues.push({
                 code: "cast-type-mismatch",
                 type_index: gtsc_cast_type_index(src_heap, dst_heap),
@@ -872,7 +863,7 @@ fn gtsc_check_instructions(
           if field_index >= metas[type_index].fields.length() {
             issues.push({
               code: "field-index-out-of-bounds",
-              type_index: type_index,
+              type_index,
               offset: field_offset,
             })
           } else {
@@ -920,7 +911,10 @@ fn gtsc_check_instructions(
             let src_storage = metas[src].fields[0].storage
             let mut compatible = gtsc_value_sub(metas, src_storage, dst_storage)
             match (gtsc_value(src_storage), gtsc_value(dst_storage)) {
-              (GtscReference(src_nullable, src_heap), GtscReference(dst_nullable, dst_heap)) =>
+              (
+                GtscReference(src_nullable, src_heap),
+                GtscReference(dst_nullable, dst_heap),
+              ) =>
                 if (dst_nullable || !src_nullable) &&
                   gtsc_heap_equiv(metas, src_heap, dst_heap, []) {
                   compatible = true
@@ -985,10 +979,10 @@ fn gtsc_check_instructions(
                   if segment_index < element_types.length() {
                     let segment_type = element_types[segment_index]
                     if !gtsc_value_sub(
-                      metas,
-                      segment_type,
-                      metas[type_index].fields[0].storage,
-                    ) {
+                        metas,
+                        segment_type,
+                        metas[type_index].fields[0].storage,
+                      ) {
                       issues.push({
                         code: "element-type-mismatch",
                         type_index,
@@ -1023,9 +1017,9 @@ fn gtsc_check_instructions(
 fn gtsc_check_core_uses(
   uses : Array[Gc2CoreTypeUse],
   metas : Array[Gcg2TypeMeta],
-  type_count : Int,
+  type_count : Int32,
   issues : Array[GcTypeSecondIssue],
-) -> Int {
+) -> Int32 {
   let mut count = 0
   for entry in uses {
     count = count + 1
@@ -1066,7 +1060,11 @@ fn gtsc_check_table_uses(
         type_index: entry.value,
         offset: entry.offset,
       })
-    } else if !gtsc_value_sub(metas, tables[entry.value].element_type, "(ref null func)") {
+    } else if !gtsc_value_sub(
+        metas,
+        tables[entry.value].element_type,
+        "(ref null func)",
+      ) {
       issues.push({
         code: "table-type-mismatch",
         type_index: entry.value,
@@ -1101,7 +1099,7 @@ fn gtsc_check_table_init_uses(
   uses : Array[Gc2TableInitUse],
   tables : Array[Gc2TableDecl],
   element_types : Array[String],
-  element_count : Int,
+  element_count : Int32,
   metas : Array[Gcg2TypeMeta],
   issues : Array[GcTypeSecondIssue],
 ) -> Unit {
@@ -1118,7 +1116,11 @@ fn gtsc_check_table_init_uses(
         type_index: entry.elem_index,
         offset: entry.offset,
       })
-    } else if !gtsc_value_sub(metas, element_types[entry.elem_index], tables[entry.table_index].element_type) {
+    } else if !gtsc_value_sub(
+        metas,
+        element_types[entry.elem_index],
+        tables[entry.table_index].element_type,
+      ) {
       issues.push({
         code: "table-type-mismatch",
         type_index: entry.table_index,
@@ -1150,7 +1152,11 @@ fn gtsc_check_table_copy_uses(
         type_index: entry.source,
         offset: entry.offset,
       })
-    } else if !gtsc_value_sub(metas, tables[entry.source].element_type, tables[entry.dest].element_type) {
+    } else if !gtsc_value_sub(
+        metas,
+        tables[entry.source].element_type,
+        tables[entry.dest].element_type,
+      ) {
       issues.push({
         code: "table-type-mismatch",
         type_index: entry.dest,
@@ -1164,7 +1170,7 @@ fn gtsc_check_table_copy_uses(
 /// 第二实现检查 `elem.drop` 的元素段索引界内。
 fn gtsc_check_elem_index_uses(
   uses : Array[Gc2ElemUse],
-  element_count : Int,
+  element_count : Int32,
   issues : Array[GcTypeSecondIssue],
 ) -> Unit {
   for entry in uses {
@@ -1187,7 +1193,8 @@ fn gtsc_check_table_defaultability(
 ) -> Unit {
   let mut index = 0
   for table in tables {
-    if !table.imported && !table.has_init &&
+    if !table.imported &&
+      !table.has_init &&
       !table.element_type.has_prefix("(ref null ") {
       issues.push({
         code: "non-defaultable-table",
@@ -1202,7 +1209,7 @@ fn gtsc_check_table_defaultability(
 ///|
 /// 第二实现：limits 的 min/max 以完整 u32 位模式存入 `Int`，超过
 /// `2^31−1` 时为负；比较按无符号语义进行。
-fn gtsc_u32_gt(left : Int, right : Int) -> Bool {
+fn gtsc_u32_gt(left : Int32, right : Int32) -> Bool {
   left.reinterpret_as_uint() > right.reinterpret_as_uint()
 }
 
@@ -1276,7 +1283,7 @@ fn gtsc_check_ref_funcs(
       })
     }
   }
-  let declared : Map[Int, Bool] = Map([])
+  let declared : Map[Int32, Bool] = Map([])
   for index in scope.declared {
     declared.set(index, true)
   }
@@ -1362,7 +1369,8 @@ fn gtsc_check_global_sets(
     if entry.kind != "global.set" {
       continue
     }
-    if entry.value >= 0 && entry.value < scope.global_count &&
+    if entry.value >= 0 &&
+      entry.value < scope.global_count &&
       !scope.global_mutable[entry.value] {
       issues.push({
         code: "immutable-global",
@@ -1378,7 +1386,7 @@ fn gtsc_check_global_sets(
 /// 局部数之和。类型索引无法解析时不进入比较。
 fn gtsc_check_local_uses(
   uses : Array[Gc2LocalUse],
-  local_counts : Array[Int],
+  local_counts : Array[Int32],
   scope : Gc2RefFuncScope,
   metas : Array[Gcg2TypeMeta],
   issues : Array[GcTypeSecondIssue],
@@ -1416,13 +1424,12 @@ fn gtsc_check_export_uses(
   scope : Gc2RefFuncScope,
   issues : Array[GcTypeSecondIssue],
 ) -> Unit {
-  let seen : Map[String, Int] = Map([])
+  let seen : Map[String, Int32] = Map([])
   let mut i = 0
   while i < uses.length() {
     let entry = uses[i]
-    let kind_info : (Int, String)? = match entry.kind {
-      "function" =>
-        Some((scope.func_count, "function-index-out-of-bounds"))
+    let kind_info : (Int32, String)? = match entry.kind {
+      "function" => Some((scope.func_count, "function-index-out-of-bounds"))
       "table" => Some((scope.table_count, "table-index-out-of-bounds"))
       "memory" => Some((scope.memory_count, "memory-index-out-of-bounds"))
       "global" => Some((scope.global_count, "global-index-out-of-bounds"))
@@ -1431,11 +1438,7 @@ fn gtsc_check_export_uses(
     match kind_info {
       Some((count, code)) =>
         if entry.value < 0 || entry.value >= count {
-          issues.push({
-            code,
-            type_index: entry.value,
-            offset: entry.offset,
-          })
+          issues.push({ code, type_index: entry.value, offset: entry.offset, })
         }
       None => ()
     }
@@ -1452,12 +1455,11 @@ fn gtsc_check_export_uses(
   }
 }
 
-
 ///|
 /// 第二实现检查需要内存 0 的指令：模块必须至少声明或导入一个内存。
 fn gtsc_check_memory_uses(
   uses : Array[Gc2MemoryUse],
-  memory_count : Int,
+  memory_count : Int32,
   issues : Array[GcTypeSecondIssue],
 ) -> Unit {
   if memory_count > 0 {
@@ -1477,7 +1479,7 @@ fn gtsc_check_memory_uses(
 /// 的内存数。
 fn gtsc_check_data_memories(
   uses : Array[Gc2DataMemoryUse],
-  memory_count : Int,
+  memory_count : Int32,
   issues : Array[GcTypeSecondIssue],
 ) -> Unit {
   for entry in uses {
@@ -1548,7 +1550,7 @@ fn gtsc_check_const_types(
 /// 第二实现检查 `memory.init` / `data.drop` 的数据段索引界内。
 fn gtsc_check_data_uses(
   uses : Array[Gc2DataUse],
-  data_count : Int,
+  data_count : Int32,
   issues : Array[GcTypeSecondIssue],
 ) -> Unit {
   for entry in uses {
@@ -1568,7 +1570,7 @@ fn gtsc_check_data_uses(
 fn gtsc_check_start(
   scope : Gc2RefFuncScope,
   metas : Array[Gcg2TypeMeta],
-  type_count : Int,
+  type_count : Int32,
   issues : Array[GcTypeSecondIssue],
 ) -> Unit {
   match scope.start_index {
@@ -1613,7 +1615,11 @@ fn gtsc_check_element_tables(
         type_index: element.table_index,
         offset: element.offset,
       })
-    } else if !gtsc_value_sub(metas, element.element_type, tables[element.table_index].element_type) {
+    } else if !gtsc_value_sub(
+        metas,
+        element.element_type,
+        tables[element.table_index].element_type,
+      ) {
       issues.push({
         code: "table-type-mismatch",
         type_index: element.table_index,
@@ -1628,9 +1634,9 @@ fn gtsc_check_element_tables(
 fn gtsc_check_module_uses(
   uses : Array[Gc2ShapeUse],
   metas : Array[Gcg2TypeMeta],
-  type_count : Int,
+  type_count : Int32,
   issues : Array[GcTypeSecondIssue],
-) -> Int {
+) -> Int32 {
   let mut count = 0
   for entry in uses {
     count = count + 1
@@ -1695,29 +1701,29 @@ pub fn gc_type_recheck(
   let element_count = scan.element_count
   let (element_types, element_decls) = gc2_scan_element_types(bytes)
   let gc_type_uses = gtsc_check_instructions(
-    uses, metas, type_count, data_count, element_count, element_types,
-    actual_issues,
+    uses, metas, type_count, data_count, element_count, element_types, actual_issues,
   )
   let core_type_uses = gtsc_check_core_uses(
     core_uses, metas, type_count, actual_issues,
   )
   let table_decls = gc2_scan_table_decls(bytes)
-  gtsc_check_table_uses(
-    table_uses, table_decls, metas, actual_issues,
-  )
-  gtsc_check_table_index_uses(
-    scan.table_index_uses, table_decls, actual_issues,
-  )
+  gtsc_check_table_uses(table_uses, table_decls, metas, actual_issues)
+  gtsc_check_table_index_uses(scan.table_index_uses, table_decls, actual_issues)
   gtsc_check_table_init_uses(
-    scan.table_init_uses, table_decls, element_types, element_count, metas,
+    scan.table_init_uses,
+    table_decls,
+    element_types,
+    element_count,
+    metas,
     actual_issues,
   )
   gtsc_check_table_copy_uses(
-    scan.table_copy_uses, table_decls, metas, actual_issues,
+    scan.table_copy_uses,
+    table_decls,
+    metas,
+    actual_issues,
   )
-  gtsc_check_elem_index_uses(
-    scan.elem_index_uses, element_count, actual_issues,
-  )
+  gtsc_check_elem_index_uses(scan.elem_index_uses, element_count, actual_issues)
   let ref_scope = gc2_scan_ref_func_scope(bytes)
   gtsc_check_ref_funcs(ref_func_uses, ref_scope, actual_issues)
   gtsc_check_elem_funcs(ref_scope.elem_func_uses, ref_scope, actual_issues)
@@ -1725,13 +1731,29 @@ pub fn gc_type_recheck(
   gtsc_check_global_uses(scan.global_uses, ref_scope, actual_issues)
   gtsc_check_global_sets(scan.global_uses, ref_scope, actual_issues)
   gtsc_check_local_uses(
-    scan.local_uses, scan.local_counts, ref_scope, metas, actual_issues,
+    scan.local_uses,
+    scan.local_counts,
+    ref_scope,
+    metas,
+    actual_issues,
   )
-  gtsc_check_const_globals(ref_scope.const_global_uses, ref_scope, actual_issues)
+  gtsc_check_const_globals(
+    ref_scope.const_global_uses,
+    ref_scope,
+    actual_issues,
+  )
   gtsc_check_const_types(ref_scope.const_type_uses, metas, actual_issues)
   gtsc_check_data_uses(scan.data_uses, data_count, actual_issues)
-  gtsc_check_memory_uses(scan.memory_uses, ref_scope.memory_count, actual_issues)
-  gtsc_check_data_memories(ref_scope.data_memories, ref_scope.memory_count, actual_issues)
+  gtsc_check_memory_uses(
+    scan.memory_uses,
+    ref_scope.memory_count,
+    actual_issues,
+  )
+  gtsc_check_data_memories(
+    ref_scope.data_memories,
+    ref_scope.memory_count,
+    actual_issues,
+  )
   gtsc_check_export_uses(ref_scope.export_uses, ref_scope, actual_issues)
   gtsc_check_start(ref_scope, metas, type_count, actual_issues)
   gtsc_check_table_defaultability(table_decls, actual_issues)
@@ -1739,10 +1761,17 @@ pub fn gc_type_recheck(
   gtsc_check_memory_pages(ref_scope.limits, actual_issues)
   gtsc_check_element_tables(element_decls, table_decls, metas, actual_issues)
   let module_type_uses = gtsc_check_module_uses(
-    gc2_shape_scan(bytes), metas, type_count, actual_issues,
+    gc2_shape_scan(bytes),
+    metas,
+    type_count,
+    actual_issues,
   )
   let runtime_type_uses = gc_type_uses + core_type_uses
-  let actual_status = if actual_issues.length() == 0 { "valid" } else { "invalid" }
+  let actual_status = if actual_issues.length() == 0 {
+    "valid"
+  } else {
+    "invalid"
+  }
   let module_sha = @cert.sha256_hex(bytes)
   let mismatches : Array[GcPlanMismatch] = []
   if report.schema_version != GC_TYPE_CHECK_SCHEMA_VERSION {
@@ -1844,12 +1873,7 @@ pub fn gc_type_recheck(
     let expected = gtsc_first_issue_text(report.issues[i])
     let actual = gtsc_second_issue_text(actual_issues[i])
     if expected != actual {
-      mismatches.push({
-        index: i,
-        field: "issue",
-        expected,
-        actual,
-      })
+      mismatches.push({ index: i, field: "issue", expected, actual, })
     }
   }
   for i in limit..<report.issues.length() {
@@ -1874,7 +1898,11 @@ pub fn gc_type_recheck(
     module_sha256: module_sha,
     check_sha256: report.check_sha256,
     second_sha256: "",
-    status: if mismatches.length() == 0 { "verified" } else { "mismatch" },
+    status: if mismatches.length() == 0 {
+      "verified"
+    } else {
+      "mismatch"
+    },
     expected_status: report.status,
     actual_status,
     expected_types: report.type_count,
@@ -1893,7 +1921,9 @@ pub fn gc_type_recheck(
   }
   {
     ..report_view,
-    second_sha256: @cert.sha256_hex(@utf8.encode(report_view.second_canonical())),
+    second_sha256: @cert.sha256_hex(
+      @utf8.encode(report_view.second_canonical()),
+    ),
   }
 }
 
@@ -1911,7 +1941,9 @@ pub fn GcTypeRecheck::second_canonical(self : GcTypeRecheck) -> String {
   b.write_string("expected_types=" + self.expected_types.to_string() + "\n")
   b.write_string("actual_types=" + self.actual_types.to_string() + "\n")
   b.write_string(
-    "expected_supertype_edges=" + self.expected_supertype_edges.to_string() + "\n",
+    "expected_supertype_edges=" +
+    self.expected_supertype_edges.to_string() +
+    "\n",
   )
   b.write_string(
     "actual_supertype_edges=" + self.actual_supertype_edges.to_string() + "\n",
@@ -1923,13 +1955,19 @@ pub fn GcTypeRecheck::second_canonical(self : GcTypeRecheck) -> String {
     "actual_concrete_refs=" + self.actual_concrete_refs.to_string() + "\n",
   )
   b.write_string(
-    "expected_runtime_type_uses=" + self.expected_runtime_type_uses.to_string() + "\n",
+    "expected_runtime_type_uses=" +
+    self.expected_runtime_type_uses.to_string() +
+    "\n",
   )
   b.write_string(
-    "actual_runtime_type_uses=" + self.actual_runtime_type_uses.to_string() + "\n",
+    "actual_runtime_type_uses=" +
+    self.actual_runtime_type_uses.to_string() +
+    "\n",
   )
   b.write_string(
-    "expected_module_type_uses=" + self.expected_module_type_uses.to_string() + "\n",
+    "expected_module_type_uses=" +
+    self.expected_module_type_uses.to_string() +
+    "\n",
   )
   b.write_string(
     "actual_module_type_uses=" + self.actual_module_type_uses.to_string() + "\n",
@@ -1955,14 +1993,20 @@ pub fn GcTypeRecheck::to_json(self : GcTypeRecheck) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"module_sha256\": " + json_q(self.module_sha256) + ",\n")
   b.write_string("  \"check_sha256\": " + json_q(self.check_sha256) + ",\n")
   b.write_string("  \"second_sha256\": " + json_q(self.second_sha256) + ",\n")
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
-  b.write_string("  \"expected_status\": " + json_q(self.expected_status) + ",\n")
+  b.write_string(
+    "  \"expected_status\": " + json_q(self.expected_status) + ",\n",
+  )
   b.write_string("  \"actual_status\": " + json_q(self.actual_status) + ",\n")
-  b.write_string("  \"expected_types\": " + self.expected_types.to_string() + ",\n")
+  b.write_string(
+    "  \"expected_types\": " + self.expected_types.to_string() + ",\n",
+  )
   b.write_string("  \"actual_types\": " + self.actual_types.to_string() + ",\n")
   b.write_string(
     "  \"expected_supertype_edges\": " +
@@ -2004,7 +2048,9 @@ pub fn GcTypeRecheck::to_json(self : GcTypeRecheck) -> String {
     self.actual_module_type_uses.to_string() +
     ",\n",
   )
-  b.write_string("  \"expected_issues\": " + self.expected_issues.to_string() + ",\n")
+  b.write_string(
+    "  \"expected_issues\": " + self.expected_issues.to_string() + ",\n",
+  )
   b.write_string("  \"actual_issues\": [")
   let mut i = 0
   for issue in self.actual_issues {

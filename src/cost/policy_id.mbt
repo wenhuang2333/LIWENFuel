@@ -72,7 +72,7 @@ pub(all) struct FuelPolicyIdentity {
 /// 线性内存配额。
 pub(all) struct MemoryQuotaPolicy {
   /// 最大页数（1 页 = 65536 字节）
-  max_pages : Int
+  max_pages : Int32
   /// 超限动作
   on_exceed : QuotaExceedAction
   /// 初始页数超限时静态拒绝
@@ -83,7 +83,7 @@ pub(all) struct MemoryQuotaPolicy {
 /// 表配额。
 pub(all) struct TableQuotaPolicy {
   /// 最大元素数
-  max_elems : Int
+  max_elems : Int32
   /// 超限动作
   on_exceed : QuotaExceedAction
 }
@@ -94,7 +94,7 @@ pub(all) struct StackDepthPolicy {
   /// 限额模式
   mode : StackLimitMode
   /// 最大限额
-  max_limit : Int
+  max_limit : Int32
   /// 是否允许叶函数栈消除
   elide_leaf : Bool
 }
@@ -122,7 +122,7 @@ pub(all) struct CapabilityPolicy {
   /// 拒绝的字段模式
   deny_patterns : Array[String]
   /// 导入函数数量上限
-  max_imported_functions : Int
+  max_imported_functions : Int32
   /// 禁止 start 函数
   forbid_start_function : Bool
   /// 禁止可变导入全局
@@ -222,52 +222,79 @@ fn qarr(items : Array[String]) -> String {
 ///|
 /// 规范编码 Fuel 维度。
 fn canonical_fuel(f : FuelPolicyIdentity) -> String {
-  "{\"enforcement\":" + q(f.enforcement) +
-  ",\"max_segment_cost\":" + f.max_segment_cost.to_string() +
-  ",\"start_fuel\":" + f.start_fuel.to_string() + "}"
+  "{\"enforcement\":" +
+  q(f.enforcement) +
+  ",\"max_segment_cost\":" +
+  f.max_segment_cost.to_string() +
+  ",\"start_fuel\":" +
+  f.start_fuel.to_string() +
+  "}"
 }
 
 ///|
 /// 规范编码内存配额维度。
 fn canonical_memory_quota(m : MemoryQuotaPolicy) -> String {
-  "{\"enforce_static_initial\":" + bjson(m.enforce_static_initial) +
-  ",\"max_pages\":" + m.max_pages.to_string() +
-  ",\"on_exceed\":" + q(m.on_exceed.name()) + "}"
+  "{\"enforce_static_initial\":" +
+  bjson(m.enforce_static_initial) +
+  ",\"max_pages\":" +
+  m.max_pages.to_string() +
+  ",\"on_exceed\":" +
+  q(m.on_exceed.name()) +
+  "}"
 }
 
 ///|
 /// 规范编码表配额维度。
 fn canonical_table_quota(t : TableQuotaPolicy) -> String {
-  "{\"max_elems\":" + t.max_elems.to_string() +
-  ",\"on_exceed\":" + q(t.on_exceed.name()) + "}"
+  "{\"max_elems\":" +
+  t.max_elems.to_string() +
+  ",\"on_exceed\":" +
+  q(t.on_exceed.name()) +
+  "}"
 }
 
 ///|
 /// 规范编码栈深维度。
 fn canonical_stack_depth(s : StackDepthPolicy) -> String {
-  "{\"elide_leaf\":" + bjson(s.elide_leaf) +
-  ",\"max_limit\":" + s.max_limit.to_string() +
-  ",\"mode\":" + q(s.mode.name()) + "}"
+  "{\"elide_leaf\":" +
+  bjson(s.elide_leaf) +
+  ",\"max_limit\":" +
+  s.max_limit.to_string() +
+  ",\"mode\":" +
+  q(s.mode.name()) +
+  "}"
 }
 
 ///|
 /// 规范编码确定性维度。
 fn canonical_determinism(d : DeterminismPolicy) -> String {
-  "{\"canonicalize_nan\":" + bjson(d.canonicalize_nan) +
-  ",\"forbid_floats\":" + bjson(d.forbid_floats) +
-  ",\"reject_mutable_imported_globals\":" + bjson(d.reject_mutable_imported_globals) +
-  ",\"reject_nondet_imports\":" + bjson(d.reject_nondet_imports) + "}"
+  "{\"canonicalize_nan\":" +
+  bjson(d.canonicalize_nan) +
+  ",\"forbid_floats\":" +
+  bjson(d.forbid_floats) +
+  ",\"reject_mutable_imported_globals\":" +
+  bjson(d.reject_mutable_imported_globals) +
+  ",\"reject_nondet_imports\":" +
+  bjson(d.reject_nondet_imports) +
+  "}"
 }
 
 ///|
 /// 规范编码导入能力维度。
 fn canonical_capability(c : CapabilityPolicy) -> String {
-  "{\"allow_modules\":" + qarr(c.allow_modules) +
-  ",\"deny_modules\":" + qarr(c.deny_modules) +
-  ",\"deny_patterns\":" + qarr(c.deny_patterns) +
-  ",\"forbid_mutable_imported_globals\":" + bjson(c.forbid_mutable_imported_globals) +
-  ",\"forbid_start_function\":" + bjson(c.forbid_start_function) +
-  ",\"max_imported_functions\":" + c.max_imported_functions.to_string() + "}"
+  "{\"allow_modules\":" +
+  qarr(c.allow_modules) +
+  ",\"deny_modules\":" +
+  qarr(c.deny_modules) +
+  ",\"deny_patterns\":" +
+  qarr(c.deny_patterns) +
+  ",\"forbid_mutable_imported_globals\":" +
+  bjson(c.forbid_mutable_imported_globals) +
+  ",\"forbid_start_function\":" +
+  bjson(c.forbid_start_function) +
+  ",\"max_imported_functions\":" +
+  c.max_imported_functions.to_string() +
+  "}"
 }
 
 ///|
@@ -282,33 +309,53 @@ fn canonical_opt(s : String?) -> String {
 ///|
 /// 规范编码 `PolicySpec`。键按字典序，数组元素排序，保证跨实现逐比特一致。
 pub fn canonical_policy(p : PolicyIdentity) -> String {
-  "{\"capability\":" + canonical_opt(p.capability.map(canonical_capability)) +
-  ",\"determinism\":" + canonical_opt(p.determinism.map(canonical_determinism)) +
-  ",\"fuel\":" + canonical_opt(p.fuel.map(canonical_fuel)) +
-  ",\"memory_quota\":" + canonical_opt(p.memory_quota.map(canonical_memory_quota)) +
-  ",\"opt\":" + canonical_opt(p.opt.map(canonical_opt_profile)) +
-  ",\"schema_version\":" + q(p.schema_version) +
-  ",\"stack_depth\":" + canonical_opt(p.stack_depth.map(canonical_stack_depth)) +
-  ",\"table_quota\":" + canonical_opt(p.table_quota.map(canonical_table_quota)) +
-  ",\"trace\":" + canonical_opt(p.trace.map(canonical_trace_profile)) + "}"
+  "{\"capability\":" +
+  canonical_opt(p.capability.map(canonical_capability)) +
+  ",\"determinism\":" +
+  canonical_opt(p.determinism.map(canonical_determinism)) +
+  ",\"fuel\":" +
+  canonical_opt(p.fuel.map(canonical_fuel)) +
+  ",\"memory_quota\":" +
+  canonical_opt(p.memory_quota.map(canonical_memory_quota)) +
+  ",\"opt\":" +
+  canonical_opt(p.opt.map(canonical_opt_profile)) +
+  ",\"schema_version\":" +
+  q(p.schema_version) +
+  ",\"stack_depth\":" +
+  canonical_opt(p.stack_depth.map(canonical_stack_depth)) +
+  ",\"table_quota\":" +
+  canonical_opt(p.table_quota.map(canonical_table_quota)) +
+  ",\"trace\":" +
+  canonical_opt(p.trace.map(canonical_trace_profile)) +
+  "}"
 }
 
 ///|
 /// 规范编码优化策略身份。
 pub fn canonical_opt_profile(o : OptPolicyIdentity) -> String {
-  "{\"coalesce\":" + bjson(o.coalesce) +
-  ",\"leaf_stack_elision\":" + bjson(o.leaf_stack_elision) +
-  ",\"loop_consolidate\":" + bjson(o.loop_consolidate) +
-  ",\"max_coalesce_slack\":" + o.max_coalesce_slack.to_string() +
-  ",\"nan_lattice_elision\":" + bjson(o.nan_lattice_elision) + "}"
+  "{\"coalesce\":" +
+  bjson(o.coalesce) +
+  ",\"leaf_stack_elision\":" +
+  bjson(o.leaf_stack_elision) +
+  ",\"loop_consolidate\":" +
+  bjson(o.loop_consolidate) +
+  ",\"max_coalesce_slack\":" +
+  o.max_coalesce_slack.to_string() +
+  ",\"nan_lattice_elision\":" +
+  bjson(o.nan_lattice_elision) +
+  "}"
 }
 
 ///|
 /// 规范编码追踪策略身份。
 pub fn canonical_trace_profile(t : TracePolicyIdentity) -> String {
-  "{\"enabled\":" + bjson(t.enabled) +
-  ",\"include_edges\":" + bjson(t.include_edges) +
-  ",\"mode\":" + q(t.mode) + "}"
+  "{\"enabled\":" +
+  bjson(t.enabled) +
+  ",\"include_edges\":" +
+  bjson(t.include_edges) +
+  ",\"mode\":" +
+  q(t.mode) +
+  "}"
 }
 
 ///|
@@ -353,7 +400,9 @@ fn abi_v2_canonical() -> String {
   let b = StringBuilder()
   b.write_string("abi:" + LFS_ABI_V2_VERSION + "\n")
   b.write_string("export|__lf_fuel_get|()->i64\n")
-  b.write_string("export|__lf_fuel_set|(i64)->()|clamp=0..4611686018427387903\n")
+  b.write_string(
+    "export|__lf_fuel_set|(i64)->()|clamp=0..4611686018427387903\n",
+  )
   b.write_string("export|__lf_status|()->i32\n")
   b.write_string("export|__lf_status_reset|()->()\n")
   b.write_string("export|__lf_depth_get|()->i32\n")
@@ -371,7 +420,9 @@ fn abi_v2_canonical() -> String {
   b.write_string("global|G_TBL_CAP|mut i32|init=max_tbl_elems\n")
   b.write_string("global|G_TRACE_HASH|mut i64|init=0x9E3779B185EBCA87\n")
   b.write_string("global|G_TRACE_EDGES|mut i64|init=0\n")
-  b.write_string("status|0=ok_or_guest_trap|1=fuel|2=stack|3=memory|4=table|5=policy\n")
+  b.write_string(
+    "status|0=ok_or_guest_trap|1=fuel|2=stack|3=memory|4=table|5=policy\n",
+  )
   b.write_string("exhausted_when|F<0|signed_i64\n")
   b.to_string()
 }
@@ -390,7 +441,9 @@ fn support_profile_lfs2_canonical() -> String {
   b.write_string("abi:" + LFS_ABI_V2_VERSION + "\n")
   b.write_string("feature|core-module|wasm-core-2.0|verified\n")
   b.write_string("feature|sign-extension|sign-extension-ops|verified\n")
-  b.write_string("feature|nontrapping-float|nontrapping-float-to-int|verified\n")
+  b.write_string(
+    "feature|nontrapping-float|nontrapping-float-to-int|verified\n",
+  )
   b.write_string("feature|multi-value|multi-value|verified\n")
   b.write_string("feature|bulk-memory|bulk-memory-operations|verified\n")
   b.write_string("feature|tail-call|tail-call|verified\n")
@@ -422,11 +475,7 @@ pub fn ruleset_v2_sha256_from_parts(
   trace_profile_sha256 : String,
 ) -> String {
   @cert.compute_ruleset_v2_sha256(
-    rule_sha256,
-    support_profile_sha256,
-    abi_sha256,
-    policy_sha256,
-    opt_profile_sha256,
+    rule_sha256, support_profile_sha256, abi_sha256, policy_sha256, opt_profile_sha256,
     trace_profile_sha256,
   )
 }
@@ -436,7 +485,10 @@ pub fn ruleset_v2_sha256_from_parts(
 ///
 /// 这是插桩器签发 `cert-v2` 与验证器独立重算的共同入口；两侧都只调用
 /// `src/cost` / `src/cert`，不共享任何构建侧代码。
-pub fn ruleset_v2_sha256(rule_sha256 : String, policy : PolicyIdentity) -> String {
+pub fn ruleset_v2_sha256(
+  rule_sha256 : String,
+  policy : PolicyIdentity,
+) -> String {
   ruleset_v2_sha256_from_parts(
     rule_sha256,
     support_profile_lfs2_sha256(),

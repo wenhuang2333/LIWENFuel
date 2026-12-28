@@ -5,22 +5,26 @@
 /// 动态成本（K6）由栈上操作数决定，公式见 LFS-1 §4.5。
 pub struct CostModel {
   /// 按规范操作码索引的静态成本；`None` 表示该操作码无静态成本（动态指令）
-  static_costs : Array[Int?]
+  static_costs : Array[Int32?]
   /// 导入函数调用的固定权重（LFS-1 §4.5：默认 20）
-  import_call_cost : Int
+  import_call_cost : Int32
   /// 成本模型名称
   name : String
 }
 
 ///|
 /// LFS-1 §4.5：导入函数调用的静态成本。
-pub const IMPORT_CALL_COST : Int = 20
+pub const IMPORT_CALL_COST : Int32 = 20
 
 ///|
 /// 动态成本公式中的常量。
-pub const DYN_BASE : Int = 10
-pub const GROW_BASE : Int = 200
-pub const GROW_PER_PAGE : Int = 8192
+pub const DYN_BASE : Int32 = 10
+
+///|
+pub const GROW_BASE : Int32 = 200
+
+///|
+pub const GROW_PER_PAGE : Int32 = 8192
 
 ///|
 /// `table.grow` / `table.fill` 的固定权重（LIM-3）。
@@ -28,7 +32,7 @@ pub const GROW_PER_PAGE : Int = 8192
 /// 这是 cost-v1 对这两条指令的定义：逻辑费率，不随 n 增长。
 /// 它是 `dynamic_cost_sha256` 里 `table.grow|100|0|n|ignored|fixed` 那一行
 /// 的数值来源，插桩器与验证器都从这里读，避免两处写死不同数字。
-pub const TABLE_FIXED_COST : Int = 100
+pub const TABLE_FIXED_COST : Int32 = 100
 
 ///|
 /// 动态指令中成本为**常数**的那部分（扣除 n 相关部分）。
@@ -38,7 +42,7 @@ pub const TABLE_FIXED_COST : Int = 100
 /// 由分段预扣费覆盖，不需要运行时读操作数。
 ///
 /// 其余动态指令返回 0，它们的成本仍由执行前的辅助函数按操作数计算。
-pub fn fixed_dynamic_cost(opcode : Int) -> Int {
+pub fn fixed_dynamic_cost(opcode : Int32) -> Int32 {
   match opcode {
     0xFC0F | 0xFC11 => TABLE_FIXED_COST
     _ => 0
@@ -50,13 +54,13 @@ pub fn fixed_dynamic_cost(opcode : Int) -> Int {
 ///
 /// 插桩器与验证器各自独立调用它，因此“该扣多少”只有一个定义来源；
 /// 差别只在两边各自重算并互相核对（ADR-008）。
-pub fn CostModel::segment_cost(self : CostModel, opcode : Int) -> Int {
+pub fn CostModel::segment_cost(self : CostModel, opcode : Int32) -> Int32 {
   self.cost_of(opcode) + fixed_dynamic_cost(opcode)
 }
 
 ///|
 /// K5 类中按指令细分的成本（LFS-1 §4.5）。
-fn k5_cost(opcode : Int) -> Int {
+fn k5_cost(opcode : Int32) -> Int32 {
   match opcode {
     0x11 => 8 // call_indirect
     0x13 => 8 // return_call_indirect
@@ -78,7 +82,7 @@ fn k5_cost(opcode : Int) -> Int {
 
 ///|
 /// K4 类中按指令细分的成本（LFS-1 §4.5：查询类为 2）。
-fn k4_cost(opcode : Int) -> Int {
+fn k4_cost(opcode : Int32) -> Int32 {
   match opcode {
     0x3F => 2 // memory.size
     0x40 => 0 // memory.grow（动态）
@@ -92,7 +96,7 @@ fn k4_cost(opcode : Int) -> Int {
 ///|
 /// 建立内建的 `cost-v1` 成本模型。
 pub fn default_cost_model() -> CostModel {
-  let table : Array[Int?] = Array::make(0x10000, None)
+  let table : Array[Int32?] = Array::make(0x10000, None)
   for info in @wasm.op_table() {
     let c = match info.class {
       @wasm.CostClass::K0 => 0
@@ -105,7 +109,7 @@ pub fn default_cost_model() -> CostModel {
     }
     table[info.opcode] = Some(c)
   }
-  { static_costs: table, import_call_cost: IMPORT_CALL_COST, name: "cost-v1" }
+  { static_costs: table, import_call_cost: IMPORT_CALL_COST, name: "cost-v1", }
 }
 
 ///|
@@ -113,7 +117,7 @@ pub fn default_cost_model() -> CostModel {
 ///
 /// 动态指令（K6）返回 0，其真实成本由 `dynamic_cost` 在执行时计算。
 /// 未登记的操作码返回 `None`，用于完备性检查（FR-03）。
-pub fn CostModel::static_cost(self : CostModel, opcode : Int) -> Int? {
+pub fn CostModel::static_cost(self : CostModel, opcode : Int32) -> Int32? {
   if opcode < 0 || opcode >= 0x10000 {
     None
   } else {
@@ -123,7 +127,7 @@ pub fn CostModel::static_cost(self : CostModel, opcode : Int) -> Int? {
 
 ///|
 /// 取操作码的静态成本，未知操作码按 0 处理（调用方应先做完备性检查）。
-pub fn CostModel::cost_of(self : CostModel, opcode : Int) -> Int {
+pub fn CostModel::cost_of(self : CostModel, opcode : Int32) -> Int32 {
   match self.static_cost(opcode) {
     Some(c) => c
     None => 0
@@ -137,7 +141,7 @@ pub fn CostModel::cost_of(self : CostModel, opcode : Int) -> Int {
 /// - `memory.fill/copy`：10 + ⌈n/8⌉
 /// - `memory.init/table.copy/table.init`：10 + n
 /// - `table.grow/fill`：固定 100 并告警（LIM-3）
-pub fn dynamic_cost(opcode : Int, n : Int64) -> Int64 {
+pub fn dynamic_cost(opcode : Int32, n : Int64) -> Int64 {
   if n < 0L {
     return 0L
   }
@@ -147,33 +151,32 @@ pub fn dynamic_cost(opcode : Int, n : Int64) -> Int64 {
       if n > 4294967295L {
         return 0L
       }
-      (GROW_BASE).to_int64() + (n * (GROW_PER_PAGE).to_int64())
+      GROW_BASE.to_int64() + n * GROW_PER_PAGE.to_int64()
     }
     0xFC0A | 0xFC0B => {
       // memory.copy / memory.fill：10 + ⌈n/8⌉
       if n > 9223372036854775800L {
-        return (DYN_BASE).to_int64() + ((n >> 3) + 1L)
+        return DYN_BASE.to_int64() + ((n >> 3) + 1L)
       }
-      (DYN_BASE).to_int64() + ((n + 7L) >> 3)
+      DYN_BASE.to_int64() + ((n + 7L) >> 3)
     }
     0xFC08 | 0xFC0C => {
       // memory.init / table.init：10 + n
-      if n > 9223372036854775807L - (DYN_BASE).to_int64() {
+      if n > 9223372036854775807L - DYN_BASE.to_int64() {
         return 9223372036854775807L
       }
-      (DYN_BASE).to_int64() + n
+      DYN_BASE.to_int64() + n
     }
     0xFC0E => {
       // table.copy：10 + n
-      if n > 9223372036854775807L - (DYN_BASE).to_int64() {
+      if n > 9223372036854775807L - DYN_BASE.to_int64() {
         return 9223372036854775807L
       }
-      (DYN_BASE).to_int64() + n
+      DYN_BASE.to_int64() + n
     }
-    0xFC0F | 0xFC11 => {
+    0xFC0F | 0xFC11 =>
       // table.grow / table.fill：固定权重（LIM-3）
-      (TABLE_FIXED_COST).to_int64()
-    }
+      TABLE_FIXED_COST.to_int64()
     _ => (0).to_int64()
   }
 }
@@ -182,7 +185,11 @@ pub fn dynamic_cost(opcode : Int, n : Int64) -> Int64 {
 /// 按操作码覆写静态成本，返回新的成本模型。供外部 JSON 成本表载入与测试使用。
 ///
 /// 覆写后的模型必须重新通过 `validate_cost_model`。
-pub fn CostModel::with_cost(self : CostModel, opcode : Int, cost : Int) -> CostModel {
+pub fn CostModel::with_cost(
+  self : CostModel,
+  opcode : Int32,
+  cost : Int32,
+) -> CostModel {
   let table = Array::make(0x10000, None)
   let mut i = 0
   while i < 0x10000 {
@@ -190,11 +197,18 @@ pub fn CostModel::with_cost(self : CostModel, opcode : Int, cost : Int) -> CostM
     i = i + 1
   }
   table[opcode] = Some(cost)
-  { static_costs: table, import_call_cost: self.import_call_cost, name: self.name }
+  {
+    static_costs: table,
+    import_call_cost: self.import_call_cost,
+    name: self.name,
+  }
 }
 
 ///|
 /// 覆写导入函数调用的固定权重。
-pub fn CostModel::with_import_call_cost(self : CostModel, cost : Int) -> CostModel {
-  { static_costs: self.static_costs, import_call_cost: cost, name: self.name }
+pub fn CostModel::with_import_call_cost(
+  self : CostModel,
+  cost : Int32,
+) -> CostModel {
+  { static_costs: self.static_costs, import_call_cost: cost, name: self.name, }
 }

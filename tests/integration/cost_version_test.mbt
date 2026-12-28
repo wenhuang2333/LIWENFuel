@@ -40,7 +40,7 @@ fn forge_cost_model(instrumented : Bytes, fake_id : String) -> Bytes raise {
             erased_sha256: cert.erased_sha256,
             tool: cert.tool,
           }
-          customs.push({ name: c.name, payload: forged.to_bytes() })
+          customs.push({ name: c.name, payload: forged.to_bytes(), })
         }
         None => customs.push(c)
       }
@@ -49,9 +49,15 @@ fn forge_cost_model(instrumented : Bytes, fake_id : String) -> Bytes raise {
     }
   }
   @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
-    exports: m.exports, start: m.start, codes: m.codes,
-    passthrough: m.passthrough, customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports: m.exports,
+    start: m.start,
+    codes: m.codes,
+    passthrough: m.passthrough,
+    customs,
   })
 }
 
@@ -59,7 +65,11 @@ fn forge_cost_model(instrumented : Bytes, fake_id : String) -> Bytes raise {
 test "I-07 unknown cost model is rejected explicitly, not reinterpreted" {
   let input = build_module(b"\x41\x01\x41\x02\x6a\x0b", false, false, "run")
   let out = @instrument.instrument(input, @instrument.Config::default())
-  let honest = @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default())
+  let honest = @verify.verify(
+    out.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   assert_true(honest.ok)
   // 篡改成验证器不认识的版本
   let forged = forge_cost_model(out.bytes, "cost-v99")
@@ -89,7 +99,11 @@ test "LIM-3 cost-v1 receipts still verify after cost-v2 is registered" {
   // 冻结的意义：新版本登记不应影响旧收据的验证。
   let input = build_module(b"\x41\x01\x41\x02\x6a\x0b", false, false, "run")
   let out = @instrument.instrument(input, @instrument.Config::default())
-  let r = @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    out.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   assert_true(r.ok)
   // 确认当前模型仍是 cost-v1
   let cm = @cost.default_cost_model()

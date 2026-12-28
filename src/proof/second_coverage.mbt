@@ -22,25 +22,25 @@ priv enum SecondFragKind {
 priv struct SecondFrag {
   kind : SecondFragKind
   amount : Int64
-  target : Int
-  len : Int
+  target : Int32
+  len : Int32
 }
 
 ///|
 priv struct SecondCharge {
-  pos : Int
+  pos : Int32
   amount : Int64
   has_check : Bool
 }
 
 ///|
 priv struct SecondSeg {
-  start : Int
-  length : Int
-  cost : Int
+  start : Int32
+  length : Int32
+  cost : Int32
   is_loop_head : Bool
   is_entry : Bool
-  call_target : Int
+  call_target : Int32
 }
 
 ///|
@@ -48,9 +48,9 @@ priv struct SecondScan {
   erased : Array[@wasm.Instr]
   charges : Array[SecondCharge]
   segments : Array[SecondSeg]
-  max_segment_cost : Int
-  dyn_calls : Array[(Int, Int)]
-  dyn_sites : Array[(Int, Int)]
+  max_segment_cost : Int32
+  dyn_calls : Array[(Int32, Int32)]
+  dyn_sites : Array[(Int32, Int32)]
 }
 
 ///|
@@ -59,19 +59,19 @@ priv struct SecondCoverageEvidence {
   erased_sha256 : String
   erased_bodies : Array[Array[@wasm.Instr]]
   erased_locals : Array[Array[@wasm.LocalDecl]]
-  invariant_errors : Array[(Int, String)]
+  invariant_errors : Array[(Int32, String)]
 }
 
 ///|
 priv struct SecondCoverage {
-  func : Int
-  erased_instructions : Int
-  segments : Int
-  charges : Int
+  func : Int32
+  erased_instructions : Int32
+  segments : Int32
+  charges : Int32
   charge_total : Int64
-  max_segment_cost : Int
-  dynamic_calls : Int
-  dynamic_sites : Int
+  max_segment_cost : Int32
+  dynamic_calls : Int32
+  dynamic_sites : Int32
   segments_sha256 : String
   charges_sha256 : String
   dynamic_sha256 : String
@@ -79,11 +79,11 @@ priv struct SecondCoverage {
 
 ///|
 priv struct SecondCoverageAbi {
-  original_functions : Int
-  imported_functions : Int
-  fuel_global : Int
-  exhaust_function : Int
-  dyn_functions : Array[Int]
+  original_functions : Int32
+  imported_functions : Int32
+  fuel_global : Int32
+  exhaust_function : Int32
+  dyn_functions : Array[Int32]
 }
 
 ///|
@@ -96,7 +96,7 @@ fn second_coverage_abi(m : @wasm.Module) -> SecondCoverageAbi {
   } else {
     -1
   }
-  let dyn_functions : Array[Int] = if has_helpers {
+  let dyn_functions : Array[Int32] = if has_helpers {
     [
       n_funcs - 3 + imported_functions,
       n_funcs - 2 + imported_functions,
@@ -112,7 +112,11 @@ fn second_coverage_abi(m : @wasm.Module) -> SecondCoverageAbi {
     -1
   }
   {
-    original_functions: if n_funcs >= 7 { n_funcs - 7 } else { 0 },
+    original_functions: if n_funcs >= 7 {
+      n_funcs - 7
+    } else {
+      0
+    },
     imported_functions,
     fuel_global,
     exhaust_function,
@@ -121,23 +125,16 @@ fn second_coverage_abi(m : @wasm.Module) -> SecondCoverageAbi {
 }
 
 ///|
-fn second_coverage_evidence(
-  metered : Bytes,
-) -> SecondCoverageEvidence? {
-  let m = second_module_from_bytes(metered) catch {
-    _ => return None
-  }
+fn second_coverage_evidence(metered : Bytes) -> SecondCoverageEvidence? {
+  let m = second_module_from_bytes(metered) catch { _ => return None }
   let abi = second_coverage_abi(m)
   let out : Array[SecondCoverage] = []
   let erased_bodies : Array[Array[@wasm.Instr]] = []
   let erased_locals : Array[Array[@wasm.LocalDecl]] = []
-  let invariant_errors : Array[(Int, String)] = []
+  let invariant_errors : Array[(Int32, String)] = []
   let mut fi = 0
   while fi < abi.original_functions && fi < m.codes.length() {
-    let scan = second_coverage_scan(
-      m.codes[fi].instrs,
-      abi,
-    )
+    let scan = second_coverage_scan(m.codes[fi].instrs, abi)
     let mut total = 0L
     for c in scan.charges {
       total = total + c.amount
@@ -248,9 +245,7 @@ fn second_coverage_invariant_error(
     }
     if total == 0 {
       return Some(
-        "dynamic instruction at " +
-        pos.to_string() +
-        " has no helper call",
+        "dynamic instruction at " + pos.to_string() + " has no helper call",
       )
     }
     if total > 1 {
@@ -297,8 +292,8 @@ fn second_coverage_edge_error(
   let instrs = scan.erased
   let n = instrs.length()
   let live = second_coverage_liveness(instrs)
-  let ends : Array[Int] = Array::make(n, -1)
-  let open : Array[Int] = []
+  let ends : Array[Int32] = Array::make(n, -1)
+  let open : Array[Int32] = []
   let mut i = 0
   while i < n {
     let code = instrs[i].opcode
@@ -316,10 +311,12 @@ fn second_coverage_edge_error(
     match second_coverage_segment_at(scan.segments, first) {
       Some(_) => ()
       None =>
-        return Some("entry position " + first.to_string() + " has no charged segment")
+        return Some(
+          "entry position " + first.to_string() + " has no charged segment",
+        )
     }
   }
-  let stack : Array[Int] = []
+  let stack : Array[Int32] = []
   i = 0
   while i < n {
     let code = instrs[i].opcode
@@ -342,9 +339,15 @@ fn second_coverage_edge_error(
         }
       }
     }
-    if (code == 0x0C || code == 0x0D || code == 0x0E || code == 0xD5 ||
-      code == 0xD6) && live[i] {
-      let labels : Array[Int] = []
+    if (
+        code == 0x0C ||
+        code == 0x0D ||
+        code == 0x0E ||
+        code == 0xD5 ||
+        code == 0xD6
+      ) &&
+      live[i] {
+      let labels : Array[Int32] = []
       if code == 0x0E {
         match instrs[i].imm {
           @wasm.Imm::BrTable(ts, default) => {
@@ -364,7 +367,12 @@ fn second_coverage_edge_error(
       for label in labels {
         match second_coverage_label_target(instrs, ends, stack, label) {
           Some(target) =>
-            if !second_coverage_target_covered(instrs, scan.segments, abi, target) {
+            if !second_coverage_target_covered(
+                instrs,
+                scan.segments,
+                abi,
+                target,
+              ) {
               return Some(
                 "branch at " +
                 i.to_string() +
@@ -375,7 +383,10 @@ fn second_coverage_edge_error(
             }
           None =>
             return Some(
-              "branch at " + i.to_string() + " has an unresolved label " + label.to_string(),
+              "branch at " +
+              i.to_string() +
+              " has an unresolved label " +
+              label.to_string(),
             )
         }
       }
@@ -390,8 +401,8 @@ fn second_coverage_first_chargeable(
   instrs : Array[@wasm.Instr],
   live : Array[Bool],
   abi : SecondCoverageAbi,
-  start : Int,
-) -> Int {
+  start : Int32,
+) -> Int32 {
   let mut i = start
   while i < instrs.length() {
     if live[i] && second_coverage_cost(abi.imported_functions, instrs[i]) > 0 {
@@ -438,7 +449,10 @@ fn second_coverage_liveness(instrs : Array[@wasm.Instr]) -> Array[Bool] {
 }
 
 ///|
-fn second_coverage_segment_at(segments : Array[SecondSeg], pos : Int) -> SecondSeg? {
+fn second_coverage_segment_at(
+  segments : Array[SecondSeg],
+  pos : Int32,
+) -> SecondSeg? {
   for seg in segments {
     if seg.start == pos {
       return Some(seg)
@@ -450,8 +464,8 @@ fn second_coverage_segment_at(segments : Array[SecondSeg], pos : Int) -> SecondS
 ///|
 fn second_coverage_position_covered(
   segments : Array[SecondSeg],
-  pos : Int,
-  n : Int,
+  pos : Int32,
+  n : Int32,
 ) -> Bool {
   if pos >= n {
     return true
@@ -472,7 +486,7 @@ fn second_coverage_target_covered(
   instrs : Array[@wasm.Instr],
   segments : Array[SecondSeg],
   abi : SecondCoverageAbi,
-  pos : Int,
+  pos : Int32,
 ) -> Bool {
   let mut p = pos
   while p < instrs.length() {
@@ -491,10 +505,10 @@ fn second_coverage_target_covered(
 ///|
 fn second_coverage_label_target(
   instrs : Array[@wasm.Instr],
-  ends : Array[Int],
-  stack : Array[Int],
-  label : Int,
-) -> Int? {
+  ends : Array[Int32],
+  stack : Array[Int32],
+  label : Int32,
+) -> Int32? {
   if label == stack.length() {
     return Some(instrs.length())
   }
@@ -521,18 +535,20 @@ fn second_coverage_label_target(
 fn second_coverage_structure_error(
   original : Bytes,
   second : SecondCoverageEvidence,
-) -> (Int, String)? {
+) -> (Int32, String)? {
   let orig = second_module_from_bytes(original) catch {
     _ => return Some((-1, "cannot decode the original module"))
   }
   if orig.codes.length() != second.erased_bodies.length() {
-    return Some((
-      -1,
-      "original has " +
-      orig.codes.length().to_string() +
-      " function bodies, erased result has " +
-      second.erased_bodies.length().to_string(),
-    ))
+    return Some(
+      (
+        -1,
+        "original has " +
+        orig.codes.length().to_string() +
+        " function bodies, erased result has " +
+        second.erased_bodies.length().to_string(),
+      ),
+    )
   }
   let mut fi = 0
   while fi < orig.codes.length() {
@@ -551,24 +567,30 @@ fn second_coverage_structure_error(
       li = li + 1
     }
     if a.instrs.length() != b.length() {
-      return Some((
-        fi,
-        "original has " +
-        a.instrs.length().to_string() +
-        " instructions, erased result has " +
-        b.length().to_string(),
-      ))
+      return Some(
+        (
+          fi,
+          "original has " +
+          a.instrs.length().to_string() +
+          " instructions, erased result has " +
+          b.length().to_string(),
+        ),
+      )
     }
     let mut ii = 0
     while ii < a.instrs.length() {
       let x = second_encode_instr(a.instrs[ii])
       let y = second_encode_instr(b[ii])
       if x != y {
-        return Some((
-          fi,
-          "instruction " + ii.to_string() + " differs from the original at opcode 0x" +
-          a.instrs[ii].opcode.to_string(),
-        ))
+        return Some(
+          (
+            fi,
+            "instruction " +
+            ii.to_string() +
+            " differs from the original at opcode 0x" +
+            a.instrs[ii].opcode.to_string(),
+          ),
+        )
       }
       ii = ii + 1
     }
@@ -586,7 +608,7 @@ fn second_coverage_erased_digest(
   let mut i = 0
   while i < m.codes.length() {
     if i < erased_bodies.length() {
-      codes.push({ locals: m.codes[i].locals, instrs: erased_bodies[i] })
+      codes.push({ locals: m.codes[i].locals, instrs: erased_bodies[i], })
     } else {
       codes.push(m.codes[i])
     }
@@ -619,8 +641,8 @@ fn second_coverage_scan(
 ) -> SecondScan {
   let erased : Array[@wasm.Instr] = []
   let charges : Array[SecondCharge] = []
-  let dyn_calls : Array[(Int, Int)] = []
-  let dyn_sites : Array[(Int, Int)] = []
+  let dyn_calls : Array[(Int32, Int32)] = []
+  let dyn_sites : Array[(Int32, Int32)] = []
   let mut dead = false
   let mut dead_depth = 0
   let mut i = 0
@@ -628,10 +650,7 @@ fn second_coverage_scan(
     match second_coverage_fragment(instrs, i, abi) {
       Some(frag) => {
         match frag.kind {
-          DynFrag =>
-            if !dead {
-              dyn_calls.push((erased.length(), frag.target))
-            }
+          DynFrag => if !dead { dyn_calls.push((erased.length(), frag.target)) }
           _ =>
             charges.push({
               pos: erased.length(),
@@ -689,7 +708,7 @@ fn second_coverage_scan(
 ///|
 fn second_coverage_fragment(
   instrs : Array[@wasm.Instr],
-  i : Int,
+  i : Int32,
   abi : SecondCoverageAbi,
 ) -> SecondFrag? {
   let n = instrs.length()
@@ -720,7 +739,7 @@ fn second_coverage_fragment(
     if !zero {
       return None
     }
-    return Some({ kind: EagerFrag, amount, target: -1, len: 10 })
+    return Some({ kind: EagerFrag, amount, target: -1, len: 10, })
   }
   if i + 3 < n &&
     instrs[i].opcode == 0x23 &&
@@ -733,7 +752,7 @@ fn second_coverage_fragment(
       @wasm.Imm::I64(v) => v
       _ => 0L
     }
-    return Some({ kind: ChargeFrag, amount, target: -1, len: 4 })
+    return Some({ kind: ChargeFrag, amount, target: -1, len: 4, })
   }
   if i + 5 < n &&
     instrs[i].opcode == 0x23 &&
@@ -752,13 +771,13 @@ fn second_coverage_fragment(
     if !zero {
       return None
     }
-    return Some({ kind: CheckFrag, amount: 0L, target: -1, len: 6 })
+    return Some({ kind: CheckFrag, amount: 0L, target: -1, len: 6, })
   }
   if i < n && instrs[i].opcode == 0x10 {
     match instrs[i].imm {
       @wasm.Imm::Idx(t) =>
         if second_coverage_contains(abi.dyn_functions, t) {
-          return Some({ kind: DynFrag, amount: 0L, target: t, len: 1 })
+          return Some({ kind: DynFrag, amount: 0L, target: t, len: 1, })
         }
       _ => ()
     }
@@ -775,7 +794,7 @@ fn second_frag_has_check(kind : SecondFragKind) -> Bool {
 }
 
 ///|
-fn second_coverage_idx(imm : @wasm.Imm, want : Int) -> Bool {
+fn second_coverage_idx(imm : @wasm.Imm, want : Int32) -> Bool {
   match imm {
     @wasm.Imm::Idx(i) => i == want
     _ => false
@@ -791,7 +810,7 @@ fn second_coverage_void_block(imm : @wasm.Imm) -> Bool {
 }
 
 ///|
-fn second_coverage_contains(xs : Array[Int], v : Int) -> Bool {
+fn second_coverage_contains(xs : Array[Int32], v : Int32) -> Bool {
   for x in xs {
     if x == v {
       return true
@@ -823,7 +842,8 @@ fn second_coverage_rescan(
         if !seg_has_instr {
           seg_start = i
         }
-        seg_cost = seg_cost + second_coverage_cost(abi.imported_functions, instr)
+        seg_cost = seg_cost +
+          second_coverage_cost(abi.imported_functions, instr)
         if next_is_loop_head && seg_cost > 0 {
           seg_is_loop = true
           next_is_loop_head = false
@@ -833,7 +853,13 @@ fn second_coverage_rescan(
         dead_depth = dead_depth + 1
       }
       second_coverage_flush(
-        out, seg_start, i + 1, seg_cost, seg_is_loop, i == 0, seg_call_target,
+        out,
+        seg_start,
+        i + 1,
+        seg_cost,
+        seg_is_loop,
+        i == 0,
+        seg_call_target,
       )
       seg_cost = 0
       seg_is_loop = false
@@ -848,11 +874,18 @@ fn second_coverage_rescan(
         if !seg_has_instr {
           seg_start = i
         }
-        seg_cost = seg_cost + second_coverage_cost(abi.imported_functions, instr)
+        seg_cost = seg_cost +
+          second_coverage_cost(abi.imported_functions, instr)
         seg_has_instr = true
       }
       second_coverage_flush(
-        out, seg_start, i + 1, seg_cost, seg_is_loop, i == 0, seg_call_target,
+        out,
+        seg_start,
+        i + 1,
+        seg_cost,
+        seg_is_loop,
+        i == 0,
+        seg_call_target,
       )
       seg_cost = 0
       seg_is_loop = false
@@ -864,7 +897,13 @@ fn second_coverage_rescan(
       i = i + 1
     } else if code == 0x0B {
       second_coverage_flush(
-        out, seg_start, i, seg_cost, seg_is_loop, i == 0, seg_call_target,
+        out,
+        seg_start,
+        i,
+        seg_cost,
+        seg_is_loop,
+        i == 0,
+        seg_call_target,
       )
       seg_cost = 0
       seg_is_loop = false
@@ -885,7 +924,8 @@ fn second_coverage_rescan(
             next_is_loop_head = false
           }
         }
-        seg_cost = seg_cost + second_coverage_cost(abi.imported_functions, instr)
+        seg_cost = seg_cost +
+          second_coverage_cost(abi.imported_functions, instr)
         if code == 0x12 {
           match instr.imm {
             @wasm.Imm::Idx(t) => seg_call_target = t
@@ -897,7 +937,13 @@ fn second_coverage_rescan(
         seg_has_instr = true
       }
       second_coverage_flush(
-        out, seg_start, i + 1, seg_cost, seg_is_loop, i == 0, seg_call_target,
+        out,
+        seg_start,
+        i + 1,
+        seg_cost,
+        seg_is_loop,
+        i == 0,
+        seg_call_target,
       )
       seg_cost = 0
       seg_is_loop = false
@@ -916,7 +962,8 @@ fn second_coverage_rescan(
             next_is_loop_head = false
           }
         }
-        seg_cost = seg_cost + second_coverage_cost(abi.imported_functions, instr)
+        seg_cost = seg_cost +
+          second_coverage_cost(abi.imported_functions, instr)
         if code == 0x10 || code == 0x14 {
           match instr.imm {
             @wasm.Imm::Idx(t) => seg_call_target = t
@@ -931,7 +978,13 @@ fn second_coverage_rescan(
     }
   }
   second_coverage_flush(
-    out, seg_start, instrs.length(), seg_cost, seg_is_loop, false, seg_call_target,
+    out,
+    seg_start,
+    instrs.length(),
+    seg_cost,
+    seg_is_loop,
+    false,
+    seg_call_target,
   )
   out
 }
@@ -939,12 +992,12 @@ fn second_coverage_rescan(
 ///|
 fn second_coverage_flush(
   out : Array[SecondSeg],
-  start : Int,
-  end_pos : Int,
-  cost : Int,
+  start : Int32,
+  end_pos : Int32,
+  cost : Int32,
   is_loop : Bool,
   entry_hint : Bool,
-  call_target : Int,
+  call_target : Int32,
 ) -> Unit {
   if cost > 0 {
     let is_entry = entry_hint || start == 0
@@ -963,10 +1016,7 @@ fn second_coverage_flush(
 }
 
 ///|
-fn second_coverage_cost(
-  imported_funcs : Int,
-  instr : @wasm.Instr,
-) -> Int {
+fn second_coverage_cost(imported_funcs : Int32, instr : @wasm.Instr) -> Int32 {
   if instr.opcode == 0x10 {
     match instr.imm {
       @wasm.Imm::Idx(idx) =>
@@ -983,7 +1033,7 @@ fn second_coverage_cost(
 }
 
 ///|
-fn second_coverage_terminator(code : Int) -> Bool {
+fn second_coverage_terminator(code : Int32) -> Bool {
   match code {
     0x0C | 0x0D | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 | 0xD5 | 0xD6 => true
     _ => false
@@ -991,7 +1041,7 @@ fn second_coverage_terminator(code : Int) -> Bool {
 }
 
 ///|
-fn second_coverage_unconditional(code : Int) -> Bool {
+fn second_coverage_unconditional(code : Int32) -> Bool {
   match code {
     0x0C | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 => true
     _ => false
@@ -999,7 +1049,7 @@ fn second_coverage_unconditional(code : Int) -> Bool {
 }
 
 ///|
-fn second_coverage_dynamic_code(code : Int) -> Int {
+fn second_coverage_dynamic_code(code : Int32) -> Int32 {
   match code {
     0x40 => 0
     0xFC0A | 0xFC0B => 1

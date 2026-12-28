@@ -18,15 +18,15 @@ pub const GC_COST_SITES_SCHEMA_VERSION : String = "gc-cost-sites-v1"
 ///|
 /// 一个 GC 指令站点的成本推导结果。
 pub(all) struct GcCostSite {
-  body_index : Int
-  offset : Int
-  subopcode : Int
+  body_index : Int32
+  offset : Int32
+  subopcode : Int32
   name : String
   source : String
   operand : String
   units : Int64
-  base : Int
-  per_unit : Int
+  base : Int32
+  per_unit : Int32
   cost : Int64?
   reason : String
 }
@@ -40,10 +40,10 @@ pub(all) struct GcCostSitesReport {
   cost_model_sha256 : String
   module_sha256 : String
   status : String
-  body_count : Int
-  gc_instruction_count : Int
-  resolved_sites : Int
-  unresolved_sites : Int
+  body_count : Int32
+  gc_instruction_count : Int32
+  resolved_sites : Int32
+  unresolved_sites : Int32
   total_cost : Int64?
   sites : Array[GcCostSite]
   report_sha256 : String
@@ -51,7 +51,7 @@ pub(all) struct GcCostSitesReport {
 
 ///|
 /// 在 `gc-cost-v2` 的规则中查找；目录外返回 `None`。
-pub fn gc_cost_rule_v2(subopcode : Int) -> GcCostRule? {
+pub fn gc_cost_rule_v2(subopcode : Int32) -> GcCostRule? {
   for rule in gc_cost_rules_v2() {
     if rule.subopcode == subopcode {
       return Some(rule)
@@ -62,9 +62,7 @@ pub fn gc_cost_rule_v2(subopcode : Int) -> GcCostRule? {
 
 ///|
 /// 解析 `gc-restricted-2` 模块并为其 GC 指令推导成本。
-pub fn gc_cost_sites_v2(
-  bytes : Bytes,
-) -> GcCostSitesReport raise @wasm.LfError {
+pub fn gc_cost_sites_v2(bytes : Bytes) -> GcCostSitesReport raise @wasm.LfError {
   let decoded = @wasm.decode_module_gc_v2(bytes)
   let report = gc_cost_model_report_v2()
   let sites : Array[GcCostSite] = []
@@ -141,11 +139,11 @@ pub fn gc_cost_sites_v2(
 fn gc_site_for(
   instr : @wasm.Instr,
   prev : @wasm.Instr?,
-  body_index : Int,
+  body_index : Int32,
 ) -> GcCostSite {
   let sub = instr.opcode - 0xFB00
   match gc_cost_rule_v2(sub) {
-    None => {
+    None =>
       {
         body_index,
         offset: instr.offset,
@@ -159,10 +157,10 @@ fn gc_site_for(
         cost: None,
         reason: "rule-absent",
       }
-    }
     Some(rule) => {
       let (units, reason) = gc_site_units(rule, instr, prev)
-      let cost = if reason == "static" || reason == "literal-length" ||
+      let cost = if reason == "static" ||
+        reason == "literal-length" ||
         reason == "immediate-count" {
         rule.cost_for(units)
       } else {
@@ -208,13 +206,12 @@ fn gc_site_units(
 ) -> (Int64, String) {
   match rule.source {
     GcCostSource::Static => (0L, "static")
-    GcCostSource::ImmediateCount => {
+    GcCostSource::ImmediateCount =>
       match instr.imm {
         @wasm.Imm::Idx2(_, count) => (count.to_int64(), "immediate-count")
         _ => (0L, "operand-length-not-literal")
       }
-    }
-    GcCostSource::OperandLength(_) => {
+    GcCostSource::OperandLength(_) =>
       match prev {
         Some(p) =>
           if p.opcode == 0x41 {
@@ -232,7 +229,6 @@ fn gc_site_units(
           }
         None => (0L, "operand-length-not-literal")
       }
-    }
   }
 }
 
@@ -243,7 +239,7 @@ fn gc_cost_sites_canonical(
   cost_model_sha256 : String,
   module_sha256 : String,
   status : String,
-  body_count : Int,
+  body_count : Int32,
   sites : Array[GcCostSite],
 ) -> String {
   let b = StringBuilder()
@@ -312,7 +308,9 @@ pub fn GcCostSitesReport::to_json(self : GcCostSitesReport) -> String {
     self.gc_instruction_count.to_string() +
     ",\n",
   )
-  b.write_string("  \"resolved_sites\": " + self.resolved_sites.to_string() + ",\n")
+  b.write_string(
+    "  \"resolved_sites\": " + self.resolved_sites.to_string() + ",\n",
+  )
   b.write_string(
     "  \"unresolved_sites\": " + self.unresolved_sites.to_string() + ",\n",
   )

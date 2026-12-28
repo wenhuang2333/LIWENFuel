@@ -56,7 +56,7 @@ fn push_sec(res : Array[Byte], id : Byte, payload : Array[Byte]) -> Unit {
 
 ///|
 /// 最小 ULEB128 编码。
-fn encode_uleb32(n : Int) -> Array[Byte] {
+fn encode_uleb32(n : Int32) -> Array[Byte] {
   let out : Array[Byte] = []
   let mut v = n
   let mut more = true
@@ -83,11 +83,12 @@ fn assert_oracle_agrees(m : @wasm.Module, label : String) -> Int64 raise {
     @plan.BoundResult::Bounded(a) => {
       let oracle = @plan.enumerate_bound(m, cm, 0)
       match oracle {
-        Some(e) => {
+        Some(e) =>
           if a != e {
-            abort(label + ": analyser=" + a.to_string() + " oracle=" + e.to_string())
+            abort(
+              label + ": analyser=" + a.to_string() + " oracle=" + e.to_string(),
+            )
           }
-        }
         None => ()
       }
       a
@@ -106,7 +107,9 @@ test "R-07 straight-line matches oracle" {
 ///|
 test "R-07 if/else takes the max branch, matches oracle" {
   // const ; if ; const const add ; else const ; end
-  let m = box_module(b"\x41\x01\x04\x40\x41\x02\x41\x03\x6a\x05\x41\x04\x0b\x0b")
+  let m = box_module(
+    b"\x41\x01\x04\x40\x41\x02\x41\x03\x6a\x05\x41\x04\x0b\x0b",
+  )
   let v = assert_oracle_agrees(m, "ifelse")
   // const(1) + if(2) + max(then 3, else 1) = 6
   assert_eq(v, 6L)
@@ -139,7 +142,9 @@ test "R-07 nested block br depth resolves to the right level" {
 ///|
 test "R-07 br_if keeps both paths and takes the max" {
   // block ; const ; const(cond) ; br_if 0 ; const ; end ; const ; end
-  let m = box_module(b"\x02\x40\x41\x01\x41\x00\x0d\x00\x41\x02\x0b\x41\x03\x0b")
+  let m = box_module(
+    b"\x02\x40\x41\x01\x41\x00\x0d\x00\x41\x02\x0b\x41\x03\x0b",
+  )
   let v = assert_oracle_agrees(m, "br_if")
   // 两条互斥路径取最大：落空 1+1+2+1+1(const 3)=6；跳转 1+1+2+1=5。max = 6。
   assert_eq(v, 6L)

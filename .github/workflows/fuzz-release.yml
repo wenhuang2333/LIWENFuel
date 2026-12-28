@@ -35,6 +35,6 @@ jobs:
         with:
           name: fuzz-release-evidence
           path: |
-            docs/evidence/fuzz-release.txt
+            _build/evidence/fuzz-release.txt
             temp/fuzz-archive/
           if-no-files-found: warn

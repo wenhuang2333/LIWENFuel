@@ -24,7 +24,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PACK = ROOT / "docs/vectors/gc/vector-pack-v1.json"
+PACK = ROOT / "tests/vectors/gc/vector-pack-v1.json"
 EXPECTED_WASM_TOOLS_VERSION = "1.263.0"
 COMMANDS = (
     "gc-admit",

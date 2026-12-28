@@ -9,12 +9,12 @@ fn bp2_push(res : Array[Byte], items : Array[Byte]) -> Unit {
 }
 
 ///|
-fn bp2_uleb(v : Int) -> Array[Byte] {
+fn bp2_uleb(v : Int32) -> Array[Byte] {
   @wasm.encode_uleb32(v.reinterpret_as_uint()).to_array()
 }
 
 ///|
-fn bp2_section(res : Array[Byte], id : Int, payload : Array[Byte]) -> Unit {
+fn bp2_section(res : Array[Byte], id : Int32, payload : Array[Byte]) -> Unit {
   res.push(id.to_byte())
   bp2_push(res, bp2_uleb(payload.length()))
   bp2_push(res, payload)
@@ -22,7 +22,7 @@ fn bp2_section(res : Array[Byte], id : Int, payload : Array[Byte]) -> Unit {
 
 ///|
 /// n 个 `() -> ()` 函数，导出第 0 个为 `run`，可选内存。
-fn bp2_module(mem_min : Int, bodies : Array[Array[Byte]]) -> Bytes {
+fn bp2_module(mem_min : Int32, bodies : Array[Array[Byte]]) -> Bytes {
   let res : Array[Byte] = []
   bp2_push(res, b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array())
   bp2_section(res, 1, [0x01, 0x60, 0x00, 0x00])
@@ -49,14 +49,14 @@ fn bp2_module(mem_min : Int, bodies : Array[Array[Byte]]) -> Bytes {
 ///|
 fn bp2_loop_bytes() -> Array[Byte] {
   [
-    0x41, 0x00, 0x21, 0x00, 0x03, 0x40, 0x20, 0x00, 0x41, 0x01, 0x6A, 0x21,
-    0x00, 0x20, 0x00, 0x41, 0x0A, 0x49, 0x0D, 0x00, 0x0B, 0x0B,
+    0x41, 0x00, 0x21, 0x00, 0x03, 0x40, 0x20, 0x00, 0x41, 0x01, 0x6A, 0x21, 0x00,
+    0x20, 0x00, 0x41, 0x0A, 0x49, 0x0D, 0x00, 0x0B, 0x0B,
   ]
 }
 
 ///|
-fn bp2_loop_offset(bytes : Bytes) -> Int {
-  let m = @wasm.decode_module(bytes) catch {
+fn bp2_loop_offset(bytes : Bytes) -> Int32 {
+  let m = try @wasm.decode_module(bytes) catch {
     _ => abort("test module failed to decode")
   } noraise {
     x => x
@@ -130,7 +130,7 @@ test "bound-proof-v2 rejects a wrong module digest" {
 test "bound-proof-v2 rejects a loop offset that is not a loop" {
   let bytes = bp2_module(-1, [bp2_loop_bytes()])
   let p = bp2_proof(bytes)
-  let bad = { ..p, loops: [{ ..p.loops[0], loop_offset: 0 }] }
+  let bad = { ..p, loops: [{ ..p.loops[0], loop_offset: 0, }], }
   let check = @proof.verify_bound_proof_v2(bytes, bad)
   assert_false(check.ok)
   assert_eq(check.code, "BP2-202")
@@ -140,9 +140,9 @@ test "bound-proof-v2 rejects a loop offset that is not a loop" {
 test "bound-proof-v2 rejects non-positive step and unproven wrap freedom" {
   let bytes = bp2_module(-1, [bp2_loop_bytes()])
   let p = bp2_proof(bytes)
-  let zero_step = { ..p, loops: [{ ..p.loops[0], step: 0L }] }
+  let zero_step = { ..p, loops: [{ ..p.loops[0], step: 0L, }], }
   assert_eq(@proof.verify_bound_proof_v2(bytes, zero_step).code, "BP2-203")
-  let unproved = { ..p, loops: [{ ..p.loops[0], wrap_free_proved: false }] }
+  let unproved = { ..p, loops: [{ ..p.loops[0], wrap_free_proved: false, }], }
   assert_eq(@proof.verify_bound_proof_v2(bytes, unproved).code, "BP2-204")
 }
 
@@ -153,7 +153,12 @@ test "bound-proof-v2 rejects a wrap-around inequality violation" {
   let bad = {
     ..p,
     loops: [
-      { ..p.loops[0], cmp_op: "le_u32", upper_bound: 4294967295L, iter_upper: 1L },
+      {
+        ..p.loops[0],
+        cmp_op: "le_u32",
+        upper_bound: 4294967295L,
+        iter_upper: 1L,
+      },
     ],
   }
   let check = @proof.verify_bound_proof_v2(bytes, bad)
@@ -165,11 +170,11 @@ test "bound-proof-v2 rejects a wrap-around inequality violation" {
 test "bound-proof-v2 rejects non-negative and initial-page violations" {
   let bytes = bp2_module(2, [bp2_loop_bytes()])
   let p = bp2_proof(bytes)
-  let negative_fuel = { ..p, fuel_upper: -1L }
+  let negative_fuel = { ..p, fuel_upper: -1L, }
   assert_eq(@proof.verify_bound_proof_v2(bytes, negative_fuel).code, "BP2-104")
-  let zero_depth = { ..p, max_depth: 0 }
+  let zero_depth = { ..p, max_depth: 0, }
   assert_eq(@proof.verify_bound_proof_v2(bytes, zero_depth).code, "BP2-105")
-  let low_mem = { ..p, max_mem_pages: 1L }
+  let low_mem = { ..p, max_mem_pages: 1L, }
   assert_eq(@proof.verify_bound_proof_v2(bytes, low_mem).code, "BP2-106")
 }
 
@@ -187,11 +192,14 @@ test "bound-proof-v2 verifies call edges and rejects cycles" {
     max_depth: 2,
     max_mem_pages: 0L,
     loops: [],
-    calls: [{ caller_func: 0, callee_func: 1, is_tail: false }],
+    calls: [{ caller_func: 0, callee_func: 1, is_tail: false, }],
   }
   let ok = @proof.verify_bound_proof_v2(bytes, p)
   assert_true(ok.ok)
-  let ghost = { ..p, calls: [{ caller_func: 0, callee_func: 0, is_tail: false }] }
+  let ghost = {
+    ..p,
+    calls: [{ caller_func: 0, callee_func: 0, is_tail: false, }],
+  }
   assert_eq(@proof.verify_bound_proof_v2(bytes, ghost).code, "BP2-302")
   // 双向调用：两条边都存在，但形成环。
   let cyclic_bytes = bp2_module(-1, [call_one, backcall])
@@ -199,8 +207,8 @@ test "bound-proof-v2 verifies call edges and rejects cycles" {
     ..p,
     orig_sha256: @cert.sha256_hex(cyclic_bytes),
     calls: [
-      { caller_func: 0, callee_func: 1, is_tail: false },
-      { caller_func: 1, callee_func: 0, is_tail: false },
+      { caller_func: 0, callee_func: 1, is_tail: false, },
+      { caller_func: 1, callee_func: 0, is_tail: false, },
     ],
   }
   let check = @proof.verify_bound_proof_v2(cyclic_bytes, cyclic)
@@ -212,7 +220,7 @@ test "bound-proof-v2 verifies call edges and rejects cycles" {
 test "bound-proof-v2 parsing keeps integers above 2^53 exact" {
   let bytes = bp2_module(-1, [bp2_loop_bytes()])
   let big = 9007199254740993L
-  let p = { ..bp2_proof(bytes), fuel_upper: big, max_mem_pages: big }
+  let p = { ..bp2_proof(bytes), fuel_upper: big, max_mem_pages: big, }
   let back = @proof.parse_bound_proof_v2(@proof.encode_bound_proof_v2(p))
   assert_eq(back.fuel_upper, big)
   assert_eq(back.max_mem_pages, big)
@@ -240,7 +248,7 @@ test "bound-proof-v2 parser rejects a bad schema" {
 /// CV-02 回归：空 loops / 空 calls / 过小 max_depth 不能绕过 verify_bound_proof_v2。
 test "cv02: bound-proof-v2 rejects uncovered loops, uncovered calls and shallow max_depth" {
   let loop_bytes = bp2_module(-1, [bp2_loop_bytes()])
-  let no_loops : @proof.BoundProofV2 = { ..bp2_proof(loop_bytes), loops: [] }
+  let no_loops : @proof.BoundProofV2 = { ..bp2_proof(loop_bytes), loops: [], }
   let c1 = @proof.verify_bound_proof_v2(loop_bytes, no_loops)
   assert_false(c1.ok)
   assert_eq(c1.code, "BP2-202")
@@ -261,7 +269,7 @@ test "cv02: bound-proof-v2 rejects uncovered loops, uncovered calls and shallow 
   let shallow : @proof.BoundProofV2 = {
     ..no_calls,
     max_depth: 1,
-    calls: [{ caller_func: 0, callee_func: 1, is_tail: false }],
+    calls: [{ caller_func: 0, callee_func: 1, is_tail: false, }],
   }
   let c3 = @proof.verify_bound_proof_v2(call_bytes, shallow)
   assert_false(c3.ok)

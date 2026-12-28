@@ -18,9 +18,13 @@ fn lv_cli() -> String {
 ///|
 /// 生成 C0–C4 向量目录（调用 python 生成器）。
 async fn lv_generate(dir : String) -> Bool {
-  let (code, _) = @process.collect_stdout("python3", [
-    "tests/levels/gen_levels.py", dir, lv_cli(),
-  ]) catch {
+  let (code, _) = try
+    @process.collect_stdout("python3", [
+      "tests/levels/gen_levels.py",
+      dir,
+      lv_cli(),
+    ])
+  catch {
     _ => return false
   } noraise {
     r => r
@@ -35,7 +39,7 @@ async fn lv_ready() -> Bool {
     println("skipped: CLI binary not built")
     return false
   }
-  let (nc, _) = @process.collect_stdout("node", ["--version"]) catch {
+  let (nc, _) = try @process.collect_stdout("node", ["--version"]) catch {
     _ => (1, "")
   } noraise {
     (c, o) => (c, o.text())
@@ -44,7 +48,7 @@ async fn lv_ready() -> Bool {
     println("skipped: node not available")
     return false
   }
-  let (pc, _) = @process.collect_stdout("python3", ["--version"]) catch {
+  let (pc, _) = try @process.collect_stdout("python3", ["--version"]) catch {
     _ => (1, "")
   } noraise {
     (c, o) => (c, o.text())
@@ -62,14 +66,20 @@ async test "I-04 all five levels pass on V8 with the full vector set" {
     return
   }
   let dir = fixture_tmp("lf_levels_full")
-  let _ = try @fs.create_dir(dir) catch { _ => () } noraise { _ => () }
+  let _ = try @fs.create_dir(dir) catch {
+    _ => ()
+  } noraise {
+    _ => ()
+  }
   // 前置条件都满足时，生成失败就是真失败，不能退化成“跳过”。
   if !lv_generate(dir) {
     abort("vector generation failed")
   }
-  let (code, out) = @process.collect_stdout(lv_cli(), [
-    "conformance-levels", "--vectors", dir, "--json",
-  ]) catch {
+  let (code, out) = try
+    @process.collect_stdout(lv_cli(), [
+      "conformance-levels", "--vectors", dir, "--json",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -94,16 +104,22 @@ async test "I-04 a level with no vectors is SKIP and blocks overall pass" {
   }
   // 用自己的目录：两个测试并发跑时不能互相删对方的向量。
   let full = fixture_tmp("lf_levels_full_b")
-  let _ = try @fs.create_dir(full) catch { _ => () } noraise { _ => () }
+  let _ = try @fs.create_dir(full) catch {
+    _ => ()
+  } noraise {
+    _ => ()
+  }
   if !lv_generate(full) {
     abort("vector generation failed")
   }
   // 复制到新目录并删掉 C3 的向量
   let dir = fixture_tmp("lf_levels_noc3")
-  let _ = try @fs.create_dir(dir) catch { _ => () } noraise { _ => () }
-  let entries = @fs.read_dir(full) catch {
-    _ => return
+  let _ = try @fs.create_dir(dir) catch {
+    _ => ()
+  } noraise {
+    _ => ()
   }
+  let entries = @fs.read_dir(full) catch { _ => return }
   for name in entries {
     if name.has_prefix("c3_") {
       continue
@@ -113,13 +129,15 @@ async test "I-04 a level with no vectors is SKIP and blocks overall pass" {
     } noraise {
       b => b
     }
-    try @fs.write_bytes_to_file(dir + "/" + name, bytes) catch {
+    @fs.write_bytes_to_file(dir + "/" + name, bytes) catch {
       _ => ()
     }
   }
-  let (code, out) = @process.collect_stdout(lv_cli(), [
-    "conformance-levels", "--vectors", dir, "--json",
-  ]) catch {
+  let (code, out) = try
+    @process.collect_stdout(lv_cli(), [
+      "conformance-levels", "--vectors", dir, "--json",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -128,9 +146,17 @@ async test "I-04 a level with no vectors is SKIP and blocks overall pass" {
   // 不是 0：SKIP 不算通过；6 = conformance incomplete（5 保留给配置错误）
   assert_eq(code, 6)
   assert_true(text.contains("\"all_pass\": false"))
-  assert_true(text.contains("\"level\": \"C3\", \"title\": \"exhaustion semantics\", \"verdict\": \"SKIP\""))
+  assert_true(
+    text.contains(
+      "\"level\": \"C3\", \"title\": \"exhaustion semantics\", \"verdict\": \"SKIP\"",
+    ),
+  )
   // 其余级仍为 PASS
-  assert_true(text.contains("\"level\": \"C4\", \"title\": \"dynamic-cost vectors\", \"verdict\": \"PASS\""))
+  assert_true(
+    text.contains(
+      "\"level\": \"C4\", \"title\": \"dynamic-cost vectors\", \"verdict\": \"PASS\"",
+    ),
+  )
 }
 
 ///|

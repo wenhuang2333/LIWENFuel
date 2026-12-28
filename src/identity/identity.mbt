@@ -124,12 +124,42 @@ fn identity_entries() -> Array[IdentityEntry] {
   let gc_cost_v1 = @gcprofile.gc_cost_model_report_v1()
   let gc_cost_v2 = @gcprofile.gc_cost_model_report_v2()
   [
-    { kind: "cost_model", id: rs.cost_model_id, status: "frozen", sha256: rs.rule_sha256 },
-    { kind: "dynamic_cost", id: rs.cost_model_id, status: "frozen", sha256: rs.dynamic_cost_sha256 },
-    { kind: "enforcement_policy", id: "LFS-1", status: "defined", sha256: rs.policy_sha256 },
-    { kind: "core_abi", id: rs.abi_version, status: "defined", sha256: rs.abi_sha256 },
-    { kind: "feature_profile", id: rs.profile_version, status: "defined", sha256: rs.support_profile_sha256 },
-    { kind: "ruleset", id: "ruleset-v1", status: "defined", sha256: rs.ruleset_sha256 },
+    {
+      kind: "cost_model",
+      id: rs.cost_model_id,
+      status: "frozen",
+      sha256: rs.rule_sha256,
+    },
+    {
+      kind: "dynamic_cost",
+      id: rs.cost_model_id,
+      status: "frozen",
+      sha256: rs.dynamic_cost_sha256,
+    },
+    {
+      kind: "enforcement_policy",
+      id: "LFS-1",
+      status: "defined",
+      sha256: rs.policy_sha256,
+    },
+    {
+      kind: "core_abi",
+      id: rs.abi_version,
+      status: "defined",
+      sha256: rs.abi_sha256,
+    },
+    {
+      kind: "feature_profile",
+      id: rs.profile_version,
+      status: "defined",
+      sha256: rs.support_profile_sha256,
+    },
+    {
+      kind: "ruleset",
+      id: "ruleset-v1",
+      status: "defined",
+      sha256: rs.ruleset_sha256,
+    },
     {
       kind: "metering_layout",
       id: "metering-layout-v1",
@@ -190,57 +220,105 @@ fn identity_entries() -> Array[IdentityEntry] {
 ///|
 fn format_entries() -> Array[FormatEntry] {
   [
-    { id: @contract.CONTRACT_SCHEMA_VERSION, purpose: "WIT contract identity" },
-    { id: @abi.ABI_MAP_SCHEMA_VERSION, purpose: "Canonical ABI function map" },
-    { id: @abi.ABI_REPORT_SCHEMA_VERSION, purpose: "Canonical ABI cost ledger" },
-    { id: @abi.ABI_BOUNDARY_SCHEMA_VERSION, purpose: "Canonical ABI boundary check" },
-    { id: @gate.GATE_POLICY_SCHEMA_VERSION, purpose: "proof admission policy" },
-    { id: @invocation.INVOCATION_REPORT_SCHEMA_VERSION, purpose: "invocation budget context" },
-    { id: @component.COMPONENT_RECEIPT_SCHEMA_VERSION, purpose: "component receipt" },
-    { id: @component.COMPONENT_GRAPH_SCHEMA_VERSION, purpose: "component graph" },
-    { id: @component.COMPONENT_GRAPH_DIFF_SCHEMA_VERSION, purpose: "component graph diff" },
-    { id: @future.FUTURE_REPORT_SCHEMA_VERSION, purpose: "future continuation context" },
-    { id: @stream.STREAM_REPORT_SCHEMA_VERSION, purpose: "stream continuation context" },
-    { id: @proof.PROOF_SCHEMA_VERSION, purpose: "coverage and bound proofs" },
-    { id: "gc-profile-v1", purpose: "closed GC profile" },
-    { id: "gc-admission-v1", purpose: "GC admission decision" },
-    { id: "gc-type-graph-v1", purpose: "GC type graph" },
-    { id: "gc-instruction-inventory-v1", purpose: "GC instruction inventory" },
-    { id: "gc-cost-model-v1", purpose: "GC cost model" },
-    { id: "gc-metering-plan-v1", purpose: "GC metering plan" },
-    { id: "gc-plan-check-v1", purpose: "GC plan check" },
-    { id: "gc-cost-sites-v1", purpose: "GC per-site cost report" },
-    { id: "gc-precharge-plan-v1", purpose: "GC precharge plan" },
-    { id: "gc-instrument-v1", purpose: "gc-restricted-1 precharge artifact" },
-    { id: "gc-instrument-check-v1", purpose: "gc-restricted-1 independent check" },
-    { id: "gc-instrument-v2", purpose: "gc-restricted-2 precharge artifact with Core charges" },
-    { id: "gc-instrument-check-v2", purpose: "gc-restricted-2 independent check" },
-    { id: "gc-run-report-v2", purpose: "gc-restricted-1 runtime differential" },
-    { id: "gc-run-report-v3", purpose: "gc-restricted-2 runtime differential" },
-    { id: "gc-receipt-v1", purpose: "gc-restricted-2 runtime receipt" },
-    { id: "gc-receipt-check-v1", purpose: "independent GC receipt replay check" },
-    { id: "gc-reference-receipt-check-v1", purpose: "reference Python receipt check" },
-    { id: "gc-bound-v1", purpose: "conservative acyclic GC static bound with direct calls" },
-    { id: "gc-vector-pack-v2", purpose: "public GC Phase B vector pack" },
-    { id: "provenance-statement-v1", purpose: "release provenance statement" },
+    { id: @contract.CONTRACT_SCHEMA_VERSION, purpose: "WIT contract identity", },
+    { id: @abi.ABI_MAP_SCHEMA_VERSION, purpose: "Canonical ABI function map", },
+    {
+      id: @abi.ABI_REPORT_SCHEMA_VERSION,
+      purpose: "Canonical ABI cost ledger",
+    },
+    {
+      id: @abi.ABI_BOUNDARY_SCHEMA_VERSION,
+      purpose: "Canonical ABI boundary check",
+    },
+    { id: @gate.GATE_POLICY_SCHEMA_VERSION, purpose: "proof admission policy", },
+    {
+      id: @invocation.INVOCATION_REPORT_SCHEMA_VERSION,
+      purpose: "invocation budget context",
+    },
+    {
+      id: @component.COMPONENT_RECEIPT_SCHEMA_VERSION,
+      purpose: "component receipt",
+    },
+    {
+      id: @component.COMPONENT_GRAPH_SCHEMA_VERSION,
+      purpose: "component graph",
+    },
+    {
+      id: @component.COMPONENT_GRAPH_DIFF_SCHEMA_VERSION,
+      purpose: "component graph diff",
+    },
+    {
+      id: @future.FUTURE_REPORT_SCHEMA_VERSION,
+      purpose: "future continuation context",
+    },
+    {
+      id: @stream.STREAM_REPORT_SCHEMA_VERSION,
+      purpose: "stream continuation context",
+    },
+    { id: @proof.PROOF_SCHEMA_VERSION, purpose: "coverage and bound proofs", },
+    { id: "gc-profile-v1", purpose: "closed GC profile", },
+    { id: "gc-admission-v1", purpose: "GC admission decision", },
+    { id: "gc-type-graph-v1", purpose: "GC type graph", },
+    { id: "gc-instruction-inventory-v1", purpose: "GC instruction inventory", },
+    { id: "gc-cost-model-v1", purpose: "GC cost model", },
+    { id: "gc-metering-plan-v1", purpose: "GC metering plan", },
+    { id: "gc-plan-check-v1", purpose: "GC plan check", },
+    { id: "gc-cost-sites-v1", purpose: "GC per-site cost report", },
+    { id: "gc-precharge-plan-v1", purpose: "GC precharge plan", },
+    { id: "gc-instrument-v1", purpose: "gc-restricted-1 precharge artifact", },
+    {
+      id: "gc-instrument-check-v1",
+      purpose: "gc-restricted-1 independent check",
+    },
+    {
+      id: "gc-instrument-v2",
+      purpose: "gc-restricted-2 precharge artifact with Core charges",
+    },
+    {
+      id: "gc-instrument-check-v2",
+      purpose: "gc-restricted-2 independent check",
+    },
+    { id: "gc-run-report-v2", purpose: "gc-restricted-1 runtime differential", },
+    { id: "gc-run-report-v3", purpose: "gc-restricted-2 runtime differential", },
+    { id: "gc-receipt-v1", purpose: "gc-restricted-2 runtime receipt", },
+    {
+      id: "gc-receipt-check-v1",
+      purpose: "independent GC receipt replay check",
+    },
+    {
+      id: "gc-reference-receipt-check-v1",
+      purpose: "reference Python receipt check",
+    },
+    {
+      id: "gc-bound-v1",
+      purpose: "conservative acyclic GC static bound with direct calls",
+    },
+    { id: "gc-vector-pack-v2", purpose: "public GC Phase B vector pack", },
+    { id: "provenance-statement-v1", purpose: "release provenance statement", },
   ]
 }
 
 ///|
 fn verification_levels() -> Array[VerificationLevel] {
   [
-    { id: "V1", scope: "ABI and instrumentation template" },
-    { id: "V2", scope: "coverage and accounting" },
-    { id: "V3", scope: "erase equivalence" },
-    { id: "V4", scope: "original-bound or conditional-bound" },
+    { id: "V1", scope: "ABI and instrumentation template", },
+    { id: "V2", scope: "coverage and accounting", },
+    { id: "V3", scope: "erase equivalence", },
+    { id: "V4", scope: "original-bound or conditional-bound", },
   ]
 }
 
 ///|
 fn evidence_capabilities() -> Array[EvidenceCapability] {
   [
-    { id: "coverage", format: @proof.PROOF_SCHEMA_VERSION + "/" + @proof.COVERAGE_PROOF_FORMAT },
-    { id: "bound", format: @proof.PROOF_SCHEMA_VERSION + "/" + @proof.BOUND_PROOF_FORMAT },
+    {
+      id: "coverage",
+      format: @proof.PROOF_SCHEMA_VERSION + "/" + @proof.COVERAGE_PROOF_FORMAT,
+    },
+    {
+      id: "bound",
+      format: @proof.PROOF_SCHEMA_VERSION + "/" + @proof.BOUND_PROOF_FORMAT,
+    },
   ]
 }
 
@@ -283,11 +361,7 @@ fn adapter_entries() -> Array[AdapterEntry] {
 /// 不可比较类别（与 LIA 报告一致）。
 pub fn identity_incomparability() -> Array[String] {
   [
-    "passed",
-    "failed",
-    "declared-unsupported",
-    "not-executed",
-    "not-applicable",
+    "passed", "failed", "declared-unsupported", "not-executed", "not-applicable",
     "not-comparable",
   ]
 }
@@ -303,13 +377,7 @@ pub fn identity_manifest() -> IdentityManifest {
   let phases = ["pre-execution", "post-execution", "trap-classification"]
   let incomparable = identity_incomparability()
   let canonical = identity_canonical(
-    identities,
-    formats,
-    levels,
-    evidence,
-    adapters,
-    phases,
-    incomparable,
+    identities, formats, levels, evidence, adapters, phases, incomparable,
   )
   {
     schema_version: IDENTITY_MANIFEST_SCHEMA_VERSION,
@@ -491,7 +559,11 @@ pub fn IdentityManifest::to_json(self : IdentityManifest) -> String {
       b.write_string(",")
     }
     b.write_string(
-      "\n    { \"id\": " + json_q(item.id) + ", \"scope\": " + json_q(item.scope) + " }",
+      "\n    { \"id\": " +
+      json_q(item.id) +
+      ", \"scope\": " +
+      json_q(item.scope) +
+      " }",
     )
     i = i + 1
   }
@@ -558,7 +630,9 @@ pub fn IdentityManifest::to_json(self : IdentityManifest) -> String {
     i = i + 1
   }
   b.write_string("],\n")
-  b.write_string("  \"manifest_sha256\": " + json_q(self.manifest_sha256) + "\n")
+  b.write_string(
+    "  \"manifest_sha256\": " + json_q(self.manifest_sha256) + "\n",
+  )
   b.write_string("}\n")
   b.to_string()
 }

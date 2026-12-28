@@ -22,9 +22,9 @@ pub(all) struct EngineObservation {
   /// 本调用消耗的燃料；`None` 表示该引擎不提供账本
   fuel_used : Int64?
   /// 栈深截断时读到的 `G_STATUS`（期望 2）
-  stack_cutoff_status : Int?
+  stack_cutoff_status : Int32?
   /// 内存/表配额截断时读到的 `G_STATUS`（期望 3 或 4）
-  quota_status : Int?
+  quota_status : Int32?
   /// `__lf_trace_get()` 读到的 `G_TRACE_HASH`
   trace_hash : Int64?
 }
@@ -69,18 +69,20 @@ fn i64_arrays_equal(a : Array[Int64], b : Array[Int64]) -> Bool {
 
 ///|
 /// 建一条“数据不足”的维度结果。
-fn insufficient(dimension : String, count : Int) -> DimensionCheck {
+fn insufficient(dimension : String, count : Int32) -> DimensionCheck {
   {
     dimension,
     comparable: false,
     agrees: true,
-    detail: "not comparable: only " + count.to_string() + " observation(s) provide this dimension",
+    detail: "not comparable: only " +
+    count.to_string() +
+    " observation(s) provide this dimension",
   }
 }
 
 ///|
 /// 建一条维度结果。
-fn verdict(dimension : String, agrees : Bool, count : Int) -> DimensionCheck {
+fn verdict(dimension : String, agrees : Bool, count : Int32) -> DimensionCheck {
   {
     dimension,
     comparable: true,
@@ -98,7 +100,9 @@ fn verdict(dimension : String, agrees : Bool, count : Int) -> DimensionCheck {
 ///
 /// 维度值缺失的引擎不参与该维度；少于两台可比时该维度标记为
 /// `comparable = false` 且不判为分歧。
-pub fn compare_observations(obs : Array[EngineObservation]) -> ConformanceReport {
+pub fn compare_observations(
+  obs : Array[EngineObservation],
+) -> ConformanceReport {
   let checks : Array[DimensionCheck] = []
   // 1. 返回值 / NaN 比特。
   let returns : Array[Array[Int64]] = []
@@ -142,11 +146,20 @@ pub fn compare_observations(obs : Array[EngineObservation]) -> ConformanceReport
     checks.push(verdict("fuel_ledger", ok, fuels.length()))
   }
   // 3. Stack Depth 截断点。
-  checks.push(compare_optional_int("stack_depth_cutoff", obs.map(fn(o) { o.stack_cutoff_status })))
+  checks.push(
+    compare_optional_int(
+      "stack_depth_cutoff",
+      obs.map(fn(o) { o.stack_cutoff_status }),
+    ),
+  )
   // 4. Memory / Table 配额。
-  checks.push(compare_optional_int("quota_trap", obs.map(fn(o) { o.quota_status })))
+  checks.push(
+    compare_optional_int("quota_trap", obs.map(fn(o) { o.quota_status })),
+  )
   // 5. Trace 摘要。
-  checks.push(compare_optional_i64("trace_hash", obs.map(fn(o) { o.trace_hash })))
+  checks.push(
+    compare_optional_i64("trace_hash", obs.map(fn(o) { o.trace_hash })),
+  )
   let mut comparable_count = 0
   let mut all_agree = obs.length() >= 2
   for c in checks {
@@ -160,13 +173,16 @@ pub fn compare_observations(obs : Array[EngineObservation]) -> ConformanceReport
   if comparable_count == 0 {
     all_agree = false
   }
-  { checks, all_agree }
+  { checks, all_agree, }
 }
 
 ///|
 /// 比较一组可选整数观测。
-fn compare_optional_int(dimension : String, values : Array[Int?]) -> DimensionCheck {
-  let present : Array[Int] = []
+fn compare_optional_int(
+  dimension : String,
+  values : Array[Int32?],
+) -> DimensionCheck {
+  let present : Array[Int32] = []
   for v in values {
     match v {
       Some(x) => present.push(x)
@@ -190,7 +206,10 @@ fn compare_optional_int(dimension : String, values : Array[Int?]) -> DimensionCh
 
 ///|
 /// 比较一组可选 `Int64` 观测。
-fn compare_optional_i64(dimension : String, values : Array[Int64?]) -> DimensionCheck {
+fn compare_optional_i64(
+  dimension : String,
+  values : Array[Int64?],
+) -> DimensionCheck {
   let present : Array[Int64] = []
   for v in values {
     match v {

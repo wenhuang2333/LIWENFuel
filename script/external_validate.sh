@@ -16,7 +16,7 @@
 #
 # wasm-tools is optional: without it the step is NOT EXECUTED (exit 77),
 # never a pass. Set WASM_TOOLS=/path/to/wasm-tools, or install it into
-# temp/tools/cargo-bin/bin (see docs/toolchain.md).
+# temp/tools/cargo-bin/bin (see README.md).
 set -eu
 cd "$(dirname "$0")/.."
 

@@ -10,9 +10,9 @@
 /// - LF-E900 Internal：内部不变量被破坏
 pub(all) suberror LfError {
   /// LF-E001 二进制格式错误，附带原因与字节偏移
-  Malformed(String, Int)
+  Malformed(String, Int32)
   /// LF-E002 不支持的特性，附带特性名与字节偏移
-  Unsupported(String, Int)
+  Unsupported(String, Int32)
   /// LF-E003 导出名冲突，附带冲突名称
   ExportCollision(String)
   /// LF-E004 成本表非法，附带原因
@@ -20,7 +20,7 @@ pub(all) suberror LfError {
   /// LF-E005 超过输入上限，附带限制名
   LimitExceeded(String)
   /// LF-E900 内部不变量被破坏，附带函数索引与说明
-  Internal(Int, String)
+  Internal(Int32, String)
 }
 
 ///|
@@ -51,7 +51,7 @@ pub fn LfError::reason(self : LfError) -> String {
 
 ///|
 /// 字节偏移；无偏移概念的错误返回 -1。
-pub fn LfError::offset(self : LfError) -> Int {
+pub fn LfError::offset(self : LfError) -> Int32 {
   match self {
     LfError::Malformed(_, off) => off
     LfError::Unsupported(_, off) => off
@@ -75,8 +75,10 @@ pub fn LfError::describe(self : LfError) -> String {
 
 ///|
 /// 把非负整数写成小写十六进制，不带 `0x` 前缀。
-pub fn hex_of(v : Int) -> String {
-  let chars : Array[Char] = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f']
+pub fn hex_of(v : Int32) -> String {
+  let chars : Array[Char] = [
+    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f',
+  ]
   if v == 0 {
     return "0"
   }
@@ -94,7 +96,6 @@ pub fn hex_of(v : Int) -> String {
   }
   String::from_array(rev)
 }
-
 
 ///|
 /// 空字节串的 SHA-256 摘要（占位用；真正的擦除摘要由 cmd 侧计算）。

@@ -48,7 +48,7 @@ async fn cmd_gc_check_graph(argv : Array[String]) -> Int32 {
       }
     }
     None => {
-      let report = @gcprofile.gc_type_graph_report(bytes) catch {
+      let report = try @gcprofile.gc_type_graph_report(bytes) catch {
         e => {
           eprintln("cannot parse the GC type graph: " + e.describe())
           return 2
@@ -79,9 +79,18 @@ async fn cmd_gc_check_graph(argv : Array[String]) -> Int32 {
         print_gc_graph_check_summary(check)
       }
     }
-    _ => if opts.json { println(text) } else { print_gc_graph_check_summary(check) }
+    _ =>
+      if opts.json {
+        println(text)
+      } else {
+        print_gc_graph_check_summary(check)
+      }
   }
-  if check.status == "verified" { 0 } else { 3 }
+  if check.status == "verified" {
+    0
+  } else {
+    3
+  }
 }
 
 ///|
@@ -116,6 +125,13 @@ fn print_gc_graph_check_summary(report : @gcprofile.GcGraphCheck) -> Unit {
   println("  graph_sha256=" + report.graph_sha256)
   println("  second_sha256=" + report.second_sha256)
   for item in report.mismatches {
-    println("  mismatch " + item.field + " expected=" + item.expected + " actual=" + item.actual)
+    println(
+      "  mismatch " +
+      item.field +
+      " expected=" +
+      item.expected +
+      " actual=" +
+      item.actual,
+    )
   }
 }

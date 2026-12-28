@@ -26,9 +26,10 @@ BASELINE_SCHEMA = "cost-baseline-v1"
 SHA256 = re.compile(r"[0-9a-f]{64}")
 RULE_ID = re.compile(r"[0-9a-f]{16}")
 BUNDLE_FIELDS = {
-    "schema_version", "profile", "rule_id", "spec", "canonical_example",
+    "schema_version", "profile", "rule_id", "canonical_example",
     "identity", "vectors", "cost_baseline",
 }
+BUNDLE_OPTIONAL_FIELDS = {"spec"}
 IDENTITY_KINDS = {
     "cost_model", "dynamic_cost", "enforcement_policy", "core_abi",
     "feature_profile", "ruleset", "metering_layout",
@@ -96,7 +97,7 @@ def checked_path(root, relative, expected, label):
     if not isinstance(relative, str) or not relative:
         fail(f"{label}.path is not a non-empty string", 2)
     candidate = Path(relative)
-    if candidate.is_absolute() or relative.startswith("\\") or ".." in candidate.parts:
+    if candidate.is_absolute() or relative.startswith(("/", "\\")) or ".." in candidate.parts:
         fail(f"{label}.path is not a repository-relative path: {relative}", 2)
     path = root / candidate
     try:
@@ -129,14 +130,16 @@ def checked_file_spec(root, parent, key, label):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--bundle", default="docs/vectors/release/bundle-v1.json")
+    parser.add_argument("--bundle", default="tests/vectors/release/bundle-v1.json")
     parser.add_argument("--root", default=".")
     args = parser.parse_args()
     root = Path(args.root).resolve()
     bundle_path = Path(args.bundle).resolve()
     bundle = load_json(bundle_path, "release bundle")
 
-    if not isinstance(bundle, dict) or set(bundle) != BUNDLE_FIELDS:
+    if (not isinstance(bundle, dict)
+            or not BUNDLE_FIELDS.issubset(bundle)
+            or set(bundle) - BUNDLE_FIELDS - BUNDLE_OPTIONAL_FIELDS):
         fail("release bundle fields do not match release-bundle-v1", 2)
     if bundle.get("schema_version") != BUNDLE_SCHEMA:
         fail("unsupported release bundle schema", 2)
@@ -145,11 +148,12 @@ def main():
     if not RULE_ID.fullmatch(rule_id):
         fail("bundle.rule_id is not a short rule id", 2)
 
-    # Specification text.
-    _, spec_path = checked_file_spec(root, bundle, "spec", "bundle")
-    spec_text = spec_path.read_text(encoding="utf-8")
-    if "LFS-1" not in spec_text:
-        fail("specification text does not declare LFS-1")
+    # Specification text (optional; prose specs may be kept outside the repo).
+    if "spec" in bundle:
+        _, spec_path = checked_file_spec(root, bundle, "spec", "bundle")
+        spec_text = spec_path.read_text(encoding="utf-8")
+        if "LFS-1" not in spec_text:
+            fail("specification text does not declare LFS-1")
 
     # Canonical example bytes.
     example = object_field(bundle, "canonical_example", "bundle")
@@ -302,7 +306,10 @@ def main():
 
     print("release-bundle: ok")
     print(f"  profile={profile}")
-    print(f"  spec={bundle['spec']['path']} sha256={bundle['spec']['sha256']}")
+    if "spec" in bundle:
+        print(f"  spec={bundle['spec']['path']} sha256={bundle['spec']['sha256']}")
+    else:
+        print("  spec=omitted")
     print(
         f"  example={example['path']} original={example['sha256']} "
         f"metered={metered_sha} module={vector_module}"

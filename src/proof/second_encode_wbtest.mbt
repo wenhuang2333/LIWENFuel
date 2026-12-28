@@ -3,7 +3,7 @@
 /// 字节级对照。
 
 ///|
-fn sew_sample_imm(opcode : Int, kind : @wasm.ImmKind) -> @wasm.Imm {
+fn sew_sample_imm(opcode : Int32, kind : @wasm.ImmKind) -> @wasm.Imm {
   match kind {
     @wasm.ImmKind::None => @wasm.Imm::None
     @wasm.ImmKind::BlockType => @wasm.Imm::BlockType(b'\x40')
@@ -60,21 +60,21 @@ test "second encoder matches the shared encoder for every opcode" {
 test "second encoder matches shared LEB128 boundary values" {
   for v in [0, 1, 63, 64, 127, 128, 16383, 16384, 2147483647] {
     sew_assert_same(
-      { opcode: 0x41, name: "", imm: @wasm.Imm::I32(v), offset: 0 },
+      { opcode: 0x41, name: "", imm: @wasm.Imm::I32(v), offset: 0, },
       "sleb32 " + v.to_string(),
     )
     sew_assert_same(
-      { opcode: 0x41, name: "", imm: @wasm.Imm::I32(-v), offset: 0 },
+      { opcode: 0x41, name: "", imm: @wasm.Imm::I32(-v), offset: 0, },
       "sleb32 -" + v.to_string(),
     )
     sew_assert_same(
-      { opcode: 0x20, name: "", imm: @wasm.Imm::Idx(v), offset: 0 },
+      { opcode: 0x20, name: "", imm: @wasm.Imm::Idx(v), offset: 0, },
       "uleb " + v.to_string(),
     )
   }
   for v in [0L, 1L, -1L, 63L, -64L, 8192L, -8193L, 2147483648L, -2147483649L] {
     sew_assert_same(
-      { opcode: 0x42, name: "", imm: @wasm.Imm::I64(v), offset: 0 },
+      { opcode: 0x42, name: "", imm: @wasm.Imm::I64(v), offset: 0, },
       "sleb64 " + v.to_string(),
     )
   }

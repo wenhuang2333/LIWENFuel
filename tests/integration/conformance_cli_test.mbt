@@ -20,7 +20,9 @@ async test "R-02 conformance reports incomparable ledger as not_comparable" {
   }
   let cli = "_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"
   if !file_exists(cli) {
-    println("skipped: CLI binary not built (run `moon build --target native cmd/liwenfuel`)")
+    println(
+      "skipped: CLI binary not built (run `moon build --target native cmd/liwenfuel`)",
+    )
     return
   }
   let (code, out) = @process.collect_stdout(cli, [

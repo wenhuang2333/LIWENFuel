@@ -13,8 +13,7 @@ test "gc segments: element, data count and data sections are counted" {
 ///|
 test "gc segments: absent sections count as zero" {
   let counts = @wasm.scan_segment_counts(
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00",
+    b"\x00\x61\x73\x6d\x01\x00\x00\x00" + b"\x01\x04\x01\x60\x00\x00",
   )
   assert_eq(counts.element_count, 0)
   assert_eq(counts.data_count, 0)
@@ -22,10 +21,15 @@ test "gc segments: absent sections count as zero" {
 
 ///|
 test "gc segments: a malformed count section is rejected" {
-  let bad = @wasm.scan_segment_counts(
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x0c\x01\x80",
-  ) catch { err => err } noraise { _ => abort("expected") }
+  let bad = try
+    @wasm.scan_segment_counts(
+      b"\x00\x61\x73\x6d\x01\x00\x00\x00" + b"\x0c\x01\x80",
+    )
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(bad.code(), "LF-E001")
 }
 
@@ -234,13 +238,15 @@ test "gc shape: exports record every index space and imported tables count" {
 
 ///|
 test "gc shape: export names must be valid UTF-8" {
-  let rejected = try @wasm.scan_ref_func_scope(
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" +
-    b"\x03\x02\x01\x00" +
-    b"\x07\x05\x01\x01\xFF\x00\x00" +
-    b"\x0A\x04\x01\x02\x00\x0B",
-  ) catch {
+  let rejected = try
+    @wasm.scan_ref_func_scope(
+      b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+      b"\x01\x04\x01\x60\x00\x00" +
+      b"\x03\x02\x01\x00" +
+      b"\x07\x05\x01\x01\xFF\x00\x00" +
+      b"\x0A\x04\x01\x02\x00\x0B",
+    )
+  catch {
     _ => true
   } noraise {
     _ => false
@@ -268,48 +274,56 @@ test "gc shape: section order and duplicate sections are rejected" {
     b"\x0B\x03\x01\x01\x00",
   )
   assert_eq(valid.func_count, 1)
-  let dup_type = try @wasm.scan_ref_func_scope(
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" +
-    b"\x03\x02\x01\x00" +
-    b"\x0A\x04\x01\x02\x00\x0B",
-  ) catch {
+  let dup_type = try
+    @wasm.scan_ref_func_scope(
+      b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+      b"\x01\x04\x01\x60\x00\x00" +
+      b"\x01\x04\x01\x60\x00\x00" +
+      b"\x03\x02\x01\x00" +
+      b"\x0A\x04\x01\x02\x00\x0B",
+    )
+  catch {
     err => err
   } noraise {
     _ => abort("expected duplicate type rejection")
   }
   assert_eq(dup_type.code(), "LF-E001")
-  let late_func = try @wasm.scan_ref_func_scope(
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" +
-    b"\x0A\x04\x01\x02\x00\x0B" +
-    b"\x03\x02\x01\x00",
-  ) catch {
+  let late_func = try
+    @wasm.scan_ref_func_scope(
+      b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+      b"\x01\x04\x01\x60\x00\x00" +
+      b"\x0A\x04\x01\x02\x00\x0B" +
+      b"\x03\x02\x01\x00",
+    )
+  catch {
     err => err
   } noraise {
     _ => abort("expected out-of-order function rejection")
   }
   assert_eq(late_func.reason(), "section out of order: function")
-  let dup_code = try @wasm.scan_ref_func_scope(
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" +
-    b"\x03\x02\x01\x00" +
-    b"\x0A\x04\x01\x02\x00\x0B" +
-    b"\x0A\x04\x01\x02\x00\x0B",
-  ) catch {
+  let dup_code = try
+    @wasm.scan_ref_func_scope(
+      b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+      b"\x01\x04\x01\x60\x00\x00" +
+      b"\x03\x02\x01\x00" +
+      b"\x0A\x04\x01\x02\x00\x0B" +
+      b"\x0A\x04\x01\x02\x00\x0B",
+    )
+  catch {
     err => err
   } noraise {
     _ => abort("expected duplicate code rejection")
   }
   assert_eq(dup_code.reason(), "section out of order: code")
-  let late_datacount = try @wasm.scan_ref_func_scope(
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" +
-    b"\x03\x02\x01\x00" +
-    b"\x0A\x04\x01\x02\x00\x0B" +
-    b"\x0C\x01\x01",
-  ) catch {
+  let late_datacount = try
+    @wasm.scan_ref_func_scope(
+      b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+      b"\x01\x04\x01\x60\x00\x00" +
+      b"\x03\x02\x01\x00" +
+      b"\x0A\x04\x01\x02\x00\x0B" +
+      b"\x0C\x01\x01",
+    )
+  catch {
     err => err
   } noraise {
     _ => abort("expected out-of-order datacount rejection")
@@ -393,9 +407,7 @@ test "gc segments: data count must match the data section" {
     _ => abort("expected trailing data count rejection")
   }
   assert_eq(bad_trailing.reason(), "trailing bytes in data count section")
-  let bad_flags = try @wasm.scan_data_section_layout(
-    b"\x01\x03\x00", 0,
-  ) catch {
+  let bad_flags = try @wasm.scan_data_section_layout(b"\x01\x03\x00", 0) catch {
     err => err
   } noraise {
     _ => abort("expected bad data flags rejection")
@@ -461,25 +473,29 @@ test "gc segments: import and memory sections must be well-formed" {
     }
     assert_eq(decode_err.code(), "LF-E001")
   }
-  let bad_name = try @wasm.decode_module(
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" +
-    b"\x02\x07\x01\x01\xFF\x01f\x00\x00" +
-    b"\x03\x02\x01\x00" +
-    b"\x0A\x04\x01\x02\x00\x0B",
-  ) catch {
+  let bad_name = try
+    @wasm.decode_module(
+      b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+      b"\x01\x04\x01\x60\x00\x00" +
+      b"\x02\x07\x01\x01\xFF\x01f\x00\x00" +
+      b"\x03\x02\x01\x00" +
+      b"\x0A\x04\x01\x02\x00\x0B",
+    )
+  catch {
     err => err
   } noraise {
     _ => abort("expected invalid UTF-8 import name rejection")
   }
   assert_eq(bad_name.reason(), "invalid UTF-8 name")
-  let bad_kind = try @wasm.parse_gc_type_graph(
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" +
-    b"\x02\x07\x01\x01m\x01f\x05\x00" +
-    b"\x03\x02\x01\x00" +
-    b"\x0A\x04\x01\x02\x00\x0B",
-  ) catch {
+  let bad_kind = try
+    @wasm.parse_gc_type_graph(
+      b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+      b"\x01\x04\x01\x60\x00\x00" +
+      b"\x02\x07\x01\x01m\x01f\x05\x00" +
+      b"\x03\x02\x01\x00" +
+      b"\x0A\x04\x01\x02\x00\x0B",
+    )
+  catch {
     err => err
   } noraise {
     _ => abort("expected bad import kind rejection")
@@ -598,7 +614,9 @@ test "gc segments: memory limits semantics are checked" {
     _ => abort("expected reserved limits flags rejection")
   }
   assert_eq(reserved_graph.code(), "LF-E002")
-  let reserved_inventory = try @wasm.scan_gc_instructions(reserved_flags) catch {
+  let reserved_inventory = try
+    @wasm.scan_gc_instructions(reserved_flags)
+  catch {
     err => err
   } noraise {
     _ => abort("expected reserved limits flags rejection")
@@ -735,7 +753,8 @@ test "gc segments: shared-everything-threads import groups are unsupported" {
   // 一个两组的 import section：kind 位置出现值类型字节 0x7f/0x7e。
   let payload = b"\x02\x00\x00\x7F\x02\x01\x33\x03\x7F\x01\x01\x27\x03\x7B\x00\x00\x01\x36\x02\x01\xC4\x68\xFE\xCC\x01"
   let module_bytes = header +
-    b"\x02" + @wasm.encode_uleb32(payload.length().reinterpret_as_uint()) +
+    b"\x02" +
+    @wasm.encode_uleb32(payload.length().reinterpret_as_uint()) +
     payload
   let scope = try @wasm.scan_ref_func_scope(module_bytes) catch {
     err => err
@@ -807,8 +826,7 @@ test "gc graph and inventory: section payloads are structurally validated" {
     }
     assert_true(inventory.code() == "LF-E001" || inventory.code() == "LF-E002")
   }
-  let export_bad_kind = header + ts + fs +
-    b"\x07\x05\x01\x01f\x05\x00" + cs
+  let export_bad_kind = header + ts + fs + b"\x07\x05\x01\x01f\x05\x00" + cs
   let export_err = try @wasm.decode_module(export_bad_kind) catch {
     err => err
   } noraise {

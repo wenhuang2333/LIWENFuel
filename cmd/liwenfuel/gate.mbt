@@ -144,4 +144,3 @@ fn print_gate_summary(report : @gate.GateReport) -> Unit {
     )
   }
 }
-

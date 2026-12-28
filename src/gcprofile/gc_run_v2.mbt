@@ -4,7 +4,6 @@
 /// 这些定义被活跃的 `gc-restricted-2` 路径（`gcinst2` / `gcreceipt`）
 /// 与 CLI 复用；`gc-restricted-1` 的形状分析与具体运行观测留在
 /// `src/gcprofile_legacy`。
-
 pub const GC_RUN_SCHEMA_VERSION : String = "gc-run-report-v2"
 
 ///|
@@ -112,15 +111,15 @@ pub const GC_RUN_ENGINE_WASM5 : String = "wasm5"
 pub(all) struct GcRunShape {
   export_name : String
   /// 导出的函数索引（含导入函数的索引空间）
-  func_index : Int
+  func_index : Int32
   /// 定义函数体序号；导出的是导入函数时为 -1
-  body_index : Int
+  body_index : Int32
   /// `flat` / `call-graph` / `branch-graph` / `control-flow`
   shape : String
   /// 形状的判定原因
   shape_reason : String
-  body_count : Int
-  site_count : Int
+  body_count : Int32
+  site_count : Int32
   /// 模块全部站点的静态成本之和
   static_cost_total : Int64
   /// 完成路径的精确扣费；分支图与含可枚举间接目标的调用图为上界；
@@ -133,15 +132,15 @@ pub(all) struct GcRunShape {
   /// 目标时按全部目标集计为上界）；分支图为分支上界；否则为 0
   bound : Int64
   /// 可达函数体数量
-  reachable_body_count : Int
+  reachable_body_count : Int32
   /// 可达函数体内的站点数量
-  reachable_site_count : Int
+  reachable_site_count : Int32
   /// 可达调用图的直接调用边数量
-  call_edge_count : Int
+  call_edge_count : Int32
   /// 单个函数体的最大执行次数
   max_body_executions : Int64
   /// 函数体中出现的控制流操作码，升序去重
-  control_flow_opcodes : Array[Int]
+  control_flow_opcodes : Array[Int32]
 }
 
 ///|
@@ -221,15 +220,15 @@ pub(all) struct GcRunReport {
   start_fuel : Int64
   shape : String
   shape_reason : String
-  body_count : Int
-  site_count : Int
+  body_count : Int32
+  site_count : Int32
   static_cost_total : Int64
   expected_charge : Int64
   bound_kind : String
   bound : Int64
-  reachable_body_count : Int
-  reachable_site_count : Int
-  call_edge_count : Int
+  reachable_body_count : Int32
+  reachable_site_count : Int32
+  call_edge_count : Int32
   max_body_executions : Int64
   original_sha256 : String
   metered_sha256 : String
@@ -240,7 +239,6 @@ pub(all) struct GcRunReport {
   incomparable : Array[GcRunIncomparable]
   run_sha256 : String
 }
-
 
 ///|
 /// 解析十进制 i64（允许前导负号）。
@@ -280,7 +278,8 @@ fn gc_run_parse_i64(text : String) -> Int64? {
 ///|
 /// 一次观测的扣费文本；余额不可得时为 `null`。
 pub fn GcRunSide::charged_text(self : GcRunSide) -> String {
-  match (gc_run_parse_i64(self.fuel_before), gc_run_parse_i64(self.fuel_after)) {
+  match
+    (gc_run_parse_i64(self.fuel_before), gc_run_parse_i64(self.fuel_after)) {
     (Some(before), Some(after)) => (before - after).to_string()
     _ => "null"
   }
@@ -458,9 +457,13 @@ pub fn gc_run_assess(
   } else {
     let charged = gc_run_parse_i64(metered.charged_text())
     let sem_match = original.trapped == metered.trapped &&
-      (original.trapped ||
-        (original.result == metered.result &&
-          original.printed == metered.printed))
+      (
+        original.trapped ||
+        (
+          original.result == metered.result &&
+          original.printed == metered.printed
+        )
+      )
     if metered.class_name == GC_RUN_CLASS_FUEL_EXHAUSTED {
       if gc_run_upper_bound(shape) && budget < shape.expected_charge {
         match charged {
@@ -566,8 +569,7 @@ pub fn gc_run_assess(
                   "the static charge"
                 } else if shape.bound_kind == GC_RUN_BOUND_BRANCH_GRAPH {
                   "the branch upper bound"
-                } else if shape.bound_kind ==
-                  GC_RUN_BOUND_STRAIGHT_LINE_UPPER {
+                } else if shape.bound_kind == GC_RUN_BOUND_STRAIGHT_LINE_UPPER {
                   "the straight-line upper bound"
                 } else if shape.bound_kind == GC_RUN_BOUND_ACYCLIC_UPPER {
                   "the acyclic upper bound"
@@ -597,8 +599,7 @@ pub fn gc_run_assess(
               assessment = GC_RUN_STATUS_FAILED
               let label = if shape.bound_kind == GC_RUN_BOUND_BRANCH_GRAPH {
                 "the branch upper bound"
-              } else if shape.bound_kind ==
-                GC_RUN_BOUND_STRAIGHT_LINE_UPPER {
+              } else if shape.bound_kind == GC_RUN_BOUND_STRAIGHT_LINE_UPPER {
                 "the straight-line upper bound"
               } else if shape.bound_kind == GC_RUN_BOUND_ACYCLIC_UPPER {
                 "the acyclic upper bound"
@@ -619,10 +620,11 @@ pub fn gc_run_assess(
     }
   }
   let precharge = if metered.executed && metered.trapped && comparability.ledger {
-    match (
-      gc_run_parse_i64(metered.fuel_before),
-      gc_run_parse_i64(metered.fuel_after),
-    ) {
+    match
+      (
+        gc_run_parse_i64(metered.fuel_before),
+        gc_run_parse_i64(metered.fuel_after),
+      ) {
       (Some(before), Some(after)) => Some(before - after > 0L)
       _ => None
     }
@@ -725,7 +727,7 @@ pub fn gc_run_report_build(
     incomparable,
     run_sha256: "",
   }
-  { ..draft, run_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())) }
+  { ..draft, run_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())), }
 }
 
 ///|
@@ -761,16 +763,14 @@ pub fn GcRunReport::canonical(self : GcRunReport) -> String {
   b.write_string("export|" + self.export_name + "\n")
   b.write_string(
     "arguments|" +
-    (if self.arguments.length() == 0 {
-      "-"
-    } else {
-      self.arguments.join(",")
-    }) +
+    (if self.arguments.length() == 0 { "-" } else { self.arguments.join(",") }) +
     "\n",
   )
   b.write_string("budget|" + self.budget.to_string() + "\n")
   b.write_string(
-    "budget_explicit|" + (if self.budget_explicit { "true" } else { "false" }) + "\n",
+    "budget_explicit|" +
+    (if self.budget_explicit { "true" } else { "false" }) +
+    "\n",
   )
   b.write_string("start_fuel|" + self.start_fuel.to_string() + "\n")
   b.write_string("shape|" + self.shape + "|" + self.shape_reason + "\n")
@@ -850,18 +850,33 @@ pub fn GcRunReport::canonical(self : GcRunReport) -> String {
 
 ///|
 /// 观测的规范 JSON。
-fn gc_run_side_json(b : StringBuilder, indent : String, side : GcRunSide) -> Unit {
+fn gc_run_side_json(
+  b : StringBuilder,
+  indent : String,
+  side : GcRunSide,
+) -> Unit {
   let trapped = if side.trapped { "true" } else { "false" }
   b.write_string("{\n")
-  b.write_string(indent + "  \"executed\": " + (if side.executed { "true" } else { "false" }) + ",\n")
+  b.write_string(
+    indent +
+    "  \"executed\": " +
+    (if side.executed { "true" } else { "false" }) +
+    ",\n",
+  )
   b.write_string(indent + "  \"class\": " + json_q(side.class_name) + ",\n")
   b.write_string(indent + "  \"trapped\": " + trapped + ",\n")
   b.write_string(indent + "  \"result\": " + json_q(side.result) + ",\n")
   b.write_string(indent + "  \"printed\": " + json_q(side.printed) + ",\n")
   b.write_string(indent + "  \"status\": " + json_q(side.status) + ",\n")
-  b.write_string(indent + "  \"fuel_before\": " + json_q(side.fuel_before) + ",\n")
-  b.write_string(indent + "  \"fuel_after\": " + json_q(side.fuel_after) + ",\n")
-  b.write_string(indent + "  \"charged\": " + json_q(side.charged_text()) + ",\n")
+  b.write_string(
+    indent + "  \"fuel_before\": " + json_q(side.fuel_before) + ",\n",
+  )
+  b.write_string(
+    indent + "  \"fuel_after\": " + json_q(side.fuel_after) + ",\n",
+  )
+  b.write_string(
+    indent + "  \"charged\": " + json_q(side.charged_text()) + ",\n",
+  )
   b.write_string(indent + "  \"error\": " + json_q(side.error) + "\n")
   b.write_string(indent + "}")
 }
@@ -872,7 +887,9 @@ pub fn GcRunReport::to_json(self : GcRunReport) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"cost_model\": " + json_q(self.cost_model) + ",\n")
   b.write_string(
     "  \"cost_model_sha256\": " + json_q(self.cost_model_sha256) + ",\n",
@@ -905,7 +922,9 @@ pub fn GcRunReport::to_json(self : GcRunReport) -> String {
   b.write_string(
     "  \"static_cost_total\": " + self.static_cost_total.to_string() + ",\n",
   )
-  b.write_string("  \"expected_charge\": " + self.expected_charge.to_string() + ",\n")
+  b.write_string(
+    "  \"expected_charge\": " + self.expected_charge.to_string() + ",\n",
+  )
   b.write_string("  \"bound_kind\": " + json_q(self.bound_kind) + ",\n")
   b.write_string("  \"bound\": " + self.bound.to_string() + ",\n")
   b.write_string(
@@ -924,7 +943,9 @@ pub fn GcRunReport::to_json(self : GcRunReport) -> String {
   b.write_string(
     "  \"max_body_executions\": " + self.max_body_executions.to_string() + ",\n",
   )
-  b.write_string("  \"original_sha256\": " + json_q(self.original_sha256) + ",\n")
+  b.write_string(
+    "  \"original_sha256\": " + json_q(self.original_sha256) + ",\n",
+  )
   b.write_string("  \"metered_sha256\": " + json_q(self.metered_sha256) + ",\n")
   b.write_string("  \"erased_sha256\": " + json_q(self.erased_sha256) + ",\n")
   b.write_string(
@@ -932,7 +953,9 @@ pub fn GcRunReport::to_json(self : GcRunReport) -> String {
     (if self.erased_bytes_equal { "true" } else { "false" }) +
     ",\n",
   )
-  b.write_string("  \"instrument_check\": " + json_q(self.instrument_check) + ",\n")
+  b.write_string(
+    "  \"instrument_check\": " + json_q(self.instrument_check) + ",\n",
+  )
   b.write_string("  \"engines\": [")
   let mut e = 0
   for engine in self.engines {
@@ -945,9 +968,19 @@ pub fn GcRunReport::to_json(self : GcRunReport) -> String {
       "      \"engine_version\": " + json_q(engine.engine_version) + ",\n",
     )
     b.write_string("      \"comparable\": {")
-    b.write_string(" \"semantics\": " + (if engine.comparable_semantics { "true" } else { "false" }))
-    b.write_string(", \"ledger\": " + (if engine.comparable_ledger { "true" } else { "false" }))
-    b.write_string(", \"trap_class\": " + (if engine.comparable_trap_class { "true" } else { "false" }) + " },\n")
+    b.write_string(
+      " \"semantics\": " +
+      (if engine.comparable_semantics { "true" } else { "false" }),
+    )
+    b.write_string(
+      ", \"ledger\": " +
+      (if engine.comparable_ledger { "true" } else { "false" }),
+    )
+    b.write_string(
+      ", \"trap_class\": " +
+      (if engine.comparable_trap_class { "true" } else { "false" }) +
+      " },\n",
+    )
     b.write_string("      \"original\": ")
     gc_run_side_json(b, "      ", engine.original)
     b.write_string(",\n")

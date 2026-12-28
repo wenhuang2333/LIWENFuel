@@ -252,10 +252,7 @@ pub fn enabled_passes_canonical(policy : @cost.PolicyIdentity) -> Array[String] 
     out.push("capability")
   }
   match policy.determinism {
-    Some(d) =>
-      if d.canonicalize_nan {
-        out.push("nan")
-      }
+    Some(d) => if d.canonicalize_nan { out.push("nan") }
     None => ()
   }
   match policy.memory_quota {
@@ -275,17 +272,11 @@ pub fn enabled_passes_canonical(policy : @cost.PolicyIdentity) -> Array[String] 
     None => ()
   }
   match policy.opt {
-    Some(o) =>
-      if o.coalesce {
-        out.push("opt_coalesce")
-      }
+    Some(o) => if o.coalesce { out.push("opt_coalesce") }
     None => ()
   }
   match policy.trace {
-    Some(t) =>
-      if t.enabled {
-        out.push("trace")
-      }
+    Some(t) => if t.enabled { out.push("trace") }
     None => ()
   }
   out
@@ -317,7 +308,10 @@ fn policy_invalid(what : String, detail : String) -> PolicyError {
 
 ///|
 /// 取对象。
-fn json_object(value : Json, what : String) -> Map[String, Json] raise PolicyError {
+fn json_object(
+  value : Json,
+  what : String,
+) -> Map[String, Json] raise PolicyError {
   match value {
     Object(fields) => fields
     _ => raise policy_invalid(what, "must be a JSON object")
@@ -345,7 +339,7 @@ fn json_bool(value : Json, what : String) -> Bool raise PolicyError {
 
 ///|
 /// 取 32 位整数。
-fn json_int(value : Json, what : String) -> Int raise PolicyError {
+fn json_int(value : Json, what : String) -> Int32 raise PolicyError {
   match value {
     Number(d, ..) =>
       if d.is_nan() ||
@@ -379,7 +373,10 @@ fn json_int64(value : Json, what : String) -> Int64 raise PolicyError {
 
 ///|
 /// 取字符串数组。
-fn json_string_array(value : Json, what : String) -> Array[String] raise PolicyError {
+fn json_string_array(
+  value : Json,
+  what : String,
+) -> Array[String] raise PolicyError {
   match value {
     Array(items) => {
       let out : Array[String] = []
@@ -440,7 +437,7 @@ fn req_int(
   fields : Map[String, Json],
   key : String,
   what : String,
-) -> Int raise PolicyError {
+) -> Int32 raise PolicyError {
   match fields.get(key) {
     Some(v) => json_int(v, what + "." + key)
     None => raise policy_invalid(what, "missing field '" + key + "'")
@@ -489,7 +486,10 @@ fn optional_object(
 
 ///|
 /// 解析 `StackLimitMode`。
-fn parse_stack_mode(value : String, what : String) -> @cost.StackLimitMode raise PolicyError {
+fn parse_stack_mode(
+  value : String,
+  what : String,
+) -> @cost.StackLimitMode raise PolicyError {
   match value {
     "unit_depth" => @cost.StackLimitMode::UnitDepth
     "weighted_frame" => @cost.StackLimitMode::WeightedFrame
@@ -512,12 +512,25 @@ fn parse_quota_action(
 
 ///|
 /// 解析 Fuel 维度。
-fn parse_fuel(fields : Map[String, Json]) -> @cost.FuelPolicyIdentity raise PolicyError {
+fn parse_fuel(
+  fields : Map[String, Json],
+) -> @cost.FuelPolicyIdentity raise PolicyError {
   let what = "fuel"
-  reject_unknown(fields, ["enforcement", "start_fuel", "max_segment_cost"], what)
+  reject_unknown(
+    fields,
+    ["enforcement", "start_fuel", "max_segment_cost"],
+    what,
+  )
   let enforcement = req_string(fields, "enforcement", what)
-  if enforcement != "strict" && enforcement != "bounded_lazy" && enforcement != "bounded-lazy" && enforcement != "eager" && enforcement != "lazy" {
-    raise policy_invalid(what + ".enforcement", "unknown enforcement '" + enforcement + "'")
+  if enforcement != "strict" &&
+    enforcement != "bounded_lazy" &&
+    enforcement != "bounded-lazy" &&
+    enforcement != "eager" &&
+    enforcement != "lazy" {
+    raise policy_invalid(
+      what + ".enforcement",
+      "unknown enforcement '" + enforcement + "'",
+    )
   }
   let start_fuel = req_int64(fields, "start_fuel", what)
   if start_fuel < 0L || start_fuel > 4611686018427387903L {
@@ -527,11 +540,7 @@ fn parse_fuel(fields : Map[String, Json]) -> @cost.FuelPolicyIdentity raise Poli
   if max_segment_cost <= 0L {
     raise policy_invalid(what + ".max_segment_cost", "must be positive")
   }
-  {
-    enforcement,
-    start_fuel,
-    max_segment_cost,
-  }
+  { enforcement, start_fuel, max_segment_cost, }
 }
 
 ///|
@@ -540,14 +549,21 @@ fn parse_memory_quota(
   fields : Map[String, Json],
 ) -> @cost.MemoryQuotaPolicy raise PolicyError {
   let what = "memory_quota"
-  reject_unknown(fields, ["max_pages", "on_exceed", "enforce_static_initial"], what)
+  reject_unknown(
+    fields,
+    ["max_pages", "on_exceed", "enforce_static_initial"],
+    what,
+  )
   let max_pages = req_int(fields, "max_pages", what)
   if max_pages < 0 || max_pages > 65536 {
     raise policy_invalid(what + ".max_pages", "must be in [0, 65536]")
   }
   {
     max_pages,
-    on_exceed: parse_quota_action(req_string(fields, "on_exceed", what), what + ".on_exceed"),
+    on_exceed: parse_quota_action(
+      req_string(fields, "on_exceed", what),
+      what + ".on_exceed",
+    ),
     enforce_static_initial: req_bool(fields, "enforce_static_initial", what),
   }
 }
@@ -565,7 +581,10 @@ fn parse_table_quota(
   }
   {
     max_elems,
-    on_exceed: parse_quota_action(req_string(fields, "on_exceed", what), what + ".on_exceed"),
+    on_exceed: parse_quota_action(
+      req_string(fields, "on_exceed", what),
+      what + ".on_exceed",
+    ),
   }
 }
 
@@ -596,15 +615,17 @@ fn parse_determinism(
   reject_unknown(
     fields,
     [
-      "canonicalize_nan", "reject_nondet_imports",
-      "reject_mutable_imported_globals", "forbid_floats",
+      "canonicalize_nan", "reject_nondet_imports", "reject_mutable_imported_globals",
+      "forbid_floats",
     ],
     what,
   )
   {
     canonicalize_nan: req_bool(fields, "canonicalize_nan", what),
     reject_nondet_imports: req_bool(fields, "reject_nondet_imports", what),
-    reject_mutable_imported_globals: req_bool(fields, "reject_mutable_imported_globals", what),
+    reject_mutable_imported_globals: req_bool(
+      fields, "reject_mutable_imported_globals", what,
+    ),
     forbid_floats: req_bool(fields, "forbid_floats", what),
   }
 }
@@ -618,9 +639,8 @@ fn parse_capability(
   reject_unknown(
     fields,
     [
-      "allow_modules", "deny_modules", "deny_patterns",
-      "max_imported_functions", "forbid_start_function",
-      "forbid_mutable_imported_globals",
+      "allow_modules", "deny_modules", "deny_patterns", "max_imported_functions",
+      "forbid_start_function", "forbid_mutable_imported_globals",
     ],
     what,
   )
@@ -646,13 +666,15 @@ pub const MAX_COALESCE_SLACK : Int64 = 1000000L
 
 ///|
 /// 解析优化维度。
-fn parse_opt(fields : Map[String, Json]) -> @cost.OptPolicyIdentity raise PolicyError {
+fn parse_opt(
+  fields : Map[String, Json],
+) -> @cost.OptPolicyIdentity raise PolicyError {
   let what = "opt"
   reject_unknown(
     fields,
     [
-      "coalesce", "max_coalesce_slack", "loop_consolidate",
-      "leaf_stack_elision", "nan_lattice_elision",
+      "coalesce", "max_coalesce_slack", "loop_consolidate", "leaf_stack_elision",
+      "nan_lattice_elision",
     ],
     what,
   )
@@ -674,7 +696,9 @@ fn parse_opt(fields : Map[String, Json]) -> @cost.OptPolicyIdentity raise Policy
 
 ///|
 /// 解析追踪维度。
-fn parse_trace(fields : Map[String, Json]) -> @cost.TracePolicyIdentity raise PolicyError {
+fn parse_trace(
+  fields : Map[String, Json],
+) -> @cost.TracePolicyIdentity raise PolicyError {
   let what = "trace"
   reject_unknown(fields, ["enabled", "mode", "include_edges"], what)
   let mode = req_string(fields, "mode", what)
@@ -690,7 +714,9 @@ fn parse_trace(fields : Map[String, Json]) -> @cost.TracePolicyIdentity raise Po
 
 ///|
 /// 严格解析 `policy-v1` JSON。未知键、字段类型错误与未知枚举值全部拒绝。
-pub fn parse_policy_json(text : String) -> @cost.PolicyIdentity raise PolicyError {
+pub fn parse_policy_json(
+  text : String,
+) -> @cost.PolicyIdentity raise PolicyError {
   if text.length() > 65536 {
     raise PolicyError::InvalidPolicy("policy: input exceeds 65536 bytes")
   }
@@ -703,8 +729,8 @@ pub fn parse_policy_json(text : String) -> @cost.PolicyIdentity raise PolicyErro
   reject_unknown(
     top,
     [
-      "schema_version", "fuel", "memory_quota", "table_quota", "stack_depth",
-      "determinism", "capability", "opt", "trace",
+      "schema_version", "fuel", "memory_quota", "table_quota", "stack_depth", "determinism",
+      "capability", "opt", "trace",
     ],
     "policy",
   )
@@ -763,5 +789,5 @@ pub fn parse_policy_json(text : String) -> @cost.PolicyIdentity raise PolicyErro
 ///|
 /// 解析为 `PolicySpec`。
 pub fn PolicySpec::parse_json(text : String) -> PolicySpec raise PolicyError {
-  { identity: parse_policy_json(text) }
+  { identity: parse_policy_json(text), }
 }

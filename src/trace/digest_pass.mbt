@@ -27,38 +27,42 @@ pub const TRACE_SPLITMIX_MUL : Int64 = -4658895280553007687L
 /// 一条被插桩的控制流边。
 pub(all) struct TraceEdgeMeta {
   /// 函数绝对索引（导入函数在前）
-  func_index : Int
+  func_index : Int32
   /// 函数内块序号（从 0 开始）
-  block_ordinal : Int
+  block_ordinal : Int32
   /// 片段插入位置（注入到该指令之前）
-  instr_index : Int
+  instr_index : Int32
   /// 规范边标识 `(func_idx << 32) | block_ordinal`
   edge_id : Int64
 }
 
 ///|
 /// 构造规范边标识。
-pub fn make_edge_id(func_idx : Int, block_ordinal : Int) -> Int64 {
-  (func_idx.to_int64() << 32) |
-  (block_ordinal.to_int64() & 0xFFFF_FFFFL)
+pub fn make_edge_id(func_idx : Int32, block_ordinal : Int32) -> Int64 {
+  (func_idx.to_int64() << 32) | (block_ordinal.to_int64() & 0xFFFF_FFFFL)
 }
 
 ///|
 /// 构造一条无立即数指令。
-fn top(opcode : Int) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::None, offset: -1 }
+fn top(opcode : Int32) -> @wasm.Instr {
+  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::None, offset: -1, }
 }
 
 ///|
 /// 构造一条 `global.get` / `global.set`。
-fn gidx(opcode : Int, i : Int) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::Idx(i), offset: -1 }
+fn gidx(opcode : Int32, i : Int32) -> @wasm.Instr {
+  {
+    opcode,
+    name: @wasm.opcode_name(opcode),
+    imm: @wasm.Imm::Idx(i),
+    offset: -1,
+  }
 }
 
 ///|
 /// 构造一条 `i64.const`。
 fn ti64(v : Int64) -> @wasm.Instr {
-  { opcode: 0x42, name: "i64.const", imm: @wasm.Imm::I64(v), offset: -1 }
+  { opcode: 0x42, name: "i64.const", imm: @wasm.Imm::I64(v), offset: -1, }
 }
 
 ///|
@@ -78,8 +82,8 @@ fn ti64(v : Int64) -> @wasm.Instr {
 /// global.set G_TRACE_EDGES
 /// ```
 pub fn build_digest_snippet(
-  g_trace_hash : Int,
-  g_trace_edges : Int,
+  g_trace_hash : Int32,
+  g_trace_edges : Int32,
   edge_id : Int64,
 ) -> Array[@wasm.Instr] {
   [
@@ -100,8 +104,9 @@ pub fn build_digest_snippet(
 
 ///|
 /// 追加一个位置，保持严格递增。
-fn add_position(positions : Array[Int], p : Int) -> Unit {
-  if p >= 0 && (positions.length() == 0 || positions[positions.length() - 1] < p) {
+fn add_position(positions : Array[Int32], p : Int32) -> Unit {
+  if p >= 0 &&
+    (positions.length() == 0 || positions[positions.length() - 1] < p) {
     positions.push(p)
   }
 }
@@ -110,7 +115,7 @@ fn add_position(positions : Array[Int], p : Int) -> Unit {
 /// 标记 `br k` 的目标结构“可被跳出到其 end”。
 ///
 /// `k` 从最内层标签起算；`loop` 的标签指向循环头而不是出口，因此忽略。
-fn mark_target(k : Int, kinds : Array[Int], targeted : Array[Bool]) -> Unit {
+fn mark_target(k : Int32, kinds : Array[Int32], targeted : Array[Bool]) -> Unit {
   if k >= 0 && k < kinds.length() {
     let frame = kinds.length() - 1 - k
     if kinds[frame] != 1 {
@@ -129,14 +134,14 @@ fn mark_target(k : Int, kinds : Array[Int], targeted : Array[Bool]) -> Unit {
 /// - `end` 的出口可达性 = 当前分支正常 fallthrough、另一分支 fallthrough
 ///   （`if`）、或被 `br` 直接跳到该 `end`；
 /// - `loop` 只能由正常 fallthrough 退出，`br` 到 loop 是回边。
-fn trace_injection_positions(instrs : Array[@wasm.Instr]) -> Array[Int] {
-  let positions : Array[Int] = []
+fn trace_injection_positions(instrs : Array[@wasm.Instr]) -> Array[Int32] {
+  let positions : Array[Int32] = []
   let n = instrs.length()
   if n == 0 {
     return positions
   }
   add_position(positions, 0) // 函数入口
-  let kinds : Array[Int] = []
+  let kinds : Array[Int32] = []
   let entry_reach : Array[Bool] = []
   let then_fall : Array[Bool] = []
   let targeted : Array[Bool] = []
@@ -238,8 +243,11 @@ fn trace_injection_positions(instrs : Array[@wasm.Instr]) -> Array[Int] {
         _ => ()
       }
       reachable = false
-    } else if opcode == 0x0F || opcode == 0x00 ||
-      opcode == 0x12 || opcode == 0x13 || opcode == 0x15 {
+    } else if opcode == 0x0F ||
+      opcode == 0x00 ||
+      opcode == 0x12 ||
+      opcode == 0x13 ||
+      opcode == 0x15 {
       reachable = false
     }
     i = i + 1
@@ -253,9 +261,9 @@ fn trace_injection_positions(instrs : Array[@wasm.Instr]) -> Array[Int] {
 /// 返回 `(新函数体, 边元数据)`；元数据按 `block_ordinal` 升序。
 pub fn instrument_body_trace_digest(
   body : @wasm.FuncBody,
-  func_idx : Int,
-  g_trace_hash : Int,
-  g_trace_edges : Int,
+  func_idx : Int32,
+  g_trace_hash : Int32,
+  g_trace_edges : Int32,
 ) -> (@wasm.FuncBody, Array[TraceEdgeMeta]) {
   let positions = trace_injection_positions(body.instrs)
   let instrs : Array[@wasm.Instr] = []
@@ -281,26 +289,26 @@ pub fn instrument_body_trace_digest(
     instrs.push(body.instrs[i])
     i = i + 1
   }
-  ({ locals: body.locals, instrs }, metas)
+  ({ locals: body.locals, instrs, }, metas)
 }
 
 ///|
 /// `() -> i64`：读取 `G_TRACE_HASH`。
-pub fn build_trace_get_body(g_trace_hash : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [gidx(0x23, g_trace_hash), top(0x0B)] }
+pub fn build_trace_get_body(g_trace_hash : Int32) -> @wasm.FuncBody {
+  { locals: [], instrs: [gidx(0x23, g_trace_hash), top(0x0B)], }
 }
 
 ///|
 /// `() -> i64`：读取 `G_TRACE_EDGES`。
-pub fn build_trace_edges_get_body(g_trace_edges : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [gidx(0x23, g_trace_edges), top(0x0B)] }
+pub fn build_trace_edges_get_body(g_trace_edges : Int32) -> @wasm.FuncBody {
+  { locals: [], instrs: [gidx(0x23, g_trace_edges), top(0x0B)], }
 }
 
 ///|
 /// `() -> ()`：`G_TRACE_HASH = TRACE_HASH_INIT; G_TRACE_EDGES = 0`。
 pub fn build_trace_reset_body(
-  g_trace_hash : Int,
-  g_trace_edges : Int,
+  g_trace_hash : Int32,
+  g_trace_edges : Int32,
 ) -> @wasm.FuncBody {
   {
     locals: [],

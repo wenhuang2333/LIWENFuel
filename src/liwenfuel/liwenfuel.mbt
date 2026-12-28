@@ -111,7 +111,11 @@ pub fn bound(
   cost? : @cost.CostModel,
 ) -> @plan.BoundReport raise @wasm.LfError {
   let decoded = @wasm.decode_module(input)
-  @plan.bound_module(decoded, cost.unwrap_or(@cost.default_cost_model()), export_name)
+  @plan.bound_module(
+    decoded,
+    cost.unwrap_or(@cost.default_cost_model()),
+    export_name,
+  )
 }
 
 ///|
@@ -171,7 +175,9 @@ pub fn gc_check_instrument(
 
 ///|
 /// 实验性 `gc-restricted-2` Core 计费汇总：(点数, 静态成本)。
-pub fn gc_core_charge_summary(input : Bytes) -> (Int, Int64) raise @wasm.LfError {
+pub fn gc_core_charge_summary(
+  input : Bytes,
+) -> (Int32, Int64) raise @wasm.LfError {
   @gcprofile.gc_core_charge_summary_v2(input)
 }
 

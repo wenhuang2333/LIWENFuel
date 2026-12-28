@@ -15,12 +15,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "script/failure_vector.py"
-CORPUS = ROOT / "docs/evidence/corpus.json"
+CORPUS = ROOT / "_build/evidence/corpus.json"
 SOURCE = ROOT / ".mooncakes/moonbitlang/wasm5/smith/coverage_reference.wasm"
-PACK_SCHEMA = ROOT / "docs/schema/failure-vector-pack.schema.json"
-REPLAY_SCHEMA = ROOT / "docs/schema/failure-vector-replay.schema.json"
-PACK = ROOT / "docs/vectors/failures/vector-pack-v1.json"
-REPLAY = ROOT / "docs/evidence/failure-vector-replay.json"
+PACK_SCHEMA = ROOT / "contracts/schemas/failure-vector-pack.schema.json"
+REPLAY_SCHEMA = ROOT / "contracts/schemas/failure-vector-replay.schema.json"
+PACK = ROOT / "tests/vectors/failures/vector-pack-v1.json"
+REPLAY = ROOT / "_build/evidence/failure-vector-replay.json"
 CHECKS = 0
 
 
@@ -99,9 +99,10 @@ def main():
             raise SystemExit(f"missing component: {path}")
     if sys.platform == "darwin" and not cli.is_file():
         raise SystemExit(f"CLI not found: {cli}")
-    wasm_tools = shutil.which("wasm-tools") or "/opt/homebrew/bin/wasm-tools"
-    if not Path(wasm_tools).is_file():
-        raise SystemExit(f"wasm-tools not found: {wasm_tools}")
+    wasm_tools = shutil.which("wasm-tools")
+    if not wasm_tools:
+        print("failure-vectors: skipped (wasm-tools not in PATH)")
+        return 77
 
     with tempfile.TemporaryDirectory(prefix="liwenfuel-failure-vector-") as directory:
         work = Path(directory)

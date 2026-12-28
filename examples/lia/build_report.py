@@ -230,9 +230,9 @@ def main():
     parser.add_argument("--add", default="examples/add.wasm")
     parser.add_argument("--vector-generator", default="demo/gen_vectors.py")
     parser.add_argument("--vector-dir", default="examples/lia/vectors")
-    parser.add_argument("--schema", default="docs/schema/lia-manifest.schema.json")
+    parser.add_argument("--schema", default="contracts/schemas/lia-manifest.schema.json")
     parser.add_argument("--out-json", default="examples/lia/public-vectors.json")
-    parser.add_argument("--out-md", default="examples/lia/public-vectors.md")
+    parser.add_argument("--out-md", default="_build/evidence/lia-public-vectors.md")
     args = parser.parse_args()
     if Draft202012Validator is None:
         print("lia report: not executed (python3 jsonschema unavailable)", file=sys.stderr)

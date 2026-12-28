@@ -25,8 +25,8 @@ pub(all) struct GcPrechargeCheck {
   module_sha256 : String
   expected_plan_sha256 : String
   actual_plan_sha256 : String
-  expected_sites : Int
-  actual_sites : Int
+  expected_sites : Int32
+  actual_sites : Int32
   mismatches : Array[GcPrechargeMismatch]
 }
 
@@ -45,7 +45,8 @@ pub fn gc_precharge_plan_second_v2(
       Some(value) => value
       None =>
         raise @wasm.LfError::Unsupported(
-          "GC instruction without a cost rule: " + site.name, site.offset,
+          "GC instruction without a cost rule: " + site.name,
+          site.offset,
         )
     }
     let checkpoint = match site.cost {
@@ -82,7 +83,11 @@ pub fn gc_precharge_plan_second_v2(
         Some(site.units)
       },
       cost: site.cost,
-      runtime_operand: if is_precharge { None } else { Some(site.operand) },
+      runtime_operand: if is_precharge {
+        None
+      } else {
+        Some(site.operand)
+      },
       zero_length: rule.zero_length,
       overflow: rule.overflow,
       trap_order: rule.trap_order,
@@ -139,10 +144,10 @@ fn pc_second_canonical(
   cost_model_sha256 : String,
   module_sha256 : String,
   status : String,
-  body_count : Int,
-  instruction_count : Int,
-  precharge_sites : Int,
-  runtime_sites : Int,
+  body_count : Int32,
+  instruction_count : Int32,
+  precharge_sites : Int32,
+  runtime_sites : Int32,
   precharge_total : Int64?,
   sites : Array[GcPrechargeSite],
 ) -> String {
@@ -224,7 +229,7 @@ fn pc_compare_text(
   actual : String,
 ) -> Unit {
   if expected != actual {
-    mismatches.push({ field, expected, actual })
+    mismatches.push({ field, expected, actual, })
   }
 }
 
@@ -232,8 +237,8 @@ fn pc_compare_text(
 fn pc_compare_int(
   mismatches : Array[GcPrechargeMismatch],
   field : String,
-  expected : Int,
-  actual : Int,
+  expected : Int32,
+  actual : Int32,
 ) -> Unit {
   if expected != actual {
     mismatches.push({
@@ -267,20 +272,49 @@ pub fn gc_precharge_compare(
   actual : GcPrechargePlan,
 ) -> GcPrechargeCheck {
   let mismatches : Array[GcPrechargeMismatch] = []
-  pc_compare_text(mismatches, "module_sha256", expected.module_sha256,
-    actual.module_sha256)
+  pc_compare_text(
+    mismatches,
+    "module_sha256",
+    expected.module_sha256,
+    actual.module_sha256,
+  )
   pc_compare_text(mismatches, "status", expected.status, actual.status)
-  pc_compare_int(mismatches, "body_count", expected.body_count, actual.body_count)
-  pc_compare_int(mismatches, "instruction_count", expected.instruction_count,
-    actual.instruction_count)
-  pc_compare_int(mismatches, "precharge_sites", expected.precharge_sites,
-    actual.precharge_sites)
-  pc_compare_int(mismatches, "runtime_sites", expected.runtime_sites,
-    actual.runtime_sites)
-  pc_compare_opt(mismatches, "precharge_total", expected.precharge_total,
-    actual.precharge_total)
-  pc_compare_text(mismatches, "plan_sha256", expected.plan_sha256,
-    actual.plan_sha256)
+  pc_compare_int(
+    mismatches,
+    "body_count",
+    expected.body_count,
+    actual.body_count,
+  )
+  pc_compare_int(
+    mismatches,
+    "instruction_count",
+    expected.instruction_count,
+    actual.instruction_count,
+  )
+  pc_compare_int(
+    mismatches,
+    "precharge_sites",
+    expected.precharge_sites,
+    actual.precharge_sites,
+  )
+  pc_compare_int(
+    mismatches,
+    "runtime_sites",
+    expected.runtime_sites,
+    actual.runtime_sites,
+  )
+  pc_compare_opt(
+    mismatches,
+    "precharge_total",
+    expected.precharge_total,
+    actual.precharge_total,
+  )
+  pc_compare_text(
+    mismatches,
+    "plan_sha256",
+    expected.plan_sha256,
+    actual.plan_sha256,
+  )
   if expected.sites.length() != actual.sites.length() {
     mismatches.push({
       field: "sites.length",
@@ -292,32 +326,64 @@ pub fn gc_precharge_compare(
     for site in expected.sites {
       let other = actual.sites[i]
       let prefix = "sites[" + i.to_string() + "]"
-      pc_compare_int(mismatches, prefix + ".body_index", site.body_index,
-        other.body_index)
+      pc_compare_int(
+        mismatches,
+        prefix + ".body_index",
+        site.body_index,
+        other.body_index,
+      )
       pc_compare_int(mismatches, prefix + ".offset", site.offset, other.offset)
-      pc_compare_int(mismatches, prefix + ".subopcode", site.subopcode,
-        other.subopcode)
+      pc_compare_int(
+        mismatches,
+        prefix + ".subopcode",
+        site.subopcode,
+        other.subopcode,
+      )
       pc_compare_text(mismatches, prefix + ".name", site.name, other.name)
-      pc_compare_text(mismatches, prefix + ".checkpoint", site.checkpoint,
-        other.checkpoint)
+      pc_compare_text(
+        mismatches,
+        prefix + ".checkpoint",
+        site.checkpoint,
+        other.checkpoint,
+      )
       pc_compare_text(mismatches, prefix + ".source", site.source, other.source)
-      pc_compare_text(mismatches, prefix + ".operand", site.operand,
-        other.operand)
+      pc_compare_text(
+        mismatches,
+        prefix + ".operand",
+        site.operand,
+        other.operand,
+      )
       pc_compare_int(mismatches, prefix + ".base", site.base, other.base)
-      pc_compare_int(mismatches, prefix + ".per_unit", site.per_unit,
-        other.per_unit)
+      pc_compare_int(
+        mismatches,
+        prefix + ".per_unit",
+        site.per_unit,
+        other.per_unit,
+      )
       pc_compare_text(mismatches, prefix + ".unit", site.unit, other.unit)
       pc_compare_opt(mismatches, prefix + ".units", site.units, other.units)
       pc_compare_opt(mismatches, prefix + ".cost", site.cost, other.cost)
       let left = pc_opt_string(site.runtime_operand)
       let right = pc_opt_string(other.runtime_operand)
       pc_compare_text(mismatches, prefix + ".runtime_operand", left, right)
-      pc_compare_text(mismatches, prefix + ".zero_length", site.zero_length,
-        other.zero_length)
-      pc_compare_text(mismatches, prefix + ".overflow", site.overflow,
-        other.overflow)
-      pc_compare_text(mismatches, prefix + ".trap_order", site.trap_order,
-        other.trap_order)
+      pc_compare_text(
+        mismatches,
+        prefix + ".zero_length",
+        site.zero_length,
+        other.zero_length,
+      )
+      pc_compare_text(
+        mismatches,
+        prefix + ".overflow",
+        site.overflow,
+        other.overflow,
+      )
+      pc_compare_text(
+        mismatches,
+        prefix + ".trap_order",
+        site.trap_order,
+        other.trap_order,
+      )
       pc_compare_text(mismatches, prefix + ".reason", site.reason, other.reason)
       i = i + 1
     }
@@ -349,7 +415,9 @@ pub fn GcPrechargeCheck::to_json(self : GcPrechargeCheck) -> String {
   b.write_string(
     "  \"actual_plan_sha256\": \"" + self.actual_plan_sha256 + "\",\n",
   )
-  b.write_string("  \"expected_sites\": " + self.expected_sites.to_string() + ",\n")
+  b.write_string(
+    "  \"expected_sites\": " + self.expected_sites.to_string() + ",\n",
+  )
   b.write_string("  \"actual_sites\": " + self.actual_sites.to_string() + ",\n")
   b.write_string("  \"mismatches\": [")
   let mut i = 0
@@ -358,8 +426,13 @@ pub fn GcPrechargeCheck::to_json(self : GcPrechargeCheck) -> String {
       b.write_string(",")
     }
     b.write_string(
-      "\n    { \"field\": \"" + item.field + "\", \"expected\": \"" +
-      item.expected + "\", \"actual\": \"" + item.actual + "\" }",
+      "\n    { \"field\": \"" +
+      item.field +
+      "\", \"expected\": \"" +
+      item.expected +
+      "\", \"actual\": \"" +
+      item.actual +
+      "\" }",
     )
     i = i + 1
   }

@@ -20,10 +20,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "script/tool_divergence.py"
-SCHEMA = ROOT / "docs/schema/tool-divergence-record.schema.json"
-PACK_SCHEMA = ROOT / "docs/schema/version-vector-pack.schema.json"
-REAL_PACK = ROOT / "docs/vectors/version/vector-pack-v1.json"
-EVIDENCE = ROOT / "docs/evidence/tool-divergence.json"
+SCHEMA = ROOT / "contracts/schemas/tool-divergence-record.schema.json"
+PACK_SCHEMA = ROOT / "contracts/schemas/version-vector-pack.schema.json"
+REAL_PACK = ROOT / "tests/vectors/version/vector-pack-v1.json"
+EVIDENCE = ROOT / "_build/evidence/tool-divergence.json"
 CHECKS = 0
 
 BASE_SPEC = {

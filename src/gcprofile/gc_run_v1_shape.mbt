@@ -14,7 +14,7 @@ priv struct GcRunBodyMax {
 /// 分支（`block`/`loop`/`if`/`else`/`br`/`br_if`/`br_table`/`return`/
 /// `br_on_null`/`br_on_non_null`）与调用（`call`/`call_indirect` 及尾调用、
 /// 函数引用调用）都可能让一个站点执行多次或跨函数执行。
-fn gc_run_control_flow_opcode(op : Int) -> Bool {
+fn gc_run_control_flow_opcode(op : Int32) -> Bool {
   if op >= 0x02 && op <= 0x05 {
     return true
   }
@@ -28,14 +28,14 @@ fn gc_run_control_flow_opcode(op : Int) -> Bool {
 /// 局部状态扫描的控制流屏障。直接 `call`（0x10）只可能不返回或 Traps，
 /// 不会改写调用方局部，因此按直线型处理；尾调用、间接调用、函数引用调用、
 /// 分支与跳转仍是屏障。C43 用它在调用点之前保留 C41/C42 的汇合状态。
-fn gc_run_local_state_barrier(op : Int) -> Bool {
+fn gc_run_local_state_barrier(op : Int32) -> Bool {
   gc_run_control_flow_opcode(op) && op != 0x10
 }
 
 ///|
 /// 可进入结构化分支分析的操作码：`block`/`loop`/`if`/`else`/`br`/`br_if`/
 /// `br_table`/`return`。`end`（0x0B）是结构配对符，不计入形状判定。
-fn gc_run_branch_opcode(op : Int) -> Bool {
+fn gc_run_branch_opcode(op : Int32) -> Bool {
   (op >= 0x02 && op <= 0x05) || (op >= 0x0C && op <= 0x0F)
 }
 
@@ -44,19 +44,19 @@ fn gc_run_branch_opcode(op : Int) -> Bool {
 /// （0x12）、`return_call_indirect`（0x13）、`call_ref`（0x14）、
 /// `return_call_ref`（0x15）。调用方把目标可静态确定的 `return_call` 当作
 /// 直接调用边处理，其余成员按目标可否枚举分类。
-fn gc_run_indirect_opcode(op : Int) -> Bool {
+fn gc_run_indirect_opcode(op : Int32) -> Bool {
   op >= 0x11 && op <= 0x15
 }
 
 ///|
 /// 暂不分析的控制操作码：`br_on_null`（0xD5）与 `br_on_non_null`（0xD6）。
-fn gc_run_unsupported_control_opcode(op : Int) -> Bool {
+fn gc_run_unsupported_control_opcode(op : Int32) -> Bool {
   op == 0xD5 || op == 0xD6
 }
 
 ///|
 /// 把一个操作码加入升序去重数组。
-fn gc_run_add_opcode(out : Array[Int], op : Int) -> Unit {
+fn gc_run_add_opcode(out : Array[Int32], op : Int32) -> Unit {
   for value in out {
     if value == op {
       return
@@ -106,18 +106,17 @@ fn gc_run_i64_mul(a : Int64, b : Int64) -> Int64 raise @wasm.LfError {
 /// 灰色再次访问表示环；可达函数体含间接/尾调用、暂不分析的控制操作码或
 /// 导入调用时分别报出具体原因，由调用方映射为形状原因。
 fn gc_run_reach_dfs(
-  node : Int,
-  edges : Array[Array[Int]],
+  node : Int32,
+  edges : Array[Array[Int32]],
   import_call : Array[Bool],
   indirect_call : Array[Bool],
   unsupported_control : Array[Bool],
-  colors : Array[Int],
-  order : Array[Int],
+  colors : Array[Int32],
+  order : Array[Int32],
 ) -> Unit raise @wasm.LfError {
   if colors[node] == 1 {
     raise @wasm.LfError::Unsupported(
-      "gc-run: direct-call graph has a cycle",
-      -1,
+      "gc-run: direct-call graph has a cycle", -1,
     )
   }
   if colors[node] == 2 {
@@ -126,26 +125,22 @@ fn gc_run_reach_dfs(
   colors[node] = 1
   if indirect_call[node] {
     raise @wasm.LfError::Unsupported(
-      "gc-run: reachable body has an indirect call",
-      -1,
+      "gc-run: reachable body has an indirect call", -1,
     )
   }
   if unsupported_control[node] {
     raise @wasm.LfError::Unsupported(
-      "gc-run: reachable body has an unsupported control opcode",
-      -1,
+      "gc-run: reachable body has an unsupported control opcode", -1,
     )
   }
   if import_call[node] {
     raise @wasm.LfError::Unsupported(
-      "gc-run: reachable body calls an imported function",
-      -1,
+      "gc-run: reachable body calls an imported function", -1,
     )
   }
   for target in edges[node] {
     gc_run_reach_dfs(
-      target, edges, import_call, indirect_call, unsupported_control, colors,
-      order,
+      target, edges, import_call, indirect_call, unsupported_control, colors, order,
     )
   }
   colors[node] = 2
@@ -155,11 +150,11 @@ fn gc_run_reach_dfs(
 ///|
 /// 按逆后序（拓扑序）累加每个函数体的执行次数。
 fn gc_run_call_counts(
-  body_count : Int,
-  edges : Array[Array[Int]],
+  body_count : Int32,
+  edges : Array[Array[Int32]],
   edge_weights : Array[Array[Int64]],
-  order : Array[Int],
-  root : Int,
+  order : Array[Int32],
+  root : Int32,
 ) -> Array[Int64] raise @wasm.LfError {
   let counts : Array[Int64] = []
   let mut i = 0
@@ -195,11 +190,11 @@ fn gc_run_call_counts(
 /// `loop-cycle` 交给调用方。`param_kinds` 是每个函数体的参数类型数组。
 fn gc_run_apply_edge_weights(
   codes : Array[@wasm.FuncBody],
-  local_kinds : Array[Array[Int]],
-  param_kinds : Array[Array[Int]],
-  order : Array[Int],
-  edges : Array[Array[Int]],
-  edge_sites : Array[Array[Int]],
+  local_kinds : Array[Array[Int32]],
+  param_kinds : Array[Array[Int32]],
+  order : Array[Int32],
+  edges : Array[Array[Int32]],
+  edge_sites : Array[Array[Int32]],
   edge_weights : Array[Array[Int64]],
   allow_indirect : Bool,
   body_values : Array[Array[Int64]],
@@ -223,7 +218,10 @@ fn gc_run_apply_edge_weights(
         contexts.push(
           (
             gc_run_known_local_values(
-              instrs, local_kinds[node], param_kinds[node], cand,
+              instrs,
+              local_kinds[node],
+              param_kinds[node],
+              cand,
             ),
             cand,
           ),
@@ -235,12 +233,24 @@ fn gc_run_apply_edge_weights(
     for context in contexts {
       let (known_values, param_values) = context
       let i64_values = gc_run_known_i64_local_values(
-        instrs, local_kinds[node], param_kinds[node], param_values,
-        global_values, i64_global_values, known_values, i64_results,
+        instrs,
+        local_kinds[node],
+        param_kinds[node],
+        param_values,
+        global_values,
+        i64_global_values,
+        known_values,
+        i64_results,
       )
       let (open_end, _, loop_trips) = gc_run_branch_layout(
-        instrs, local_kinds[node], allow_indirect, known_values,
-        global_values, i64_global_values, i64_values, i64_results,
+        instrs,
+        local_kinds[node],
+        allow_indirect,
+        known_values,
+        global_values,
+        i64_global_values,
+        i64_values,
+        i64_results,
       )
       let ctx_weights : Array[Int64] = []
       let mut ck = 0
@@ -250,8 +260,7 @@ fn gc_run_apply_edge_weights(
       }
       ck = 0
       while ck < instrs.length() {
-        if instrs[ck].opcode == 0x03 && open_end[ck] >= 0 &&
-          loop_trips[ck] > 0L {
+        if instrs[ck].opcode == 0x03 && open_end[ck] >= 0 && loop_trips[ck] > 0L {
           let trip = loop_trips[ck]
           let mut inner = ck + 1
           while inner < open_end[ck] {
@@ -295,10 +304,9 @@ fn gc_run_call_failure_reason(message : String) -> String {
 
 ///|
 /// 不能声明上界的回边循环。
-fn gc_run_loop_unbounded(offset : Int) -> Unit raise @wasm.LfError {
+fn gc_run_loop_unbounded(offset : Int32) -> Unit raise @wasm.LfError {
   raise @wasm.LfError::Unsupported(
-    "gc-run: reachable body has a loop back edge",
-    offset,
+    "gc-run: reachable body has a loop back edge", offset,
   )
 }
 
@@ -308,9 +316,9 @@ fn gc_run_loop_unbounded(offset : Int) -> Unit raise @wasm.LfError {
 fn gc_run_local_kinds(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
-  body_index : Int,
-) -> Array[Int] {
-  let kinds : Array[Int] = []
+  body_index : Int32,
+) -> Array[Int32] {
+  let kinds : Array[Int32] = []
   let mut params : Array[String] = []
   if body_index >= 0 && body_index < m.funcs.length() {
     let type_index = m.funcs[body_index]
@@ -351,8 +359,8 @@ fn gc_run_local_kinds(
 fn gc_run_param_count(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
-  body_index : Int,
-) -> Int {
+  body_index : Int32,
+) -> Int32 {
   if body_index >= 0 && body_index < m.funcs.length() {
     let type_index = m.funcs[body_index]
     for def in graph.types {
@@ -369,9 +377,9 @@ fn gc_run_param_count(
 fn gc_run_param_kinds(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
-  body_index : Int,
-) -> Array[Int] {
-  let kinds : Array[Int] = []
+  body_index : Int32,
+) -> Array[Int32] {
+  let kinds : Array[Int32] = []
   if body_index >= 0 && body_index < m.funcs.length() {
     let type_index = m.funcs[body_index]
     for def in graph.types {
@@ -399,20 +407,15 @@ fn gc_run_param_kinds(
 /// 结果、非整数参数与无函数体的条目一律不可用，调用保持未知。
 priv struct GcRunCallContext {
   usable : Array[Bool]
-  param_kinds : Array[Array[Int]]
+  param_kinds : Array[Array[Int32]]
   body_instrs : Array[Array[@wasm.Instr]]
-  body_locals : Array[Array[Int]]
+  body_locals : Array[Array[Int32]]
 }
 
 ///|
 /// C98：空上下文：所有直接调用都按 C92 的零参数规则求值。
 fn gc_run_empty_call_context() -> GcRunCallContext {
-  {
-    usable: [],
-    param_kinds: [],
-    body_instrs: [],
-    body_locals: [],
-  }
+  { usable: [], param_kinds: [], body_instrs: [], body_locals: [], }
 }
 
 ///|
@@ -420,7 +423,7 @@ fn gc_run_empty_call_context() -> GcRunCallContext {
 fn gc_run_single_i64_result(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
-  body_index : Int,
+  body_index : Int32,
 ) -> Bool {
   if body_index >= 0 && body_index < m.funcs.length() {
     let type_index = m.funcs[body_index]
@@ -444,9 +447,9 @@ fn gc_run_call_context(
   let imported = m.imported_func_count()
   let total = imported + m.codes.length()
   let usable : Array[Bool] = []
-  let param_kinds : Array[Array[Int]] = []
+  let param_kinds : Array[Array[Int32]] = []
   let body_instrs : Array[Array[@wasm.Instr]] = []
-  let body_locals : Array[Array[Int]] = []
+  let body_locals : Array[Array[Int32]] = []
   let mut i = 0
   while i < total {
     usable.push(false)
@@ -475,20 +478,15 @@ fn gc_run_call_context(
     }
     k = k + 1
   }
-  {
-    usable: usable,
-    param_kinds: param_kinds,
-    body_instrs: body_instrs,
-    body_locals: body_locals,
-  }
+  { usable, param_kinds, body_instrs, body_locals, }
 }
 
 ///|
 /// C98：可求值被调函数的参数个数；不可用时返回 -1。
 fn gc_run_call_context_param_count(
   calls : GcRunCallContext,
-  target : Int,
-) -> Int {
+  target : Int32,
+) -> Int32 {
   if target >= 0 && target < calls.usable.length() && calls.usable[target] {
     calls.param_kinds[target].length()
   } else {
@@ -503,7 +501,7 @@ fn gc_run_call_context_param_count(
 /// 带参数的嵌套调用保持未知。结果须非负，否则返回 -1。
 fn gc_run_call_context_value(
   calls : GcRunCallContext,
-  target : Int,
+  target : Int32,
   args_i32 : Array[Int64],
   args_i64 : Array[Int64],
   global_values : Array[Int64],
@@ -545,8 +543,8 @@ fn gc_run_call_context_value(
     p = p + 1
   }
   gc_run_i64_expression_value(
-    instrs, last, kinds, global_values, i64_global_values, i32_values,
-    i64_values, -1, i64_results,
+    instrs, last, kinds, global_values, i64_global_values, i32_values, i64_values,
+    -1, i64_results,
   )
 }
 
@@ -561,7 +559,7 @@ fn gc_run_call_context_value(
 fn gc_run_direct_i64_body_value(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
-  b : Int,
+  b : Int32,
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
   i64_results : Array[Int64],
@@ -573,7 +571,8 @@ fn gc_run_direct_i64_body_value(
   let mut is_i64 = false
   for def in graph.types {
     if def.index == type_index {
-      is_i64 = def.params.length() == 0 && def.results.length() == 1 &&
+      is_i64 = def.params.length() == 0 &&
+        def.results.length() == 1 &&
         def.results[0] == "i64"
     }
   }
@@ -598,8 +597,8 @@ fn gc_run_direct_i64_body_value(
     k = k + 1
   }
   let computed = gc_run_i64_expression_value(
-    instrs, last, local_kinds, global_values, i64_global_values,
-    i32_local_values, i64_local_values, -1, i64_results,
+    instrs, last, local_kinds, global_values, i64_global_values, i32_local_values,
+    i64_local_values, -1, i64_results,
   )
   if computed >= 0L {
     computed
@@ -619,8 +618,8 @@ fn gc_run_direct_i64_body_value(
 fn gc_run_constant_i64_results(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
-  imported : Int,
-  body_count : Int,
+  imported : Int32,
+  body_count : Int32,
 ) -> Array[Int64] {
   let immutable_i32 : Array[Int64] = []
   let immutable_i64 : Array[Int64] = []
@@ -636,7 +635,9 @@ fn gc_run_constant_i64_results(
   while d < m.globals.length() {
     let entry = m.globals[d]
     if entry.length() >= 2 && entry[1].to_int() == 0x00 {
-      immutable_i32[imported_globals + d] = gc_run_global_entry_value(entry, false)
+      immutable_i32[imported_globals + d] = gc_run_global_entry_value(
+        entry, false,
+      )
       immutable_i64[imported_globals + d] = gc_run_i64_global_entry_value(
         entry, false,
       )
@@ -660,8 +661,8 @@ fn gc_run_constant_i64_results(
 fn gc_run_direct_i64_results(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
-  imported : Int,
-  body_count : Int,
+  imported : Int32,
+  body_count : Int32,
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
 ) -> Array[Int64] {
@@ -703,7 +704,7 @@ fn gc_run_direct_i64_results(
 /// 都返回 -1。
 fn gc_run_direct_i64_result_at(
   i64_results : Array[Int64],
-  target : Int,
+  target : Int32,
 ) -> Int64 {
   if target >= 0 && target < i64_results.length() {
     i64_results[target]
@@ -716,14 +717,14 @@ fn gc_run_direct_i64_result_at(
 /// 配对每个结构化控制指令到其 `end` 下标。解码器已保证 `block`/`loop`/
 /// `if` 的配对，这里只重建区间，不重复校验。C45 用它判定调用点被哪些
 /// 循环包围。
-fn gc_run_open_ends(instrs : Array[@wasm.Instr]) -> Array[Int] {
-  let open_ends : Array[Int] = []
+fn gc_run_open_ends(instrs : Array[@wasm.Instr]) -> Array[Int32] {
+  let open_ends : Array[Int32] = []
   let mut i = 0
   while i < instrs.length() {
     open_ends.push(-1)
     i = i + 1
   }
-  let starts : Array[Int] = []
+  let starts : Array[Int32] = []
   let mut k = 0
   while k < instrs.length() {
     let op = instrs[k].opcode
@@ -761,14 +762,14 @@ fn gc_run_open_ends(instrs : Array[@wasm.Instr]) -> Array[Int] {
 /// 溢出或值超出对应范围）时返回 (-1, -1)。
 fn gc_run_literal_window_value(
   instrs : Array[@wasm.Instr],
-  k : Int,
+  k : Int32,
   stable_i32 : Array[Int64],
   stable_i64 : Array[Int64],
   condition_i32 : Array[Int64],
   condition_i64 : Array[Int64],
   constant_i64_results : Array[Int64],
   calls : GcRunCallContext,
-) -> (Int64, Int) {
+) -> (Int64, Int32) {
   if k <= 0 || k > instrs.length() {
     return (-1L, -1)
   }
@@ -794,11 +795,17 @@ fn gc_run_literal_window_value(
       } else {
         return (-1L, -1)
       }
-    } else if op == 0x45 || op == 0x50 || op == 0xAC || op == 0xAD ||
-      op == 0xA7 || (op >= 0xC2 && op <= 0xC4) {
+    } else if op == 0x45 ||
+      op == 0x50 ||
+      op == 0xAC ||
+      op == 0xAD ||
+      op == 0xA7 ||
+      (op >= 0xC2 && op <= 0xC4) {
       ()
-    } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x51 && op <= 0x5A) ||
-      (op >= 0x6A && op <= 0x78) || (op >= 0x7C && op <= 0x8A) {
+    } else if (op >= 0x46 && op <= 0x4F) ||
+      (op >= 0x51 && op <= 0x5A) ||
+      (op >= 0x6A && op <= 0x78) ||
+      (op >= 0x7C && op <= 0x8A) {
       need = need + 1
     } else {
       return (-1L, -1)
@@ -807,7 +814,7 @@ fn gc_run_literal_window_value(
   }
   let start = i + 1
   let stack : Array[Int64] = []
-  let kinds : Array[Int] = []
+  let kinds : Array[Int32] = []
   let mut sp = 0
   let mut failed = false
   let mut j = start
@@ -837,7 +844,7 @@ fn gc_run_literal_window_value(
       }
     } else if op == 0x42 {
       match instrs[j].imm {
-        @wasm.Imm::I64(value) => {
+        @wasm.Imm::I64(value) =>
           if value < 0L {
             failed = true
           } else {
@@ -853,7 +860,6 @@ fn gc_run_literal_window_value(
             }
             sp = sp + 1
           }
-        }
         _ => failed = true
       }
     } else if op == 0x10 {
@@ -902,8 +908,7 @@ fn gc_run_literal_window_value(
             failed = true
           } else {
             let value = gc_run_call_context_value(
-              calls, target, args_i32, args_i64, condition_i32,
-              condition_i64, constant_i64_results,
+              calls, target, args_i32, args_i64, condition_i32, condition_i64, constant_i64_results,
             )
             if value < 0L {
               failed = true
@@ -944,7 +949,8 @@ fn gc_run_literal_window_value(
     } else if op == 0x23 {
       match instrs[j].imm {
         @wasm.Imm::Idx(source) =>
-          if source >= 0 && source < condition_i32.length() &&
+          if source >= 0 &&
+            source < condition_i32.length() &&
             condition_i32[source] >= 0L {
             let value = condition_i32[source]
             if sp < stack.length() {
@@ -958,7 +964,8 @@ fn gc_run_literal_window_value(
               kinds.push(1)
             }
             sp = sp + 1
-          } else if source >= 0 && source < condition_i64.length() &&
+          } else if source >= 0 &&
+            source < condition_i64.length() &&
             condition_i64[source] >= 0L {
             let value = condition_i64[source]
             if sp < stack.length() {
@@ -980,7 +987,8 @@ fn gc_run_literal_window_value(
     } else if op == 0x20 {
       match instrs[j].imm {
         @wasm.Imm::Idx(source) =>
-          if source >= 0 && source < stable_i32.length() &&
+          if source >= 0 &&
+            source < stable_i32.length() &&
             stable_i32[source] >= 0L {
             let value = stable_i32[source]
             if sp < stack.length() {
@@ -994,7 +1002,8 @@ fn gc_run_literal_window_value(
               kinds.push(1)
             }
             sp = sp + 1
-          } else if source >= 0 && source < stable_i64.length() &&
+          } else if source >= 0 &&
+            source < stable_i64.length() &&
             stable_i64[source] >= 0L {
             let value = stable_i64[source]
             if sp < stack.length() {
@@ -1125,7 +1134,7 @@ fn gc_run_literal_window_value(
 /// 窗口内的直接调用按 `constant_i64_results` 读取常量来源的已知结果。
 fn gc_run_literal_condition(
   instrs : Array[@wasm.Instr],
-  k : Int,
+  k : Int32,
   stable_i32 : Array[Int64],
   stable_i64 : Array[Int64],
   condition_i32 : Array[Int64],
@@ -1155,8 +1164,8 @@ fn gc_run_literal_condition(
     return -1L
   }
   let (value, kind) = gc_run_literal_window_value(
-    instrs, k, stable_i32, stable_i64, condition_i32, condition_i64,
-    constant_i64_results, calls,
+    instrs, k, stable_i32, stable_i64, condition_i32, condition_i64, constant_i64_results,
+    calls,
   )
   if kind != 1 {
     return -1L
@@ -1175,9 +1184,9 @@ fn gc_run_literal_condition(
 /// 给出，未执行臂中的写入不参与建立。
 fn gc_run_local_written_between(
   instrs : Array[@wasm.Instr],
-  lo : Int,
-  hi : Int,
-  target : Int,
+  lo : Int32,
+  hi : Int32,
+  target : Int32,
   reachable : Array[Bool],
 ) -> Bool {
   let mut i = lo
@@ -1203,8 +1212,8 @@ fn gc_run_local_written_between(
 /// 使用汇合值。
 fn gc_run_local_read_before(
   instrs : Array[@wasm.Instr],
-  limit : Int,
-  target : Int,
+  limit : Int32,
+  target : Int32,
 ) -> Bool {
   let mut i = 0
   while i < limit && i < instrs.length() {
@@ -1222,13 +1231,12 @@ fn gc_run_local_read_before(
 ///|
 /// C77：函数首个控制流指令的下标（0x00、0x02..0x0F、0x12..0x15 中最早的
 /// 一条）；没有控制流指令时返回指令数。
-fn gc_run_first_control_index(instrs : Array[@wasm.Instr]) -> Int {
+fn gc_run_first_control_index(instrs : Array[@wasm.Instr]) -> Int32 {
   let n = instrs.length()
   let mut i = 0
   while i < n {
     let op = instrs[i].opcode
-    if op == 0x00 || (op >= 0x02 && op <= 0x0F) ||
-      (op >= 0x12 && op <= 0x15) {
+    if op == 0x00 || (op >= 0x02 && op <= 0x0F) || (op >= 0x12 && op <= 0x15) {
       return i
     }
     i = i + 1
@@ -1254,17 +1262,17 @@ fn gc_run_entry_local_values(
   instrs : Array[@wasm.Instr],
   condition_i32 : Array[Int64],
   condition_i64 : Array[Int64],
-  local_kinds : Array[Int],
-  param_count : Int,
+  local_kinds : Array[Int32],
+  param_count : Int32,
   constant_i64_results : Array[Int64],
   calls : GcRunCallContext,
 ) -> (Array[Int64], Array[Int64]) {
   let entry_end = gc_run_first_control_index(instrs)
   let written : Array[Bool] = []
-  let first_kinds : Array[Int] = []
+  let first_kinds : Array[Int32] = []
   let first_i32 : Array[Int64] = []
   let first_i64 : Array[Int64] = []
-  let state_kinds : Array[Int] = []
+  let state_kinds : Array[Int32] = []
   let state_i32 : Array[Int64] = []
   let state_i64 : Array[Int64] = []
   let conflicts : Array[Bool] = []
@@ -1309,8 +1317,8 @@ fn gc_run_entry_local_values(
             }
             written[target] = true
             let (value, kind) = gc_run_literal_window_value(
-              instrs, w, state_i32, state_i64, condition_i32, condition_i64,
-              constant_i64_results, calls,
+              instrs, w, state_i32, state_i64, condition_i32, condition_i64, constant_i64_results,
+              calls,
             )
             if value < 0L || kind < 0 || kind > 1 {
               conflicts[target] = true
@@ -1354,11 +1362,15 @@ fn gc_run_entry_local_values(
     if written[q] && !conflicts[q] {
       result_i32.push(first_i32[q])
       result_i64.push(first_i64[q])
-    } else if !written[q] && q < local_kinds.length() && q >= param_count &&
+    } else if !written[q] &&
+      q < local_kinds.length() &&
+      q >= param_count &&
       local_kinds[q] == 0x7f {
       result_i32.push(0L)
       result_i64.push(-1L)
-    } else if !written[q] && q < local_kinds.length() && q >= param_count &&
+    } else if !written[q] &&
+      q < local_kinds.length() &&
+      q >= param_count &&
       local_kinds[q] == 0x7e {
       result_i32.push(-1L)
       result_i64.push(0L)
@@ -1405,8 +1417,8 @@ fn gc_run_stable_local_values(
   entry_i32 : Array[Int64],
   entry_i64 : Array[Int64],
   reachable : Array[Bool],
-  local_kinds : Array[Int],
-  param_count : Int,
+  local_kinds : Array[Int32],
+  param_count : Int32,
   constant_i64_results : Array[Int64],
   calls : GcRunCallContext,
 ) -> (Array[Int64], Array[Int64]) {
@@ -1437,7 +1449,7 @@ fn gc_run_stable_local_values(
   let stable_i64 : Array[Int64] = []
   let conflicts : Array[Bool] = []
   let entry_written : Array[Bool] = []
-  let kinds : Array[Int] = []
+  let kinds : Array[Int32] = []
   let mut l = 0
   while l < written.length() {
     stable_i32.push(-1L)
@@ -1455,14 +1467,16 @@ fn gc_run_stable_local_values(
     if op == 0x21 || op == 0x22 {
       match instrs[w].imm {
         @wasm.Imm::Idx(target) =>
-          if target >= 0 && target < written.length() &&
-            w < reachable.length() && reachable[w] {
+          if target >= 0 &&
+            target < written.length() &&
+            w < reachable.length() &&
+            reachable[w] {
             if w < entry_end {
               entry_written[target] = true
             }
             let (value, kind) = gc_run_literal_window_value(
-              instrs, w, no_stable_i32, no_stable_i64, condition_i32,
-              condition_i64, constant_i64_results, calls,
+              instrs, w, no_stable_i32, no_stable_i64, condition_i32, condition_i64,
+              constant_i64_results, calls,
             )
             if value < 0L || kind < 0 || kind > 1 {
               conflicts[target] = true
@@ -1495,23 +1509,36 @@ fn gc_run_stable_local_values(
     first_if_end = merge_end
     if merge_end >= 0 {
       first_if_cond = gc_run_literal_condition(
-        instrs, entry_end, entry_i32, entry_i64, condition_i32, condition_i64,
-        constant_i64_results, calls,
+        instrs, entry_end, entry_i32, entry_i64, condition_i32, condition_i64, constant_i64_results,
+        calls,
       )
     }
   }
   let mut q = 0
   while q < written.length() {
     let mut established = entry_written[q]
-    if !established && first_if_end >= 0 &&
+    if !established &&
+      first_if_end >= 0 &&
       !gc_run_local_read_before(instrs, first_if_end, q) {
-      let then_hi = if first_if_else >= 0 { first_if_else } else { first_if_end }
+      let then_hi = if first_if_else >= 0 {
+        first_if_else
+      } else {
+        first_if_end
+      }
       let then_writes = gc_run_local_written_between(
-        instrs, entry_end + 1, then_hi, q, reachable,
+        instrs,
+        entry_end + 1,
+        then_hi,
+        q,
+        reachable,
       )
       let else_writes = first_if_else >= 0 &&
         gc_run_local_written_between(
-          instrs, first_if_else + 1, first_if_end, q, reachable,
+          instrs,
+          first_if_else + 1,
+          first_if_end,
+          q,
+          reachable,
         )
       if first_if_cond == 1L {
         established = then_writes
@@ -1521,11 +1548,14 @@ fn gc_run_stable_local_values(
         established = first_if_else >= 0 && then_writes && else_writes
       }
     }
-    let zero_stable = !conflicts[q] && q < local_kinds.length() &&
+    let zero_stable = !conflicts[q] &&
+      q < local_kinds.length() &&
       q >= param_count &&
-      (kinds[q] < 0 ||
-       (local_kinds[q] == 0x7f && kinds[q] == 1 && stable_i32[q] == 0L) ||
-       (local_kinds[q] == 0x7e && kinds[q] == 0 && stable_i64[q] == 0L))
+      (
+        kinds[q] < 0 ||
+        (local_kinds[q] == 0x7f && kinds[q] == 1 && stable_i32[q] == 0L) ||
+        (local_kinds[q] == 0x7e && kinds[q] == 0 && stable_i64[q] == 0L)
+      )
     if (conflicts[q] || !established) && !zero_stable {
       stable_i32[q] = -1L
       stable_i64[q] = -1L
@@ -1574,7 +1604,7 @@ fn gc_run_reachable_instrs_at(
   stable_i64 : Array[Int64],
   condition_i32 : Array[Int64],
   condition_i64 : Array[Int64],
-  first_at : Int,
+  first_at : Int32,
   first_i32 : Array[Int64],
   first_i64 : Array[Int64],
   constant_i64_results : Array[Int64],
@@ -1607,8 +1637,8 @@ fn gc_run_reachable_instrs_at(
         (stable_i32, stable_i64)
       }
       let condition = gc_run_literal_condition(
-        instrs, k, at_i32, at_i64, condition_i32, condition_i64,
-        constant_i64_results, calls,
+        instrs, k, at_i32, at_i64, condition_i32, condition_i64, constant_i64_results,
+        calls,
       )
       if condition == 0L {
         then_live.push(false)
@@ -1644,13 +1674,19 @@ fn gc_run_reachable_instrs_at(
         (stable_i32, stable_i64)
       }
       if gc_run_literal_condition(
-        instrs, k, at_i32, at_i64, condition_i32, condition_i64,
-        constant_i64_results, calls,
-      ) == 1L {
+          instrs, k, at_i32, at_i64, condition_i32, condition_i64, constant_i64_results,
+          calls,
+        ) ==
+        1L {
         live = false
       }
-    } else if op == 0x00 || op == 0x0C || op == 0x0E || op == 0x0F ||
-      op == 0x12 || op == 0x13 || op == 0x15 {
+    } else if op == 0x00 ||
+      op == 0x0C ||
+      op == 0x0E ||
+      op == 0x0F ||
+      op == 0x12 ||
+      op == 0x13 ||
+      op == 0x15 {
       live = false
     }
     k = k + 1
@@ -1671,8 +1707,16 @@ fn gc_run_reachable_instrs(
   condition_i64 : Array[Int64],
 ) -> Array[Bool] {
   gc_run_reachable_instrs_at(
-    instrs, stable_i32, stable_i64, condition_i32, condition_i64, -1,
-    stable_i32, stable_i64, [], gc_run_empty_call_context(),
+    instrs,
+    stable_i32,
+    stable_i64,
+    condition_i32,
+    condition_i64,
+    -1,
+    stable_i32,
+    stable_i64,
+    [],
+    gc_run_empty_call_context(),
   )
 }
 
@@ -1682,9 +1726,9 @@ fn gc_run_reachable_instrs(
 /// `gc_run_value_at`、i64 局部按纯 i64 窗口求值。
 fn gc_run_loop_prefix_write(
   instrs : Array[@wasm.Instr],
-  w : Int,
-  local_kinds : Array[Int],
-  param_count : Int,
+  w : Int32,
+  local_kinds : Array[Int32],
+  param_count : Int32,
   i32_state : Array[Int64],
   i64_state : Array[Int64],
   global_values : Array[Int64],
@@ -1712,8 +1756,15 @@ fn gc_run_loop_prefix_write(
           i64_state[target] = -1L
         } else if local_kinds[target] == 0x7e {
           let value = gc_run_i64_expression_value(
-            instrs, w - 1, local_kinds, global_values, i64_global_values,
-            i32_state, i64_state, -1, i64_results,
+            instrs,
+            w - 1,
+            local_kinds,
+            global_values,
+            i64_global_values,
+            i32_state,
+            i64_state,
+            -1,
+            i64_results,
           )
           i64_state[target] = if value >= 0L { value } else { -1L }
           i32_state[target] = -1L
@@ -1729,9 +1780,13 @@ fn gc_run_loop_prefix_write(
 ///|
 /// C47：循环体前缀不允许的结构控制除 void `if` 外都使扫描失败：`block`、
 /// `loop`、`else`、`end`、分支、跳转、尾/间接/函数引用调用与尾调用环。
-fn gc_run_loop_prefix_op_forbidden(op : Int) -> Bool {
-  (op >= 0x02 && op <= 0x03) || op == 0x05 || (op >= 0x0B && op <= 0x0F) ||
-  (op >= 0x11 && op <= 0x15) || op == 0xD5 || op == 0xD6
+fn gc_run_loop_prefix_op_forbidden(op : Int32) -> Bool {
+  (op >= 0x02 && op <= 0x03) ||
+  op == 0x05 ||
+  (op >= 0x0B && op <= 0x0F) ||
+  (op >= 0x11 && op <= 0x15) ||
+  op == 0xD5 ||
+  op == 0xD6
 }
 
 ///|
@@ -1740,10 +1795,10 @@ fn gc_run_loop_prefix_op_forbidden(op : Int) -> Bool {
 /// 其他结构控制、分支与跳转拒绝。深度超过 64 时 fail-closed 返回 false。
 fn gc_run_loop_prefix_shape_ok(
   instrs : Array[@wasm.Instr],
-  start : Int,
-  end : Int,
-  open_ends : Array[Int],
-  depth : Int,
+  start : Int32,
+  end : Int32,
+  open_ends : Array[Int32],
+  depth : Int32,
 ) -> Bool {
   if depth > 64 {
     return false
@@ -1780,13 +1835,22 @@ fn gc_run_loop_prefix_shape_ok(
       }
       let then_end = if else_at >= 0 { else_at } else { e }
       if !gc_run_loop_prefix_shape_ok(
-        instrs, q + 1, then_end, open_ends, depth + 1,
-      ) {
+          instrs,
+          q + 1,
+          then_end,
+          open_ends,
+          depth + 1,
+        ) {
         return false
       }
-      if else_at >= 0 && !gc_run_loop_prefix_shape_ok(
-        instrs, else_at + 1, e, open_ends, depth + 1,
-      ) {
+      if else_at >= 0 &&
+        !gc_run_loop_prefix_shape_ok(
+          instrs,
+          else_at + 1,
+          e,
+          open_ends,
+          depth + 1,
+        ) {
         return false
       }
       q = e + 1
@@ -1804,7 +1868,7 @@ fn gc_run_loop_prefix_shape_ok(
 /// 局部且值相同则采用该值；无 `else` 时 then 臂未写或写入汇合前相同值则
 /// 保留原值；其余情况置为未知。
 fn gc_run_loop_prefix_merge(
-  local_kinds : Array[Int],
+  local_kinds : Array[Int32],
   base_i32 : Array[Int64],
   base_i64 : Array[Int64],
   then_i32 : Array[Int64],
@@ -1869,16 +1933,16 @@ fn gc_run_loop_prefix_merge(
 /// `open_ends` 跳过，因此多层汇合可以逐层生效。
 fn gc_run_loop_prefix_range(
   instrs : Array[@wasm.Instr],
-  start : Int,
-  end : Int,
-  local_kinds : Array[Int],
-  param_count : Int,
+  start : Int32,
+  end : Int32,
+  local_kinds : Array[Int32],
+  param_count : Int32,
   base_i32 : Array[Int64],
   base_i64 : Array[Int64],
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
   i64_results : Array[Int64],
-  open_ends : Array[Int],
+  open_ends : Array[Int32],
 ) -> (Array[Int64], Array[Int64], Array[Bool]) {
   let n = local_kinds.length()
   let written = Array::make(n, false)
@@ -1904,14 +1968,30 @@ fn gc_run_loop_prefix_range(
       }
       let then_end = if else_at >= 0 { else_at } else { e }
       let (then_i32, then_i64, then_written) = gc_run_loop_prefix_range(
-        instrs, w + 1, then_end, local_kinds, param_count,
-        i32_state, i64_state, global_values, i64_global_values, i64_results,
+        instrs,
+        w + 1,
+        then_end,
+        local_kinds,
+        param_count,
+        i32_state,
+        i64_state,
+        global_values,
+        i64_global_values,
+        i64_results,
         open_ends,
       )
       let (else_i32, else_i64, else_written) = if else_at >= 0 {
         gc_run_loop_prefix_range(
-          instrs, else_at + 1, e, local_kinds, param_count,
-          i32_state, i64_state, global_values, i64_global_values, i64_results,
+          instrs,
+          else_at + 1,
+          e,
+          local_kinds,
+          param_count,
+          i32_state,
+          i64_state,
+          global_values,
+          i64_global_values,
+          i64_results,
           open_ends,
         )
       } else {
@@ -1922,9 +2002,15 @@ fn gc_run_loop_prefix_range(
         )
       }
       let (merged_i32, merged_i64) = gc_run_loop_prefix_merge(
-        local_kinds, i32_state, i64_state,
-        then_i32, then_i64, then_written,
-        else_i32, else_i64, else_written,
+        local_kinds,
+        i32_state,
+        i64_state,
+        then_i32,
+        then_i64,
+        then_written,
+        else_i32,
+        else_i64,
+        else_written,
         else_at >= 0,
       )
       i32_state = merged_i32
@@ -1939,8 +2025,8 @@ fn gc_run_loop_prefix_range(
       w = e + 1
     } else {
       gc_run_loop_prefix_write(
-        instrs, w, local_kinds, param_count, i32_state, i64_state,
-        global_values, i64_global_values, i64_results, written,
+        instrs, w, local_kinds, param_count, i32_state, i64_state, global_values,
+        i64_global_values, i64_results, written,
       )
       w = w + 1
     }
@@ -1959,15 +2045,15 @@ fn gc_run_loop_prefix_range(
 /// 数组表示调用点不在可分析的循环体前缀内。
 fn gc_run_loop_prefix_values(
   instrs : Array[@wasm.Instr],
-  call_index : Int,
-  local_kinds : Array[Int],
-  param_count : Int,
+  call_index : Int32,
+  local_kinds : Array[Int32],
+  param_count : Int32,
   caller_values : Array[Int64],
   caller_i64_values : Array[Int64],
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
   i64_results : Array[Int64],
-  open_ends : Array[Int],
+  open_ends : Array[Int32],
 ) -> (Array[Int64], Array[Int64]) {
   let mut innermost = -1
   let mut k = 0
@@ -1981,8 +2067,12 @@ fn gc_run_loop_prefix_values(
     return ([], [])
   }
   if !gc_run_loop_prefix_shape_ok(
-    instrs, innermost + 1, call_index, open_ends, 0,
-  ) {
+      instrs,
+      innermost + 1,
+      call_index,
+      open_ends,
+      0,
+    ) {
     return ([], [])
   }
   let i32_state = gc_run_copy_values(caller_values)
@@ -2009,8 +2099,16 @@ fn gc_run_loop_prefix_values(
     h = h + 1
   }
   let (prefix_i32, prefix_i64, _) = gc_run_loop_prefix_range(
-    instrs, innermost + 1, call_index, local_kinds, param_count,
-    i32_state, i64_state, global_values, i64_global_values, i64_results,
+    instrs,
+    innermost + 1,
+    call_index,
+    local_kinds,
+    param_count,
+    i32_state,
+    i64_state,
+    global_values,
+    i64_global_values,
+    i64_results,
     open_ends,
   )
   (prefix_i32, prefix_i64)
@@ -2024,7 +2122,7 @@ fn gc_run_loop_prefix_values(
 fn gc_run_known_params(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
-  body_index : Int,
+  body_index : Int32,
   arguments : Array[String],
 ) -> Array[Int64] {
   let kinds = gc_run_param_kinds(graph, m, body_index)
@@ -2037,7 +2135,8 @@ fn gc_run_known_params(
         Some(parsed) =>
           if kinds[i] == 0x7f && parsed >= 0L && parsed <= 2147483647L {
             value = parsed
-          } else if kinds[i] == 0x7e && parsed >= 0L &&
+          } else if kinds[i] == 0x7e &&
+            parsed >= 0L &&
             parsed <= 9223372036854775807L {
             value = parsed
           }
@@ -2059,16 +2158,22 @@ fn gc_run_known_params(
 /// `i32.eqz`（0x45）、`i64.eqz`（0x50）、`i64.extend_i32_s/u`（0xAC/0xAD）
 /// 与 `i64.extend8_s` 到 `i64.extend32_s`（0xC2..0xC4）弹一个压一个。
 /// 其他操作码返回 (-1, -1)，表示不能作为实参窗口的一部分。
-fn gc_run_arg_window_effect(op : Int) -> (Int, Int) {
+fn gc_run_arg_window_effect(op : Int32) -> (Int32, Int32) {
   if op == 0x41 || op == 0x42 || op == 0x20 || op == 0x23 {
     (0, 1)
   } else if op == 0x21 {
     (1, 0)
-  } else if op == 0x22 || op == 0x45 || op == 0x50 || op == 0xAC ||
-    op == 0xAD || (op >= 0xC2 && op <= 0xC4) {
+  } else if op == 0x22 ||
+    op == 0x45 ||
+    op == 0x50 ||
+    op == 0xAC ||
+    op == 0xAD ||
+    (op >= 0xC2 && op <= 0xC4) {
     (1, 1)
-  } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x51 && op <= 0x5A) ||
-    (op >= 0x6A && op <= 0x78) || (op >= 0x7C && op <= 0x8A) {
+  } else if (op >= 0x46 && op <= 0x4F) ||
+    (op >= 0x51 && op <= 0x5A) ||
+    (op >= 0x6A && op <= 0x78) ||
+    (op >= 0x7C && op <= 0x8A) {
     (2, 1)
   } else {
     (-1, -1)
@@ -2108,7 +2213,8 @@ fn gc_run_known_global_values(
   let mut defined = 0
   for entry in m.globals {
     let index = imported + defined
-    let allow_mutable = index >= 0 && index < blocked.length() &&
+    let allow_mutable = index >= 0 &&
+      index < blocked.length() &&
       !blocked[index]
     values.push(gc_run_global_entry_value(entry, allow_mutable))
     defined = defined + 1
@@ -2181,14 +2287,12 @@ fn gc_run_table_reads(m : @wasm.Module) -> Bool {
 /// 重复项不合并。
 priv struct GcRunElementTargets {
   ok : Bool
-  values : Array[Int]
+  values : Array[Int32]
 }
 
 ///|
-fn gc_run_element_uleb32(r : @wasm.Reader) -> Int {
-  let value = @wasm.read_uleb32(r) catch {
-    _ => return -1
-  }
+fn gc_run_element_uleb32(r : @wasm.Reader) -> Int32 {
+  let value = @wasm.read_uleb32(r) catch { _ => return -1 }
   value.reinterpret_as_int()
 }
 
@@ -2196,9 +2300,7 @@ fn gc_run_element_uleb32(r : @wasm.Reader) -> Int {
 fn gc_run_skip_element_s33(r : @wasm.Reader) -> Bool {
   let mut i = 0
   while i < 5 {
-    let byte = r.read_byte() catch {
-      _ => return false
-    }
+    let byte = r.read_byte() catch { _ => return false }
     if (byte.to_int() & 0x80) == 0 {
       return true
     }
@@ -2213,20 +2315,14 @@ fn gc_run_skip_element_s33(r : @wasm.Reader) -> Bool {
 /// 操作码按解析失败返回，调用方回退为全函数体扫描。
 fn gc_run_skip_element_offset(r : @wasm.Reader) -> Bool {
   while true {
-    let op = r.read_byte() catch {
-      _ => return false
-    }
+    let op = r.read_byte() catch { _ => return false }
     let opcode = op.to_int()
     if opcode == 0x0B {
       return true
     } else if opcode == 0x41 {
-      let _ = @wasm.read_sleb32(r) catch {
-        _ => return false
-      }
+      let _ = @wasm.read_sleb32(r) catch { _ => return false }
     } else if opcode == 0x23 {
-      let _ = @wasm.read_uleb32(r) catch {
-        _ => return false
-      }
+      let _ = @wasm.read_uleb32(r) catch { _ => return false }
     } else if opcode == 0x6A || opcode == 0x6B || opcode == 0x6C {
       ()
     } else {
@@ -2238,17 +2334,13 @@ fn gc_run_skip_element_offset(r : @wasm.Reader) -> Bool {
 
 ///|
 fn gc_run_skip_element_kind(r : @wasm.Reader) -> Bool {
-  let kind = r.read_byte() catch {
-    _ => return false
-  }
+  let kind = r.read_byte() catch { _ => return false }
   kind.to_int() == 0x00
 }
 
 ///|
 fn gc_run_skip_element_reftype(r : @wasm.Reader) -> Bool {
-  let byte = r.read_byte() catch {
-    _ => return false
-  }
+  let byte = r.read_byte() catch { _ => return false }
   let value = byte.to_int()
   if value == 0x70 || value == 0x6F {
     true
@@ -2262,7 +2354,7 @@ fn gc_run_skip_element_reftype(r : @wasm.Reader) -> Bool {
 ///|
 fn gc_run_element_funcs(
   r : @wasm.Reader,
-  values : Array[Int],
+  values : Array[Int32],
   expressions : Bool,
 ) -> Bool {
   let count = gc_run_element_uleb32(r)
@@ -2272,9 +2364,7 @@ fn gc_run_element_funcs(
   let mut i = 0
   while i < count {
     if expressions {
-      let op = r.read_byte() catch {
-        _ => return false
-      }
+      let op = r.read_byte() catch { _ => return false }
       let opcode = op.to_int()
       if opcode == 0xD2 {
         let index = gc_run_element_uleb32(r)
@@ -2294,9 +2384,7 @@ fn gc_run_element_funcs(
       } else {
         return false
       }
-      let end = r.read_byte() catch {
-        _ => return false
-      }
+      let end = r.read_byte() catch { _ => return false }
       if end.to_int() != 0x0B {
         return false
       }
@@ -2323,9 +2411,9 @@ fn gc_run_element_funcs(
 /// 已按 LF-E002 拒绝（`skip_const_expr_abs` 与 `check_reftype_byte`），
 /// 不会到达这里；解析器只接受上述三种引用构造，其余可解码表达式
 /// （数值常量、`block` 等）仍按解析失败返回，入口闭包回退为全函数体
-/// 扫描。逐类边界与外部校验差分见 `docs/GC-PHASE-C96-BASELINE.md`。
+/// 扫描。逐类边界与外部校验差分由 C96 基线检查覆盖。
 fn gc_run_element_targets(m : @wasm.Module) -> GcRunElementTargets {
-  let values : Array[Int] = []
+  let values : Array[Int32] = []
   let mut payload = b""
   let mut found = false
   for (id, bytes) in m.passthrough {
@@ -2335,33 +2423,33 @@ fn gc_run_element_targets(m : @wasm.Module) -> GcRunElementTargets {
     }
   }
   if !found {
-    return { ok: true, values: values }
+    return { ok: true, values, }
   }
   let r = @wasm.Reader::new(payload)
   let count = gc_run_element_uleb32(r)
   if count < 0 {
-    return { ok: false, values: values }
+    return { ok: false, values, }
   }
   let mut i = 0
   while i < count {
     let flags = gc_run_element_uleb32(r)
     if flags < 0 {
-      return { ok: false, values: values }
+      return { ok: false, values, }
     }
     let mut ok = true
     if flags == 0 {
       ok = gc_run_skip_element_offset(r) &&
         gc_run_element_funcs(r, values, false)
     } else if flags == 1 {
-      ok = gc_run_skip_element_kind(r) &&
-        gc_run_element_funcs(r, values, false)
+      ok = gc_run_skip_element_kind(r) && gc_run_element_funcs(r, values, false)
     } else if flags == 2 {
       let table_index = gc_run_element_uleb32(r)
-      ok = table_index >= 0 && gc_run_skip_element_offset(r) &&
-        gc_run_skip_element_kind(r) && gc_run_element_funcs(r, values, false)
-    } else if flags == 3 {
-      ok = gc_run_skip_element_kind(r) &&
+      ok = table_index >= 0 &&
+        gc_run_skip_element_offset(r) &&
+        gc_run_skip_element_kind(r) &&
         gc_run_element_funcs(r, values, false)
+    } else if flags == 3 {
+      ok = gc_run_skip_element_kind(r) && gc_run_element_funcs(r, values, false)
     } else if flags == 4 {
       ok = gc_run_skip_element_offset(r) &&
         gc_run_element_funcs(r, values, true)
@@ -2370,7 +2458,8 @@ fn gc_run_element_targets(m : @wasm.Module) -> GcRunElementTargets {
         gc_run_element_funcs(r, values, true)
     } else if flags == 6 {
       let table_index = gc_run_element_uleb32(r)
-      ok = table_index >= 0 && gc_run_skip_element_offset(r) &&
+      ok = table_index >= 0 &&
+        gc_run_skip_element_offset(r) &&
         gc_run_skip_element_reftype(r) &&
         gc_run_element_funcs(r, values, true)
     } else if flags == 7 {
@@ -2380,14 +2469,14 @@ fn gc_run_element_targets(m : @wasm.Module) -> GcRunElementTargets {
       ok = false
     }
     if !ok {
-      return { ok: false, values: values }
+      return { ok: false, values, }
     }
     i = i + 1
   }
   if !r.at_end() {
-    return { ok: false, values: values }
+    return { ok: false, values, }
   }
-  { ok: true, values: values }
+  { ok: true, values, }
 }
 
 ///|
@@ -2398,7 +2487,7 @@ fn gc_run_element_targets(m : @wasm.Module) -> GcRunElementTargets {
 /// `ok=false`，调用方按前提失败处理。
 priv struct GcRunGlobalRefTargets {
   ok : Bool
-  values : Array[Int]
+  values : Array[Int32]
 }
 
 ///|
@@ -2415,75 +2504,63 @@ fn gc_run_global_entry_has_d2(entry : Bytes) -> Bool {
 
 ///|
 fn gc_run_global_ref_targets(m : @wasm.Module) -> GcRunGlobalRefTargets {
-  let values : Array[Int] = []
+  let values : Array[Int32] = []
   for entry in m.globals {
     if gc_run_global_entry_has_d2(entry) {
       let r = @wasm.Reader::new(entry)
-      let type_byte = r.read_byte() catch {
-        _ => return { ok: false, values: values }
-      }
+      let type_byte = r.read_byte() catch { _ => return { ok: false, values, } }
       let type_code = type_byte.to_int()
       if type_code == 0x63 || type_code == 0x64 {
         if !gc_run_skip_element_s33(r) {
-          return { ok: false, values: values }
+          return { ok: false, values, }
         }
       }
-      let _ = r.read_byte() catch {
-        _ => return { ok: false, values: values }
-      }
+      let _ = r.read_byte() catch { _ => return { ok: false, values, } }
       let mut ended = false
       while !ended {
-        let op = r.read_byte() catch {
-          _ => return { ok: false, values: values }
-        }
+        let op = r.read_byte() catch { _ => return { ok: false, values, } }
         let opcode = op.to_int()
         if opcode == 0x0B {
           ended = true
         } else if opcode == 0x41 {
           let _ = @wasm.read_sleb32(r) catch {
-            _ => return { ok: false, values: values }
+            _ => return { ok: false, values, }
           }
         } else if opcode == 0x42 {
           let _ = @wasm.read_sleb64(r) catch {
-            _ => return { ok: false, values: values }
+            _ => return { ok: false, values, }
           }
         } else if opcode == 0x43 {
-          let _ = r.read_bytes(4) catch {
-            _ => return { ok: false, values: values }
-          }
+          let _ = r.read_bytes(4) catch { _ => return { ok: false, values, } }
         } else if opcode == 0x44 {
-          let _ = r.read_bytes(8) catch {
-            _ => return { ok: false, values: values }
-          }
+          let _ = r.read_bytes(8) catch { _ => return { ok: false, values, } }
         } else if opcode == 0x23 {
           let index = gc_run_element_uleb32(r)
           if index < 0 {
-            return { ok: false, values: values }
+            return { ok: false, values, }
           }
         } else if opcode == 0xD0 {
           if !gc_run_skip_element_s33(r) {
-            return { ok: false, values: values }
+            return { ok: false, values, }
           }
         } else if opcode == 0xD2 {
           let index = gc_run_element_uleb32(r)
           if index < 0 {
-            return { ok: false, values: values }
+            return { ok: false, values, }
           }
           values.push(index)
         } else if opcode == 0x02 || opcode == 0x03 || opcode == 0x04 {
-          let _ = r.read_byte() catch {
-            _ => return { ok: false, values: values }
-          }
+          let _ = r.read_byte() catch { _ => return { ok: false, values, } }
         } else {
-          return { ok: false, values: values }
+          return { ok: false, values, }
         }
       }
       if !r.at_end() {
-        return { ok: false, values: values }
+        return { ok: false, values, }
       }
     }
   }
-  { ok: true, values: values }
+  { ok: true, values, }
 }
 
 ///|
@@ -2495,7 +2572,7 @@ fn gc_run_global_ref_targets(m : @wasm.Module) -> GcRunGlobalRefTargets {
 /// 处理。
 priv struct GcRunTableRefTargets {
   ok : Bool
-  values : Array[Int]
+  values : Array[Int32]
 }
 
 ///|
@@ -2504,34 +2581,21 @@ priv struct GcRunTableRefTargets {
 /// 跳过带块类型的 `block`/`loop`/`if` 与 0xCC，这里不接受它们：返回
 /// `false` 使前提失败，回退为全函数体扫描。C96 起 GC 构造与转换操作码
 /// 在常量表达式扫描处保持 LF-E002，本函数不增加类别。
-fn gc_run_table_init_targets(
-  r : @wasm.Reader,
-  values : Array[Int],
-) -> Bool {
+fn gc_run_table_init_targets(r : @wasm.Reader, values : Array[Int32]) -> Bool {
   let mut ended = false
   while !ended {
-    let op = r.read_byte() catch {
-      _ => return false
-    }
+    let op = r.read_byte() catch { _ => return false }
     let opcode = op.to_int()
     if opcode == 0x0B {
       ended = true
     } else if opcode == 0x41 {
-      let _ = @wasm.read_sleb32(r) catch {
-        _ => return false
-      }
+      let _ = @wasm.read_sleb32(r) catch { _ => return false }
     } else if opcode == 0x42 {
-      let _ = @wasm.read_sleb64(r) catch {
-        _ => return false
-      }
+      let _ = @wasm.read_sleb64(r) catch { _ => return false }
     } else if opcode == 0x43 {
-      let _ = r.read_bytes(4) catch {
-        _ => return false
-      }
+      let _ = r.read_bytes(4) catch { _ => return false }
     } else if opcode == 0x44 {
-      let _ = r.read_bytes(8) catch {
-        _ => return false
-      }
+      let _ = r.read_bytes(8) catch { _ => return false }
     } else if opcode == 0x23 {
       let index = gc_run_element_uleb32(r)
       if index < 0 {
@@ -2558,9 +2622,7 @@ fn gc_run_table_init_targets(
 /// 读取一个 limits（flags 单字节字面量与 min，flags 为 1 时再有 max），
 /// 与模块解码器的 `read_table_limits` 使用同一结构。
 fn gc_run_skip_table_limits(r : @wasm.Reader) -> Bool {
-  let flags = r.read_byte() catch {
-    _ => return false
-  }
+  let flags = r.read_byte() catch { _ => return false }
   let value = flags.to_int()
   if value != 0 && value != 1 {
     return false
@@ -2579,13 +2641,13 @@ fn gc_run_skip_table_limits(r : @wasm.Reader) -> Bool {
 /// 导入表没有初始化表达式，不在此列；不带初始化表达式的定义表只占
 /// 表项。元素类型与 limits 的接受范围与元素段解析一致。
 fn gc_run_table_ref_targets(m : @wasm.Module) -> GcRunTableRefTargets {
-  let values : Array[Int] = []
+  let values : Array[Int32] = []
   for (id, bytes) in m.passthrough {
     if id == 4 {
       let r = @wasm.Reader::new(bytes)
       let count = gc_run_element_uleb32(r)
       if count < 0 {
-        return { ok: false, values: values }
+        return { ok: false, values, }
       }
       let mut i = 0
       while i < count {
@@ -2594,45 +2656,41 @@ fn gc_run_table_ref_targets(m : @wasm.Module) -> GcRunTableRefTargets {
         // 初始化表达式），否则首字节本身就是 reftype。
         let has_init = match r.peek_byte() {
           Some(b) => b.to_int() == 0x40
-          None => return { ok: false, values: values }
+          None => return { ok: false, values, }
         }
         if has_init {
-          let _ = r.read_byte() catch {
-            _ => return { ok: false, values: values }
-          }
+          let _ = r.read_byte() catch { _ => return { ok: false, values, } }
           let reserved = r.read_byte() catch {
-            _ => return { ok: false, values: values }
+            _ => return { ok: false, values, }
           }
           if reserved.to_int() != 0 {
-            return { ok: false, values: values }
+            return { ok: false, values, }
           }
         }
         if !gc_run_skip_element_reftype(r) {
-          return { ok: false, values: values }
+          return { ok: false, values, }
         }
         if !gc_run_skip_table_limits(r) {
-          return { ok: false, values: values }
+          return { ok: false, values, }
         }
-        if has_init &&
-          !gc_run_table_init_targets(r, values) {
-          return { ok: false, values: values }
+        if has_init && !gc_run_table_init_targets(r, values) {
+          return { ok: false, values, }
         }
         i = i + 1
       }
       if !r.at_end() {
-        return { ok: false, values: values }
+        return { ok: false, values, }
       }
     }
   }
-  { ok: true, values: values }
+  { ok: true, values, }
 }
 
 ///|
 fn gc_run_function_entries_are_closed(m : @wasm.Module) -> Bool {
   let has_elements = gc_run_has_element_section(m)
   let accessible = gc_run_table_is_host_accessible(m)
-  let element_entries = has_elements &&
-    (accessible || gc_run_table_reads(m))
+  let element_entries = has_elements && (accessible || gc_run_table_reads(m))
   let table_entries = accessible || gc_run_table_reads(m)
   for body in m.codes {
     for ins in body.instrs {
@@ -2728,7 +2786,8 @@ fn gc_run_reachable_functions(m : @wasm.Module) -> Array[Bool] {
           if ins.opcode == 0x10 || ins.opcode == 0x12 {
             match ins.imm {
               @wasm.Imm::Idx(target) =>
-                if target >= imported && target < total &&
+                if target >= imported &&
+                  target < total &&
                   !reachable[target - imported] {
                   reachable[target - imported] = true
                   changed = true
@@ -2792,7 +2851,10 @@ fn gc_run_blocked_globals(
   let reachable_functions = gc_run_reachable_functions(m)
   let imported = m.imported_global_count()
   let constant_i64_results = gc_run_constant_i64_results(
-    graph, m, m.imported_func_count(), m.codes.length(),
+    graph,
+    m,
+    m.imported_func_count(),
+    m.codes.length(),
   )
   let calls = gc_run_call_context(graph, m)
   let mut changed = true
@@ -2821,8 +2883,11 @@ fn gc_run_blocked_globals(
         known_i64[index] = i64_value
         condition_i32[index] = i32_value
         condition_i64[index] = i64_value
-      } else if entry.length() >= 2 && entry[1].to_int() == 0x01 &&
-        index >= 0 && index < blocked.length() && !blocked[index] {
+      } else if entry.length() >= 2 &&
+        entry[1].to_int() == 0x01 &&
+        index >= 0 &&
+        index < blocked.length() &&
+        !blocked[index] {
         known_i32[index] = gc_run_global_entry_value(entry, true)
         known_i64[index] = gc_run_i64_global_entry_value(entry, true)
         condition_i32[index] = known_i32[index]
@@ -2845,22 +2910,21 @@ fn gc_run_blocked_globals(
       let seed_param_count = if param_count >= 0 { param_count } else { 0 }
       let first_at = gc_run_first_control_index(instrs)
       let (entry_i32, entry_i64) = gc_run_entry_local_values(
-        instrs, condition_i32, condition_i64, local_kinds, seed_param_count,
-        constant_i64_results, calls,
+        instrs, condition_i32, condition_i64, local_kinds, seed_param_count, constant_i64_results,
+        calls,
       )
       let condition_reach = gc_run_reachable_instrs_at(
-        instrs, no_stable_i32, no_stable_i64, condition_i32, condition_i64,
-        first_at, entry_i32, entry_i64, constant_i64_results, calls,
+        instrs, no_stable_i32, no_stable_i64, condition_i32, condition_i64, first_at,
+        entry_i32, entry_i64, constant_i64_results, calls,
       )
       let (stable_i32, stable_i64) = gc_run_stable_local_values(
-        instrs, condition_i32, condition_i64, entry_i32, entry_i64,
-        condition_reach, local_kinds, seed_param_count, constant_i64_results,
-        calls,
+        instrs, condition_i32, condition_i64, entry_i32, entry_i64, condition_reach,
+        local_kinds, seed_param_count, constant_i64_results, calls,
       )
       reachable_codes.push(
         gc_run_reachable_instrs_at(
-          instrs, stable_i32, stable_i64, condition_i32, condition_i64,
-          first_at, entry_i32, entry_i64, constant_i64_results, calls,
+          instrs, stable_i32, stable_i64, condition_i32, condition_i64, first_at,
+          entry_i32, entry_i64, constant_i64_results, calls,
         ),
       )
       r = r + 1
@@ -2872,7 +2936,8 @@ fn gc_run_blocked_globals(
       while c < m.codes.length() {
         let instrs = m.codes[c].instrs
         let reachable = reachable_codes[c]
-        let body_reachable = c >= 0 && c < reachable_functions.length() &&
+        let body_reachable = c >= 0 &&
+          c < reachable_functions.length() &&
           reachable_functions[c]
         let mut j = 0
         while j < instrs.length() {
@@ -2886,7 +2951,11 @@ fn gc_run_blocked_globals(
                   if mutable {
                     let same = j > 0 &&
                       gc_run_global_write_keeps_constant(
-                        instrs, j - 1, entry, known_i32, known_i64,
+                        instrs,
+                        j - 1,
+                        entry,
+                        known_i32,
+                        known_i64,
                         constant_i64_results,
                       )
                     if !same {
@@ -2926,9 +2995,9 @@ fn gc_run_blocked_globals(
 /// 未列出的转换、控制流）都返回 -1。
 fn gc_run_write_expression_start(
   instrs : Array[@wasm.Instr],
-  last : Int,
+  last : Int32,
   constant_i64_results : Array[Int64],
-) -> Int {
+) -> Int32 {
   if last < 0 || last >= instrs.length() {
     return -1
   }
@@ -2953,8 +3022,10 @@ fn gc_run_write_expression_start(
       }
     } else if op == 0x45 || op == 0x50 || op == 0xA7 {
       ()
-    } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x51 && op <= 0x5A) ||
-      (op >= 0x6A && op <= 0x78) || (op >= 0x7C && op <= 0x8A) {
+    } else if (op >= 0x46 && op <= 0x4F) ||
+      (op >= 0x51 && op <= 0x5A) ||
+      (op >= 0x6A && op <= 0x78) ||
+      (op >= 0x7C && op <= 0x8A) {
       need = need + 1
     } else {
       return -1
@@ -2976,12 +3047,12 @@ fn gc_run_write_expression_start(
 /// i32。任一中间值未知、栈效果不符或 `depth` 超过 64 时返回 `(-1, -1)`。
 fn gc_run_write_expression_value(
   instrs : Array[@wasm.Instr],
-  last : Int,
-  depth : Int,
+  last : Int32,
+  depth : Int32,
   known_i32 : Array[Int64],
   known_i64 : Array[Int64],
   constant_i64_results : Array[Int64],
-) -> (Int64, Int) {
+) -> (Int64, Int32) {
   if depth > 64 {
     return (-1L, -1)
   }
@@ -2990,7 +3061,7 @@ fn gc_run_write_expression_value(
     return (-1L, -1)
   }
   let stack : Array[Int64] = []
-  let kinds : Array[Int] = []
+  let kinds : Array[Int32] = []
   let mut sp = 0
   let mut failed = false
   let mut k = start
@@ -3042,7 +3113,12 @@ fn gc_run_write_expression_value(
       match instrs[k].imm {
         @wasm.Imm::Idx(source) => {
           let (value, kind) = gc_run_local_value_before(
-            instrs, k - 1, source, depth + 1, known_i32, known_i64,
+            instrs,
+            k - 1,
+            source,
+            depth + 1,
+            known_i32,
+            known_i64,
             constant_i64_results,
           )
           if value < 0L || (kind != 0 && kind != 1) {
@@ -3066,7 +3142,8 @@ fn gc_run_write_expression_value(
     } else if op == 0x23 {
       match instrs[k].imm {
         @wasm.Imm::Idx(source) =>
-          if source >= 0 && source < known_i32.length() &&
+          if source >= 0 &&
+            source < known_i32.length() &&
             known_i32[source] >= 0L {
             let value = known_i32[source]
             if sp < stack.length() {
@@ -3080,7 +3157,8 @@ fn gc_run_write_expression_value(
               kinds.push(1)
             }
             sp = sp + 1
-          } else if source >= 0 && source < known_i64.length() &&
+          } else if source >= 0 &&
+            source < known_i64.length() &&
             known_i64[source] >= 0L {
             let value = known_i64[source]
             if sp < stack.length() {
@@ -3203,13 +3281,13 @@ fn gc_run_write_expression_value(
 /// 常量来源的已知结果。
 fn gc_run_local_value_before(
   instrs : Array[@wasm.Instr],
-  last : Int,
-  source : Int,
-  depth : Int,
+  last : Int32,
+  source : Int32,
+  depth : Int32,
   known_i32 : Array[Int64],
   known_i64 : Array[Int64],
   constant_i64_results : Array[Int64],
-) -> (Int64, Int) {
+) -> (Int64, Int32) {
   if depth > 64 {
     return (-1L, -1)
   }
@@ -3221,20 +3299,30 @@ fn gc_run_local_value_before(
         @wasm.Imm::Idx(target) =>
           if target == source {
             return gc_run_write_expression_value(
-              instrs, i - 1, depth + 1, known_i32, known_i64,
+              instrs,
+              i - 1,
+              depth + 1,
+              known_i32,
+              known_i64,
               constant_i64_results,
             )
           }
         _ => ()
       }
-    } else if op == 0x00 || (op >= 0x02 && op <= 0x0F) ||
+    } else if op == 0x00 ||
+      (op >= 0x02 && op <= 0x0F) ||
       (op >= 0x12 && op <= 0x15) {
       break
     }
     i = i - 1
   }
   gc_run_entry_local_value(
-    instrs, last + 1, source, depth, known_i32, known_i64,
+    instrs,
+    last + 1,
+    source,
+    depth,
+    known_i32,
+    known_i64,
     constant_i64_results,
   )
 }
@@ -3257,13 +3345,13 @@ fn gc_run_local_value_before(
 /// 的已知结果。
 fn gc_run_entry_local_value(
   instrs : Array[@wasm.Instr],
-  read : Int,
-  source : Int,
-  depth : Int,
+  read : Int32,
+  source : Int32,
+  depth : Int32,
   known_i32 : Array[Int64],
   known_i64 : Array[Int64],
   constant_i64_results : Array[Int64],
-) -> (Int64, Int) {
+) -> (Int64, Int32) {
   if depth > 64 {
     return (-1L, -1)
   }
@@ -3279,8 +3367,7 @@ fn gc_run_entry_local_value(
   let mut i = 0
   while i < n && entry_end == n {
     let op = instrs[i].opcode
-    if op == 0x00 || (op >= 0x02 && op <= 0x0F) ||
-      (op >= 0x12 && op <= 0x15) {
+    if op == 0x00 || (op >= 0x02 && op <= 0x0F) || (op >= 0x12 && op <= 0x15) {
       entry_end = i
     } else {
       i = i + 1
@@ -3293,7 +3380,9 @@ fn gc_run_entry_local_value(
     if op == 0x21 || op == 0x22 {
       match instrs[j].imm {
         @wasm.Imm::Idx(target) =>
-          if target == source && j < entry_end && reachable[j] &&
+          if target == source &&
+            j < entry_end &&
+            reachable[j] &&
             entry_write < 0 {
             entry_write = j
           }
@@ -3306,7 +3395,11 @@ fn gc_run_entry_local_value(
     return (-1L, -1)
   }
   let (value, kind) = gc_run_write_expression_value(
-    instrs, entry_write - 1, depth + 1, known_i32, known_i64,
+    instrs,
+    entry_write - 1,
+    depth + 1,
+    known_i32,
+    known_i64,
     constant_i64_results,
   )
   if value < 0 {
@@ -3320,7 +3413,11 @@ fn gc_run_entry_local_value(
         @wasm.Imm::Idx(target) =>
           if target == source && k != entry_write && reachable[k] {
             let (other, other_kind) = gc_run_write_expression_value(
-              instrs, k - 1, depth + 1, known_i32, known_i64,
+              instrs,
+              k - 1,
+              depth + 1,
+              known_i32,
+              known_i64,
               constant_i64_results,
             )
             if other < 0 || other != value || other_kind != kind {
@@ -3347,7 +3444,7 @@ fn gc_run_entry_local_value(
 /// 依赖可变全局的调用结果不参与，写入窗口内这类调用保持未知。
 fn gc_run_global_write_keeps_constant(
   instrs : Array[@wasm.Instr],
-  last : Int,
+  last : Int32,
   entry : Bytes,
   known_i32 : Array[Int64],
   known_i64 : Array[Int64],
@@ -3380,22 +3477,18 @@ fn gc_run_global_write_keeps_constant(
 /// 常量或中间结果为负、任一操作类型不符、栈深不符、出现其他操作码或
 /// 没有恰好读完整个表达式时返回 -1（未知）。i32 运算按 32 位环绕，
 /// i64 运算沿用 C38 的加法/乘法溢出检查；越界结果保持未知。
-fn gc_run_const_expr_value(expr : Bytes, result_kind : Int) -> Int64 {
+fn gc_run_const_expr_value(expr : Bytes, result_kind : Int32) -> Int64 {
   let r = @wasm.Reader::new(expr)
   let values : Array[Int64] = []
-  let kinds : Array[Int] = []
+  let kinds : Array[Int32] = []
   let mut done = false
   while !done {
-    let b = r.read_byte() catch {
-      _ => return -1L
-    }
+    let b = r.read_byte() catch { _ => return -1L }
     let code = b.to_int()
     if code == 0x0B {
       done = true
     } else if code == 0x41 {
-      let v = @wasm.read_sleb32(r) catch {
-        _ => return -1L
-      }
+      let v = @wasm.read_sleb32(r) catch { _ => return -1L }
       let wrapped = gc_run_wrap_i32(v.to_int64())
       if wrapped < 0L {
         return -1L
@@ -3403,16 +3496,18 @@ fn gc_run_const_expr_value(expr : Bytes, result_kind : Int) -> Int64 {
       values.push(wrapped)
       kinds.push(1)
     } else if code == 0x42 {
-      let v = @wasm.read_sleb64(r) catch {
-        _ => return -1L
-      }
+      let v = @wasm.read_sleb64(r) catch { _ => return -1L }
       if v < 0L {
         return -1L
       }
       values.push(v)
       kinds.push(0)
-    } else if code == 0x6A || code == 0x6B || code == 0x6C ||
-      code == 0x7C || code == 0x7D || code == 0x7E {
+    } else if code == 0x6A ||
+      code == 0x6B ||
+      code == 0x6C ||
+      code == 0x7C ||
+      code == 0x7D ||
+      code == 0x7E {
       let kind = if code < 0x7C { 1 } else { 0 }
       let n = values.length()
       if n < 2 || kinds[n - 1] != kind || kinds[n - 2] != kind {
@@ -3482,7 +3577,8 @@ fn gc_run_known_i64_global_values(
   let mut defined = 0
   for entry in m.globals {
     let index = imported + defined
-    let allow_mutable = index >= 0 && index < blocked.length() &&
+    let allow_mutable = index >= 0 &&
+      index < blocked.length() &&
       !blocked[index]
     values.push(gc_run_i64_global_entry_value(entry, allow_mutable))
     defined = defined + 1
@@ -3577,7 +3673,7 @@ fn gc_run_rotr_i64(a : Int64, b : Int64) -> Int64 {
 /// 时结果为未知；C38 起已知操作数可以是 0..2^31-1，但除数或取余数为 0
 /// 时按运行期 Trap 记为未知。移位量取低 5 位；结果统一按 32 位环绕并只
 /// 保留 0..2^31-1 的已知值。
-fn gc_run_i32_binop(op : Int, a : Int64, b : Int64) -> Int64 {
+fn gc_run_i32_binop(op : Int32, a : Int64, b : Int64) -> Int64 {
   if a < 0L || b < 0L {
     return -1L
   }
@@ -3616,7 +3712,7 @@ fn gc_run_i32_binop(op : Int, a : Int64, b : Int64) -> Int64 {
 /// 小于/大于/小于等于/大于等于。两个操作数都必须是已知值（0..2^31-1），
 /// 此时有符号与无符号比较结果相同；C38 起比较为真返回 1，为假返回 0。
 /// 任一操作数未知时返回 -1。
-fn gc_run_i32_compare(op : Int, a : Int64, b : Int64) -> Int64 {
+fn gc_run_i32_compare(op : Int32, a : Int64, b : Int64) -> Int64 {
   if a < 0L || b < 0L {
     return -1L
   }
@@ -3648,10 +3744,10 @@ fn gc_run_i32_compare(op : Int, a : Int64, b : Int64) -> Int64 {
 /// 实参槽位。
 fn gc_run_argument_window_start(
   instrs : Array[@wasm.Instr],
-  call_index : Int,
-  arity : Int,
+  call_index : Int32,
+  arity : Int32,
   i64_results : Array[Int64],
-) -> Int {
+) -> Int32 {
   let mut need = arity
   let mut start = -1
   let mut i = call_index - 1
@@ -3698,9 +3794,9 @@ fn gc_run_argument_window_start(
 /// 无法闭合时返回 -1。
 fn gc_run_loop_expression_start(
   instrs : Array[@wasm.Instr],
-  last : Int,
+  last : Int32,
   i64_results : Array[Int64],
-) -> Int {
+) -> Int32 {
   if last < 0 || last >= instrs.length() {
     return -1
   }
@@ -3751,11 +3847,11 @@ fn gc_run_loop_expression_start(
 /// 其他操作码、读取 `forbidden_local` 或越界索引时返回 -1。
 fn gc_run_loop_expression_value(
   instrs : Array[@wasm.Instr],
-  last : Int,
-  local_kinds : Array[Int],
+  last : Int32,
+  local_kinds : Array[Int32],
   known_values : Array[Int64],
   global_values : Array[Int64],
-  forbidden_local : Int,
+  forbidden_local : Int32,
   i64_results : Array[Int64],
 ) -> Int64 {
   let start = gc_run_loop_expression_start(instrs, last, i64_results)
@@ -3763,7 +3859,7 @@ fn gc_run_loop_expression_value(
     return -1L
   }
   let stack : Array[Int64] = []
-  let kinds : Array[Int] = []
+  let kinds : Array[Int32] = []
   let window_values : Array[Int64] = []
   let window_written : Array[Bool] = []
   let mut w = 0
@@ -3823,9 +3919,12 @@ fn gc_run_loop_expression_value(
     } else if op == 0x20 {
       match instrs[k].imm {
         @wasm.Imm::Idx(source) =>
-          if source == forbidden_local || source < 0 ||
-            source >= known_values.length() || source >= local_kinds.length() ||
-            source >= window_written.length() || local_kinds[source] != 0x7f {
+          if source == forbidden_local ||
+            source < 0 ||
+            source >= known_values.length() ||
+            source >= local_kinds.length() ||
+            source >= window_written.length() ||
+            local_kinds[source] != 0x7f {
             failed = true
           } else {
             let mut value = known_values[source]
@@ -3853,9 +3952,12 @@ fn gc_run_loop_expression_value(
     } else if op == 0x21 {
       match instrs[k].imm {
         @wasm.Imm::Idx(target) =>
-          if target < 0 || target >= local_kinds.length() ||
-            target >= window_written.length() || target == forbidden_local ||
-            local_kinds[target] != 0x7f || sp < 1 {
+          if target < 0 ||
+            target >= local_kinds.length() ||
+            target >= window_written.length() ||
+            target == forbidden_local ||
+            local_kinds[target] != 0x7f ||
+            sp < 1 {
             failed = true
           } else {
             let value = stack[sp - 1]
@@ -3868,9 +3970,12 @@ fn gc_run_loop_expression_value(
     } else if op == 0x22 {
       match instrs[k].imm {
         @wasm.Imm::Idx(target) =>
-          if target < 0 || target >= local_kinds.length() ||
-            target >= window_written.length() || target == forbidden_local ||
-            local_kinds[target] != 0x7f || sp < 1 {
+          if target < 0 ||
+            target >= local_kinds.length() ||
+            target >= window_written.length() ||
+            target == forbidden_local ||
+            local_kinds[target] != 0x7f ||
+            sp < 1 {
             failed = true
           } else {
             window_written[target] = true
@@ -3881,7 +3986,8 @@ fn gc_run_loop_expression_value(
     } else if op == 0x23 {
       match instrs[k].imm {
         @wasm.Imm::Idx(source) =>
-          if source < 0 || source >= global_values.length() ||
+          if source < 0 ||
+            source >= global_values.length() ||
             global_values[source] < 0L {
             failed = true
           } else {
@@ -3905,7 +4011,13 @@ fn gc_run_loop_expression_value(
         failed = true
       } else {
         let value = stack[sp - 1]
-        stack[sp - 1] = if value < 0L { -1L } else if value == 0L { 1L } else { 0L }
+        stack[sp - 1] = if value < 0L {
+          -1L
+        } else if value == 0L {
+          1L
+        } else {
+          0L
+        }
       }
     } else if op >= 0x46 && op <= 0x4F {
       if sp < 2 || kinds[sp - 1] != 1 || kinds[sp - 2] != 1 {
@@ -3954,9 +4066,9 @@ fn gc_run_loop_expression_value(
 /// 操作码或无法闭合时返回 -1。
 fn gc_run_i64_expression_start(
   instrs : Array[@wasm.Instr],
-  last : Int,
+  last : Int32,
   i64_results : Array[Int64],
-) -> Int {
+) -> Int32 {
   if last < 0 || last >= instrs.length() {
     return -1
   }
@@ -3981,10 +4093,15 @@ fn gc_run_i64_expression_start(
       }
     } else if op == 0x21 {
       need = need + 1
-    } else if op == 0x45 || op == 0x50 || op == 0xAC || op == 0xAD ||
-      op == 0x22 || (op >= 0xC2 && op <= 0xC4) {
+    } else if op == 0x45 ||
+      op == 0x50 ||
+      op == 0xAC ||
+      op == 0xAD ||
+      op == 0x22 ||
+      (op >= 0xC2 && op <= 0xC4) {
       ()
-    } else if (op >= 0x7C && op <= 0x8A) || (op >= 0x46 && op <= 0x5A) ||
+    } else if (op >= 0x7C && op <= 0x8A) ||
+      (op >= 0x46 && op <= 0x5A) ||
       (op >= 0x6A && op <= 0x78) {
       need = need + 1
     } else {
@@ -4002,7 +4119,7 @@ fn gc_run_i64_expression_start(
 /// 检查溢出，减法、取余、位运算、移位、循环移位与除法结果不在 0..2^63-1
 /// 时记为未知。移位量取低 6 位；循环移位在 64 位内环绕，移入符号位的
 /// 结果为未知。
-fn gc_run_i64_binop(op : Int, a : Int64, b : Int64) -> Int64 {
+fn gc_run_i64_binop(op : Int32, a : Int64, b : Int64) -> Int64 {
   if a < 0L || b < 0L {
     return -1L
   }
@@ -4071,7 +4188,7 @@ fn gc_run_i64_binop(op : Int, a : Int64, b : Int64) -> Int64 {
     let n = (b & 63L).to_int()
     if n == 0 {
       a
-    } else if a > (9223372036854775807L >> n) {
+    } else if a > 9223372036854775807L >> n {
       -1L
     } else {
       a << n
@@ -4098,11 +4215,15 @@ fn gc_run_i64_binop(op : Int, a : Int64, b : Int64) -> Int64 {
 /// 到 64 位。C38 起已知操作数可在 0..2^63-1；只在扩展结果仍为非负且在
 /// 0..2^63-1 时才是已知值，低 8/16/32 位的高位为 1（扩展后为负）时
 /// 返回未知。
-fn gc_run_i64_sign_extend(op : Int, a : Int64) -> Int64 {
+fn gc_run_i64_sign_extend(op : Int32, a : Int64) -> Int64 {
   if a < 0L {
     return -1L
   }
-  let limit = if op == 0xC2 { 127L } else if op == 0xC3 { 32767L } else {
+  let limit = if op == 0xC2 {
+    127L
+  } else if op == 0xC3 {
+    32767L
+  } else {
     2147483647L
   }
   if a > limit {
@@ -4116,17 +4237,28 @@ fn gc_run_i64_sign_extend(op : Int, a : Int64) -> Int64 {
 /// i64 比较的窗口折叠：两个操作数都须在 0..2^63-1，C38 起比较为真得 1，
 /// 为假得 0。有符号与无符号比较在非负操作数上结果相同；任一操作数未知
 /// 时返回 -1。
-fn gc_run_i64_compare(op : Int, a : Int64, b : Int64) -> Int64 {
+fn gc_run_i64_compare(op : Int32, a : Int64, b : Int64) -> Int64 {
   if a < 0L || b < 0L {
     return -1L
   }
-  let result = if op == 0x51 { a == b }
-    else if op == 0x52 { a != b }
-    else if op == 0x53 || op == 0x54 { a < b }
-    else if op == 0x55 || op == 0x56 { a > b }
-    else if op == 0x57 || op == 0x58 { a <= b }
-    else { a >= b }
-  if result { 1L } else { 0L }
+  let result = if op == 0x51 {
+    a == b
+  } else if op == 0x52 {
+    a != b
+  } else if op == 0x53 || op == 0x54 {
+    a < b
+  } else if op == 0x55 || op == 0x56 {
+    a > b
+  } else if op == 0x57 || op == 0x58 {
+    a <= b
+  } else {
+    a >= b
+  }
+  if result {
+    1L
+  } else {
+    0L
+  }
 }
 
 ///|
@@ -4147,13 +4279,13 @@ fn gc_run_i64_compare(op : Int, a : Int64, b : Int64) -> Int64 {
 /// -1；循环位置由调用方再拒绝 0，入口直线段的 i64 局部初值接受 0。
 fn gc_run_i64_expression_value(
   instrs : Array[@wasm.Instr],
-  last : Int,
-  local_kinds : Array[Int],
+  last : Int32,
+  local_kinds : Array[Int32],
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
   i32_local_values : Array[Int64],
   i64_local_values : Array[Int64],
-  forbidden_local : Int,
+  forbidden_local : Int32,
   i64_results : Array[Int64],
 ) -> Int64 {
   let start = gc_run_i64_expression_start(instrs, last, i64_results)
@@ -4161,7 +4293,7 @@ fn gc_run_i64_expression_value(
     return -1L
   }
   let stack : Array[Int64] = []
-  let kinds : Array[Int] = []
+  let kinds : Array[Int32] = []
   let window_values : Array[Int64] = []
   let window_written : Array[Bool] = []
   let mut w = 0
@@ -4237,7 +4369,8 @@ fn gc_run_i64_expression_value(
     } else if op == 0x20 {
       match instrs[k].imm {
         @wasm.Imm::Idx(source) =>
-          if source == forbidden_local || source < 0 ||
+          if source == forbidden_local ||
+            source < 0 ||
             source >= local_kinds.length() ||
             source >= window_written.length() {
             failed = true
@@ -4303,8 +4436,10 @@ fn gc_run_i64_expression_value(
     } else if op == 0x21 {
       match instrs[k].imm {
         @wasm.Imm::Idx(target) =>
-          if target < 0 || target >= local_kinds.length() ||
-            target >= window_written.length() || target == forbidden_local ||
+          if target < 0 ||
+            target >= local_kinds.length() ||
+            target >= window_written.length() ||
+            target == forbidden_local ||
             sp < 1 {
             failed = true
           } else {
@@ -4326,8 +4461,10 @@ fn gc_run_i64_expression_value(
     } else if op == 0x22 {
       match instrs[k].imm {
         @wasm.Imm::Idx(target) =>
-          if target < 0 || target >= local_kinds.length() ||
-            target >= window_written.length() || target == forbidden_local ||
+          if target < 0 ||
+            target >= local_kinds.length() ||
+            target >= window_written.length() ||
+            target == forbidden_local ||
             sp < 1 {
             failed = true
           } else {
@@ -4347,7 +4484,8 @@ fn gc_run_i64_expression_value(
     } else if op == 0x23 {
       match instrs[k].imm {
         @wasm.Imm::Idx(source) =>
-          if source < 0 || source >= i64_global_values.length() ||
+          if source < 0 ||
+            source >= i64_global_values.length() ||
             source >= global_values.length() {
             failed = true
           } else if i64_global_values[source] >= 0L {
@@ -4386,7 +4524,13 @@ fn gc_run_i64_expression_value(
         failed = true
       } else {
         let value = stack[sp - 1]
-        stack[sp - 1] = if value < 0L { -1L } else if value == 0L { 1L } else { 0L }
+        stack[sp - 1] = if value < 0L {
+          -1L
+        } else if value == 0L {
+          1L
+        } else {
+          0L
+        }
         kinds[sp - 1] = 1
       }
     } else if op >= 0x46 && op <= 0x4F {
@@ -4414,7 +4558,13 @@ fn gc_run_i64_expression_value(
         failed = true
       } else {
         let value = stack[sp - 1]
-        stack[sp - 1] = if value < 0L { -1L } else if value == 0L { 1L } else { 0L }
+        stack[sp - 1] = if value < 0L {
+          -1L
+        } else if value == 0L {
+          1L
+        } else {
+          0L
+        }
         kinds[sp - 1] = 1
       }
     } else if op >= 0x51 && op <= 0x5A {
@@ -4460,11 +4610,11 @@ fn gc_run_i64_expression_value(
 /// i32）的 `value`，返回新的栈深。
 fn gc_run_slot_push(
   stack : Array[Int64],
-  kinds : Array[Int],
-  sp : Int,
-  kind : Int,
+  kinds : Array[Int32],
+  sp : Int32,
+  kind : Int32,
   value : Int64,
-) -> Int {
+) -> Int32 {
   if sp < stack.length() {
     stack[sp] = value
   } else {
@@ -4504,10 +4654,10 @@ fn gc_run_slot_push(
 /// 嵌套在多级 void `if` 中。
 fn gc_run_call_arguments(
   instrs : Array[@wasm.Instr],
-  call_index : Int,
-  param_kinds : Array[Int],
-  caller_param_kinds : Array[Int],
-  local_kinds : Array[Int],
+  call_index : Int32,
+  param_kinds : Array[Int32],
+  caller_param_kinds : Array[Int32],
+  local_kinds : Array[Int32],
   caller_values : Array[Int64],
   caller_i64_values : Array[Int64],
   global_values : Array[Int64],
@@ -4522,12 +4672,14 @@ fn gc_run_call_arguments(
   if arity <= 0 || call_index <= 0 {
     return arguments
   }
-  let start = gc_run_argument_window_start(instrs, call_index, arity, i64_results)
+  let start = gc_run_argument_window_start(
+    instrs, call_index, arity, i64_results,
+  )
   if start < 0 {
     return arguments
   }
   let caller_params = caller_param_kinds.length()
-  let write_at : Array[Int] = []
+  let write_at : Array[Int32] = []
   let mut w = 0
   while w < local_kinds.length() {
     write_at.push(-1)
@@ -4547,7 +4699,7 @@ fn gc_run_call_arguments(
     }
     wi = wi + 1
   }
-  let last_write : Array[Int] = []
+  let last_write : Array[Int32] = []
   let mut lw = 0
   while lw < local_kinds.length() {
     last_write.push(-1)
@@ -4568,7 +4720,7 @@ fn gc_run_call_arguments(
     lw = lw + 1
   }
   let stack : Array[Int64] = []
-  let kinds : Array[Int] = []
+  let kinds : Array[Int32] = []
   let mut sp = 0
   let mut failed = false
   let mut i = start
@@ -4624,7 +4776,8 @@ fn gc_run_call_arguments(
                 failed = true
               }
               let mut later_write = false
-              if source >= 0 && source < last_write.length() &&
+              if source >= 0 &&
+                source < last_write.length() &&
                 last_write[source] > i {
                 later_write = true
               }
@@ -4634,15 +4787,13 @@ fn gc_run_call_arguments(
                 value = caller_values[source]
               }
               usable = source < caller_params ||
-                ((write_at[source] >= 0 && write_at[source] < i) &&
-                value >= 0L)
+                ((write_at[source] >= 0 && write_at[source] < i) && value >= 0L)
             } else if kind == 0x7e {
               if source < caller_i64_values.length() {
                 value = caller_i64_values[source]
               }
               usable = source < caller_params ||
-                ((write_at[source] >= 0 && write_at[source] < i) &&
-                value >= 0L)
+                ((write_at[source] >= 0 && write_at[source] < i) && value >= 0L)
             } else {
               failed = true
             }
@@ -4659,10 +4810,18 @@ fn gc_run_call_arguments(
     } else if op == 0x23 {
       match instrs[i].imm {
         @wasm.Imm::Idx(source) =>
-          if source >= 0 && source < i64_global_values.length() &&
+          if source >= 0 &&
+            source < i64_global_values.length() &&
             i64_global_values[source] >= 0L {
-            sp = gc_run_slot_push(stack, kinds, sp, 0, i64_global_values[source])
-          } else if source >= 0 && source < global_values.length() &&
+            sp = gc_run_slot_push(
+              stack,
+              kinds,
+              sp,
+              0,
+              i64_global_values[source],
+            )
+          } else if source >= 0 &&
+            source < global_values.length() &&
             global_values[source] >= 0L {
             sp = gc_run_slot_push(stack, kinds, sp, 1, global_values[source])
           } else {
@@ -4685,7 +4844,13 @@ fn gc_run_call_arguments(
         failed = true
       } else {
         let value = stack[sp - 1]
-        stack[sp - 1] = if value < 0L { -1L } else if value == 0L { 1L } else { 0L }
+        stack[sp - 1] = if value < 0L {
+          -1L
+        } else if value == 0L {
+          1L
+        } else {
+          0L
+        }
         kinds[sp - 1] = 1
       }
     } else if op >= 0x46 && op <= 0x4F {
@@ -4711,7 +4876,13 @@ fn gc_run_call_arguments(
         failed = true
       } else {
         let value = stack[sp - 1]
-        stack[sp - 1] = if value < 0L { -1L } else if value == 0L { 1L } else { 0L }
+        stack[sp - 1] = if value < 0L {
+          -1L
+        } else if value == 0L {
+          1L
+        } else {
+          0L
+        }
         kinds[sp - 1] = 1
       }
     } else if op >= 0x51 && op <= 0x5A {
@@ -4776,10 +4947,7 @@ fn gc_run_call_arguments(
 
 ///|
 /// 两个实参元组是否逐分量相等，用于判定单值传播与候选去重。
-fn gc_run_param_tuple_equal(
-  first : Array[Int64],
-  other : Array[Int64],
-) -> Bool {
+fn gc_run_param_tuple_equal(first : Array[Int64], other : Array[Int64]) -> Bool {
   if first.length() != other.length() {
     return false
   }
@@ -4799,7 +4967,7 @@ fn gc_run_param_tuple_equal(
 /// 返回 -1。`local.tee` 向前递归，链式写入不会绕过检查。
 fn gc_run_value_at(
   instrs : Array[@wasm.Instr],
-  index : Int,
+  index : Int32,
   values : Array[Int64],
 ) -> Int64 {
   if index < 0 || index >= instrs.length() {
@@ -4838,13 +5006,10 @@ fn gc_run_value_at(
 /// 无法找到匹配 `end` 时返回 `(-1, -1)`。
 fn gc_run_if_merge_layout(
   instrs : Array[@wasm.Instr],
-  start : Int,
-) -> (Int, Int) {
+  start : Int32,
+) -> (Int32, Int32) {
   match instrs[start].imm {
-    @wasm.Imm::BlockType(value) =>
-      if value.to_int() != 0x40 {
-        return (-1, -1)
-      }
+    @wasm.Imm::BlockType(value) => if value.to_int() != 0x40 { return (-1, -1) }
     _ => return (-1, -1)
   }
   let mut else_pos = -1
@@ -4878,10 +5043,10 @@ fn gc_run_if_merge_layout(
 /// 非参数 i32 局部的右值按 `gc_run_value_at` 求值，未知右值置为未知。
 fn gc_run_merge_write_i32(
   instrs : Array[@wasm.Instr],
-  k : Int,
+  k : Int32,
   values : Array[Int64],
-  local_kinds : Array[Int],
-  param_count : Int,
+  local_kinds : Array[Int32],
+  param_count : Int32,
 ) -> Unit {
   let op = instrs[k].opcode
   if (op == 0x21 || op == 0x22) && k > 0 {
@@ -4916,11 +5081,11 @@ fn gc_run_copy_values(base : Array[Int64]) -> Array[Int64] {
 /// 在一条直线型分支臂上按指令顺序更新 i32 局部状态，返回臂末状态。
 fn gc_run_merge_arm_i32(
   instrs : Array[@wasm.Instr],
-  lo : Int,
-  hi : Int,
+  lo : Int32,
+  hi : Int32,
   base : Array[Int64],
-  local_kinds : Array[Int],
-  param_count : Int,
+  local_kinds : Array[Int32],
+  param_count : Int32,
 ) -> Array[Int64] {
   let arm : Array[Int64] = []
   let mut i = 0
@@ -4952,14 +5117,15 @@ fn gc_run_merge_arm_i32(
 /// 因为该写入可能不支配循环内的读取。`-1` 表示未知，C38 起 0 是已知值。
 fn gc_run_known_local_values(
   instrs : Array[@wasm.Instr],
-  local_kinds : Array[Int],
-  param_kinds : Array[Int],
+  local_kinds : Array[Int32],
+  param_kinds : Array[Int32],
   param_values : Array[Int64],
 ) -> Array[Int64] {
   let values : Array[Int64] = []
   let mut i = 0
   while i < local_kinds.length() {
-    let value = if i < param_values.length() && i < param_kinds.length() &&
+    let value = if i < param_values.length() &&
+      i < param_kinds.length() &&
       param_kinds[i] == 0x7f {
       param_values[i]
     } else {
@@ -4993,11 +5159,21 @@ fn gc_run_known_local_values(
       }
       let then_hi = if else_pos >= 0 { else_pos } else { end_pos }
       let then_arm = gc_run_merge_arm_i32(
-        instrs, cursor + 1, then_hi, state, local_kinds, param_count,
+        instrs,
+        cursor + 1,
+        then_hi,
+        state,
+        local_kinds,
+        param_count,
       )
       let else_arm = if else_pos >= 0 {
         gc_run_merge_arm_i32(
-          instrs, else_pos + 1, end_pos, state, local_kinds, param_count,
+          instrs,
+          else_pos + 1,
+          end_pos,
+          state,
+          local_kinds,
+          param_count,
         )
       } else {
         gc_run_copy_values(state)
@@ -5011,7 +5187,7 @@ fn gc_run_known_local_values(
       }
       let mut next = end_pos + 1
       while next < instrs.length() &&
-        !gc_run_local_state_barrier(instrs[next].opcode) {
+            !gc_run_local_state_barrier(instrs[next].opcode) {
         gc_run_merge_write_i32(instrs, next, state, local_kinds, param_count)
         next = next + 1
       }
@@ -5064,11 +5240,11 @@ fn gc_run_known_local_values(
 /// 表达式窗口求值，未知右值置为未知。
 fn gc_run_merge_write_i64(
   instrs : Array[@wasm.Instr],
-  k : Int,
+  k : Int32,
   i32_values : Array[Int64],
   i64_values : Array[Int64],
-  local_kinds : Array[Int],
-  param_count : Int,
+  local_kinds : Array[Int32],
+  param_count : Int32,
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
   i64_results : Array[Int64],
@@ -5086,8 +5262,15 @@ fn gc_run_merge_write_i64(
             i32_values[target] = if value >= 0L { value } else { -1L }
           } else if local_kinds[target] == 0x7e {
             let value = gc_run_i64_expression_value(
-              instrs, k - 1, local_kinds, global_values, i64_global_values,
-              i32_values, i64_values, -1, i64_results,
+              instrs,
+              k - 1,
+              local_kinds,
+              global_values,
+              i64_global_values,
+              i32_values,
+              i64_values,
+              -1,
+              i64_results,
             )
             i64_values[target] = if value >= 0L { value } else { -1L }
           }
@@ -5102,12 +5285,12 @@ fn gc_run_merge_write_i64(
 /// `(臂末 i32 状态, 臂末 i64 状态)`。
 fn gc_run_merge_arm_i64(
   instrs : Array[@wasm.Instr],
-  lo : Int,
-  hi : Int,
+  lo : Int32,
+  hi : Int32,
   base_i32 : Array[Int64],
   base_i64 : Array[Int64],
-  local_kinds : Array[Int],
-  param_count : Int,
+  local_kinds : Array[Int32],
+  param_count : Int32,
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
   i64_results : Array[Int64],
@@ -5123,8 +5306,8 @@ fn gc_run_merge_arm_i64(
   let mut k = lo
   while k < hi {
     gc_run_merge_write_i64(
-      instrs, k, i32_arm, i64_arm, local_kinds, param_count, global_values,
-      i64_global_values, i64_results,
+      instrs, k, i32_arm, i64_arm, local_kinds, param_count, global_values, i64_global_values,
+      i64_results,
     )
     k = k + 1
   }
@@ -5149,8 +5332,8 @@ fn gc_run_merge_arm_i64(
 /// 零值写入是已知 0。
 fn gc_run_known_i64_local_values(
   instrs : Array[@wasm.Instr],
-  local_kinds : Array[Int],
-  param_kinds : Array[Int],
+  local_kinds : Array[Int32],
+  param_kinds : Array[Int32],
   param_values : Array[Int64],
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
@@ -5160,7 +5343,8 @@ fn gc_run_known_i64_local_values(
   let values : Array[Int64] = []
   let mut i = 0
   while i < local_kinds.length() {
-    let seeded = if i < param_kinds.length() && param_kinds[i] == 0x7e &&
+    let seeded = if i < param_kinds.length() &&
+      param_kinds[i] == 0x7e &&
       i < param_values.length() {
       param_values[i]
     } else {
@@ -5190,8 +5374,15 @@ fn gc_run_known_i64_local_values(
               values[target] = -1L
             } else if local_kinds[target] == 0x7e {
               let value = gc_run_i64_expression_value(
-                instrs, k - 1, local_kinds, global_values, i64_global_values,
-                i32_local_values, values, -1, i64_results,
+                instrs,
+                k - 1,
+                local_kinds,
+                global_values,
+                i64_global_values,
+                i32_local_values,
+                values,
+                -1,
+                i64_results,
               )
               values[target] = if value >= 0L { value } else { -1L }
             }
@@ -5212,13 +5403,29 @@ fn gc_run_known_i64_local_values(
       }
       let then_hi = if else_pos >= 0 { else_pos } else { end_pos }
       let (then_i32, then_i64) = gc_run_merge_arm_i64(
-        instrs, cursor + 1, then_hi, state_i32, state_i64, local_kinds,
-        param_count, global_values, i64_global_values, i64_results,
+        instrs,
+        cursor + 1,
+        then_hi,
+        state_i32,
+        state_i64,
+        local_kinds,
+        param_count,
+        global_values,
+        i64_global_values,
+        i64_results,
       )
       let (else_i32, else_i64) = if else_pos >= 0 {
         gc_run_merge_arm_i64(
-          instrs, else_pos + 1, end_pos, state_i32, state_i64, local_kinds,
-          param_count, global_values, i64_global_values, i64_results,
+          instrs,
+          else_pos + 1,
+          end_pos,
+          state_i32,
+          state_i64,
+          local_kinds,
+          param_count,
+          global_values,
+          i64_global_values,
+          i64_results,
         )
       } else {
         (gc_run_copy_values(state_i32), gc_run_copy_values(state_i64))
@@ -5235,10 +5442,10 @@ fn gc_run_known_i64_local_values(
       }
       let mut next = end_pos + 1
       while next < instrs.length() &&
-        !gc_run_local_state_barrier(instrs[next].opcode) {
+            !gc_run_local_state_barrier(instrs[next].opcode) {
         gc_run_merge_write_i64(
-          instrs, next, state_i32, state_i64, local_kinds, param_count,
-          global_values, i64_global_values, i64_results,
+          instrs, next, state_i32, state_i64, local_kinds, param_count, global_values,
+          i64_global_values, i64_results,
         )
         next = next + 1
       }
@@ -5296,9 +5503,9 @@ fn gc_run_known_i64_local_values(
 fn gc_run_param_propagation_allowed(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
-  imported : Int,
-  callee : Int,
-  declared : Array[Int],
+  imported : Int32,
+  callee : Int32,
+  declared : Array[Int32],
   const_uses : Array[@wasm.GcRefFuncUse],
 ) -> Bool {
   let kinds = gc_run_param_kinds(graph, m, callee)
@@ -5352,21 +5559,21 @@ fn gc_run_param_propagation_allowed(
 fn gc_run_propagate_params(
   graph : @wasm.GcTypeGraph,
   m : @wasm.Module,
-  imported : Int,
-  body_count : Int,
-  order : Array[Int],
+  imported : Int32,
+  body_count : Int32,
+  order : Array[Int32],
   body_params : Array[Array[Int64]],
-  body_local_kinds : Array[Array[Int]],
+  body_local_kinds : Array[Array[Int32]],
   body_values : Array[Array[Int64]],
   body_candidates : Array[Array[Array[Int64]]],
-  declared : Array[Int],
+  declared : Array[Int32],
   const_uses : Array[@wasm.GcRefFuncUse],
 ) -> Unit {
   let allowed : Array[Bool] = []
-  let calls : Array[Int] = []
+  let calls : Array[Int32] = []
   let unknown : Array[Bool] = []
   let observed : Array[Array[Array[Int64]]] = []
-  let param_kinds_all : Array[Array[Int]] = []
+  let param_kinds_all : Array[Array[Int32]] = []
   let mut init = 0
   while init < body_count {
     allowed.push(
@@ -5390,8 +5597,11 @@ fn gc_run_propagate_params(
     cursor = cursor - 1
     let node = order[cursor]
     let instrs = m.codes[node].instrs
-    if body_params[node].length() == 0 && allowed[node] && calls[node] > 0 &&
-      !unknown[node] && observed[node].length() > 0 {
+    if body_params[node].length() == 0 &&
+      allowed[node] &&
+      calls[node] > 0 &&
+      !unknown[node] &&
+      observed[node].length() > 0 {
       let first = observed[node][0]
       let mut same = true
       for tuple in observed[node] {
@@ -5433,25 +5643,43 @@ fn gc_run_propagate_params(
     }
     let param_kinds = param_kinds_all[node]
     body_values[node] = gc_run_known_local_values(
-      instrs, body_local_kinds[node], param_kinds, body_params[node],
+      instrs,
+      body_local_kinds[node],
+      param_kinds,
+      body_params[node],
     )
     let i64_values = gc_run_known_i64_local_values(
-      instrs, body_local_kinds[node], param_kinds, body_params[node],
-      global_values, i64_global_values, body_values[node], i64_results,
+      instrs,
+      body_local_kinds[node],
+      param_kinds,
+      body_params[node],
+      global_values,
+      i64_global_values,
+      body_values[node],
+      i64_results,
     )
     let open_ends = gc_run_open_ends(instrs)
     let contexts : Array[(Array[Int64], Array[Int64])] = []
     if body_candidates[node].length() > 0 {
       for cand in body_candidates[node] {
         let cand_values = gc_run_known_local_values(
-          instrs, body_local_kinds[node], param_kinds, cand,
+          instrs,
+          body_local_kinds[node],
+          param_kinds,
+          cand,
         )
         contexts.push(
           (
             cand_values,
             gc_run_known_i64_local_values(
-              instrs, body_local_kinds[node], param_kinds, cand,
-              global_values, i64_global_values, cand_values, i64_results,
+              instrs,
+              body_local_kinds[node],
+              param_kinds,
+              cand,
+              global_values,
+              i64_global_values,
+              cand_values,
+              i64_results,
             ),
           ),
         )
@@ -5470,20 +5698,38 @@ fn gc_run_propagate_params(
             _ => -1
           }
           let callee = target - imported
-          if callee >= 0 && callee < body_count && callee != node &&
+          if callee >= 0 &&
+            callee < body_count &&
+            callee != node &&
             allowed[callee] {
             calls[callee] = calls[callee] + 1
             let arity = param_kinds_all[callee].length()
             let (dominance_i32, dominance_i64) = gc_run_loop_prefix_values(
-              instrs, k, body_local_kinds[node], param_kinds.length(),
-              caller_values, caller_i64_values, global_values,
-              i64_global_values, i64_results, open_ends,
+              instrs,
+              k,
+              body_local_kinds[node],
+              param_kinds.length(),
+              caller_values,
+              caller_i64_values,
+              global_values,
+              i64_global_values,
+              i64_results,
+              open_ends,
             )
             let arguments = gc_run_call_arguments(
-              instrs, k, param_kinds_all[callee], param_kinds,
-              body_local_kinds[node], caller_values, caller_i64_values,
-              global_values, i64_global_values, i64_results,
-              dominance_i32.length() > 0, dominance_i32, dominance_i64,
+              instrs,
+              k,
+              param_kinds_all[callee],
+              param_kinds,
+              body_local_kinds[node],
+              caller_values,
+              caller_i64_values,
+              global_values,
+              i64_global_values,
+              i64_results,
+              dominance_i32.length() > 0,
+              dominance_i32,
+              dominance_i64,
             )
             let mut known = arguments.length() == arity
             for value in arguments {
@@ -5518,17 +5764,17 @@ fn gc_run_propagate_params(
 /// `loop-cycle`。
 fn gc_run_loop_step_value(
   instrs : Array[@wasm.Instr],
-  at : Int,
-  start : Int,
-  kind : Int,
-  counter : Int,
-  local_kinds : Array[Int],
+  at : Int32,
+  start : Int32,
+  kind : Int32,
+  counter : Int32,
+  local_kinds : Array[Int32],
   known_values : Array[Int64],
   global_values : Array[Int64],
   i64_local_values : Array[Int64],
   i64_global_values : Array[Int64],
   i64_results : Array[Int64],
-) -> (Int64, Int) {
+) -> (Int64, Int32) {
   let ins = instrs[at]
   if kind == 0x7f && ins.opcode == 0x41 {
     match ins.imm {
@@ -5543,8 +5789,10 @@ fn gc_run_loop_step_value(
   } else if ins.opcode == 0x20 {
     match ins.imm {
       @wasm.Imm::Idx(index) =>
-        if index >= 0 && index < local_kinds.length() &&
-          local_kinds[index] == kind && index != counter {
+        if index >= 0 &&
+          index < local_kinds.length() &&
+          local_kinds[index] == kind &&
+          index != counter {
           let value = if kind == 0x7f {
             known_values[index]
           } else {
@@ -5568,11 +5816,13 @@ fn gc_run_loop_step_value(
     match ins.imm {
       @wasm.Imm::Idx(index) =>
         if kind == 0x7f {
-          if index >= 0 && index < global_values.length() &&
+          if index >= 0 &&
+            index < global_values.length() &&
             global_values[index] >= 1L {
             return (global_values[index], -1)
           }
-        } else if index >= 0 && index < i64_global_values.length() &&
+        } else if index >= 0 &&
+          index < i64_global_values.length() &&
           i64_global_values[index] >= 1L {
           return (i64_global_values[index], -1)
         }
@@ -5606,14 +5856,14 @@ fn gc_run_loop_step_value(
 /// 写入、窗口未知、类型不符或值小于 1 时返回 (-1, -1)。
 fn gc_run_loop_body_step_source(
   instrs : Array[@wasm.Instr],
-  at : Int,
-  start : Int,
-  source : Int,
-  expected_kind : Int,
+  at : Int32,
+  start : Int32,
+  source : Int32,
+  expected_kind : Int32,
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
   i64_results : Array[Int64],
-) -> (Int64, Int) {
+) -> (Int64, Int32) {
   let no_i32 : Array[Int64] = []
   let no_i64 : Array[Int64] = []
   let mut i = at - 1
@@ -5624,8 +5874,14 @@ fn gc_run_loop_body_step_source(
         @wasm.Imm::Idx(target) =>
           if target == source {
             let (value, kind) = gc_run_literal_window_value(
-              instrs, i, no_i32, no_i64, global_values, i64_global_values,
-              i64_results, gc_run_empty_call_context(),
+              instrs,
+              i,
+              no_i32,
+              no_i64,
+              global_values,
+              i64_global_values,
+              i64_results,
+              gc_run_empty_call_context(),
             )
             if value < 0L || kind < 0 || kind != expected_kind || value < 1L {
               return (-1L, -1)
@@ -5641,11 +5897,17 @@ fn gc_run_loop_body_step_source(
                   @wasm.Imm::Idx(target) =>
                     if target == source {
                       let (entry_value, entry_kind) = gc_run_literal_window_value(
-                        instrs, e, no_i32, no_i64, global_values,
-                        i64_global_values, i64_results,
+                        instrs,
+                        e,
+                        no_i32,
+                        no_i64,
+                        global_values,
+                        i64_global_values,
+                        i64_results,
                         gc_run_empty_call_context(),
                       )
-                      if entry_value < 1L || entry_kind != expected_kind ||
+                      if entry_value < 1L ||
+                        entry_kind != expected_kind ||
                         entry_value != value {
                         return (-1L, -1)
                       }
@@ -5659,7 +5921,8 @@ fn gc_run_loop_body_step_source(
           }
         _ => ()
       }
-    } else if op == 0x00 || (op >= 0x02 && op <= 0x0F) ||
+    } else if op == 0x00 ||
+      (op >= 0x02 && op <= 0x0F) ||
       (op >= 0x12 && op <= 0x15) {
       break
     }
@@ -5736,9 +5999,9 @@ fn gc_run_loop_body_step_source(
 /// 都按 `loop-cycle` 拒绝。
 fn gc_run_loop_trip(
   instrs : Array[@wasm.Instr],
-  start : Int,
-  end : Int,
-  local_kinds : Array[Int],
+  start : Int32,
+  end : Int32,
+  local_kinds : Array[Int32],
   allow_indirect : Bool,
   known_values : Array[Int64],
   global_values : Array[Int64],
@@ -5785,8 +6048,15 @@ fn gc_run_loop_trip(
     }
   } else if counter_kind == 0x7e {
     let value = gc_run_i64_expression_value(
-      instrs, start - 2, local_kinds, global_values, i64_global_values,
-      known_values, i64_local_values, counter, i64_results,
+      instrs,
+      start - 2,
+      local_kinds,
+      global_values,
+      i64_global_values,
+      known_values,
+      i64_local_values,
+      counter,
+      i64_results,
     )
     if value < 1L {
       gc_run_loop_unbounded(init_const.offset)
@@ -5807,7 +6077,12 @@ fn gc_run_loop_trip(
       init_i32 = 0
     } else {
       let value = gc_run_loop_expression_value(
-        instrs, start - 2, local_kinds, known_values, global_values, counter,
+        instrs,
+        start - 2,
+        local_kinds,
+        known_values,
+        global_values,
+        counter,
         i64_results,
       )
       if value < 1L {
@@ -5817,7 +6092,8 @@ fn gc_run_loop_trip(
       init_i32 = value.to_int()
     }
   }
-  if counter < 0 || counter >= local_kinds.length() ||
+  if counter < 0 ||
+    counter >= local_kinds.length() ||
     local_kinds[counter] != init_kind {
     gc_run_loop_unbounded(init_set.offset)
   }
@@ -5826,17 +6102,24 @@ fn gc_run_loop_trip(
     gc_run_loop_unbounded(br.offset)
   }
   let tail_head = instrs[end - 2].opcode
-  let mut signed_desc = tail_head == 0x46 || tail_head == 0x47 ||
-    tail_head == 0x4A || tail_head == 0x4C || tail_head == 0x4E ||
-    tail_head == 0x51 || tail_head == 0x52 || tail_head == 0x55 ||
-    tail_head == 0x57 || tail_head == 0x59
+  let mut signed_desc = tail_head == 0x46 ||
+    tail_head == 0x47 ||
+    tail_head == 0x4A ||
+    tail_head == 0x4C ||
+    tail_head == 0x4E ||
+    tail_head == 0x51 ||
+    tail_head == 0x52 ||
+    tail_head == 0x55 ||
+    tail_head == 0x57 ||
+    tail_head == 0x59
   if (tail_head == 0x48 || tail_head == 0x53) && end >= start + 7 {
     // lt_s 同时是递增形状的比较操作码；只有 get/sub/tee 三者都指向计数器
     // 时才按递减形状处理，否则留给递增分支。
     let get = instrs[end - 7]
     let sub = instrs[end - 5]
     let tee = instrs[end - 4]
-    if get.opcode == 0x20 && tee.opcode == 0x22 &&
+    if get.opcode == 0x20 &&
+      tee.opcode == 0x22 &&
       (sub.opcode == 0x6B || sub.opcode == 0x7D) {
       let get_local = match get.imm {
         @wasm.Imm::Idx(value) => value
@@ -5886,8 +6169,17 @@ fn gc_run_loop_trip(
       gc_run_loop_unbounded(br.offset)
     }
     let (step_value, step_index) = gc_run_loop_step_value(
-      instrs, end - 4, start, 0x7f, counter, local_kinds, known_values,
-      global_values, i64_local_values, i64_global_values, i64_results,
+      instrs,
+      end - 4,
+      start,
+      0x7f,
+      counter,
+      local_kinds,
+      known_values,
+      global_values,
+      i64_local_values,
+      i64_global_values,
+      i64_results,
     )
     step_local = step_index
     step_total = step_value
@@ -5912,8 +6204,10 @@ fn gc_run_loop_trip(
     let maybe_eqz64 = instrs[end - 3]
     let maybe_eqz32 = instrs[end - 2]
     let refresh_shape = maybe_call.opcode == 0x10 &&
-      maybe_set.opcode == 0x21 && maybe_get.opcode == 0x20 &&
-      maybe_eqz64.opcode == 0x50 && maybe_eqz32.opcode == 0x45
+      maybe_set.opcode == 0x21 &&
+      maybe_get.opcode == 0x20 &&
+      maybe_eqz64.opcode == 0x50 &&
+      maybe_eqz32.opcode == 0x45
     if refresh_shape {
       // C95：i64 递减逐轮刷新：call, 计数器 local.set, 计数器 local.get,
       // i64.eqz, i32.eqz, br_if。被调者的已知 i64 结果在整个分析中为常量，
@@ -5942,48 +6236,60 @@ fn gc_run_loop_trip(
       trip = 1L
       refresh_index = end - 5
     } else {
-    let get = instrs[end - 7]
-    let one = instrs[end - 6]
-    let sub = instrs[end - 5]
-    let tee = instrs[end - 4]
-    let eqz64 = instrs[end - 3]
-    let eqz32 = instrs[end - 2]
-    if get.opcode != 0x20 || tee.opcode != 0x22 || sub.opcode != 0x7D ||
-      eqz64.opcode != 0x50 || eqz32.opcode != 0x45 {
-      gc_run_loop_unbounded(br.offset)
-    }
-    let get_local = match get.imm {
-      @wasm.Imm::Idx(value) => value
-      _ => {
-        gc_run_loop_unbounded(get.offset)
-        0
+      let get = instrs[end - 7]
+      let one = instrs[end - 6]
+      let sub = instrs[end - 5]
+      let tee = instrs[end - 4]
+      let eqz64 = instrs[end - 3]
+      let eqz32 = instrs[end - 2]
+      if get.opcode != 0x20 ||
+        tee.opcode != 0x22 ||
+        sub.opcode != 0x7D ||
+        eqz64.opcode != 0x50 ||
+        eqz32.opcode != 0x45 {
+        gc_run_loop_unbounded(br.offset)
       }
-    }
-    let tee_local = match tee.imm {
-      @wasm.Imm::Idx(value) => value
-      _ => {
-        gc_run_loop_unbounded(tee.offset)
-        0
+      let get_local = match get.imm {
+        @wasm.Imm::Idx(value) => value
+        _ => {
+          gc_run_loop_unbounded(get.offset)
+          0
+        }
       }
-    }
-    if get_local != counter || tee_local != counter {
-      gc_run_loop_unbounded(br.offset)
-    }
-    let (step_value, step_index) = gc_run_loop_step_value(
-      instrs, end - 6, start, 0x7e, counter, local_kinds, known_values,
-      global_values, i64_local_values, i64_global_values, i64_results,
-    )
-    step_local = step_index
-    step_total = step_value
-    if step_value < 1L {
-      gc_run_loop_unbounded(one.offset)
-    }
-    let step = step_value
-    if init_i64 < 1L || init_i64 % step != 0L {
-      gc_run_loop_unbounded(init_const.offset)
-    }
-    trip = init_i64 / step
-    tee_index = end - 4
+      let tee_local = match tee.imm {
+        @wasm.Imm::Idx(value) => value
+        _ => {
+          gc_run_loop_unbounded(tee.offset)
+          0
+        }
+      }
+      if get_local != counter || tee_local != counter {
+        gc_run_loop_unbounded(br.offset)
+      }
+      let (step_value, step_index) = gc_run_loop_step_value(
+        instrs,
+        end - 6,
+        start,
+        0x7e,
+        counter,
+        local_kinds,
+        known_values,
+        global_values,
+        i64_local_values,
+        i64_global_values,
+        i64_results,
+      )
+      step_local = step_index
+      step_total = step_value
+      if step_value < 1L {
+        gc_run_loop_unbounded(one.offset)
+      }
+      let step = step_value
+      if init_i64 < 1L || init_i64 % step != 0L {
+        gc_run_loop_unbounded(init_const.offset)
+      }
+      trip = init_i64 / step
+      tee_index = end - 4
     }
   } else if signed_desc {
     // 有符号递减：get, 步长, sub, tee, 常量 0/1, 有符号比较, br_if。
@@ -6019,8 +6325,11 @@ fn gc_run_loop_trip(
     if get_local != counter || tee_local != counter {
       gc_run_loop_unbounded(br.offset)
     }
-    let i32_compare = tail_head == 0x46 || tail_head == 0x47 ||
-      tail_head == 0x48 || tail_head == 0x4A || tail_head == 0x4C ||
+    let i32_compare = tail_head == 0x46 ||
+      tail_head == 0x47 ||
+      tail_head == 0x48 ||
+      tail_head == 0x4A ||
+      tail_head == 0x4C ||
       tail_head == 0x4E
     let mut compare_const : Int64 = 0L
     if i32_compare {
@@ -6040,17 +6349,22 @@ fn gc_run_loop_trip(
         _ => gc_run_loop_unbounded(bound_const.offset)
       }
     }
-    let step_kind = if i32_compare {
-      0x7f
-    } else {
-      0x7e
-    }
+    let step_kind = if i32_compare { 0x7f } else { 0x7e }
     if compare_const != 0L && compare_const != 1L {
       gc_run_loop_unbounded(bound_const.offset)
     }
     let (step_value, step_index) = gc_run_loop_step_value(
-      instrs, end - 6, start, step_kind, counter, local_kinds, known_values,
-      global_values, i64_local_values, i64_global_values, i64_results,
+      instrs,
+      end - 6,
+      start,
+      step_kind,
+      counter,
+      local_kinds,
+      known_values,
+      global_values,
+      i64_local_values,
+      i64_global_values,
+      i64_results,
     )
     step_local = step_index
     step_total = step_value
@@ -6058,11 +6372,7 @@ fn gc_run_loop_trip(
       gc_run_loop_unbounded(one.offset)
     }
     let step = step_value
-    let count = if i32_compare {
-      init_i32.to_int64()
-    } else {
-      init_i64
-    }
+    let count = if i32_compare { init_i32.to_int64() } else { init_i64 }
     if count < 1L {
       gc_run_loop_unbounded(init_const.offset)
     }
@@ -6112,7 +6422,9 @@ fn gc_run_loop_trip(
       trip = (count - compare_const) / step
     }
     tee_index = end - 4
-  } else if tail_head == 0x49 || tail_head == 0x54 || tail_head == 0x48 ||
+  } else if tail_head == 0x49 ||
+    tail_head == 0x54 ||
+    tail_head == 0x48 ||
     tail_head == 0x53 {
     // 递增：get, const 1, add, tee, 初值/上界表达式, lt_u, br_if。
     if end < start + 7 {
@@ -6156,8 +6468,16 @@ fn gc_run_loop_trip(
       gc_run_loop_unbounded(br.offset)
     }
     let (step_value, step_index) = gc_run_loop_step_value(
-      instrs, bound_start - 3, start, init_kind, counter, local_kinds,
-      known_values, global_values, i64_local_values, i64_global_values,
+      instrs,
+      bound_start - 3,
+      start,
+      init_kind,
+      counter,
+      local_kinds,
+      known_values,
+      global_values,
+      i64_local_values,
+      i64_global_values,
       i64_results,
     )
     step_local = step_index
@@ -6171,7 +6491,12 @@ fn gc_run_loop_trip(
         gc_run_loop_unbounded(br.offset)
       }
       let bound_value = gc_run_loop_expression_value(
-        instrs, end - 3, local_kinds, known_values, global_values, counter,
+        instrs,
+        end - 3,
+        local_kinds,
+        known_values,
+        global_values,
+        counter,
         i64_results,
       )
       if bound_value < 1L {
@@ -6196,14 +6521,20 @@ fn gc_run_loop_trip(
         gc_run_loop_unbounded(br.offset)
       }
       let bound_value = gc_run_i64_expression_value(
-        instrs, end - 3, local_kinds, global_values, i64_global_values,
-        known_values, i64_local_values, counter, i64_results,
+        instrs,
+        end - 3,
+        local_kinds,
+        global_values,
+        i64_global_values,
+        known_values,
+        i64_local_values,
+        counter,
+        i64_results,
       )
       if bound_value < 1L {
         gc_run_loop_unbounded(bound.offset)
       }
-      if lt.opcode == 0x53 &&
-        bound_value > 9223372036854775807L - (step - 1L) {
+      if lt.opcode == 0x53 && bound_value > 9223372036854775807L - (step - 1L) {
         gc_run_loop_unbounded(bound.offset)
       }
       let b = bound_value
@@ -6240,17 +6571,23 @@ fn gc_run_loop_trip(
             // 保留有界判定；窗口只读常量、条件全局与常量来源调用结果，
             // 与入口值未知时的求值口径相同。
             let (written, written_kind) = gc_run_literal_window_value(
-              instrs, k, no_i32, no_i64, global_values, i64_global_values,
-              i64_results, gc_run_empty_call_context(),
+              instrs,
+              k,
+              no_i32,
+              no_i64,
+              global_values,
+              i64_global_values,
+              i64_results,
+              gc_run_empty_call_context(),
             )
-            let expected = if value >= 0 && value < local_kinds.length() &&
+            let expected = if value >= 0 &&
+              value < local_kinds.length() &&
               local_kinds[value] == 0x7e {
               0
             } else {
               1
             }
-            if written < 0L || written_kind != expected ||
-              written != step_total {
+            if written < 0L || written_kind != expected || written != step_total {
               gc_run_loop_unbounded(instrs[k].offset)
             }
           }
@@ -6269,10 +6606,10 @@ fn gc_run_loop_trip(
 /// 边界时返回 -1，调用方按全部目标处理。
 fn gc_run_literal_br_table_depth(
   instrs : Array[@wasm.Instr],
-  k : Int,
-  targets : Array[Int],
-  default : Int,
-) -> Int {
+  k : Int32,
+  targets : Array[Int32],
+  default : Int32,
+) -> Int32 {
   if k <= 0 || k > instrs.length() {
     return -1
   }
@@ -6298,13 +6635,13 @@ fn gc_run_literal_br_table_depth(
 /// 有界循环；其余回边（`br`、`br_table` 或多条分支）一律记为不可界。
 /// C71 起 `br_table` 由字面选择子收窄到唯一标签，未命中标签不记录。
 fn gc_run_record_back_edge(
-  op : Int,
-  depth : Int,
-  site : Int,
-  starts : Array[Int],
-  kinds : Array[Int],
-  back_count : Array[Int],
-  back_site : Array[Int],
+  op : Int32,
+  depth : Int32,
+  site : Int32,
+  starts : Array[Int32],
+  kinds : Array[Int32],
+  back_count : Array[Int32],
+  back_site : Array[Int32],
   back_bad : Array[Bool],
 ) -> Unit {
   if depth >= 0 && depth < starts.length() {
@@ -6331,20 +6668,20 @@ fn gc_run_record_back_edge(
 /// 目标。
 fn gc_run_branch_layout(
   instrs : Array[@wasm.Instr],
-  local_kinds : Array[Int],
+  local_kinds : Array[Int32],
   allow_indirect : Bool,
   known_values : Array[Int64],
   global_values : Array[Int64],
   i64_global_values : Array[Int64],
   i64_local_values : Array[Int64],
   i64_results : Array[Int64],
-) -> (Array[Int], Array[Int], Array[Int64]) raise @wasm.LfError {
+) -> (Array[Int32], Array[Int32], Array[Int64]) raise @wasm.LfError {
   let n = instrs.length()
-  let open_end : Array[Int] = []
-  let open_else : Array[Int] = []
+  let open_end : Array[Int32] = []
+  let open_else : Array[Int32] = []
   let loop_trips : Array[Int64] = []
-  let back_count : Array[Int] = []
-  let back_site : Array[Int] = []
+  let back_count : Array[Int32] = []
+  let back_site : Array[Int32] = []
   let back_bad : Array[Bool] = []
   let mut i = 0
   while i < n {
@@ -6356,8 +6693,8 @@ fn gc_run_branch_layout(
     back_bad.push(false)
     i = i + 1
   }
-  let starts : Array[Int] = []
-  let kinds : Array[Int] = []
+  let starts : Array[Int32] = []
+  let kinds : Array[Int32] = []
   let mut k = 0
   while k < n {
     let op = instrs[k].opcode
@@ -6384,8 +6721,8 @@ fn gc_run_branch_layout(
               gc_run_loop_unbounded(instrs[start].offset)
             }
             loop_trips[start] = gc_run_loop_trip(
-              instrs, start, k, local_kinds, allow_indirect, known_values,
-              global_values, i64_global_values, i64_local_values, i64_results,
+              instrs, start, k, local_kinds, allow_indirect, known_values, global_values,
+              i64_global_values, i64_local_values, i64_results,
             )
           }
         }
@@ -6430,11 +6767,11 @@ fn gc_run_branch_layout(
 fn gc_run_branch_max(
   instrs : Array[@wasm.Instr],
   costs : Array[Int64],
-  open_end : Array[Int],
-  open_else : Array[Int],
+  open_end : Array[Int32],
+  open_else : Array[Int32],
   loop_trips : Array[Int64],
-  lo : Int,
-  hi : Int,
+  lo : Int32,
+  hi : Int32,
 ) -> GcRunBodyMax raise @wasm.LfError {
   let mut sum : Int64 = 0L
   let mut bounded = false
@@ -6452,14 +6789,26 @@ fn gc_run_branch_max(
       let else_pos = open_else[k]
       let then_hi = if else_pos >= 0 { else_pos } else { end }
       let then_result = gc_run_branch_max(
-        instrs, costs, open_end, open_else, loop_trips, k + 1, then_hi,
+        instrs,
+        costs,
+        open_end,
+        open_else,
+        loop_trips,
+        k + 1,
+        then_hi,
       )
       let else_result = if else_pos >= 0 {
         gc_run_branch_max(
-          instrs, costs, open_end, open_else, loop_trips, else_pos + 1, end,
+          instrs,
+          costs,
+          open_end,
+          open_else,
+          loop_trips,
+          else_pos + 1,
+          end,
         )
       } else {
-        { cost: 0L, bounded_loop: false }
+        { cost: 0L, bounded_loop: false, }
       }
       let arm = if then_result.cost > else_result.cost {
         then_result
@@ -6480,7 +6829,13 @@ fn gc_run_branch_max(
         )
       }
       let inner = gc_run_branch_max(
-        instrs, costs, open_end, open_else, loop_trips, k + 1, end,
+        instrs,
+        costs,
+        open_end,
+        open_else,
+        loop_trips,
+        k + 1,
+        end,
       )
       sum = gc_run_i64_add(sum, inner.cost)
       if inner.bounded_loop {
@@ -6496,7 +6851,13 @@ fn gc_run_branch_max(
         )
       }
       let inner = gc_run_branch_max(
-        instrs, costs, open_end, open_else, loop_trips, k + 1, end,
+        instrs,
+        costs,
+        open_end,
+        open_else,
+        loop_trips,
+        k + 1,
+        end,
       )
       let trip = loop_trips[k]
       if trip > 0L {
@@ -6516,7 +6877,7 @@ fn gc_run_branch_max(
       k = k + 1
     }
   }
-  { cost: sum, bounded_loop: bounded }
+  { cost: sum, bounded_loop: bounded, }
 }
 
 ///|
@@ -6524,7 +6885,7 @@ fn gc_run_branch_max(
 fn gc_run_body_max(
   instrs : Array[@wasm.Instr],
   costs : Array[Int64],
-  local_kinds : Array[Int],
+  local_kinds : Array[Int32],
   allow_indirect : Bool,
   known_values : Array[Int64],
   global_values : Array[Int64],
@@ -6532,13 +6893,18 @@ fn gc_run_body_max(
   i64_local_values : Array[Int64],
   i64_results : Array[Int64],
 ) -> GcRunBodyMax raise @wasm.LfError {
-  let (open_end, open_else, loop_trips) =
-    gc_run_branch_layout(
-      instrs, local_kinds, allow_indirect, known_values, global_values,
-      i64_global_values, i64_local_values, i64_results,
-    )
+  let (open_end, open_else, loop_trips) = gc_run_branch_layout(
+    instrs, local_kinds, allow_indirect, known_values, global_values, i64_global_values,
+    i64_local_values, i64_results,
+  )
   gc_run_branch_max(
-    instrs, costs, open_end, open_else, loop_trips, 0, instrs.length(),
+    instrs,
+    costs,
+    open_end,
+    open_else,
+    loop_trips,
+    0,
+    instrs.length(),
   )
 }
 
@@ -6568,7 +6934,8 @@ fn gc_run_site_costs(
     let instrs = codes[b].instrs
     let mut k = 0
     while k < instrs.length() {
-      if item < items.length() && items[item].body_index == b &&
+      if item < items.length() &&
+        items[item].body_index == b &&
         items[item].offset == instrs[k].offset {
         let rule = match gc_cost_rule_v1(items[item].subopcode) {
           Some(value) => value
@@ -6578,7 +6945,7 @@ fn gc_run_site_costs(
               items[item].offset,
             )
         }
-        all[b][k] = (rule.base).to_int64()
+        all[b][k] = rule.base.to_int64()
         item = item + 1
       }
       k = k + 1
@@ -6587,8 +6954,7 @@ fn gc_run_site_costs(
   }
   if item != items.length() {
     raise @wasm.LfError::Unsupported(
-      "gc-run: GC site offset not found in the code section",
-      -1,
+      "gc-run: GC site offset not found in the code section", -1,
     )
   }
   all
@@ -6598,7 +6964,7 @@ fn gc_run_site_costs(
 /// 表写入或元素段操作：`table.set`（0x26）、`table.init`（0xFC0C）、
 /// `elem.drop`（0xFC0D）、`table.copy`（0xFC0E）、`table.grow`（0xFC0F）、
 /// `table.fill`（0xFC11）。`table.get`/`table.size` 只读，不计入。
-fn gc_run_table_write_opcode(op : Int) -> Bool {
+fn gc_run_table_write_opcode(op : Int32) -> Bool {
   op == 0x26 ||
   op == 0xFC0C ||
   op == 0xFC0D ||
@@ -6618,14 +6984,13 @@ fn gc_run_table_write_opcode(op : Int) -> Bool {
 fn gc_run_indirect_targets(
   original : Bytes,
   m : @wasm.Module,
-) -> Array[Int]? raise @wasm.LfError {
+) -> Array[Int32]? raise @wasm.LfError {
   let tables = @wasm.scan_table_decls(original)
   if tables.length() != 1 {
     return None
   }
   let table = tables[0]
-  if table.imported || table.has_init ||
-    table.element_type != "(ref null func)" {
+  if table.imported || table.has_init || table.element_type != "(ref null func)" {
     return None
   }
   let counts = @wasm.scan_segment_counts(original)
@@ -6655,7 +7020,7 @@ fn gc_run_indirect_targets(
       }
     }
   }
-  let targets : Array[Int] = []
+  let targets : Array[Int32] = []
   for entry in scope.elem_func_uses {
     targets.push(entry.value)
   }
@@ -6679,8 +7044,8 @@ pub fn gc_run_shape(
 fn gc_run_export_indices(
   m : @wasm.Module,
   export_name : String,
-) -> (Int, Int) raise @wasm.LfError {
-  let mut found : Int? = None
+) -> (Int32, Int32) raise @wasm.LfError {
+  let mut found : Int32? = None
   let mut found_kind = b'\x00'
   for e in m.exports {
     if e.name == export_name {
@@ -6691,10 +7056,7 @@ fn gc_run_export_indices(
   let func_index = match found {
     Some(value) => value
     None =>
-      raise @wasm.LfError::Unsupported(
-        "export not found: " + export_name,
-        -1,
-      )
+      raise @wasm.LfError::Unsupported("export not found: " + export_name, -1)
   }
   if found_kind != b'\x00' {
     raise @wasm.LfError::Unsupported(
@@ -6718,7 +7080,7 @@ fn gc_run_export_indices(
 pub fn gc_run_export_param_kinds(
   original : Bytes,
   export_name : String,
-) -> Array[Int] raise @wasm.LfError {
+) -> Array[Int32] raise @wasm.LfError {
   let m = @wasm.decode_module_gc_casts(original)
   let (_, body_index) = gc_run_export_indices(m, export_name)
   if body_index < 0 {
@@ -6745,8 +7107,8 @@ pub fn gc_run_shape_with_args(
   let body_count = m.codes.length()
   let (func_index, body_index) = gc_run_export_indices(m, export_name)
   let graph = @wasm.parse_gc_type_graph(original)
-  let body_local_kinds : Array[Array[Int]] = []
-  let body_param_kinds : Array[Array[Int]] = []
+  let body_local_kinds : Array[Array[Int32]] = []
+  let body_param_kinds : Array[Array[Int32]] = []
   let mut locals_body = 0
   while locals_body < body_count {
     body_local_kinds.push(gc_run_local_kinds(graph, m, locals_body))
@@ -6758,15 +7120,15 @@ pub fn gc_run_shape_with_args(
   let indirect_targets = gc_run_indirect_targets(original, m)
   let mut site_count = 0
   let mut total : Int64 = 0L
-  let body_sites : Array[Int] = []
+  let body_sites : Array[Int32] = []
   let body_cost : Array[Int64] = []
   let branch_body : Array[Bool] = []
   let indirect_body : Array[Bool] = []
   let enumerated_body : Array[Bool] = []
   let unsupported_body : Array[Bool] = []
   let import_call : Array[Bool] = []
-  let edges : Array[Array[Int]] = []
-  let edge_sites : Array[Array[Int]] = []
+  let edges : Array[Array[Int32]] = []
+  let edge_sites : Array[Array[Int32]] = []
   let edge_weights : Array[Array[Int64]] = []
   let mut i = 0
   while i < body_count {
@@ -6801,15 +7163,16 @@ pub fn gc_run_shape_with_args(
         item.offset,
       )
     }
-    let cost = (rule.base).to_int64()
+    let cost = rule.base.to_int64()
     site_count = site_count + 1
     total = gc_run_i64_add(total, cost)
     body_sites[item.body_index] = body_sites[item.body_index] + 1
     body_cost[item.body_index] = gc_run_i64_add(
-      body_cost[item.body_index], cost,
+      body_cost[item.body_index],
+      cost,
     )
   }
-  let flow : Array[Int] = []
+  let flow : Array[Int32] = []
   let mut b = 0
   while b < body_count {
     let instrs = m.codes[b].instrs
@@ -6875,8 +7238,7 @@ pub fn gc_run_shape_with_args(
             edge_weights[b].push(1L)
           } else {
             raise @wasm.LfError::Unsupported(
-              "gc-run: call target out of range",
-              -1,
+              "gc-run: call target out of range", -1,
             )
           }
         }
@@ -6909,8 +7271,8 @@ pub fn gc_run_shape_with_args(
     reachable_sites = body_sites[body_index]
     max_exec = 1L
   } else if body_index >= 0 {
-    let colors : Array[Int] = []
-    let order : Array[Int] = []
+    let colors : Array[Int32] = []
+    let order : Array[Int32] = []
     let mut c = 0
     while c < body_count {
       colors.push(0)
@@ -6919,8 +7281,8 @@ pub fn gc_run_shape_with_args(
     let mut failure = ""
     let _ = try
       gc_run_reach_dfs(
-        body_index, edges, import_call, indirect_body, unsupported_body,
-        colors, order,
+        body_index, edges, import_call, indirect_body, unsupported_body, colors,
+        order,
       )
     catch {
       e => {
@@ -6959,9 +7321,17 @@ pub fn gc_run_shape_with_args(
         }
         let ref_scope = @wasm.scan_ref_func_scope(original)
         gc_run_propagate_params(
-          graph, m, imported, body_count, order, body_params,
-          body_local_kinds, body_values, body_candidates,
-          ref_scope.declared, ref_scope.const_uses,
+          graph,
+          m,
+          imported,
+          body_count,
+          order,
+          body_params,
+          body_local_kinds,
+          body_values,
+          body_candidates,
+          ref_scope.declared,
+          ref_scope.const_uses,
         )
         let costs = gc_run_site_costs(inventory, m.codes)
         let global_values = gc_run_known_global_values(graph, m)
@@ -6979,9 +7349,20 @@ pub fn gc_run_shape_with_args(
         }
         let _ = try {
           gc_run_apply_edge_weights(
-            m.codes, body_local_kinds, body_param_kinds, order, edges,
-            edge_sites, edge_weights, allow_indirect, body_values, body_params,
-            body_candidates, global_values, i64_global_values, i64_results,
+            m.codes,
+            body_local_kinds,
+            body_param_kinds,
+            order,
+            edges,
+            edge_sites,
+            edge_weights,
+            allow_indirect,
+            body_values,
+            body_params,
+            body_candidates,
+            global_values,
+            i64_global_values,
+            i64_results,
           )
           counts = gc_run_call_counts(
             body_count, edges, edge_weights, order, body_index,
@@ -6994,16 +7375,31 @@ pub fn gc_run_shape_with_args(
             if candidates.length() > 1 {
               for cand in candidates {
                 let cand_values = gc_run_known_local_values(
-                  instrs, body_local_kinds[node], body_param_kinds[node], cand,
+                  instrs,
+                  body_local_kinds[node],
+                  body_param_kinds[node],
+                  cand,
                 )
                 let cand_i64_values = gc_run_known_i64_local_values(
-                  instrs, body_local_kinds[node], body_param_kinds[node], cand,
-                  global_values, i64_global_values, cand_values, i64_results,
+                  instrs,
+                  body_local_kinds[node],
+                  body_param_kinds[node],
+                  cand,
+                  global_values,
+                  i64_global_values,
+                  cand_values,
+                  i64_results,
                 )
                 let cand_max = gc_run_body_max(
-                  instrs, costs[node], body_local_kinds[node], allow_indirect,
-                  cand_values, global_values, i64_global_values,
-                  cand_i64_values, i64_results,
+                  instrs,
+                  costs[node],
+                  body_local_kinds[node],
+                  allow_indirect,
+                  cand_values,
+                  global_values,
+                  i64_global_values,
+                  cand_i64_values,
+                  i64_results,
                 )
                 if cand_max.cost > node_cost {
                   node_cost = cand_max.cost
@@ -7014,14 +7410,25 @@ pub fn gc_run_shape_with_args(
               }
             } else {
               let body_i64_values = gc_run_known_i64_local_values(
-                instrs, body_local_kinds[node], body_param_kinds[node],
-                body_params[node], global_values, i64_global_values,
-                body_values[node], i64_results,
+                instrs,
+                body_local_kinds[node],
+                body_param_kinds[node],
+                body_params[node],
+                global_values,
+                i64_global_values,
+                body_values[node],
+                i64_results,
               )
               let own = gc_run_body_max(
-                instrs, costs[node], body_local_kinds[node], allow_indirect,
-                body_values[node], global_values, i64_global_values,
-                body_i64_values, i64_results,
+                instrs,
+                costs[node],
+                body_local_kinds[node],
+                allow_indirect,
+                body_values[node],
+                global_values,
+                i64_global_values,
+                body_i64_values,
+                i64_results,
               )
               node_cost = own.cost
               node_bounded = own.bounded_loop

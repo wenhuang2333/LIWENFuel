@@ -20,7 +20,7 @@ pub(all) struct TraceOptions {
   /// 模式
   mode : TraceMode
   /// 位图起始偏移（DigestMode 忽略）
-  base_offset : Int
+  base_offset : Int32
   /// 是否累计边计数
   include_edges : Bool
 }
@@ -29,27 +29,27 @@ pub(all) struct TraceOptions {
 /// 从 `@cost.TracePolicyIdentity` 构造选项；`mode` 只接受 `digest`/`bitmap`。
 pub fn TraceOptions::from_policy(
   policy : @cost.TracePolicyIdentity,
-  base_offset : Int,
+  base_offset : Int32,
 ) -> TraceOptions {
   let mode = if policy.mode == "bitmap" {
     TraceMode::Bitmap
   } else {
     TraceMode::Digest
   }
-  { mode, base_offset, include_edges: policy.include_edges }
+  { mode, base_offset, include_edges: policy.include_edges, }
 }
 
 ///|
 /// 一条边的动态覆盖结果。
 pub(all) struct EdgeCoverage {
   /// 全局边序号
-  edge_ordinal : Int
+  edge_ordinal : Int32
   /// 函数绝对索引
-  func_idx : Int
+  func_idx : Int32
   /// 指令字节偏移
-  instr_offset : Int
+  instr_offset : Int32
   /// 所属区域 id
-  region_id : Int
+  region_id : Int32
   /// 是否命中
   hit : Bool
 }
@@ -58,20 +58,20 @@ pub(all) struct EdgeCoverage {
 /// 单函数覆盖率。
 pub(all) struct FuncCoverage {
   /// 函数绝对索引
-  func_idx : Int
+  func_idx : Int32
   /// 边总数
-  edges_total : Int
+  edges_total : Int32
   /// 命中的边数
-  edges_hit : Int
+  edges_hit : Int32
   /// 最小指令偏移（LCOV 的 `FN` 行号）
-  first_instr_offset : Int
+  first_instr_offset : Int32
 }
 
 ///|
 /// 一条源码行（这里以指令字节偏移为行号）的覆盖状态。
 pub(all) struct LineCoverage {
   /// 指令字节偏移
-  offset : Int
+  offset : Int32
   /// 是否有任意边命中
   hit : Bool
 }
@@ -88,13 +88,13 @@ pub(all) struct CoverageSummary {
   /// 行明细（按偏移升序）
   lines : Array[LineCoverage]
   /// 边总数
-  edges_total : Int
+  edges_total : Int32
   /// 命中边数
-  edges_hit : Int
+  edges_hit : Int32
   /// 行总数
-  lines_total : Int
+  lines_total : Int32
   /// 命中行数
-  lines_hit : Int
+  lines_hit : Int32
 }
 
 ///|
@@ -107,12 +107,12 @@ pub fn decode_edge_bitmap(
   table : EdgeTable,
 ) -> CoverageSummary {
   let edges : Array[EdgeCoverage] = []
-  let func_ids : Array[Int] = []
-  let func_slot : Map[Int, Int] = Map([])
-  let func_total : Array[Int] = []
-  let func_hit : Array[Int] = []
-  let func_first : Array[Int] = []
-  let lines_map : Map[Int, Bool] = Map([])
+  let func_ids : Array[Int32] = []
+  let func_slot : Map[Int32, Int32] = Map([])
+  let func_total : Array[Int32] = []
+  let func_hit : Array[Int32] = []
+  let func_first : Array[Int32] = []
+  let lines_map : Map[Int32, Bool] = Map([])
   let mut edges_total = 0
   let mut edges_hit = 0
   for entry in table.entries {
@@ -171,7 +171,7 @@ pub fn decode_edge_bitmap(
     s = s + 1
   }
   functions.sort_by_key(fn(f) { f.func_idx })
-  let line_offsets : Array[Int] = []
+  let line_offsets : Array[Int32] = []
   for k in lines_map.keys() {
     line_offsets.push(k)
   }
@@ -186,7 +186,7 @@ pub fn decode_edge_bitmap(
     if hit {
       lines_hit = lines_hit + 1
     }
-    lines.push({ offset, hit })
+    lines.push({ offset, hit, })
   }
   {
     source_file: "",
@@ -217,11 +217,17 @@ pub fn render_lcov(summary : CoverageSummary, source_file : String) -> String {
   functions.sort_by_key(fn(f) { f.func_idx })
   for f in functions {
     b.write_string(
-      "FN:" + f.first_instr_offset.to_string() + ",f" + f.func_idx.to_string() + "\n",
+      "FN:" +
+      f.first_instr_offset.to_string() +
+      ",f" +
+      f.func_idx.to_string() +
+      "\n",
     )
   }
   for f in functions {
-    b.write_string("FNDA:" + f.edges_hit.to_string() + ",f" + f.func_idx.to_string() + "\n")
+    b.write_string(
+      "FNDA:" + f.edges_hit.to_string() + ",f" + f.func_idx.to_string() + "\n",
+    )
   }
   b.write_string("FNF:" + functions.length().to_string() + "\n")
   let mut fnh = 0
@@ -249,7 +255,11 @@ pub fn render_lcov(summary : CoverageSummary, source_file : String) -> String {
   b.write_string("BRH:" + summary.edges_hit.to_string() + "\n")
   for line in summary.lines {
     b.write_string(
-      "DA:" + line.offset.to_string() + "," + (if line.hit { "1" } else { "0" }) + "\n",
+      "DA:" +
+      line.offset.to_string() +
+      "," +
+      (if line.hit { "1" } else { "0" }) +
+      "\n",
     )
   }
   b.write_string("LF:" + summary.lines_total.to_string() + "\n")
@@ -265,11 +275,17 @@ pub fn render_coverage_json(summary : CoverageSummary) -> String {
   let source_sha = @cert.sha256_hex(@utf8.encode(summary.source_file))
   b.write_string("{\n")
   b.write_string("  \"schema_version\": \"trace-coverage-v1\",\n")
-  b.write_string("  \"source_file\": \"" + @cert.json_escape(summary.source_file) + "\",\n")
+  b.write_string(
+    "  \"source_file\": \"" + @cert.json_escape(summary.source_file) + "\",\n",
+  )
   b.write_string("  \"source_sha256\": \"" + source_sha + "\",\n")
-  b.write_string("  \"edges_total\": " + summary.edges_total.to_string() + ",\n")
+  b.write_string(
+    "  \"edges_total\": " + summary.edges_total.to_string() + ",\n",
+  )
   b.write_string("  \"edges_hit\": " + summary.edges_hit.to_string() + ",\n")
-  b.write_string("  \"lines_total\": " + summary.lines_total.to_string() + ",\n")
+  b.write_string(
+    "  \"lines_total\": " + summary.lines_total.to_string() + ",\n",
+  )
   b.write_string("  \"lines_hit\": " + summary.lines_hit.to_string() + ",\n")
   b.write_string("  \"functions\": [")
   let mut first = true

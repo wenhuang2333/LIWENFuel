@@ -1,5 +1,5 @@
 ///|
-fn gcb_nibble(code : Int) -> Int {
+fn gcb_nibble(code : Int32) -> Int32 {
   if code >= 48 && code <= 57 {
     code - 48
   } else if code >= 97 && code <= 102 {
@@ -16,7 +16,9 @@ fn gcb_hex(text : String) -> Bytes {
   let out : Array[Byte] = []
   let mut i = 0
   while i + 1 < text.length() {
-    out.push((gcb_nibble(text[i].to_int()) * 16 + gcb_nibble(text[i + 1].to_int())).to_byte())
+    out.push(
+      (gcb_nibble(text[i].to_int()) * 16 + gcb_nibble(text[i + 1].to_int())).to_byte(),
+    )
     i = i + 2
   }
   Bytes::from_array(out)
@@ -162,10 +164,7 @@ test "gc bound JSON keeps the schema and nullable bound" {
   assert_true(bounded.contains("\"schema_version\": \"gc-bound-v1\""))
   assert_true(bounded.contains("\"kind\": \"straight-line-static\""))
   assert_true(bounded.contains("\"bound\": 9"))
-  let unbounded = @gcprofile.gc_bound_v2(
-    fixed,
-    export_name="missing",
-  ).to_json()
+  let unbounded = @gcprofile.gc_bound_v2(fixed, export_name="missing").to_json()
   assert_true(unbounded.contains("\"bound\": null"))
 }
 

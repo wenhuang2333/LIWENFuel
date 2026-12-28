@@ -19,12 +19,12 @@ priv suberror SecondDecodeError {
 ///|
 priv struct SecondReader {
   bytes : Bytes
-  mut pos : Int
+  mut pos : Int32
 }
 
 ///|
 fn SecondReader::new(bytes : Bytes) -> SecondReader {
-  { bytes, pos: 0 }
+  { bytes, pos: 0, }
 }
 
 ///|
@@ -33,12 +33,15 @@ fn SecondReader::at_end(self : SecondReader) -> Bool {
 }
 
 ///|
-fn SecondReader::remaining(self : SecondReader) -> Int {
+fn SecondReader::remaining(self : SecondReader) -> Int32 {
   self.bytes.length() - self.pos
 }
 
 ///|
-fn SecondReader::skip_bytes(self : SecondReader, n : Int) -> Unit raise SecondDecodeError {
+fn SecondReader::skip_bytes(
+  self : SecondReader,
+  n : Int32,
+) -> Unit raise SecondDecodeError {
   if n < 0 || n > self.remaining() {
     raise SecondDecodeError::SecondDecode("truncated immediate")
   }
@@ -81,7 +84,9 @@ fn SecondReader::take_u32(self : SecondReader) -> Int64 raise SecondDecodeError 
 }
 
 ///|
-fn SecondReader::take_index(self : SecondReader) -> Int raise SecondDecodeError {
+fn SecondReader::take_index(
+  self : SecondReader,
+) -> Int32 raise SecondDecodeError {
   let v = self.take_u32()
   if v > 2147483647L {
     raise SecondDecodeError::SecondDecode("index exceeds the addressable range")
@@ -93,7 +98,7 @@ fn SecondReader::take_index(self : SecondReader) -> Int raise SecondDecodeError 
 /// 读有符号 LEB128，最多 `max_bytes` 字节；返回未截断的 Int64 值。
 fn SecondReader::take_sleb(
   self : SecondReader,
-  max_bytes : Int,
+  max_bytes : Int32,
 ) -> Int64 raise SecondDecodeError {
   let mut result : Int64 = 0L
   let mut shift = 0
@@ -119,7 +124,9 @@ fn SecondReader::take_sleb(
 }
 
 ///|
-fn SecondReader::take_fixed_u32(self : SecondReader) -> Int raise SecondDecodeError {
+fn SecondReader::take_fixed_u32(
+  self : SecondReader,
+) -> Int32 raise SecondDecodeError {
   if self.remaining() < 4 {
     raise SecondDecodeError::SecondDecode("truncated 4-byte immediate")
   }
@@ -131,7 +138,9 @@ fn SecondReader::take_fixed_u32(self : SecondReader) -> Int raise SecondDecodeEr
 }
 
 ///|
-fn SecondReader::take_fixed_u64(self : SecondReader) -> Int64 raise SecondDecodeError {
+fn SecondReader::take_fixed_u64(
+  self : SecondReader,
+) -> Int64 raise SecondDecodeError {
   if self.remaining() < 8 {
     raise SecondDecodeError::SecondDecode("truncated 8-byte immediate")
   }
@@ -147,7 +156,9 @@ fn SecondReader::take_fixed_u64(self : SecondReader) -> Int64 raise SecondDecode
 }
 
 ///|
-fn SecondReader::take_name(self : SecondReader) -> String raise SecondDecodeError {
+fn SecondReader::take_name(
+  self : SecondReader,
+) -> String raise SecondDecodeError {
   let n = self.take_index()
   if n > self.remaining() {
     raise SecondDecodeError::SecondDecode("truncated name")
@@ -179,29 +190,29 @@ priv enum SecondImmKind {
 priv enum SecondImm {
   NoValue
   BlockType(Byte)
-  BlockTypeIdx(Int)
-  IndexValue(Int)
-  TwoIndexValue(Int, Int)
-  BrTableValue(Array[Int], Int)
-  I32Value(Int)
+  BlockTypeIdx(Int32)
+  IndexValue(Int32)
+  TwoIndexValue(Int32, Int32)
+  BrTableValue(Array[Int32], Int32)
+  I32Value(Int32)
   I64Value(Int64)
-  F32Value(Int)
+  F32Value(Int32)
   F64Value(Int64)
-  MemArgValue(Int, Int)
+  MemArgValue(Int32, Int32)
   RefValue(Byte)
   TypesValue(Array[Byte])
 }
 
 ///|
 priv struct SecondDecodedLocal {
-  count : Int
+  count : Int32
   valtype : Bytes
 }
 
 ///|
 priv struct SecondDecodedInstr {
-  offset : Int
-  opcode : Int
+  offset : Int32
+  opcode : Int32
   imm : SecondImm
 }
 
@@ -214,36 +225,33 @@ priv struct SecondDecodedCode {
 ///|
 priv struct SecondDecodedExport {
   name : String
-  kind : Int
-  index : Int
+  kind : Int32
+  index : Int32
 }
 
 ///|
 priv struct SecondDecodedModule {
   types : Array[Bytes]
   imports : Array[@wasm.Import]
-  funcs : Array[Int]
+  funcs : Array[Int32]
   globals : Array[Bytes]
   exports : Array[SecondDecodedExport]
-  start : Int?
+  start : Int32?
   codes : Array[SecondDecodedCode]
-  passthrough : Array[(Int, Bytes)]
+  passthrough : Array[(Int32, Bytes)]
   customs : Array[@wasm.Custom]
-  imported_funcs : Int
+  imported_funcs : Int32
 }
 
 ///|
-fn second_valtype_ok(v : Int) -> Bool {
-  v == 0x7F ||
-  v == 0x7E ||
-  v == 0x7D ||
-  v == 0x7C ||
-  v == 0x70 ||
-  v == 0x6F
+fn second_valtype_ok(v : Int32) -> Bool {
+  v == 0x7F || v == 0x7E || v == 0x7D || v == 0x7C || v == 0x70 || v == 0x6F
 }
 
 ///|
-fn SecondReader::take_valtype(self : SecondReader) -> Byte raise SecondDecodeError {
+fn SecondReader::take_valtype(
+  self : SecondReader,
+) -> Byte raise SecondDecodeError {
   let b = self.take_byte()
   let v = b.to_int()
   if v == 0x7B {
@@ -258,7 +266,7 @@ fn SecondReader::take_valtype(self : SecondReader) -> Byte raise SecondDecodeErr
 }
 
 ///|
-fn second_imm_kind(opcode : Int) -> SecondImmKind raise SecondDecodeError {
+fn second_imm_kind(opcode : Int32) -> SecondImmKind raise SecondDecodeError {
   match opcode {
     0x00 | 0x01 | 0x05 | 0x0B | 0x0F | 0x1A | 0x1B => NoImm
     0x02 | 0x03 | 0x04 => BlockTypeKind
@@ -275,11 +283,11 @@ fn second_imm_kind(opcode : Int) -> SecondImmKind raise SecondDecodeError {
     0x42 => I64Kind
     0x43 => F32Kind
     0x44 => F64Kind
-    0x45..=0xC4 => NoImm
+    0x45..<=0xC4 => NoImm
     0xD0 => RefTypeKind
     0xD1 | 0xD3 | 0xD4 => NoImm
     0xD2 | 0xD5 | 0xD6 => IndexKind
-    0xFC00..=0xFC07 => NoImm
+    0xFC00..<=0xFC07 => NoImm
     0xFC08 | 0xFC0A | 0xFC0C | 0xFC0E => TwoIndexKind
     0xFC09 | 0xFC0B | 0xFC0D | 0xFC0F | 0xFC10 | 0xFC11 => IndexKind
     _ =>
@@ -293,8 +301,14 @@ fn second_imm_kind(opcode : Int) -> SecondImmKind raise SecondDecodeError {
 /// 读块类型：单字节空块/值类型，或正数 s33 类型索引。
 fn second_take_blocktype(r : SecondReader) -> SecondImm raise SecondDecodeError {
   let first = r.take_byte().to_int()
-  if first == 0x40 || first == 0x7F || first == 0x7E || first == 0x7D ||
-    first == 0x7C || first == 0x7B || first == 0x70 || first == 0x6F {
+  if first == 0x40 ||
+    first == 0x7F ||
+    first == 0x7E ||
+    first == 0x7D ||
+    first == 0x7C ||
+    first == 0x7B ||
+    first == 0x70 ||
+    first == 0x6F {
     return BlockType(first.to_byte())
   }
   let mut value : Int64 = (first & 0x7F).to_int64()
@@ -332,7 +346,7 @@ fn second_take_blocktype(r : SecondReader) -> SecondImm raise SecondDecodeError 
 
 ///|
 fn second_take_imm(
-  opcode : Int,
+  opcode : Int32,
   r : SecondReader,
 ) -> SecondImm raise SecondDecodeError {
   match second_imm_kind(opcode) {
@@ -347,9 +361,11 @@ fn second_take_imm(
     BrTableKind => {
       let n = r.take_index()
       if n > r.remaining() {
-        raise SecondDecodeError::SecondDecode("br_table target count exceeds input")
+        raise SecondDecodeError::SecondDecode(
+          "br_table target count exceeds input",
+        )
       }
-      let targets : Array[Int] = []
+      let targets : Array[Int32] = []
       let mut i = 0
       while i < n {
         targets.push(r.take_index())
@@ -376,9 +392,7 @@ fn second_take_imm(
     SelectTKind => {
       let n = r.take_index()
       if n != 1 {
-        raise SecondDecodeError::SecondDecode(
-          "select result arity must be 1",
-        )
+        raise SecondDecodeError::SecondDecode("select result arity must be 1")
       }
       if n > r.remaining() {
         raise SecondDecodeError::SecondDecode("select type count exceeds input")
@@ -398,7 +412,7 @@ fn second_take_imm(
 ///|
 fn second_decode_body(
   body : Bytes,
-  body_abs_start : Int,
+  body_abs_start : Int32,
 ) -> SecondDecodedCode raise SecondDecodeError {
   let r = SecondReader::new(body)
   let nl = r.take_index()
@@ -412,11 +426,11 @@ fn second_decode_body(
     }
     local_total = local_total + count
     let valtype = r.take_valtype()
-    locals.push({ count, valtype: Bytes::from_array([valtype]) })
+    locals.push({ count, valtype: Bytes::from_array([valtype]), })
     i = i + 1
   }
   let instrs : Array[SecondDecodedInstr] = []
-  let frames : Array[Int] = []
+  let frames : Array[Int32] = []
   let mut closed = false
   while !r.at_end() {
     let offset = body_abs_start + r.pos
@@ -429,7 +443,9 @@ fn second_decode_body(
       }
       0xFC00 + sub
     } else {
-      if code == 0xFB || code == 0xFD || code == 0xFE ||
+      if code == 0xFB ||
+        code == 0xFD ||
+        code == 0xFE ||
         (code >= 0x06 && code <= 0x0A) {
         raise SecondDecodeError::SecondDecode(
           "unsupported instruction prefix 0x" + code.to_string(),
@@ -481,17 +497,19 @@ fn second_decode_body(
         let _ = frames.pop()
       } else {
         if !r.at_end() {
-          raise SecondDecodeError::SecondDecode("trailing bytes after function end")
+          raise SecondDecodeError::SecondDecode(
+            "trailing bytes after function end",
+          )
         }
         closed = true
       }
     }
-    instrs.push({ offset, opcode, imm })
+    instrs.push({ offset, opcode, imm, })
   }
   if !closed {
     raise SecondDecodeError::SecondDecode("function body does not end with end")
   }
-  { locals, instrs }
+  { locals, instrs, }
 }
 
 ///|
@@ -624,8 +642,12 @@ fn second_skip_const_expr(r : SecondReader) -> Unit raise SecondDecodeError {
       let _ = r.take_byte()
     } else if b == 0xD2 {
       let _ = r.take_index()
-    } else if b == 0x6A || b == 0x6B || b == 0x6C || b == 0x7C ||
-      b == 0x7D || b == 0x7E {
+    } else if b == 0x6A ||
+      b == 0x6B ||
+      b == 0x6C ||
+      b == 0x7C ||
+      b == 0x7D ||
+      b == 0x7E {
       // 扩展常量表达式：全局初始化接受 add/sub/mul，无立即数。
     } else if b == 0x0C {
       raise SecondDecodeError::SecondDecode("extended constant expression")
@@ -663,19 +685,21 @@ fn second_decode_globals(
 }
 
 ///|
-fn second_decode_custom(payload : Bytes) -> @wasm.Custom raise SecondDecodeError {
+fn second_decode_custom(
+  payload : Bytes,
+) -> @wasm.Custom raise SecondDecodeError {
   let r = SecondReader::new(payload)
   let name = r.take_name()
-  { name, payload: payload[r.pos:].to_owned() }
+  { name, payload: payload[r.pos:].to_owned(), }
 }
 
 ///|
 fn second_decode_functions(
   payload : Bytes,
-) -> Array[Int] raise SecondDecodeError {
+) -> Array[Int32] raise SecondDecodeError {
   let r = SecondReader::new(payload)
   let n = r.take_index()
-  let out : Array[Int] = []
+  let out : Array[Int32] = []
   let mut i = 0
   while i < n {
     out.push(r.take_index())
@@ -699,7 +723,7 @@ fn second_decode_exports(
     let name = r.take_name()
     let kind = r.take_byte().to_int()
     let index = r.take_index()
-    out.push({ name, kind, index })
+    out.push({ name, kind, index, })
     i = i + 1
   }
   if !r.at_end() {
@@ -711,7 +735,7 @@ fn second_decode_exports(
 ///|
 fn second_decode_codes(
   payload : Bytes,
-  payload_abs_start : Int,
+  payload_abs_start : Int32,
 ) -> Array[SecondDecodedCode] raise SecondDecodeError {
   let r = SecondReader::new(payload)
   let n = r.take_index()
@@ -720,7 +744,9 @@ fn second_decode_codes(
   while i < n {
     let size = r.take_index()
     if size > r.remaining() {
-      raise SecondDecodeError::SecondDecode("function body exceeds the code section")
+      raise SecondDecodeError::SecondDecode(
+        "function body exceeds the code section",
+      )
     }
     let body_start = r.pos
     let body_abs_start = payload_abs_start + body_start
@@ -736,7 +762,7 @@ fn second_decode_codes(
 }
 
 ///|
-fn second_fixed_u32_le(r : SecondReader) -> Int raise SecondDecodeError {
+fn second_fixed_u32_le(r : SecondReader) -> Int32 raise SecondDecodeError {
   if r.remaining() < 4 {
     raise SecondDecodeError::SecondDecode("truncated header")
   }
@@ -749,7 +775,7 @@ fn second_fixed_u32_le(r : SecondReader) -> Int raise SecondDecodeError {
 
 ///|
 /// 读表/内存节的项目计数；空节按畸形拒绝。
-fn second_section_count(payload : Bytes) -> Int raise SecondDecodeError {
+fn second_section_count(payload : Bytes) -> Int32 raise SecondDecodeError {
   if payload.length() == 0 {
     raise SecondDecodeError::SecondDecode("empty section")
   }
@@ -759,7 +785,10 @@ fn second_section_count(payload : Bytes) -> Int raise SecondDecodeError {
 
 ///|
 /// 统计第二解码器中指定 external kind 的导入项数量（表 0x01、内存 0x02）。
-fn second_import_kind_count(imports : Array[@wasm.Import], kind : Byte) -> Int {
+fn second_import_kind_count(
+  imports : Array[@wasm.Import],
+  kind : Byte,
+) -> Int32 {
   let mut n = 0
   for imp in imports {
     if imp.kind == kind {
@@ -771,7 +800,9 @@ fn second_import_kind_count(imports : Array[@wasm.Import], kind : Byte) -> Int {
 
 ///|
 /// 独立解码一个 Core Module。
-fn second_decode_module(bytes : Bytes) -> SecondDecodedModule raise SecondDecodeError {
+fn second_decode_module(
+  bytes : Bytes,
+) -> SecondDecodedModule raise SecondDecodeError {
   let r = SecondReader::new(bytes)
   if r.remaining() < 8 {
     raise SecondDecodeError::SecondDecode("module is shorter than its header")
@@ -780,7 +811,9 @@ fn second_decode_module(bytes : Bytes) -> SecondDecodedModule raise SecondDecode
   let magic1 = r.take_byte()
   let magic2 = r.take_byte()
   let magic3 = r.take_byte()
-  if magic0 != b'\x00' || magic1 != b'\x61' || magic2 != b'\x73' ||
+  if magic0 != b'\x00' ||
+    magic1 != b'\x61' ||
+    magic2 != b'\x73' ||
     magic3 != b'\x6d' {
     raise SecondDecodeError::SecondDecode("bad magic")
   }
@@ -790,12 +823,12 @@ fn second_decode_module(bytes : Bytes) -> SecondDecodedModule raise SecondDecode
   }
   let types : Array[Bytes] = []
   let imports : Array[@wasm.Import] = []
-  let funcs : Array[Int] = []
+  let funcs : Array[Int32] = []
   let globals : Array[Bytes] = []
   let exports : Array[SecondDecodedExport] = []
-  let mut start : Int? = None
+  let mut start : Int32? = None
   let codes : Array[SecondDecodedCode] = []
-  let passthrough : Array[(Int, Bytes)] = []
+  let passthrough : Array[(Int32, Bytes)] = []
   let customs : Array[@wasm.Custom] = []
   let mut last_rank = 0
   while !r.at_end() {
@@ -815,11 +848,7 @@ fn second_decode_module(bytes : Bytes) -> SecondDecodedModule raise SecondDecode
         raise SecondDecodeError::SecondDecode("unknown section id")
       }
       // 数据计数节物理位置在元素节之后、代码节之前，秩取 19。
-      let rank = if id == 12 {
-        19
-      } else {
-        id * 2
-      }
+      let rank = if id == 12 { 19 } else { id * 2 }
       if rank <= last_rank {
         raise SecondDecodeError::SecondDecode("section out of order")
       }
@@ -840,46 +869,48 @@ fn second_decode_module(bytes : Bytes) -> SecondDecodedModule raise SecondDecode
           raise SecondDecodeError::SecondDecode("multi-memory")
         }
       }
-      3 => {
+      3 =>
         for x in second_decode_functions(payload) {
           funcs.push(x)
         }
-      }
       4 => {
-        if second_import_kind_count(imports, 0x01) + second_section_count(payload) > 1 {
+        if second_import_kind_count(imports, 0x01) +
+          second_section_count(payload) >
+          1 {
           raise SecondDecodeError::SecondDecode("multiple tables")
         }
         passthrough.push((id, payload))
       }
       5 => {
-        if second_import_kind_count(imports, 0x02) + second_section_count(payload) > 1 {
+        if second_import_kind_count(imports, 0x02) +
+          second_section_count(payload) >
+          1 {
           raise SecondDecodeError::SecondDecode("multi-memory")
         }
         passthrough.push((id, payload))
       }
-      6 => {
+      6 =>
         for x in second_decode_globals(payload) {
           globals.push(x)
         }
-      }
-      7 => {
+      7 =>
         for x in second_decode_exports(payload) {
           exports.push(x)
         }
-      }
       8 => {
         let sr = SecondReader::new(payload)
         start = Some(sr.take_index())
         if !sr.at_end() {
-          raise SecondDecodeError::SecondDecode("trailing bytes in start section")
+          raise SecondDecodeError::SecondDecode(
+            "trailing bytes in start section",
+          )
         }
       }
       9 | 11 | 12 => passthrough.push((id, payload))
-      10 => {
+      10 =>
         for x in second_decode_codes(payload, payload_start) {
           codes.push(x)
         }
-      }
       _ => ()
     }
     r.pos = payload_start + n
@@ -908,7 +939,7 @@ fn second_decode_module(bytes : Bytes) -> SecondDecodedModule raise SecondDecode
 }
 
 ///|
-fn second_imm_to_wasm(opcode : Int, imm : SecondImm) -> @wasm.Imm {
+fn second_imm_to_wasm(opcode : Int32, imm : SecondImm) -> @wasm.Imm {
   match imm {
     NoValue => @wasm.Imm::None
     BlockType(b) => @wasm.Imm::BlockType(b)
@@ -942,17 +973,19 @@ fn second_imm_to_wasm(opcode : Int, imm : SecondImm) -> @wasm.Imm {
 /// 检查器不调用 `@wasm.decode_module`；它只使用这里的第二解码结果。
 /// 类型、导入、函数、全局、导出、起始、代码、透传和自定义节都按第二
 /// 解码器读出的原始内容重建，Coverage 的第二扫描与擦除比对可直接消费。
-fn second_module_from_bytes(bytes : Bytes) -> @wasm.Module raise SecondDecodeError {
+fn second_module_from_bytes(
+  bytes : Bytes,
+) -> @wasm.Module raise SecondDecodeError {
   let d = second_decode_module(bytes)
   let exports : Array[@wasm.Export] = []
   for e in d.exports {
-    exports.push({ name: e.name, kind: e.kind.to_byte(), index: e.index })
+    exports.push({ name: e.name, kind: e.kind.to_byte(), index: e.index, })
   }
   let codes : Array[@wasm.FuncBody] = []
   for c in d.codes {
     let locals : Array[@wasm.LocalDecl] = []
     for l in c.locals {
-      locals.push({ count: l.count, valtype: l.valtype })
+      locals.push({ count: l.count, valtype: l.valtype, })
     }
     let instrs : Array[@wasm.Instr] = []
     for ins in c.instrs {
@@ -963,7 +996,7 @@ fn second_module_from_bytes(bytes : Bytes) -> @wasm.Module raise SecondDecodeErr
         offset: ins.offset,
       })
     }
-    codes.push({ locals, instrs })
+    codes.push({ locals, instrs, })
   }
   {
     types: d.types,
@@ -994,7 +1027,7 @@ fn second_bytes_equal(a : Bytes, b : Bytes) -> Bool {
 }
 
 ///|
-fn second_int_array_equal(a : Array[Int], b : Array[Int]) -> Bool {
+fn second_int_array_equal(a : Array[Int32], b : Array[Int32]) -> Bool {
   if a.length() != b.length() {
     return false
   }
@@ -1036,11 +1069,7 @@ fn second_decode_check(bytes : Bytes, m : @wasm.Module) -> String? {
     Some((func, msg)) =>
       Some(
         "independent decoder disagrees with the shared decoder" +
-        (if func >= 0 {
-          " at function " + func.to_string()
-        } else {
-          ""
-        }) +
+        (if func >= 0 { " at function " + func.to_string() } else { "" }) +
         ": " +
         msg,
       )
@@ -1076,11 +1105,16 @@ fn second_imm_matches(a : SecondImm, b : @wasm.Imm) -> Bool {
 fn second_decode_mismatch(
   m : @wasm.Module,
   d : SecondDecodedModule,
-) -> (Int, String)? {
+) -> (Int32, String)? {
   if m.types.length() != d.types.length() {
     return Some(
-      (-1, "type entry count " + m.types.length().to_string() + " vs " +
-        d.types.length().to_string()),
+      (
+        -1,
+        "type entry count " +
+        m.types.length().to_string() +
+        " vs " +
+        d.types.length().to_string(),
+      ),
     )
   }
   let mut i = 0
@@ -1097,8 +1131,10 @@ fn second_decode_mismatch(
   while i < m.imports.length() {
     let a = m.imports[i]
     let b = d.imports[i]
-    if a.module_name != b.module_name || a.field_name != b.field_name ||
-      a.kind != b.kind || !second_bytes_equal(a.desc, b.desc) {
+    if a.module_name != b.module_name ||
+      a.field_name != b.field_name ||
+      a.kind != b.kind ||
+      !second_bytes_equal(a.desc, b.desc) {
       return Some((-1, "import " + i.to_string() + " differs"))
     }
     i = i + 1
@@ -1188,8 +1224,13 @@ fn second_decode_mismatch(
     }
     if a.instrs.length() != b.instrs.length() {
       return Some(
-        (i, "instruction count " + a.instrs.length().to_string() + " vs " +
-          b.instrs.length().to_string()),
+        (
+          i,
+          "instruction count " +
+          a.instrs.length().to_string() +
+          " vs " +
+          b.instrs.length().to_string(),
+        ),
       )
     }
     j = 0

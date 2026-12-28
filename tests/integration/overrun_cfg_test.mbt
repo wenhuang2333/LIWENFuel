@@ -39,7 +39,8 @@ fn oc_module(f0 : Bytes, f1 : Bytes) -> Bytes {
     }
   }
   res.push(b'\x0a')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -110,7 +111,10 @@ fn oc_br_if_body() -> Bytes {
   for b in oc_prefix_50().to_array() {
     out.push(b)
   }
-  for b in [b'\x02', b'\x40', b'\x41', b'\x01', b'\x0d', b'\x00', b'\x10', b'\x01', b'\x0b'] {
+  for
+    b in [
+      b'\x02', b'\x40', b'\x41', b'\x01', b'\x0d', b'\x00', b'\x10', b'\x01', b'\x0b',
+    ] {
     out.push(b)
   }
   for b in oc_prefix_100().to_array() {
@@ -129,7 +133,11 @@ fn oc_br_table_body() -> Bytes {
     out.push(b)
   }
   // block ; block ; i32.const 0 ; br_table [0] default 1
-  for b in [b'\x02', b'\x40', b'\x02', b'\x40', b'\x41', b'\x00', b'\x0e', b'\x01', b'\x00', b'\x01'] {
+  for
+    b in [
+      b'\x02', b'\x40', b'\x02', b'\x40', b'\x41', b'\x00', b'\x0e', b'\x01', b'\x00',
+      b'\x01',
+    ] {
     out.push(b)
   }
   // end(inner) ; call 1 ; end(outer)
@@ -193,7 +201,11 @@ test "R-04 skipped call check point does not reset the else path" {
   let laz = oc_instrument(oc_if_body())
   assert_eq(laz.max_overrun_fuel, 303)
   let input = oc_module(oc_if_body(), oc_callee())
-  let r = @verify.verify(laz.bytes, Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    laz.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   assert_true(r.ok)
 }
 
@@ -203,7 +215,11 @@ test "R-04 br_if skipping a call check point is covered by the bound" {
   let laz = oc_instrument(oc_br_if_body())
   assert_eq(laz.max_overrun_fuel, 303)
   let input = oc_module(oc_br_if_body(), oc_callee())
-  let r = @verify.verify(laz.bytes, Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    laz.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   assert_true(r.ok)
 }
 
@@ -213,7 +229,11 @@ test "R-04 br_table targets are all covered by the path bound" {
   let laz = oc_instrument(oc_br_table_body())
   assert_eq(laz.max_overrun_fuel, 304)
   let input = oc_module(oc_br_table_body(), oc_callee())
-  let r = @verify.verify(laz.bytes, Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    laz.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   assert_true(r.ok)
 }
 
@@ -223,7 +243,11 @@ test "R-04 nested block and if keep branch costs separate" {
   let laz = oc_instrument(oc_nested_body())
   assert_eq(laz.max_overrun_fuel, 405)
   let input = oc_module(oc_nested_body(), oc_callee())
-  let r = @verify.verify(laz.bytes, Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    laz.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   assert_true(r.ok)
 }
 
@@ -252,7 +276,11 @@ test "R-04 loop back edge resets at the loop head on every iteration" {
   let laz = oc_instrument(body)
   assert_eq(laz.max_overrun_fuel, 202)
   let input = oc_module(body, oc_callee())
-  let r = @verify.verify(laz.bytes, Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    laz.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   assert_true(r.ok)
 }
 
@@ -263,18 +291,18 @@ test "R-04 loop back edge resets at the loop head on every iteration" {
 ///|
 /// Oracle 的结构解析结果：开括号的 end / else 位置，以及每个分支的目标。
 struct OcMaps {
-  end_of : Array[Int]
-  else_of : Array[Int]
-  jumps : Array[Array[Int]]
+  end_of : Array[Int32]
+  else_of : Array[Int32]
+  jumps : Array[Array[Int32]]
 }
 
 ///|
 /// 只按指令流解析结构化标签，不调用 plan/verify 的任何 CFG 代码。
 fn oc_maps(instrs : Array[@wasm.Instr]) -> OcMaps raise {
   let n = instrs.length()
-  let end_of : Array[Int] = Array::make(n, -1)
-  let else_of : Array[Int] = Array::make(n, -1)
-  let stack : Array[Int] = []
+  let end_of : Array[Int32] = Array::make(n, -1)
+  let else_of : Array[Int32] = Array::make(n, -1)
+  let stack : Array[Int32] = []
   let mut sp = 0
   let mut i = 0
   while i < n {
@@ -298,7 +326,7 @@ fn oc_maps(instrs : Array[@wasm.Instr]) -> OcMaps raise {
     }
     i = i + 1
   }
-  let jumps : Array[Array[Int]] = Array::make(n, [])
+  let jumps : Array[Array[Int32]] = Array::make(n, [])
   sp = 0
   i = 0
   while i < n {
@@ -343,18 +371,18 @@ fn oc_maps(instrs : Array[@wasm.Instr]) -> OcMaps raise {
     }
     i = i + 1
   }
-  { end_of, else_of, jumps }
+  { end_of, else_of, jumps, }
 }
 
 ///|
 /// 标签深度 -> 指令位置。
 fn oc_label(
   instrs : Array[@wasm.Instr],
-  end_of : Array[Int],
-  stack : Array[Int],
-  sp : Int,
-  depth : Int,
-) -> Int {
+  end_of : Array[Int32],
+  stack : Array[Int32],
+  sp : Int32,
+  depth : Int32,
+) -> Int32 {
   if depth < 0 || depth > sp {
     return -1
   }
@@ -378,14 +406,14 @@ fn oc_label(
 fn oc_walk(
   instrs : Array[@wasm.Instr],
   segs : Array[@plan.Segment],
-  seg_at : Array[Int],
+  seg_at : Array[Int32],
   maps : OcMaps,
-  pos : Int,
-  cur : Int,
-  run : Int,
-  best : Int,
-  budget : Int,
-) -> Int {
+  pos : Int32,
+  cur : Int32,
+  run : Int32,
+  best : Int32,
+  budget : Int32,
+) -> Int32 {
   if budget <= 0 {
     abort("path enumeration budget exhausted")
   }
@@ -415,11 +443,7 @@ fn oc_walk(
     let end = maps.end_of[pos]
     let els = maps.else_of[pos]
     let then_p = pos + 1
-    let then_b = if then_p >= els && els >= 0 {
-      end + 1
-    } else {
-      then_p
-    }
+    let then_b = if then_p >= els && els >= 0 { end + 1 } else { then_p }
     let else_p = if els >= 0 {
       if els + 1 >= end {
         end + 1
@@ -429,8 +453,28 @@ fn oc_walk(
     } else {
       end + 1
     }
-    let a = oc_walk(instrs, segs, seg_at, maps, then_b, cur2, run2, best2, budget - 1)
-    let b = oc_walk(instrs, segs, seg_at, maps, else_p, cur2, run2, best2, budget - 1)
+    let a = oc_walk(
+      instrs,
+      segs,
+      seg_at,
+      maps,
+      then_b,
+      cur2,
+      run2,
+      best2,
+      budget - 1,
+    )
+    let b = oc_walk(
+      instrs,
+      segs,
+      seg_at,
+      maps,
+      else_p,
+      cur2,
+      run2,
+      best2,
+      budget - 1,
+    )
     if a > b {
       a
     } else {
@@ -450,15 +494,45 @@ fn oc_walk(
     if maps.jumps[pos].length() == 0 {
       -1
     } else {
-      oc_walk(instrs, segs, seg_at, maps, maps.jumps[pos][0], cur2, run2, best2, budget - 1)
+      oc_walk(
+        instrs,
+        segs,
+        seg_at,
+        maps,
+        maps.jumps[pos][0],
+        cur2,
+        run2,
+        best2,
+        budget - 1,
+      )
     }
   } else if code == 0x0D {
     let a = if maps.jumps[pos].length() == 0 {
       -1
     } else {
-      oc_walk(instrs, segs, seg_at, maps, maps.jumps[pos][0], cur2, run2, best2, budget - 1)
+      oc_walk(
+        instrs,
+        segs,
+        seg_at,
+        maps,
+        maps.jumps[pos][0],
+        cur2,
+        run2,
+        best2,
+        budget - 1,
+      )
     }
-    let b = oc_walk(instrs, segs, seg_at, maps, pos + 1, cur2, run2, best2, budget - 1)
+    let b = oc_walk(
+      instrs,
+      segs,
+      seg_at,
+      maps,
+      pos + 1,
+      cur2,
+      run2,
+      best2,
+      budget - 1,
+    )
     if a > b {
       a
     } else {
@@ -470,7 +544,17 @@ fn oc_walk(
     } else {
       let mut m = 0
       for t in maps.jumps[pos] {
-        let v = oc_walk(instrs, segs, seg_at, maps, t, cur2, run2, best2, budget - 1)
+        let v = oc_walk(
+          instrs,
+          segs,
+          seg_at,
+          maps,
+          t,
+          cur2,
+          run2,
+          best2,
+          budget - 1,
+        )
         if v > m {
           m = v
         }
@@ -486,7 +570,7 @@ fn oc_walk(
 
 ///|
 /// 找 `else` 所属 `if` 的位置（Oracle 自备，只用于 else 的跳转）。
-fn find_if_of(maps : OcMaps, else_pos : Int) -> Int {
+fn find_if_of(maps : OcMaps, else_pos : Int32) -> Int32 {
   let mut i = 0
   while i < maps.else_of.length() {
     if maps.else_of[i] == else_pos {
@@ -499,14 +583,14 @@ fn find_if_of(maps : OcMaps, else_pos : Int) -> Int {
 
 ///|
 /// 对给定函数体跑 Oracle，返回路径级超额上界；含循环返回 -1。
-fn oc_oracle(f0 : Bytes, f1 : Bytes) -> Int raise {
+fn oc_oracle(f0 : Bytes, f1 : Bytes) -> Int32 raise {
   let input = oc_module(f0, f1)
   let m = @wasm.decode_module(input)
   let planner = @plan.Planner::new(@cost.default_cost_model(), 0)
   let fp = planner.plan_func(0, m.codes[0])
   let instrs = m.codes[0].instrs
   let n = instrs.length()
-  let seg_at : Array[Int] = Array::make(n, -1)
+  let seg_at : Array[Int32] = Array::make(n, -1)
   let mut si = 0
   for seg in fp.segments {
     let mut p = seg.start_index
@@ -525,7 +609,12 @@ fn oc_oracle(f0 : Bytes, f1 : Bytes) -> Int raise {
 /// P0 差分：Oracle 与实现给出的路径级上界必须相等。
 test "R-04 independent path enumeration agrees with the planner" {
   let f1 = oc_callee()
-  let cases = [oc_if_body(), oc_br_if_body(), oc_br_table_body(), oc_nested_body()]
+  let cases = [
+    oc_if_body(),
+    oc_br_if_body(),
+    oc_br_table_body(),
+    oc_nested_body(),
+  ]
   for body in cases {
     let oracle = oc_oracle(body, f1)
     if oracle >= 0 {

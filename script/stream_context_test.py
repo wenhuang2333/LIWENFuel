@@ -184,10 +184,10 @@ def main():
     error_schema = None
     if jsonschema is not None:
         report_schema = jsonschema.Draft202012Validator(
-            json.loads((ROOT / "docs/schema/stream-context-report.schema.json").read_text())
+            json.loads((ROOT / "contracts/schemas/stream-context-report.schema.json").read_text())
         )
         error_schema = jsonschema.Draft202012Validator(
-            json.loads((ROOT / "docs/schema/stream-context-error.schema.json").read_text())
+            json.loads((ROOT / "contracts/schemas/stream-context-error.schema.json").read_text())
         )
 
     work = Path(tempfile.mkdtemp(prefix="lf_stream_"))

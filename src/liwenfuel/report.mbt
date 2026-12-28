@@ -19,17 +19,17 @@ pub fn instrument_report_json(
   enforcement : String,
   emit : String,
   start_fuel : Int64,
-  input_bytes : Int,
-  input_functions : Int,
+  input_bytes : Int32,
+  input_functions : Int32,
   input_sha256 : String,
-  output_bytes : Int,
-  charge_points : Int,
-  max_segment_cost : Int,
-  max_overrun_fuel : Int,
-  dyn_grow : Int,
-  dyn_bulk8 : Int,
-  dyn_bulk1 : Int,
-  flat_table_ops : Int,
+  output_bytes : Int32,
+  charge_points : Int32,
+  max_segment_cost : Int32,
+  max_overrun_fuel : Int32,
+  dyn_grow : Int32,
+  dyn_bulk8 : Int32,
+  dyn_bulk1 : Int32,
+  flat_table_ops : Int32,
   warnings : Array[String],
 ) -> String {
   let growth_permille = if input_bytes > 0 {
@@ -55,12 +55,18 @@ pub fn instrument_report_json(
   w.write_string("  },\n")
   w.write_string("  \"output\": {\n")
   w.write_string("    \"bytes\": " + output_bytes.to_string() + ",\n")
-  w.write_string("    \"growth_permille\": " + growth_permille.to_string() + "\n")
+  w.write_string(
+    "    \"growth_permille\": " + growth_permille.to_string() + "\n",
+  )
   w.write_string("  },\n")
   w.write_string("  \"plan\": {\n")
   w.write_string("    \"charge_points\": " + charge_points.to_string() + ",\n")
-  w.write_string("    \"max_segment_cost\": " + max_segment_cost.to_string() + ",\n")
-  w.write_string("    \"max_overrun_fuel\": " + max_overrun_fuel.to_string() + ",\n")
+  w.write_string(
+    "    \"max_segment_cost\": " + max_segment_cost.to_string() + ",\n",
+  )
+  w.write_string(
+    "    \"max_overrun_fuel\": " + max_overrun_fuel.to_string() + ",\n",
+  )
   w.write_string("    \"dynamic_sites\": {\n")
   w.write_string("      \"grow\": " + dyn_grow.to_string() + ",\n")
   w.write_string("      \"bulk8\": " + dyn_bulk8.to_string() + ",\n")
@@ -84,11 +90,20 @@ pub fn instrument_report_json(
 
 ///|
 /// 验证报告中的一条违规。缺少局部位置时序列化为 null。
-pub fn violation_json(code : String, func : Int, offset : Int, message : String) -> String {
+pub fn violation_json(
+  code : String,
+  func : Int32,
+  offset : Int32,
+  message : String,
+) -> String {
   let w = StringBuilder()
   w.write_string("    { \"code\": " + json_str(code))
-  w.write_string(", \"func\": " + (if func < 0 { "null" } else { func.to_string() }))
-  w.write_string(", \"offset\": " + (if offset < 0 { "null" } else { offset.to_string() }))
+  w.write_string(
+    ", \"func\": " + (if func < 0 { "null" } else { func.to_string() }),
+  )
+  w.write_string(
+    ", \"offset\": " + (if offset < 0 { "null" } else { offset.to_string() }),
+  )
   w.write_string(", \"message\": " + json_str(message) + " }")
   w.to_string()
 }
@@ -99,16 +114,18 @@ pub fn verify_report_json(
   ok : Bool,
   verification_level : String,
   violations : Array[String],
-  functions_checked : Int,
-  charge_points : Int,
-  max_segment_cost : Int,
+  functions_checked : Int32,
+  charge_points : Int32,
+  max_segment_cost : Int32,
   erased_sha256 : String,
 ) -> String {
   let w = StringBuilder()
   w.write_string("{\n")
   w.write_string("  \"schema_version\": \"report-v1\",\n")
   w.write_string("  \"ok\": " + (if ok { "true" } else { "false" }) + ",\n")
-  w.write_string("  \"verification_level\": " + json_str(verification_level) + ",\n")
+  w.write_string(
+    "  \"verification_level\": " + json_str(verification_level) + ",\n",
+  )
   w.write_string("  \"erased_sha256\": " + json_str(erased_sha256) + ",\n")
   w.write_string("  \"violations\": [")
   if violations.length() > 0 {
@@ -125,9 +142,13 @@ pub fn verify_report_json(
   }
   w.write_string("],\n")
   w.write_string("  \"stats\": {\n")
-  w.write_string("    \"functions_checked\": " + functions_checked.to_string() + ",\n")
+  w.write_string(
+    "    \"functions_checked\": " + functions_checked.to_string() + ",\n",
+  )
   w.write_string("    \"charge_points\": " + charge_points.to_string() + ",\n")
-  w.write_string("    \"max_segment_cost\": " + max_segment_cost.to_string() + "\n")
+  w.write_string(
+    "    \"max_segment_cost\": " + max_segment_cost.to_string() + "\n",
+  )
   w.write_string("  }\n")
   w.write_string("}\n")
   w.to_string()
@@ -143,9 +164,12 @@ pub fn bound_bounded_json(
   bound : Int64,
   import_call_cost : Int64,
 ) -> String {
-  "{ \"schema_version\": \"report-v1\", \"export\": " + json_str(export_name) +
+  "{ \"schema_version\": \"report-v1\", \"export\": " +
+  json_str(export_name) +
   ", \"result\": \"Bounded\", \"bound\": " +
-  bound.to_string() + ", \"import_call_cost\": " + import_call_cost.to_string() +
+  bound.to_string() +
+  ", \"import_call_cost\": " +
+  import_call_cost.to_string() +
   ", \"host_work\": \"excluded\" }\n"
 }
 
@@ -157,9 +181,9 @@ pub fn bound_bounded_json(
 pub fn bound_unbounded_json(
   export_name : String,
   reason : String,
-  func : Int,
-  offset : Int,
-  chain : Array[Int],
+  func : Int32,
+  offset : Int32,
+  chain : Array[Int32],
 ) -> String {
   let ch = StringBuilder()
   ch.write_string("[")
@@ -172,9 +196,15 @@ pub fn bound_unbounded_json(
     i = i + 1
   }
   ch.write_string("]")
-  "{ \"schema_version\": \"report-v1\", \"export\": " + json_str(export_name) +
+  "{ \"schema_version\": \"report-v1\", \"export\": " +
+  json_str(export_name) +
   ", \"result\": \"Unbounded\", \"reason\": " +
-  json_str(reason) + ", \"func\": " + func.to_string() + ", \"offset\": " +
-  offset.to_string() + ", \"chain\": " + ch.to_string() +
+  json_str(reason) +
+  ", \"func\": " +
+  func.to_string() +
+  ", \"offset\": " +
+  offset.to_string() +
+  ", \"chain\": " +
+  ch.to_string() +
   ", \"host_work\": \"excluded\" }\n"
 }

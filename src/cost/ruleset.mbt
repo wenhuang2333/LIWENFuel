@@ -54,24 +54,80 @@ pub const SUPPORT_PROFILE_VERSION : String = "core-mvp.1"
 /// 增删条目或改状态都要同时提升 [`SUPPORT_PROFILE_VERSION`]。
 pub fn support_profile() -> Array[FeatureRecord] {
   [
-    { id: "core-module", proposal: "wasm-core-1.0", status: FeatureStatus::Verified },
-    { id: "sign-extension", proposal: "sign-extension-ops", status: FeatureStatus::Verified },
-    { id: "nontrapping-float", proposal: "nontrapping-float-to-int", status: FeatureStatus::Verified },
-    { id: "mutable-globals", proposal: "mutable-globals", status: FeatureStatus::Verified },
-    { id: "multi-value", proposal: "multi-value", status: FeatureStatus::Verified },
-    { id: "bulk-memory", proposal: "bulk-memory-operations", status: FeatureStatus::Verified },
-    { id: "reference-types", proposal: "reference-types", status: FeatureStatus::Partial },
-    { id: "tail-call", proposal: "tail-call", status: FeatureStatus::Partial },
-    { id: "memory.grow", proposal: "wasm-core-1.0", status: FeatureStatus::Verified },
-    { id: "table.grow", proposal: "reference-types", status: FeatureStatus::Partial },
-    { id: "table.fill", proposal: "reference-types", status: FeatureStatus::Partial },
-    { id: "simd", proposal: "simd", status: FeatureStatus::Unsupported },
-    { id: "atomics", proposal: "threads", status: FeatureStatus::Unsupported },
-    { id: "exception-handling", proposal: "exception-handling", status: FeatureStatus::Unsupported },
-    { id: "gc", proposal: "gc", status: FeatureStatus::Unsupported },
-    { id: "memory64", proposal: "memory64", status: FeatureStatus::Unsupported },
-    { id: "multi-memory", proposal: "multi-memory", status: FeatureStatus::Unsupported },
-    { id: "extended-const", proposal: "extended-const", status: FeatureStatus::Unsupported },
+    {
+      id: "core-module",
+      proposal: "wasm-core-1.0",
+      status: FeatureStatus::Verified,
+    },
+    {
+      id: "sign-extension",
+      proposal: "sign-extension-ops",
+      status: FeatureStatus::Verified,
+    },
+    {
+      id: "nontrapping-float",
+      proposal: "nontrapping-float-to-int",
+      status: FeatureStatus::Verified,
+    },
+    {
+      id: "mutable-globals",
+      proposal: "mutable-globals",
+      status: FeatureStatus::Verified,
+    },
+    {
+      id: "multi-value",
+      proposal: "multi-value",
+      status: FeatureStatus::Verified,
+    },
+    {
+      id: "bulk-memory",
+      proposal: "bulk-memory-operations",
+      status: FeatureStatus::Verified,
+    },
+    {
+      id: "reference-types",
+      proposal: "reference-types",
+      status: FeatureStatus::Partial,
+    },
+    { id: "tail-call", proposal: "tail-call", status: FeatureStatus::Partial, },
+    {
+      id: "memory.grow",
+      proposal: "wasm-core-1.0",
+      status: FeatureStatus::Verified,
+    },
+    {
+      id: "table.grow",
+      proposal: "reference-types",
+      status: FeatureStatus::Partial,
+    },
+    {
+      id: "table.fill",
+      proposal: "reference-types",
+      status: FeatureStatus::Partial,
+    },
+    { id: "simd", proposal: "simd", status: FeatureStatus::Unsupported, },
+    { id: "atomics", proposal: "threads", status: FeatureStatus::Unsupported, },
+    {
+      id: "exception-handling",
+      proposal: "exception-handling",
+      status: FeatureStatus::Unsupported,
+    },
+    { id: "gc", proposal: "gc", status: FeatureStatus::Unsupported, },
+    {
+      id: "memory64",
+      proposal: "memory64",
+      status: FeatureStatus::Unsupported,
+    },
+    {
+      id: "multi-memory",
+      proposal: "multi-memory",
+      status: FeatureStatus::Unsupported,
+    },
+    {
+      id: "extended-const",
+      proposal: "extended-const",
+      status: FeatureStatus::Unsupported,
+    },
   ]
 }
 
@@ -141,7 +197,9 @@ fn policy_canonical() -> String {
   b.write_string("strict|check=every_segment|pre_charge=yes|max_overrun=0\n")
   b.write_string("bounded_lazy|check=check_points|pre_charge=yes|")
   b.write_string("check_points=loop_head+entry+call_bearing|")
-  b.write_string("max_overrun=max_cumulative_between_check_points|refuse_if_unprovable\n")
+  b.write_string(
+    "max_overrun=max_cumulative_between_check_points|refuse_if_unprovable\n",
+  )
   b.to_string()
 }
 
@@ -159,7 +217,9 @@ pub fn policy_sha256() -> String {
 fn abi_canonical() -> String {
   let b = StringBuilder()
   b.write_string("abi:LFS-1.abi.1\n")
-  b.write_string("export|__lf_fuel_set|(i64)->()|clamp=0..4611686018427387903|status:=0\n")
+  b.write_string(
+    "export|__lf_fuel_set|(i64)->()|clamp=0..4611686018427387903|status:=0\n",
+  )
   b.write_string("export|__lf_fuel_get|()->i64\n")
   b.write_string("export|__lf_status|()->i32\n")
   b.write_string("global|G_FUEL|mut i64|init=start_fuel\n")

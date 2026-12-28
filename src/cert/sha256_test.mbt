@@ -17,7 +17,9 @@ test "T1 SHA-256 NIST abc" {
 ///|
 test "T1 SHA-256 NIST two-block message" {
   assert_eq(
-    @cert.sha256_hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+    @cert.sha256_hex(
+      b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+    ),
     "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
   )
 }

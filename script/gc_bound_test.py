@@ -37,7 +37,7 @@ def main():
         "--cli",
         default=str(ROOT / "_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"),
     )
-    parser.add_argument("--pack", default=str(ROOT / "docs/vectors/gc/vector-pack-v2.json"))
+    parser.add_argument("--pack", default=str(ROOT / "tests/vectors/gc/vector-pack-v2.json"))
     parser.add_argument("--probe", default=str(ROOT / "examples/moonbit_gc/probe.wasm"))
     args = parser.parse_args()
     cli = Path(args.cli).resolve()

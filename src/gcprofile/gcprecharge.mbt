@@ -16,9 +16,9 @@ pub const GC_PRECHARGE_PLAN_SCHEMA_VERSION : String = "gc-precharge-plan-v1"
 ///|
 /// 一个预扣站点。
 pub(all) struct GcPrechargeSite {
-  body_index : Int
-  offset : Int
-  subopcode : Int
+  body_index : Int32
+  offset : Int32
+  subopcode : Int32
   name : String
   /// `precharge` 或 `runtime-precharge`
   checkpoint : String
@@ -26,8 +26,8 @@ pub(all) struct GcPrechargeSite {
   source : String
   /// 规则的操作数名；静态规则为 `-`
   operand : String
-  base : Int
-  per_unit : Int
+  base : Int32
+  per_unit : Int32
   unit : String
   /// 静态可知的计数；`static` 与运行期站点为 `None`
   units : Int64?
@@ -54,10 +54,10 @@ pub(all) struct GcPrechargePlan {
   cost_model_sha256 : String
   module_sha256 : String
   status : String
-  body_count : Int
-  instruction_count : Int
-  precharge_sites : Int
-  runtime_sites : Int
+  body_count : Int32
+  instruction_count : Int32
+  precharge_sites : Int32
+  runtime_sites : Int32
   /// 全部站点可预扣时为其和；存在运行期站点时为 `None`
   precharge_total : Int64?
   sites : Array[GcPrechargeSite]
@@ -81,7 +81,8 @@ pub fn gc_precharge_plan_v2(
       Some(value) => value
       None =>
         raise @wasm.LfError::Unsupported(
-          "GC instruction without a cost rule: " + site.name, site.offset,
+          "GC instruction without a cost rule: " + site.name,
+          site.offset,
         )
     }
     let is_precharge = site.cost is Some(_)
@@ -93,11 +94,7 @@ pub fn gc_precharge_plan_v2(
     } else {
       None
     }
-    let runtime_operand = if is_precharge {
-      None
-    } else {
-      Some(site.operand)
-    }
+    let runtime_operand = if is_precharge { None } else { Some(site.operand) }
     match site.cost {
       Some(value) => {
         precharge = precharge + 1
@@ -113,7 +110,11 @@ pub fn gc_precharge_plan_v2(
       offset: site.offset,
       subopcode: site.subopcode,
       name: site.name,
-      checkpoint: if is_precharge { "precharge" } else { "runtime-precharge" },
+      checkpoint: if is_precharge {
+        "precharge"
+      } else {
+        "runtime-precharge"
+      },
       source: site.source,
       operand: site.operand,
       base: site.base,
@@ -178,10 +179,10 @@ fn gc_precharge_canonical(
   cost_model_sha256 : String,
   module_sha256 : String,
   status : String,
-  body_count : Int,
-  instruction_count : Int,
-  precharge_sites : Int,
-  runtime_sites : Int,
+  body_count : Int32,
+  instruction_count : Int32,
+  precharge_sites : Int32,
+  runtime_sites : Int32,
   precharge_total : Int64?,
   sites : Array[GcPrechargeSite],
 ) -> String {
@@ -196,7 +197,9 @@ fn gc_precharge_canonical(
   b.write_string("instruction_count=" + instruction_count.to_string() + "\n")
   b.write_string("precharge_sites=" + precharge_sites.to_string() + "\n")
   b.write_string("runtime_sites=" + runtime_sites.to_string() + "\n")
-  b.write_string("precharge_total=" + gc_precharge_opt_text(precharge_total) + "\n")
+  b.write_string(
+    "precharge_total=" + gc_precharge_opt_text(precharge_total) + "\n",
+  )
   for site in sites {
     b.write_string(
       "site|" +
@@ -295,9 +298,13 @@ pub fn GcPrechargePlan::to_json(self : GcPrechargePlan) -> String {
   b.write_string(
     "  \"precharge_sites\": " + self.precharge_sites.to_string() + ",\n",
   )
-  b.write_string("  \"runtime_sites\": " + self.runtime_sites.to_string() + ",\n")
   b.write_string(
-    "  \"precharge_total\": " + gc_precharge_json_text(self.precharge_total) + ",\n",
+    "  \"runtime_sites\": " + self.runtime_sites.to_string() + ",\n",
+  )
+  b.write_string(
+    "  \"precharge_total\": " +
+    gc_precharge_json_text(self.precharge_total) +
+    ",\n",
   )
   b.write_string("  \"sites\": [")
   let mut i = 0
@@ -319,7 +326,9 @@ pub fn GcPrechargePlan::to_json(self : GcPrechargePlan) -> String {
     b.write_string("  \"units\": " + gc_precharge_json_text(site.units) + ",")
     b.write_string("  \"cost\": " + gc_precharge_json_text(site.cost) + ",")
     b.write_string(
-      "  \"runtime_operand\": " + gc_precharge_json_string(site.runtime_operand) + ",",
+      "  \"runtime_operand\": " +
+      gc_precharge_json_string(site.runtime_operand) +
+      ",",
     )
     b.write_string("  \"zero_length\": \"" + site.zero_length + "\",")
     b.write_string("  \"overflow\": \"" + site.overflow + "\",")

@@ -357,9 +357,7 @@ pub fn parse_stream_job(text : String) -> StreamJob raise StreamError {
   let cancel_after_pending = match top.get("cancel_after_pending") {
     None | Some(Null) => None
     Some(Number(d, ..)) =>
-      if d < 1.0 ||
-        d > max_polls.to_double() ||
-        d.to_int().to_double() != d {
+      if d < 1.0 || d > max_polls.to_double() || d.to_int().to_double() != d {
         raise StreamError::StreamMalformed(
           "job.cancel_after_pending must be an integer between 1 and max_polls",
         )
@@ -416,11 +414,12 @@ fn require_budget(
   match fields.get(key) {
     Some(String(value)) => parse_budget_decimal(value)
     Some(Number(d, ..)) =>
-      if d < 0.0 ||
-        d > STREAM_MAX_JSON_INTEGER ||
-        d.to_int64().to_double() != d {
+      if d < 0.0 || d > STREAM_MAX_JSON_INTEGER || d.to_int64().to_double() != d {
         raise StreamError::StreamMalformed(
-          what + "." + key + " must be a non-negative exact JSON integer or decimal string",
+          what +
+          "." +
+          key +
+          " must be a non-negative exact JSON integer or decimal string",
         )
       } else {
         d.to_int64()
@@ -496,9 +495,7 @@ fn require_string(
         value
       }
     _ =>
-      raise StreamError::StreamMalformed(
-        what + "." + key + " must be a string",
-      )
+      raise StreamError::StreamMalformed(what + "." + key + " must be a string")
   }
 }
 
@@ -512,7 +509,10 @@ fn require_path(
 }
 
 ///|
-fn require_path_value(value : String, what : String) -> String raise StreamError {
+fn require_path_value(
+  value : String,
+  what : String,
+) -> String raise StreamError {
   if @utf8.encode(value).length() > STREAM_MAX_FIELD_BYTES {
     raise StreamError::StreamResourceLimit(
       what + " exceeds " + STREAM_MAX_FIELD_BYTES.to_string() + " bytes",
@@ -530,9 +530,7 @@ fn require_name(
 ) -> String raise StreamError {
   let value = require_string(fields, key, what)
   if value.length() > 256 {
-    raise StreamError::StreamResourceLimit(
-      what + "." + key + " is too long",
-    )
+    raise StreamError::StreamResourceLimit(what + "." + key + " is too long")
   }
   value
 }
@@ -565,16 +563,16 @@ fn reject_control(value : String, what : String) -> Unit raise StreamError {
   for i in 0..<value.length() {
     let c = value[i].to_int()
     if c < 0x20 || c == 0x7F {
-      raise StreamError::StreamMalformed(
-        what + " contains a control character",
-      )
+      raise StreamError::StreamMalformed(what + " contains a control character")
     }
   }
 }
 
 ///|
 /// 解析执行器输出。执行器由 CLI 内置脚本产生，字段闭合并逐项校验。
-pub fn parse_stream_execution(text : String) -> StreamExecution raise StreamError {
+pub fn parse_stream_execution(
+  text : String,
+) -> StreamExecution raise StreamError {
   let raw = @utf8.encode(text)
   if raw.length() > STREAM_MAX_EXEC_OUTPUT_BYTES {
     raise StreamError::StreamResourceLimit(
@@ -584,8 +582,7 @@ pub fn parse_stream_execution(text : String) -> StreamExecution raise StreamErro
     )
   }
   let value = try @json.parse(text, reject_duplicate_keys=true) catch {
-    _ =>
-      raise StreamError::StreamMalformed("executor output is not valid JSON")
+    _ => raise StreamError::StreamMalformed("executor output is not valid JSON")
   } noraise {
     v => v
   }
@@ -656,8 +653,7 @@ pub fn parse_stream_execution(text : String) -> StreamExecution raise StreamErro
         i = i + 1
       }
     }
-    _ =>
-      raise StreamError::StreamMalformed("execution.frames must be an array")
+    _ => raise StreamError::StreamMalformed("execution.frames must be an array")
   }
   if ok && frames.length() == 0 {
     raise StreamError::StreamMalformed(
@@ -677,9 +673,10 @@ pub fn parse_stream_execution(text : String) -> StreamExecution raise StreamErro
       let mut i = 0
       for item in items {
         match item {
-          Object(fields) => {
-            waits.push(parse_wait(fields, "execution.waits[" + i.to_string() + "]"))
-          }
+          Object(fields) =>
+            waits.push(
+              parse_wait(fields, "execution.waits[" + i.to_string() + "]"),
+            )
           _ =>
             raise StreamError::StreamMalformed(
               "execution.waits entries must be objects",
@@ -688,8 +685,7 @@ pub fn parse_stream_execution(text : String) -> StreamExecution raise StreamErro
         i = i + 1
       }
     }
-    _ =>
-      raise StreamError::StreamMalformed("execution.waits must be an array")
+    _ => raise StreamError::StreamMalformed("execution.waits must be an array")
   }
   let events : Array[StreamEvent] = []
   match top.get("events") {
@@ -702,9 +698,10 @@ pub fn parse_stream_execution(text : String) -> StreamExecution raise StreamErro
       let mut i = 0
       for item in items {
         match item {
-          Object(fields) => {
-            events.push(parse_event(fields, "execution.events[" + i.to_string() + "]"))
-          }
+          Object(fields) =>
+            events.push(
+              parse_event(fields, "execution.events[" + i.to_string() + "]"),
+            )
           _ =>
             raise StreamError::StreamMalformed(
               "execution.events entries must be objects",
@@ -713,8 +710,7 @@ pub fn parse_stream_execution(text : String) -> StreamExecution raise StreamErro
         i = i + 1
       }
     }
-    _ =>
-      raise StreamError::StreamMalformed("execution.events must be an array")
+    _ => raise StreamError::StreamMalformed("execution.events must be an array")
   }
   { ok, stage, error, budget, class, frames, waits, events, engine_version, }
 }
@@ -724,17 +720,10 @@ fn parse_event(
   fields : Map[String, Json],
   what : String,
 ) -> StreamEvent raise StreamError {
-  require_keys(
-    fields,
-    ["after_frame", "kind", "charged_fuel"],
-    [],
-    what,
-  )
+  require_keys(fields, ["after_frame", "kind", "charged_fuel"], [], what)
   let after_frame = require_nonnegative_int(fields, "after_frame", what)
   if after_frame > 255 {
-    raise StreamError::StreamMalformed(
-      what + ".after_frame exceeds 255",
-    )
+    raise StreamError::StreamMalformed(what + ".after_frame exceeds 255")
   }
   let kind = require_string(fields, "kind", what)
   if kind != "cancel" && kind != "release" {
@@ -750,7 +739,7 @@ fn parse_event(
 fn parse_reading(
   fields : Map[String, Json],
   what : String,
-  position : Int,
+  position : Int32,
 ) -> StreamReading raise StreamError {
   require_keys(
     fields,
@@ -795,8 +784,7 @@ fn parse_reading(
           -1
         }
       }
-    _ =>
-      raise StreamError::StreamMalformed(what + ".poll must be an integer")
+    _ => raise StreamError::StreamMalformed(what + ".poll must be an integer")
   }
   let entry_balance = require_balance(fields, "entry_balance", what)
   let exit_balance = require_balance(fields, "exit_balance", what)
@@ -823,7 +811,8 @@ fn parse_reading(
         let value = d.to_int().to_int()
         if value != 0 && value != 1 && value != 2 {
           raise StreamError::StreamUnsupported(
-            what + ".poll_result must be 0 (pending), 1 (item), 2 (closed) or null",
+            what +
+            ".poll_result must be 0 (pending), 1 (item), 2 (closed) or null",
           )
         } else {
           Some(value)
@@ -913,7 +902,9 @@ fn require_nonnegative_int(
         d.to_int().to_int()
       }
     _ =>
-      raise StreamError::StreamMalformed(what + "." + key + " must be an integer")
+      raise StreamError::StreamMalformed(
+        what + "." + key + " must be an integer",
+      )
   }
 }
 
@@ -925,9 +916,7 @@ fn require_uint64(
 ) -> Int64 raise StreamError {
   match fields.get(key) {
     Some(Number(d, ..)) =>
-      if d < 0.0 ||
-        d > STREAM_MAX_JSON_INTEGER ||
-        d.to_int64().to_double() != d {
+      if d < 0.0 || d > STREAM_MAX_JSON_INTEGER || d.to_int64().to_double() != d {
         raise StreamError::StreamMalformed(
           what + "." + key + " must be a non-negative exact integer",
         )
@@ -981,10 +970,7 @@ fn require_balance(
 }
 
 ///|
-fn parse_signed_decimal(
-  s : String,
-  what : String,
-) -> Int64 raise StreamError {
+fn parse_signed_decimal(s : String, what : String) -> Int64 raise StreamError {
   let mut i = 0
   let mut negative = false
   if s.length() > 0 && s[0].to_int() == 0x2D {
@@ -1082,13 +1068,7 @@ pub fn settle_stream(
   let release_accounting = release_check(job, frames, events)
   let ledger_complete = chain.status == "pass" && closure.status == "pass"
   let checks : Array[StreamCheck] = [
-    chain,
-    closure,
-    order,
-    conservation,
-    wait_accounting,
-    cancel_accounting,
-    release_accounting,
+    chain, closure, order, conservation, wait_accounting, cancel_accounting, release_accounting,
   ]
   let allowed = all_checks_pass(checks)
   let final_settled = frames[frames.length() - 1].settled_balance
@@ -1112,11 +1092,31 @@ pub fn settle_stream(
     continuation_id,
     job_sha256: job.job_sha256,
     budget: job.budget,
-    consumed: if ledger_complete { Some(consumption) } else { None },
-    remaining: if ledger_complete { Some(final_settled) } else { None },
-    overrun: if ledger_complete { Some(overrun) } else { None },
-    wait_fuel: if ledger_complete { Some(wait_fuel) } else { None },
-    items: if ledger_complete { Some(items) } else { None },
+    consumed: if ledger_complete {
+      Some(consumption)
+    } else {
+      None
+    },
+    remaining: if ledger_complete {
+      Some(final_settled)
+    } else {
+      None
+    },
+    overrun: if ledger_complete {
+      Some(overrun)
+    } else {
+      None
+    },
+    wait_fuel: if ledger_complete {
+      Some(wait_fuel)
+    } else {
+      None
+    },
+    items: if ledger_complete {
+      Some(items)
+    } else {
+      None
+    },
     closed: if ledger_complete && order.status == "pass" {
       Some(execution.class == "completed")
     } else {
@@ -1132,8 +1132,16 @@ pub fn settle_stream(
     } else {
       None
     },
-    ledger: if ledger_complete { "complete" } else { "incomplete" },
-    claim: if allowed { "total-consumption" } else { "none" },
+    ledger: if ledger_complete {
+      "complete"
+    } else {
+      "incomplete"
+    },
+    claim: if allowed {
+      "total-consumption"
+    } else {
+      "none"
+    },
     artifact,
     frames,
     waits,
@@ -1337,9 +1345,9 @@ fn frame_closure_check(
         id: "SV-602",
         status: "fail",
         detail: "frame " +
-          frame.index.to_string() +
-          " does not close consistently with class " +
-          frame.class,
+        frame.index.to_string() +
+        " does not close consistently with class " +
+        frame.class,
       }
     }
     if frame.role == "poll" {
@@ -1361,7 +1369,9 @@ fn frame_closure_check(
       }
     } else if frame.poll_result is Some(_) {
       ok = false
-      detail = "start frame " + frame.index.to_string() + " must not report a poll result"
+      detail = "start frame " +
+        frame.index.to_string() +
+        " must not report a poll result"
     }
   }
   let last = frames[frames.length() - 1]
@@ -1377,7 +1387,7 @@ fn frame_closure_check(
   }
   match expected_terminal(execution.class) {
     None => ()
-    Some((role, frame_class)) => {
+    Some((role, frame_class)) =>
       if last.role != role || last.class != frame_class {
         ok = false
         detail = "the execution class " +
@@ -1387,7 +1397,6 @@ fn frame_closure_check(
           "/" +
           last.class
       }
-    }
   }
   if ok {
     detail = "every executed frame has a terminal balance, status and class; only the final frame may be terminal"
@@ -1461,7 +1470,8 @@ fn stream_order_check(
       detail = "unknown frame role '" + frame.role + "'"
     }
     if frame.role == "poll" {
-      if frame.owner != "stream" || frame.module_sha256 != artifact.inner_module_sha256 {
+      if frame.owner != "stream" ||
+        frame.module_sha256 != artifact.inner_module_sha256 {
         ok = false
         detail = "poll frame " +
           frame.index.to_string() +
@@ -1474,7 +1484,8 @@ fn stream_order_check(
           " does not use the declared poll export"
       }
     } else {
-      if frame.owner != "outer" || frame.module_sha256 != artifact.outer_module_sha256 {
+      if frame.owner != "outer" ||
+        frame.module_sha256 != artifact.outer_module_sha256 {
         ok = false
         detail = "start frame " +
           frame.index.to_string() +
@@ -1553,7 +1564,9 @@ fn conservation_check(
       return {
         id: "SV-604",
         status: "fail",
-        detail: "frame " + frame.index.to_string() + " reports negative fuel usage",
+        detail: "frame " +
+        frame.index.to_string() +
+        " reports negative fuel usage",
       }
     }
     match str_checked_add(self_sum, frame.self_fuel) {
@@ -1603,9 +1616,9 @@ fn conservation_check(
       id: "SV-604",
       status: "fail",
       detail: "attributed usage " +
-        self_sum.to_string() +
-        " does not equal measured usage " +
-        used_sum.to_string(),
+      self_sum.to_string() +
+      " does not equal measured usage " +
+      used_sum.to_string(),
     }
   }
   let combined = match str_checked_add(outer_used, stream_used) {
@@ -1622,23 +1635,23 @@ fn conservation_check(
       id: "SV-604",
       status: "fail",
       detail: "outer start " +
-        outer_used.to_string() +
-        " + stream polls " +
-        stream_used.to_string() +
-        " does not equal the context consumption " +
-        consumption.to_string(),
+      outer_used.to_string() +
+      " + stream polls " +
+      stream_used.to_string() +
+      " does not equal the context consumption " +
+      consumption.to_string(),
     }
   }
   {
     id: "SV-604",
     status: "pass",
     detail: "outer start " +
-      outer_used.to_string() +
-      " + stream polls " +
-      stream_used.to_string() +
-      " = context consumption " +
-      consumption.to_string() +
-      "; no frame is counted twice",
+    outer_used.to_string() +
+    " + stream polls " +
+    stream_used.to_string() +
+    " = context consumption " +
+    consumption.to_string() +
+    "; no frame is counted twice",
   }
 }
 
@@ -1667,10 +1680,10 @@ fn wait_check(
       id: "SV-605",
       status: "fail",
       detail: "the execution reports " +
-        waits.length().to_string() +
-        " host waits for " +
-        expected.length().to_string() +
-        " pending polls",
+      waits.length().to_string() +
+      " host waits for " +
+      expected.length().to_string() +
+      " pending polls",
     }
   }
   let mut i = 0
@@ -1680,8 +1693,8 @@ fn wait_check(
         id: "SV-605",
         status: "fail",
         detail: "host wait " +
-          i.to_string() +
-          " is not attached to the next pending poll",
+        i.to_string() +
+        " is not attached to the next pending poll",
       }
     }
     if wait.kind != "host-wait" {
@@ -1696,10 +1709,10 @@ fn wait_check(
         id: "SV-605",
         status: "fail",
         detail: "host wait " +
-          i.to_string() +
-          " charged " +
-          wait.charged_fuel.to_string() +
-          " fuel; waiting must not consume budget",
+        i.to_string() +
+        " charged " +
+        wait.charged_fuel.to_string() +
+        " fuel; waiting must not consume budget",
       }
     }
     i = i + 1
@@ -1715,9 +1728,9 @@ fn wait_check(
       id: "SV-605",
       status: "pass",
       detail: expected.length().to_string() +
-        " pending polls produced " +
-        waits.length().to_string() +
-        " host waits, each charged 0 fuel",
+      " pending polls produced " +
+      waits.length().to_string() +
+      " host waits, each charged 0 fuel",
     }
   }
 }
@@ -1778,8 +1791,8 @@ fn cancel_check(
       id: "SV-606",
       status: "fail",
       detail: "the execution reports " +
-        cancel_events.length().to_string() +
-        " cancellation events; a continuation can be cancelled at most once",
+      cancel_events.length().to_string() +
+      " cancellation events; a continuation can be cancelled at most once",
     }
   }
   let pending : Array[StreamFrame] = []
@@ -1789,7 +1802,7 @@ fn cancel_check(
     }
   }
   match job.cancel_after_pending {
-    None => {
+    None =>
       if execution.class == "cancelled" || cancel_events.length() != 0 {
         {
           id: "SV-606",
@@ -1803,7 +1816,6 @@ fn cancel_check(
           detail: "no cancellation was requested and none was recorded",
         }
       }
-    }
     Some(k) => {
       let position = k.to_int()
       if position < 1 || position > pending.length() {
@@ -1812,16 +1824,16 @@ fn cancel_check(
             id: "SV-606",
             status: "fail",
             detail: "the execution reports cancellation before the requested " +
-              k.to_string() +
-              "th pending poll",
+            k.to_string() +
+            "th pending poll",
           }
         } else {
           {
             id: "SV-606",
             status: "pass",
             detail: "the stream terminated before the requested " +
-              k.to_string() +
-              "th pending poll; no cancellation was recorded",
+            k.to_string() +
+            "th pending poll; no cancellation was recorded",
           }
         }
       } else {
@@ -1831,8 +1843,8 @@ fn cancel_check(
             id: "SV-606",
             status: "fail",
             detail: "the requested " +
-              k.to_string() +
-              "th pending poll did not terminate the stream with cancellation",
+            k.to_string() +
+            "th pending poll did not terminate the stream with cancellation",
           }
         } else if cancel_events.length() != 1 {
           {
@@ -1845,8 +1857,8 @@ fn cancel_check(
             id: "SV-606",
             status: "fail",
             detail: "the cancellation event is not attached to the requested " +
-              k.to_string() +
-              "th pending poll",
+            k.to_string() +
+            "th pending poll",
           }
         } else if trigger.index != frames[frames.length() - 1].index {
           {
@@ -1859,16 +1871,16 @@ fn cancel_check(
             id: "SV-606",
             status: "fail",
             detail: "cancellation charged " +
-              cancel_events[0].charged_fuel.to_string() +
-              " fuel; cancellation must not consume budget",
+            cancel_events[0].charged_fuel.to_string() +
+            " fuel; cancellation must not consume budget",
           }
         } else {
           {
             id: "SV-606",
             status: "pass",
             detail: "the requested " +
-              k.to_string() +
-              "th pending poll terminated the stream; cancellation is attached to the final frame and charged 0 fuel",
+            k.to_string() +
+            "th pending poll terminated the stream; cancellation is attached to the final frame and charged 0 fuel",
           }
         }
       }
@@ -1902,7 +1914,7 @@ fn release_check(
         id: "SV-607",
         status: "fail",
         detail: "the job requested one release but the execution reports " +
-          releases.length().to_string(),
+        releases.length().to_string(),
       }
     }
     if releases[0].after_frame != last.index {
@@ -1917,8 +1929,8 @@ fn release_check(
         id: "SV-607",
         status: "fail",
         detail: "release charged " +
-          releases[0].charged_fuel.to_string() +
-          " fuel; release must not consume budget",
+        releases[0].charged_fuel.to_string() +
+        " fuel; release must not consume budget",
       }
     }
     {
@@ -1926,19 +1938,17 @@ fn release_check(
       status: "pass",
       detail: "one release follows the final frame and is charged 0 fuel",
     }
+  } else if releases.length() != 0 {
+    {
+      id: "SV-607",
+      status: "fail",
+      detail: "the execution reports a release but the job did not request it",
+    }
   } else {
-    if releases.length() != 0 {
-      {
-        id: "SV-607",
-        status: "fail",
-        detail: "the execution reports a release but the job did not request it",
-      }
-    } else {
-      {
-        id: "SV-607",
-        status: "pass",
-        detail: "no release was requested and none was recorded",
-      }
+    {
+      id: "SV-607",
+      status: "pass",
+      detail: "no release was requested and none was recorded",
     }
   }
 }
@@ -2015,7 +2025,10 @@ fn make_context_id(job : StreamJob, artifact : StreamArtifact) -> String {
 }
 
 ///|
-fn make_continuation_id(context_id : String, artifact : StreamArtifact) -> String {
+fn make_continuation_id(
+  context_id : String,
+  artifact : StreamArtifact,
+) -> String {
   @cert.sha256_hex(
     @utf8.encode(
       STREAM_CONTINUATION_SCHEMA_VERSION +
@@ -2130,7 +2143,9 @@ pub fn StreamReport::to_json(self : StreamReport) -> String {
   b.write_string("  \"result\": " + json_q(self.result) + ",\n")
   b.write_string("  \"class\": " + json_q(self.class) + ",\n")
   b.write_string("  \"context_id\": " + json_q(self.context_id) + ",\n")
-  b.write_string("  \"continuation_id\": " + json_q(self.continuation_id) + ",\n")
+  b.write_string(
+    "  \"continuation_id\": " + json_q(self.continuation_id) + ",\n",
+  )
   b.write_string("  \"job_sha256\": " + json_q(self.job_sha256) + ",\n")
   b.write_string("  \"budget\": " + self.budget.to_string() + ",\n")
   b.write_string("  \"consumed\": " + i64_or_null(self.consumed) + ",\n")
@@ -2205,7 +2220,9 @@ pub fn StreamReport::to_json(self : StreamReport) -> String {
     }
     b.write_string("\n    { \"after_frame\": " + wait.after_frame.to_string())
     b.write_string(", \"kind\": " + json_q(wait.kind))
-    b.write_string(", \"charged_fuel\": " + wait.charged_fuel.to_string() + " }")
+    b.write_string(
+      ", \"charged_fuel\": " + wait.charged_fuel.to_string() + " }",
+    )
     i = i + 1
   }
   if i > 0 {
@@ -2220,7 +2237,9 @@ pub fn StreamReport::to_json(self : StreamReport) -> String {
     }
     b.write_string("\n    { \"after_frame\": " + event.after_frame.to_string())
     b.write_string(", \"kind\": " + json_q(event.kind))
-    b.write_string(", \"charged_fuel\": " + event.charged_fuel.to_string() + " }")
+    b.write_string(
+      ", \"charged_fuel\": " + event.charged_fuel.to_string() + " }",
+    )
     i = i + 1
   }
   if i > 0 {

@@ -16,14 +16,14 @@
 
 ///|
 /// 单函数帧权重上限。
-pub const MAX_FRAME_WEIGHT : Int = 65536
+pub const MAX_FRAME_WEIGHT : Int32 = 65536
 
 ///|
 /// `WeightedFrame` 估算里一次调用的保守操作数栈增量。
 ///
 /// 函数体级估算拿不到被调函数类型，因此把 `call` 视为可能压入 8 个值。
 /// 这是**上界**方向：只会让权重更大、守卫更严，不会漏判。
-const CALL_OPERAND_ALLOWANCE : Int = 8
+const CALL_OPERAND_ALLOWANCE : Int32 = 8
 
 ///|
 /// 计算函数帧权重。
@@ -34,7 +34,7 @@ const CALL_OPERAND_ALLOWANCE : Int = 8
 pub fn compute_frame_weight(
   body : @wasm.FuncBody,
   mode : @cost.StackLimitMode,
-) -> Int {
+) -> Int32 {
   match mode {
     @cost.StackLimitMode::UnitDepth => 1
     @cost.StackLimitMode::WeightedFrame => {
@@ -58,10 +58,10 @@ pub fn compute_frame_weight(
 /// 只做单趟结构化扫描，不构造 CFG：对 `block`/`loop`/`if` 记录入口高度，
 /// `else`/`end` 回到入口高度；对无法静态确定类型的 `call` 取上界增量。
 /// 这个过程是启发式上界，足够支撑 `WeightedFrame` 的防御性限额。
-pub fn estimate_max_operand_depth(body : @wasm.FuncBody) -> Int {
+pub fn estimate_max_operand_depth(body : @wasm.FuncBody) -> Int32 {
   let mut h = 0
   let mut max_h = 0
-  let entries : Array[Int] = [0]
+  let entries : Array[Int32] = [0]
   let instrs = body.instrs
   let mut i = 0
   while i < instrs.length() {
@@ -129,12 +129,17 @@ pub fn estimate_max_operand_depth(body : @wasm.FuncBody) -> Int {
       // i32.eqz / i64.eqz
     } else if (op >= 0x46 && op <= 0x4F) || (op >= 0x51 && op <= 0x66) {
       h = h - 1
-    } else if op == 0x67 || op == 0x68 || op == 0x69 ||
-      op == 0x79 || op == 0x7A || op == 0x7B {
+    } else if op == 0x67 ||
+      op == 0x68 ||
+      op == 0x69 ||
+      op == 0x79 ||
+      op == 0x7A ||
+      op == 0x7B {
       // clz / ctz / popcnt
     } else if (op >= 0x6A && op <= 0x78) || (op >= 0x7C && op <= 0x8A) {
       h = h - 1
-    } else if (op >= 0x8B && op <= 0x91) || (op >= 0x99 && op <= 0x9F) ||
+    } else if (op >= 0x8B && op <= 0x91) ||
+      (op >= 0x99 && op <= 0x9F) ||
       (op >= 0xA7 && op <= 0xBF) {
       // 浮点一元 / 转换 / 重解释
     } else if (op >= 0x92 && op <= 0x98) || (op >= 0xA0 && op <= 0xA6) {
@@ -150,8 +155,12 @@ pub fn estimate_max_operand_depth(body : @wasm.FuncBody) -> Int {
       // ref.is_null / ref.as_non_null / br_on_null / br_on_non_null
     } else if op >= 0xFC00 && op <= 0xFC07 {
       // 饱和截断转换
-    } else if op == 0xFC08 || op == 0xFC0A || op == 0xFC0B ||
-      op == 0xFC0C || op == 0xFC0E || op == 0xFC11 {
+    } else if op == 0xFC08 ||
+      op == 0xFC0A ||
+      op == 0xFC0B ||
+      op == 0xFC0C ||
+      op == 0xFC0E ||
+      op == 0xFC11 {
       h = h - 3
     } else if op == 0xFC0F {
       h = h - 1
@@ -171,7 +180,7 @@ pub fn estimate_max_operand_depth(body : @wasm.FuncBody) -> Int {
 
 ///|
 /// `br k` 目标结构入口的操作数栈高度；不可解析时回到 0。
-fn branch_target_height(ins : @wasm.Instr, entries : Array[Int]) -> Int {
+fn branch_target_height(ins : @wasm.Instr, entries : Array[Int32]) -> Int32 {
   match ins.imm {
     @wasm.Imm::Idx(k) =>
       if k >= 0 && k < entries.length() {
@@ -185,7 +194,7 @@ fn branch_target_height(ins : @wasm.Instr, entries : Array[Int]) -> Int {
 
 ///|
 /// 构造 `G_DEPTH -= weight` 片段（不触碰操作数栈）。
-fn depth_decrement(g_depth : Int, weight : Int) -> Array[@wasm.Instr] {
+fn depth_decrement(g_depth : Int32, weight : Int32) -> Array[@wasm.Instr] {
   [idx(0x23, g_depth), i32_const(weight), op(0x6B), idx(0x24, g_depth)]
 }
 
@@ -199,11 +208,11 @@ fn depth_decrement(g_depth : Int, weight : Int) -> Array[@wasm.Instr] {
 pub fn rewrite_body_stack_depth(
   body : @wasm.FuncBody,
   func_result_blocktype : @wasm.Imm,
-  weight : Int,
-  check_weight : Int,
-  g_depth : Int,
-  g_depth_max : Int,
-  g_status : Int,
+  weight : Int32,
+  check_weight : Int32,
+  g_depth : Int32,
+  g_depth_max : Int32,
+  g_status : Int32,
 ) -> @wasm.FuncBody {
   let instrs : Array[@wasm.Instr] = []
   // 1. 检查：(G_DEPTH + check_weight) >_u G_DEPTH_MAX -> G_STATUS=2, trap
@@ -266,7 +275,7 @@ pub fn rewrite_body_stack_depth(
     instrs.push(d)
   }
   instrs.push(end()) // end 函数
-  { locals: body.locals, instrs }
+  { locals: body.locals, instrs, }
 }
 
 ///|
@@ -277,12 +286,13 @@ pub fn rewrite_body_stack_depth(
 /// `() -> (results...)` 类型索引。
 pub fn result_blocktype(
   results : Array[Byte],
-  helper_type_idx : Int,
+  helper_type_idx : Int32,
 ) -> @wasm.Imm {
   if results.length() == 0 {
     @wasm.Imm::BlockType(0x40)
   } else if results.length() == 1 &&
-    results[0] != b'\x63' && results[0] != b'\x64' {
+    results[0] != b'\x63' &&
+    results[0] != b'\x64' {
     @wasm.Imm::BlockType(results[0])
   } else {
     @wasm.Imm::BlockTypeIdx(helper_type_idx)

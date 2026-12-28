@@ -7,25 +7,25 @@
 
 ///|
 /// 构造一条带立即数的指令。
-fn mk(opcode : Int, imm : @wasm.Imm) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm, offset: -1 }
+fn mk(opcode : Int32, imm : @wasm.Imm) -> @wasm.Instr {
+  { opcode, name: @wasm.opcode_name(opcode), imm, offset: -1, }
 }
 
 ///|
 /// 构造一条无立即数的指令。
-fn op(opcode : Int) -> @wasm.Instr {
+fn op(opcode : Int32) -> @wasm.Instr {
   mk(opcode, @wasm.Imm::None)
 }
 
 ///|
 /// 构造一条 `local.get` / `global.get` 这类带单个索引的指令。
-fn idx(opcode : Int, i : Int) -> @wasm.Instr {
+fn idx(opcode : Int32, i : Int32) -> @wasm.Instr {
   mk(opcode, @wasm.Imm::Idx(i))
 }
 
 ///|
 /// 构造一条 `i32.const`。
-fn i32_const(v : Int) -> @wasm.Instr {
+fn i32_const(v : Int32) -> @wasm.Instr {
   mk(0x41, @wasm.Imm::I32(v))
 }
 
@@ -37,7 +37,7 @@ fn i64_const(v : Int64) -> @wasm.Instr {
 
 ///|
 /// 构造一条 `block` / `loop` / `if`。
-fn block(opcode : Int, bt : @wasm.Imm) -> @wasm.Instr {
+fn block(opcode : Int32, bt : @wasm.Imm) -> @wasm.Instr {
   mk(opcode, bt)
 }
 
@@ -49,7 +49,7 @@ fn end() -> @wasm.Instr {
 
 ///|
 /// 一个 i32 可变/不可变全局的定义条目：valtype + mutability + 常量初值。
-pub fn i32_global_entry(init : Int, mutable : Bool) -> Bytes {
+pub fn i32_global_entry(init : Int32, mutable : Bool) -> Bytes {
   let out : Array[Byte] = [0x7F, if mutable { 0x01 } else { 0x00 }, 0x41]
   for b in @wasm.encode_sleb32(init).to_array() {
     out.push(b)
@@ -60,7 +60,7 @@ pub fn i32_global_entry(init : Int, mutable : Bool) -> Bytes {
 
 ///|
 /// 把 u32 追加到字节数组。
-pub fn push_uleb_bytes(out : Array[Byte], value : Int) -> Unit {
+pub fn push_uleb_bytes(out : Array[Byte], value : Int32) -> Unit {
   for b in @wasm.encode_uleb32(value.reinterpret_as_uint()).to_array() {
     out.push(b)
   }
@@ -69,7 +69,7 @@ pub fn push_uleb_bytes(out : Array[Byte], value : Int) -> Unit {
 ///|
 /// 统计一串编码后的 valtype 中的类型个数。GC 引用类型
 /// （`0x63`/`0x64`）带一个 s33 堆类型立即数，占多个字节。
-fn valtype_count(bytes : Array[Byte]) -> Int {
+fn valtype_count(bytes : Array[Byte]) -> Int32 {
   let mut i = 0
   let mut count = 0
   while i < bytes.length() {

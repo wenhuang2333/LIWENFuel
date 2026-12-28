@@ -20,7 +20,7 @@
 /// 第一版只支持区间形式（决策 §2.1：`min`/`max` 与任意公式留到第二阶段）。
 pub(all) struct ParamConstraint {
   /// 参数下标（0 起）
-  param_index : Int
+  param_index : Int32
   /// 下界（含）
   lo : Int64
   /// 上界（含）
@@ -34,7 +34,7 @@ pub(all) struct ParamConstraint {
 /// 摘要相同。
 pub fn constraints_canonical(cs : Array[ParamConstraint]) -> String {
   // 按参数下标排序，并对同一参数取交集（最紧区间）。
-  let idxs : Array[Int] = []
+  let idxs : Array[Int32] = []
   for c in cs {
     if !idxs.contains(c.param_index) {
       idxs.push(c.param_index)
@@ -62,8 +62,15 @@ pub fn constraints_canonical(cs : Array[ParamConstraint]) -> String {
         }
       }
     }
-    b.write_string("n" + i.to_string() + " in [" + lo.to_string() + ", " +
-      hi.to_string() + "]\n")
+    b.write_string(
+      "n" +
+      i.to_string() +
+      " in [" +
+      lo.to_string() +
+      ", " +
+      hi.to_string() +
+      "]\n",
+    )
   }
   b.to_string()
 }
@@ -79,7 +86,10 @@ pub fn constraints_sha256(cs : Array[ParamConstraint]) -> String {
 ///
 /// 返回 `false` 表示参数违反约束——Host Adapter 必须拒绝调用，而不是
 /// 带着"可能更贵"的实参继续执行（决策 §2.4 的 `reject_call()`）。
-pub fn check_constraints(cs : Array[ParamConstraint], args : Array[Int64]) -> Bool {
+pub fn check_constraints(
+  cs : Array[ParamConstraint],
+  args : Array[Int64],
+) -> Bool {
   for c in cs {
     if c.param_index < 0 || c.param_index >= args.length() {
       return false
@@ -96,9 +106,9 @@ pub fn check_constraints(cs : Array[ParamConstraint], args : Array[Int64]) -> Bo
 /// 约束校验失败的原因（便于 Host 给出可动作的错误）。
 pub(all) suberror ConstraintError {
   /// 参数个数不足
-  ConstraintMissingArg(Int)
+  ConstraintMissingArg(Int32)
   /// 参数越界：下标、实际值、允许区间
-  ConstraintViolated(Int, Int64, Int64, Int64)
+  ConstraintViolated(Int32, Int64, Int64, Int64)
   /// 表达式求值失败
   ConstraintEval(String)
 }
@@ -218,8 +228,12 @@ pub fn BoundClaim::to_json(self : BoundClaim, indent : String) -> String {
   let b = StringBuilder()
   b.write_string(indent + "\"bound_type\": " + q(self.bound_type) + ",\n")
   b.write_string(indent + "\"expression\": " + q(self.expression) + ",\n")
-  b.write_string(indent + "\"expression_hash\": " + q(self.expression_hash) + ",\n")
-  b.write_string(indent + "\"verification_level\": " + q(self.verification_level))
+  b.write_string(
+    indent + "\"expression_hash\": " + q(self.expression_hash) + ",\n",
+  )
+  b.write_string(
+    indent + "\"verification_level\": " + q(self.verification_level),
+  )
   if self.bound_type == "conditional" {
     b.write_string(",\n")
     b.write_string(indent + "\"constraints\": " + q(self.constraints) + ",\n")

@@ -322,7 +322,12 @@ pub fn parse_future_job(text : String) -> FutureJob raise FutureError {
   }
   let budget = require_budget(top, "budget", "job")
   let outer_fields = require_object(top, "outer", "job")
-  require_keys(outer_fields, ["module", "start", "resume"], ["original"], "job.outer")
+  require_keys(
+    outer_fields,
+    ["module", "start", "resume"],
+    ["original"],
+    "job.outer",
+  )
   let outer : FutureOuter = {
     module_path: require_path(outer_fields, "module", "job.outer"),
     original_path: optional_original(outer_fields, "job.outer"),
@@ -358,9 +363,7 @@ pub fn parse_future_job(text : String) -> FutureJob raise FutureError {
   let cancel_after_pending = match top.get("cancel_after_pending") {
     None | Some(Null) => None
     Some(Number(d, ..)) =>
-      if d < 1.0 ||
-        d > max_polls.to_double() ||
-        d.to_int().to_double() != d {
+      if d < 1.0 || d > max_polls.to_double() || d.to_int().to_double() != d {
         raise FutureError::FutureMalformed(
           "job.cancel_after_pending must be an integer between 1 and max_polls",
         )
@@ -403,9 +406,7 @@ fn optional_original(
     Some(String(value)) => Some(require_path_value(value, what + ".original"))
     Some(Null) => None
     Some(_) =>
-      raise FutureError::FutureMalformed(
-        what + ".original must be a string",
-      )
+      raise FutureError::FutureMalformed(what + ".original must be a string")
     None => None
   }
 }
@@ -419,11 +420,12 @@ fn require_budget(
   match fields.get(key) {
     Some(String(value)) => parse_budget_decimal(value)
     Some(Number(d, ..)) =>
-      if d < 0.0 ||
-        d > FUTURE_MAX_JSON_INTEGER ||
-        d.to_int64().to_double() != d {
+      if d < 0.0 || d > FUTURE_MAX_JSON_INTEGER || d.to_int64().to_double() != d {
         raise FutureError::FutureMalformed(
-          what + "." + key + " must be a non-negative exact JSON integer or decimal string",
+          what +
+          "." +
+          key +
+          " must be a non-negative exact JSON integer or decimal string",
         )
       } else {
         d.to_int64()
@@ -499,9 +501,7 @@ fn require_string(
         value
       }
     _ =>
-      raise FutureError::FutureMalformed(
-        what + "." + key + " must be a string",
-      )
+      raise FutureError::FutureMalformed(what + "." + key + " must be a string")
   }
 }
 
@@ -515,7 +515,10 @@ fn require_path(
 }
 
 ///|
-fn require_path_value(value : String, what : String) -> String raise FutureError {
+fn require_path_value(
+  value : String,
+  what : String,
+) -> String raise FutureError {
   if @utf8.encode(value).length() > FUTURE_MAX_FIELD_BYTES {
     raise FutureError::FutureResourceLimit(
       what + " exceeds " + FUTURE_MAX_FIELD_BYTES.to_string() + " bytes",
@@ -533,9 +536,7 @@ fn require_name(
 ) -> String raise FutureError {
   let value = require_string(fields, key, what)
   if value.length() > 256 {
-    raise FutureError::FutureResourceLimit(
-      what + "." + key + " is too long",
-    )
+    raise FutureError::FutureResourceLimit(what + "." + key + " is too long")
   }
   value
 }
@@ -568,16 +569,16 @@ fn reject_control(value : String, what : String) -> Unit raise FutureError {
   for i in 0..<value.length() {
     let c = value[i].to_int()
     if c < 0x20 || c == 0x7F {
-      raise FutureError::FutureMalformed(
-        what + " contains a control character",
-      )
+      raise FutureError::FutureMalformed(what + " contains a control character")
     }
   }
 }
 
 ///|
 /// 解析执行器输出。执行器由 CLI 内置脚本产生，字段闭合并逐项校验。
-pub fn parse_future_execution(text : String) -> FutureExecution raise FutureError {
+pub fn parse_future_execution(
+  text : String,
+) -> FutureExecution raise FutureError {
   let raw = @utf8.encode(text)
   if raw.length() > FUTURE_MAX_EXEC_OUTPUT_BYTES {
     raise FutureError::FutureResourceLimit(
@@ -587,8 +588,7 @@ pub fn parse_future_execution(text : String) -> FutureExecution raise FutureErro
     )
   }
   let value = try @json.parse(text, reject_duplicate_keys=true) catch {
-    _ =>
-      raise FutureError::FutureMalformed("executor output is not valid JSON")
+    _ => raise FutureError::FutureMalformed("executor output is not valid JSON")
   } noraise {
     v => v
   }
@@ -659,8 +659,7 @@ pub fn parse_future_execution(text : String) -> FutureExecution raise FutureErro
         i = i + 1
       }
     }
-    _ =>
-      raise FutureError::FutureMalformed("execution.frames must be an array")
+    _ => raise FutureError::FutureMalformed("execution.frames must be an array")
   }
   if ok && frames.length() == 0 {
     raise FutureError::FutureMalformed(
@@ -680,9 +679,10 @@ pub fn parse_future_execution(text : String) -> FutureExecution raise FutureErro
       let mut i = 0
       for item in items {
         match item {
-          Object(fields) => {
-            waits.push(parse_wait(fields, "execution.waits[" + i.to_string() + "]"))
-          }
+          Object(fields) =>
+            waits.push(
+              parse_wait(fields, "execution.waits[" + i.to_string() + "]"),
+            )
           _ =>
             raise FutureError::FutureMalformed(
               "execution.waits entries must be objects",
@@ -691,8 +691,7 @@ pub fn parse_future_execution(text : String) -> FutureExecution raise FutureErro
         i = i + 1
       }
     }
-    _ =>
-      raise FutureError::FutureMalformed("execution.waits must be an array")
+    _ => raise FutureError::FutureMalformed("execution.waits must be an array")
   }
   let events : Array[FutureEvent] = []
   match top.get("events") {
@@ -705,9 +704,10 @@ pub fn parse_future_execution(text : String) -> FutureExecution raise FutureErro
       let mut i = 0
       for item in items {
         match item {
-          Object(fields) => {
-            events.push(parse_event(fields, "execution.events[" + i.to_string() + "]"))
-          }
+          Object(fields) =>
+            events.push(
+              parse_event(fields, "execution.events[" + i.to_string() + "]"),
+            )
           _ =>
             raise FutureError::FutureMalformed(
               "execution.events entries must be objects",
@@ -716,8 +716,7 @@ pub fn parse_future_execution(text : String) -> FutureExecution raise FutureErro
         i = i + 1
       }
     }
-    _ =>
-      raise FutureError::FutureMalformed("execution.events must be an array")
+    _ => raise FutureError::FutureMalformed("execution.events must be an array")
   }
   { ok, stage, error, budget, class, frames, waits, events, engine_version, }
 }
@@ -730,9 +729,7 @@ fn parse_event(
   require_keys(fields, ["after_frame", "kind", "charged_fuel"], [], what)
   let after_frame = require_nonnegative_int(fields, "after_frame", what)
   if after_frame > 255 {
-    raise FutureError::FutureMalformed(
-      what + ".after_frame exceeds 255",
-    )
+    raise FutureError::FutureMalformed(what + ".after_frame exceeds 255")
   }
   let kind = require_string(fields, "kind", what)
   if kind != "cancel" && kind != "release" {
@@ -748,7 +745,7 @@ fn parse_event(
 fn parse_reading(
   fields : Map[String, Json],
   what : String,
-  position : Int,
+  position : Int32,
 ) -> FutureReading raise FutureError {
   require_keys(
     fields,
@@ -774,9 +771,7 @@ fn parse_reading(
   let poll_index = match fields.get("poll") {
     Some(Number(d, ..)) =>
       if d.to_int().to_double() != d {
-        raise FutureError::FutureMalformed(
-          what + ".poll must be an integer",
-        )
+        raise FutureError::FutureMalformed(what + ".poll must be an integer")
       } else {
         let value = d.to_int().to_int()
         if role == "poll" {
@@ -795,8 +790,7 @@ fn parse_reading(
           -1
         }
       }
-    _ =>
-      raise FutureError::FutureMalformed(what + ".poll must be an integer")
+    _ => raise FutureError::FutureMalformed(what + ".poll must be an integer")
   }
   let entry_balance = require_balance(fields, "entry_balance", what)
   let exit_balance = require_balance(fields, "exit_balance", what)
@@ -913,7 +907,9 @@ fn require_nonnegative_int(
         d.to_int().to_int()
       }
     _ =>
-      raise FutureError::FutureMalformed(what + "." + key + " must be an integer")
+      raise FutureError::FutureMalformed(
+        what + "." + key + " must be an integer",
+      )
   }
 }
 
@@ -925,9 +921,7 @@ fn require_uint64(
 ) -> Int64 raise FutureError {
   match fields.get(key) {
     Some(Number(d, ..)) =>
-      if d < 0.0 ||
-        d > FUTURE_MAX_JSON_INTEGER ||
-        d.to_int64().to_double() != d {
+      if d < 0.0 || d > FUTURE_MAX_JSON_INTEGER || d.to_int64().to_double() != d {
         raise FutureError::FutureMalformed(
           what + "." + key + " must be a non-negative exact integer",
         )
@@ -981,10 +975,7 @@ fn require_balance(
 }
 
 ///|
-fn parse_signed_decimal(
-  s : String,
-  what : String,
-) -> Int64 raise FutureError {
+fn parse_signed_decimal(s : String, what : String) -> Int64 raise FutureError {
   let mut i = 0
   let mut negative = false
   if s.length() > 0 && s[0].to_int() == 0x2D {
@@ -1083,12 +1074,7 @@ pub fn settle_future(
   let release_accounting = release_check(job, frames, events)
   let ledger_complete = chain.status == "pass" && closure.status == "pass"
   let checks : Array[FutureCheck] = [
-    chain,
-    closure,
-    continuation,
-    conservation,
-    wait_accounting,
-    cancel_accounting,
+    chain, closure, continuation, conservation, wait_accounting, cancel_accounting,
     release_accounting,
   ]
   let allowed = all_checks_pass(checks)
@@ -1111,10 +1097,26 @@ pub fn settle_future(
     continuation_id,
     job_sha256: job.job_sha256,
     budget: job.budget,
-    consumed: if ledger_complete { Some(consumption) } else { None },
-    remaining: if ledger_complete { Some(final_settled) } else { None },
-    overrun: if ledger_complete { Some(overrun) } else { None },
-    wait_fuel: if ledger_complete { Some(wait_fuel) } else { None },
+    consumed: if ledger_complete {
+      Some(consumption)
+    } else {
+      None
+    },
+    remaining: if ledger_complete {
+      Some(final_settled)
+    } else {
+      None
+    },
+    overrun: if ledger_complete {
+      Some(overrun)
+    } else {
+      None
+    },
+    wait_fuel: if ledger_complete {
+      Some(wait_fuel)
+    } else {
+      None
+    },
     cancelled: if ledger_complete {
       Some(execution.class == "cancelled")
     } else {
@@ -1125,8 +1127,16 @@ pub fn settle_future(
     } else {
       None
     },
-    ledger: if ledger_complete { "complete" } else { "incomplete" },
-    claim: if allowed { "total-consumption" } else { "none" },
+    ledger: if ledger_complete {
+      "complete"
+    } else {
+      "incomplete"
+    },
+    claim: if allowed {
+      "total-consumption"
+    } else {
+      "none"
+    },
     artifact,
     frames,
     waits,
@@ -1283,8 +1293,10 @@ fn status_is_unclassified(status : Int32?) -> Bool {
 ///|
 fn frame_closes(frame : FutureFrame) -> Bool {
   match frame.class {
-    "completed" => !frame.trapped && frame.status == Some(0) && frame.exit_balance >= 0L
-    "fuel_exhausted" => frame.trapped && frame.status == Some(1) && frame.exit_balance <= 0L
+    "completed" =>
+      !frame.trapped && frame.status == Some(0) && frame.exit_balance >= 0L
+    "fuel_exhausted" =>
+      frame.trapped && frame.status == Some(1) && frame.exit_balance <= 0L
     "guest_trap" => frame.trapped && frame.status == Some(0)
     "unclassified_trap" => frame.trapped && status_is_unclassified(frame.status)
     _ => false
@@ -1304,9 +1316,9 @@ fn frame_closure_check(
         id: "CV-502",
         status: "fail",
         detail: "frame " +
-          frame.index.to_string() +
-          " does not close consistently with class " +
-          frame.class,
+        frame.index.to_string() +
+        " does not close consistently with class " +
+        frame.class,
       }
     }
     if frame.role == "poll" {
@@ -1328,7 +1340,10 @@ fn frame_closure_check(
       }
     } else if frame.ready is Some(_) {
       ok = false
-      detail = frame.role + " frame " + frame.index.to_string() + " must not report a ready value"
+      detail = frame.role +
+        " frame " +
+        frame.index.to_string() +
+        " must not report a ready value"
     }
   }
   let last = frames[frames.length() - 1]
@@ -1343,13 +1358,12 @@ fn frame_closure_check(
     i = i + 1
   }
   match expected_terminal(execution.class) {
-    None => {
+    None =>
       if last.role != "resume" || last.class != "completed" {
         ok = false
         detail = "a completed future must end with a completed resume frame"
       }
-    }
-    Some((role, frame_class)) => {
+    Some((role, frame_class)) =>
       if last.role != role || last.class != frame_class {
         ok = false
         detail = "the execution class " +
@@ -1359,7 +1373,6 @@ fn frame_closure_check(
           "/" +
           last.class
       }
-    }
   }
   if ok {
     detail = "every executed frame has a terminal balance, status and class; only the final frame may be terminal"
@@ -1455,7 +1468,8 @@ fn continuation_check(
       detail = "unknown frame role '" + frame.role + "'"
     }
     if frame.role == "poll" {
-      if frame.owner != "future" || frame.module_sha256 != artifact.inner_module_sha256 {
+      if frame.owner != "future" ||
+        frame.module_sha256 != artifact.inner_module_sha256 {
         ok = false
         detail = "poll frame " +
           frame.index.to_string() +
@@ -1468,7 +1482,8 @@ fn continuation_check(
           " does not use the declared poll export"
       }
     } else {
-      if frame.owner != "outer" || frame.module_sha256 != artifact.outer_module_sha256 {
+      if frame.owner != "outer" ||
+        frame.module_sha256 != artifact.outer_module_sha256 {
         ok = false
         detail = frame.role +
           " frame " +
@@ -1582,9 +1597,9 @@ fn conservation_check(
       id: "CV-504",
       status: "fail",
       detail: "attributed usage " +
-        self_sum.to_string() +
-        " does not equal measured usage " +
-        used_sum.to_string(),
+      self_sum.to_string() +
+      " does not equal measured usage " +
+      used_sum.to_string(),
     }
   }
   if outer_used + future_used != consumption {
@@ -1592,23 +1607,23 @@ fn conservation_check(
       id: "CV-504",
       status: "fail",
       detail: "outer " +
-        outer_used.to_string() +
-        " + future " +
-        future_used.to_string() +
-        " does not equal the context consumption " +
-        consumption.to_string(),
+      outer_used.to_string() +
+      " + future " +
+      future_used.to_string() +
+      " does not equal the context consumption " +
+      consumption.to_string(),
     }
   }
   {
     id: "CV-504",
     status: "pass",
     detail: "outer start+resume " +
-      outer_used.to_string() +
-      " + future polls " +
-      future_used.to_string() +
-      " = context consumption " +
-      consumption.to_string() +
-      "; no frame is counted twice",
+    outer_used.to_string() +
+    " + future polls " +
+    future_used.to_string() +
+    " = context consumption " +
+    consumption.to_string() +
+    "; no frame is counted twice",
   }
 }
 
@@ -1637,10 +1652,10 @@ fn wait_check(
       id: "CV-505",
       status: "fail",
       detail: "the execution reports " +
-        waits.length().to_string() +
-        " host waits for " +
-        expected.length().to_string() +
-        " pending polls",
+      waits.length().to_string() +
+      " host waits for " +
+      expected.length().to_string() +
+      " pending polls",
     }
   }
   let mut i = 0
@@ -1650,8 +1665,8 @@ fn wait_check(
         id: "CV-505",
         status: "fail",
         detail: "host wait " +
-          i.to_string() +
-          " is not attached to the next pending poll",
+        i.to_string() +
+        " is not attached to the next pending poll",
       }
     }
     if wait.kind != "host-wait" {
@@ -1666,10 +1681,10 @@ fn wait_check(
         id: "CV-505",
         status: "fail",
         detail: "host wait " +
-          i.to_string() +
-          " charged " +
-          wait.charged_fuel.to_string() +
-          " fuel; waiting must not consume budget",
+        i.to_string() +
+        " charged " +
+        wait.charged_fuel.to_string() +
+        " fuel; waiting must not consume budget",
       }
     }
     i = i + 1
@@ -1685,9 +1700,9 @@ fn wait_check(
       id: "CV-505",
       status: "pass",
       detail: expected.length().to_string() +
-        " pending polls produced " +
-        waits.length().to_string() +
-        " host waits, each charged 0 fuel",
+      " pending polls produced " +
+      waits.length().to_string() +
+      " host waits, each charged 0 fuel",
     }
   }
 }
@@ -1721,8 +1736,8 @@ fn cancel_check(
       id: "CV-506",
       status: "fail",
       detail: "the execution reports " +
-        cancel_events.length().to_string() +
-        " cancellation events; a continuation can be cancelled at most once",
+      cancel_events.length().to_string() +
+      " cancellation events; a continuation can be cancelled at most once",
     }
   }
   let pending : Array[FutureFrame] = []
@@ -1732,7 +1747,7 @@ fn cancel_check(
     }
   }
   match job.cancel_after_pending {
-    None => {
+    None =>
       if execution.class == "cancelled" || cancel_events.length() != 0 {
         {
           id: "CV-506",
@@ -1746,7 +1761,6 @@ fn cancel_check(
           detail: "no cancellation was requested and none was recorded",
         }
       }
-    }
     Some(k) => {
       let position = k.to_int()
       if position < 1 || position > pending.length() {
@@ -1755,16 +1769,16 @@ fn cancel_check(
             id: "CV-506",
             status: "fail",
             detail: "the execution reports cancellation before the requested " +
-              k.to_string() +
-              "th pending poll",
+            k.to_string() +
+            "th pending poll",
           }
         } else {
           {
             id: "CV-506",
             status: "pass",
             detail: "the future terminated before the requested " +
-              k.to_string() +
-              "th pending poll; no cancellation was recorded",
+            k.to_string() +
+            "th pending poll; no cancellation was recorded",
           }
         }
       } else {
@@ -1774,8 +1788,8 @@ fn cancel_check(
             id: "CV-506",
             status: "fail",
             detail: "the requested " +
-              k.to_string() +
-              "th pending poll did not terminate the future with cancellation",
+            k.to_string() +
+            "th pending poll did not terminate the future with cancellation",
           }
         } else if cancel_events.length() != 1 {
           {
@@ -1788,8 +1802,8 @@ fn cancel_check(
             id: "CV-506",
             status: "fail",
             detail: "the cancellation event is not attached to the requested " +
-              k.to_string() +
-              "th pending poll",
+            k.to_string() +
+            "th pending poll",
           }
         } else if trigger.index != frames[frames.length() - 1].index {
           {
@@ -1802,16 +1816,16 @@ fn cancel_check(
             id: "CV-506",
             status: "fail",
             detail: "cancellation charged " +
-              cancel_events[0].charged_fuel.to_string() +
-              " fuel; cancellation must not consume budget",
+            cancel_events[0].charged_fuel.to_string() +
+            " fuel; cancellation must not consume budget",
           }
         } else {
           {
             id: "CV-506",
             status: "pass",
             detail: "the requested " +
-              k.to_string() +
-              "th pending poll terminated the future; cancellation is attached to the final frame and charged 0 fuel",
+            k.to_string() +
+            "th pending poll terminated the future; cancellation is attached to the final frame and charged 0 fuel",
           }
         }
       }
@@ -1838,7 +1852,7 @@ fn release_check(
         id: "CV-507",
         status: "fail",
         detail: "the job requested one release but the execution reports " +
-          releases.length().to_string(),
+        releases.length().to_string(),
       }
     }
     if releases[0].after_frame != last.index {
@@ -1853,8 +1867,8 @@ fn release_check(
         id: "CV-507",
         status: "fail",
         detail: "release charged " +
-          releases[0].charged_fuel.to_string() +
-          " fuel; release must not consume budget",
+        releases[0].charged_fuel.to_string() +
+        " fuel; release must not consume budget",
       }
     }
     {
@@ -1862,19 +1876,17 @@ fn release_check(
       status: "pass",
       detail: "one release follows the final frame and is charged 0 fuel",
     }
+  } else if releases.length() != 0 {
+    {
+      id: "CV-507",
+      status: "fail",
+      detail: "the execution reports a release but the job did not request it",
+    }
   } else {
-    if releases.length() != 0 {
-      {
-        id: "CV-507",
-        status: "fail",
-        detail: "the execution reports a release but the job did not request it",
-      }
-    } else {
-      {
-        id: "CV-507",
-        status: "pass",
-        detail: "no release was requested and none was recorded",
-      }
+    {
+      id: "CV-507",
+      status: "pass",
+      detail: "no release was requested and none was recorded",
     }
   }
 }
@@ -1956,7 +1968,10 @@ fn make_context_id(job : FutureJob, artifact : FutureArtifact) -> String {
 }
 
 ///|
-fn make_continuation_id(context_id : String, artifact : FutureArtifact) -> String {
+fn make_continuation_id(
+  context_id : String,
+  artifact : FutureArtifact,
+) -> String {
   @cert.sha256_hex(
     @utf8.encode(
       FUTURE_CONTINUATION_SCHEMA_VERSION +
@@ -2048,7 +2063,9 @@ pub fn FutureReport::to_json(self : FutureReport) -> String {
   b.write_string("  \"result\": " + json_q(self.result) + ",\n")
   b.write_string("  \"class\": " + json_q(self.class) + ",\n")
   b.write_string("  \"context_id\": " + json_q(self.context_id) + ",\n")
-  b.write_string("  \"continuation_id\": " + json_q(self.continuation_id) + ",\n")
+  b.write_string(
+    "  \"continuation_id\": " + json_q(self.continuation_id) + ",\n",
+  )
   b.write_string("  \"job_sha256\": " + json_q(self.job_sha256) + ",\n")
   b.write_string("  \"budget\": " + self.budget.to_string() + ",\n")
   b.write_string("  \"consumed\": " + i64_or_null(self.consumed) + ",\n")
@@ -2124,7 +2141,9 @@ pub fn FutureReport::to_json(self : FutureReport) -> String {
     }
     b.write_string("\n    { \"after_frame\": " + wait.after_frame.to_string())
     b.write_string(", \"kind\": " + json_q(wait.kind))
-    b.write_string(", \"charged_fuel\": " + wait.charged_fuel.to_string() + " }")
+    b.write_string(
+      ", \"charged_fuel\": " + wait.charged_fuel.to_string() + " }",
+    )
     i = i + 1
   }
   if i > 0 {
@@ -2139,7 +2158,9 @@ pub fn FutureReport::to_json(self : FutureReport) -> String {
     }
     b.write_string("\n    { \"after_frame\": " + event.after_frame.to_string())
     b.write_string(", \"kind\": " + json_q(event.kind))
-    b.write_string(", \"charged_fuel\": " + event.charged_fuel.to_string() + " }")
+    b.write_string(
+      ", \"charged_fuel\": " + event.charged_fuel.to_string() + " }",
+    )
     i = i + 1
   }
   if i > 0 {

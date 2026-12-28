@@ -7,7 +7,7 @@
 #   3. 对每个不健全编号，确认其测试块里存在“断言拒绝”的语句。
 #      M04 是等价变异体（默认模式接受多扣），单独计数，不要求拒绝。
 #
-# 输出一行机器可读分母，并写入 docs/evidence/mutation.txt 供 DOC-14 引用。
+# 输出一行机器可读分母，并写入 _build/evidence/mutation.txt 供 DOC-14 引用。
 set -e
 cd "$(dirname "$0")/.."
 
@@ -98,13 +98,13 @@ unsound=$((present - equiv))
 LINE="mutation: tests=$TESTS ids=$present/27 unsound=$unsound killed=$killed/$unsound equivalent=$equiv/1"
 echo "$LINE"
 echo "$LINE2"
-mkdir -p docs/evidence
+mkdir -p _build/evidence
 {
   echo "$LINE"
   echo "$LINE2"
   echo "missing_ids:${missing:- none}"
   echo "no_rejection_assertion:${undecided:- none}"
-} > docs/evidence/mutation.txt
+} > _build/evidence/mutation.txt
 {
   echo "# 变异杀伤报告（DOC-08 §8.3，M01–M27）"
   echo
@@ -120,7 +120,7 @@ mkdir -p docs/evidence
   echo "- 按位置的杀伤：$c_killed / $c_unsound 不健全被拒；$c_accepted / $c_equiv 等价被接受"
   echo "- 缺编号：${missing:- 无}"
   echo "- 缺拒绝断言：${undecided:- 无}"
-} > docs/evidence/mutation-report.md
+} > _build/evidence/mutation-report.md
 
 if [ -n "$missing" ] || [ -n "$undecided" ]; then
   echo "mutation: FAIL (missing or unasserted ids:$missing$undecided)" >&2

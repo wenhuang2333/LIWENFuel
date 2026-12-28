@@ -76,24 +76,24 @@ pub(all) struct InstrumentResult {
   /// 插桩后的模块字节
   bytes : Bytes
   /// 计量点数量
-  charge_points : Int
+  charge_points : Int32
   /// 最大分段成本
-  max_segment_cost : Int
+  max_segment_cost : Int32
   /// 该策略下的最大超额执行成本（strict 为 0 或最大段成本之外的上界；
   /// bounded-lazy 为可证明上界）。见 `Policy`。
-  max_overrun_fuel : Int
+  max_overrun_fuel : Int32
   /// 动态指令站点：grow / bulk8 / bulk1 的数量
-  dyn_grow : Int
-  dyn_bulk8 : Int
-  dyn_bulk1 : Int
+  dyn_grow : Int32
+  dyn_bulk8 : Int32
+  dyn_bulk1 : Int32
   /// 使用固定权重的表操作数量（`table.grow` / `table.fill`，LIM-3 告警用）
-  flat_table_ops : Int
+  flat_table_ops : Int32
   /// 告警文本
   warnings : Array[String]
   /// 原函数数量
-  input_functions : Int
+  input_functions : Int32
   /// 输出字节数
-  output_bytes : Int
+  output_bytes : Int32
 }
 
 ///|
@@ -115,17 +115,24 @@ pub fn instrument(
   // CM-08: fail closed — Emit::Call (F_CHARGE) 尚未实现，不能静默回退到 inline。
   match cfg.emit {
     Emit::Call =>
-      raise @wasm.LfError::Unsupported("emit=call (F_CHARGE) is not implemented", 0)
+      raise @wasm.LfError::Unsupported(
+        "emit=call (F_CHARGE) is not implemented", 0,
+      )
     Emit::Inline => ()
   }
   // TR-01 / CM-14: start_fuel 必须落在 [0, FUEL_MAX] 内，避免负数或 i64 下溢绕过耗尽。
   if cfg.start_fuel < 0L || cfg.start_fuel > 4611686018427387903L {
-    raise @wasm.LfError::LimitExceeded("start_fuel must be within 0..4611686018427387903")
+    raise @wasm.LfError::LimitExceeded(
+      "start_fuel must be within 0..4611686018427387903",
+    )
   }
   let m = @wasm.decode_module(input)
-  // CM-24: threads/shared memory 在计量插桩入口 fail-closed 拒绝（GC 检查器按向量放行）。
-  if has_shared_memory(m) {
-    raise @wasm.LfError::Unsupported("threads (shared memory)", 0)
+  // CM-24: threads/shared memory 在计量插桩入口 fail-closed 拒绝（GC 检查器按向量放行）；畸形内存节返回解码错误。
+  match has_shared_memory(m) {
+    SharedMemCheck::HasShared =>
+      raise @wasm.LfError::Unsupported("threads (shared memory)", 0)
+    SharedMemCheck::Malformed(msg) => raise @wasm.LfError::Malformed(msg, 0)
+    SharedMemCheck::NoShared => ()
   }
   match validate_metering_semantics(m) {
     Some(msg) => raise @wasm.LfError::Malformed(msg, 0)
@@ -189,7 +196,9 @@ pub fn instrument(
     let body = m.codes[fi]
     let fp = planner.plan_func(fi, body)
     if fp.max_segment_cost < 0 {
-      raise @wasm.LfError::LimitExceeded("segment cost overflow in function " + fi.to_string())
+      raise @wasm.LfError::LimitExceeded(
+        "segment cost overflow in function " + fi.to_string(),
+      )
     }
     // 动态指令处理
     for (_, opcode) in fp.dynamic_sites {
@@ -207,7 +216,9 @@ pub fn instrument(
       DynamicMode::Helper => false
     }
     if is_reject && fp.dynamic_sites.length() > 0 {
-      raise @wasm.LfError::Unsupported("dynamic-cost instruction with --dynamic reject", 0)
+      raise @wasm.LfError::Unsupported(
+        "dynamic-cost instruction with --dynamic reject", 0,
+      )
     }
     // bounded-lazy 必须能证明超额上界；含无法静态限定的动态指令时拒绝，
     // 而不是给出一个“看起来有界、实际没有”的模块（LFS-1 §4.4.2）。
@@ -219,7 +230,9 @@ pub fn instrument(
       let ov = fp.max_overrun_fuel()
       if ov < 0 {
         raise @wasm.LfError::Unsupported(
-          "bounded-lazy cannot bound dynamic cost in function " + fi.to_string() + "; use strict",
+          "bounded-lazy cannot bound dynamic cost in function " +
+          fi.to_string() +
+          "; use strict",
           0,
         )
       }
@@ -237,7 +250,7 @@ pub fn instrument(
         (fp.segments.length() == 0 || fp.segments[0].start_index > 0)
       Policy::Strict => false
     }
-    new_codes.push({ locals: rewritten.locals, instrs: rewritten.instrs })
+    new_codes.push({ locals: rewritten.locals, instrs: rewritten.instrs, })
     // 检查点也是计量点：证书的 `charge_points` 按擦除后片段数计，入口检查
     // 片段同样计入（验证器从模块重算，数量必须一致）。
     total_charge = total_charge + fp.segments.length()
@@ -263,9 +276,17 @@ pub fn instrument(
   }
   if dropped_debug > 0 {
     if cfg.keep_debug {
-      warnings.push("保留了 " + dropped_debug.to_string() + " 个调试节；插桩后其字节偏移已失效")
+      warnings.push(
+        "保留了 " +
+        dropped_debug.to_string() +
+        " 个调试节；插桩后其字节偏移已失效",
+      )
     } else {
-      warnings.push("丢弃了 " + dropped_debug.to_string() + " 个 .debug_* 自定义节（--keep-debug 可保留）")
+      warnings.push(
+        "丢弃了 " +
+        dropped_debug.to_string() +
+        " 个 .debug_* 自定义节（--keep-debug 可保留）",
+      )
     }
   }
   // 4/6. 组装新模块
@@ -297,10 +318,10 @@ pub fn instrument(
         policy: policy_name(cfg.policy),
         emit: emit_name(cfg.emit),
         start_fuel: cfg.start_fuel,
-        max_segment_cost: (max_seg).to_int64(),
-        max_overrun_fuel: (max_overrun).to_int64(),
-        opcode_coverage: (@wasm.op_table().length()).to_int64(),
-        charge_points: (total_charge).to_int64(),
+        max_segment_cost: max_seg.to_int64(),
+        max_overrun_fuel: max_overrun.to_int64(),
+        opcode_coverage: @wasm.op_table().length().to_int64(),
+        charge_points: total_charge.to_int64(),
         orig_sha256: orig_sha,
         erased_sha256: erased_sha,
         tool: "liwenfuel@0.5.1",
@@ -311,7 +332,7 @@ pub fn instrument(
           customs.push(c)
         }
       }
-      customs.push({ name: @cert.CERT_SECTION_NAME, payload: cert.to_bytes() })
+      customs.push({ name: @cert.CERT_SECTION_NAME, payload: cert.to_bytes(), })
       @wasm.encode_module({
         types: out.types,
         imports: out.imports,
@@ -352,7 +373,10 @@ fn rewrite_func(
   op_index : @wasm.OpIndex,
 ) -> @wasm.FuncBody {
   // 建立「指令下标 -> 片段」映射，键为分段起点下标
-  let charge_at : Array[Array[@wasm.Instr]] = Array::make(body.instrs.length(), [])
+  let charge_at : Array[Array[@wasm.Instr]] = Array::make(
+    body.instrs.length(),
+    [],
+  )
   let is_lazy = match cfg.policy {
     Policy::BoundedLazy => true
     Policy::Strict => false
@@ -391,12 +415,12 @@ fn rewrite_func(
     if site < body.instrs.length() {
       let info = op_index.get(opcode)
       match info {
-        Some(i) => {
+        Some(i) =>
           match i.dyn_kind() {
-            Some(kind) => dyn_at[site] = dyn_call(kind, idx, body.instrs[site].offset)
+            Some(kind) =>
+              dyn_at[site] = dyn_call(kind, idx, body.instrs[site].offset)
             None => ()
           }
-        }
         None => ()
       }
     }
@@ -413,9 +437,8 @@ fn rewrite_func(
     new_instrs.push(body.instrs[i])
     i = i + 1
   }
-  { locals: body.locals, instrs: new_instrs }
+  { locals: body.locals, instrs: new_instrs, }
 }
-
 
 ///|
 /// 擦除 eager 片段：逐位置匹配片段模板，命中则整段略去。
@@ -438,7 +461,7 @@ pub fn erase_eager(instrs : Array[@wasm.Instr]) -> Array[@wasm.Instr] {
 
 ///|
 /// 判断 `instrs[i..i+10]` 是否构成一个 eager 片段。
-fn matches_eager(instrs : Array[@wasm.Instr], i : Int) -> Bool {
+fn matches_eager(instrs : Array[@wasm.Instr], i : Int32) -> Bool {
   instrs[i].opcode == 0x23 &&
   instrs[i + 1].opcode == 0x42 &&
   instrs[i + 2].opcode == 0x7D &&
@@ -450,7 +473,6 @@ fn matches_eager(instrs : Array[@wasm.Instr], i : Int) -> Bool {
   instrs[i + 8].opcode == 0x10 &&
   instrs[i + 9].opcode == 0x0B
 }
-
 
 ///|
 /// 策略的显示名（兼容短标签）。
@@ -479,12 +501,14 @@ pub fn emit_name(e : Emit) -> String {
   }
 }
 
-
 ///|
 /// 计算擦除视图：结构节取自插桩后的模块，函数体取自原模块，且不含证书节。
 ///
 /// 用于 `erased_sha256`。验证器在 V4 中用同一口径重算。
-fn encode_erased_view(orig : @wasm.Module, instrumented : @wasm.Module) -> Bytes {
+fn encode_erased_view(
+  orig : @wasm.Module,
+  instrumented : @wasm.Module,
+) -> Bytes {
   // 原函数恢复为擦除后的版本，ABI 辅助函数保留（它们是结构追加，不是片段）。
   let codes : Array[@wasm.FuncBody] = []
   let mut i = 0

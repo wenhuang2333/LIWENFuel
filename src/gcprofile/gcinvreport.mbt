@@ -7,12 +7,12 @@
 /// 畸形输入；摘要、模块或站点不一致时返回 `mismatch`，不返回 `verified`。
 
 ///|
-pub const GC_INVENTORY_REPORT_MAX_INSTRUCTIONS : Int = 1048576
+pub const GC_INVENTORY_REPORT_MAX_INSTRUCTIONS : Int32 = 1048576
 
 ///|
 fn invr_immediate(
   item : Json,
-  index : Int,
+  index : Int32,
   what : String,
 ) -> @wasm.GcImmUse raise @wasm.LfError {
   let label = what + ".immediates[" + index.to_string() + "]"
@@ -31,7 +31,7 @@ fn invr_immediate(
 ///|
 fn invr_instruction(
   item : Json,
-  index : Int,
+  index : Int32,
 ) -> @wasm.GcInstrUse raise @wasm.LfError {
   let what = "instructions[" + index.to_string() + "]"
   let fields = match item {
@@ -45,7 +45,8 @@ fn invr_instruction(
   )
   let raw_imms = match planr_field(fields, "immediates", what) {
     Array(list) => list
-    _ => raise @wasm.LfError::Malformed(what + ".immediates must be an array", -1)
+    _ =>
+      raise @wasm.LfError::Malformed(what + ".immediates must be an array", -1)
   }
   if raw_imms.length() > GC_INVENTORY_REPORT_MAX_INSTRUCTIONS {
     raise @wasm.LfError::LimitExceeded(
@@ -80,25 +81,25 @@ pub fn parse_gc_instruction_inventory(
     )
   }
   let value = try @json.parse(text, reject_duplicate_keys=true) catch {
-    _ => raise @wasm.LfError::Malformed(
-      "GC instruction inventory is not valid JSON",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        "GC instruction inventory is not valid JSON", -1,
+      )
   } noraise {
     v => v
   }
   let top = match value {
     Object(fields) => fields
-    _ => raise @wasm.LfError::Malformed(
-      "GC instruction inventory must be a JSON object",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        "GC instruction inventory must be a JSON object", -1,
+      )
   }
   planr_require_keys(
     top,
     [
-      "schema_version", "profile_version", "status", "module_sha256",
-      "body_count", "instruction_count", "instructions", "inventory_sha256",
+      "schema_version", "profile_version", "status", "module_sha256", "body_count",
+      "instruction_count", "instructions", "inventory_sha256",
     ],
     "GC instruction inventory",
   )
@@ -111,10 +112,10 @@ pub fn parse_gc_instruction_inventory(
   }
   let raw = match planr_field(top, "instructions", "GC instruction inventory") {
     Array(list) => list
-    _ => raise @wasm.LfError::Malformed(
-      "GC instruction inventory.instructions must be an array",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        "GC instruction inventory.instructions must be an array", -1,
+      )
   }
   if raw.length() > GC_INVENTORY_REPORT_MAX_INSTRUCTIONS {
     raise @wasm.LfError::LimitExceeded(
@@ -131,21 +132,12 @@ pub fn parse_gc_instruction_inventory(
   {
     schema_version: schema,
     profile_version: planr_string(
-      top,
-      "profile_version",
-      "GC instruction inventory",
+      top, "profile_version", "GC instruction inventory",
     ),
     status: planr_string(top, "status", "GC instruction inventory"),
-    module_sha256: planr_hex64(
-      top,
-      "module_sha256",
-      "GC instruction inventory",
-    ),
+    module_sha256: planr_hex64(top, "module_sha256", "GC instruction inventory"),
     body_count: planr_int(
-      top,
-      "body_count",
-      "GC instruction inventory",
-      2147483647.0,
+      top, "body_count", "GC instruction inventory", 2147483647.0,
     ),
     instruction_count: planr_int(
       top,
@@ -155,9 +147,7 @@ pub fn parse_gc_instruction_inventory(
     ),
     instructions,
     inventory_sha256: planr_hex64(
-      top,
-      "inventory_sha256",
-      "GC instruction inventory",
+      top, "inventory_sha256", "GC instruction inventory",
     ),
   }
 }
@@ -200,7 +190,11 @@ pub fn gc_inventory_report_check_for(
   {
     ..rebuilt,
     inventory_sha256: digest,
-    status: if mismatches.length() == 0 { "verified" } else { "mismatch" },
+    status: if mismatches.length() == 0 {
+      "verified"
+    } else {
+      "mismatch"
+    },
     mismatches,
   }
 }

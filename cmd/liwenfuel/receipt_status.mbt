@@ -1,4 +1,3 @@
-
 ///|
 /// `receipt-status <metered.wasm> [--original in.wasm] [--json] [-o FILE]`：
 /// 把模块内 `liwenfuel.cert` 的**历史记录**与**当前准入**分开报告。
@@ -34,7 +33,7 @@ async fn cmd_receipt_status(argv : Array[String]) -> Int32 {
     None => return 2
   }
   let artifact_sha = @cert.sha256_hex(bytes)
-  let wasm_module = @wasm.decode_module(bytes) catch {
+  let wasm_module = try @wasm.decode_module(bytes) catch {
     err => {
       eprintln("receipt-status: cannot decode module: " + err.describe())
       return 2
@@ -129,11 +128,7 @@ async fn cmd_receipt_status(argv : Array[String]) -> Int32 {
   }
   for (field, declared, wanted) in mismatches {
     reasons.push(
-      field +
-      " differs: declared=" +
-      declared +
-      " current=" +
-      wanted,
+      field + " differs: declared=" + declared + " current=" + wanted,
     )
   }
   if decision == "structural-only" {
@@ -149,18 +144,19 @@ async fn cmd_receipt_status(argv : Array[String]) -> Int32 {
     )
   }
   let text = receipt_status_json(
-    cert,
-    current,
-    artifact_sha,
-    supported,
-    mismatches,
-    check.ok,
-    check.verification_level,
-    check.violations,
-    original is Some(_),
-    decision,
-    reasons,
-  ) + "\n"
+      cert,
+      current,
+      artifact_sha,
+      supported,
+      mismatches,
+      check.ok,
+      check.verification_level,
+      check.violations,
+      original is Some(_),
+      decision,
+      reasons,
+    ) +
+    "\n"
   if emit_receipt_status(opts, text, fn() {
       print_receipt_status_summary(
         cert,
@@ -199,11 +195,12 @@ async fn emit_receipt_status(
         summary()
       }
     }
-    _ => if opts.json {
-      @asyncstdio.stdout.write(@utf8.encode(text))
-    } else {
-      summary()
-    }
+    _ =>
+      if opts.json {
+        @asyncstdio.stdout.write(@utf8.encode(text))
+      } else {
+        summary()
+      }
   }
   false
 }
@@ -226,7 +223,11 @@ fn cert_mismatches(
   }
   if cert.dynamic_cost_sha256 != current.dynamic_cost_sha256 {
     out.push(
-      ("dynamic_cost_sha256", cert.dynamic_cost_sha256, current.dynamic_cost_sha256),
+      (
+        "dynamic_cost_sha256",
+        cert.dynamic_cost_sha256,
+        current.dynamic_cost_sha256,
+      ),
     )
   }
   if cert.policy_sha256 != current.policy_sha256 {
@@ -276,41 +277,73 @@ fn receipt_status_json(
   w.write_string("  \"spec\": \"LFS-1\",\n")
   w.write_string("  \"artifact_sha256\": " + json_q(artifact_sha) + ",\n")
   w.write_string("  \"declared\": {\n")
-  w.write_string("    \"schema_version\": " + json_q(cert.schema_version) + ",\n")
+  w.write_string(
+    "    \"schema_version\": " + json_q(cert.schema_version) + ",\n",
+  )
   w.write_string("    \"spec_version\": " + json_q(cert.spec_version) + ",\n")
   w.write_string("    \"tool\": " + json_q(cert.tool) + ",\n")
   w.write_string("    \"cost_model_id\": " + json_q(cert.cost_model_id) + ",\n")
-  w.write_string("    \"support_profile\": " + json_q(cert.support_profile) + ",\n")
-  w.write_string("    \"support_profile_sha256\": " + json_q(cert.support_profile_sha256) + ",\n")
+  w.write_string(
+    "    \"support_profile\": " + json_q(cert.support_profile) + ",\n",
+  )
+  w.write_string(
+    "    \"support_profile_sha256\": " +
+    json_q(cert.support_profile_sha256) +
+    ",\n",
+  )
   w.write_string("    \"abi_version\": " + json_q(cert.abi_version) + ",\n")
   w.write_string("    \"abi_sha256\": " + json_q(cert.abi_sha256) + ",\n")
   w.write_string("    \"rule_id\": " + json_q(cert.rule_id) + ",\n")
   w.write_string("    \"rule_sha256\": " + json_q(cert.rule_sha256) + ",\n")
-  w.write_string("    \"dynamic_cost_sha256\": " + json_q(cert.dynamic_cost_sha256) + ",\n")
+  w.write_string(
+    "    \"dynamic_cost_sha256\": " + json_q(cert.dynamic_cost_sha256) + ",\n",
+  )
   w.write_string("    \"policy_sha256\": " + json_q(cert.policy_sha256) + ",\n")
-  w.write_string("    \"ruleset_sha256\": " + json_q(cert.ruleset_sha256) + ",\n")
+  w.write_string(
+    "    \"ruleset_sha256\": " + json_q(cert.ruleset_sha256) + ",\n",
+  )
   w.write_string("    \"enforcement\": " + json_q(cert.enforcement) + ",\n")
   w.write_string("    \"policy\": " + json_q(cert.policy) + ",\n")
   w.write_string("    \"emit\": " + json_q(cert.emit) + ",\n")
   w.write_string("    \"start_fuel\": " + cert.start_fuel.to_string() + ",\n")
-  w.write_string("    \"max_segment_cost\": " + cert.max_segment_cost.to_string() + ",\n")
-  w.write_string("    \"max_overrun_fuel\": " + cert.max_overrun_fuel.to_string() + ",\n")
-  w.write_string("    \"opcode_coverage\": " + cert.opcode_coverage.to_string() + ",\n")
-  w.write_string("    \"charge_points\": " + cert.charge_points.to_string() + ",\n")
+  w.write_string(
+    "    \"max_segment_cost\": " + cert.max_segment_cost.to_string() + ",\n",
+  )
+  w.write_string(
+    "    \"max_overrun_fuel\": " + cert.max_overrun_fuel.to_string() + ",\n",
+  )
+  w.write_string(
+    "    \"opcode_coverage\": " + cert.opcode_coverage.to_string() + ",\n",
+  )
+  w.write_string(
+    "    \"charge_points\": " + cert.charge_points.to_string() + ",\n",
+  )
   w.write_string("    \"orig_sha256\": " + json_q(cert.orig_sha256) + ",\n")
   w.write_string("    \"erased_sha256\": " + json_q(cert.erased_sha256) + "\n")
   w.write_string("  },\n")
   w.write_string("  \"current\": {\n")
-  w.write_string("    \"cost_model_id\": " + json_q(current.cost_model_id) + ",\n")
-  w.write_string("    \"support_profile\": " + json_q(current.profile_version) + ",\n")
-  w.write_string("    \"support_profile_sha256\": " + json_q(current.support_profile_sha256) + ",\n")
+  w.write_string(
+    "    \"cost_model_id\": " + json_q(current.cost_model_id) + ",\n",
+  )
+  w.write_string(
+    "    \"support_profile\": " + json_q(current.profile_version) + ",\n",
+  )
+  w.write_string(
+    "    \"support_profile_sha256\": " +
+    json_q(current.support_profile_sha256) +
+    ",\n",
+  )
   w.write_string("    \"abi_version\": " + json_q(current.abi_version) + ",\n")
   w.write_string("    \"abi_sha256\": " + json_q(current.abi_sha256) + ",\n")
   w.write_string("    \"rule_id\": " + json_q(current.rule_id) + ",\n")
   w.write_string("    \"rule_sha256\": " + json_q(current.rule_sha256) + ",\n")
-  w.write_string("    \"ruleset_sha256\": " + json_q(current.ruleset_sha256) + "\n")
+  w.write_string(
+    "    \"ruleset_sha256\": " + json_q(current.ruleset_sha256) + "\n",
+  )
   w.write_string("  },\n")
-  w.write_string("  \"declared_cost_model_supported\": " + bool_json(supported) + ",\n")
+  w.write_string(
+    "  \"declared_cost_model_supported\": " + bool_json(supported) + ",\n",
+  )
   w.write_string(
     "  \"declared_rule_is_current\": " +
     bool_json(supported && mismatches.length() == 0) +
@@ -345,8 +378,12 @@ fn receipt_status_json(
   w.write_string("  },\n")
   w.write_string("  \"current_admission\": {\n")
   w.write_string("    \"decision\": " + json_q(decision) + ",\n")
-  w.write_string("    \"original_checked\": " + bool_json(original_checked) + ",\n")
-  w.write_string("    \"verification_level\": " + json_q(verification_level) + ",\n")
+  w.write_string(
+    "    \"original_checked\": " + bool_json(original_checked) + ",\n",
+  )
+  w.write_string(
+    "    \"verification_level\": " + json_q(verification_level) + ",\n",
+  )
   w.write_string("    \"check_ok\": " + bool_json(check_ok) + ",\n")
   w.write_string("    \"reasons\": [")
   let mut first_reason = true
@@ -390,7 +427,7 @@ fn print_receipt_status_summary(
   artifact_sha : String,
   decision : String,
   mismatches : Array[(String, String, String)],
-  violation_count : Int,
+  violation_count : Int32,
 ) -> Unit {
   println("receipt-status: " + decision)
   println("  artifact_sha256=" + artifact_sha)
@@ -428,10 +465,12 @@ fn print_receipt_status_summary(
 ///|
 fn cert_error_text(err : @cert.CertError) -> String {
   match err {
-    @cert.CertError::CertTooLarge => "payload exceeds the certificate size limit"
+    @cert.CertError::CertTooLarge =>
+      "payload exceeds the certificate size limit"
     @cert.CertError::CertNotUtf8 => "payload is not valid UTF-8"
     @cert.CertError::CertNotCanonical(reason) => "not canonical: " + reason
     @cert.CertError::CertMissingField(field) => "missing field " + field
-    @cert.CertError::CertBadField(field, reason) => "bad field " + field + ": " + reason
+    @cert.CertError::CertBadField(field, reason) =>
+      "bad field " + field + ": " + reason
   }
 }

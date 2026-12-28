@@ -905,35 +905,35 @@ pub fn settle_invocation(
   execution : InvocationExecution,
 ) -> InvocationReport {
   let context_id = make_context_id(job, artifact)
-  let outer = execution.outer
-  if !execution.ok || outer is None {
-    let checks = incomplete_checks(execution)
-    return {
-      result: "incomplete",
-      class: "incomplete",
-      context_id,
-      job_sha256: job.job_sha256,
-      budget: job.budget,
-      consumed: None,
-      remaining: None,
-      overrun: None,
-      ledger: "incomplete",
-      claim: "none",
-      artifact,
-      frames: [],
-      checks,
+  let outer_reading = match execution.outer {
+    Some(value) if execution.ok => value
+    _ => {
+      let checks = incomplete_checks(execution)
+      return {
+        result: "incomplete",
+        class: "incomplete",
+        context_id,
+        job_sha256: job.job_sha256,
+        budget: job.budget,
+        consumed: None,
+        remaining: None,
+        overrun: None,
+        ledger: "incomplete",
+        claim: "none",
+        artifact,
+        frames: [],
+        checks,
+      }
     }
-  }
-  let outer_reading = match outer {
-    Some(value) => value
-    None => abort("unreachable: outer was checked")
   }
   let frames = build_frames(artifact, outer_reading, execution.inner_calls)
   let closed = frames_closed(execution, outer_reading)
   let terminal = terminal_consistent(execution, outer_reading)
   let ledger_complete = closed.0 && terminal.0
   let checks : Array[InvocationCheck] = []
-  checks.push(budget_chain_check(job, artifact, execution, outer_reading, frames))
+  checks.push(
+    budget_chain_check(job, artifact, execution, outer_reading, frames),
+  )
   checks.push({
     id: "CT-302",
     status: if closed.0 {

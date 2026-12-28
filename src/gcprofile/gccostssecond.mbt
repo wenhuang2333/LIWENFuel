@@ -29,8 +29,8 @@ pub(all) struct GcCostSitesCheck {
   module_sha256 : String
   expected_report_sha256 : String
   actual_report_sha256 : String
-  expected_sites : Int
-  actual_sites : Int
+  expected_sites : Int32
+  actual_sites : Int32
   mismatches : Array[GcCostSiteMismatch]
 }
 
@@ -46,7 +46,7 @@ pub fn gc_cost_sites_second_v2(
   let mut total : Int64 = 0L
   let mut body_counter = 0
   for body in decoded.codes {
-    let mut previous_literal : Int? = None
+    let mut previous_literal : Int32? = None
     for instr in body.instrs {
       if instr.opcode >= 0xFB00 {
         let sub = instr.opcode - 0xFB00
@@ -98,8 +98,12 @@ pub fn gc_cost_sites_second_v2(
   let module_sha = @cert.sha256_hex(bytes)
   let model = gc_cost_model_report_v2()
   let canonical = second_canonical(
-    model.cost_model, model.model_sha256, module_sha, status,
-    decoded.codes.length(), sites,
+    model.cost_model,
+    model.model_sha256,
+    module_sha,
+    status,
+    decoded.codes.length(),
+    sites,
   )
   {
     schema_version: GC_COST_SITES_SCHEMA_VERSION,
@@ -120,7 +124,7 @@ pub fn gc_cost_sites_second_v2(
 
 ///|
 /// 第二规则查找：在 `gc-cost-v2` 的 24 条规则中线性扫描。
-fn second_rule(subopcode : Int) -> GcCostRule {
+fn second_rule(subopcode : Int32) -> GcCostRule {
   for rule in gc_cost_rules_v2() {
     if rule.subopcode == subopcode {
       return rule
@@ -146,17 +150,16 @@ fn second_rule(subopcode : Int) -> GcCostRule {
 fn second_units(
   rule : GcCostRule,
   instr : @wasm.Instr,
-  previous_literal : Int?,
+  previous_literal : Int32?,
 ) -> (Int64, String) {
   match rule.source {
     GcCostSource::Static => (0L, "static")
-    GcCostSource::ImmediateCount => {
+    GcCostSource::ImmediateCount =>
       match instr.imm {
         @wasm.Imm::Idx2(_, count) => (count.to_int64(), "immediate-count")
         _ => (0L, "operand-length-not-literal")
       }
-    }
-    GcCostSource::OperandLength(_) => {
+    GcCostSource::OperandLength(_) =>
       match previous_literal {
         Some(value) =>
           if value < 0 {
@@ -166,7 +169,6 @@ fn second_units(
           }
         None => (0L, "operand-length-not-literal")
       }
-    }
   }
 }
 
@@ -176,7 +178,8 @@ fn second_cost(rule : GcCostRule, units : Int64, reason : String) -> Int64? {
   if units < 0L {
     return None
   }
-  if reason != "static" && reason != "literal-length" &&
+  if reason != "static" &&
+    reason != "literal-length" &&
     reason != "immediate-count" {
     return None
   }
@@ -201,7 +204,8 @@ fn second_reason(cost : Int64?, reason : String) -> String {
     None =>
       if reason == "operand-length-not-literal" {
         "operand-length-not-literal"
-      } else if reason == "literal-length" || reason == "immediate-count" ||
+      } else if reason == "literal-length" ||
+        reason == "immediate-count" ||
         reason == "static" {
         "cost-overflow"
       } else {
@@ -212,7 +216,7 @@ fn second_reason(cost : Int64?, reason : String) -> String {
 
 ///|
 /// 第二字面值判定：本条指令是 `i32.const` 时给出其值（含负数）。
-fn second_literal(instr : @wasm.Instr) -> Int? {
+fn second_literal(instr : @wasm.Instr) -> Int32? {
   if instr.opcode == 0x41 {
     match instr.imm {
       @wasm.Imm::I32(value) => Some(value)
@@ -230,7 +234,7 @@ fn second_canonical(
   cost_model_sha256 : String,
   module_sha256 : String,
   status : String,
-  body_count : Int,
+  body_count : Int32,
   sites : Array[GcCostSite],
 ) -> String {
   let b = StringBuilder()
@@ -279,19 +283,49 @@ pub fn gc_cost_sites_compare(
   actual : GcCostSitesReport,
 ) -> GcCostSitesCheck {
   let mismatches : Array[GcCostSiteMismatch] = []
-  gc_compare_text(mismatches, "module_sha256", expected.module_sha256,
-    actual.module_sha256)
+  gc_compare_text(
+    mismatches,
+    "module_sha256",
+    expected.module_sha256,
+    actual.module_sha256,
+  )
   gc_compare_text(mismatches, "status", expected.status, actual.status)
-  gc_compare_int(mismatches, "body_count", expected.body_count, actual.body_count)
-  gc_compare_int(mismatches, "gc_instruction_count",
-    expected.gc_instruction_count, actual.gc_instruction_count)
-  gc_compare_int(mismatches, "resolved_sites", expected.resolved_sites,
-    actual.resolved_sites)
-  gc_compare_int(mismatches, "unresolved_sites", expected.unresolved_sites,
-    actual.unresolved_sites)
-  gc_compare_opt(mismatches, "total_cost", expected.total_cost, actual.total_cost)
-  gc_compare_text(mismatches, "report_sha256", expected.report_sha256,
-    actual.report_sha256)
+  gc_compare_int(
+    mismatches,
+    "body_count",
+    expected.body_count,
+    actual.body_count,
+  )
+  gc_compare_int(
+    mismatches,
+    "gc_instruction_count",
+    expected.gc_instruction_count,
+    actual.gc_instruction_count,
+  )
+  gc_compare_int(
+    mismatches,
+    "resolved_sites",
+    expected.resolved_sites,
+    actual.resolved_sites,
+  )
+  gc_compare_int(
+    mismatches,
+    "unresolved_sites",
+    expected.unresolved_sites,
+    actual.unresolved_sites,
+  )
+  gc_compare_opt(
+    mismatches,
+    "total_cost",
+    expected.total_cost,
+    actual.total_cost,
+  )
+  gc_compare_text(
+    mismatches,
+    "report_sha256",
+    expected.report_sha256,
+    actual.report_sha256,
+  )
   if expected.sites.length() != actual.sites.length() {
     mismatches.push({
       field: "sites.length",
@@ -303,31 +337,46 @@ pub fn gc_cost_sites_compare(
     for site in expected.sites {
       let other = actual.sites[i]
       let prefix = "sites[" + i.to_string() + "]"
-      gc_compare_int(mismatches, prefix + ".body_index", site.body_index,
-        other.body_index)
+      gc_compare_int(
+        mismatches,
+        prefix + ".body_index",
+        site.body_index,
+        other.body_index,
+      )
       gc_compare_int(mismatches, prefix + ".offset", site.offset, other.offset)
-      gc_compare_int(mismatches, prefix + ".subopcode", site.subopcode,
-        other.subopcode)
+      gc_compare_int(
+        mismatches,
+        prefix + ".subopcode",
+        site.subopcode,
+        other.subopcode,
+      )
       gc_compare_text(mismatches, prefix + ".name", site.name, other.name)
       gc_compare_text(mismatches, prefix + ".source", site.source, other.source)
-      gc_compare_text(mismatches, prefix + ".operand", site.operand,
-        other.operand)
-      gc_compare_opt(mismatches, prefix + ".units", Some(site.units),
-        Some(other.units))
+      gc_compare_text(
+        mismatches,
+        prefix + ".operand",
+        site.operand,
+        other.operand,
+      )
+      gc_compare_opt(
+        mismatches,
+        prefix + ".units",
+        Some(site.units),
+        Some(other.units),
+      )
       gc_compare_int(mismatches, prefix + ".base", site.base, other.base)
-      gc_compare_int(mismatches, prefix + ".per_unit", site.per_unit,
-        other.per_unit)
+      gc_compare_int(
+        mismatches,
+        prefix + ".per_unit",
+        site.per_unit,
+        other.per_unit,
+      )
       gc_compare_opt(mismatches, prefix + ".cost", site.cost, other.cost)
-      gc_compare_text(mismatches, prefix + ".reason", site.reason,
-        other.reason)
+      gc_compare_text(mismatches, prefix + ".reason", site.reason, other.reason)
       i = i + 1
     }
   }
-  let status = if mismatches.length() == 0 {
-    "verified"
-  } else {
-    "mismatch"
-  }
+  let status = if mismatches.length() == 0 { "verified" } else { "mismatch" }
   {
     schema_version: GC_COST_SITES_CHECK_SCHEMA_VERSION,
     status,
@@ -348,7 +397,7 @@ fn gc_compare_text(
   actual : String,
 ) -> Unit {
   if expected != actual {
-    out.push({ field, expected, actual })
+    out.push({ field, expected, actual, })
   }
 }
 
@@ -356,11 +405,15 @@ fn gc_compare_text(
 fn gc_compare_int(
   out : Array[GcCostSiteMismatch],
   field : String,
-  expected : Int,
-  actual : Int,
+  expected : Int32,
+  actual : Int32,
 ) -> Unit {
   if expected != actual {
-    out.push({ field, expected: expected.to_string(), actual: actual.to_string() })
+    out.push({
+      field,
+      expected: expected.to_string(),
+      actual: actual.to_string(),
+    })
   }
 }
 
@@ -374,13 +427,13 @@ fn gc_compare_opt(
   match (expected, actual) {
     (Some(a), Some(b)) =>
       if a != b {
-        out.push({ field, expected: a.to_string(), actual: b.to_string() })
+        out.push({ field, expected: a.to_string(), actual: b.to_string(), })
       }
     (None, None) => ()
     (Some(a), None) =>
-      out.push({ field, expected: a.to_string(), actual: "-" })
+      out.push({ field, expected: a.to_string(), actual: "-", })
     (None, Some(b)) =>
-      out.push({ field, expected: "-", actual: b.to_string() })
+      out.push({ field, expected: "-", actual: b.to_string(), })
   }
 }
 
@@ -389,16 +442,28 @@ fn gc_compare_opt(
 pub fn GcCostSitesCheck::to_json(self : GcCostSitesCheck) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
-  b.write_string("  \"schema_version\": \"" + @cert.json_escape(self.schema_version) + "\",\n")
+  b.write_string(
+    "  \"schema_version\": \"" +
+    @cert.json_escape(self.schema_version) +
+    "\",\n",
+  )
   b.write_string("  \"status\": \"" + @cert.json_escape(self.status) + "\",\n")
-  b.write_string("  \"module_sha256\": \"" + @cert.json_escape(self.module_sha256) + "\",\n")
   b.write_string(
-    "  \"expected_report_sha256\": \"" + @cert.json_escape(self.expected_report_sha256) + "\",\n",
+    "  \"module_sha256\": \"" + @cert.json_escape(self.module_sha256) + "\",\n",
   )
   b.write_string(
-    "  \"actual_report_sha256\": \"" + @cert.json_escape(self.actual_report_sha256) + "\",\n",
+    "  \"expected_report_sha256\": \"" +
+    @cert.json_escape(self.expected_report_sha256) +
+    "\",\n",
   )
-  b.write_string("  \"expected_sites\": " + self.expected_sites.to_string() + ",\n")
+  b.write_string(
+    "  \"actual_report_sha256\": \"" +
+    @cert.json_escape(self.actual_report_sha256) +
+    "\",\n",
+  )
+  b.write_string(
+    "  \"expected_sites\": " + self.expected_sites.to_string() + ",\n",
+  )
   b.write_string("  \"actual_sites\": " + self.actual_sites.to_string() + ",\n")
   b.write_string("  \"mismatches\": [")
   let mut i = 0
@@ -406,8 +471,12 @@ pub fn GcCostSitesCheck::to_json(self : GcCostSitesCheck) -> String {
     if i > 0 {
       b.write_string(",")
     }
-    b.write_string("\n    { \"field\": \"" + @cert.json_escape(item.field) + "\", ")
-    b.write_string("\"expected\": \"" + @cert.json_escape(item.expected) + "\", ")
+    b.write_string(
+      "\n    { \"field\": \"" + @cert.json_escape(item.field) + "\", ",
+    )
+    b.write_string(
+      "\"expected\": \"" + @cert.json_escape(item.expected) + "\", ",
+    )
     b.write_string("\"actual\": \"" + @cert.json_escape(item.actual) + "\" }")
     i = i + 1
   }

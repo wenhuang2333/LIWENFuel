@@ -9,7 +9,10 @@
 
 ///|
 /// 构造只含给定策略的插桩结果。
-fn instrument_policy(body : Bytes, use_lazy : Bool) -> @instrument.InstrumentResult raise {
+fn instrument_policy(
+  body : Bytes,
+  use_lazy : Bool,
+) -> @instrument.InstrumentResult raise {
   let input = build_module(body, false, false, "run")
   let cfg = @instrument.Config::{
     policy: if use_lazy {
@@ -50,14 +53,20 @@ test "Phase1 straight-line: strict and bounded-lazy both verify with check-point
   let input = build_module(body, false, false, "run")
   // strict：每段带检查（check_lazy=false ⇒ 要求每段带检查）
   let rs = @verify.verify(strict.bytes, Some(input), @verify.VerifyConfig::{
-    exact: false, cost: @cost.default_cost_model(), prefix: "__lf_",
-    check_lazy: false, check_points: true,
+    exact: false,
+    cost: @cost.default_cost_model(),
+    prefix: "__lf_",
+    check_lazy: false,
+    check_points: true,
   })
   assert_true(rs.ok)
   // bounded-lazy：只有检查点带检查
   let rl = @verify.verify(laz.bytes, Some(input), @verify.VerifyConfig::{
-    exact: false, cost: @cost.default_cost_model(), prefix: "__lf_",
-    check_lazy: true, check_points: true,
+    exact: false,
+    cost: @cost.default_cost_model(),
+    prefix: "__lf_",
+    check_lazy: true,
+    check_points: true,
   })
   assert_true(rl.ok)
   assert_eq(rs.verification_level, "original-bound")
@@ -93,8 +102,11 @@ test "Phase1 bounded-lazy refuses unbounded dynamic cost" {
     keep_debug: false,
     cert: true,
   }
-  let err = try @instrument.instrument(input, cfg) catch { e => e } noraise {
-    _ => abort("expected rejection for unbounded dynamic cost under bounded-lazy")
+  let err = try @instrument.instrument(input, cfg) catch {
+    e => e
+  } noraise {
+    _ =>
+      abort("expected rejection for unbounded dynamic cost under bounded-lazy")
   }
   assert_eq(err.code(), "LF-E002")
 }
@@ -126,6 +138,7 @@ test "Phase1 certificate carries rule_sha256, enforcement, max_overrun_fuel" {
   assert_true(text.contains("bounded_lazy"))
   assert_true(text.contains("max_overrun_fuel"))
 }
+
 ///|
 /// I-01：计量收据（receipt）应携带第三方核验所需的声明。
 test "I-01 receipt carries coverage, abi version and overrun" {
@@ -194,7 +207,7 @@ test "I-01 receipt serializes deterministically and round-trips" {
 
 ///|
 /// 在字符串中找子串的起始下标。
-fn find_pos(s : String, needle : String) -> Int? {
+fn find_pos(s : String, needle : String) -> Int32? {
   if needle.length() == 0 {
     return Some(0)
   }

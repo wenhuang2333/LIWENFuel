@@ -106,7 +106,7 @@ fn join_text(values : Array[String]) -> String {
 }
 
 ///|
-fn hex2_text(value : Int) -> String {
+fn hex2_text(value : Int32) -> String {
   let chars = "0123456789abcdef"
   let hi = (value >> 4) & 0x0F
   let lo = value & 0x0F

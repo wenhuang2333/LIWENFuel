@@ -29,7 +29,7 @@ if (!source || !out) {
 
 const text = readFileSync(resolve(source), "utf8");
 const sha256 = createHash("sha256").update(text).digest("hex");
-const re = /t\.push\(\{\s*name:\s*"([^"]+)",\s*opcode:\s*(0x[0-9A-Fa-f]+),\s*imm:\s*ImmKind::(\w+),\s*feature:\s*Feature::(\w+),\s*class:\s*CostClass::(\w+)\s*\}\)/g;
+const re = /t\.push\(\{\s*name:\s*"([^"]+)",\s*opcode:\s*(0x[0-9A-Fa-f]+),\s*imm:\s*ImmKind::(\w+),\s*feature:\s*Feature::(\w+),\s*class:\s*CostClass::(\w+)\s*,?\s*\}\)/g;
 const rows = [];
 let m;
 while ((m = re.exec(text)) !== null) {

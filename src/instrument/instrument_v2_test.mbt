@@ -6,9 +6,14 @@
 
 ///|
 /// 拼一个 section：id + uleb(payload.len) + payload。
-fn v2_push_section(out : Array[Byte], id : Int, payload : Array[Byte]) -> Unit {
+fn v2_push_section(
+  out : Array[Byte],
+  id : Int32,
+  payload : Array[Byte],
+) -> Unit {
   out.push(id.to_byte())
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     out.push(b)
   }
   for b in payload {
@@ -36,10 +41,10 @@ fn v2_body(instrs : Bytes) -> Bytes {
 /// 组装一个最小模块。
 fn v2_module(
   types : Array[Bytes],
-  func_types : Array[Int],
+  func_types : Array[Int32],
   memory : Bool,
   table : Bool,
-  exports : Array[(String, Int)],
+  exports : Array[(String, Int32)],
   bodies : Array[Bytes],
 ) -> Bytes {
   let out : Array[Byte] = []
@@ -93,9 +98,7 @@ fn v2_module(
 ///|
 /// 只带一个 `() -> ()` 导出的模块。
 fn v2_simple(body : Bytes) -> Bytes {
-  v2_module(
-    [v2_type([], [])], [0], false, false, [("run", 0)], [v2_body(body)],
-  )
+  v2_module([v2_type([], [])], [0], false, false, [("run", 0)], [v2_body(body)])
 }
 
 ///|
@@ -188,18 +191,9 @@ test "instrument_v2: ABI v2 export order is stable" {
     names.push(e.name)
   }
   let expected : Array[String] = [
-    "run",
-    "__lf_fuel_get",
-    "__lf_fuel_set",
-    "__lf_status",
-    "__lf_status_reset",
-    "__lf_depth_get",
-    "__lf_depth_limit_set",
-    "__lf_mem_cap_set",
-    "__lf_tbl_cap_set",
-    "__lf_trace_get",
-    "__lf_trace_edges_get",
-    "__lf_trace_reset",
+    "run", "__lf_fuel_get", "__lf_fuel_set", "__lf_status", "__lf_status_reset",
+    "__lf_depth_get", "__lf_depth_limit_set", "__lf_mem_cap_set", "__lf_tbl_cap_set",
+    "__lf_trace_get", "__lf_trace_edges_get", "__lf_trace_reset",
   ]
   assert_eq(names.length(), expected.length())
   for i, n in names {
@@ -227,7 +221,7 @@ test "instrument_v2: global order follows ABI v2" {
 ///|
 test "instrument_v2: fuel disabled omits fuel exports and globals" {
   let mut p = v2_full_policy()
-  p = { ..p, fuel: None, trace: None }
+  p = { ..p, fuel: None, trace: None, }
   let input = v2_simple(b"\x41\x01\x1a\x0b")
   let result = @instrument.instrument_v2(input, p)
   let out = @wasm.decode_module(result.bytes)
@@ -257,15 +251,28 @@ test "instrument_v2: coalescing reduces charge points by at least 40 percent" {
   b.push(0x0B)
   let input = v2_simple(Bytes::from_array(b))
   let mut p = v2_full_policy()
-  p = { ..p, stack_depth: None, memory_quota: None, table_quota: None, determinism: None, trace: None, capability: None }
-  p = { ..p, fuel: Some(@cost.FuelPolicyIdentity::{
-    enforcement: "strict",
-    start_fuel: 1000000L,
-    max_segment_cost: 100000L,
-  }) }
+  p = {
+    ..p,
+    stack_depth: None,
+    memory_quota: None,
+    table_quota: None,
+    determinism: None,
+    trace: None,
+    capability: None,
+  }
+  p = {
+    ..p,
+    fuel: Some(@cost.FuelPolicyIdentity::{
+      enforcement: "strict",
+      start_fuel: 1000000L,
+      max_segment_cost: 100000L,
+    }),
+  }
   let result = @instrument.instrument_v2(input, p)
   assert_true(result.stats.coalesced_regions >= 1)
-  assert_true(result.stats.opt_charge_points * 100 <= result.stats.orig_charge_points * 60)
+  assert_true(
+    result.stats.opt_charge_points * 100 <= result.stats.orig_charge_points * 60,
+  )
 }
 
 ///|
@@ -359,18 +366,11 @@ test "instrument_v2: destructive NaN producer is canonicalized unless elided" {
 ///|
 test "instrument_v2: NaN consumed by float compare is elided by lattice" {
   // f32: f32.const 1 ; f32.const 2 ; f32.add ; f32.const 3 ; f32.lt ; drop ; end
-  let input = v2_module(
-    [v2_type([], [])],
-    [0],
-    false,
-    false,
-    [("run", 0)],
-    [
-      v2_body(
-        b"\x43\x00\x00\x80\x3f\x43\x00\x00\x00\x40\x92\x43\x00\x00\x40\x40\x5d\x1a\x0b",
-      ),
-    ],
-  )
+  let input = v2_module([v2_type([], [])], [0], false, false, [("run", 0)], [
+    v2_body(
+      b"\x43\x00\x00\x80\x3f\x43\x00\x00\x00\x40\x92\x43\x00\x00\x40\x40\x5d\x1a\x0b",
+    ),
+  ])
   let r = @instrument.instrument_v2(input, v2_full_policy())
   assert_eq(r.stats.elided_nan_sites, 1)
   assert_eq(r.stats.nan_inserts, 0)
@@ -381,12 +381,17 @@ test "instrument_v2: NaN consumed by float compare is elided by lattice" {
 ///|
 test "instrument_v2: memory.grow is rewritten through the quota guard" {
   // i32.const 1 ; memory.grow 0 ; drop ; end
-  let input = v2_module(
-    [v2_type([], [])], [0], true, false, [("run", 0)],
-    [v2_body(b"\x41\x01\x40\x00\x1a\x0b")],
-  )
+  let input = v2_module([v2_type([], [])], [0], true, false, [("run", 0)], [
+    v2_body(b"\x41\x01\x40\x00\x1a\x0b"),
+  ])
   let mut p = v2_full_policy()
-  p = { ..p, trace: None, determinism: None, stack_depth: None, table_quota: None }
+  p = {
+    ..p,
+    trace: None,
+    determinism: None,
+    stack_depth: None,
+    table_quota: None,
+  }
   let r = @instrument.instrument_v2(input, p)
   assert_eq(r.stats.mem_rewrites, 1)
   let m = @wasm.decode_module(r.bytes)
@@ -410,7 +415,14 @@ test "instrument_v2: memory.grow is rewritten through the quota guard" {
 test "instrument_v2: deep recursion functions get stack guards" {
   let input = v2_simple(b"\x10\x00\x0b")
   let mut p = v2_full_policy()
-  p = { ..p, determinism: None, memory_quota: None, table_quota: None, trace: None, opt: None }
+  p = {
+    ..p,
+    determinism: None,
+    memory_quota: None,
+    table_quota: None,
+    trace: None,
+    opt: None,
+  }
   let r = @instrument.instrument_v2(input, p)
   assert_eq(r.stats.stack_guarded, 1)
   let m = @wasm.decode_module(r.bytes)
@@ -427,12 +439,18 @@ test "instrument_v2: deep recursion functions get stack guards" {
 test "instrument_v2: leaf function stack guard is elided" {
   // 函数 0 是导出的入口，调用函数 1；函数 1 是纯叶函数，既未导出也未被
   // ref.func 引用，因此它的栈守卫可以消除。
-  let input = v2_module(
-    [v2_type([], [])], [0, 0], false, false, [("run", 0)],
-    [v2_body(b"\x10\x01\x0b"), v2_body(b"\x41\x01\x1a\x0b")],
-  )
+  let input = v2_module([v2_type([], [])], [0, 0], false, false, [("run", 0)], [
+    v2_body(b"\x10\x01\x0b"),
+    v2_body(b"\x41\x01\x1a\x0b"),
+  ])
   let mut p = v2_full_policy()
-  p = { ..p, determinism: None, memory_quota: None, table_quota: None, trace: None }
+  p = {
+    ..p,
+    determinism: None,
+    memory_quota: None,
+    table_quota: None,
+    trace: None,
+  }
   let r = @instrument.instrument_v2(input, p)
   assert_eq(r.witness.functions.length(), 2)
   assert_true(!r.witness.functions[0].elided_leaf_stack)
@@ -443,7 +461,13 @@ test "instrument_v2: leaf function stack guard is elided" {
 test "instrument_v2: trace digest writes deterministic non-zero hash path" {
   let input = v2_simple(b"\x41\x01\x41\x02\x6a\x1a\x0b")
   let mut p = v2_full_policy()
-  p = { ..p, stack_depth: None, memory_quota: None, table_quota: None, determinism: None }
+  p = {
+    ..p,
+    stack_depth: None,
+    memory_quota: None,
+    table_quota: None,
+    determinism: None,
+  }
   let r = @instrument.instrument_v2(input, p)
   assert_true(r.stats.trace_sites >= 1)
   let m = @wasm.decode_module(r.bytes)
@@ -460,12 +484,12 @@ test "instrument_v2: trace digest writes deterministic non-zero hash path" {
 ///|
 test "instrument_v2: witness functions use absolute indices and pre-fuel bodies" {
   // 两个函数：0 是叶函数，1 调用 0。
-  let input = v2_module(
-    [v2_type([], [])], [0, 0], false, false, [("run", 1)],
-    [v2_body(b"\x41\x01\x1a\x0b"), v2_body(b"\x10\x00\x1a\x0b")],
-  )
+  let input = v2_module([v2_type([], [])], [0, 0], false, false, [("run", 1)], [
+    v2_body(b"\x41\x01\x1a\x0b"),
+    v2_body(b"\x10\x00\x1a\x0b"),
+  ])
   let mut p = v2_full_policy()
-  p = { ..p, determinism: None, memory_quota: None, table_quota: None }
+  p = { ..p, determinism: None, memory_quota: None, table_quota: None, }
   let r = @instrument.instrument_v2(input, p)
   assert_eq(r.witness.functions.length(), 2)
   assert_eq(r.witness.functions[0].func_index, 0)
@@ -475,14 +499,9 @@ test "instrument_v2: witness functions use absolute indices and pre-fuel bodies"
 ///|
 test "CM-14.1 instrument_v2: mem and tbl guards charge before quota check" {
   // memory.grow + table.grow
-  let input = v2_module(
-    [v2_type([], [])],
-    [0],
-    true,
-    true,
-    [("run", 0)],
-    [v2_body(b"\x41\x01\x40\x00\x1a\xd0\x70\x41\x01\xfc\x0f\x00\x1a\x0b")],
-  )
+  let input = v2_module([v2_type([], [])], [0], true, true, [("run", 0)], [
+    v2_body(b"\x41\x01\x40\x00\x1a\xd0\x70\x41\x01\xfc\x0f\x00\x1a\x0b"),
+  ])
   let p : @cost.PolicyIdentity = {
     ..v2_full_policy(),
     stack_depth: None,
@@ -495,8 +514,10 @@ test "CM-14.1 instrument_v2: mem and tbl guards charge before quota check" {
   let mut found_mem_guard = false
   let mut found_tbl_guard = false
   for b in m.codes {
-    if b.instrs.length() >= 4 && b.instrs[0].opcode == 0x20 &&
-      b.instrs[1].opcode == 0x10 && b.instrs[2].opcode == 0x1A &&
+    if b.instrs.length() >= 4 &&
+      b.instrs[0].opcode == 0x20 &&
+      b.instrs[1].opcode == 0x10 &&
+      b.instrs[2].opcode == 0x1A &&
       b.instrs[3].opcode == 0x3F {
       found_mem_guard = true
       // Confirm no call sits right before memory.grow (0x40).
@@ -508,7 +529,8 @@ test "CM-14.1 instrument_v2: mem and tbl guards charge before quota check" {
         k = k + 1
       }
     }
-    if b.instrs.length() >= 2 && b.instrs[0].opcode == 0x10 &&
+    if b.instrs.length() >= 2 &&
+      b.instrs[0].opcode == 0x10 &&
       b.instrs[1].opcode == 0xFC10 {
       found_tbl_guard = true
       // Confirm no call sits right before table.grow (0xFC0F).
@@ -528,14 +550,9 @@ test "CM-14.1 instrument_v2: mem and tbl guards charge before quota check" {
 ///|
 test "ER-01/TR-05 instrument_v2: table.fill emits dynamic per-element helper" {
   // i32.const 0 ; ref.null func ; i32.const 5 ; table.fill 0 ; end
-  let input = v2_module(
-    [v2_type([], [])],
-    [0],
-    false,
-    true,
-    [("run", 0)],
-    [v2_body(b"\x41\x00\xd0\x70\x41\x05\xfc\x11\x00\x0b")],
-  )
+  let input = v2_module([v2_type([], [])], [0], false, true, [("run", 0)], [
+    v2_body(b"\x41\x00\xd0\x70\x41\x05\xfc\x11\x00\x0b"),
+  ])
   let p : @cost.PolicyIdentity = {
     ..v2_full_policy(),
     stack_depth: None,
@@ -579,7 +596,7 @@ test "ER-01/TR-05 instrument_v2: table.fill emits dynamic per-element helper" {
   assert_eq(helper.instrs[5].opcode, 0x7D) // i64.sub
   assert_eq(helper.instrs[13].opcode, 0x20) // local.get 0
   match helper.instrs[3].imm {
-    @wasm.Imm::I64(v) => assert_eq(v, (@cost.TABLE_FILL_PER_ELEMENT).to_int64())
+    @wasm.Imm::I64(v) => assert_eq(v, @cost.TABLE_FILL_PER_ELEMENT.to_int64())
     _ => abort("expected i64.const")
   }
   // Static base cost (100) + 3 setup instructions (const+ref.null+const) = 103.
@@ -641,14 +658,9 @@ test "CV-14 instrument and instrument_v2 honor custom CostModel" {
 
 ///|
 test "D-8 instrument_v2: bitmap trace with memory_quota fails closed" {
-  let input = v2_module(
-    [v2_type([], [])],
-    [0],
-    true,
-    false,
-    [("run", 0)],
-    [v2_body(b"\x41\x01\x1a\x0b")],
-  )
+  let input = v2_module([v2_type([], [])], [0], true, false, [("run", 0)], [
+    v2_body(b"\x41\x01\x1a\x0b"),
+  ])
   let base_p : @cost.PolicyIdentity = {
     ..v2_full_policy(),
     stack_depth: None,
@@ -669,7 +681,7 @@ test "D-8 instrument_v2: bitmap trace with memory_quota fails closed" {
   }
   assert_eq(err.code(), "LF-V204")
   // Bitmap without memory_quota remains supported and extends initial memory by 1 page.
-  let no_mem_p : @cost.PolicyIdentity = { ..base_p, memory_quota: None }
+  let no_mem_p : @cost.PolicyIdentity = { ..base_p, memory_quota: None, }
   let ok = @instrument.instrument_v2(input, no_mem_p)
   let m = @wasm.decode_module(ok.bytes)
   let lims = @wasm.decode_memory_limits(m)
@@ -694,7 +706,9 @@ test "CM-24 instrument and instrument_v2 reject shared memory (flags=3)" {
   let shared = Bytes::from_array(out)
   // decode_module accepts shared_with_max for GC inspection vectors.
   let _ = @wasm.decode_module(shared)
-  let e1 = try @instrument.instrument(shared, @instrument.Config::default()) catch {
+  let e1 = try
+    @instrument.instrument(shared, @instrument.Config::default())
+  catch {
     e => e
   } noraise {
     _ => abort("expected LF-E002 from instrument on shared memory")

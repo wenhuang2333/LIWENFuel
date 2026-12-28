@@ -111,9 +111,9 @@ pub(all) struct LevelResult {
   /// 判定
   verdict : Verdict
   /// 通过的向量数
-  passed : Int
+  passed : Int32
   /// 有确定结论的向量数（分母）
-  measured : Int
+  measured : Int32
   /// 说明（为什么 skip/not_applicable/not_comparable，或失败细节）
   detail : String
 }
@@ -132,7 +132,7 @@ pub(all) struct LeveledReport {
 ///
 /// 分母为 0 时不能返回 Pass——那是"没测"，必须由调用方给出 Skip 或
 /// NotApplicable 并说明原因。这里返回 Skip 作为安全默认。
-pub fn verdict_of(passed : Int, measured : Int) -> Verdict {
+pub fn verdict_of(passed : Int32, measured : Int32) -> Verdict {
   if measured == 0 {
     Verdict::Skip
   } else if passed == measured {
@@ -201,8 +201,13 @@ fn same_level(a : Level, b : Level) -> Bool {
 pub fn LeveledReport::render(self : LeveledReport) -> String {
   let levels = normalize_levels(self.levels)
   let b = StringBuilder()
-  b.write_string("conformance levels: " + self.engines.length().to_string() +
-    " runtime(s): " + join(self.engines, ", ") + "\n")
+  b.write_string(
+    "conformance levels: " +
+    self.engines.length().to_string() +
+    " runtime(s): " +
+    join(self.engines, ", ") +
+    "\n",
+  )
   b.write_string("\n")
   for r in levels {
     let counts = if r.measured > 0 {
@@ -210,8 +215,9 @@ pub fn LeveledReport::render(self : LeveledReport) -> String {
     } else {
       ""
     }
-    b.write_string(r.level.name() + ": " + r.verdict.name() + counts + "  " +
-      r.level.title())
+    b.write_string(
+      r.level.name() + ": " + r.verdict.name() + counts + "  " + r.level.title(),
+    )
     if r.detail != "" {
       b.write_string(" — " + r.detail)
     }
@@ -221,8 +227,12 @@ pub fn LeveledReport::render(self : LeveledReport) -> String {
   if self.all_pass() {
     b.write_string("overall: PASS (all five levels passed)\n")
   } else {
-    b.write_string("overall: NOT PASS — a level that is FAIL, SKIP, NOT_APPLICABLE or\n")
-    b.write_string("         NOT_COMPARABLE is not a pass. SKIP never counts as PASS.\n")
+    b.write_string(
+      "overall: NOT PASS — a level that is FAIL, SKIP, NOT_APPLICABLE or\n",
+    )
+    b.write_string(
+      "         NOT_COMPARABLE is not a pass. SKIP never counts as PASS.\n",
+    )
   }
   b.to_string()
 }
@@ -244,17 +254,30 @@ pub fn LeveledReport::render_json(self : LeveledReport) -> String {
     i = i + 1
   }
   b.write_string("],\n")
-  b.write_string("  \"all_pass\": " + (if self.all_pass() { "true" } else { "false" }) + ",\n")
+  b.write_string(
+    "  \"all_pass\": " +
+    (if self.all_pass() { "true" } else { "false" }) +
+    ",\n",
+  )
   b.write_string("  \"levels\": [\n")
   let levels = normalize_levels(self.levels)
   let mut k = 0
   for r in levels {
-    b.write_string("    { \"level\": " + json_q(r.level.name()) +
-      ", \"title\": " + json_q(r.level.title()) +
-      ", \"verdict\": " + json_q(r.verdict.name()) +
-      ", \"passed\": " + r.passed.to_string() +
-      ", \"measured\": " + r.measured.to_string() +
-      ", \"detail\": " + json_q(r.detail) + " }")
+    b.write_string(
+      "    { \"level\": " +
+      json_q(r.level.name()) +
+      ", \"title\": " +
+      json_q(r.level.title()) +
+      ", \"verdict\": " +
+      json_q(r.verdict.name()) +
+      ", \"passed\": " +
+      r.passed.to_string() +
+      ", \"measured\": " +
+      r.measured.to_string() +
+      ", \"detail\": " +
+      json_q(r.detail) +
+      " }",
+    )
     if k < levels.length() - 1 {
       b.write_string(",")
     }

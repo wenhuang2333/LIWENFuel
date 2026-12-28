@@ -28,7 +28,8 @@ fn module_with_body(body : Bytes) -> Bytes {
     payload.push(b)
   }
   res.push(b'\x0a')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -78,11 +79,9 @@ fn fixture() -> (Bytes, Bytes, String, String) raise {
   let result = @instrument.instrument(original, @instrument.Config::default())
   let contract = contract_json()
   let contract_sha = @contract.parse_contract(contract).identity()
-  let map = map_json(
-    contract_sha,
-    @cert.sha256_hex(original),
-    ["{\"index\":0,\"role\":\"guest-business\",\"label\":\"run\"}"],
-  )
+  let map = map_json(contract_sha, @cert.sha256_hex(original), [
+    "{\"index\":0,\"role\":\"guest-business\",\"label\":\"run\"}",
+  ])
   (original, result.bytes, contract, map)
 }
 
@@ -92,8 +91,7 @@ test "parses a canonical ABI map and its roles" {
     "0000000000000000000000000000000000000000000000000000000000000000",
     "1111111111111111111111111111111111111111111111111111111111111111",
     [
-      "{\"index\":0,\"role\":\"guest-lower\",\"label\":\"lower\"}",
-      "{\"index\":1,\"role\":\"guest-alloc\",\"label\":\"realloc\"}",
+      "{\"index\":0,\"role\":\"guest-lower\",\"label\":\"lower\"}", "{\"index\":1,\"role\":\"guest-alloc\",\"label\":\"realloc\"}",
     ],
   )
   let map = @abi.parse_abi_map(text)
@@ -109,8 +107,7 @@ test "rejects duplicate function labels" {
     "0000000000000000000000000000000000000000000000000000000000000000",
     "1111111111111111111111111111111111111111111111111111111111111111",
     [
-      "{\"index\":0,\"role\":\"guest-business\",\"label\":\"a\"}",
-      "{\"index\":0,\"role\":\"guest-lower\",\"label\":\"b\"}",
+      "{\"index\":0,\"role\":\"guest-business\",\"label\":\"a\"}", "{\"index\":0,\"role\":\"guest-lower\",\"label\":\"b\"}",
     ],
   )
   let err = try @abi.parse_abi_map(text) catch {
@@ -118,10 +115,12 @@ test "rejects duplicate function labels" {
   } noraise {
     _ => @abi.AbiError::AbiMalformed("")
   }
-  assert_true(match err {
-    @abi.AbiError::AbiMalformed(msg) => msg.contains("more than once")
-    _ => false
-  })
+  assert_true(
+    match err {
+      @abi.AbiError::AbiMalformed(msg) => msg.contains("more than once")
+      _ => false
+    },
+  )
 }
 
 ///|
@@ -136,10 +135,12 @@ test "rejects unknown roles and fields" {
   } noraise {
     _ => @abi.AbiError::AbiMalformed("")
   }
-  assert_true(match err {
-    @abi.AbiError::AbiUnsupported(msg) => msg.contains("role")
-    _ => false
-  })
+  assert_true(
+    match err {
+      @abi.AbiError::AbiUnsupported(msg) => msg.contains("role")
+      _ => false
+    },
+  )
 }
 
 ///|
@@ -155,10 +156,12 @@ test "rejects unknown schema and malformed digests" {
   } noraise {
     _ => @abi.AbiError::AbiMalformed("")
   }
-  assert_true(match err {
-    @abi.AbiError::AbiUnsupported(msg) => msg.contains("schema")
-    _ => false
-  })
+  assert_true(
+    match err {
+      @abi.AbiError::AbiUnsupported(msg) => msg.contains("schema")
+      _ => false
+    },
+  )
 }
 
 ///|
@@ -190,7 +193,10 @@ test "leaves unlabeled functions outside the attributed ledgers" {
   assert_eq(report.totals.unattributed_functions, 1)
   assert_eq(report.unattributed[0].index, 0)
   assert_eq(report.ledgers.length(), 0)
-  assert_eq(report.unattributed[0].precharged_fuel, report.totals.precharged_fuel)
+  assert_eq(
+    report.unattributed[0].precharged_fuel,
+    report.totals.precharged_fuel,
+  )
 }
 
 ///|
@@ -232,10 +238,12 @@ test "rejects host-work on a defined guest function" {
   } noraise {
     _ => @abi.AbiError::AbiMalformed("")
   }
-  assert_true(match err {
-    @abi.AbiError::AbiMalformed(msg) => msg.contains("host-work")
-    _ => false
-  })
+  assert_true(
+    match err {
+      @abi.AbiError::AbiMalformed(msg) => msg.contains("host-work")
+      _ => false
+    },
+  )
 }
 
 ///|
@@ -251,10 +259,7 @@ test "report digest covers the canonical body" {
   let (original, metered, contract, map) = fixture()
   let report = @abi.analyse(original, metered, contract, map)
   let body = report.canonical_body()
-  assert_eq(
-    @cert.sha256_hex(@utf8.encode(body)),
-    report.report_sha256,
-  )
+  assert_eq(@cert.sha256_hex(@utf8.encode(body)), report.report_sha256)
   assert_true(report.to_json().contains("\"report_sha256\""))
 }
 
@@ -283,7 +288,8 @@ fn append_custom_section(wasm : Bytes, name : String, payload : Bytes) -> Bytes 
     sec_body.push(b)
   }
   out.push(b'\x00')
-  for b in @wasm.encode_uleb32(sec_body.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(sec_body.length().reinterpret_as_uint()).to_array() {
     out.push(b)
   }
   for b in sec_body {
@@ -302,7 +308,11 @@ test "rejects duplicate liwenfuel.cert custom section (MS-21)" {
       payload = c.payload
     }
   }
-  let duplicated = append_custom_section(metered, @cert.CERT_SECTION_NAME, payload)
+  let duplicated = append_custom_section(
+    metered,
+    @cert.CERT_SECTION_NAME,
+    payload,
+  )
   let report = @abi.analyse(original, duplicated, contract, map)
   assert_eq(report.result, "rejected")
   assert_true(filter_failed(report.checks, "AB-105"))

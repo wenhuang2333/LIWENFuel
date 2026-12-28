@@ -1,1 +1,0 @@
-gc-receipt: 24/24 cases passed

@@ -22,11 +22,11 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 TREND = ROOT / "script/perf_trend.py"
 BASELINE = ROOT / "script/perf_baseline.py"
-BASELINE_SCHEMA = ROOT / "docs/schema/perf-baseline.schema.json"
-TREND_SCHEMA = ROOT / "docs/schema/perf-trend.schema.json"
-EVIDENCE = ROOT / "docs/evidence/perf-trend.json"
-CURRENT = ROOT / "docs/evidence/perf-baseline.json"
-PREVIOUS = ROOT / "docs/evidence/history/perf-baseline-first.json"
+BASELINE_SCHEMA = ROOT / "contracts/schemas/perf-baseline.schema.json"
+TREND_SCHEMA = ROOT / "contracts/schemas/perf-trend.schema.json"
+EVIDENCE = ROOT / "_build/evidence/perf-trend.json"
+CURRENT = ROOT / "_build/evidence/perf-baseline.json"
+PREVIOUS = ROOT / "tests/baselines/perf-baseline-first.json"
 DEFAULT_CLI = ROOT / "_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"
 CHECKS = 0
 FAILURES: list[str] = []

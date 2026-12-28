@@ -15,10 +15,16 @@ fn t2_module(body : Bytes) -> Bytes {
 
 ///|
 /// 对函数体做严格插桩并完整验证；返回 (插桩结果, 静态上界)。
-fn t2_instrument(body : Bytes) -> (@instrument.InstrumentResult, @plan.Bound) raise {
+fn t2_instrument(
+  body : Bytes,
+) -> (@instrument.InstrumentResult, @plan.Bound) raise {
   let input = t2_module(body)
   let out = @instrument.instrument(input, @instrument.Config::default())
-  let r = @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    out.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   if !r.ok {
     for v in r.violations {
       println("VIOL " + v.code + " " + v.message)
@@ -63,7 +69,9 @@ test "T2 straight-line: bounded exactly" {
 test "T2 if/else with different branch costs takes the max" {
   // const(1) ; if(2) ; then const(1)+const(1) ; else const(1) ; end ; end
   // = 1 + 2 + max(2, 1) = 5 前缀，再加 if 自身的 2 ⇒ 6
-  let (_, b) = t2_instrument(b"\x41\x01\x04\x40\x41\x02\x41\x03\x6a\x05\x41\x04\x0b\x0b")
+  let (_, b) = t2_instrument(
+    b"\x41\x01\x04\x40\x41\x02\x41\x03\x6a\x05\x41\x04\x0b\x0b",
+  )
   assert_true(t2_bound_is(b, 6L))
 }
 
@@ -94,7 +102,9 @@ test "T2 br inside block gives bounded straight-line worst case" {
 test "T2 br_if keeps both paths (bounded)" {
   // const ; if via br_if … 简化：block ; const ; local? 无参数，用 const 0 做条件
   // const 0 ; br_if 0 ; const ; end ; end → 计费按落空路径
-  let (_, b) = t2_instrument(b"\x02\x40\x41\x01\x41\x00\x0d\x00\x41\x02\x0b\x0b")
+  let (_, b) = t2_instrument(
+    b"\x02\x40\x41\x01\x41\x00\x0d\x00\x41\x02\x0b\x0b",
+  )
   match b {
     @plan.Bound::Bounded(_) => ()
     _ => abort("br_if should stay bounded")
@@ -104,7 +114,9 @@ test "T2 br_if keeps both paths (bounded)" {
 ///|
 test "T2 br_table keeps bounded" {
   // block block ; const 0 ; br_table 0 1 ; end ; end ; end
-  let (_, b) = t2_instrument(b"\x02\x40\x02\x40\x41\x00\x0e\x01\x00\x01\x0b\x0b\x0b")
+  let (_, b) = t2_instrument(
+    b"\x02\x40\x02\x40\x41\x00\x0e\x01\x00\x01\x0b\x0b\x0b",
+  )
   match b {
     @plan.Bound::Bounded(_) => ()
     _ => abort("br_table should stay bounded")
@@ -139,7 +151,7 @@ async fn t2_run_budget(
   body : Bytes,
   start_fuel : Int64,
   tag : String,
-) -> (Bool, String) raise {
+) -> (Bool, String) {
   let exe = match engine_path() {
     Some(e) => e
     None => abort("engine required")
@@ -168,7 +180,8 @@ async fn t2_run_budget(
 /// 循环函数的迭代次数随输入变化，只断言“为 0 必 trap”。
 async test "T2 budget boundary: exactly-enough, minus-one, zero" {
   match engine_path() {
-    None => println("skipped: set LIWENFUEL_WASM5 to run budget-boundary matrix")
+    None =>
+      println("skipped: set LIWENFUEL_WASM5 to run budget-boundary matrix")
     Some(_) => {
       // 直线函数成本 = 3（见 T2 straight-line）。
       let straight = b"\x41\x01\x41\x02\x6a\x0b"

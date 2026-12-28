@@ -39,17 +39,17 @@ pub fn RegionKind::name(self : RegionKind) -> String {
 /// 成本字段由 `min_max_cost.mbt` 的递推填充。
 pub(all) struct RegionNode {
   /// 唯一区域 id
-  id : Int
+  id : Int32
   /// 区域类型
   kind : RegionKind
   /// 父区域 id；`FuncRoot` 为 -1
-  parent : Int
+  parent : Int32
   /// 控制头指令下标
-  start_idx : Int
+  start_idx : Int32
   /// 匹配 `end` 的指令下标
-  mut end_idx : Int
+  mut end_idx : Int32
   /// `else` 指令下标；非 `if` 或没有 `else` 时为 -1
-  mut else_idx : Int
+  mut else_idx : Int32
   /// 子树内是否含任意 `Loop`
   mut has_inner_loop : Bool
   /// 子树内是否含动态成本指令或调用
@@ -63,7 +63,7 @@ pub(all) struct RegionNode {
   /// 最长无环路径静态成本；含循环或动态指令时为 -1
   mut static_max_cost : Int64
   /// 直接子区域 id
-  children : Array[Int]
+  children : Array[Int32]
 }
 
 ///|
@@ -72,17 +72,17 @@ pub(all) struct RegionTree {
   /// 节点数组，`id` 即下标
   nodes : Array[RegionNode]
   /// 根区域 id（恒为 0）
-  root : Int
+  root : Int32
 }
 
 ///|
 /// 新建一个空区域节点。
 fn make_node(
-  id : Int,
+  id : Int32,
   kind : RegionKind,
-  parent : Int,
-  start_idx : Int,
-  end_idx : Int,
+  parent : Int32,
+  start_idx : Int32,
+  end_idx : Int32,
 ) -> RegionNode {
   {
     id,
@@ -107,13 +107,11 @@ fn make_node(
 /// 约定：函数体指令数组的最后一条是函数的 `end`。解码器已保证控制结构
 /// 配对；这里仍对未闭合结构做收尾，避免畸形输入让 `end_idx` 悬空。
 pub fn build_region_tree(instrs : Array[@wasm.Instr]) -> RegionTree {
-  let last = if instrs.length() == 0 {
-    -1
-  } else {
-    instrs.length() - 1
-  }
-  let nodes : Array[RegionNode] = [make_node(0, RegionKind::FuncRoot, -1, 0, last)]
-  let stack : Array[Int] = [0]
+  let last = if instrs.length() == 0 { -1 } else { instrs.length() - 1 }
+  let nodes : Array[RegionNode] = [
+    make_node(0, RegionKind::FuncRoot, -1, 0, last),
+  ]
+  let stack : Array[Int32] = [0]
   let mut i = 0
   while i < instrs.length() {
     let op = instrs[i].opcode
@@ -168,12 +166,12 @@ pub fn build_region_tree(instrs : Array[@wasm.Instr]) -> RegionTree {
       None => ()
     }
   }
-  { nodes, root: 0 }
+  { nodes, root: 0, }
 }
 
 ///|
 /// 节点的嵌套深度（根为 0）。
-pub fn RegionTree::depth(self : RegionTree, node_id : Int) -> Int {
+pub fn RegionTree::depth(self : RegionTree, node_id : Int32) -> Int32 {
   let mut d = 0
   let mut cur = node_id
   while cur >= 0 && cur < self.nodes.length() {
@@ -192,7 +190,7 @@ pub fn RegionTree::depth(self : RegionTree, node_id : Int) -> Int {
 ///
 /// 结构化 Wasm 中，区域祖先关系就是支配关系：控制流只能从外层区域进入
 /// 内层区域，不能绕过父区域直接跳到子区域内部。
-pub fn RegionTree::dominates(self : RegionTree, a : Int, b : Int) -> Bool {
+pub fn RegionTree::dominates(self : RegionTree, a : Int32, b : Int32) -> Bool {
   if a < 0 || b < 0 || a >= self.nodes.length() || b >= self.nodes.length() {
     return false
   }
@@ -208,7 +206,7 @@ pub fn RegionTree::dominates(self : RegionTree, a : Int, b : Int) -> Bool {
 
 ///|
 /// 最近公共祖先（根为 0，总是存在）。
-pub fn RegionTree::lca(self : RegionTree, a : Int, b : Int) -> Int {
+pub fn RegionTree::lca(self : RegionTree, a : Int32, b : Int32) -> Int32 {
   if a < 0 || b < 0 || a >= self.nodes.length() || b >= self.nodes.length() {
     return 0
   }
@@ -237,7 +235,7 @@ pub fn RegionTree::lca(self : RegionTree, a : Int, b : Int) -> Int {
 
 ///|
 /// 从根到该节点经过的 `Loop` 区域数量（含自身）。
-pub fn RegionTree::loop_depth(self : RegionTree, node_id : Int) -> Int {
+pub fn RegionTree::loop_depth(self : RegionTree, node_id : Int32) -> Int32 {
   let mut n = 0
   let mut cur = node_id
   while cur >= 0 && cur < self.nodes.length() {
@@ -251,14 +249,18 @@ pub fn RegionTree::loop_depth(self : RegionTree, node_id : Int) -> Int {
 
 ///|
 /// 包含该指令的最内层 `Loop` 区域；不在任何循环中返回 `None`。
-pub fn RegionTree::enclosing_loop(self : RegionTree, instr_idx : Int) -> Int? {
-  let mut best : Int? = None
+pub fn RegionTree::enclosing_loop(
+  self : RegionTree,
+  instr_idx : Int32,
+) -> Int32? {
+  let mut best : Int32? = None
   let mut best_depth = -1
   let mut i = 0
   while i < self.nodes.length() {
     let n = self.nodes[i]
     if n.kind == RegionKind::Loop &&
-      instr_idx >= n.start_idx && instr_idx <= n.end_idx {
+      instr_idx >= n.start_idx &&
+      instr_idx <= n.end_idx {
       let d = self.depth(i)
       if d > best_depth {
         best_depth = d
@@ -272,8 +274,11 @@ pub fn RegionTree::enclosing_loop(self : RegionTree, instr_idx : Int) -> Int? {
 
 ///|
 /// 节点的所有祖先 id（由近到远），不含自身。
-pub fn RegionTree::ancestors(self : RegionTree, node_id : Int) -> Array[Int] {
-  let out : Array[Int] = []
+pub fn RegionTree::ancestors(
+  self : RegionTree,
+  node_id : Int32,
+) -> Array[Int32] {
+  let out : Array[Int32] = []
   let mut cur = if node_id >= 0 && node_id < self.nodes.length() {
     self.nodes[node_id].parent
   } else {

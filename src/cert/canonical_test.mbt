@@ -77,7 +77,9 @@ test "§3.3 duplicate key is rejected" {
 test "§3.3 unknown key is rejected" {
   let one = sample_cert().to_bytes()
   let s = @utf8.decode(one.exact_view()) catch { _ => abort("utf8") }
-  let tampered = @utf8.encode(s[0:s.length() - 1].to_owned() + ",\"injected\":1}")
+  let tampered = @utf8.encode(
+    s[0:s.length() - 1].to_owned() + ",\"injected\":1}",
+  )
   assert_true(@cert.parse_certificate(tampered) is None)
 }
 
@@ -115,7 +117,9 @@ fn cert_without(key : String) -> Bytes raise {
           end = end + 1
         }
       } else {
-        while end < s.length() && s[end].to_int() != 0x2C && s[end].to_int() != 0x7D {
+        while end < s.length() &&
+              s[end].to_int() != 0x2C &&
+              s[end].to_int() != 0x7D {
           end = end + 1
         }
       }
@@ -158,7 +162,9 @@ fn cert_with_raw_int(key : String, raw : String) -> Bytes raise {
     Some(at) => {
       let from = at + needle.length()
       let mut end = from
-      while end < s.length() && s[end].to_int() != 0x2C && s[end].to_int() != 0x7D {
+      while end < s.length() &&
+            s[end].to_int() != 0x2C &&
+            s[end].to_int() != 0x7D {
         end = end + 1
       }
       @utf8.encode(s[0:from].to_owned() + raw + s[end:].to_owned())
@@ -183,7 +189,9 @@ fn cert_with_raw_str(key : String, raw : String) -> Bytes raise {
       if end < s.length() {
         end = end + 1
       }
-      @utf8.encode(s[0:at].to_owned() + "\"" + key + "\":" + raw + s[end:].to_owned())
+      @utf8.encode(
+        s[0:at].to_owned() + "\"" + key + "\":" + raw + s[end:].to_owned(),
+      )
     }
     None => abort("field not present: " + key)
   }
@@ -196,7 +204,8 @@ test "R-01 wrong JSON type is rejected as a bad field, not a missing one" {
   let bad_int = cert_with_raw_int("start_fuel", "\"100000000\"")
   let k1 = try @cert.parse_certificate_strict(bad_int) catch {
     @cert.CertError::CertBadField(k, _) => k
-    @cert.CertError::CertMissingField(k) => abort("reported missing, not bad: " + k)
+    @cert.CertError::CertMissingField(k) =>
+      abort("reported missing, not bad: " + k)
     _ => abort("unexpected error kind")
   } noraise {
     _ => abort("string in an integer slot should be rejected")
@@ -206,7 +215,8 @@ test "R-01 wrong JSON type is rejected as a bad field, not a missing one" {
   let bad_str = cert_with_raw_str("tool", "123")
   let k2 = try @cert.parse_certificate_strict(bad_str) catch {
     @cert.CertError::CertBadField(k, _) => k
-    @cert.CertError::CertMissingField(k) => abort("reported missing, not bad: " + k)
+    @cert.CertError::CertMissingField(k) =>
+      abort("reported missing, not bad: " + k)
     _ => abort("unexpected error kind")
   } noraise {
     _ => abort("number in a string slot should be rejected")
@@ -216,7 +226,7 @@ test "R-01 wrong JSON type is rejected as a bad field, not a missing one" {
 
 ///|
 /// 子串查找（测试内自备，避免依赖被测包的私有函数）。
-fn find_sub(s : String, needle : String) -> Int? {
+fn find_sub(s : String, needle : String) -> Int32? {
   if needle.length() == 0 {
     return Some(0)
   }
@@ -243,12 +253,11 @@ fn find_sub(s : String, needle : String) -> Int? {
 ///|
 test "R-01 every required field, when removed, is rejected" {
   let required = [
-    "schema_version", "abi_sha256", "abi_version", "charge_points",
-    "cost_model_id", "dynamic_cost_sha256", "emit", "enforcement",
-    "erased_sha256", "max_overrun_fuel", "max_segment_cost", "opcode_coverage",
-    "orig_sha256", "policy", "policy_sha256", "rule_id", "rule_sha256",
-    "ruleset_sha256", "spec", "spec_version", "start_fuel", "support_profile",
-    "support_profile_sha256", "tool",
+    "schema_version", "abi_sha256", "abi_version", "charge_points", "cost_model_id",
+    "dynamic_cost_sha256", "emit", "enforcement", "erased_sha256", "max_overrun_fuel",
+    "max_segment_cost", "opcode_coverage", "orig_sha256", "policy", "policy_sha256",
+    "rule_id", "rule_sha256", "ruleset_sha256", "spec", "spec_version", "start_fuel",
+    "support_profile", "support_profile_sha256", "tool",
   ]
   for key in required {
     let b = cert_without(key)
@@ -258,12 +267,13 @@ test "R-01 every required field, when removed, is rejected" {
 
 ///|
 test "R-01 empty required field is rejected, not defaulted" {
-  for key in [
-    "schema_version", "spec_version", "cost_model_id", "support_profile",
-    "abi_version", "enforcement", "policy", "emit", "rule_sha256",
-    "support_profile_sha256", "abi_sha256", "dynamic_cost_sha256",
-    "policy_sha256", "ruleset_sha256", "orig_sha256", "erased_sha256", "tool",
-  ] {
+  for
+    key in [
+      "schema_version", "spec_version", "cost_model_id", "support_profile", "abi_version",
+      "enforcement", "policy", "emit", "rule_sha256", "support_profile_sha256", "abi_sha256",
+      "dynamic_cost_sha256", "policy_sha256", "ruleset_sha256", "orig_sha256", "erased_sha256",
+      "tool",
+    ] {
     let b = cert_with_value(key, "")
     assert_true(@cert.parse_certificate(b) is None)
   }
@@ -272,21 +282,24 @@ test "R-01 empty required field is rejected, not defaulted" {
 ///|
 test "R-01 malformed digest length is rejected" {
   let short = cert_with_value(
-    "rule_sha256",
-    "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd105",
+    "rule_sha256", "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd105",
   )
   assert_true(@cert.parse_certificate(short) is None)
   let upper = cert_with_value(
-    "rule_sha256",
-    "29C4F2E4F979920A1EA6F38EE4A2006B3BBED27E9AFF6FE7ECF1E13C75FD1055",
+    "rule_sha256", "29C4F2E4F979920A1EA6F38EE4A2006B3BBED27E9AFF6FE7ECF1E13C75FD1055",
   )
   assert_true(@cert.parse_certificate(upper) is None)
 }
 
 ///|
 test "R-01 unknown enum value is rejected" {
-  assert_true(@cert.parse_certificate(cert_with_value("enforcement", "best_effort")) is None)
-  assert_true(@cert.parse_certificate(cert_with_value("policy", "sometimes")) is None)
+  assert_true(
+    @cert.parse_certificate(cert_with_value("enforcement", "best_effort"))
+    is None,
+  )
+  assert_true(
+    @cert.parse_certificate(cert_with_value("policy", "sometimes")) is None,
+  )
   assert_true(@cert.parse_certificate(cert_with_value("emit", "magic")) is None)
   // schema_version 是合法字符串，语法层接受；它是“本验证器是否支持”的
   // 语义判断，由 V4 拒绝（见 integration 的 R-01 用例）。

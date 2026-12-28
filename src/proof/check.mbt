@@ -43,21 +43,13 @@ pub fn check_coverage(
   let original_module = @wasm.decode_module(original) catch {
     _ =>
       return coverage_unknown(
-        "cannot decode the original module",
-        proof,
-        original_sha,
-        metered_sha,
-        passed,
+        "cannot decode the original module", proof, original_sha, metered_sha, passed,
       )
   }
   let metered_module = @wasm.decode_module(metered) catch {
     _ =>
       return coverage_unknown(
-        "cannot decode the metered module",
-        proof,
-        original_sha,
-        metered_sha,
-        passed,
+        "cannot decode the metered module", proof, original_sha, metered_sha, passed,
       )
   }
   match second_decode_check(original, original_module) {
@@ -111,7 +103,9 @@ pub fn check_coverage(
     return counterexample(
       "PR-102",
       -1,
-      "independent verification is " + report.verification_level + ", not original-bound",
+      "independent verification is " +
+      report.verification_level +
+      ", not original-bound",
       proof,
       original_sha,
       metered_sha,
@@ -191,7 +185,13 @@ pub fn check_coverage(
   }
   let cm = @cost.default_cost_model()
   let rs = @cost.ruleset(cm)
-  let identity_error = check_identity(proof.artifact, cert, rs, original_sha, report.erased_sha256)
+  let identity_error = check_identity(
+    proof.artifact,
+    cert,
+    rs,
+    original_sha,
+    report.erased_sha256,
+  )
   match identity_error {
     Some(msg) =>
       return counterexample(
@@ -409,7 +409,8 @@ fn check_identity(
   if a.erased_sha256 != cert.erased_sha256 {
     return Some("artifact erased_sha256 does not match the receipt")
   }
-  if cert.cost_model_id != rs.cost_model_id || a.cost_model_id != rs.cost_model_id {
+  if cert.cost_model_id != rs.cost_model_id ||
+    a.cost_model_id != rs.cost_model_id {
     return Some("cost_model_id does not match " + rs.cost_model_id)
   }
   if cert.rule_id != rs.rule_id || a.rule_id != rs.rule_id {
@@ -464,45 +465,57 @@ fn function_mismatch(
   got : SecondCoverage,
 ) -> (String, String, String)? {
   if want.erased_instructions != got.erased_instructions {
-    return Some((
-      "erased_instructions",
-      want.erased_instructions.to_string(),
-      got.erased_instructions.to_string(),
-    ))
+    return Some(
+      (
+        "erased_instructions",
+        want.erased_instructions.to_string(),
+        got.erased_instructions.to_string(),
+      ),
+    )
   }
   if want.segments != got.segments {
-    return Some(("segments", want.segments.to_string(), got.segments.to_string()))
+    return Some(
+      ("segments", want.segments.to_string(), got.segments.to_string()),
+    )
   }
   if want.charges != got.charges {
     return Some(("charges", want.charges.to_string(), got.charges.to_string()))
   }
   if want.charge_total != got.charge_total {
-    return Some((
-      "charge_total",
-      want.charge_total.to_string(),
-      got.charge_total.to_string(),
-    ))
+    return Some(
+      (
+        "charge_total",
+        want.charge_total.to_string(),
+        got.charge_total.to_string(),
+      ),
+    )
   }
   if want.max_segment_cost != got.max_segment_cost {
-    return Some((
-      "max_segment_cost",
-      want.max_segment_cost.to_string(),
-      got.max_segment_cost.to_string(),
-    ))
+    return Some(
+      (
+        "max_segment_cost",
+        want.max_segment_cost.to_string(),
+        got.max_segment_cost.to_string(),
+      ),
+    )
   }
   if want.dynamic_calls != got.dynamic_calls {
-    return Some((
-      "dynamic_calls",
-      want.dynamic_calls.to_string(),
-      got.dynamic_calls.to_string(),
-    ))
+    return Some(
+      (
+        "dynamic_calls",
+        want.dynamic_calls.to_string(),
+        got.dynamic_calls.to_string(),
+      ),
+    )
   }
   if want.dynamic_sites != got.dynamic_sites {
-    return Some((
-      "dynamic_sites",
-      want.dynamic_sites.to_string(),
-      got.dynamic_sites.to_string(),
-    ))
+    return Some(
+      (
+        "dynamic_sites",
+        want.dynamic_sites.to_string(),
+        got.dynamic_sites.to_string(),
+      ),
+    )
   }
   if want.segments_sha256 != got.segments_sha256 {
     return Some(("segments_sha256", want.segments_sha256, got.segments_sha256))
@@ -540,7 +553,7 @@ fn coverage_unknown(
 ///|
 fn counterexample(
   code : String,
-  func : Int,
+  func : Int32,
   message : String,
   proof : CoverageProof,
   original_sha : String,
@@ -562,7 +575,7 @@ fn counterexample(
 }
 
 ///|
-fn first_func(report : @verify.VerifyReport) -> Int {
+fn first_func(report : @verify.VerifyReport) -> Int32 {
   match report.violations.get(0) {
     Some(v) => v.func
     None => -1

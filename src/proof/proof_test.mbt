@@ -28,7 +28,8 @@ fn module_with_body(body : Bytes) -> Bytes {
     payload.push(b)
   }
   res.push(b'\x0a')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -66,7 +67,7 @@ test "coverage proof rejects a tampered function witness" {
   let proof = @proof.prove_coverage(original, metered)
   let functions = proof.functions.copy()
   let zeros = "0000000000000000000000000000000000000000000000000000000000000000"
-  functions[0] = { ..functions[0], segments_sha256: zeros }
+  functions[0] = { ..functions[0], segments_sha256: zeros, }
   let check = @proof.check_coverage({ ..proof, functions, }, original, metered)
   assert_eq(check.result, "counterexample")
   assert_eq(check.code, "PR-105")
@@ -77,7 +78,11 @@ test "coverage proof rejects a tampered function witness" {
 test "coverage proof rejects a missing function witness" {
   let (original, metered) = sample_pair()
   let proof = @proof.prove_coverage(original, metered)
-  let check = @proof.check_coverage({ ..proof, functions: [], }, original, metered)
+  let check = @proof.check_coverage(
+    { ..proof, functions: [], },
+    original,
+    metered,
+  )
   assert_eq(check.result, "counterexample")
   assert_eq(check.code, "PR-105")
 }
@@ -87,7 +92,7 @@ test "coverage proof rejects a changed erased digest" {
   let (original, metered) = sample_pair()
   let proof = @proof.prove_coverage(original, metered)
   let zeros = "0000000000000000000000000000000000000000000000000000000000000000"
-  let artifact = { ..proof.artifact, erased_sha256: zeros }
+  let artifact = { ..proof.artifact, erased_sha256: zeros, }
   let check = @proof.check_coverage({ ..proof, artifact, }, original, metered)
   assert_eq(check.result, "counterexample")
   assert_eq(check.code, "PR-103")
@@ -98,7 +103,7 @@ test "coverage proof rejects a changed rule identity" {
   let (original, metered) = sample_pair()
   let proof = @proof.prove_coverage(original, metered)
   let zeros = "0000000000000000000000000000000000000000000000000000000000000000"
-  let artifact = { ..proof.artifact, rule_sha256: zeros }
+  let artifact = { ..proof.artifact, rule_sha256: zeros, }
   let check = @proof.check_coverage({ ..proof, artifact, }, original, metered)
   assert_eq(check.result, "counterexample")
   assert_eq(check.code, "PR-104")
@@ -118,7 +123,11 @@ test "coverage proof rejects a changed proof digest" {
   let (original, metered) = sample_pair()
   let proof = @proof.prove_coverage(original, metered)
   let zeros = "0000000000000000000000000000000000000000000000000000000000000000"
-  let check = @proof.check_coverage({ ..proof, proof_sha256: zeros, }, original, metered)
+  let check = @proof.check_coverage(
+    { ..proof, proof_sha256: zeros, },
+    original,
+    metered,
+  )
   assert_eq(check.result, "counterexample")
   assert_eq(check.code, "PR-106")
 }
@@ -127,10 +136,9 @@ test "coverage proof rejects a changed proof digest" {
 test "proof parser rejects an unsupported schema" {
   let (original, metered) = sample_pair()
   let proof = @proof.prove_coverage(original, metered)
-  let text = proof.to_json().replace(
-    old="liwenfuel-proof-v1",
-    new="liwenfuel-proof-v2",
-  )
+  let text = proof
+    .to_json()
+    .replace(old="liwenfuel-proof-v1", new="liwenfuel-proof-v2")
   let err = try @proof.parse_coverage_proof(text) catch {
     e => e
   } noraise {

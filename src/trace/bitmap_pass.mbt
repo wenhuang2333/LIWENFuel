@@ -17,45 +17,45 @@
 
 ///|
 /// 一个保留页的字节数。
-pub const BITMAP_PAGE_BYTES : Int = 65536
+pub const BITMAP_PAGE_BYTES : Int32 = 65536
 
 ///|
 /// 一条边的静态元数据。
 pub(all) struct EdgeTableEntry {
   /// 全局边序号（决定位偏移）
-  edge_ordinal : Int
+  edge_ordinal : Int32
   /// 函数绝对索引
-  func_idx : Int
+  func_idx : Int32
   /// 指令在模块中的绝对字节偏移
-  instr_offset : Int
+  instr_offset : Int32
   /// 所属 `src/cfg` 区域 id
-  region_id : Int
+  region_id : Int32
 }
 
 ///|
 /// 边表。
 pub(all) struct EdgeTable {
   /// 位图在线性内存中的起始偏移
-  base_offset : Int
+  base_offset : Int32
   /// 按 `edge_ordinal` 升序的边
   entries : Array[EdgeTableEntry]
 }
 
 ///|
 /// 构造一条无立即数指令。
-fn bop(opcode : Int) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::None, offset: -1 }
+fn bop(opcode : Int32) -> @wasm.Instr {
+  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::None, offset: -1, }
 }
 
 ///|
 /// 构造一条 `i32.const`。
-fn bi32(v : Int) -> @wasm.Instr {
-  { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(v), offset: -1 }
+fn bi32(v : Int32) -> @wasm.Instr {
+  { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(v), offset: -1, }
 }
 
 ///|
 /// 构造一条带 memarg 的指令。
-fn bmem(opcode : Int) -> @wasm.Instr {
+fn bmem(opcode : Int32) -> @wasm.Instr {
   {
     opcode,
     name: @wasm.opcode_name(opcode),
@@ -67,8 +67,8 @@ fn bmem(opcode : Int) -> @wasm.Instr {
 ///|
 /// 构造无分支置位片段。
 pub fn build_bitmap_snippet(
-  base_offset : Int,
-  edge_ordinal : Int,
+  base_offset : Int32,
+  edge_ordinal : Int32,
 ) -> Array[@wasm.Instr] {
   let addr = base_offset + (edge_ordinal >> 3)
   let mask = 1 << (edge_ordinal & 7)
@@ -84,7 +84,7 @@ pub fn build_bitmap_snippet(
 
 ///|
 /// 找到包含某指令的最内层区域 id；找不到时返回根区域 0。
-fn region_id_for(tree : @cfg.RegionTree, idx : Int) -> Int {
+fn region_id_for(tree : @cfg.RegionTree, idx : Int32) -> Int32 {
   let mut best = 0
   let mut best_depth = -1
   for node in tree.nodes {
@@ -106,9 +106,9 @@ fn region_id_for(tree : @cfg.RegionTree, idx : Int) -> Int {
 /// 调用方把各函数的 `EdgeTable.entries` 依次拼接成模块级边表。
 pub fn instrument_body_bitmap(
   body : @wasm.FuncBody,
-  func_idx : Int,
-  base_offset : Int,
-  start_ordinal : Int,
+  func_idx : Int32,
+  base_offset : Int32,
+  start_ordinal : Int32,
 ) -> (@wasm.FuncBody, EdgeTable) {
   let positions = trace_injection_positions(body.instrs)
   let tree = @cfg.build_region_tree(body.instrs)
@@ -134,14 +134,14 @@ pub fn instrument_body_bitmap(
     instrs.push(body.instrs[i])
     i = i + 1
   }
-  ({ locals: body.locals, instrs }, { base_offset, entries })
+  ({ locals: body.locals, instrs, }, { base_offset, entries, })
 }
 
 ///|
 /// 位图页的起始偏移：当前初始内存页数 × 64 KiB。
 ///
 /// 返回 `None` 表示模块没有定义或导入线性内存，位图模式不可用。
-pub fn bitmap_base_offset(mod : @wasm.Module) -> Int? {
+pub fn bitmap_base_offset(mod : @wasm.Module) -> Int32? {
   // 内存 0 若为导入内存，instrument_v2 只扩展定义内存节，位图偏移将越界。
   for imp in mod.imports {
     if imp.kind == 0x02 {

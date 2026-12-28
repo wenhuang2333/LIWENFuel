@@ -18,7 +18,9 @@ async fn cmd_gc_profile(argv : Array[String]) -> Int32 {
     }
   }
   if opts.positional.length() != 0 {
-    eprintln("usage: liwenfuel gc-profile [--profile VERSION] [--json] [-o FILE]")
+    eprintln(
+      "usage: liwenfuel gc-profile [--profile VERSION] [--json] [-o FILE]",
+    )
     return 1
   }
   let profile = match opts.profile {
@@ -44,7 +46,12 @@ async fn cmd_gc_profile(argv : Array[String]) -> Int32 {
         print_gc_profile_summary(profile)
       }
     }
-    _ => if opts.json { println(text) } else { print_gc_profile_summary(profile) }
+    _ =>
+      if opts.json {
+        println(text)
+      } else {
+        print_gc_profile_summary(profile)
+      }
   }
   0
 }
@@ -58,7 +65,9 @@ async fn cmd_gc_admit(argv : Array[String]) -> Int32 {
     }
   }
   if opts.positional.length() != 1 {
-    eprintln("usage: liwenfuel gc-admit <module.wasm> [--profile VERSION] [--json] [-o FILE]")
+    eprintln(
+      "usage: liwenfuel gc-admit <module.wasm> [--profile VERSION] [--json] [-o FILE]",
+    )
     return 1
   }
   let bytes = match read_input_or_stdin(opts.positional[0]) {
@@ -100,12 +109,11 @@ async fn cmd_gc_admit(argv : Array[String]) -> Int32 {
 
 ///|
 fn print_gc_profile_summary(profile : @gcprofile.GcProfile) -> Unit {
-  println("gc-profile: " + profile.profile_version + " (" + profile.status + ")")
   println(
-    "  cost_model=" +
-    profile.cost_model +
-    " gc_cost=" +
-    profile.cost_status,
+    "gc-profile: " + profile.profile_version + " (" + profile.status + ")",
+  )
+  println(
+    "  cost_model=" + profile.cost_model + " gc_cost=" + profile.cost_status,
   )
   println(
     "  instructions=" +
@@ -125,7 +133,9 @@ fn print_gc_profile_summary(profile : @gcprofile.GcProfile) -> Unit {
 
 ///|
 fn print_gc_admission_summary(admission : @gcprofile.GcAdmission) -> Unit {
-  println("gc-admit: " + admission.status + " (" + admission.profile_version + ")")
+  println(
+    "gc-admit: " + admission.status + " (" + admission.profile_version + ")",
+  )
   println("  module_sha256=" + admission.module_sha256)
   println("  profile_sha256=" + admission.profile_sha256)
   if admission.code is Some(code) {
@@ -139,7 +149,7 @@ fn print_gc_admission_summary(admission : @gcprofile.GcAdmission) -> Unit {
 }
 
 ///|
-fn int_text_int(value : Int?) -> String {
+fn int_text_int(value : Int32?) -> String {
   match value {
     Some(value) => value.to_string()
     None => "-"

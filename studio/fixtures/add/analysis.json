@@ -49,9 +49,9 @@
     {
       "label": "inspect",
       "argv": [
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "<cli>",
         "inspect",
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "<wasm>",
         "--json"
       ],
       "exit": 0,
@@ -60,7 +60,7 @@
     {
       "label": "cost-table",
       "argv": [
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "<cli>",
         "cost-table",
         "--json"
       ],
@@ -70,13 +70,13 @@
     {
       "label": "instrument",
       "argv": [
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "<cli>",
         "instrument",
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "<wasm>",
         "-o",
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/desktopCode/fixtures/add/metered.wasm",
+        "<bundle>/metered.wasm",
         "--report",
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/desktopCode/fixtures/add/instrument.json"
+        "<bundle>/instrument.json"
       ],
       "exit": 0,
       "stderr": ""
@@ -84,11 +84,11 @@
     {
       "label": "verify",
       "argv": [
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "<cli>",
         "verify",
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/desktopCode/fixtures/add/metered.wasm",
+        "<bundle>/metered.wasm",
         "--original",
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "<wasm>",
         "--json"
       ],
       "exit": 0,
@@ -97,9 +97,9 @@
     {
       "label": "segments[0]",
       "argv": [
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "<cli>",
         "inspect",
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "<wasm>",
         "--segments",
         "0"
       ],
@@ -109,9 +109,9 @@
     {
       "label": "bound[run]",
       "argv": [
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe",
+        "<cli>",
         "bound",
-        "/Users/zhanshishan/Desktop/LIWEN/LIWENFuel/code/examples/add.wasm",
+        "<wasm>",
         "--export",
         "run",
         "--json"

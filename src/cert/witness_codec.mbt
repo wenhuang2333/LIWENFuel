@@ -23,8 +23,8 @@ priv enum JVal {
 /// 字符串游标。
 priv struct JParser {
   s : String
-  mut pos : Int
-  mut depth : Int
+  mut pos : Int32
+  mut depth : Int32
 }
 
 ///|
@@ -46,7 +46,7 @@ fn JParser::skip_ws(self : JParser) -> Unit {
 
 ///|
 /// 当前字符的码点；到末尾返回 `None`。
-fn JParser::peek_code(self : JParser) -> Int? {
+fn JParser::peek_code(self : JParser) -> Int32? {
   if self.pos >= self.s.length() {
     None
   } else {
@@ -56,7 +56,7 @@ fn JParser::peek_code(self : JParser) -> Int? {
 
 ///|
 /// 期望一个字符并前进。
-fn JParser::expect(self : JParser, code : Int) -> Unit raise CertError {
+fn JParser::expect(self : JParser, code : Int32) -> Unit raise CertError {
   match self.peek_code() {
     Some(c) =>
       if c == code {
@@ -195,13 +195,13 @@ fn JParser::parse_string(self : JParser) -> String raise CertError {
 
 ///|
 /// 把码点转成字符。
-fn char_of(code : Int) -> Char {
+fn char_of(code : Int32) -> Char {
   code.unsafe_to_char()
 }
 
 ///|
 /// 十六进制字符转数值；非法返回 -1。
-fn hex_digit(code : Int) -> Int {
+fn hex_digit(code : Int32) -> Int32 {
   if code >= 0x30 && code <= 0x39 {
     code - 0x30
   } else if code >= 0x61 && code <= 0x66 {
@@ -344,7 +344,7 @@ fn parse_json_strict(text : String) -> JVal raise CertError {
   if text.length() > 1048576 {
     raise CertError::CertTooLarge
   }
-  let p : JParser = { s: text, pos: 0, depth: 0 }
+  let p : JParser = { s: text, pos: 0, depth: 0, }
   let v = p.parse_value()
   p.skip_ws()
   if p.pos != text.length() {
@@ -431,7 +431,10 @@ fn jobj_check_keys(
 
 ///|
 /// 取必填字符串字段。
-fn jobj_str(obj : Array[(String, JVal)], key : String) -> String raise CertError {
+fn jobj_str(
+  obj : Array[(String, JVal)],
+  key : String,
+) -> String raise CertError {
   match jobj_get(obj, key) {
     Some(JVal::JStr(s)) => s
     Some(_) => raise CertError::CertBadField(key, "expected a string")
@@ -461,7 +464,10 @@ fn jobj_bool(obj : Array[(String, JVal)], key : String) -> Bool raise CertError 
 
 ///|
 /// 取必填数组字段。
-fn jobj_arr(obj : Array[(String, JVal)], key : String) -> Array[JVal] raise CertError {
+fn jobj_arr(
+  obj : Array[(String, JVal)],
+  key : String,
+) -> Array[JVal] raise CertError {
   match jobj_get(obj, key) {
     Some(JVal::JArr(items)) => items
     Some(_) => raise CertError::CertBadField(key, "expected an array")
@@ -481,7 +487,11 @@ fn jobj_obj_arr(
   for item in items {
     match item {
       JVal::JObj(fields) => out.push(fields)
-      _ => raise CertError::CertBadField(key + "[" + i.to_string() + "]", "expected an object")
+      _ =>
+        raise CertError::CertBadField(
+          key + "[" + i.to_string() + "]",
+          "expected an object",
+        )
     }
     i = i + 1
   }
@@ -490,7 +500,10 @@ fn jobj_obj_arr(
 
 ///|
 /// 取字符串数组字段，元素必须是非空字符串。
-fn jobj_str_arr(obj : Array[(String, JVal)], key : String) -> Array[String] raise CertError {
+fn jobj_str_arr(
+  obj : Array[(String, JVal)],
+  key : String,
+) -> Array[String] raise CertError {
   let items = jobj_arr(obj, key)
   let out : Array[String] = []
   let mut i = 0
@@ -502,7 +515,11 @@ fn jobj_str_arr(obj : Array[(String, JVal)], key : String) -> Array[String] rais
         }
         out.push(s)
       }
-      _ => raise CertError::CertBadField(key + "[" + i.to_string() + "]", "expected a string")
+      _ =>
+        raise CertError::CertBadField(
+          key + "[" + i.to_string() + "]",
+          "expected a string",
+        )
     }
     i = i + 1
   }
@@ -511,7 +528,10 @@ fn jobj_str_arr(obj : Array[(String, JVal)], key : String) -> Array[String] rais
 
 ///|
 /// 要求整数字段非负并可表示为 `Int`。
-fn jobj_nonneg_int(obj : Array[(String, JVal)], key : String) -> Int raise CertError {
+fn jobj_nonneg_int(
+  obj : Array[(String, JVal)],
+  key : String,
+) -> Int32 raise CertError {
   let n = jobj_int(obj, key)
   if n < 0L || n > 2147483647L {
     raise CertError::CertBadField(key, "out of range")
@@ -521,7 +541,10 @@ fn jobj_nonneg_int(obj : Array[(String, JVal)], key : String) -> Int raise CertE
 
 ///|
 /// 要求整数字段非负的 `Int64`。
-fn jobj_nonneg_i64(obj : Array[(String, JVal)], key : String) -> Int64 raise CertError {
+fn jobj_nonneg_i64(
+  obj : Array[(String, JVal)],
+  key : String,
+) -> Int64 raise CertError {
   let n = jobj_int(obj, key)
   if n < 0L {
     raise CertError::CertBadField(key, "negative value")
@@ -531,10 +554,15 @@ fn jobj_nonneg_i64(obj : Array[(String, JVal)], key : String) -> Int64 raise Cer
 
 ///|
 /// 要求 64 字符小写十六进制摘要字段。
-fn jobj_hex64(obj : Array[(String, JVal)], key : String) -> String raise CertError {
+fn jobj_hex64(
+  obj : Array[(String, JVal)],
+  key : String,
+) -> String raise CertError {
   let v = jobj_str(obj, key)
   if v.length() != 64 || !is_lower_hex(v) {
-    raise CertError::CertBadField(key, "expected a 64-character lowercase hex digest")
+    raise CertError::CertBadField(
+      key, "expected a 64-character lowercase hex digest",
+    )
   }
   v
 }

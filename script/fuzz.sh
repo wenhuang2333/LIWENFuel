@@ -80,7 +80,8 @@ if [ -z "$LINES" ]; then
   echo "fuzz ($MODE) produced no metrics" >&2
   exit 1
 fi
-REPORT="docs/evidence/fuzz-$MODE.txt"
+mkdir -p _build/evidence
+REPORT="_build/evidence/fuzz-$MODE.txt"
 {
   echo "mode=$MODE"
   echo "seed=$SEED"

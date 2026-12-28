@@ -4,7 +4,7 @@
 /// 远期规划 §4.3 要求证明封装记录解析器、整数运算与宿主假设。这里把三类
 /// 假设做成固定的标识集合：生成端写入证明对象的 `checker.assumptions`，
 /// 检查端只接受与自身常量逐项相等的声明，结果报告同时回显检查器本次使用
-/// 的假设集合。标识的含义与适用范围记录在 `docs/PROOF-CARRYING.md` §6。
+/// 的假设集合。标识的含义与适用范围见本模块及证明检查器的字段定义。
 pub(all) struct ProofAssumptions {
   /// 解析器假设
   parser : Array[String]
@@ -19,16 +19,12 @@ pub(all) struct ProofAssumptions {
 pub fn coverage_assumptions() -> ProofAssumptions {
   {
     parser: [
-      "core-binary-decoder-v1",
-      "strict-uleb128-width",
-      "cert-custom-section-only",
+      "core-binary-decoder-v1", "strict-uleb128-width", "cert-custom-section-only",
       "no-signature-verification",
     ],
     integer_arithmetic: ["u32-count-domain", "machine-integer-witness"],
     host: [
-      "budget-set-before-invoke",
-      "no-fuel-reset-mid-invocation",
-      "discard-instance-after-trap",
+      "budget-set-before-invoke", "no-fuel-reset-mid-invocation", "discard-instance-after-trap",
     ],
   }
 }
@@ -38,20 +34,14 @@ pub fn coverage_assumptions() -> ProofAssumptions {
 pub fn bound_assumptions() -> ProofAssumptions {
   {
     parser: [
-      "core-binary-decoder-v1",
-      "strict-uleb128-width",
-      "cert-custom-section-only",
+      "core-binary-decoder-v1", "strict-uleb128-width", "cert-custom-section-only",
       "no-signature-verification",
     ],
     integer_arithmetic: [
-      "u32-count-domain",
-      "i64-expression-evaluation",
-      "overflow-rejected",
+      "u32-count-domain", "i64-expression-evaluation", "overflow-rejected",
     ],
     host: [
-      "budget-set-before-invoke",
-      "no-fuel-reset-mid-invocation",
-      "parameter-domain-enforced",
+      "budget-set-before-invoke", "no-fuel-reset-mid-invocation", "parameter-domain-enforced",
     ],
   }
 }
@@ -103,9 +93,10 @@ fn parse_assumption_list(
         } else {
           out.push(s)
         }
-      _ => raise ProofError::ProofMalformed(
-        "checker.assumptions." + key + " must contain strings",
-      )
+      _ =>
+        raise ProofError::ProofMalformed(
+          "checker.assumptions." + key + " must contain strings",
+        )
     }
   }
   out
@@ -138,10 +129,7 @@ fn parse_proof_assumptions(
 
 ///|
 /// 规范编码中的假设块（缩进与 `checker` 对象对齐）。
-fn write_assumptions_block(
-  b : StringBuilder,
-  a : ProofAssumptions,
-) -> Unit {
+fn write_assumptions_block(b : StringBuilder, a : ProofAssumptions) -> Unit {
   b.write_string(",\n")
   b.write_string("    \"assumptions\": {\n")
   b.write_string("      \"parser\": [")

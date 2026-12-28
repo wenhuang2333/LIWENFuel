@@ -1,3 +1,0 @@
-path=_build/wasm5/wasm5
-sha256=a863fe38b526c54a0e20a6dd647cec6eadbfe45f845b4e8e75d61cda15243db6
-smoke=42

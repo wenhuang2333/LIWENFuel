@@ -13,23 +13,23 @@ pub struct ScanResult {
   /// 重新切分得到的分段：(起点在擦除后序列中的下标, 成本)
   segments : Array[SegReq]
   /// 最大分段成本
-  max_segment_cost : Int
+  max_segment_cost : Int32
   /// 游离片段数
-  stray : Int
+  stray : Int32
   /// 动态调用记录：(擦除后位置, 辅助函数索引)
-  dyn_calls : Array[(Int, Int)]
+  dyn_calls : Array[(Int32, Int32)]
   /// 擦除后序列中的动态成本指令：(位置, 操作码)。
   ///
   /// V2 用它与 `dyn_calls` 独立比对：每个动态点前必须恰有一条正确种类的
   /// 辅助调用。位置口径与 `dyn_calls` 相同（擦除后序列下标）。
-  dyn_sites : Array[(Int, Int)]
+  dyn_sites : Array[(Int32, Int32)]
 }
 
 ///|
 /// 一条扣费记录。
 pub(all) struct Charge {
   /// 擦除后序列中的下标
-  pos : Int
+  pos : Int32
   /// 金额
   amount : Int64
   /// 是否含检查（eager 片段为真，charge-only 为假）
@@ -40,17 +40,17 @@ pub(all) struct Charge {
 /// 一个分段的要求。
 pub(all) struct SegReq {
   /// 起点在擦除后序列中的下标
-  start : Int
+  start : Int32
   /// 分段长度（指令条数）
-  length : Int
+  length : Int32
   /// 分段成本
-  cost : Int
+  cost : Int32
   /// 是否环头
   is_loop_head : Bool
   /// 是否函数入口
   is_entry : Bool
   /// 分段内最后一条 `call` 的目标索引（无调用为 -1）
-  call_target : Int
+  call_target : Int32
 }
 
 ///|
@@ -61,9 +61,9 @@ priv struct FragMatch {
   /// 扣费金额（charge/eager）
   amount : Int64
   /// 动态调用目标（dyn）
-  target : Int
+  target : Int32
   /// 片段长度
-  len : Int
+  len : Int32
 }
 
 ///|
@@ -72,24 +72,29 @@ priv struct FragMatch {
 /// 只按指令**形态**匹配（操作码序列 + 全局/函数索引），金额由调用方核对。
 fn match_fragment(
   instrs : Array[@wasm.Instr],
-  i : Int,
-  fuel_global : Int,
-  _status_global : Int,
-  exhaust_func : Int,
-  dyn_funcs : Array[Int],
+  i : Int32,
+  fuel_global : Int32,
+  _status_global : Int32,
+  exhaust_func : Int32,
+  dyn_funcs : Array[Int32],
 ) -> FragMatch? {
   let n = instrs.length()
   // 1. eager：23 / 42 / 7D / 24 / 23 / 42 / 53 / 04 / 10 / 0B
   if i + 9 < n &&
-    instrs[i].opcode == 0x23 && idx_is(instrs[i].imm, fuel_global) &&
+    instrs[i].opcode == 0x23 &&
+    idx_is(instrs[i].imm, fuel_global) &&
     instrs[i + 1].opcode == 0x42 &&
     instrs[i + 2].opcode == 0x7D &&
-    instrs[i + 3].opcode == 0x24 && idx_is(instrs[i + 3].imm, fuel_global) &&
-    instrs[i + 4].opcode == 0x23 && idx_is(instrs[i + 4].imm, fuel_global) &&
+    instrs[i + 3].opcode == 0x24 &&
+    idx_is(instrs[i + 3].imm, fuel_global) &&
+    instrs[i + 4].opcode == 0x23 &&
+    idx_is(instrs[i + 4].imm, fuel_global) &&
     instrs[i + 5].opcode == 0x42 &&
     instrs[i + 6].opcode == 0x53 &&
-    instrs[i + 7].opcode == 0x04 && void_block_is(instrs[i + 7].imm) &&
-    instrs[i + 8].opcode == 0x10 && idx_is(instrs[i + 8].imm, exhaust_func) &&
+    instrs[i + 7].opcode == 0x04 &&
+    void_block_is(instrs[i + 7].imm) &&
+    instrs[i + 8].opcode == 0x10 &&
+    idx_is(instrs[i + 8].imm, exhaust_func) &&
     instrs[i + 9].opcode == 0x0B {
     let amount = match instrs[i + 1].imm {
       @wasm.Imm::I64(v) => v
@@ -103,27 +108,32 @@ fn match_fragment(
     if !zero {
       return None
     }
-    return Some({ kind: "eager", amount, target: -1, len: 10 })
+    return Some({ kind: "eager", amount, target: -1, len: 10, })
   }
   // 2. charge-only：23 / 42 / 7D / 24
   if i + 3 < n &&
-    instrs[i].opcode == 0x23 && idx_is(instrs[i].imm, fuel_global) &&
+    instrs[i].opcode == 0x23 &&
+    idx_is(instrs[i].imm, fuel_global) &&
     instrs[i + 1].opcode == 0x42 &&
     instrs[i + 2].opcode == 0x7D &&
-    instrs[i + 3].opcode == 0x24 && idx_is(instrs[i + 3].imm, fuel_global) {
+    instrs[i + 3].opcode == 0x24 &&
+    idx_is(instrs[i + 3].imm, fuel_global) {
     let amount = match instrs[i + 1].imm {
       @wasm.Imm::I64(v) => v
       _ => 0L
     }
-    return Some({ kind: "charge", amount, target: -1, len: 4 })
+    return Some({ kind: "charge", amount, target: -1, len: 4, })
   }
   // 3. check-only：23 / 42 0 / 53 / 04 / 10 / 0B
   if i + 5 < n &&
-    instrs[i].opcode == 0x23 && idx_is(instrs[i].imm, fuel_global) &&
+    instrs[i].opcode == 0x23 &&
+    idx_is(instrs[i].imm, fuel_global) &&
     instrs[i + 1].opcode == 0x42 &&
     instrs[i + 2].opcode == 0x53 &&
-    instrs[i + 3].opcode == 0x04 && void_block_is(instrs[i + 3].imm) &&
-    instrs[i + 4].opcode == 0x10 && idx_is(instrs[i + 4].imm, exhaust_func) &&
+    instrs[i + 3].opcode == 0x04 &&
+    void_block_is(instrs[i + 3].imm) &&
+    instrs[i + 4].opcode == 0x10 &&
+    idx_is(instrs[i + 4].imm, exhaust_func) &&
     instrs[i + 5].opcode == 0x0B {
     let zero = match instrs[i + 1].imm {
       @wasm.Imm::I64(v) => v == 0L
@@ -132,16 +142,15 @@ fn match_fragment(
     if !zero {
       return None
     }
-    return Some({ kind: "check", amount: 0L, target: -1, len: 6 })
+    return Some({ kind: "check", amount: 0L, target: -1, len: 6, })
   }
   // 4. dyn call：10 / <dyn func>
   if i < n && instrs[i].opcode == 0x10 {
     match instrs[i].imm {
-      @wasm.Imm::Idx(t) => {
+      @wasm.Imm::Idx(t) =>
         if contains_int(dyn_funcs, t) {
-          return Some({ kind: "dyn", amount: 0L, target: t, len: 1 })
+          return Some({ kind: "dyn", amount: 0L, target: t, len: 1, })
         }
-      }
       _ => ()
     }
   }
@@ -159,7 +168,7 @@ fn void_block_is(imm : @wasm.Imm) -> Bool {
 
 ///|
 /// 立即数是否为指定索引。
-fn idx_is(imm : @wasm.Imm, want : Int) -> Bool {
+fn idx_is(imm : @wasm.Imm, want : Int32) -> Bool {
   match imm {
     @wasm.Imm::Idx(i) => i == want
     _ => false
@@ -168,7 +177,7 @@ fn idx_is(imm : @wasm.Imm, want : Int) -> Bool {
 
 ///|
 /// 整数是否在数组中。
-fn contains_int(xs : Array[Int], v : Int) -> Bool {
+fn contains_int(xs : Array[Int32], v : Int32) -> Bool {
   for x in xs {
     if x == v {
       return true
@@ -182,16 +191,16 @@ fn contains_int(xs : Array[Int], v : Int) -> Bool {
 pub fn scan_function(
   instrs : Array[@wasm.Instr],
   cm : @cost.CostModel,
-  imported_funcs : Int,
-  fuel_global : Int,
-  status_global : Int,
-  exhaust_func : Int,
-  dyn_funcs : Array[Int],
+  imported_funcs : Int32,
+  fuel_global : Int32,
+  status_global : Int32,
+  exhaust_func : Int32,
+  dyn_funcs : Array[Int32],
 ) -> ScanResult {
   let erased : Array[@wasm.Instr] = []
   let charges : Array[Charge] = []
-  let dyn_calls : Array[(Int, Int)] = []
-  let dyn_sites : Array[(Int, Int)] = []
+  let dyn_calls : Array[(Int32, Int32)] = []
+  let dyn_sites : Array[(Int32, Int32)] = []
   let stray = 0
   // R4 死区：无条件转移后到匹配的 else/end 之间不计量。动态点与辅助调用
   // 同样按这个口径收集，否则官方套件里的 `memory.grow (br ...)` 会把
@@ -200,7 +209,10 @@ pub fn scan_function(
   let mut dead_depth = 0
   let mut i = 0
   while i < instrs.length() {
-    match match_fragment(instrs, i, fuel_global, status_global, exhaust_func, dyn_funcs) {
+    match
+      match_fragment(
+        instrs, i, fuel_global, status_global, exhaust_func, dyn_funcs,
+      ) {
       Some(frag) => {
         // 片段是原子单位，内部结构不改变外层死区状态。
         if frag.kind == "dyn" {
@@ -262,7 +274,7 @@ pub fn scan_function(
     charges,
     segments,
     max_segment_cost: max_seg_mut,
-    stray: stray,
+    stray,
     dyn_calls,
     dyn_sites,
   }
@@ -273,7 +285,7 @@ pub fn scan_function(
 ///
 /// 验证器**不查插桩器的操作码表**，而是按 LFS-1 §4.6 的固定清单独立判断。
 /// 两边各自写一份清单，正是为了不让同一份表同时定义“应该插什么”和“插对了没有”。
-pub fn dyn_kind_code(opcode : Int) -> Int {
+pub fn dyn_kind_code(opcode : Int32) -> Int32 {
   match opcode {
     0x40 => 0
     0xFC0A | 0xFC0B => 1
@@ -286,11 +298,12 @@ pub fn dyn_kind_code(opcode : Int) -> Int {
 /// 平铺线扫：用显式控制栈维护死区深度，按 LFS-1 §4.4 重新切分。
 ///
 /// 与 plan 的树形递归实现不同（ADR-008）。
+
 ///|
 fn rescan(
   instrs : Array[@wasm.Instr],
   cm : @cost.CostModel,
-  imported_funcs : Int,
+  imported_funcs : Int32,
 ) -> Array[SegReq] {
   let out : Array[SegReq] = []
   let mut seg_start = 0
@@ -327,7 +340,15 @@ fn rescan(
         dead_depth = dead_depth + 1
       }
       // 关闭当前分段（block/loop/if 本身属于该分段）
-      flush_seg(out, seg_start, i + 1, seg_cost, seg_is_loop, i == 0, seg_call_target)
+      flush_seg(
+        out,
+        seg_start,
+        i + 1,
+        seg_cost,
+        seg_is_loop,
+        i == 0,
+        seg_call_target,
+      )
       seg_cost = 0
       seg_is_loop = false
       seg_call_target = -1
@@ -345,7 +366,15 @@ fn rescan(
         seg_cost = seg_cost + cost_of(cm, imported_funcs, instr)
         seen_instr_in_seg = true
       }
-      flush_seg(out, seg_start, i + 1, seg_cost, seg_is_loop, i == 0, seg_call_target)
+      flush_seg(
+        out,
+        seg_start,
+        i + 1,
+        seg_cost,
+        seg_is_loop,
+        i == 0,
+        seg_call_target,
+      )
       seg_cost = 0
       seg_is_loop = false
       seg_call_target = -1
@@ -357,7 +386,15 @@ fn rescan(
       i = i + 1
     } else if code == 0x0B {
       // end：终结当前分段；`end` 自身不计成本，也不属于分段
-      flush_seg(out, seg_start, i, seg_cost, seg_is_loop, i == 0, seg_call_target)
+      flush_seg(
+        out,
+        seg_start,
+        i,
+        seg_cost,
+        seg_is_loop,
+        i == 0,
+        seg_call_target,
+      )
       seg_cost = 0
       seg_is_loop = false
       seg_call_target = -1
@@ -389,7 +426,15 @@ fn rescan(
         }
         seen_instr_in_seg = true
       }
-      flush_seg(out, seg_start, i + 1, seg_cost, seg_is_loop, i == 0, seg_call_target)
+      flush_seg(
+        out,
+        seg_start,
+        i + 1,
+        seg_cost,
+        seg_is_loop,
+        i == 0,
+        seg_call_target,
+      )
       seg_cost = 0
       seg_is_loop = false
       seg_call_target = -1
@@ -422,7 +467,15 @@ fn rescan(
       i = i + 1
     }
   }
-  flush_seg(out, seg_start, instrs.length(), seg_cost, seg_is_loop, false, seg_call_target)
+  flush_seg(
+    out,
+    seg_start,
+    instrs.length(),
+    seg_cost,
+    seg_is_loop,
+    false,
+    seg_call_target,
+  )
   out
 }
 
@@ -433,12 +486,12 @@ fn rescan(
 /// 共同确定，供超额上界的 CFG 分析定位分段末尾的控制流指令。
 fn flush_seg(
   out : Array[SegReq],
-  start : Int,
-  end_pos : Int,
-  cost : Int,
+  start : Int32,
+  end_pos : Int32,
+  cost : Int32,
   is_loop : Bool,
   entry_hint : Bool,
-  call_target : Int,
+  call_target : Int32,
 ) -> Unit {
   if cost > 0 {
     // 函数入口分段的两条判据：调用方给的提示，或分段起点就是函数体首条指令。
@@ -463,16 +516,19 @@ fn flush_seg(
 /// 动态指令的常数部分（`table.grow` / `table.fill` 的固定 100）同样计入分段，
 /// 与插桩器的 `@cost.CostModel::segment_cost` 口径一致——两边各自重算，
 /// 不一致就会表现为 VF-202。
-fn cost_of(cm : @cost.CostModel, imported_funcs : Int, instr : @wasm.Instr) -> Int {
+fn cost_of(
+  cm : @cost.CostModel,
+  imported_funcs : Int32,
+  instr : @wasm.Instr,
+) -> Int32 {
   if instr.opcode == 0x10 {
     match instr.imm {
-      @wasm.Imm::Idx(idx) => {
+      @wasm.Imm::Idx(idx) =>
         if idx < imported_funcs {
           cm.import_call_cost
         } else {
           cm.cost_of(0x10)
         }
-      }
       _ => cm.cost_of(0x10)
     }
   } else {
@@ -482,7 +538,7 @@ fn cost_of(cm : @cost.CostModel, imported_funcs : Int, instr : @wasm.Instr) -> I
 
 ///|
 /// 指令是否终结当前分段。
-fn is_terminator(code : Int) -> Bool {
+fn is_terminator(code : Int32) -> Bool {
   match code {
     0x0C | 0x0D | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 | 0xD5 | 0xD6 => true
     _ => false
@@ -491,7 +547,7 @@ fn is_terminator(code : Int) -> Bool {
 
 ///|
 /// 指令是否是无条件转移。
-fn is_unconditional(code : Int) -> Bool {
+fn is_unconditional(code : Int32) -> Bool {
   match code {
     0x0C | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 => true
     _ => false

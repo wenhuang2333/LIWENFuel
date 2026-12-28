@@ -12,8 +12,8 @@ pub(all) struct GcInstructionInventoryReport {
   profile_version : String
   status : String
   module_sha256 : String
-  body_count : Int
-  instruction_count : Int
+  body_count : Int32
+  instruction_count : Int32
   instructions : Array[@wasm.GcInstrUse]
   inventory_sha256 : String
 }
@@ -42,7 +42,7 @@ pub fn gc_instruction_inventory_report_for(
   profile_version : String,
 ) -> GcInstructionInventoryReport raise @wasm.LfError {
   if profile_version != GC_PROFILE_VERSION &&
-      profile_version != GC_PROFILE_V1_VERSION {
+    profile_version != GC_PROFILE_V1_VERSION {
     raise @wasm.LfError::Unsupported(
       "unknown GC profile: " + profile_version,
       -1,
@@ -88,9 +88,7 @@ pub fn gc_v1_supported_use(item : @wasm.GcInstrUse) -> Bool {
     return false
   }
   for imm in item.immediates {
-    if imm.kind == "heaptype" &&
-        imm.value != "func" &&
-        imm.value != "extern" {
+    if imm.kind == "heaptype" && imm.value != "func" && imm.value != "extern" {
       return false
     }
   }
@@ -102,7 +100,7 @@ fn gc_inventory_canonical(
   profile_version : String,
   status : String,
   module_sha : String,
-  body_count : Int,
+  body_count : Int32,
   instructions : Array[@wasm.GcInstrUse],
 ) -> String {
   let b = StringBuilder()
@@ -161,7 +159,9 @@ pub fn GcInstructionInventoryReport::to_json(
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
   b.write_string("  \"module_sha256\": " + json_q(self.module_sha256) + ",\n")
   b.write_string("  \"body_count\": " + self.body_count.to_string() + ",\n")

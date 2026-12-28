@@ -16,9 +16,9 @@ pub(all) suberror WcetError {
 ///|
 /// 源位置。
 pub(all) struct SourceLocation {
-  func_index : Int
+  func_index : Int32
   func_name : String
-  instr_offset : Int
+  instr_offset : Int32
   opcode : String
 }
 
@@ -41,7 +41,7 @@ pub(all) struct BoundV2Report {
   status : String
   fuel_poly : String?
   fuel_upper : Int64?
-  max_depth : Int?
+  max_depth : Int32?
   max_mem_pages : Int64?
   param_constraints : Array[ParamConstraint]
   loop_proofs : Array[AffineLoopProof]
@@ -70,7 +70,7 @@ fn jopt_num(v : Int64?) -> String {
 }
 
 ///|
-fn jopt_int(v : Int?) -> String {
+fn jopt_int(v : Int32?) -> String {
   match v {
     Some(x) => x.to_string()
     None => "null"
@@ -80,8 +80,7 @@ fn jopt_int(v : Int?) -> String {
 ///|
 fn atom_to_json(a : SymAtom) -> String {
   match a {
-    SymAtom::Param(i) =>
-      "{\"kind\":\"param\",\"index\":" + i.to_string() + "}"
+    SymAtom::Param(i) => "{\"kind\":\"param\",\"index\":" + i.to_string() + "}"
     SymAtom::CeilDiv(inner, d) =>
       "{\"kind\":\"ceil_div\",\"inner\":" +
       atom_to_json(inner) +
@@ -108,8 +107,13 @@ fn poly_to_json(e : PolyExpr) -> String {
           if j > 0 {
             b.write_string(",")
           }
-          b.write_string("{\"atom\":" + atom_to_json(pair.0) + ",\"exp\":" +
-            pair.1.to_string() + "}")
+          b.write_string(
+            "{\"atom\":" +
+            atom_to_json(pair.0) +
+            ",\"exp\":" +
+            pair.1.to_string() +
+            "}",
+          )
           j = j + 1
         }
         b.write_string("]}")
@@ -129,32 +133,53 @@ fn poly_to_json(e : PolyExpr) -> String {
 
 ///|
 fn loop_proof_to_json(p : AffineLoopProof) -> String {
-  "{\"func_index\":" + p.func_index.to_string() +
-  ",\"loop_idx\":" + p.loop_idx.to_string() +
-  ",\"loop_offset\":" + p.loop_offset.to_string() +
-  ",\"iv_local\":" + p.iv_local.to_string() +
-  ",\"init_expr\":" + jq(p.init_expr) +
-  ",\"bound_expr\":" + jq(p.bound_expr) +
-  ",\"step\":" + p.step.to_string() +
-  ",\"is_increment\":" + (if p.is_increment { "true" } else { "false" }) +
-  ",\"cmp_op\":" + jq(p.cmp_op) +
-  ",\"wrap_free_proved\":" + (if p.wrap_free_proved { "true" } else { "false" }) +
-  ",\"iter_poly\":" + poly_to_json(p.iter_poly) + "}"
+  "{\"func_index\":" +
+  p.func_index.to_string() +
+  ",\"loop_idx\":" +
+  p.loop_idx.to_string() +
+  ",\"loop_offset\":" +
+  p.loop_offset.to_string() +
+  ",\"iv_local\":" +
+  p.iv_local.to_string() +
+  ",\"init_expr\":" +
+  jq(p.init_expr) +
+  ",\"bound_expr\":" +
+  jq(p.bound_expr) +
+  ",\"step\":" +
+  p.step.to_string() +
+  ",\"is_increment\":" +
+  (if p.is_increment { "true" } else { "false" }) +
+  ",\"cmp_op\":" +
+  jq(p.cmp_op) +
+  ",\"wrap_free_proved\":" +
+  (if p.wrap_free_proved { "true" } else { "false" }) +
+  ",\"iter_poly\":" +
+  poly_to_json(p.iter_poly) +
+  "}"
 }
 
 ///|
 fn constraint_to_json(c : ParamConstraint) -> String {
-  "{\"param\":" + c.param_idx.to_string() +
-  ",\"min\":" + c.min.to_string() +
-  ",\"max\":" + c.max.to_string() + "}"
+  "{\"param\":" +
+  c.param_idx.to_string() +
+  ",\"min\":" +
+  c.min.to_string() +
+  ",\"max\":" +
+  c.max.to_string() +
+  "}"
 }
 
 ///|
 fn location_to_json(l : SourceLocation) -> String {
-  "{\"func_index\":" + l.func_index.to_string() +
-  ",\"func_name\":" + jq(l.func_name) +
-  ",\"instr_offset\":" + l.instr_offset.to_string() +
-  ",\"opcode\":" + jq(l.opcode) + "}"
+  "{\"func_index\":" +
+  l.func_index.to_string() +
+  ",\"func_name\":" +
+  jq(l.func_name) +
+  ",\"instr_offset\":" +
+  l.instr_offset.to_string() +
+  ",\"opcode\":" +
+  jq(l.opcode) +
+  "}"
 }
 
 ///|
@@ -280,7 +305,7 @@ fn json_i64(v : Json, what : String) -> Int64 raise WcetError {
 }
 
 ///|
-fn json_int(v : Json, what : String) -> Int raise WcetError {
+fn json_int(v : Json, what : String) -> Int32 raise WcetError {
   let n = json_i64(v, what)
   if n < -2147483648L || n > 2147483647L {
     raise WcetError::WcetJson(what + " overflows i32")
@@ -297,7 +322,7 @@ fn json_opt_i64(v : Json, what : String) -> Int64? raise WcetError {
 }
 
 ///|
-fn json_opt_int(v : Json, what : String) -> Int? raise WcetError {
+fn json_opt_int(v : Json, what : String) -> Int32? raise WcetError {
   match v {
     Null => None
     _ => Some(json_int(v, what))
@@ -321,7 +346,11 @@ fn require_arr(v : Json, what : String) -> Array[Json] raise WcetError {
 }
 
 ///|
-fn require_str(m : Map[String, Json], key : String, what : String) -> String raise WcetError {
+fn require_str(
+  m : Map[String, Json],
+  key : String,
+  what : String,
+) -> String raise WcetError {
   match m.get(key) {
     Some(String(s)) => s
     Some(_) => raise WcetError::WcetJson(what + "." + key + " must be a string")
@@ -330,17 +359,26 @@ fn require_str(m : Map[String, Json], key : String, what : String) -> String rai
 }
 
 ///|
-fn require_bool(m : Map[String, Json], key : String, what : String) -> Bool raise WcetError {
+fn require_bool(
+  m : Map[String, Json],
+  key : String,
+  what : String,
+) -> Bool raise WcetError {
   match m.get(key) {
     Some(True) => true
     Some(False) => false
-    Some(_) => raise WcetError::WcetJson(what + "." + key + " must be a boolean")
+    Some(_) =>
+      raise WcetError::WcetJson(what + "." + key + " must be a boolean")
     None => raise WcetError::WcetJson(what + "." + key + " is missing")
   }
 }
 
 ///|
-fn require_field(m : Map[String, Json], key : String, what : String) -> Json raise WcetError {
+fn require_field(
+  m : Map[String, Json],
+  key : String,
+  what : String,
+) -> Json raise WcetError {
   match m.get(key) {
     Some(v) => v
     None => raise WcetError::WcetJson(what + "." + key + " is missing")
@@ -371,16 +409,22 @@ fn poly_from_json(v : Json) -> PolyExpr raise WcetError {
     let ms : Array[Monomial] = []
     for t in terms {
       let tm = require_obj(t, "monomial")
-      let coeff = json_i64(require_field(tm, "coeff", "monomial"), "monomial.coeff")
-      let fs = require_arr(require_field(tm, "factors", "monomial"), "monomial.factors")
-      let factors : Array[(SymAtom, Int)] = []
+      let coeff = json_i64(
+        require_field(tm, "coeff", "monomial"),
+        "monomial.coeff",
+      )
+      let fs = require_arr(
+        require_field(tm, "factors", "monomial"),
+        "monomial.factors",
+      )
+      let factors : Array[(SymAtom, Int32)] = []
       for f in fs {
         let fm = require_obj(f, "factor")
         let atom = atom_from_json(require_field(fm, "atom", "factor"))
         let e = json_int(require_field(fm, "exp", "factor"), "factor.exp")
         factors.push((atom, e))
       }
-      ms.push({ coeff, factors })
+      ms.push({ coeff, factors, })
     }
     PolyExpr::Sum(ms)
   } else if kind == "max" {
@@ -396,9 +440,15 @@ fn poly_from_json(v : Json) -> PolyExpr raise WcetError {
 fn loop_proof_from_json(v : Json) -> AffineLoopProof raise WcetError {
   let m = require_obj(v, "loop_proof")
   {
-    func_index: json_int(require_field(m, "func_index", "loop_proof"), "func_index"),
+    func_index: json_int(
+      require_field(m, "func_index", "loop_proof"),
+      "func_index",
+    ),
     loop_idx: json_int(require_field(m, "loop_idx", "loop_proof"), "loop_idx"),
-    loop_offset: json_int(require_field(m, "loop_offset", "loop_proof"), "loop_offset"),
+    loop_offset: json_int(
+      require_field(m, "loop_offset", "loop_proof"),
+      "loop_offset",
+    ),
     iv_local: json_int(require_field(m, "iv_local", "loop_proof"), "iv_local"),
     init_expr: require_str(m, "init_expr", "loop_proof"),
     bound_expr: require_str(m, "bound_expr", "loop_proof"),
@@ -424,9 +474,15 @@ fn constraint_from_json(v : Json) -> ParamConstraint raise WcetError {
 fn location_from_json(v : Json) -> SourceLocation raise WcetError {
   let m = require_obj(v, "location")
   {
-    func_index: json_int(require_field(m, "func_index", "location"), "func_index"),
+    func_index: json_int(
+      require_field(m, "func_index", "location"),
+      "func_index",
+    ),
     func_name: require_str(m, "func_name", "location"),
-    instr_offset: json_int(require_field(m, "instr_offset", "location"), "instr_offset"),
+    instr_offset: json_int(
+      require_field(m, "instr_offset", "location"),
+      "instr_offset",
+    ),
     opcode: require_str(m, "opcode", "location"),
   }
 }
@@ -434,7 +490,10 @@ fn location_from_json(v : Json) -> SourceLocation raise WcetError {
 ///|
 fn explanation_from_json(v : Json) -> UnboundedExplanation raise WcetError {
   let m = require_obj(v, "explanation")
-  let chain_json = require_arr(require_field(m, "call_chain", "explanation"), "call_chain")
+  let chain_json = require_arr(
+    require_field(m, "call_chain", "explanation"),
+    "call_chain",
+  )
   let chain : Array[String] = []
   for c in chain_json {
     match c {
@@ -457,20 +516,18 @@ pub fn parse_bound_v2_json(text : String) -> BoundV2Report raise WcetError {
   if text.length() > 1048576 {
     raise WcetError::WcetJson("bound-v2 JSON exceeds 1 MiB limit")
   }
-  let value = try @json.parse(
-      text,
-      reject_duplicate_keys=true,
-      preserve_number_repr=true,
-    ) catch {
+  let value = try
+    @json.parse(text, reject_duplicate_keys=true, preserve_number_repr=true)
+  catch {
     _ => raise WcetError::WcetJson("not valid JSON")
   } noraise {
     v => v
   }
   let m = require_obj(value, "report")
   let allowed = [
-    "schema_version", "export", "orig_sha256", "status", "host_work",
-    "fuel_poly", "fuel_upper", "max_depth", "max_mem_pages",
-    "param_constraints", "loop_proofs", "explanation",
+    "schema_version", "export", "orig_sha256", "status", "host_work", "fuel_poly",
+    "fuel_upper", "max_depth", "max_mem_pages", "param_constraints", "loop_proofs",
+    "explanation",
   ]
   for k in m.keys() {
     if !allowed.contains(k) {
@@ -487,13 +544,17 @@ pub fn parse_bound_v2_json(text : String) -> BoundV2Report raise WcetError {
     raise WcetError::WcetJson("unsupported schema_version: " + schema)
   }
   let constraints_json = require_arr(
-    require_field(m, "param_constraints", "report"), "param_constraints",
+    require_field(m, "param_constraints", "report"),
+    "param_constraints",
   )
   let constraints : Array[ParamConstraint] = []
   for c in constraints_json {
     constraints.push(constraint_from_json(c))
   }
-  let loops_json = require_arr(require_field(m, "loop_proofs", "report"), "loop_proofs")
+  let loops_json = require_arr(
+    require_field(m, "loop_proofs", "report"),
+    "loop_proofs",
+  )
   let loops : Array[AffineLoopProof] = []
   for p in loops_json {
     loops.push(loop_proof_from_json(p))
@@ -513,10 +574,17 @@ pub fn parse_bound_v2_json(text : String) -> BoundV2Report raise WcetError {
     orig_sha256: require_str(m, "orig_sha256", "report"),
     status: require_str(m, "status", "report"),
     fuel_poly,
-    fuel_upper: json_opt_i64(require_field(m, "fuel_upper", "report"), "fuel_upper"),
-    max_depth: json_opt_int(require_field(m, "max_depth", "report"), "max_depth"),
+    fuel_upper: json_opt_i64(
+      require_field(m, "fuel_upper", "report"),
+      "fuel_upper",
+    ),
+    max_depth: json_opt_int(
+      require_field(m, "max_depth", "report"),
+      "max_depth",
+    ),
     max_mem_pages: json_opt_i64(
-      require_field(m, "max_mem_pages", "report"), "max_mem_pages",
+      require_field(m, "max_mem_pages", "report"),
+      "max_mem_pages",
     ),
     param_constraints: constraints,
     loop_proofs: loops,

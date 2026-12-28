@@ -35,7 +35,12 @@ async fn cmd_identity_manifest(argv : Array[String]) -> Int32 {
         print_identity_summary(manifest)
       }
     }
-    _ => if opts.json { println(text) } else { print_identity_summary(manifest) }
+    _ =>
+      if opts.json {
+        println(text)
+      } else {
+        print_identity_summary(manifest)
+      }
   }
   0
 }

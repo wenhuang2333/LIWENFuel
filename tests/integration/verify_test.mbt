@@ -15,7 +15,9 @@ test "T4 zero false positive: loop module" {
 
 ///|
 test "T4 zero false positive: if/else module" {
-  let r = instrument_and_verify(b"\x41\x01\x04\x40\x41\x02\x05\x41\x03\x0b\x0b", false)
+  let r = instrument_and_verify(
+    b"\x41\x01\x04\x40\x41\x02\x05\x41\x03\x0b\x0b", false,
+  )
   assert_true(r.ok)
 }
 
@@ -33,7 +35,9 @@ test "T4 zero false positive: memory.grow module" {
 
 ///|
 test "T4 zero false positive: block and br_if" {
-  let r = instrument_and_verify(b"\x02\x40\x41\x01\x0d\x00\x41\x02\x0b\x0b", false)
+  let r = instrument_and_verify(
+    b"\x02\x40\x41\x01\x0d\x00\x41\x02\x0b\x0b", false,
+  )
   assert_true(r.ok)
 }
 
@@ -50,7 +54,7 @@ test "T4 mutant M01: delete entry charge point → VF-201" {
     i = i + 1
   }
   let codes : Array[@wasm.FuncBody] = []
-  codes.push({ locals: m.codes[0].locals, instrs: new_instrs })
+  codes.push({ locals: m.codes[0].locals, instrs: new_instrs, })
   let mut k = 1
   while k < m.codes.length() {
     codes.push(m.codes[k])
@@ -86,22 +90,34 @@ test "T4 mutant M03: reduce charge by 1 → VF-202" {
   let mut i = 0
   while i < instrs.length() {
     if i == 1 {
-      new_instrs.push({ opcode: instrs[i].opcode, name: instrs[i].name, imm: @wasm.Imm::I64(2L), offset: instrs[i].offset })
+      new_instrs.push({
+        opcode: instrs[i].opcode,
+        name: instrs[i].name,
+        imm: @wasm.Imm::I64(2L),
+        offset: instrs[i].offset,
+      })
     } else {
       new_instrs.push(instrs[i])
     }
     i = i + 1
   }
   let codes : Array[@wasm.FuncBody] = []
-  codes.push({ locals: m.codes[0].locals, instrs: new_instrs })
+  codes.push({ locals: m.codes[0].locals, instrs: new_instrs, })
   let mut k = 1
   while k < m.codes.length() {
     codes.push(m.codes[k])
     k = k + 1
   }
   let mutated = @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
-    exports: m.exports, start: m.start, codes, passthrough: m.passthrough, customs: m.customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports: m.exports,
+    start: m.start,
+    codes,
+    passthrough: m.passthrough,
+    customs: m.customs,
   })
   let r = @verify.verify(mutated, Some(input), @verify.VerifyConfig::default())
   assert_false(r.ok)
@@ -123,10 +139,17 @@ test "T4 mutant M09: F_EXHAUST loses unreachable → VF-102" {
     }
   }
   let codes = m.codes.copy()
-  codes[base] = { locals: body.locals, instrs: new_instrs }
+  codes[base] = { locals: body.locals, instrs: new_instrs, }
   let mutated = @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
-    exports: m.exports, start: m.start, codes, passthrough: m.passthrough, customs: m.customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports: m.exports,
+    start: m.start,
+    codes,
+    passthrough: m.passthrough,
+    customs: m.customs,
   })
   let r = @verify.verify(mutated, Some(input), @verify.VerifyConfig::default())
   assert_false(r.ok)
@@ -142,21 +165,33 @@ test "T4 mutant M12: modify original instruction → VF-301" {
   let new_instrs : Array[@wasm.Instr] = []
   for x in m.codes[0].instrs {
     if x.opcode == 0x6A {
-      new_instrs.push({ opcode: 0x6B, name: "i32.sub", imm: @wasm.Imm::None, offset: x.offset })
+      new_instrs.push({
+        opcode: 0x6B,
+        name: "i32.sub",
+        imm: @wasm.Imm::None,
+        offset: x.offset,
+      })
     } else {
       new_instrs.push(x)
     }
   }
   let codes : Array[@wasm.FuncBody] = []
-  codes.push({ locals: m.codes[0].locals, instrs: new_instrs })
+  codes.push({ locals: m.codes[0].locals, instrs: new_instrs, })
   let mut k = 1
   while k < m.codes.length() {
     codes.push(m.codes[k])
     k = k + 1
   }
   let mutated = @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
-    exports: m.exports, start: m.start, codes, passthrough: m.passthrough, customs: m.customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports: m.exports,
+    start: m.start,
+    codes,
+    passthrough: m.passthrough,
+    customs: m.customs,
   })
   let r = @verify.verify(mutated, Some(input), @verify.VerifyConfig::default())
   assert_false(r.ok)
@@ -176,8 +211,15 @@ test "T4 mutant M14: remove ABI export → VF-101" {
     }
   }
   let mutated = @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
-    exports, start: m.start, codes: m.codes, passthrough: m.passthrough, customs: m.customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports,
+    start: m.start,
+    codes: m.codes,
+    passthrough: m.passthrough,
+    customs: m.customs,
   })
   let r = @verify.verify(mutated, None, @verify.VerifyConfig::default())
   assert_false(r.ok)
@@ -224,26 +266,45 @@ test "T4 regression: br_if inside block/loop aligns plan and verify" {
   // local.get 0 ; i32.const 5 ; i32.lt_s ; br_if 1 ; end ; end ; local.get 0 ; end
   // 需要 1 个 i32 局部变量
   let res : Array[Byte] = []
-  for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() { res.push(b) }
-  for b in b"\x01\x04\x01\x60\x00\x00".to_array() { res.push(b) }
-  for b in b"\x03\x02\x01\x00".to_array() { res.push(b) }
+  for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() {
+    res.push(b)
+  }
+  for b in b"\x01\x04\x01\x60\x00\x00".to_array() {
+    res.push(b)
+  }
+  for b in b"\x03\x02\x01\x00".to_array() {
+    res.push(b)
+  }
   let nm = @utf8.encode("run")
   let ep : Array[Byte] = [b'\x01']
-  for b in @wasm.encode_uleb32(nm.length().reinterpret_as_uint()).to_array() { ep.push(b) }
-  for b in nm.to_array() { ep.push(b) }
+  for b in @wasm.encode_uleb32(nm.length().reinterpret_as_uint()).to_array() {
+    ep.push(b)
+  }
+  for b in nm.to_array() {
+    ep.push(b)
+  }
   ep.push(b'\x00')
   ep.push(b'\x00')
   push_section(res, 7, ep)
   let fb : Array[Byte] = [b'\x01', b'\x01', b'\x7f']
-  for b in b"\x02\x40\x03\x40\x20\x00\x41\x01\x6a\x21\x00\x20\x00\x41\x05\x48\x0d\x01\x0b\x0b\x20\x00\x1a\x0b".to_array() {
+  for
+    b in b"\x02\x40\x03\x40\x20\x00\x41\x01\x6a\x21\x00\x20\x00\x41\x05\x48\x0d\x01\x0b\x0b\x20\x00\x1a\x0b".to_array() {
     fb.push(b)
   }
   let cp : Array[Byte] = [b'\x01']
-  for b in @wasm.encode_uleb32(fb.length().reinterpret_as_uint()).to_array() { cp.push(b) }
-  for b in fb { cp.push(b) }
+  for b in @wasm.encode_uleb32(fb.length().reinterpret_as_uint()).to_array() {
+    cp.push(b)
+  }
+  for b in fb {
+    cp.push(b)
+  }
   push_section(res, 10, cp)
   let input = Bytes::from_array(res)
   let out = @instrument.instrument(input, @instrument.Config::default())
-  let r = @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    out.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   assert_true(r.ok)
 }

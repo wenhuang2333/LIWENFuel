@@ -668,7 +668,7 @@ test "rejects outer settled above last inner and unexpected inner (MS-02/MS-10)"
 
   let bad_sha = @invocation.settle_invocation(
     job,
-    { ..test_artifact(true), job_sha256: "other" },
+    { ..test_artifact(true), job_sha256: "other", },
     test_execution(
       100L,
       "completed",

@@ -64,7 +64,8 @@ test "V3 erase: dynamic helper call removed" {
     payload.push(b)
   }
   res.push(b'\x0a')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -80,11 +81,7 @@ test "V3 erase: dynamic helper call removed" {
   for instr in m_out.codes[0].instrs {
     if instr.opcode == 0x10 {
       match instr.imm {
-        @wasm.Imm::Idx(i) => {
-          if i == 5 {
-            found_dyn_call = true
-          }
-        }
+        @wasm.Imm::Idx(i) => if i == 5 { found_dyn_call = true }
         _ => ()
       }
     }

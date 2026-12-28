@@ -19,7 +19,7 @@ pub(all) enum Expr {
   /// 整数字面量（非负）
   Const(Int64)
   /// 参数变量（第几个参数，0 起）
-  Param(Int)
+  Param(Int32)
   /// 加法
   Add(Expr, Expr)
   /// 减法（要求操作数非负时结果非负）
@@ -38,7 +38,7 @@ pub(all) suberror ExprError {
   /// 除以 0 或乘数 < 1
   ExprBadDivisor
   /// 参数下标越界（求值时提供的参数不足）
-  ExprMissingParam(Int)
+  ExprMissingParam(Int32)
   /// 算术溢出 i64（拒绝而不是回绕，避免得到一个偏小的上界）
   ExprOverflow
   /// 结果为负（在本语言里上界不允许为负）
@@ -58,7 +58,8 @@ pub fn Expr::to_canonical(self : Expr) -> String {
     Expr::Add(a, b) => "(" + a.to_canonical() + " + " + b.to_canonical() + ")"
     Expr::Sub(a, b) => "(" + a.to_canonical() + " - " + b.to_canonical() + ")"
     Expr::MulConst(a, c) => "(" + a.to_canonical() + " * " + c.to_string() + ")"
-    Expr::CeilDiv(a, c) => "ceil_div(" + a.to_canonical() + ", " + c.to_string() + ")"
+    Expr::CeilDiv(a, c) =>
+      "ceil_div(" + a.to_canonical() + ", " + c.to_string() + ")"
   }
 }
 
@@ -196,7 +197,7 @@ pub fn parse_expr(s : String) -> Expr raise ExprError {
 
 ///|
 /// 解析 `sum`：一个 factor，或 `factor + factor` / `factor - factor`。
-fn parse_sum(s : String, start : Int) -> (Expr, Int) raise ExprError {
+fn parse_sum(s : String, start : Int32) -> (Expr, Int32) raise ExprError {
   let left = parse_factor(s, start)
   let mut pos = skip_ws(s, left.1)
   if pos < s.length() {
@@ -218,7 +219,7 @@ fn parse_sum(s : String, start : Int) -> (Expr, Int) raise ExprError {
 
 ///|
 /// 解析 `factor`：一个原子，或 `atom * number`。
-fn parse_factor(s : String, start : Int) -> (Expr, Int) raise ExprError {
+fn parse_factor(s : String, start : Int32) -> (Expr, Int32) raise ExprError {
   let left = parse_atom(s, start)
   let mut pos = skip_ws(s, left.1)
   if pos < s.length() && s[pos].to_int() == 0x2A {
@@ -231,7 +232,7 @@ fn parse_factor(s : String, start : Int) -> (Expr, Int) raise ExprError {
 
 ///|
 /// 原子：十进制常数、`n<k>` 参数、`ceil_div(sum, c)`、或带括号的 sum。
-fn parse_atom(s : String, start : Int) -> (Expr, Int) raise ExprError {
+fn parse_atom(s : String, start : Int32) -> (Expr, Int32) raise ExprError {
   let mut pos = skip_ws(s, start)
   if pos >= s.length() {
     raise ExprError::ExprSyntax("unexpected end of atom")
@@ -242,7 +243,9 @@ fn parse_atom(s : String, start : Int) -> (Expr, Int) raise ExprError {
     pos = pos + 1
     let d = parse_digits(s, pos)
     (Expr::Param(d.0.to_int()), d.1)
-  } else if c == 0x63 && s.length() >= pos + 8 && s[pos:pos + 8].to_owned() == "ceil_div" {
+  } else if c == 0x63 &&
+    s.length() >= pos + 8 &&
+    s[pos:pos + 8].to_owned() == "ceil_div" {
     // ceil_div(sum, c)
     pos = pos + 8
     pos = skip_ws(s, pos)
@@ -281,7 +284,7 @@ fn parse_atom(s : String, start : Int) -> (Expr, Int) raise ExprError {
 
 ///|
 /// 解析十进制数字串，返回 (值, 新位置)。
-fn parse_digits(s : String, start : Int) -> (Int64, Int) raise ExprError {
+fn parse_digits(s : String, start : Int32) -> (Int64, Int32) raise ExprError {
   let mut pos = start
   let mut v : Int64 = 0L
   let mut any = false
@@ -306,7 +309,7 @@ fn parse_digits(s : String, start : Int) -> (Int64, Int) raise ExprError {
 
 ///|
 /// 跳过空白。
-fn skip_ws(s : String, start : Int) -> Int {
+fn skip_ws(s : String, start : Int32) -> Int32 {
   let mut pos = start
   while pos < s.length() {
     let c = s[pos].to_int()
@@ -331,12 +334,7 @@ fn skip_ws(s : String, start : Int) -> Int {
 pub fn Expr::substitute(self : Expr, args : Array[Expr?]) -> Expr? {
   match self {
     Expr::Const(v) => Some(Expr::Const(v))
-    Expr::Param(i) =>
-      if i < 0 || i >= args.length() {
-        None
-      } else {
-        args[i]
-      }
+    Expr::Param(i) => if i < 0 || i >= args.length() { None } else { args[i] }
     Expr::Add(a, b) =>
       match (a.substitute(args), b.substitute(args)) {
         (Some(x), Some(y)) => Some(Expr::Add(x, y))

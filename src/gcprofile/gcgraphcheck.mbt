@@ -17,19 +17,19 @@ pub(all) struct GcGraphCheck {
   graph_sha256 : String
   second_sha256 : String
   status : String
-  expected_first_gc_offset : Int?
-  actual_first_gc_offset : Int?
-  expected_types : Int
-  actual_types : Int
-  expected_fields : Int
-  actual_fields : Int
+  expected_first_gc_offset : Int32?
+  actual_first_gc_offset : Int32?
+  expected_types : Int32
+  actual_types : Int32
+  expected_fields : Int32
+  actual_fields : Int32
   mismatches : Array[GcPlanMismatch]
 }
 
 ///|
 /// 第二实现记录的一个具体类型引用。
 priv struct Gcg2Ref {
-  type_index : Int
+  type_index : Int32
 }
 
 ///|
@@ -41,12 +41,12 @@ priv struct Gcg2FieldMeta {
 
 ///|
 priv struct Gcg2TypeMeta {
-  index : Int
-  rec_group : Int?
+  index : Int32
+  rec_group : Int32?
   kind : String
   is_final : Bool
-  offset : Int
-  supertypes : Array[Int]
+  offset : Int32
+  supertypes : Array[Int32]
   refs : Array[Gcg2Ref]
   params : Array[String]
   results : Array[String]
@@ -57,9 +57,9 @@ priv struct Gcg2TypeMeta {
 /// 第二实现构建期状态。
 priv struct Gcg2Builder {
   lines : Array[String]
-  mut first_gc : Int?
-  mut next_index : Int
-  mut field_count : Int
+  mut first_gc : Int32?
+  mut next_index : Int32
+  mut field_count : Int32
   metas : Array[Gcg2TypeMeta]
   mut pending_refs : Array[Gcg2Ref]
 }
@@ -194,7 +194,11 @@ pub fn gc_graph_check(
     module_sha256: module_sha,
     graph_sha256: report.graph_sha256,
     second_sha256: second_sha,
-    status: if mismatches.length() == 0 { "verified" } else { "mismatch" },
+    status: if mismatches.length() == 0 {
+      "verified"
+    } else {
+      "mismatch"
+    },
     expected_first_gc_offset: report.first_gc_offset,
     actual_first_gc_offset: builder.first_gc,
     expected_types: report.types.length(),
@@ -206,7 +210,10 @@ pub fn gc_graph_check(
 }
 
 ///|
-fn gcg2_parse_module(bytes : Bytes, b : Gcg2Builder) -> Unit raise @wasm.LfError {
+fn gcg2_parse_module(
+  bytes : Bytes,
+  b : Gcg2Builder,
+) -> Unit raise @wasm.LfError {
   if bytes.length() > @wasm.MAX_MODULE_BYTES {
     raise @wasm.LfError::LimitExceeded("module size")
   }
@@ -254,8 +261,7 @@ fn gcg2_parse_module(bytes : Bytes, b : Gcg2Builder) -> Unit raise @wasm.LfError
     if id == 1 {
       if saw_type {
         raise @wasm.LfError::Malformed(
-          "second GC graph: duplicate type section",
-          section_start,
+          "second GC graph: duplicate type section", section_start,
         )
       }
       saw_type = true
@@ -267,7 +273,7 @@ fn gcg2_parse_module(bytes : Bytes, b : Gcg2Builder) -> Unit raise @wasm.LfError
 }
 
 ///|
-fn gcg2_mark(b : Gcg2Builder, offset : Int) -> Unit {
+fn gcg2_mark(b : Gcg2Builder, offset : Int32) -> Unit {
   match b.first_gc {
     None => b.first_gc = Some(offset)
     Some(_) => ()
@@ -277,11 +283,14 @@ fn gcg2_mark(b : Gcg2Builder, offset : Int) -> Unit {
 ///|
 fn gcg2_parse_type_section(
   r : Gc2Reader,
-  end : Int,
+  end : Int32,
   b : Gcg2Builder,
 ) -> Unit raise @wasm.LfError {
   if end > r.bytes.length() {
-    raise @wasm.LfError::Malformed("second GC graph: type section exceeds module", r.pos)
+    raise @wasm.LfError::Malformed(
+      "second GC graph: type section exceeds module",
+      r.pos,
+    )
   }
   let n = r.take_u32()
   if n > @wasm.MAX_GC_TYPES {
@@ -322,13 +331,13 @@ fn gcg2_parse_type_section(
 ///|
 fn gcg2_parse_subtype(
   r : Gc2Reader,
-  rec_group : Int?,
-  tag_offset : Int,
-  first_tag : Int,
+  rec_group : Int32?,
+  tag_offset : Int32,
+  first_tag : Int32,
   b : Gcg2Builder,
 ) -> Unit raise @wasm.LfError {
   let mut is_final = true
-  let supers : Array[Int] = []
+  let supers : Array[Int32] = []
   b.pending_refs = []
   let mut comp_offset = tag_offset
   let mut comp_tag = first_tag
@@ -344,8 +353,7 @@ fn gcg2_parse_subtype(
       let index = r.take_u32()
       if index >= b.next_index {
         raise @wasm.LfError::Malformed(
-          "supertype must precede the subtype",
-          tag_offset,
+          "supertype must precede the subtype", tag_offset,
         )
       }
       supers.push(index)
@@ -475,14 +483,14 @@ fn gcg2_parse_field(
     (if mutability == 1 { "true" } else { "false" }) +
     "|" +
     offset.to_string()
-  (line, { storage, mutable: mutability == 1 })
+  (line, { storage, mutable: mutability == 1, })
 }
 
 ///|
 fn gcg2_valtype(
   r : Gc2Reader,
-  offset : Int,
-  tag : Int,
+  offset : Int32,
+  tag : Int32,
   b : Gcg2Builder,
 ) -> String raise @wasm.LfError {
   match tag {
@@ -598,7 +606,7 @@ fn gcg2_heaptype(r : Gc2Reader, b : Gcg2Builder) -> String raise @wasm.LfError {
     }
     _ => {
       let index = r.take_s33(first, offset)
-      b.pending_refs.push({ type_index: index })
+      b.pending_refs.push({ type_index: index, })
       "type#" + index.to_string()
     }
   }
@@ -649,7 +657,7 @@ fn gc_graph_report_lines(report : GcTypeGraphReport) -> Array[String] {
 }
 
 ///|
-fn gc_graph_report_field_count(report : GcTypeGraphReport) -> Int {
+fn gc_graph_report_field_count(report : GcTypeGraphReport) -> Int32 {
   let mut count = 0
   for type_def in report.types {
     count = count + type_def.fields.length()
@@ -663,21 +671,33 @@ pub fn GcGraphCheck::to_json(self : GcGraphCheck) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"module_sha256\": " + json_q(self.module_sha256) + ",\n")
   b.write_string("  \"graph_sha256\": " + json_q(self.graph_sha256) + ",\n")
   b.write_string("  \"second_sha256\": " + json_q(self.second_sha256) + ",\n")
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
   b.write_string(
-    "  \"expected_first_gc_offset\": " + int_or_null(self.expected_first_gc_offset) + ",\n",
+    "  \"expected_first_gc_offset\": " +
+    int_or_null(self.expected_first_gc_offset) +
+    ",\n",
   )
   b.write_string(
-    "  \"actual_first_gc_offset\": " + int_or_null(self.actual_first_gc_offset) + ",\n",
+    "  \"actual_first_gc_offset\": " +
+    int_or_null(self.actual_first_gc_offset) +
+    ",\n",
   )
-  b.write_string("  \"expected_types\": " + self.expected_types.to_string() + ",\n")
+  b.write_string(
+    "  \"expected_types\": " + self.expected_types.to_string() + ",\n",
+  )
   b.write_string("  \"actual_types\": " + self.actual_types.to_string() + ",\n")
-  b.write_string("  \"expected_fields\": " + self.expected_fields.to_string() + ",\n")
-  b.write_string("  \"actual_fields\": " + self.actual_fields.to_string() + ",\n")
+  b.write_string(
+    "  \"expected_fields\": " + self.expected_fields.to_string() + ",\n",
+  )
+  b.write_string(
+    "  \"actual_fields\": " + self.actual_fields.to_string() + ",\n",
+  )
   b.write_string("  \"mismatches\": [")
   let mut i = 0
   for item in self.mismatches {

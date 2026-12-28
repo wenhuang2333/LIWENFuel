@@ -16,7 +16,7 @@ pub const GC_PLAN_CHECK_SCHEMA_VERSION : String = "gc-plan-check-v1"
 /// 一处差异。
 pub(all) struct GcPlanMismatch {
   /// 站点序号；非站点差异为 `-1`
-  index : Int
+  index : Int32
   /// 差异字段：`site`、`instruction_count`、`static_precharge_total` 等
   field : String
   expected : String
@@ -32,20 +32,20 @@ pub(all) struct GcPlanCheck {
   plan_sha256 : String
   second_sha256 : String
   status : String
-  expected_sites : Int
-  actual_sites : Int
+  expected_sites : Int32
+  actual_sites : Int32
   mismatches : Array[GcPlanMismatch]
 }
 
 ///|
 priv struct Gc2Reader {
   bytes : Bytes
-  mut pos : Int
+  mut pos : Int32
 }
 
 ///|
 fn Gc2Reader::new(bytes : Bytes) -> Gc2Reader {
-  { bytes, pos: 0 }
+  { bytes, pos: 0, }
 }
 
 ///|
@@ -54,7 +54,7 @@ fn Gc2Reader::at_end(self : Gc2Reader) -> Bool {
 }
 
 ///|
-fn Gc2Reader::take_byte(self : Gc2Reader) -> Int raise @wasm.LfError {
+fn Gc2Reader::take_byte(self : Gc2Reader) -> Int32 raise @wasm.LfError {
   if self.pos >= self.bytes.length() {
     raise @wasm.LfError::Malformed("second GC scan: unexpected end", self.pos)
   }
@@ -64,15 +64,21 @@ fn Gc2Reader::take_byte(self : Gc2Reader) -> Int raise @wasm.LfError {
 }
 
 ///|
-fn Gc2Reader::take_bytes(self : Gc2Reader, n : Int) -> Unit raise @wasm.LfError {
+fn Gc2Reader::take_bytes(
+  self : Gc2Reader,
+  n : Int32,
+) -> Unit raise @wasm.LfError {
   if n < 0 || self.pos + n > self.bytes.length() {
-    raise @wasm.LfError::Malformed("second GC scan: truncated immediate", self.pos)
+    raise @wasm.LfError::Malformed(
+      "second GC scan: truncated immediate",
+      self.pos,
+    )
   }
   self.pos = self.pos + n
 }
 
 ///|
-fn Gc2Reader::take_u32(self : Gc2Reader) -> Int raise @wasm.LfError {
+fn Gc2Reader::take_u32(self : Gc2Reader) -> Int32 raise @wasm.LfError {
   let start = self.pos
   let mut result = 0
   let mut shift = 0
@@ -96,7 +102,10 @@ fn Gc2Reader::take_u32(self : Gc2Reader) -> Int raise @wasm.LfError {
 }
 
 ///|
-fn Gc2Reader::take_sleb(self : Gc2Reader, max_bytes : Int) -> Unit raise @wasm.LfError {
+fn Gc2Reader::take_sleb(
+  self : Gc2Reader,
+  max_bytes : Int32,
+) -> Unit raise @wasm.LfError {
   let start = self.pos
   let mut count = 0
   while true {
@@ -106,7 +115,9 @@ fn Gc2Reader::take_sleb(self : Gc2Reader, max_bytes : Int) -> Unit raise @wasm.L
       return
     }
     if count >= max_bytes {
-      raise @wasm.LfError::Malformed("second GC scan: signed LEB too long", start)
+      raise @wasm.LfError::Malformed(
+        "second GC scan: signed LEB too long", start,
+      )
     }
   }
 }
@@ -115,9 +126,9 @@ fn Gc2Reader::take_sleb(self : Gc2Reader, max_bytes : Int) -> Unit raise @wasm.L
 /// 跳过有符号 LEB33，返回非负值；用于块类型和堆类型的类型索引。
 fn Gc2Reader::take_s33(
   self : Gc2Reader,
-  first : Int,
-  start : Int,
-) -> Int raise @wasm.LfError {
+  first : Int32,
+  start : Int32,
+) -> Int32 raise @wasm.LfError {
   let mut value = first & 0x7F
   let mut last = first
   let mut shift = 7
@@ -142,9 +153,25 @@ fn Gc2Reader::take_s33(
 }
 
 ///|
-fn gc2_is_valtype(tag : Int) -> Bool {
+fn gc2_is_valtype(tag : Int32) -> Bool {
   match tag {
-    0x7F | 0x7E | 0x7D | 0x7C | 0x7B | 0x70 | 0x6F | 0x69 | 0x6A | 0x6B | 0x6C | 0x6D | 0x6E | 0x71 | 0x72 | 0x73 | 0x74 => true
+    0x7F
+    | 0x7E
+    | 0x7D
+    | 0x7C
+    | 0x7B
+    | 0x70
+    | 0x6F
+    | 0x69
+    | 0x6A
+    | 0x6B
+    | 0x6C
+    | 0x6D
+    | 0x6E
+    | 0x71
+    | 0x72
+    | 0x73
+    | 0x74 => true
     _ => false
   }
 }
@@ -154,7 +181,18 @@ fn gc2_skip_heaptype(r : Gc2Reader) -> Unit raise @wasm.LfError {
   let start = r.pos
   let first = r.take_byte()
   match first {
-    0x69 | 0x6A | 0x6B | 0x6C | 0x6D | 0x6E | 0x6F | 0x70 | 0x71 | 0x72 | 0x73 | 0x74 => ()
+    0x69
+    | 0x6A
+    | 0x6B
+    | 0x6C
+    | 0x6D
+    | 0x6E
+    | 0x6F
+    | 0x70
+    | 0x71
+    | 0x72
+    | 0x73
+    | 0x74 => ()
     _ => {
       let _ = r.take_s33(first, start)
     }
@@ -178,7 +216,7 @@ fn gc2_skip_valtype(r : Gc2Reader) -> Unit raise @wasm.LfError {
 ///|
 fn gc2_record_heaptype(
   text : String,
-  offset : Int,
+  offset : Int32,
   uses : Array[Gc2CoreTypeUse],
 ) -> Unit {
   if text.has_prefix("type#") {
@@ -198,7 +236,7 @@ fn gc2_record_heaptype(
         i = i + 1
       }
       if ok {
-        uses.push({ kind: "heaptype", value, offset })
+        uses.push({ kind: "heaptype", value, offset, })
       }
     }
   }
@@ -223,7 +261,7 @@ fn gc2_scan_blocktype(
     return
   }
   let value = r.take_s33(first, start)
-  uses.push({ kind: "blocktype", value, offset: start })
+  uses.push({ kind: "blocktype", value, offset: start, })
 }
 
 ///|
@@ -246,7 +284,7 @@ fn gc2_scan_valtype_use(
 
 ///|
 /// 第二实现的 GC 指令名表。
-fn gc2_name(sub : Int) -> String? {
+fn gc2_name(sub : Int32) -> String? {
   match sub {
     0x00 => Some("struct.new")
     0x01 => Some("struct.new_default")
@@ -285,7 +323,7 @@ fn gc2_name(sub : Int) -> String? {
 
 ///|
 /// 第二实现的成本绑定：返回 (来源, 操作数, 基价, 增量, 单位, 是否立即数计数)。
-fn gc2_cost(sub : Int) -> (String, String, Int, Int, String) {
+fn gc2_cost(sub : Int32) -> (String, String, Int32, Int32, String) {
   match sub {
     0x00 | 0x01 => ("static", "-", 3, 0, "none")
     0x02 | 0x03 | 0x04 | 0x05 => ("static", "-", 1, 0, "none")
@@ -307,15 +345,15 @@ fn gc2_cost(sub : Int) -> (String, String, Int, Int, String) {
 priv struct Gc2Imm {
   kind : String
   value : String
-  offset : Int
+  offset : Int32
 }
 
 ///|
 /// 第二实现观察到的一条 GC 指令。
 priv struct Gc2Use {
-  body_index : Int
-  offset : Int
-  subopcode : Int
+  body_index : Int32
+  offset : Int32
+  subopcode : Int32
   units : Int64?
   immediates : Array[Gc2Imm]
 }
@@ -324,87 +362,87 @@ priv struct Gc2Use {
 /// 第二实现观察到的一处 Core 指令类型引用。
 priv struct Gc2CoreTypeUse {
   kind : String
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 第二实现观察到的一处间接调用表索引。
 priv struct Gc2TableUse {
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 第二实现观察到的一条只使用表索引的引用类型指令。
 priv struct Gc2TableIndexUse {
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 第二实现观察到的一条 `table.init`。
 priv struct Gc2TableInitUse {
-  table_index : Int
-  elem_index : Int
-  offset : Int
+  table_index : Int32
+  elem_index : Int32
+  offset : Int32
 }
 
 ///|
 /// 第二实现观察到的一条 `table.copy`。
 priv struct Gc2TableCopyUse {
-  dest : Int
-  source : Int
-  offset : Int
+  dest : Int32
+  source : Int32
+  offset : Int32
 }
 
 ///|
 /// 第二实现观察到的一条元素段索引使用。
 priv struct Gc2ElemUse {
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 第二实现观察到的一条直接调用。
 priv struct Gc2CallUse {
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 第二实现观察到的一条全局索引使用。
 priv struct Gc2GlobalUse {
   kind : String
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 第二实现观察到的一条需要内存 0 的指令。
 priv struct Gc2MemoryUse {
-  offset : Int
+  offset : Int32
 }
 
 ///|
 /// 第二实现观察到的一条数据段索引使用。
 priv struct Gc2DataUse {
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 第二实现观察到的一条局部变量索引使用。
 priv struct Gc2LocalUse {
-  body_index : Int
-  value : Int
-  offset : Int
+  body_index : Int32
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 第二实现的一次代码节扫描结果。
 priv struct Gc2Scan {
-  bodies : Int
+  bodies : Int32
   uses : Array[Gc2Use]
   core_uses : Array[Gc2CoreTypeUse]
   table_uses : Array[Gc2TableUse]
@@ -418,17 +456,15 @@ priv struct Gc2Scan {
   data_uses : Array[Gc2DataUse]
   memory_uses : Array[Gc2MemoryUse]
   local_uses : Array[Gc2LocalUse]
-  local_counts : Array[Int]
-  data_count : Int
-  element_count : Int
+  local_counts : Array[Int32]
+  data_count : Int32
+  element_count : Int32
 }
 
 ///|
 /// 独立扫描代码节并重建站点、Core 指令类型引用、间接调用表索引、
 /// `ref.func` 函数索引与引用类型指令的表/元素段操作数。
-fn gc2_scan(
-  bytes : Bytes,
-) -> Gc2Scan raise @wasm.LfError {
+fn gc2_scan(bytes : Bytes) -> Gc2Scan raise @wasm.LfError {
   if bytes.length() > @wasm.MAX_MODULE_BYTES {
     raise @wasm.LfError::LimitExceeded("module size")
   }
@@ -440,7 +476,10 @@ fn gc2_scan(
   if magic0 != 0x00 || magic1 != 0x61 || magic2 != 0x73 || magic3 != 0x6D {
     raise @wasm.LfError::Malformed("second GC scan: bad magic", 0)
   }
-  let version = r.take_byte() | (r.take_byte() << 8) | (r.take_byte() << 16) | (r.take_byte() << 24)
+  let version = r.take_byte() |
+    (r.take_byte() << 8) |
+    (r.take_byte() << 16) |
+    (r.take_byte() << 24)
   if version != 1 {
     raise @wasm.LfError::Malformed("second GC scan: unsupported version", 4)
   }
@@ -457,10 +496,10 @@ fn gc2_scan(
   let data_uses : Array[Gc2DataUse] = []
   let memory_uses : Array[Gc2MemoryUse] = []
   let local_uses : Array[Gc2LocalUse] = []
-  let local_counts : Array[Int] = []
+  let local_counts : Array[Int32] = []
   let mut bodies = 0
   let mut data_count = 0
-  let mut data_declared : Int? = None
+  let mut data_declared : Int32? = None
   let mut data_count_offset = 0
   let mut data_segments = 0
   let mut data_present = false
@@ -481,32 +520,33 @@ fn gc2_scan(
       )
     }
     if id < 1 || id > 12 {
-      raise @wasm.LfError::Malformed("second GC scan: unknown section", section_start)
+      raise @wasm.LfError::Malformed(
+        "second GC scan: unknown section", section_start,
+      )
     }
     if id == 10 {
       if saw_code {
-        raise @wasm.LfError::Malformed("second GC scan: duplicate code section", section_start)
+        raise @wasm.LfError::Malformed(
+          "second GC scan: duplicate code section", section_start,
+        )
       }
       saw_code = true
       bodies = gc2_scan_code(
-        r, payload_start, size, uses, core_uses, table_uses, ref_func_uses,
-        table_index_uses, table_init_uses, table_copy_uses, elem_index_uses,
-        call_uses, global_uses, data_uses, memory_uses, local_uses,
-        local_counts,
+        r, payload_start, size, uses, core_uses, table_uses, ref_func_uses, table_index_uses,
+        table_init_uses, table_copy_uses, elem_index_uses, call_uses, global_uses,
+        data_uses, memory_uses, local_uses, local_counts,
       )
     } else if id == 9 {
       if size < 1 {
         raise @wasm.LfError::Malformed(
-          "second GC scan: empty segment count section",
-          section_start,
+          "second GC scan: empty segment count section", section_start,
         )
       }
       let count = r.take_u32()
       let consumed = r.pos - payload_start
       if consumed > size {
         raise @wasm.LfError::Malformed(
-          "second GC scan: segment count exceeds section",
-          payload_start,
+          "second GC scan: segment count exceeds section", payload_start,
         )
       }
       r.take_bytes(size - consumed)
@@ -542,7 +582,8 @@ fn gc2_scan(
       }
       if r.pos != payload_end {
         raise @wasm.LfError::Malformed(
-          "second GC scan: trailing bytes in data section", r.pos,
+          "second GC scan: trailing bytes in data section",
+          r.pos,
         )
       }
       data_segments = n
@@ -577,13 +618,11 @@ fn gc2_scan(
     Some(declared) =>
       if !data_present && declared != 0 {
         raise @wasm.LfError::Malformed(
-          "second GC scan: data count is non-zero but data section is absent",
-          data_count_offset,
+          "second GC scan: data count is non-zero but data section is absent", data_count_offset,
         )
       } else if data_present && declared != data_segments {
         raise @wasm.LfError::Malformed(
-          "second GC scan: data count and data section length mismatch",
-          data_count_offset,
+          "second GC scan: data count and data section length mismatch", data_count_offset,
         )
       }
     None => ()
@@ -612,8 +651,8 @@ fn gc2_scan(
 ///|
 fn gc2_scan_code(
   r : Gc2Reader,
-  base : Int,
-  size : Int,
+  base : Int32,
+  size : Int32,
   uses : Array[Gc2Use],
   core_uses : Array[Gc2CoreTypeUse],
   table_uses : Array[Gc2TableUse],
@@ -627,8 +666,8 @@ fn gc2_scan_code(
   data_uses : Array[Gc2DataUse],
   memory_uses : Array[Gc2MemoryUse],
   local_uses : Array[Gc2LocalUse],
-  local_counts : Array[Int],
-) -> Int raise @wasm.LfError {
+  local_counts : Array[Int32],
+) -> Int32 raise @wasm.LfError {
   let end = base + size
   let n = r.take_u32()
   let mut body_index = 0
@@ -637,7 +676,9 @@ fn gc2_scan_code(
     let body_start = r.pos
     let body_end = body_start + body_size
     if body_end > end {
-      raise @wasm.LfError::Malformed("second GC scan: body exceeds section", body_start)
+      raise @wasm.LfError::Malformed(
+        "second GC scan: body exceeds section", body_start,
+      )
     }
     let groups = r.take_u32()
     let mut declared_locals = 0
@@ -655,7 +696,7 @@ fn gc2_scan_code(
       g = g + 1
     }
     local_counts.push(declared_locals)
-    let frames : Array[Int] = []
+    let frames : Array[Int32] = []
     let mut closed = false
     while r.pos < body_end {
       let op_offset = r.pos
@@ -664,7 +705,11 @@ fn gc2_scan_code(
         let sub = r.take_u32()
         let imms : Array[Gc2Imm] = []
         let units = gc2_read_gc_immediates(
-          r, sub, op_offset, imms, Some(frames.length()),
+          r,
+          sub,
+          op_offset,
+          imms,
+          Some(frames.length()),
         )
         match gc2_name(sub) {
           Some(_) => ()
@@ -689,7 +734,9 @@ fn gc2_scan_code(
         }
       } else if opcode == 0x05 {
         if frames.length() == 0 || frames[frames.length() - 1] != 1 {
-          raise @wasm.LfError::Malformed("second GC scan: else outside if", op_offset)
+          raise @wasm.LfError::Malformed(
+            "second GC scan: else outside if", op_offset,
+          )
         }
         frames[frames.length() - 1] = 2
       } else if opcode == 0x0B {
@@ -698,25 +745,43 @@ fn gc2_scan_code(
         } else {
           if r.pos != body_end {
             raise @wasm.LfError::Malformed(
-              "second GC scan: trailing bytes after function end", r.pos,
+              "second GC scan: trailing bytes after function end",
+              r.pos,
             )
           }
           closed = true
         }
       } else {
         gc2_skip_core(
-          r, opcode, op_offset, core_uses, table_uses, ref_func_uses,
-          table_index_uses, table_init_uses, table_copy_uses, elem_index_uses,
-          call_uses, global_uses, data_uses, memory_uses, local_uses,
-          body_index, frames.length(),
+          r,
+          opcode,
+          op_offset,
+          core_uses,
+          table_uses,
+          ref_func_uses,
+          table_index_uses,
+          table_init_uses,
+          table_copy_uses,
+          elem_index_uses,
+          call_uses,
+          global_uses,
+          data_uses,
+          memory_uses,
+          local_uses,
+          body_index,
+          frames.length(),
         )
       }
       if r.pos > body_end {
-        raise @wasm.LfError::Malformed("second GC scan: instruction crosses body", op_offset)
+        raise @wasm.LfError::Malformed(
+          "second GC scan: instruction crosses body", op_offset,
+        )
       }
     }
     if r.pos != body_end {
-      raise @wasm.LfError::Malformed("second GC scan: body length mismatch", body_start)
+      raise @wasm.LfError::Malformed(
+        "second GC scan: body length mismatch", body_start,
+      )
     }
     if !closed {
       raise @wasm.LfError::Malformed(
@@ -734,10 +799,10 @@ fn gc2_scan_code(
 ///|
 fn gc2_read_gc_immediates(
   r : Gc2Reader,
-  sub : Int,
-  abs : Int,
+  sub : Int32,
+  abs : Int32,
   imms : Array[Gc2Imm],
-  label_limit : Int?,
+  label_limit : Int32?,
 ) -> Int64? raise @wasm.LfError {
   match sub {
     0x00 | 0x01 | 0x06 | 0x07 | 0x0B | 0x0C | 0x0D | 0x0E | 0x10 => {
@@ -753,7 +818,7 @@ fn gc2_read_gc_immediates(
       gc2_push_u32(r, "typeidx", imms)
       let at = r.pos
       let count = r.take_u32().to_int64()
-      imms.push({ kind: "u32", value: count.to_string(), offset: at })
+      imms.push({ kind: "u32", value: count.to_string(), offset: at, })
       Some(count)
     }
     0x09 | 0x12 => {
@@ -773,7 +838,7 @@ fn gc2_read_gc_immediates(
     }
     0x14 | 0x15 | 0x16 | 0x17 => {
       let (text, offset) = gc2_heaptype_text(r)
-      imms.push({ kind: "heaptype", value: text, offset })
+      imms.push({ kind: "heaptype", value: text, offset, })
       None
     }
     0x18 | 0x19 => {
@@ -782,7 +847,11 @@ fn gc2_read_gc_immediates(
       if flags > 3 {
         raise @wasm.LfError::Malformed("invalid cast flags", flags_offset)
       }
-      imms.push({ kind: "castflags", value: flags.to_string(), offset: flags_offset })
+      imms.push({
+        kind: "castflags",
+        value: flags.to_string(),
+        offset: flags_offset,
+      })
       let label_at = r.pos
       let label = r.take_u32()
       match label_limit {
@@ -794,15 +863,23 @@ fn gc2_read_gc_immediates(
           }
         None => ()
       }
-      imms.push({ kind: "labelidx", value: label.to_string(), offset: label_at })
+      imms.push({
+        kind: "labelidx",
+        value: label.to_string(),
+        offset: label_at,
+      })
       let (text1, offset1) = gc2_heaptype_text(r)
-      imms.push({ kind: "heaptype", value: text1, offset: offset1 })
+      imms.push({ kind: "heaptype", value: text1, offset: offset1, })
       let (text2, offset2) = gc2_heaptype_text(r)
-      imms.push({ kind: "heaptype", value: text2, offset: offset2 })
+      imms.push({ kind: "heaptype", value: text2, offset: offset2, })
       None
     }
     0x0F | 0x1A | 0x1B | 0x1C | 0x1D | 0x1E => None
-    _ => raise @wasm.LfError::Unsupported("GC unknown opcode 0xfb " + sub.to_string(), abs)
+    _ =>
+      raise @wasm.LfError::Unsupported(
+        "GC unknown opcode 0xfb " + sub.to_string(),
+        abs,
+      )
   }
 }
 
@@ -815,12 +892,12 @@ fn gc2_push_u32(
 ) -> Unit raise @wasm.LfError {
   let at = r.pos
   let value = r.take_u32()
-  imms.push({ kind, value: value.to_string(), offset: at })
+  imms.push({ kind, value: value.to_string(), offset: at, })
 }
 
 ///|
 /// 读一个堆类型并返回与清单一致的文本和绝对偏移。
-fn gc2_heaptype_text(r : Gc2Reader) -> (String, Int) raise @wasm.LfError {
+fn gc2_heaptype_text(r : Gc2Reader) -> (String, Int32) raise @wasm.LfError {
   let start = r.pos
   let first = r.take_byte()
   let name = match first {
@@ -844,8 +921,8 @@ fn gc2_heaptype_text(r : Gc2Reader) -> (String, Int) raise @wasm.LfError {
 ///|
 fn gc2_skip_core(
   r : Gc2Reader,
-  opcode : Int,
-  offset : Int,
+  opcode : Int32,
+  offset : Int32,
   core_uses : Array[Gc2CoreTypeUse],
   table_uses : Array[Gc2TableUse],
   ref_func_uses : Array[Gc2RefFuncUse],
@@ -858,8 +935,8 @@ fn gc2_skip_core(
   data_uses : Array[Gc2DataUse],
   memory_uses : Array[Gc2MemoryUse],
   local_uses : Array[Gc2LocalUse],
-  body_index : Int,
-  labels : Int,
+  body_index : Int32,
+  labels : Int32,
 ) -> Unit raise @wasm.LfError {
   match opcode {
     0x00 | 0x01 | 0x05 | 0x0B | 0x0F | 0x1A | 0x1B | 0xD1 | 0xD3 | 0xD4 => ()
@@ -876,38 +953,38 @@ fn gc2_skip_core(
     0x10 | 0x12 => {
       let at = r.pos
       let value = r.take_u32()
-      call_uses.push({ value, offset: at })
+      call_uses.push({ value, offset: at, })
     }
     0x20 | 0x21 | 0x22 => {
       let at = r.pos
       let value = r.take_u32()
-      local_uses.push({ body_index, value, offset: at })
+      local_uses.push({ body_index, value, offset: at, })
     }
     0x23 | 0x24 => {
       let at = r.pos
       let value = r.take_u32()
       global_uses.push({
-        kind: if opcode == 0x23 { "global.get" } else { "global.set" },
+        kind: if opcode == 0x23 {
+          "global.get"
+        } else {
+          "global.set"
+        },
         value,
         offset: at,
       })
     }
     0x25 | 0x26 => {
       let table_index = r.take_u32()
-      table_index_uses.push({ value: table_index, offset })
+      table_index_uses.push({ value: table_index, offset, })
     }
     0xD2 => {
       let value = r.take_u32()
-      ref_func_uses.push({ value, offset })
+      ref_func_uses.push({ value, offset, })
     }
     0x14 | 0x15 => {
       let at = r.pos
       let type_index = r.take_u32()
-      core_uses.push({
-        kind: "call-ref",
-        value: type_index,
-        offset: at,
-      })
+      core_uses.push({ kind: "call-ref", value: type_index, offset: at, })
     }
     0x0E => {
       let n = r.take_u32()
@@ -927,15 +1004,8 @@ fn gc2_skip_core(
       let at = r.pos
       let type_index = r.take_u32()
       let table_index = r.take_u32()
-      core_uses.push({
-        kind: "call-indirect",
-        value: type_index,
-        offset: at,
-      })
-      table_uses.push({
-        value: table_index,
-        offset,
-      })
+      core_uses.push({ kind: "call-indirect", value: type_index, offset: at, })
+      table_uses.push({ value: table_index, offset, })
     }
     0x1C => {
       let n = r.take_u32()
@@ -945,7 +1015,29 @@ fn gc2_skip_core(
         i = i + 1
       }
     }
-    0x28 | 0x29 | 0x2A | 0x2B | 0x2C | 0x2D | 0x2E | 0x2F | 0x30 | 0x31 | 0x32 | 0x33 | 0x34 | 0x35 | 0x36 | 0x37 | 0x38 | 0x39 | 0x3A | 0x3B | 0x3C | 0x3D | 0x3E => {
+    0x28
+    | 0x29
+    | 0x2A
+    | 0x2B
+    | 0x2C
+    | 0x2D
+    | 0x2E
+    | 0x2F
+    | 0x30
+    | 0x31
+    | 0x32
+    | 0x33
+    | 0x34
+    | 0x35
+    | 0x36
+    | 0x37
+    | 0x38
+    | 0x39
+    | 0x3A
+    | 0x3B
+    | 0x3C
+    | 0x3D
+    | 0x3E => {
       let _ = r.take_u32()
       let _ = r.take_u32()
       memory_uses.push({ offset, })
@@ -965,11 +1057,11 @@ fn gc2_skip_core(
     0xFC => {
       let sub = r.take_u32()
       gc2_skip_fc(
-        r, sub, offset, table_index_uses, table_init_uses, table_copy_uses,
-        elem_index_uses, data_uses, memory_uses,
+        r, sub, offset, table_index_uses, table_init_uses, table_copy_uses, elem_index_uses,
+        data_uses, memory_uses,
       )
     }
-    _ => {
+    _ =>
       if opcode >= 0x45 && opcode <= 0xC4 {
         ()
       } else {
@@ -978,15 +1070,14 @@ fn gc2_skip_core(
           offset,
         )
       }
-    }
   }
 }
 
 ///|
 fn gc2_skip_fc(
   r : Gc2Reader,
-  sub : Int,
-  offset : Int,
+  sub : Int32,
+  offset : Int32,
   table_index_uses : Array[Gc2TableIndexUse],
   table_init_uses : Array[Gc2TableInitUse],
   table_copy_uses : Array[Gc2TableCopyUse],
@@ -999,14 +1090,14 @@ fn gc2_skip_fc(
     0x08 => {
       let at = r.pos
       let value = r.take_u32()
-      data_uses.push({ value, offset: at })
+      data_uses.push({ value, offset: at, })
       let _ = r.take_byte()
       memory_uses.push({ offset, })
     }
     0x09 => {
       let at = r.pos
       let value = r.take_u32()
-      data_uses.push({ value, offset: at })
+      data_uses.push({ value, offset: at, })
     }
     0x0A => {
       let _ = r.take_byte()
@@ -1020,20 +1111,20 @@ fn gc2_skip_fc(
     0x0C => {
       let elem_index = r.take_u32()
       let table_index = r.take_u32()
-      table_init_uses.push({ table_index, elem_index, offset })
+      table_init_uses.push({ table_index, elem_index, offset, })
     }
     0x0D => {
       let elem_index = r.take_u32()
-      elem_index_uses.push({ value: elem_index, offset })
+      elem_index_uses.push({ value: elem_index, offset, })
     }
     0x0E => {
       let dest = r.take_u32()
       let source = r.take_u32()
-      table_copy_uses.push({ dest, source, offset })
+      table_copy_uses.push({ dest, source, offset, })
     }
     0x0F | 0x10 | 0x11 => {
       let table_index = r.take_u32()
-      table_index_uses.push({ value: table_index, offset })
+      table_index_uses.push({ value: table_index, offset, })
     }
     _ =>
       raise @wasm.LfError::Unsupported(
@@ -1044,7 +1135,7 @@ fn gc2_skip_fc(
 }
 
 ///|
-fn gc2_hex(value : Int) -> String {
+fn gc2_hex(value : Int32) -> String {
   let chars = "0123456789abcdef"
   let hi = (value >> 4) & 0x0F
   let lo = value & 0x0F
@@ -1058,7 +1149,7 @@ fn gc2_hex(value : Int) -> String {
 /// 第二实现重建的站点规范行与汇总。
 fn gc2_site_lines(
   uses : Array[Gc2Use],
-) -> (Array[String], Int, Int, Int, Int64, Bool) {
+) -> (Array[String], Int32, Int32, Int32, Int64, Bool) {
   let lines : Array[String] = []
   let mut static_sites = 0
   let mut immediate_sites = 0
@@ -1070,7 +1161,8 @@ fn gc2_site_lines(
       Some(value) => value
       None => "unknown"
     }
-    let (checkpoint, units_text, cost_text, operand_text) = if source == "static" {
+    let (checkpoint, units_text, cost_text, operand_text) = if source ==
+      "static" {
       static_sites = static_sites + 1
       ("precharge", "-", base.to_int64().to_string(), "-")
     } else if source == "immediate-count" {
@@ -1124,7 +1216,14 @@ fn gc2_site_lines(
       "|false",
     )
   }
-  (lines, static_sites, immediate_sites, dynamic_sites, total, dynamic_sites == 0)
+  (
+    lines,
+    static_sites,
+    immediate_sites,
+    dynamic_sites,
+    total,
+    dynamic_sites == 0,
+  )
 }
 
 ///|
@@ -1192,7 +1291,7 @@ pub fn gc_plan_check_for(
   profile_version : String,
 ) -> GcPlanCheck raise @wasm.LfError {
   if profile_version != GC_PROFILE_VERSION &&
-      profile_version != GC_PROFILE_V1_VERSION {
+    profile_version != GC_PROFILE_V1_VERSION {
     raise @wasm.LfError::Unsupported(
       "unknown GC profile: " + profile_version,
       -1,
@@ -1202,7 +1301,14 @@ pub fn gc_plan_check_for(
   let scan = gc2_scan(bytes)
   let bodies = scan.bodies
   let uses = scan.uses
-  let (second_lines, static_sites, immediate_sites, dynamic_sites, total, complete) = gc2_site_lines(uses)
+  let (
+    second_lines,
+    static_sites,
+    immediate_sites,
+    dynamic_sites,
+    total,
+    complete,
+  ) = gc2_site_lines(uses)
   let status = if second_lines.length() == 0 {
     "no-gc-instructions"
   } else if dynamic_sites > 0 {
@@ -1231,7 +1337,7 @@ pub fn gc_plan_check_for(
     let expected = if i < n { first_lines[i] } else { "-" }
     let actual = if i < m { second_lines[i] } else { "-" }
     if expected != actual {
-      mismatches.push({ index: i, field: "site", expected, actual })
+      mismatches.push({ index: i, field: "site", expected, actual, })
     }
     i = i + 1
   }
@@ -1287,8 +1393,16 @@ pub fn gc_plan_check_for(
     mismatches.push({
       index: -1,
       field: "static_complete",
-      expected: if plan.static_complete { "true" } else { "false" },
-      actual: if complete { "true" } else { "false" },
+      expected: if plan.static_complete {
+        "true"
+      } else {
+        "false"
+      },
+      actual: if complete {
+        "true"
+      } else {
+        "false"
+      },
     })
   }
   if plan.instruction_count != m {
@@ -1307,14 +1421,21 @@ pub fn gc_plan_check_for(
       actual: "false",
     })
   }
-  let second_canonical = "gc-second-plan-v1\n" + module_sha + "\n" + second_lines.join("\n")
+  let second_canonical = "gc-second-plan-v1\n" +
+    module_sha +
+    "\n" +
+    second_lines.join("\n")
   {
     schema_version: GC_PLAN_CHECK_SCHEMA_VERSION,
     profile_version,
     module_sha256: module_sha,
     plan_sha256: plan.plan_sha256,
     second_sha256: @cert.sha256_hex(@utf8.encode(second_canonical)),
-    status: if mismatches.length() == 0 { "verified" } else { "mismatch" },
+    status: if mismatches.length() == 0 {
+      "verified"
+    } else {
+      "mismatch"
+    },
     expected_sites: n,
     actual_sites: m,
     mismatches,
@@ -1327,12 +1448,16 @@ pub fn GcPlanCheck::to_json(self : GcPlanCheck) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"module_sha256\": " + json_q(self.module_sha256) + ",\n")
   b.write_string("  \"plan_sha256\": " + json_q(self.plan_sha256) + ",\n")
   b.write_string("  \"second_sha256\": " + json_q(self.second_sha256) + ",\n")
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
-  b.write_string("  \"expected_sites\": " + self.expected_sites.to_string() + ",\n")
+  b.write_string(
+    "  \"expected_sites\": " + self.expected_sites.to_string() + ",\n",
+  )
   b.write_string("  \"actual_sites\": " + self.actual_sites.to_string() + ",\n")
   b.write_string("  \"mismatches\": [")
   let mut i = 0
@@ -1410,7 +1535,10 @@ fn gc2_scan_element_types(
   if m0 != 0x00 || m1 != 0x61 || m2 != 0x73 || m3 != 0x6D {
     raise @wasm.LfError::Malformed("second GC scan: bad magic", 0)
   }
-  let version = r.take_byte() | (r.take_byte() << 8) | (r.take_byte() << 16) | (r.take_byte() << 24)
+  let version = r.take_byte() |
+    (r.take_byte() << 8) |
+    (r.take_byte() << 16) |
+    (r.take_byte() << 24)
   if version != 1 {
     raise @wasm.LfError::Malformed("second GC scan: unsupported version", 4)
   }
@@ -1431,14 +1559,15 @@ fn gc2_scan_element_types(
       )
     }
     if id < 1 || id > 12 {
-      raise @wasm.LfError::Malformed("second GC scan: unknown section", section_start)
+      raise @wasm.LfError::Malformed(
+        "second GC scan: unknown section", section_start,
+      )
     }
     if id == 9 {
       let payload_end = payload_start + size
       if payload_end > bytes.length() {
         raise @wasm.LfError::Malformed(
-          "second GC scan: element section exceeds module",
-          payload_start,
+          "second GC scan: element section exceeds module", payload_start,
         )
       }
       let n = r.take_u32()
@@ -1498,27 +1627,21 @@ fn gc2_scan_element_types(
           let text = gc2_reftype_text(r)
           gc2_shape_expr_vec(r, uses)
           types.push(text)
-          decls.push({
-            table_index,
-            element_type: text,
-            offset: table_off,
-          })
+          decls.push({ table_index, element_type: text, offset: table_off, })
         } else if flags == 7 {
           let text = gc2_reftype_text(r)
           gc2_shape_expr_vec(r, uses)
           types.push(text)
         } else {
           raise @wasm.LfError::Malformed(
-            "second GC scan: bad element flags",
-            flags_start,
+            "second GC scan: bad element flags", flags_start,
           )
         }
         i = i + 1
       }
       if r.pos > payload_end {
         raise @wasm.LfError::Malformed(
-          "second GC scan: element section overrun",
-          payload_start,
+          "second GC scan: element section overrun", payload_start,
         )
       }
       r.pos = payload_end

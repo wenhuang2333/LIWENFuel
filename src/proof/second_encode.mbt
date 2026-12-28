@@ -8,7 +8,7 @@
 /// 后的函数体和擦除摘要重新编码，再与验证器的结果逐字节比较。
 
 ///|
-fn second_push_uleb(out : Array[Byte], value : Int) -> Unit {
+fn second_push_uleb(out : Array[Byte], value : Int32) -> Unit {
   let mut v = value.reinterpret_as_uint()
   while true {
     let b = (v & 0x7FU).reinterpret_as_int()
@@ -22,7 +22,7 @@ fn second_push_uleb(out : Array[Byte], value : Int) -> Unit {
 }
 
 ///|
-fn second_push_sleb32(out : Array[Byte], value : Int) -> Unit {
+fn second_push_sleb32(out : Array[Byte], value : Int32) -> Unit {
   let mut v = value
   while true {
     let b = v & 0x7F
@@ -64,11 +64,10 @@ fn second_encode_instr(instr : @wasm.Instr) -> Bytes {
     @wasm.Imm::None => ()
     @wasm.Imm::U32(v) => second_push_uleb(out, v)
     @wasm.Imm::BlockType(b) => out.push(b)
-    @wasm.Imm::BlockTypeBytes(bytes) => {
+    @wasm.Imm::BlockTypeBytes(bytes) =>
       for b in bytes.to_array() {
         out.push(b)
       }
-    }
     @wasm.Imm::BlockTypeIdx(i) => second_push_sleb32(out, i)
     @wasm.Imm::Idx(i) => second_push_uleb(out, i)
     @wasm.Imm::Idx2(a, b) => {
@@ -111,24 +110,22 @@ fn second_encode_instr(instr : @wasm.Instr) -> Bytes {
       second_push_uleb(out, table)
     }
     @wasm.Imm::RefType(b) => out.push(b)
-    @wasm.Imm::HeapType(v) => {
+    @wasm.Imm::HeapType(v) =>
       if v < 0 {
         out.push((-v).to_byte())
       } else {
         second_push_sleb32(out, v)
       }
-    }
     @wasm.Imm::ValTypes(types) => {
       second_push_uleb(out, types.length())
       for t in types {
         out.push(t)
       }
     }
-    @wasm.Imm::SelectTypeBytes(bytes) => {
+    @wasm.Imm::SelectTypeBytes(bytes) =>
       for b in bytes.to_array() {
         out.push(b)
       }
-    }
     @wasm.Imm::BrOnCast(flags, label, source, target) => {
       out.push(flags.to_byte())
       second_push_uleb(out, label)
@@ -175,7 +172,7 @@ fn second_encode_name(out : Array[Byte], name : String) -> Unit {
 }
 
 ///|
-fn second_push_section(out : Array[Byte], id : Int, payload : Bytes) -> Unit {
+fn second_push_section(out : Array[Byte], id : Int32, payload : Bytes) -> Unit {
   out.push(id.to_byte())
   second_push_uleb(out, payload.length())
   for b in payload.to_array() {

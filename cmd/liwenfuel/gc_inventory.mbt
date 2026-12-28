@@ -60,7 +60,12 @@ async fn cmd_gc_inventory(argv : Array[String]) -> Int32 {
         print_gc_inventory_summary(report)
       }
     }
-    _ => if opts.json { println(text) } else { print_gc_inventory_summary(report) }
+    _ =>
+      if opts.json {
+        println(text)
+      } else {
+        print_gc_inventory_summary(report)
+      }
   }
   0
 }
@@ -69,7 +74,9 @@ async fn cmd_gc_inventory(argv : Array[String]) -> Int32 {
 fn print_gc_inventory_summary(
   report : @gcprofile.GcInstructionInventoryReport,
 ) -> Unit {
-  println("gc-inventory: " + report.status + " (" + report.profile_version + ")")
+  println(
+    "gc-inventory: " + report.status + " (" + report.profile_version + ")",
+  )
   println("  module_sha256=" + report.module_sha256)
   println(
     "  bodies=" +

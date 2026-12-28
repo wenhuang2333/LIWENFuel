@@ -20,9 +20,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CALIBRATE = ROOT / "script/calibrate.py"
 TREND = ROOT / "script/calibration_trend.py"
-OBSERVATORY_SCHEMA = ROOT / "docs/schema/calibration-observatory.schema.json"
-TREND_SCHEMA = ROOT / "docs/schema/calibration-trend.schema.json"
-EVIDENCE = ROOT / "docs/evidence"
+OBSERVATORY_SCHEMA = ROOT / "contracts/schemas/calibration-observatory.schema.json"
+TREND_SCHEMA = ROOT / "contracts/schemas/calibration-trend.schema.json"
+EVIDENCE = ROOT / "_build/evidence"
 OBSERVATORY = EVIDENCE / "calibration-observatory.json"
 PREVIOUS = EVIDENCE / "calibration-observatory-first.json"
 TREND_RECORD = EVIDENCE / "calibration-trend.json"

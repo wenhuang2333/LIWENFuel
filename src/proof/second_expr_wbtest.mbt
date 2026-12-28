@@ -8,12 +8,12 @@
 ///|
 test "second expression parser matches symbolic canonical form and digest" {
   let text = "(100 + (ceil_div(n0, 8) * 20))"
-  let second = second_parse_expr(text) catch {
+  let second = try second_parse_expr(text) catch {
     _ => abort("second parser must accept the canonical expression")
   } noraise {
     e => e
   }
-  let first = @symbolic.parse_expr(text) catch {
+  let first = try @symbolic.parse_expr(text) catch {
     _ => abort("symbolic parser must accept the canonical expression")
   } noraise {
     e => e
@@ -29,14 +29,14 @@ test "second expression parser matches symbolic canonical form and digest" {
 ///|
 test "second expression supports subtraction" {
   let text = "(10 - n0)"
-  let second = second_parse_expr(text) catch {
+  let second = try second_parse_expr(text) catch {
     _ => abort("second parser must accept subtraction")
   } noraise {
     e => e
   }
   assert_eq(second_canonical(second), text)
   assert_eq(second_expr_params(second)[0], 0)
-  let value = second_eval(second, [4L]) catch {
+  let value = try second_eval(second, [4L]) catch {
     _ => abort("4 is within 10 - n0")
   } noraise {
     v => v
@@ -68,19 +68,25 @@ test "second constraints match symbolic canonical text and digest" {
     None => abort("second parser must accept canonical constraints")
   }
   let first : Array[@symbolic.ParamConstraint] = [
-    { param_index: 0, lo: 0L, hi: 8L },
-    { param_index: 1, lo: 3L, hi: 7L },
+    { param_index: 0, lo: 0L, hi: 8L, },
+    { param_index: 1, lo: 3L, hi: 7L, },
   ]
   assert_eq(second_constraints_canonical(second), text)
-  assert_eq(second_constraints_canonical(second), @symbolic.constraints_canonical(first))
-  assert_eq(second_constraints_sha256(second), @symbolic.constraints_sha256(first))
+  assert_eq(
+    second_constraints_canonical(second),
+    @symbolic.constraints_canonical(first),
+  )
+  assert_eq(
+    second_constraints_sha256(second),
+    @symbolic.constraints_sha256(first),
+  )
 }
 
 ///|
 test "second constraint canonicalization takes the tightest interval" {
   let cs : Array[SecondConstraint] = [
-    { param_index: 0, lo: 0L, hi: 9L },
-    { param_index: 0, lo: 3L, hi: 5L },
+    { param_index: 0, lo: 0L, hi: 9L, },
+    { param_index: 0, lo: 3L, hi: 5L, },
   ]
   assert_eq(second_constraints_canonical(cs), "n0 in [3, 5]\n")
 }
@@ -88,18 +94,18 @@ test "second constraint canonicalization takes the tightest interval" {
 ///|
 test "second domain preparation matches the generator" {
   let cs : Array[SecondConstraint] = [
-    { param_index: 0, lo: 0L, hi: 8L },
-    { param_index: 1, lo: 2L, hi: 6L },
+    { param_index: 0, lo: 0L, hi: 8L, },
+    { param_index: 1, lo: 2L, hi: 6L, },
   ]
   let types : Array[Byte] = [b'\x7F', b'\x7F']
-  let second = second_prepare_domain(types, cs, [0]) catch {
+  let second = try second_prepare_domain(types, cs, [0]) catch {
     _ => abort("second domain must be non-empty")
   } noraise {
     d => d
   }
   let first_cs : Array[@symbolic.ParamConstraint] = [
-    { param_index: 0, lo: 0L, hi: 8L },
-    { param_index: 1, lo: 2L, hi: 6L },
+    { param_index: 0, lo: 0L, hi: 8L, },
+    { param_index: 1, lo: 2L, hi: 6L, },
   ]
   let first = try prepare_bound_domain(types, first_cs, [0]) catch {
     _ => abort("generator domain must be non-empty")
@@ -116,7 +122,7 @@ test "second domain preparation matches the generator" {
 
 ///|
 test "second domain rejects an unconstrained cost parameter" {
-  let cs : Array[SecondConstraint] = [{ param_index: 1, lo: 0L, hi: 8L }]
+  let cs : Array[SecondConstraint] = [{ param_index: 1, lo: 0L, hi: 8L, }]
   let rejected = try second_prepare_domain([b'\x7F', b'\x7F'], cs, [0]) catch {
     _ => true
   } noraise {

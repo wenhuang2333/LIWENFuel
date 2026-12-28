@@ -20,6 +20,7 @@ pub(all) enum Feature {
   /// 尾调用（0x12/0x13）
   TailCall
 }
+
 ///|
 /// 立即数种类。决定解码器在操作码之后还要读多少字节。
 pub(all) enum ImmKind {
@@ -88,7 +89,7 @@ pub(all) struct OpInfo {
   name : String
   /// 规范操作码。单字节指令为其值；0xFC 前缀指令为 `0xFC00 + 子操作码`；
   /// 0xFD/0xFE/0xFB 前缀的指令不被支持（fail-closed），不出现在表中
-  opcode : Int
+  opcode : Int32
   /// 立即数种类
   imm : ImmKind
   /// 所属特性

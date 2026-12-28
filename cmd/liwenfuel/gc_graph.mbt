@@ -25,11 +25,15 @@ async fn cmd_gc_type_graph(argv : Array[String]) -> Int32 {
   }
   let report = try @gcprofile.gc_type_graph_report(bytes) catch {
     @wasm.LfError::Malformed(reason, offset) => {
-      eprintln("gc-type-graph: LF-E001 " + reason + " at byte " + offset.to_string())
+      eprintln(
+        "gc-type-graph: LF-E001 " + reason + " at byte " + offset.to_string(),
+      )
       return 2
     }
     @wasm.LfError::Unsupported(reason, offset) => {
-      eprintln("gc-type-graph: LF-E002 " + reason + " at byte " + offset.to_string())
+      eprintln(
+        "gc-type-graph: LF-E002 " + reason + " at byte " + offset.to_string(),
+      )
       return 2
     }
     @wasm.LfError::LimitExceeded(reason) => {
@@ -56,14 +60,21 @@ async fn cmd_gc_type_graph(argv : Array[String]) -> Int32 {
         print_gc_type_graph_summary(report)
       }
     }
-    _ => if opts.json { println(text) } else { print_gc_type_graph_summary(report) }
+    _ =>
+      if opts.json {
+        println(text)
+      } else {
+        print_gc_type_graph_summary(report)
+      }
   }
   0
 }
 
 ///|
 fn print_gc_type_graph_summary(report : @gcprofile.GcTypeGraphReport) -> Unit {
-  println("gc-type-graph: " + report.status + " (" + report.profile_version + ")")
+  println(
+    "gc-type-graph: " + report.status + " (" + report.profile_version + ")",
+  )
   println("  module_sha256=" + report.module_sha256)
   println(
     "  types=" +
@@ -104,7 +115,7 @@ fn gc_bool_text(value : Bool) -> String {
 }
 
 ///|
-fn gc_int_text(value : Int?) -> String {
+fn gc_int_text(value : Int32?) -> String {
   match value {
     Some(value) => value.to_string()
     None => "-"

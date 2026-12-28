@@ -15,16 +15,16 @@ pub const CONTRACT_SCHEMA_VERSION : String = "contract-description-v1"
 pub const CONTRACT_CANONICALIZATION : String = "wit-canonical-v1"
 
 ///|
-pub const CONTRACT_MAX_BYTES : Int = 1048576
+pub const CONTRACT_MAX_BYTES : Int32 = 1048576
 
 ///|
-pub const CONTRACT_MAX_FIELD_BYTES : Int = 8192
+pub const CONTRACT_MAX_FIELD_BYTES : Int32 = 8192
 
 ///|
-pub const CONTRACT_MAX_WORLDS : Int = 1000
+pub const CONTRACT_MAX_WORLDS : Int32 = 1000
 
 ///|
-pub const CONTRACT_MAX_ITEMS : Int = 10000
+pub const CONTRACT_MAX_ITEMS : Int32 = 10000
 
 ///|
 pub(all) struct ContractPackage {
@@ -81,7 +81,9 @@ pub(all) suberror ContractError {
 pub fn parse_contract(text : String) -> ContractDescription raise ContractError {
   if @utf8.encode(text).length() > CONTRACT_MAX_BYTES {
     raise ContractError::ContractResourceLimit(
-      "contract description exceeds " + CONTRACT_MAX_BYTES.to_string() + " bytes",
+      "contract description exceeds " +
+      CONTRACT_MAX_BYTES.to_string() +
+      " bytes",
     )
   }
   let value = try @json.parse(text, reject_duplicate_keys=true) catch {
@@ -91,13 +93,13 @@ pub fn parse_contract(text : String) -> ContractDescription raise ContractError 
   }
   let top = match value {
     Object(fields) => fields
-    _ => raise ContractError::ContractMalformed("contract must be a JSON object")
+    _ =>
+      raise ContractError::ContractMalformed("contract must be a JSON object")
   }
   require_keys(
     top,
     [
-      "schema_version", "canonicalization", "package", "types", "dependencies",
-      "worlds",
+      "schema_version", "canonicalization", "package", "types", "dependencies", "worlds",
     ],
     "contract",
   )
@@ -128,7 +130,9 @@ pub fn parse_contract(text : String) -> ContractDescription raise ContractError 
 }
 
 ///|
-fn parse_package(fields : Map[String, Json]) -> ContractPackage raise ContractError {
+fn parse_package(
+  fields : Map[String, Json],
+) -> ContractPackage raise ContractError {
   require_keys(fields, ["namespace", "name", "version"], "contract.package")
   {
     ns: require_string(fields, "namespace", "contract.package"),
@@ -147,7 +151,10 @@ fn parse_types(items : Array[Json]) -> Array[ContractType] raise ContractError {
   for item in items {
     let f = match item {
       Object(inner) => inner
-      _ => raise ContractError::ContractMalformed("contract.types entry is not an object")
+      _ =>
+        raise ContractError::ContractMalformed(
+          "contract.types entry is not an object",
+        )
     }
     require_keys(f, ["name", "definition"], "contract.types entry")
     let name = require_string(f, "name", "contract.types entry")
@@ -165,16 +172,19 @@ fn parse_dependencies(
   items : Array[Json],
 ) -> Array[ContractDependency] raise ContractError {
   if items.length() > CONTRACT_MAX_ITEMS {
-    raise ContractError::ContractResourceLimit("contract has too many dependencies")
+    raise ContractError::ContractResourceLimit(
+      "contract has too many dependencies",
+    )
   }
   let out : Array[ContractDependency] = []
   let names : Array[String] = []
   for item in items {
     let f = match item {
       Object(inner) => inner
-      _ => raise ContractError::ContractMalformed(
-        "contract.dependencies entry is not an object",
-      )
+      _ =>
+        raise ContractError::ContractMalformed(
+          "contract.dependencies entry is not an object",
+        )
     }
     require_keys(f, ["name", "contract_sha256"], "contract.dependencies entry")
     let name = require_string(f, "name", "contract.dependencies entry")
@@ -182,9 +192,7 @@ fn parse_dependencies(
     out.push({
       name,
       contract_sha256: require_hex64(
-        f,
-        "contract_sha256",
-        "contract.dependencies entry",
+        f, "contract_sha256", "contract.dependencies entry",
       ),
     })
   }
@@ -192,7 +200,9 @@ fn parse_dependencies(
 }
 
 ///|
-fn parse_worlds(items : Array[Json]) -> Array[ContractWorld] raise ContractError {
+fn parse_worlds(
+  items : Array[Json],
+) -> Array[ContractWorld] raise ContractError {
   if items.length() > CONTRACT_MAX_WORLDS {
     raise ContractError::ContractResourceLimit("contract has too many worlds")
   }
@@ -204,7 +214,10 @@ fn parse_worlds(items : Array[Json]) -> Array[ContractWorld] raise ContractError
   for item in items {
     let f = match item {
       Object(inner) => inner
-      _ => raise ContractError::ContractMalformed("contract.worlds entry is not an object")
+      _ =>
+        raise ContractError::ContractMalformed(
+          "contract.worlds entry is not an object",
+        )
     }
     require_keys(f, ["name", "imports", "exports"], "contract.worlds entry")
     let name = require_string(f, "name", "contract.worlds entry")
@@ -233,16 +246,17 @@ fn parse_items(items : Array[Json]) -> Array[ContractItem] raise ContractError {
     require_keys(f, ["name", "signature"], "world item")
     let name = require_string(f, "name", "world item")
     require_unique(names, name, "world item")
-    out.push({
-      name,
-      signature: require_string(f, "signature", "world item"),
-    })
+    out.push({ name, signature: require_string(f, "signature", "world item"), })
   }
   out
 }
 
 ///|
-fn require_unique(names : Array[String], name : String, what : String) -> Unit raise ContractError {
+fn require_unique(
+  names : Array[String],
+  name : String,
+  what : String,
+) -> Unit raise ContractError {
   for existing in names {
     if existing == name {
       raise ContractError::ContractMalformed("duplicate " + what + ": " + name)
@@ -254,7 +268,9 @@ fn require_unique(names : Array[String], name : String, what : String) -> Unit r
 ///|
 /// 规范编码。每个字段带 UTF-8 字节长度前缀，数组按名称的字节序排序，
 /// 因此输入 JSON 的键顺序、数组顺序和空白不影响结果。
-pub fn ContractDescription::canonical_body(self : ContractDescription) -> String {
+pub fn ContractDescription::canonical_body(
+  self : ContractDescription,
+) -> String {
   let b = StringBuilder()
   b.write_string("lf-contract-v1\n")
   add_field(b, "schema", self.schema_version)
@@ -359,7 +375,7 @@ fn sorted_items(items : Array[ContractItem]) -> Array[ContractItem] {
 }
 
 ///|
-fn compare_name(a : String, b : String) -> Int {
+fn compare_name(a : String, b : String) -> Int32 {
   let x = @utf8.encode(a)
   let y = @utf8.encode(b)
   let n = if x.length() < y.length() { x.length() } else { y.length() }
@@ -382,7 +398,10 @@ fn require_keys(
 ) -> Unit raise ContractError {
   if fields.length() != keys.length() {
     raise ContractError::ContractMalformed(
-      what + " has " + fields.length().to_string() + " fields, expected " +
+      what +
+      " has " +
+      fields.length().to_string() +
+      " fields, expected " +
       keys.length().to_string(),
     )
   }
@@ -401,7 +420,10 @@ fn require_object(
 ) -> Map[String, Json] raise ContractError {
   match fields.get(key) {
     Some(Object(inner)) => inner
-    _ => raise ContractError::ContractMalformed(what + "." + key + " must be an object")
+    _ =>
+      raise ContractError::ContractMalformed(
+        what + "." + key + " must be an object",
+      )
   }
 }
 
@@ -413,7 +435,10 @@ fn require_array(
 ) -> Array[Json] raise ContractError {
   match fields.get(key) {
     Some(Array(items)) => items
-    _ => raise ContractError::ContractMalformed(what + "." + key + " must be an array")
+    _ =>
+      raise ContractError::ContractMalformed(
+        what + "." + key + " must be an array",
+      )
   }
 }
 
@@ -426,10 +451,15 @@ fn require_string(
   match fields.get(key) {
     Some(String(value)) =>
       if value.length() == 0 {
-        raise ContractError::ContractMalformed(what + "." + key + " must not be empty")
+        raise ContractError::ContractMalformed(
+          what + "." + key + " must not be empty",
+        )
       } else if @utf8.encode(value).length() > CONTRACT_MAX_FIELD_BYTES {
         raise ContractError::ContractResourceLimit(
-          what + "." + key + " exceeds " +
+          what +
+          "." +
+          key +
+          " exceeds " +
           CONTRACT_MAX_FIELD_BYTES.to_string() +
           " bytes",
         )
@@ -437,7 +467,10 @@ fn require_string(
         reject_control(value, what + "." + key)
         value
       }
-    _ => raise ContractError::ContractMalformed(what + "." + key + " must be a string")
+    _ =>
+      raise ContractError::ContractMalformed(
+        what + "." + key + " must be a string",
+      )
   }
 }
 
@@ -446,7 +479,9 @@ fn reject_control(value : String, what : String) -> Unit raise ContractError {
   for i in 0..<value.length() {
     let c = value[i].to_int()
     if c < 0x20 || c == 0x7F {
-      raise ContractError::ContractMalformed(what + " contains a control character")
+      raise ContractError::ContractMalformed(
+        what + " contains a control character",
+      )
     }
   }
 }

@@ -9,17 +9,17 @@
 /// 独立重新切分得到的分段。
 pub(all) struct SegV2 {
   /// 起点
-  start : Int
+  start : Int32
   /// 长度
-  length : Int
+  length : Int32
   /// 成本
-  cost : Int
+  cost : Int32
   /// 环头
   is_loop_head : Bool
   /// 函数入口
   is_entry : Bool
   /// 段内最后一条调用的目标（无则 -1）
-  call_target : Int
+  call_target : Int32
 }
 
 ///|
@@ -28,33 +28,37 @@ pub(all) struct FuelScanV2 {
   /// 擦除全部 Fuel 片段后的函数体指令（即 M3）
   m3 : Array[@wasm.Instr]
   /// 扣费记录：(位置, 金额, 是否带检查)
-  charges : Array[(Int, Int64, Bool)]
+  charges : Array[(Int32, Int64, Bool)]
   /// 重新切分的分段
   segments : Array[SegV2]
   /// 最大分段成本
   max_segment_cost : Int64
   /// 动态辅助调用：(位置, 函数索引)
-  dyn_calls : Array[(Int, Int)]
+  dyn_calls : Array[(Int32, Int32)]
   /// 动态成本指令：(位置, 操作码)
-  dyn_sites : Array[(Int, Int)]
+  dyn_sites : Array[(Int32, Int32)]
 }
 
 ///|
 /// 栈守卫剥离后提取的检查权重。
 pub(all) struct StackInfoV2 {
   /// 提交权重
-  commit_weight : Int
+  commit_weight : Int32
   /// 检查权重
-  check_weight : Int
+  check_weight : Int32
   /// 包裹 block 的位置
-  wrapper_start : Int
+  wrapper_start : Int32
   /// 包裹 block 的匹配 end 位置
-  wrapper_end : Int
+  wrapper_end : Int32
 }
 
 ///|
 /// LFS-1 片段成本（导入调用使用固定权重，动态常数部分并入分段）。
-pub fn segment_cost_v2(cm : @cost.CostModel, imported_funcs : Int, ins : @wasm.Instr) -> Int {
+pub fn segment_cost_v2(
+  cm : @cost.CostModel,
+  imported_funcs : Int32,
+  ins : @wasm.Instr,
+) -> Int32 {
   if ins.opcode == 0x10 {
     match ins.imm {
       @wasm.Imm::Idx(i) =>
@@ -72,7 +76,7 @@ pub fn segment_cost_v2(cm : @cost.CostModel, imported_funcs : Int, ins : @wasm.I
 
 ///|
 /// 是否为终结指令（与 LFS-1 §4.4 的切分口径一致）。
-fn is_terminator_v2(code : Int) -> Bool {
+fn is_terminator_v2(code : Int32) -> Bool {
   match code {
     0x0C | 0x0D | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 | 0xD5 | 0xD6 => true
     _ => false
@@ -81,7 +85,7 @@ fn is_terminator_v2(code : Int) -> Bool {
 
 ///|
 /// 是否为无条件转移。
-fn is_unconditional_v2(code : Int) -> Bool {
+fn is_unconditional_v2(code : Int32) -> Bool {
   match code {
     0x0C | 0x0E | 0x0F | 0x12 | 0x13 | 0x00 => true
     _ => false
@@ -92,12 +96,12 @@ fn is_unconditional_v2(code : Int) -> Bool {
 /// 登记一个成本大于零的分段。
 fn flush_seg_v2(
   out : Array[SegV2],
-  start : Int,
-  end_pos : Int,
-  cost : Int,
+  start : Int32,
+  end_pos : Int32,
+  cost : Int32,
   is_loop : Bool,
   entry_hint : Bool,
-  call_target : Int,
+  call_target : Int32,
 ) -> Unit {
   if cost > 0 && end_pos > start {
     out.push({
@@ -116,7 +120,7 @@ fn flush_seg_v2(
 pub fn rescan_v2(
   instrs : Array[@wasm.Instr],
   cm : @cost.CostModel,
-  imported_funcs : Int,
+  imported_funcs : Int32,
 ) -> Array[SegV2] {
   let out : Array[SegV2] = []
   let mut seg_start = 0
@@ -145,7 +149,15 @@ pub fn rescan_v2(
       } else {
         dead_depth = dead_depth + 1
       }
-      flush_seg_v2(out, seg_start, i + 1, seg_cost, seg_is_loop, i == 0, seg_call_target)
+      flush_seg_v2(
+        out,
+        seg_start,
+        i + 1,
+        seg_cost,
+        seg_is_loop,
+        i == 0,
+        seg_call_target,
+      )
       seg_cost = 0
       seg_is_loop = false
       seg_call_target = -1
@@ -162,7 +174,15 @@ pub fn rescan_v2(
         seg_cost = seg_cost + segment_cost_v2(cm, imported_funcs, ins)
         seen = true
       }
-      flush_seg_v2(out, seg_start, i + 1, seg_cost, seg_is_loop, i == 0, seg_call_target)
+      flush_seg_v2(
+        out,
+        seg_start,
+        i + 1,
+        seg_cost,
+        seg_is_loop,
+        i == 0,
+        seg_call_target,
+      )
       seg_cost = 0
       seg_is_loop = false
       seg_call_target = -1
@@ -172,7 +192,15 @@ pub fn rescan_v2(
       }
       i = i + 1
     } else if code == 0x0B {
-      flush_seg_v2(out, seg_start, i, seg_cost, seg_is_loop, i == 0, seg_call_target)
+      flush_seg_v2(
+        out,
+        seg_start,
+        i,
+        seg_cost,
+        seg_is_loop,
+        i == 0,
+        seg_call_target,
+      )
       seg_cost = 0
       seg_is_loop = false
       seg_call_target = -1
@@ -203,7 +231,15 @@ pub fn rescan_v2(
         }
         seen = true
       }
-      flush_seg_v2(out, seg_start, i + 1, seg_cost, seg_is_loop, i == 0, seg_call_target)
+      flush_seg_v2(
+        out,
+        seg_start,
+        i + 1,
+        seg_cost,
+        seg_is_loop,
+        i == 0,
+        seg_call_target,
+      )
       seg_cost = 0
       seg_is_loop = false
       seg_call_target = -1
@@ -235,13 +271,21 @@ pub fn rescan_v2(
       i = i + 1
     }
   }
-  flush_seg_v2(out, seg_start, instrs.length(), seg_cost, seg_is_loop, false, seg_call_target)
+  flush_seg_v2(
+    out,
+    seg_start,
+    instrs.length(),
+    seg_cost,
+    seg_is_loop,
+    false,
+    seg_call_target,
+  )
   out
 }
 
 ///|
 /// 立即数是否等于指定索引。
-fn imm_idx_eq(imm : @wasm.Imm, want : Int) -> Bool {
+fn imm_idx_eq(imm : @wasm.Imm, want : Int32) -> Bool {
   match imm {
     @wasm.Imm::Idx(i) => i == want
     _ => false
@@ -259,7 +303,7 @@ fn imm_void_block(imm : @wasm.Imm) -> Bool {
 
 ///|
 /// 动态成本操作码种类：0 = grow，1 = bulk8，2 = bulk1，-1 = 非动态。
-pub fn dyn_kind_v2_verify(opcode : Int) -> Int {
+pub fn dyn_kind_v2_verify(opcode : Int32) -> Int32 {
   match opcode {
     0x40 => 0
     0xFC0A | 0xFC0B => 1
@@ -273,22 +317,27 @@ pub fn dyn_kind_v2_verify(opcode : Int) -> Int {
 /// 识别一条 Fuel 片段。返回 `(种类, 金额, 长度)`。
 fn match_fuel_fragment(
   instrs : Array[@wasm.Instr],
-  i : Int,
-  g_fuel : Int,
-  f_exhaust : Int,
-  dyn_funcs : Array[Int],
-) -> (String, Int64, Int)? {
+  i : Int32,
+  g_fuel : Int32,
+  f_exhaust : Int32,
+  dyn_funcs : Array[Int32],
+) -> (String, Int64, Int32)? {
   let n = instrs.length()
   if i + 9 < n &&
-    instrs[i].opcode == 0x23 && imm_idx_eq(instrs[i].imm, g_fuel) &&
+    instrs[i].opcode == 0x23 &&
+    imm_idx_eq(instrs[i].imm, g_fuel) &&
     instrs[i + 1].opcode == 0x42 &&
     instrs[i + 2].opcode == 0x7D &&
-    instrs[i + 3].opcode == 0x24 && imm_idx_eq(instrs[i + 3].imm, g_fuel) &&
-    instrs[i + 4].opcode == 0x23 && imm_idx_eq(instrs[i + 4].imm, g_fuel) &&
+    instrs[i + 3].opcode == 0x24 &&
+    imm_idx_eq(instrs[i + 3].imm, g_fuel) &&
+    instrs[i + 4].opcode == 0x23 &&
+    imm_idx_eq(instrs[i + 4].imm, g_fuel) &&
     instrs[i + 5].opcode == 0x42 &&
     instrs[i + 6].opcode == 0x53 &&
-    instrs[i + 7].opcode == 0x04 && imm_void_block(instrs[i + 7].imm) &&
-    instrs[i + 8].opcode == 0x10 && imm_idx_eq(instrs[i + 8].imm, f_exhaust) &&
+    instrs[i + 7].opcode == 0x04 &&
+    imm_void_block(instrs[i + 7].imm) &&
+    instrs[i + 8].opcode == 0x10 &&
+    imm_idx_eq(instrs[i + 8].imm, f_exhaust) &&
     instrs[i + 9].opcode == 0x0B {
     let zero = match instrs[i + 5].imm {
       @wasm.Imm::I64(v) => v == 0L
@@ -304,10 +353,12 @@ fn match_fuel_fragment(
     return Some(("eager", amount, 10))
   }
   if i + 3 < n &&
-    instrs[i].opcode == 0x23 && imm_idx_eq(instrs[i].imm, g_fuel) &&
+    instrs[i].opcode == 0x23 &&
+    imm_idx_eq(instrs[i].imm, g_fuel) &&
     instrs[i + 1].opcode == 0x42 &&
     instrs[i + 2].opcode == 0x7D &&
-    instrs[i + 3].opcode == 0x24 && imm_idx_eq(instrs[i + 3].imm, g_fuel) {
+    instrs[i + 3].opcode == 0x24 &&
+    imm_idx_eq(instrs[i + 3].imm, g_fuel) {
     let amount = match instrs[i + 1].imm {
       @wasm.Imm::I64(v) => v
       _ => 0L
@@ -315,11 +366,14 @@ fn match_fuel_fragment(
     return Some(("charge", amount, 4))
   }
   if i + 5 < n &&
-    instrs[i].opcode == 0x23 && imm_idx_eq(instrs[i].imm, g_fuel) &&
+    instrs[i].opcode == 0x23 &&
+    imm_idx_eq(instrs[i].imm, g_fuel) &&
     instrs[i + 1].opcode == 0x42 &&
     instrs[i + 2].opcode == 0x53 &&
-    instrs[i + 3].opcode == 0x04 && imm_void_block(instrs[i + 3].imm) &&
-    instrs[i + 4].opcode == 0x10 && imm_idx_eq(instrs[i + 4].imm, f_exhaust) &&
+    instrs[i + 3].opcode == 0x04 &&
+    imm_void_block(instrs[i + 3].imm) &&
+    instrs[i + 4].opcode == 0x10 &&
+    imm_idx_eq(instrs[i + 4].imm, f_exhaust) &&
     instrs[i + 5].opcode == 0x0B {
     let zero = match instrs[i + 1].imm {
       @wasm.Imm::I64(v) => v == 0L
@@ -362,14 +416,18 @@ pub fn strip_fuel_v2(
       dyn_sites: [],
     }
   }
-  let dyn_funcs : Array[Int] = [abi.f_dyn_grow, abi.f_dyn_bulk8, abi.f_dyn_bulk1]
+  let dyn_funcs : Array[Int32] = [
+    abi.f_dyn_grow,
+    abi.f_dyn_bulk8,
+    abi.f_dyn_bulk1,
+  ]
   if abi.f_dyn_table_fill >= 0 {
     dyn_funcs.push(abi.f_dyn_table_fill)
   }
   let m3 : Array[@wasm.Instr] = []
-  let charges : Array[(Int, Int64, Bool)] = []
-  let dyn_calls : Array[(Int, Int)] = []
-  let dyn_sites : Array[(Int, Int)] = []
+  let charges : Array[(Int32, Int64, Bool)] = []
+  let dyn_calls : Array[(Int32, Int32)] = []
+  let dyn_sites : Array[(Int32, Int32)] = []
   let mut dead = false
   let mut dead_depth = 0
   let mut i = 0
@@ -385,7 +443,9 @@ pub fn strip_fuel_v2(
             dyn_calls.push((m3.length(), target))
           }
         } else {
-          charges.push((m3.length(), amount, kind == "eager" || kind == "check"))
+          charges.push(
+            (m3.length(), amount, kind == "eager" || kind == "check"),
+          )
         }
         i = i + len
       }
@@ -426,32 +486,37 @@ pub fn strip_fuel_v2(
       max_seg = v
     }
   }
-  { m3, charges, segments, max_segment_cost: max_seg, dyn_calls, dyn_sites }
+  { m3, charges, segments, max_segment_cost: max_seg, dyn_calls, dyn_sites, }
 }
 
 ///|
 /// 追踪摘要片段是否为规范模板（边标识任意）。
 fn match_trace_v2(
   instrs : Array[@wasm.Instr],
-  i : Int,
-  g_hash : Int,
-  g_edges : Int,
+  i : Int32,
+  g_hash : Int32,
+  g_edges : Int32,
 ) -> Bool {
   if i + 11 >= instrs.length() {
     return false
   }
-  instrs[i].opcode == 0x23 && imm_idx_eq(instrs[i].imm, g_hash) &&
+  instrs[i].opcode == 0x23 &&
+  imm_idx_eq(instrs[i].imm, g_hash) &&
   instrs[i + 1].opcode == 0x42 &&
   instrs[i + 2].opcode == 0x85 &&
   instrs[i + 3].opcode == 0x42 &&
   instrs[i + 4].opcode == 0x7E &&
   instrs[i + 5].opcode == 0x42 &&
   instrs[i + 6].opcode == 0x7C &&
-  instrs[i + 7].opcode == 0x24 && imm_idx_eq(instrs[i + 7].imm, g_hash) &&
-  instrs[i + 8].opcode == 0x23 && imm_idx_eq(instrs[i + 8].imm, g_edges) &&
+  instrs[i + 7].opcode == 0x24 &&
+  imm_idx_eq(instrs[i + 7].imm, g_hash) &&
+  instrs[i + 8].opcode == 0x23 &&
+  imm_idx_eq(instrs[i + 8].imm, g_edges) &&
   instrs[i + 9].opcode == 0x42 &&
   instrs[i + 10].opcode == 0x7C &&
-  instrs[i + 11].opcode == 0x24 && imm_idx_eq(instrs[i + 11].imm, g_edges) && {
+  instrs[i + 11].opcode == 0x24 &&
+  imm_idx_eq(instrs[i + 11].imm, g_edges) &&
+  ({
     let mul_ok = match instrs[i + 3].imm {
       @wasm.Imm::I64(v) => v == -4658895280553007687L
       _ => false
@@ -465,16 +530,23 @@ fn match_trace_v2(
       _ => false
     }
     mul_ok && one1 && one2
-  }
+  })
 }
 
-fn trace_add_pos(positions : Array[Int], p : Int) -> Unit {
-  if p >= 0 && (positions.length() == 0 || positions[positions.length() - 1] < p) {
+///|
+fn trace_add_pos(positions : Array[Int32], p : Int32) -> Unit {
+  if p >= 0 &&
+    (positions.length() == 0 || positions[positions.length() - 1] < p) {
     positions.push(p)
   }
 }
 
-fn trace_mark_target(k : Int, kinds : Array[Int], targeted : Array[Bool]) -> Unit {
+///|
+fn trace_mark_target(
+  k : Int32,
+  kinds : Array[Int32],
+  targeted : Array[Bool],
+) -> Unit {
   if k >= 0 && k < kinds.length() {
     let frame = kinds.length() - 1 - k
     if kinds[frame] != 1 {
@@ -485,14 +557,14 @@ fn trace_mark_target(k : Int, kinds : Array[Int], targeted : Array[Bool]) -> Uni
 
 ///|
 /// 独立重建 Pass 6 digest 追踪探测的期望注入位置（与 `trace/digest_pass` 一致）。
-fn expected_trace_positions_v2(instrs : Array[@wasm.Instr]) -> Array[Int] {
-  let positions : Array[Int] = []
+fn expected_trace_positions_v2(instrs : Array[@wasm.Instr]) -> Array[Int32] {
+  let positions : Array[Int32] = []
   let n = instrs.length()
   if n == 0 {
     return positions
   }
   trace_add_pos(positions, 0)
-  let kinds : Array[Int] = []
+  let kinds : Array[Int32] = []
   let entry_reach : Array[Bool] = []
   let then_fall : Array[Bool] = []
   let targeted : Array[Bool] = []
@@ -593,8 +665,11 @@ fn expected_trace_positions_v2(instrs : Array[@wasm.Instr]) -> Array[Int] {
         _ => ()
       }
       reachable = false
-    } else if opcode == 0x0F || opcode == 0x00 ||
-      opcode == 0x12 || opcode == 0x13 || opcode == 0x15 {
+    } else if opcode == 0x0F ||
+      opcode == 0x00 ||
+      opcode == 0x12 ||
+      opcode == 0x13 ||
+      opcode == 0x15 {
       reachable = false
     }
     i = i + 1
@@ -609,29 +684,36 @@ pub fn strip_trace_v2(
   abi : AbiV2,
   flags : PolicyFlags,
   violations : Array[ViolationV2],
-  func_index : Int,
+  func_index : Int32,
 ) -> Array[@wasm.Instr] {
   if !flags.has_trace_digest || abi.g_trace_hash < 0 {
     return body
   }
   let out : Array[@wasm.Instr] = []
-  let seen_positions : Map[Int, Bool] = Map([])
+  let seen_positions : Map[Int32, Bool] = Map([])
   let mut i = 0
   while i < body.length() {
     if match_trace_v2(body, i, abi.g_trace_hash, abi.g_trace_edges) {
       let pos = out.length()
       if seen_positions.contains(pos) {
         push_violation(
-          violations, VF_901, func_index, pos,
+          violations,
+          VF_901,
+          func_index,
+          pos,
           "同一块入口存在重复追踪片段",
         )
       } else {
         seen_positions.set(pos, true)
       }
       i = i + 12
-    } else if body[i].opcode == 0x23 && imm_idx_eq(body[i].imm, abi.g_trace_hash) {
+    } else if body[i].opcode == 0x23 &&
+      imm_idx_eq(body[i].imm, abi.g_trace_hash) {
       push_violation(
-        violations, VF_901, func_index, i,
+        violations,
+        VF_901,
+        func_index,
+        i,
         "追踪片段形态不完整或 SplitMix64 常量被篡改",
       )
       out.push(body[i])
@@ -645,7 +727,10 @@ pub fn strip_trace_v2(
   for pos in expected {
     if !seen_positions.contains(pos) {
       push_violation(
-        violations, VF_901, func_index, pos,
+        violations,
+        VF_901,
+        func_index,
+        pos,
         "可达基本块入口缺少追踪片段",
       )
     }
@@ -655,7 +740,7 @@ pub fn strip_trace_v2(
 
 ///|
 /// 找到 `start` 处控制结构的匹配 `end`；失败返回 -1。
-pub fn matching_end_v2(instrs : Array[@wasm.Instr], start : Int) -> Int {
+pub fn matching_end_v2(instrs : Array[@wasm.Instr], start : Int32) -> Int32 {
   if start < 0 || start >= instrs.length() {
     return -1
   }
@@ -680,20 +765,23 @@ pub fn matching_end_v2(instrs : Array[@wasm.Instr], start : Int) -> Int {
 /// 检查 `pos` 起是否是指定权重的 `G_DEPTH -= w` 片段。
 fn is_depth_decrement(
   instrs : Array[@wasm.Instr],
-  pos : Int,
-  g_depth : Int,
-  weight : Int,
+  pos : Int32,
+  g_depth : Int32,
+  weight : Int32,
 ) -> Bool {
   if pos + 3 >= instrs.length() {
     return false
   }
-  instrs[pos].opcode == 0x23 && imm_idx_eq(instrs[pos].imm, g_depth) &&
-  instrs[pos + 1].opcode == 0x41 && (match instrs[pos + 1].imm {
+  instrs[pos].opcode == 0x23 &&
+  imm_idx_eq(instrs[pos].imm, g_depth) &&
+  instrs[pos + 1].opcode == 0x41 &&
+  (match instrs[pos + 1].imm {
     @wasm.Imm::I32(v) => v == weight
     _ => false
   }) &&
   instrs[pos + 2].opcode == 0x6B &&
-  instrs[pos + 3].opcode == 0x24 && imm_idx_eq(instrs[pos + 3].imm, g_depth)
+  instrs[pos + 3].opcode == 0x24 &&
+  imm_idx_eq(instrs[pos + 3].imm, g_depth)
 }
 
 ///|
@@ -704,7 +792,7 @@ pub fn strip_stack_v2(
   flags : PolicyFlags,
   elided : Bool,
   violations : Array[ViolationV2],
-  func_index : Int,
+  func_index : Int32,
 ) -> (Array[@wasm.Instr], StackInfoV2?) {
   if !flags.has_stack {
     return (body, None)
@@ -715,7 +803,10 @@ pub fn strip_stack_v2(
   let n = body.length()
   if n < 21 {
     push_violation(
-      violations, VF_504, func_index, 0,
+      violations,
+      VF_504,
+      func_index,
+      0,
       "栈深守卫缺失：函数体过短，无法容纳检查、提交、包裹 block 与统一收尾",
     )
     return (body, None)
@@ -731,27 +822,37 @@ pub fn strip_stack_v2(
     @wasm.Imm::I32(v) => v
     _ => -1
   }
-  let prefix_ok = body[0].opcode == 0x23 && imm_idx_eq(body[0].imm, abi.g_depth) &&
+  let prefix_ok = body[0].opcode == 0x23 &&
+    imm_idx_eq(body[0].imm, abi.g_depth) &&
     body[1].opcode == 0x41 &&
     body[2].opcode == 0x6A &&
-    body[3].opcode == 0x23 && imm_idx_eq(body[3].imm, abi.g_depth_max) &&
+    body[3].opcode == 0x23 &&
+    imm_idx_eq(body[3].imm, abi.g_depth_max) &&
     body[4].opcode == 0x4B &&
-    body[5].opcode == 0x04 && imm_void_block(body[5].imm) &&
-    body[6].opcode == 0x41 && (match body[6].imm {
+    body[5].opcode == 0x04 &&
+    imm_void_block(body[5].imm) &&
+    body[6].opcode == 0x41 &&
+    (match body[6].imm {
       @wasm.Imm::I32(v) => v == 2
       _ => false
     }) &&
-    body[7].opcode == 0x24 && imm_idx_eq(body[7].imm, abi.g_status) &&
+    body[7].opcode == 0x24 &&
+    imm_idx_eq(body[7].imm, abi.g_status) &&
     body[8].opcode == 0x00 &&
     body[9].opcode == 0x0B &&
-    body[10].opcode == 0x23 && imm_idx_eq(body[10].imm, abi.g_depth) &&
+    body[10].opcode == 0x23 &&
+    imm_idx_eq(body[10].imm, abi.g_depth) &&
     body[11].opcode == 0x41 &&
     body[12].opcode == 0x6A &&
-    body[13].opcode == 0x24 && imm_idx_eq(body[13].imm, abi.g_depth) &&
+    body[13].opcode == 0x24 &&
+    imm_idx_eq(body[13].imm, abi.g_depth) &&
     body[14].opcode == 0x02
   if !prefix_ok || check_w < 0 || commit_w < 0 {
     push_violation(
-      violations, VF_504, func_index, 0,
+      violations,
+      VF_504,
+      func_index,
+      0,
       "栈深守卫前缀不是 i32.gt_u + G_STATUS=2 + 包裹 block 的规范模板",
     )
     return (body, None)
@@ -760,16 +861,27 @@ pub fn strip_stack_v2(
   let wrapper_end = matching_end_v2(body, wrapper_start)
   if wrapper_end < 0 || wrapper_end != n - 6 {
     push_violation(
-      violations, VF_504, func_index, wrapper_start,
+      violations,
+      VF_504,
+      func_index,
+      wrapper_start,
       "包裹 block 的匹配 end 位置不符合统一收尾布局",
     )
     return (body, None)
   }
-  let epilogue_ok = is_depth_decrement(body, wrapper_end + 1, abi.g_depth, commit_w) &&
+  let epilogue_ok = is_depth_decrement(
+      body,
+      wrapper_end + 1,
+      abi.g_depth,
+      commit_w,
+    ) &&
     body[wrapper_end + 5].opcode == 0x0B
   if !epilogue_ok {
     push_violation(
-      violations, VF_504, func_index, wrapper_end + 1,
+      violations,
+      VF_504,
+      func_index,
+      wrapper_end + 1,
       "Unified Epilogue 不是 G_DEPTH -= weight 后接函数 end",
     )
     return (body, None)
@@ -781,7 +893,10 @@ pub fn strip_stack_v2(
     if op == 0x0F || op == 0x12 || op == 0x13 || op == 0x15 {
       if !is_depth_decrement(body, i - 4, abi.g_depth, commit_w) {
         push_violation(
-          violations, VF_505, func_index, i,
+          violations,
+          VF_505,
+          func_index,
+          i,
           "return / 尾调用前缺少 G_DEPTH -= weight",
         )
       } else {
@@ -814,7 +929,7 @@ pub fn strip_quota_v2(
   abi : AbiV2,
   flags : PolicyFlags,
   violations : Array[ViolationV2],
-  func_index : Int,
+  func_index : Int32,
 ) -> Array[@wasm.Instr] {
   let out : Array[@wasm.Instr] = []
   for ins in body {
@@ -852,13 +967,19 @@ pub fn strip_quota_v2(
     }
     if flags.has_mem && ins.opcode == 0x40 {
       push_violation(
-        violations, VF_501, func_index, -1,
+        violations,
+        VF_501,
+        func_index,
+        -1,
         "客体函数体中的 memory.grow 未经过配额守卫",
       )
     }
     if flags.has_tbl && ins.opcode == 0xFC0F {
       push_violation(
-        violations, VF_503, func_index, -1,
+        violations,
+        VF_503,
+        func_index,
+        -1,
         "客体函数体中的 table.grow 未经过配额守卫",
       )
     }
@@ -875,14 +996,17 @@ pub fn strip_nan_v2(
   flags : PolicyFlags,
   elided : Array[Bool],
   violations : Array[ViolationV2],
-  func_index : Int,
+  func_index : Int32,
 ) -> Array[@wasm.Instr] {
   if !flags.has_nan || !abi.need_canon {
     if flags.forbid_floats {
       for i, ins in body {
         if @wasm.is_float_opcode(ins.opcode) {
           push_violation(
-            violations, VF_703, func_index, i,
+            violations,
+            VF_703,
+            func_index,
+            i,
             "策略 forbid_floats 为真，但函数体含浮点指令",
           )
         }
@@ -898,14 +1022,18 @@ pub fn strip_nan_v2(
     let is_f64 = @wasm.needs_nan_canon_f64(ins.opcode)
     if flags.forbid_floats && @wasm.is_float_opcode(ins.opcode) {
       push_violation(
-        violations, VF_703, func_index, i,
+        violations,
+        VF_703,
+        func_index,
+        i,
         "策略 forbid_floats 为真，但函数体含浮点指令",
       )
     }
     if is_f32 || is_f64 {
       let m0_idx = out.length()
       let want = if is_f32 { abi.f_canon_f32 } else { abi.f_canon_f64 }
-      let next_is_canon = i + 1 < body.length() && body[i + 1].opcode == 0x10 &&
+      let next_is_canon = i + 1 < body.length() &&
+        body[i + 1].opcode == 0x10 &&
         imm_idx_eq(body[i + 1].imm, want)
       let site_elided = m0_idx < elided.length() && elided[m0_idx]
       out.push(ins)
@@ -915,7 +1043,10 @@ pub fn strip_nan_v2(
       } else {
         if !site_elided {
           push_violation(
-            violations, VF_701, func_index, i,
+            violations,
+            VF_701,
+            func_index,
+            i,
             "A/B 类浮点产生指令后缺少 $__lf_canon_f32/f64 调用",
           )
         }

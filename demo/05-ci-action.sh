@@ -12,7 +12,12 @@ echo "== 输入：独立 MoonBit 消费者 $CONSUMER =="
 MODULE="$CONSUMER/_build/wasm/debug/build/lib/lib.wasm"
 ACTION="$ROOT/.github/actions/liwenfuel-audit/audit.sh"
 printf 'cli=%s\n' "$("$CLI" --version)"
-printf 'module_sha256=%s\n' "$(shasum -a 256 "$MODULE" | cut -d' ' -f1)"
+if command -v sha256sum >/dev/null 2>&1; then
+  MOD_SHA=$(sha256sum "$MODULE" | cut -d' ' -f1)
+else
+  MOD_SHA=$(shasum -a 256 "$MODULE" | cut -d' ' -f1)
+fi
+printf 'module_sha256=%s\n' "$MOD_SHA"
 
 echo "== 预算 7：应通过 =="
 sh "$ACTION" --module "$MODULE" --export add3 --budget 7 --cli "$CLI" \

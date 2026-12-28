@@ -8,7 +8,7 @@ repository = "https://github.com/wenhuang2333/LIWENFuel"
 
 license = "Apache-2.0"
 
-keywords = ["wasm", "fuel", "metering", "governance", "verification", "wcet"]
+keywords = [ "wasm", "fuel", "metering", "governance", "verification", "wcet" ]
 
 preferred_target = "native"
 

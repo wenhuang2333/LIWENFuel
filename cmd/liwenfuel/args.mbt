@@ -66,7 +66,7 @@ pub struct Opts {
   /// `--receipt`：gc-run 额外写出的 GC 运行期收据
   mut receipt : String?
   /// `--stack-depth N`：gc-restricted-2 栈深守卫上限
-  mut stack_depth_guard : Int?
+  mut stack_depth_guard : Int32?
   /// `--nan-canon`：gc-restricted-2 NaN 规范化
   mut nan_canon : Bool
   /// `--v2`：选择 LFS-2 命令路径（verify / bound）
@@ -94,7 +94,7 @@ pub struct Opts {
   /// `--bound FILE`：admit 读取的 bound-v2 报告
   mut bound_file : String?
   /// `--depth N`：栈深预算
-  mut depth_limit : Int?
+  mut depth_limit : Int32?
   /// `--independent`：V5 独立线扫验证
   mut independent : Bool
   /// `--mode`：trace 注入模式（digest / bitmap）
@@ -325,7 +325,9 @@ pub fn parse_opts(argv : Array[String], start : Int32) -> Opts raise UsageError 
       o.bound_file = Some(need(argv, i, "--bound"))
     } else if a == "--depth" {
       i = i + 1
-      o.depth_limit = Some(parse_nonneg_i32(need(argv, i, "--depth"), "--depth"))
+      o.depth_limit = Some(
+        parse_nonneg_i32(need(argv, i, "--depth"), "--depth"),
+      )
     } else if a == "--independent" {
       o.independent = true
     } else if a == "--mode" {

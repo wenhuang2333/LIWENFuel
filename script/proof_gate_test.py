@@ -38,7 +38,7 @@ COMMON = [
 def schema_validator(name):
     if jsonschema is None:
         return None
-    schema = json.loads((ROOT / "docs/schema" / name).read_text())
+    schema = json.loads((ROOT / "contracts/schemas" / name).read_text())
     jsonschema.Draft202012Validator.check_schema(schema)
     return jsonschema.Draft202012Validator(schema)
 

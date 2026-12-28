@@ -41,7 +41,12 @@ pub fn verify(
   let violations : Array[Violation] = []
   let m = @wasm.decode_module(instrumented) catch {
     err => {
-      violations.push({ code: "VF-101", func: -1, offset: err.offset(), message: err.describe() })
+      violations.push({
+        code: "VF-101",
+        func: -1,
+        offset: err.offset(),
+        message: err.describe(),
+      })
       return {
         ok: false,
         verification_level: "structural",
@@ -75,7 +80,7 @@ pub fn verify(
   }
   // V2 + V3
   let fuel_global = abi.fuel_global
-  let dyn_funcs : Array[Int] = [abi.dyn_grow, abi.dyn_bulk8, abi.dyn_bulk1]
+  let dyn_funcs : Array[Int32] = [abi.dyn_grow, abi.dyn_bulk8, abi.dyn_bulk1]
   let mut total_charges = 0
   let mut max_seg = 0
   let erased_bodies : Array[Array[@wasm.Instr]] = []
@@ -92,8 +97,10 @@ pub fn verify(
       code: "VF-101",
       func: -1,
       offset: -1,
-      message: "function count " + m.funcs.length().to_string() +
-        " != code body count " + m.codes.length().to_string(),
+      message: "function count " +
+      m.funcs.length().to_string() +
+      " != code body count " +
+      m.codes.length().to_string(),
     })
   }
   let n_imp_f = m.imported_func_count()
@@ -130,7 +137,12 @@ pub fn verify(
     Some(orig_bytes) => {
       let orig = @wasm.decode_module(orig_bytes) catch {
         err => {
-          violations.push({ code: "VF-301", func: -1, offset: err.offset(), message: "original undecodable: " + err.describe() })
+          violations.push({
+            code: "VF-301",
+            func: -1,
+            offset: err.offset(),
+            message: "original undecodable: " + err.describe(),
+          })
           return {
             ok: false,
             verification_level: "original-bound",
@@ -147,10 +159,9 @@ pub fn verify(
       // 擦除后的模块编码并取摘要，供外部比对（LFS-1 §4.8）
       erased_sha = @cert.sha256_hex(encode_erased(m, erased_bodies))
     }
-    None => {
+    None =>
       // 未提供原模块：仍输出擦除摘要
       erased_sha = @cert.sha256_hex(encode_erased(m, erased_bodies))
-    }
   }
   // V5：独立重算 bounded-lazy 的超额上界（R-04）。
   // 口径取自配置：`check_lazy` 为真时按“只检查检查点”计算，否则每段都是检查点。
@@ -212,12 +223,15 @@ fn cert_enforcement(m : @wasm.Module) -> String? {
 /// 把模块的原始函数体替换为擦除后的版本并编码，用于计算 `erased_sha256`。
 ///
 /// 只用于摘要，不写出文件。
-fn encode_erased(m : @wasm.Module, erased_bodies : Array[Array[@wasm.Instr]]) -> Bytes {
+fn encode_erased(
+  m : @wasm.Module,
+  erased_bodies : Array[Array[@wasm.Instr]],
+) -> Bytes {
   let codes : Array[@wasm.FuncBody] = []
   let mut i = 0
   while i < m.codes.length() {
     if i < erased_bodies.length() {
-      codes.push({ locals: m.codes[i].locals, instrs: erased_bodies[i] })
+      codes.push({ locals: m.codes[i].locals, instrs: erased_bodies[i], })
     } else {
       codes.push(m.codes[i])
     }

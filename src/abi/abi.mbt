@@ -22,13 +22,13 @@ pub const ABI_REPORT_SCHEMA_VERSION : String = "canonical-abi-report-v1"
 pub const ABI_VERSION : String = "canonical-abi-v1"
 
 ///|
-pub const ABI_MAX_MAP_BYTES : Int = 1048576
+pub const ABI_MAX_MAP_BYTES : Int32 = 1048576
 
 ///|
-pub const ABI_MAX_FIELD_BYTES : Int = 8192
+pub const ABI_MAX_FIELD_BYTES : Int32 = 8192
 
 ///|
-pub const ABI_MAX_FUNCTIONS : Int = 100000
+pub const ABI_MAX_FUNCTIONS : Int32 = 100000
 
 ///|
 /// 外部工具声明的函数角色。
@@ -64,7 +64,7 @@ pub fn AbiRole::name(self : AbiRole) -> String {
 /// 外部工具输出的一条函数标注。
 pub(all) struct AbiFunctionMap {
   /// 函数索引（含导入的函数索引空间）
-  index : Int
+  index : Int32
   /// 角色
   role : AbiRole
   /// 供诊断使用的稳定名称，例如 `cabi_realloc`
@@ -103,49 +103,49 @@ pub(all) struct AbiRoleLedger {
   /// 角色名
   role : String
   /// 该角色下的函数索引
-  functions : Array[Int]
+  functions : Array[Int32]
   /// 分段数
-  segments : Int
+  segments : Int32
   /// 计量点数
-  charge_points : Int
+  charge_points : Int32
   /// 预扣燃料
   precharged_fuel : Int64
   /// 动态站点数
-  dynamic_sites : Int
+  dynamic_sites : Int32
 }
 
 ///|
 /// 一个被标注函数的计量。
 pub(all) struct AbiFunctionReport {
   /// 函数索引
-  index : Int
+  index : Int32
   /// 角色名
   role : String
   /// 外部标注
   label : String
   /// 分段数
-  segments : Int
+  segments : Int32
   /// 计量点数
-  charge_points : Int
+  charge_points : Int32
   /// 预扣燃料
   precharged_fuel : Int64
   /// 动态站点数
-  dynamic_sites : Int
+  dynamic_sites : Int32
 }
 
 ///|
 /// 未被标注的已定义函数。
 pub(all) struct AbiUnattributed {
   /// 函数索引
-  index : Int
+  index : Int32
   /// 分段数
-  segments : Int
+  segments : Int32
   /// 计量点数
-  charge_points : Int
+  charge_points : Int32
   /// 预扣燃料
   precharged_fuel : Int64
   /// 动态站点数
-  dynamic_sites : Int
+  dynamic_sites : Int32
 }
 
 ///|
@@ -194,21 +194,21 @@ pub(all) struct AbiArtifact {
 /// 汇总计数。
 pub(all) struct AbiTotals {
   /// 已定义函数数
-  functions : Int
+  functions : Int32
   /// 已标注函数数
-  attributed_functions : Int
+  attributed_functions : Int32
   /// 未标注函数数
-  unattributed_functions : Int
+  unattributed_functions : Int32
   /// 分段数
-  segments : Int
+  segments : Int32
   /// 计量点数
-  charge_points : Int
+  charge_points : Int32
   /// 预扣燃料
   precharged_fuel : Int64
   /// 动态站点数
-  dynamic_sites : Int
+  dynamic_sites : Int32
   /// 宿主导入数
-  host_imports : Int
+  host_imports : Int32
 }
 
 ///|
@@ -248,10 +248,10 @@ pub(all) struct AbiReport {
 ///|
 /// 一个函数的规划统计。
 priv struct FunctionStats {
-  segments : Int
-  charge_points : Int
+  segments : Int32
+  charge_points : Int32
   precharged_fuel : Int64
-  dynamic_sites : Int
+  dynamic_sites : Int32
 }
 
 ///|
@@ -274,8 +274,8 @@ pub fn parse_abi_map(text : String) -> CanonicalAbiMap raise AbiError {
   require_keys(
     top,
     [
-      "schema_version", "canonicalization", "contract_sha256", "abi_version",
-      "module_sha256", "functions",
+      "schema_version", "canonicalization", "contract_sha256", "abi_version", "module_sha256",
+      "functions",
     ],
     "map",
   )
@@ -302,7 +302,7 @@ pub fn parse_abi_map(text : String) -> CanonicalAbiMap raise AbiError {
     )
   }
   let functions : Array[AbiFunctionMap] = []
-  let seen : Map[Int, Bool] = Map([])
+  let seen : Map[Int32, Bool] = Map([])
   for item in items {
     let fields = match item {
       Object(fields) => fields
@@ -318,7 +318,7 @@ pub fn parse_abi_map(text : String) -> CanonicalAbiMap raise AbiError {
       )
     }
     seen[index] = true
-    functions.push({ index, role, label })
+    functions.push({ index, role, label, })
   }
   functions.sort_by(fn(a, b) { a.index - b.index })
   {
@@ -353,7 +353,7 @@ pub fn analyse(
 ) -> AbiReport raise AbiError {
   let original_sha = @cert.sha256_hex(original)
   let metered_sha = @cert.sha256_hex(metered)
-  let contract = @contract.parse_contract(contract_text) catch {
+  let contract = try @contract.parse_contract(contract_text) catch {
     @contract.ContractError::ContractMalformed(msg) =>
       raise AbiError::AbiMalformed("contract: " + msg)
     @contract.ContractError::ContractUnsupported(msg) =>
@@ -365,7 +365,7 @@ pub fn analyse(
   }
   let contract_sha = contract.identity()
   let map = parse_abi_map(map_text)
-  let m = @wasm.decode_module(original) catch {
+  let m = try @wasm.decode_module(original) catch {
     e => raise AbiError::AbiMalformed("original module: " + e.describe())
   } noraise {
     m => m
@@ -378,7 +378,8 @@ pub fn analyse(
   for entry in map.functions {
     if entry.index < imported {
       raise AbiError::AbiMalformed(
-        "function " + entry.index.to_string() +
+        "function " +
+        entry.index.to_string() +
         " is an import; host call cost is charged at the call site",
       )
     }
@@ -394,13 +395,12 @@ pub fn analyse(
       )
     }
   }
-  let verification = @verify.verify(
-    metered,
-    Some(original),
-    @verify.VerifyConfig::{ ..@verify.VerifyConfig::default(), check_points: true },
-  )
+  let verification = @verify.verify(metered, Some(original), @verify.VerifyConfig::{
+    ..@verify.VerifyConfig::default(),
+    check_points: true,
+  })
   let rs = @cost.ruleset(@cost.default_cost_model())
-  let certificate = @wasm.decode_module(metered) catch {
+  let certificate = try @wasm.decode_module(metered) catch {
     _ => None
   } noraise {
     mm => find_certificate(mm)
@@ -408,19 +408,19 @@ pub fn analyse(
   let checks : Array[AbiCheck] = []
   let mut hard_fail = false
   if !check(
-    checks,
-    "AB-101",
-    original_sha == map.module_sha256,
-    "original module digest does not match the map",
-  ) {
+      checks,
+      "AB-101",
+      original_sha == map.module_sha256,
+      "original module digest does not match the map",
+    ) {
     hard_fail = true
   }
   if !check(
-    checks,
-    "AB-102",
-    contract_sha == map.contract_sha256,
-    "recomputed contract identity does not match the map",
-  ) {
+      checks,
+      "AB-102",
+      contract_sha == map.contract_sha256,
+      "recomputed contract identity does not match the map",
+    ) {
     hard_fail = true
   }
   let _ = check(
@@ -430,11 +430,11 @@ pub fn analyse(
     "the map ABI version is not supported",
   )
   if !check(
-    checks,
-    "AB-104",
-    verification.ok && verification.verification_level == "original-bound",
-    "the metered module is not original-bound verified",
-  ) {
+      checks,
+      "AB-104",
+      verification.ok && verification.verification_level == "original-bound",
+      "the metered module is not original-bound verified",
+    ) {
     hard_fail = true
   }
   let certificate_detail = match certificate {
@@ -489,20 +489,14 @@ pub fn analyse(
     "some defined functions are not labeled and stay outside the attributed ledgers",
   )
   let _ = check(
-    checks,
-    "AB-107",
-    true,
-    "all function labels resolve to defined guest functions",
+    checks, "AB-107", true, "all function labels resolve to defined guest functions",
   )
   let partition_ok = total_segments ==
     segments_of(functions) + segments_of_unattributed(unattributed) &&
     total_charge_points == verification.charge_points
   if !check(
-    checks,
-    "AB-108",
-    partition_ok,
-    "ledger totals do not match the verified charge points",
-  ) {
+      checks, "AB-108", partition_ok, "ledger totals do not match the verified charge points",
+    ) {
     hard_fail = true
   }
   let ledgers = build_ledgers(functions)
@@ -580,7 +574,7 @@ fn function_stats(fp : @plan.FuncPlan) -> FunctionStats {
 ///|
 fn find_annotation(
   entries : Array[AbiFunctionMap],
-  index : Int,
+  index : Int32,
 ) -> AbiFunctionMap? {
   for entry in entries {
     if entry.index == index {
@@ -591,7 +585,7 @@ fn find_annotation(
 }
 
 ///|
-fn segments_of(functions : Array[AbiFunctionReport]) -> Int {
+fn segments_of(functions : Array[AbiFunctionReport]) -> Int32 {
   let mut total = 0
   for f in functions {
     total = total + f.segments
@@ -600,7 +594,7 @@ fn segments_of(functions : Array[AbiFunctionReport]) -> Int {
 }
 
 ///|
-fn segments_of_unattributed(items : Array[AbiUnattributed]) -> Int {
+fn segments_of_unattributed(items : Array[AbiUnattributed]) -> Int32 {
   let mut total = 0
   for f in items {
     total = total + f.segments
@@ -611,13 +605,16 @@ fn segments_of_unattributed(items : Array[AbiUnattributed]) -> Int {
 ///|
 fn build_ledgers(functions : Array[AbiFunctionReport]) -> Array[AbiRoleLedger] {
   let roles : Array[AbiRole] = [
-    AbiRole::GuestBusiness, AbiRole::GuestLift, AbiRole::GuestLower,
-    AbiRole::GuestAlloc, AbiRole::GuestPostReturn,
+    AbiRole::GuestBusiness,
+    AbiRole::GuestLift,
+    AbiRole::GuestLower,
+    AbiRole::GuestAlloc,
+    AbiRole::GuestPostReturn,
   ]
   let ledgers : Array[AbiRoleLedger] = []
   for role in roles {
     let name = role.name()
-    let indices : Array[Int] = []
+    let indices : Array[Int32] = []
     let mut segments = 0
     let mut charge_points = 0
     let mut fuel = 0L
@@ -717,15 +714,7 @@ fn check(
   ok : Bool,
   detail : String,
 ) -> Bool {
-  checks.push({
-    id,
-    status: if ok {
-      "pass"
-    } else {
-      "fail"
-    },
-    detail,
-  })
+  checks.push({ id, status: if ok { "pass" } else { "fail" }, detail, })
   ok
 }
 
@@ -733,7 +722,7 @@ fn check(
 /// 给报告封上内容摘要。摘要输入是不含 `report_sha256` 的规范编码。
 pub fn AbiReport::seal(self : AbiReport) -> AbiReport {
   let digest = @cert.sha256_hex(@utf8.encode(self.canonical_body()))
-  { ..self, report_sha256: digest }
+  { ..self, report_sha256: digest, }
 }
 
 ///|
@@ -783,9 +772,7 @@ pub fn AbiReport::canonical_body(self : AbiReport) -> String {
     b.write_string(", \"label\": " + json_q(item.label))
     b.write_string(", \"segments\": " + item.segments.to_string())
     b.write_string(", \"charge_points\": " + item.charge_points.to_string())
-    b.write_string(
-      ", \"precharged_fuel\": " + item.precharged_fuel.to_string(),
-    )
+    b.write_string(", \"precharged_fuel\": " + item.precharged_fuel.to_string())
     b.write_string(", \"dynamic_sites\": " + item.dynamic_sites.to_string())
     b.write_string(" }")
     f = f + 1
@@ -803,9 +790,7 @@ pub fn AbiReport::canonical_body(self : AbiReport) -> String {
     b.write_string("\n    { \"index\": " + item.index.to_string())
     b.write_string(", \"segments\": " + item.segments.to_string())
     b.write_string(", \"charge_points\": " + item.charge_points.to_string())
-    b.write_string(
-      ", \"precharged_fuel\": " + item.precharged_fuel.to_string(),
-    )
+    b.write_string(", \"precharged_fuel\": " + item.precharged_fuel.to_string())
     b.write_string(", \"dynamic_sites\": " + item.dynamic_sites.to_string())
     b.write_string(" }")
     u = u + 1
@@ -829,7 +814,9 @@ pub fn AbiReport::canonical_body(self : AbiReport) -> String {
   }
   b.write_string("],\n")
   b.write_string("  \"totals\": {\n")
-  b.write_string("    \"functions\": " + self.totals.functions.to_string() + ",\n")
+  b.write_string(
+    "    \"functions\": " + self.totals.functions.to_string() + ",\n",
+  )
   b.write_string(
     "    \"attributed_functions\": " +
     self.totals.attributed_functions.to_string() +
@@ -840,12 +827,16 @@ pub fn AbiReport::canonical_body(self : AbiReport) -> String {
     self.totals.unattributed_functions.to_string() +
     ",\n",
   )
-  b.write_string("    \"segments\": " + self.totals.segments.to_string() + ",\n")
+  b.write_string(
+    "    \"segments\": " + self.totals.segments.to_string() + ",\n",
+  )
   b.write_string(
     "    \"charge_points\": " + self.totals.charge_points.to_string() + ",\n",
   )
   b.write_string(
-    "    \"precharged_fuel\": " + self.totals.precharged_fuel.to_string() + ",\n",
+    "    \"precharged_fuel\": " +
+    self.totals.precharged_fuel.to_string() +
+    ",\n",
   )
   b.write_string(
     "    \"dynamic_sites\": " + self.totals.dynamic_sites.to_string() + ",\n",
@@ -885,10 +876,14 @@ pub fn AbiReport::to_json(self : AbiReport) -> String {
 
 ///|
 fn write_artifact(b : StringBuilder, a : AbiArtifact) -> Unit {
-  b.write_string("    \"original_sha256\": " + json_q(a.original_sha256) + ",\n")
+  b.write_string(
+    "    \"original_sha256\": " + json_q(a.original_sha256) + ",\n",
+  )
   b.write_string("    \"metered_sha256\": " + json_q(a.metered_sha256) + ",\n")
   b.write_string("    \"erased_sha256\": " + json_q(a.erased_sha256) + ",\n")
-  b.write_string("    \"contract_sha256\": " + json_q(a.contract_sha256) + ",\n")
+  b.write_string(
+    "    \"contract_sha256\": " + json_q(a.contract_sha256) + ",\n",
+  )
   b.write_string(
     "    \"canonical_abi_version\": " + json_q(a.canonical_abi_version) + ",\n",
   )
@@ -896,11 +891,17 @@ fn write_artifact(b : StringBuilder, a : AbiArtifact) -> Unit {
   b.write_string("    \"rule_id\": " + json_q(a.rule_id) + ",\n")
   b.write_string("    \"rule_sha256\": " + json_q(a.rule_sha256) + ",\n")
   b.write_string("    \"ruleset_sha256\": " + json_q(a.ruleset_sha256) + ",\n")
-  b.write_string("    \"support_profile\": " + json_q(a.support_profile) + ",\n")
   b.write_string(
-    "    \"support_profile_sha256\": " + json_q(a.support_profile_sha256) + ",\n",
+    "    \"support_profile\": " + json_q(a.support_profile) + ",\n",
   )
-  b.write_string("    \"lfs_abi_version\": " + json_q(a.lfs_abi_version) + ",\n")
+  b.write_string(
+    "    \"support_profile_sha256\": " +
+    json_q(a.support_profile_sha256) +
+    ",\n",
+  )
+  b.write_string(
+    "    \"lfs_abi_version\": " + json_q(a.lfs_abi_version) + ",\n",
+  )
   b.write_string("    \"lfs_abi_sha256\": " + json_q(a.lfs_abi_sha256) + ",\n")
   b.write_string(
     "    \"verification_level\": " + json_q(a.verification_level) + "\n",
@@ -908,7 +909,7 @@ fn write_artifact(b : StringBuilder, a : AbiArtifact) -> Unit {
 }
 
 ///|
-fn write_int_array(b : StringBuilder, items : Array[Int]) -> Unit {
+fn write_int_array(b : StringBuilder, items : Array[Int32]) -> Unit {
   b.write_string("[")
   let mut i = 0
   for item in items {
@@ -984,8 +985,11 @@ fn require_keys(
 ) -> Unit raise AbiError {
   if fields.length() != expected.length() {
     raise AbiError::AbiMalformed(
-      what + " must have exactly " + expected.length().to_string() +
-      " fields, got " + fields.length().to_string(),
+      what +
+      " must have exactly " +
+      expected.length().to_string() +
+      " fields, got " +
+      fields.length().to_string(),
     )
   }
   for key in expected {
@@ -1019,7 +1023,11 @@ fn require_string(
         raise AbiError::AbiMalformed(what + "." + key + " must not be empty")
       } else if @utf8.encode(value).length() > ABI_MAX_FIELD_BYTES {
         raise AbiError::AbiResourceLimit(
-          what + "." + key + " exceeds " + ABI_MAX_FIELD_BYTES.to_string() +
+          what +
+          "." +
+          key +
+          " exceeds " +
+          ABI_MAX_FIELD_BYTES.to_string() +
           " bytes",
         )
       } else {
@@ -1045,7 +1053,7 @@ fn require_int(
   fields : Map[String, Json],
   key : String,
   what : String,
-) -> Int raise AbiError {
+) -> Int32 raise AbiError {
   match fields.get(key) {
     Some(Number(d, ..)) =>
       if d < 0.0 || d > 2147483647.0 || d.to_int().to_double() != d {

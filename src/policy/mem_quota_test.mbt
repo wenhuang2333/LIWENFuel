@@ -6,7 +6,10 @@
 
 ///|
 /// 检查操作码序列。
-fn t_assert_seq(instrs : Array[@wasm.Instr], expected : Array[Int]) -> Unit raise {
+fn t_assert_seq(
+  instrs : Array[@wasm.Instr],
+  expected : Array[Int32],
+) -> Unit raise {
   assert_eq(instrs.length(), expected.length())
   let mut i = 0
   while i < instrs.length() {
@@ -17,7 +20,7 @@ fn t_assert_seq(instrs : Array[@wasm.Instr], expected : Array[Int]) -> Unit rais
 
 ///|
 /// 统计操作码出现次数。
-fn t_count_opcode(instrs : Array[@wasm.Instr], opcode : Int) -> Int {
+fn t_count_opcode(instrs : Array[@wasm.Instr], opcode : Int32) -> Int32 {
   let mut n = 0
   for ins in instrs {
     if ins.opcode == opcode {
@@ -33,7 +36,7 @@ fn t_quota_module(
   memory_payload : Bytes?,
   table_payload : Bytes?,
 ) -> @wasm.Module {
-  let passthrough : Array[(Int, Bytes)] = []
+  let passthrough : Array[(Int32, Bytes)] = []
   match memory_payload {
     Some(p) => passthrough.push((@wasm.SEC_MEMORY, p))
     None => ()
@@ -120,14 +123,15 @@ test "initial table above quota is rejected" {
 
 ///|
 test "memory grow guard uses 64-bit wrap-free arithmetic" {
-  let body = @policy.build_mem_grow_guard_body(10, 2, @cost.QuotaExceedAction::TrapStatus)
-  t_assert_seq(
-    body.instrs,
-    [
-      0x3F, 0xAD, 0x20, 0xAD, 0x7C, 0x23, 0xAD, 0x56, 0x04, 0x41, 0x24, 0x00,
-      0x0B, 0x20, 0x40, 0x0B,
-    ],
+  let body = @policy.build_mem_grow_guard_body(
+    10,
+    2,
+    @cost.QuotaExceedAction::TrapStatus,
   )
+  t_assert_seq(body.instrs, [
+    0x3F, 0xAD, 0x20, 0xAD, 0x7C, 0x23, 0xAD, 0x56, 0x04, 0x41, 0x24, 0x00, 0x0B,
+    0x20, 0x40, 0x0B,
+  ])
   assert_eq(t_count_opcode(body.instrs, 0xAD), 3) // i64.extend_i32_u
   assert_eq(t_count_opcode(body.instrs, 0x56), 1) // i64.gt_u
   assert_eq(t_count_opcode(body.instrs, 0x6A), 0) // 绝不能有 i32.add
@@ -140,7 +144,9 @@ test "memory grow guard uses 64-bit wrap-free arithmetic" {
 ///|
 test "memory grow guard ReturnNegOne avoids trap" {
   let body = @policy.build_mem_grow_guard_body(
-    10, 2, @cost.QuotaExceedAction::ReturnNegOne,
+    10,
+    2,
+    @cost.QuotaExceedAction::ReturnNegOne,
   )
   assert_eq(t_count_opcode(body.instrs, 0x00), 0) // no unreachable
   assert_eq(t_count_opcode(body.instrs, 0x0F), 1) // return
@@ -153,15 +159,15 @@ test "memory grow guard ReturnNegOne avoids trap" {
 ///|
 test "table grow guard checks table.size and table.grow" {
   let body = @policy.build_tbl_grow_guard_body(
-    0, 10, 2, @cost.QuotaExceedAction::TrapStatus,
+    0,
+    10,
+    2,
+    @cost.QuotaExceedAction::TrapStatus,
   )
-  t_assert_seq(
-    body.instrs,
-    [
-      0xFC10, 0xAD, 0x20, 0xAD, 0x7C, 0x23, 0xAD, 0x56, 0x04, 0x41, 0x24,
-      0x00, 0x0B, 0x20, 0x20, 0xFC0F, 0x0B,
-    ],
-  )
+  t_assert_seq(body.instrs, [
+    0xFC10, 0xAD, 0x20, 0xAD, 0x7C, 0x23, 0xAD, 0x56, 0x04, 0x41, 0x24, 0x00, 0x0B,
+    0x20, 0x20, 0xFC0F, 0x0B,
+  ])
   assert_eq(t_count_opcode(body.instrs, 0x6A), 0)
   match body.instrs[9].imm {
     @wasm.Imm::I32(v) => assert_eq(v, 4) // STATUS_TABLE_QUOTA
@@ -176,7 +182,7 @@ test "rewrite replaces memory.grow and table.grow with guard calls" {
     t_ins(0xFC0F, @wasm.Imm::Idx(0)), // table.grow 0
     t_ins(0x40, @wasm.Imm::U32(0)),
   ])
-  let tbl : Map[Int, Int] = Map([])
+  let tbl : Map[Int32, Int32] = Map([])
   tbl.set(0, 6)
   let (rewritten, mem_n, tbl_n) = @policy.rewrite_body_quota(body, Some(5), tbl)
   assert_eq(mem_n, 2)
@@ -198,7 +204,7 @@ test "rewrite leaves grow instructions when no guard is configured" {
     t_ins(0x40, @wasm.Imm::U32(0)),
     t_ins(0xFC0F, @wasm.Imm::Idx(0)),
   ])
-  let tbl : Map[Int, Int] = Map([])
+  let tbl : Map[Int32, Int32] = Map([])
   let (rewritten, mem_n, tbl_n) = @policy.rewrite_body_quota(body, None, tbl)
   assert_eq(mem_n, 0)
   assert_eq(tbl_n, 0)
@@ -217,9 +223,15 @@ test "module with memory guard re-encodes and decodes" {
   let (rewritten, _, _) = @policy.rewrite_body_quota(main, Some(1), Map([]))
   let codes = [
     rewritten,
-    @policy.build_mem_grow_guard_body(10, 2, @cost.QuotaExceedAction::TrapStatus),
+    @policy.build_mem_grow_guard_body(
+      10,
+      2,
+      @cost.QuotaExceedAction::TrapStatus,
+    ),
   ]
-  let passthrough : Array[(Int, Bytes)] = [(@wasm.SEC_MEMORY, b"\x01\x00\x01")]
+  let passthrough : Array[(Int32, Bytes)] = [
+    (@wasm.SEC_MEMORY, b"\x01\x00\x01"),
+  ]
   let m = t_module_full(types, [], [0, 1], codes, passthrough, [], None)
   let decoded = try t_roundtrip(m) catch {
     e => abort("roundtrip failed: " + e.describe())

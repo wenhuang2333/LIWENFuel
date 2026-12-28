@@ -51,7 +51,10 @@ pub fn FloatLattice::name(self : FloatLattice) -> String {
 
 ///|
 /// 最小上界。用于抽象栈合并；保守方向永远是 `Top`。
-pub fn FloatLattice::join(self : FloatLattice, other : FloatLattice) -> FloatLattice {
+pub fn FloatLattice::join(
+  self : FloatLattice,
+  other : FloatLattice,
+) -> FloatLattice {
   match self {
     FloatLattice::Bot => other
     FloatLattice::NonNaN =>
@@ -81,15 +84,25 @@ pub fn producer_lattice(instr : @wasm.Instr) -> FloatLattice {
     return FloatLattice::NonNaN
   }
   // C 类：abs / neg 在非 NaN 输入上保持非 NaN；保守返回 Top。
-  if op == 0x8B || op == 0x8C || op == 0x98 ||
-    op == 0x99 || op == 0x9A || op == 0xA6 {
+  if op == 0x8B ||
+    op == 0x8C ||
+    op == 0x98 ||
+    op == 0x99 ||
+    op == 0x9A ||
+    op == 0xA6 {
     return FloatLattice::Top
   }
   if @wasm.needs_nan_canon_f32(op) || @wasm.needs_nan_canon_f64(op) {
     return FloatLattice::Top
   }
-  if op == 0x43 || op == 0x44 || op == 0x2A || op == 0x2B ||
-    op == 0xBE || op == 0xBF || op == 0x20 || op == 0x23 {
+  if op == 0x43 ||
+    op == 0x44 ||
+    op == 0x2A ||
+    op == 0x2B ||
+    op == 0xBE ||
+    op == 0xBF ||
+    op == 0x20 ||
+    op == 0x23 {
     return FloatLattice::Top
   }
   FloatLattice::Bot
@@ -97,19 +110,19 @@ pub fn producer_lattice(instr : @wasm.Instr) -> FloatLattice {
 
 ///|
 /// 该操作码是否产生 f32 结果（A 类）。
-fn is_f32_producer(op : Int) -> Bool {
+fn is_f32_producer(op : Int32) -> Bool {
   @wasm.needs_nan_canon_f32(op)
 }
 
 ///|
 /// 该操作码是否产生 f64 结果（B 类）。
-fn is_f64_producer(op : Int) -> Bool {
+fn is_f64_producer(op : Int32) -> Bool {
   @wasm.needs_nan_canon_f64(op)
 }
 
 ///|
 /// 是否为对应类型的浮点比较。
-fn is_cmp_for(is_f32 : Bool, op : Int) -> Bool {
+fn is_cmp_for(is_f32 : Bool, op : Int32) -> Bool {
   if is_f32 {
     op >= 0x5B && op <= 0x60
   } else {
@@ -119,7 +132,7 @@ fn is_cmp_for(is_f32 : Bool, op : Int) -> Bool {
 
 ///|
 /// 是否为可隔在中间的纯浮点压栈指令。
-fn is_pure_float_push(op : Int) -> Bool {
+fn is_pure_float_push(op : Int32) -> Bool {
   op == 0x20 || // local.get
   op == 0x23 || // global.get
   op == 0x43 || // f32.const
@@ -150,10 +163,7 @@ pub fn plan_nan_elision(
         elide = true
       }
       if elide {
-        out.push({
-          instr_idx: i,
-          reason: "consumed_by_float_cmp",
-        })
+        out.push({ instr_idx: i, reason: "consumed_by_float_cmp", })
       }
     }
     i = i + 1

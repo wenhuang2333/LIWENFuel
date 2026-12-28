@@ -10,9 +10,9 @@ pub(all) struct BudgetOutcome {
   /// 分类
   class : CallClass
   /// 业务函数的退出码
-  exit_code : Int
+  exit_code : Int32
   /// 业务函数的标准输出
   stdout : String
   /// trap 后读到的 `__lf_status`（读不到为 `None`）
-  status : Int?
+  status : Int32?
 }

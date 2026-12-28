@@ -47,9 +47,9 @@ async fn cmd_gc_check_inventory(argv : Array[String]) -> Int32 {
         Some(value) => @utf8.decode_lossy(value)
         None => return 2
       }
-      try @gcprofile.gc_inventory_report_check_for(
-        bytes, inventory_text, profile,
-      ) catch {
+      try
+        @gcprofile.gc_inventory_report_check_for(bytes, inventory_text, profile)
+      catch {
         e => {
           eprintln("cannot check the published inventory: " + e.describe())
           return 2
@@ -59,9 +59,9 @@ async fn cmd_gc_check_inventory(argv : Array[String]) -> Int32 {
       }
     }
     None => {
-      let report = @gcprofile.gc_instruction_inventory_report_for(
-        bytes, profile,
-      ) catch {
+      let report = try
+        @gcprofile.gc_instruction_inventory_report_for(bytes, profile)
+      catch {
         e => {
           eprintln("cannot inventory the module: " + e.describe())
           return 2
@@ -92,13 +92,24 @@ async fn cmd_gc_check_inventory(argv : Array[String]) -> Int32 {
         print_gc_inventory_check_summary(check)
       }
     }
-    _ => if opts.json { println(text) } else { print_gc_inventory_check_summary(check) }
+    _ =>
+      if opts.json {
+        println(text)
+      } else {
+        print_gc_inventory_check_summary(check)
+      }
   }
-  if check.status == "verified" { 0 } else { 3 }
+  if check.status == "verified" {
+    0
+  } else {
+    3
+  }
 }
 
 ///|
-fn print_gc_inventory_check_summary(report : @gcprofile.GcInventoryCheck) -> Unit {
+fn print_gc_inventory_check_summary(
+  report : @gcprofile.GcInventoryCheck,
+) -> Unit {
   println(
     "gc-check-inventory: " +
     report.status +
@@ -117,6 +128,13 @@ fn print_gc_inventory_check_summary(report : @gcprofile.GcInventoryCheck) -> Uni
   println("  inventory_sha256=" + report.inventory_sha256)
   println("  second_sha256=" + report.second_sha256)
   for item in report.mismatches {
-    println("  mismatch " + item.field + " expected=" + item.expected + " actual=" + item.actual)
+    println(
+      "  mismatch " +
+      item.field +
+      " expected=" +
+      item.expected +
+      " actual=" +
+      item.actual,
+    )
   }
 }

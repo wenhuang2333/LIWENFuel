@@ -150,4 +150,3 @@ fn int_array_text(items : Array[Int32]) -> String {
   b.write_string("]")
   b.to_string()
 }
-

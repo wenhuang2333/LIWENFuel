@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CHECKER = ROOT / "script/release_bundle_check.py"
-SCHEMA = ROOT / "docs/schema/release-bundle.schema.json"
+SCHEMA = ROOT / "contracts/schemas/release-bundle.schema.json"
 CHECKS = 0
 
 
@@ -35,7 +35,7 @@ def run(bundle):
 
 
 def mutated(work, name, mutate):
-    document = json.loads((ROOT / "docs/vectors/release/bundle-v1.json").read_text(encoding="utf-8"))
+    document = json.loads((ROOT / "tests/vectors/release/bundle-v1.json").read_text(encoding="utf-8"))
     mutate(document)
     path = work / f"{name}.json"
     path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
@@ -44,7 +44,7 @@ def mutated(work, name, mutate):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--bundle", default=str(ROOT / "docs/vectors/release/bundle-v1.json"))
+    parser.add_argument("--bundle", default=str(ROOT / "tests/vectors/release/bundle-v1.json"))
     parser.add_argument("--cli", help="ignored; accepted for Gate 4e uniformity")
     args = parser.parse_args()
     bundle = Path(args.bundle).resolve()
@@ -67,8 +67,8 @@ def main():
     ):
         case(f"summary reports {token}", token in result.stdout)
     case(
-        "summary pins the spec digest",
-        "5e1785002226f072e1ae981a5c8009bcea84397d36fe7e88754e9e37dce0239e" in result.stdout,
+        "summary reports omitted spec",
+        "spec=omitted" in result.stdout,
     )
     case(
         "summary pins the metered example",
@@ -89,7 +89,7 @@ def main():
 
         expect(
             "spec-drift",
-            lambda d: d["spec"].update(sha256="0" * 64),
+            lambda d: d.update(spec={"path": "README.md", "sha256": "0" * 64}),
             1,
             "spec digest mismatch",
         )
@@ -190,19 +190,19 @@ def main():
         )
         expect(
             "path-escape",
-            lambda d: d["spec"].update(path="../doc/LIWENFuel_远期规划.md"),
+            lambda d: d.update(spec={"path": "../doc/LIWENFuel_远期规划.md", "sha256": "0" * 64}),
             2,
             "not a repository-relative path",
         )
         expect(
             "absolute-path",
-            lambda d: d["spec"].update(path="/etc/hosts"),
+            lambda d: d.update(spec={"path": "/etc/hosts", "sha256": "0" * 64}),
             2,
             "not a repository-relative path",
         )
         expect(
             "missing-file",
-            lambda d: d["spec"].update(path="docs/LFS-1.absent.md"),
+            lambda d: d.update(spec={"path": "contracts/schemas/absent.schema.json", "sha256": "0" * 64}),
             2,
             "cannot be resolved",
         )
@@ -226,7 +226,7 @@ def main():
         case("malformed JSON is named", "cannot read release bundle" in result.stderr)
 
         duplicate = work / "duplicate.json"
-        text = (ROOT / "docs/vectors/release/bundle-v1.json").read_text(encoding="utf-8")
+        text = (ROOT / "tests/vectors/release/bundle-v1.json").read_text(encoding="utf-8")
         duplicate.write_text(
             text.replace('"profile": "core-mvp.1",', '"profile": "core-mvp.1",\n  "profile": "core-mvp.1",', 1),
             encoding="utf-8",

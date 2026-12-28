@@ -25,7 +25,9 @@ async fn cmd_gc_erase(argv : Array[String]) -> Int32 {
     Some("gc-restricted-1") => false
     Some("gc-restricted-2") => true
     Some(other) => {
-      eprintln("gc-erase supports gc-restricted-1 or gc-restricted-2, got " + other)
+      eprintln(
+        "gc-erase supports gc-restricted-1 or gc-restricted-2, got " + other,
+      )
       return 1
     }
   }

@@ -65,10 +65,11 @@ fn wa_arr(m : Map[String, @json.Json], key : String) -> Array[@json.Json] raise 
   }
 }
 
+///|
 test "web_abi base64 round-trips arbitrary bytes" {
-  let bytes = Bytes::from_array(
-    [0x00, 0x01, 0x02, 0x7F, 0x80, 0xFF, 0x61, 0x73, 0x6D, 0x2F, 0x2B, 0x3D],
-  )
+  let bytes = Bytes::from_array([
+    0x00, 0x01, 0x02, 0x7F, 0x80, 0xFF, 0x61, 0x73, 0x6D, 0x2F, 0x2B, 0x3D,
+  ])
   let text = @web_abi.base64_encode(bytes)
   let back = match @web_abi.base64_decode(text) {
     Some(b) => b
@@ -78,6 +79,7 @@ test "web_abi base64 round-trips arbitrary bytes" {
   assert_eq(@web_abi.base64_encode(b""), "")
 }
 
+///|
 test "web_demo_samples exposes four decodable modules" {
   let samples = wa_json_array(@web_abi.web_demo_samples()) catch {
     _ => abort("samples are not a JSON array")
@@ -94,6 +96,7 @@ test "web_demo_samples exposes four decodable modules" {
   }
 }
 
+///|
 test "web_govern then web_verify_v2 is green on sandbox_all" {
   let samples = wa_json_array(@web_abi.web_demo_samples()) catch {
     _ => abort("samples are not a JSON array")
@@ -128,6 +131,7 @@ test "web_govern then web_verify_v2 is green on sandbox_all" {
   assert_eq(wa_str(verified, "level") catch { _ => "" }, "original-bound")
 }
 
+///|
 test "all six tamper attacks are caught with their expected codes" {
   let samples = wa_json_array(@web_abi.web_demo_samples()) catch {
     _ => abort("samples are not a JSON array")
@@ -183,10 +187,7 @@ test "all six tamper attacks are caught with their expected codes" {
       match v {
         @json.Object(vm) =>
           match vm.get("code") {
-            Some(@json.String(code)) =>
-              if code == expected {
-                hit = true
-              }
+            Some(@json.String(code)) => if code == expected { hit = true }
             _ => ()
           }
         _ => ()
@@ -198,6 +199,7 @@ test "all six tamper attacks are caught with their expected codes" {
   }
 }
 
+///|
 test "web_bound_v2 reports a bounded affine loop" {
   let samples = wa_json_array(@web_abi.web_demo_samples()) catch {
     _ => abort("samples are not a JSON array")
@@ -208,7 +210,9 @@ test "web_bound_v2 reports a bounded affine loop" {
   }
   let b64 = wa_str(affine, "wasm_base64") catch { _ => abort("no b64") }
   let report = wa_obj(
-    @web_abi.web_bound_v2(b64, "process", "[{\"param_idx\":0,\"min\":0,\"max\":1024}]"),
+    @web_abi.web_bound_v2(
+      b64, "process", "[{\"param_idx\":0,\"min\":0,\"max\":1024}]",
+    ),
   ) catch {
     _ => abort("bound output is not an object")
   }
@@ -284,13 +288,17 @@ test "CM-29 web_bound_v2 rejects unknown and duplicate alias param keys" {
   }
   let b64 = wa_str(affine, "wasm_base64") catch { _ => abort("no b64") }
   let unk = wa_obj(
-    @web_abi.web_bound_v2(b64, "process", "[{\"param_idx\":0,\"min\":0,\"max\":1,\"extra\":1}]"),
+    @web_abi.web_bound_v2(
+      b64, "process", "[{\"param_idx\":0,\"min\":0,\"max\":1,\"extra\":1}]",
+    ),
   ) catch {
     _ => abort("bound output is not an object")
   }
   assert_false(wa_bool(unk, "ok") catch { _ => true })
   let dup = wa_obj(
-    @web_abi.web_bound_v2(b64, "process", "[{\"param_idx\":0,\"idx\":0,\"min\":0,\"max\":1}]"),
+    @web_abi.web_bound_v2(
+      b64, "process", "[{\"param_idx\":0,\"idx\":0,\"min\":0,\"max\":1}]",
+    ),
   ) catch {
     _ => abort("bound output is not an object")
   }

@@ -11,7 +11,7 @@
 /// 符号原子：函数参数 `p_k`，或经验证非负的 `ceil(p_k / d)`（`d >= 1`）。
 #derive(Eq)
 pub(all) enum SymAtom {
-  Param(Int)
+  Param(Int32)
   CeilDiv(SymAtom, Int64)
 }
 
@@ -22,7 +22,7 @@ pub(all) enum SymAtom {
 #derive(Eq)
 pub(all) struct Monomial {
   coeff : Int64
-  factors : Array[(SymAtom, Int)]
+  factors : Array[(SymAtom, Int32)]
 }
 
 ///|
@@ -40,7 +40,7 @@ pub(all) suberror PolyError {
   DegreeExceeded
   InvalidDivisor
   NegativeCoeff
-  MissingParam(Int)
+  MissingParam(Int32)
   Syntax(String)
 }
 
@@ -105,9 +105,9 @@ pub fn ceil_div_nonneg(v : Int64, d : Int64) -> Int64 raise PolyError {
 
 ///|
 /// 原子规范序：先按种类，`Param` 按下标，`CeilDiv` 按内层原子再按除数。
-pub fn sym_atom_compare(a : SymAtom, b : SymAtom) -> Int {
+pub fn sym_atom_compare(a : SymAtom, b : SymAtom) -> Int32 {
   match (a, b) {
-    (SymAtom::Param(i), SymAtom::Param(j)) => {
+    (SymAtom::Param(i), SymAtom::Param(j)) =>
       if i < j {
         -1
       } else if i > j {
@@ -115,7 +115,6 @@ pub fn sym_atom_compare(a : SymAtom, b : SymAtom) -> Int {
       } else {
         0
       }
-    }
     (SymAtom::Param(_), SymAtom::CeilDiv(_, _)) => -1
     (SymAtom::CeilDiv(_, _), SymAtom::Param(_)) => 1
     (SymAtom::CeilDiv(x, dx), SymAtom::CeilDiv(y, dy)) => {
@@ -153,12 +152,12 @@ pub fn sym_atom_to_string(a : SymAtom) -> String {
 /// 规范化单项式：合并同原子、排序、校验次数。
 fn normalize_monomial(
   coeff : Int64,
-  raw : Array[(SymAtom, Int)],
+  raw : Array[(SymAtom, Int32)],
 ) -> Monomial raise PolyError {
   if coeff < 0L {
     raise PolyError::NegativeCoeff
   }
-  let fs : Array[(SymAtom, Int)] = []
+  let fs : Array[(SymAtom, Int32)] = []
   for pair in raw {
     let atom = pair.0
     let e = pair.1
@@ -201,7 +200,7 @@ fn normalize_monomial(
       raise PolyError::DegreeExceeded
     }
   }
-  { coeff, factors: fs }
+  { coeff, factors: fs, }
 }
 
 ///|
@@ -223,7 +222,7 @@ fn monomial_same_factors(a : Monomial, b : Monomial) -> Bool {
 
 ///|
 /// 单项式规范序：总次数、因子、系数。
-pub fn monomial_compare(a : Monomial, b : Monomial) -> Int {
+pub fn monomial_compare(a : Monomial, b : Monomial) -> Int32 {
   let da = monomial_degree(a)
   let db = monomial_degree(b)
   if da < db {
@@ -265,7 +264,7 @@ pub fn monomial_compare(a : Monomial, b : Monomial) -> Int {
 
 ///|
 /// 单项式总次数。
-pub fn monomial_degree(m : Monomial) -> Int {
+pub fn monomial_degree(m : Monomial) -> Int32 {
   let mut d = 0
   for pair in m.factors {
     d = d + pair.1
@@ -277,7 +276,7 @@ pub fn monomial_degree(m : Monomial) -> Int {
 /// 单项式乘法。
 pub fn monomial_mul(a : Monomial, b : Monomial) -> Monomial raise PolyError {
   let coeff = checked_mul_i64(a.coeff, b.coeff)
-  let raw : Array[(SymAtom, Int)] = []
+  let raw : Array[(SymAtom, Int32)] = []
   for pair in a.factors {
     raw.push(pair)
   }
@@ -304,7 +303,7 @@ fn normalize_sum(terms : Array[Monomial]) -> Array[Monomial] raise PolyError {
       }
       if found >= 0 {
         let c = checked_add_i64(out[found].coeff, term.coeff)
-        out[found] = { coeff: c, factors: out[found].factors }
+        out[found] = { coeff: c, factors: out[found].factors, }
       } else {
         out.push(term)
       }
@@ -339,14 +338,14 @@ pub fn poly_const(c : Int64) -> PolyExpr raise PolyError {
   if c == 0L {
     PolyExpr::Sum([])
   } else {
-    PolyExpr::Sum([{ coeff: c, factors: [] }])
+    PolyExpr::Sum([{ coeff: c, factors: [], }])
   }
 }
 
 ///|
 /// 参数 `p_k`。
-pub fn poly_param(k : Int) -> PolyExpr {
-  PolyExpr::Sum([{ coeff: 1L, factors: [(SymAtom::Param(k), 1)] }])
+pub fn poly_param(k : Int32) -> PolyExpr {
+  PolyExpr::Sum([{ coeff: 1L, factors: [(SymAtom::Param(k), 1)], }])
 }
 
 ///|
@@ -355,12 +354,12 @@ pub fn poly_ceil_div(atom : SymAtom, d : Int64) -> PolyExpr raise PolyError {
   if d < 1L {
     raise PolyError::InvalidDivisor
   }
-  PolyExpr::Sum([{ coeff: 1L, factors: [(SymAtom::CeilDiv(atom, d), 1)] }])
+  PolyExpr::Sum([{ coeff: 1L, factors: [(SymAtom::CeilDiv(atom, d), 1)], }])
 }
 
 ///|
 /// 多项式的结构序，用于 `Max` 的确定性排序。
-pub fn poly_compare(a : PolyExpr, b : PolyExpr) -> Int {
+pub fn poly_compare(a : PolyExpr, b : PolyExpr) -> Int32 {
   match (a, b) {
     (PolyExpr::Sum(xs), PolyExpr::Sum(ys)) => {
       let n = if xs.length() < ys.length() { xs.length() } else { ys.length() }
@@ -445,7 +444,10 @@ pub fn poly_max(a : PolyExpr, b : PolyExpr) -> PolyExpr {
 ///|
 /// 把原子代换为多项式。`CeilDiv` 只接受能保持原子形态的替换，否则
 /// fail-closed（`DegreeExceeded`）。
-fn subst_atom(atom : SymAtom, env : Array[PolyExpr]) -> PolyExpr raise PolyError {
+fn subst_atom(
+  atom : SymAtom,
+  env : Array[PolyExpr],
+) -> PolyExpr raise PolyError {
   match atom {
     SymAtom::Param(i) => {
       if i < 0 || i >= env.length() {
@@ -459,7 +461,7 @@ fn subst_atom(atom : SymAtom, env : Array[PolyExpr]) -> PolyExpr raise PolyError
       }
       let sub = subst_atom(inner, env)
       match sub {
-        PolyExpr::Sum(ms) => {
+        PolyExpr::Sum(ms) =>
           if ms.length() == 0 {
             poly_const(0L)
           } else if ms.length() == 1 {
@@ -476,7 +478,6 @@ fn subst_atom(atom : SymAtom, env : Array[PolyExpr]) -> PolyExpr raise PolyError
           } else {
             raise PolyError::DegreeExceeded
           }
-        }
         PolyExpr::Max(_, _) => raise PolyError::DegreeExceeded
       }
     }
@@ -485,7 +486,10 @@ fn subst_atom(atom : SymAtom, env : Array[PolyExpr]) -> PolyExpr raise PolyError
 
 ///|
 /// 参数代换：`Param(i)` 替换为 `env[i]`。
-pub fn poly_subst(expr : PolyExpr, env : Array[PolyExpr]) -> PolyExpr raise PolyError {
+pub fn poly_subst(
+  expr : PolyExpr,
+  env : Array[PolyExpr],
+) -> PolyExpr raise PolyError {
   match expr {
     PolyExpr::Sum(ms) => {
       let mut out = poly_zero()
@@ -503,23 +507,22 @@ pub fn poly_subst(expr : PolyExpr, env : Array[PolyExpr]) -> PolyExpr raise Poly
       }
       out
     }
-    PolyExpr::Max(a, b) =>
-      PolyExpr::Max(poly_subst(a, env), poly_subst(b, env))
+    PolyExpr::Max(a, b) => PolyExpr::Max(poly_subst(a, env), poly_subst(b, env))
   }
 }
 
 ///|
 /// 原子在给定参数上界下的取值。
-fn atom_value(atom : SymAtom, param_max : Map[Int, Int64]) -> Int64 raise PolyError {
+fn atom_value(
+  atom : SymAtom,
+  param_max : Map[Int32, Int64],
+) -> Int64 raise PolyError {
   match atom {
-    SymAtom::Param(i) => match param_max.get(i) {
-      Some(v) => if v < 0L {
-        raise PolyError::NegativeCoeff
-      } else {
-        v
+    SymAtom::Param(i) =>
+      match param_max.get(i) {
+        Some(v) => if v < 0L { raise PolyError::NegativeCoeff } else { v }
+        None => raise PolyError::MissingParam(i)
       }
-      None => raise PolyError::MissingParam(i)
-    }
     SymAtom::CeilDiv(inner, d) => {
       let v = atom_value(inner, param_max)
       ceil_div_nonneg(v, d)
@@ -531,7 +534,7 @@ fn atom_value(atom : SymAtom, param_max : Map[Int, Int64]) -> Int64 raise PolyEr
 /// 单调求值：把每个参数代入其上界得到全局精确上界。
 pub fn eval_upper(
   expr : PolyExpr,
-  param_max : Map[Int, Int64],
+  param_max : Map[Int32, Int64],
 ) -> Int64 raise PolyError {
   match expr {
     PolyExpr::Sum(ms) => {
@@ -564,8 +567,8 @@ pub fn eval_upper(
 
 ///|
 /// 表达式用到的参数下标（去重升序）。
-pub fn poly_params(expr : PolyExpr) -> Array[Int] {
-  let out : Array[Int] = []
+pub fn poly_params(expr : PolyExpr) -> Array[Int32] {
+  let out : Array[Int32] = []
   collect_poly_params(expr, out)
   let mut i = 1
   while i < out.length() {
@@ -582,7 +585,7 @@ pub fn poly_params(expr : PolyExpr) -> Array[Int] {
 }
 
 ///|
-fn collect_poly_params(expr : PolyExpr, out : Array[Int]) -> Unit {
+fn collect_poly_params(expr : PolyExpr, out : Array[Int32]) -> Unit {
   match expr {
     PolyExpr::Sum(ms) =>
       for m in ms {
@@ -598,7 +601,7 @@ fn collect_poly_params(expr : PolyExpr, out : Array[Int]) -> Unit {
 }
 
 ///|
-fn collect_atom_params(atom : SymAtom, out : Array[Int]) -> Unit {
+fn collect_atom_params(atom : SymAtom, out : Array[Int32]) -> Unit {
   match atom {
     SymAtom::Param(i) => if !out.contains(i) { out.push(i) }
     SymAtom::CeilDiv(inner, _) => collect_atom_params(inner, out)
@@ -617,10 +620,11 @@ pub fn poly_const_value(expr : PolyExpr) -> Int64? {
       } else {
         None
       }
-    PolyExpr::Max(a, b) => match (poly_const_value(a), poly_const_value(b)) {
-      (Some(x), Some(y)) => Some(if x >= y { x } else { y })
-      _ => None
-    }
+    PolyExpr::Max(a, b) =>
+      match (poly_const_value(a), poly_const_value(b)) {
+        (Some(x), Some(y)) => Some(if x >= y { x } else { y })
+        _ => None
+      }
   }
 }
 
@@ -675,8 +679,7 @@ pub fn format_poly(expr : PolyExpr) -> String {
         }
         out
       }
-    PolyExpr::Max(a, b) =>
-      "max(" + format_poly(a) + ", " + format_poly(b) + ")"
+    PolyExpr::Max(a, b) => "max(" + format_poly(a) + ", " + format_poly(b) + ")"
   }
 }
 
@@ -697,7 +700,7 @@ pub fn parse_poly(text : String) -> PolyExpr raise PolyError {
 }
 
 ///|
-fn skip_space(s : String, start : Int) -> Int {
+fn skip_space(s : String, start : Int32) -> Int32 {
   let mut pos = start
   while pos < s.length() {
     let c = s[pos].to_int()
@@ -711,7 +714,10 @@ fn skip_space(s : String, start : Int) -> Int {
 }
 
 ///|
-fn parse_poly_expr(s : String, start : Int) -> (PolyExpr, Int) raise PolyError {
+fn parse_poly_expr(
+  s : String,
+  start : Int32,
+) -> (PolyExpr, Int32) raise PolyError {
   let pos = skip_space(s, start)
   if pos + 4 <= s.length() && s[pos:pos + 4].to_owned() == "max(" {
     let left = parse_poly_expr(s, pos + 4)
@@ -731,7 +737,10 @@ fn parse_poly_expr(s : String, start : Int) -> (PolyExpr, Int) raise PolyError {
 }
 
 ///|
-fn parse_poly_sum(s : String, start : Int) -> (PolyExpr, Int) raise PolyError {
+fn parse_poly_sum(
+  s : String,
+  start : Int32,
+) -> (PolyExpr, Int32) raise PolyError {
   let first = parse_poly_term(s, start)
   let mut acc = first.0
   let mut pos = first.1
@@ -750,7 +759,10 @@ fn parse_poly_sum(s : String, start : Int) -> (PolyExpr, Int) raise PolyError {
 }
 
 ///|
-fn parse_poly_term(s : String, start : Int) -> (PolyExpr, Int) raise PolyError {
+fn parse_poly_term(
+  s : String,
+  start : Int32,
+) -> (PolyExpr, Int32) raise PolyError {
   let first = parse_poly_factor(s, start)
   let mut acc = first.0
   let mut pos = first.1
@@ -769,7 +781,10 @@ fn parse_poly_term(s : String, start : Int) -> (PolyExpr, Int) raise PolyError {
 }
 
 ///|
-fn parse_poly_factor(s : String, start : Int) -> (PolyExpr, Int) raise PolyError {
+fn parse_poly_factor(
+  s : String,
+  start : Int32,
+) -> (PolyExpr, Int32) raise PolyError {
   let pos = skip_space(s, start)
   if pos >= s.length() {
     raise PolyError::Syntax("unexpected end of factor")
@@ -816,7 +831,7 @@ fn parse_poly_factor(s : String, start : Int) -> (PolyExpr, Int) raise PolyError
 }
 
 ///|
-fn parse_atom(s : String, start : Int) -> (SymAtom, Int) raise PolyError {
+fn parse_atom(s : String, start : Int32) -> (SymAtom, Int32) raise PolyError {
   let pos = skip_space(s, start)
   if pos >= s.length() {
     raise PolyError::Syntax("unexpected end of atom")
@@ -842,7 +857,7 @@ fn parse_atom(s : String, start : Int) -> (SymAtom, Int) raise PolyError {
 }
 
 ///|
-fn parse_digits(s : String, start : Int) -> (Int64, Int) raise PolyError {
+fn parse_digits(s : String, start : Int32) -> (Int64, Int32) raise PolyError {
   let mut pos = start
   let mut v : Int64 = 0L
   let mut any = false

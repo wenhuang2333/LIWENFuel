@@ -9,16 +9,16 @@
 /// 一条内存或表的 limits。
 pub(all) struct Limits {
   /// 初始大小（内存为页数，表为元素数）
-  min : Int
+  min : Int32
   /// 最大大小；`None` 表示原模块未声明上限
-  max : Int?
+  max : Int32?
   /// 是否为 memory64 / table64 编码
   is_mem64 : Bool
 }
 
 ///|
 /// 取某个节在透传节中的原始载荷。
-fn passthrough_payload(mod : Module, id : Int) -> Bytes? {
+fn passthrough_payload(mod : Module, id : Int32) -> Bytes? {
   for (sec_id, payload) in mod.passthrough {
     if sec_id == id {
       return Some(payload)
@@ -43,7 +43,10 @@ fn read_memory_limits_raw(r : Reader) -> Limits raise LfError {
   let off = r.offset()
   let flags = r.read_byte().to_int()
   if flags > 7 {
-    raise LfError::Unsupported("unsupported limits flags " + flags.to_string(), off)
+    raise LfError::Unsupported(
+      "unsupported limits flags " + flags.to_string(),
+      off,
+    )
   }
   let is_mem64 = (flags & 0x04) != 0
   let has_max = (flags & 0x01) != 0
@@ -61,7 +64,7 @@ fn read_memory_limits_raw(r : Reader) -> Limits raise LfError {
   } else {
     None
   }
-  { min, max, is_mem64 }
+  { min, max, is_mem64, }
 }
 
 ///|
@@ -71,16 +74,13 @@ fn read_table_limits_raw(r : Reader) -> Limits raise LfError {
   let flags = r.read_byte().to_int()
   if flags != 0 && flags != 1 {
     raise LfError::Unsupported(
-      "unsupported table limits flags " + flags.to_string(), off,
+      "unsupported table limits flags " + flags.to_string(),
+      off,
     )
   }
   let min = u32_bits(read_uleb32(r))
-  let max = if flags == 1 {
-    Some(u32_bits(read_uleb32(r)))
-  } else {
-    None
-  }
-  { min, max, is_mem64: false }
+  let max = if flags == 1 { Some(u32_bits(read_uleb32(r))) } else { None }
+  { min, max, is_mem64: false, }
 }
 
 ///|
@@ -138,7 +138,11 @@ pub fn decode_table_limits(mod : Module) -> Array[Limits] raise LfError {
               skip_reftype(r)
               out.push(read_table_limits_raw(r))
             }
-          None => raise LfError::Malformed("unexpected end of table section", r.offset())
+          None =>
+            raise LfError::Malformed(
+              "unexpected end of table section",
+              r.offset(),
+            )
         }
         i = i + 1
       }
@@ -157,7 +161,7 @@ pub fn decode_table_limits(mod : Module) -> Array[Limits] raise LfError {
 /// - memory64 不受支持，遇到即抛 `Unsupported`。
 pub fn tighten_memory_section_max(
   sec_payload : Bytes,
-  max_pages : Int,
+  max_pages : Int32,
 ) -> Bytes raise LfError {
   let r = Reader::new(sec_payload)
   let n = u32_index(read_uleb32(r))
@@ -171,7 +175,10 @@ pub fn tighten_memory_section_max(
       raise LfError::Unsupported("memory64", off)
     }
     if flags > 7 {
-      raise LfError::Unsupported("unsupported limits flags " + flags.to_string(), off)
+      raise LfError::Unsupported(
+        "unsupported limits flags " + flags.to_string(),
+        off,
+      )
     }
     let has_max = (flags & 0x01) != 0
     let min = u32_bits(read_uleb32(r))
@@ -190,7 +197,11 @@ pub fn tighten_memory_section_max(
         if v_u < min_u {
           raise LfError::Malformed("memory limits min exceeds max", off)
         }
-        if v_u < cap_u { v } else { max_pages }
+        if v_u < cap_u {
+          v
+        } else {
+          max_pages
+        }
       }
       None => max_pages
     }
@@ -213,7 +224,7 @@ pub fn tighten_memory_section_max(
 /// 原始字节，只重写 limits。
 pub fn tighten_table_section_max(
   sec_payload : Bytes,
-  max_elems : Int,
+  max_elems : Int32,
 ) -> Bytes raise LfError {
   let r = Reader::new(sec_payload)
   let n = u32_index(read_uleb32(r))
@@ -246,9 +257,16 @@ pub fn tighten_table_section_max(
             Some(v) => {
               let v_u = v.reinterpret_as_uint()
               if v_u < min_u {
-                raise LfError::Malformed("table limits min exceeds max", r.offset())
+                raise LfError::Malformed(
+                  "table limits min exceeds max",
+                  r.offset(),
+                )
               }
-              if v_u < cap_u { v } else { max_elems }
+              if v_u < cap_u {
+                v
+              } else {
+                max_elems
+              }
             }
             None => max_elems
           }
@@ -275,9 +293,16 @@ pub fn tighten_table_section_max(
             Some(v) => {
               let v_u = v.reinterpret_as_uint()
               if v_u < min_u {
-                raise LfError::Malformed("table limits min exceeds max", r.offset())
+                raise LfError::Malformed(
+                  "table limits min exceeds max",
+                  r.offset(),
+                )
               }
-              if v_u < cap_u { v } else { max_elems }
+              if v_u < cap_u {
+                v
+              } else {
+                max_elems
+              }
             }
             None => max_elems
           }
@@ -285,7 +310,8 @@ pub fn tighten_table_section_max(
           push_uleb_into(out, limits.min)
           push_uleb_into(out, new_max)
         }
-      None => raise LfError::Malformed("unexpected end of table section", r.offset())
+      None =>
+        raise LfError::Malformed("unexpected end of table section", r.offset())
     }
     i = i + 1
   }
@@ -297,7 +323,7 @@ pub fn tighten_table_section_max(
 
 ///|
 /// 追加一个 u32（最短 uLEB128）到字节数组。
-fn push_uleb_into(out : Array[Byte], value : Int) -> Unit {
+fn push_uleb_into(out : Array[Byte], value : Int32) -> Unit {
   for b in encode_uleb32(value.reinterpret_as_uint()).to_array() {
     out.push(b)
   }
@@ -348,13 +374,13 @@ fn read_func_type_body(r : Reader) -> FuncType raise LfError {
     results.push(read_valtype_first(r))
     j = j + 1
   }
-  { params, results }
+  { params, results, }
 }
 
 ///|
 /// 解析一个复合类型条目（`0x50`/`0x4F` 包装后必须是 `0x60`），
 /// 非函数类型返回 `None`。
-fn read_comptype_entry(r : Reader, tag : Int) -> FuncType? raise LfError {
+fn read_comptype_entry(r : Reader, tag : Int32) -> FuncType? raise LfError {
   let mut t = tag
   if t == 0x50 || t == 0x4F {
     // subtype / final subtype：vec(supertype idx) + comptype
@@ -417,7 +443,10 @@ pub fn module_all_func_types(mod : Module) -> Array[FuncType?] raise LfError {
 
 ///|
 /// 取一个函数索引（含导入函数）的类型；索引越界或非函数类型返回 `None`。
-pub fn func_type_of(mod : Module, func_index : Int) -> FuncType? raise LfError {
+pub fn func_type_of(
+  mod : Module,
+  func_index : Int32,
+) -> FuncType? raise LfError {
   let types = module_all_func_types(mod)
   let imported = mod.imported_func_count()
   if func_index < 0 {
@@ -429,7 +458,12 @@ pub fn func_type_of(mod : Module, func_index : Int) -> FuncType? raise LfError {
       if imp.kind == 0x00 {
         if pos == func_index {
           match imp.func_type_index() {
-            Some(ti) => if ti >= 0 && ti < types.length() { return types[ti] } else { return None }
+            Some(ti) =>
+              if ti >= 0 && ti < types.length() {
+                return types[ti]
+              } else {
+                return None
+              }
             None => return None
           }
         }
@@ -453,7 +487,7 @@ pub fn func_type_of(mod : Module, func_index : Int) -> FuncType? raise LfError {
 
 ///|
 /// 函数体局部变量槽位总数（各 `LocalDecl.count` 之和）。
-pub fn func_local_count(body : FuncBody) -> Int {
+pub fn func_local_count(body : FuncBody) -> Int32 {
   let mut n = 0L
   for l in body.locals {
     if l.count < 0 {

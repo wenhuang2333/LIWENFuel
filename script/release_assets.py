@@ -12,21 +12,14 @@ from pathlib import Path
 
 SCHEMA_VERSION = "release-assets-v1"
 ROLES = {
-    "docs/LFS-1.md": "metering-specification",
-    "docs/FEATURE-PROFILES.md": "feature-profile",
-    "docs/LIA-0.1.md": "interoperability-design",
-    "docs/MWCBS.md": "corpus-guide",
-    "docs/evidence/corpus.json": "corpus-results",
-    "docs/evidence/corpus.md": "corpus-summary",
-    "docs/vectors/release/bundle-v1.json": "release-bundle",
-    "docs/vectors/version/vector-pack-v1.json": "version-vector-pack",
-    "docs/vectors/version/baseline-0.2.0.json": "version-replay-baseline",
-    "docs/vectors/failures/vector-pack-v1.json": "failure-vector-pack",
+    "tests/vectors/release/bundle-v1.json": "release-bundle",
+    "tests/vectors/version/vector-pack-v1.json": "version-vector-pack",
+    "tests/vectors/version/baseline-0.2.0.json": "version-replay-baseline",
+    "tests/vectors/failures/vector-pack-v1.json": "failure-vector-pack",
     "examples/add.wasm": "public-vector",
     "examples/lia/lia_adapter.py": "interoperability-adapter",
     "examples/lia/build_report.py": "vector-generator",
     "examples/lia/public-vectors.json": "interoperability-results",
-    "examples/lia/public-vectors.md": "interoperability-summary",
     "examples/lia/vectors/fill.wasm": "public-vector",
     "examples/lia/vectors/loop.wasm": "public-vector",
     "examples/lia/vectors/trap.wasm": "public-vector",
@@ -61,22 +54,21 @@ def dirty_status(root, output):
         if not line.strip():
             continue
         path = line[3:].strip().strip('"')
-        if path != generated and not path.startswith("docs/evidence/"):
+        if path != generated and not path.startswith("_build/evidence/"):
             paths.append(line)
     return bool(paths)
 
 
 def paths(root):
     selected = set(ROLES)
-    selected.update(path.relative_to(root).as_posix() for path in sorted((root / "docs/schema").glob("*.json")))
+    selected.update(path.relative_to(root).as_posix() for path in sorted((root / "contracts/schemas").glob("*.json")))
     required = {
-        "docs/LFS-1.md", "docs/FEATURE-PROFILES.md", "docs/LIA-0.1.md", "docs/MWCBS.md",
-        "docs/evidence/corpus.json", "docs/evidence/corpus.md",
-        "docs/schema/audit-summary.schema.json", "docs/schema/lia-manifest.schema.json",
-        "docs/schema/verify-report.schema.json", "docs/vectors/release/bundle-v1.json",
-        "docs/vectors/version/vector-pack-v1.json", "docs/vectors/version/baseline-0.2.0.json",
+        "contracts/schemas/audit-summary.schema.json", "contracts/schemas/lia-manifest.schema.json",
+        "contracts/schemas/verify-report.schema.json", "tests/vectors/release/bundle-v1.json",
+        "tests/vectors/version/vector-pack-v1.json", "tests/vectors/version/baseline-0.2.0.json",
+        "tests/vectors/failures/vector-pack-v1.json",
         "examples/lia/lia_adapter.py", "examples/lia/build_report.py",
-        "examples/lia/public-vectors.json", "examples/lia/public-vectors.md",
+        "examples/lia/public-vectors.json",
         "examples/lia/vectors/fill.wasm", "examples/lia/vectors/loop.wasm",
         "examples/lia/vectors/trap.wasm",
     }
@@ -98,7 +90,7 @@ def build(root, output):
             raise RuntimeError(f"release asset is not a regular file: {relative}")
         assets.append({
             "path": relative,
-            "role": "cli-json-schema" if relative.startswith("docs/schema/") else ROLES[relative],
+            "role": "cli-json-schema" if relative.startswith("contracts/schemas/") else ROLES[relative],
             "bytes": path.stat().st_size,
             "sha256": digest(path),
         })
@@ -147,7 +139,7 @@ def verify(root, document, output, expected_source=None, check_worktree=True):
             errors.append(f"release asset size mismatch: {relative}")
         if asset["sha256"] != digest(path):
             errors.append(f"release asset digest mismatch: {relative}")
-        expected_role = "cli-json-schema" if relative.startswith("docs/schema/") else ROLES.get(relative)
+        expected_role = "cli-json-schema" if relative.startswith("contracts/schemas/") else ROLES.get(relative)
         if asset["role"] != expected_role:
             errors.append(f"release asset role mismatch: {relative}")
     if actual != expected:
@@ -159,7 +151,7 @@ def atomic_write(path, document):
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary = tempfile.mkstemp(prefix=path.name + ".", dir=path.parent)
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
             json.dump(document, stream, ensure_ascii=False, indent=2)
             stream.write("\n")
         os.replace(temporary, path)
@@ -170,7 +162,7 @@ def atomic_write(path, document):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--output", default="docs/evidence/release-assets.json")
+    parser.add_argument("--output", default="_build/evidence/release-assets.json")
     parser.add_argument("--verify", action="store_true")
     parser.add_argument("--require-clean", action="store_true")
     args = parser.parse_args()

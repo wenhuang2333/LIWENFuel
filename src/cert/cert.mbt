@@ -74,17 +74,16 @@ pub const CERT_SCHEMA_VERSION : String = "cert-v1"
 ///
 /// 收据是固定字段集的 JSON，远小于 1 KiB。设上限可挡住“用超大 custom
 /// section 拖垮解析”的输入；超限一律视为畸形。
-pub const CERT_MAX_BYTES : Int = 8192
+pub const CERT_MAX_BYTES : Int32 = 8192
 
 ///|
 /// 证书的全部字段键（字典序），供未知键与重复键检测使用。
 fn cert_keys() -> Array[String] {
   [
-    "abi_sha256", "abi_version", "charge_points", "cost_model_id",
-    "dynamic_cost_sha256", "emit", "enforcement", "erased_sha256",
-    "max_overrun_fuel", "max_segment_cost", "opcode_coverage", "orig_sha256",
-    "policy", "policy_sha256", "rule_id", "rule_sha256", "ruleset_sha256",
-    "schema_version", "spec", "spec_version", "start_fuel", "support_profile",
+    "abi_sha256", "abi_version", "charge_points", "cost_model_id", "dynamic_cost_sha256",
+    "emit", "enforcement", "erased_sha256", "max_overrun_fuel", "max_segment_cost",
+    "opcode_coverage", "orig_sha256", "policy", "policy_sha256", "rule_id", "rule_sha256",
+    "ruleset_sha256", "schema_version", "spec", "spec_version", "start_fuel", "support_profile",
     "support_profile_sha256", "tool",
   ]
 }
@@ -248,12 +247,7 @@ fn key_present(s : String, key : String) -> Bool {
 /// 后者是取值非法（R-01 要求原因可区分，便于定位是哪一层挡住的）。
 fn require_str(s : String, key : String) -> String raise CertError {
   match extract_string_field(s, key) {
-    Some(v) =>
-      if v == "" {
-        raise CertError::CertMissingField(key)
-      } else {
-        v
-      }
+    Some(v) => if v == "" { raise CertError::CertMissingField(key) } else { v }
     None =>
       if key_present(s, key) {
         raise CertError::CertBadField(key, "expected a string")
@@ -279,7 +273,11 @@ fn require_int(s : String, key : String) -> Int64 raise CertError {
 
 ///|
 /// 取枚举字段，值必须属于给定集合。
-fn require_enum(s : String, key : String, allowed : Array[String]) -> String raise CertError {
+fn require_enum(
+  s : String,
+  key : String,
+  allowed : Array[String],
+) -> String raise CertError {
   let v = require_str(s, key)
   if allowed.contains(v) {
     v
@@ -290,7 +288,7 @@ fn require_enum(s : String, key : String, allowed : Array[String]) -> String rai
 
 ///|
 /// 取固定长度的十六进制串字段（小写、0-9a-f）。
-fn require_hex(s : String, key : String, len : Int) -> String raise CertError {
+fn require_hex(s : String, key : String, len : Int32) -> String raise CertError {
   let v = require_str(s, key)
   if v.length() != len || !is_lower_hex(v) {
     raise CertError::CertBadField(key, v)
@@ -428,7 +426,7 @@ fn extract_int_field(s : String, key : String) -> Int64? {
 
 ///|
 /// 子串查找，返回起始下标。
-fn find_sub(s : String, needle : String) -> Int? {
+fn find_sub(s : String, needle : String) -> Int32? {
   if needle.length() == 0 {
     return Some(0)
   }
@@ -454,7 +452,7 @@ fn find_sub(s : String, needle : String) -> Int? {
 
 ///|
 /// 从 `from` 起查找未转义字符，返回下标。
-fn find_char(s : String, from : Int, ch : Char) -> Int? {
+fn find_char(s : String, from : Int32, ch : Char) -> Int32? {
   let want = ch.to_int().to_uint16()
   let mut i = from
   while i < s.length() {

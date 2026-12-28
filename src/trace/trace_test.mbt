@@ -3,32 +3,32 @@
 
 ///|
 /// 构造一条指令。
-fn x_ins(opcode : Int, imm : @wasm.Imm) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm, offset: 0 }
+fn x_ins(opcode : Int32, imm : @wasm.Imm) -> @wasm.Instr {
+  { opcode, name: @wasm.opcode_name(opcode), imm, offset: 0, }
 }
 
 ///|
 /// 无立即数指令。
-fn x_op(opcode : Int) -> @wasm.Instr {
+fn x_op(opcode : Int32) -> @wasm.Instr {
   x_ins(opcode, @wasm.Imm::None)
 }
 
 ///|
 /// 带索引立即数指令。
-fn x_idx(opcode : Int, i : Int) -> @wasm.Instr {
+fn x_idx(opcode : Int32, i : Int32) -> @wasm.Instr {
   x_ins(opcode, @wasm.Imm::Idx(i))
 }
 
 ///|
 /// `i32.const`。
-fn x_i32(v : Int) -> @wasm.Instr {
+fn x_i32(v : Int32) -> @wasm.Instr {
   x_ins(0x41, @wasm.Imm::I32(v))
 }
 
 ///|
 /// 函数体。
 fn x_body(instrs : Array[@wasm.Instr]) -> @wasm.FuncBody {
-  { locals: [], instrs }
+  { locals: [], instrs, }
 }
 
 ///|
@@ -50,16 +50,13 @@ test "make_edge_id packs function and block ordinal" {
 test "digest snippet has the canonical 12-instruction shape" {
   let snippet = @trace.build_digest_snippet(2, 3, 0x1_0000_0002L)
   assert_eq(snippet.length(), 12)
-  let opcodes : Array[Int] = []
+  let opcodes : Array[Int32] = []
   for ins in snippet {
     opcodes.push(ins.opcode)
   }
-  assert_eq(
-    opcodes,
-    [
-      0x23, 0x42, 0x85, 0x42, 0x7E, 0x42, 0x7C, 0x24, 0x23, 0x42, 0x7C, 0x24,
-    ],
-  )
+  assert_eq(opcodes, [
+    0x23, 0x42, 0x85, 0x42, 0x7E, 0x42, 0x7C, 0x24, 0x23, 0x42, 0x7C, 0x24,
+  ])
   match snippet[1].imm {
     @wasm.Imm::I64(v) => assert_eq(v, 0x1_0000_0002L)
     _ => abort("expected i64 immediate")
@@ -106,8 +103,8 @@ test "digest instrumentation covers both if arms and the join" {
   ])
   let (_, metas) = @trace.instrument_body_trace_digest(body, 2, 0, 1)
   assert_eq(metas.length(), 4)
-  let ordinals : Array[Int] = []
-  let indices : Array[Int] = []
+  let ordinals : Array[Int32] = []
+  let indices : Array[Int32] = []
   for m in metas {
     ordinals.push(m.block_ordinal)
     indices.push(m.instr_index)
@@ -128,7 +125,7 @@ test "code after br is dead and the targeted end is a join" {
   ])
   let (_, metas) = @trace.instrument_body_trace_digest(body, 0, 0, 1)
   assert_eq(metas.length(), 3)
-  let indices : Array[Int] = []
+  let indices : Array[Int32] = []
   for m in metas {
     indices.push(m.instr_index)
   }
@@ -175,7 +172,7 @@ test "trace accessor bodies read and reset the globals" {
 test "bitmap snippet writes the right byte and mask" {
   let snippet = @trace.build_bitmap_snippet(65536, 9)
   assert_eq(snippet.length(), 6)
-  let opcodes : Array[Int] = []
+  let opcodes : Array[Int32] = []
   for ins in snippet {
     opcodes.push(ins.opcode)
   }
@@ -362,10 +359,7 @@ test "coverage JSON carries trace-coverage-v1 fields" {
       },
     ],
   })
-  let json = @trace.render_coverage_json({
-    ..summary,
-    source_file: "demo.wat",
-  })
+  let json = @trace.render_coverage_json({ ..summary, source_file: "demo.wat", })
   assert_true(json.contains("\"schema_version\": \"trace-coverage-v1\""))
   assert_true(json.contains("\"source_file\": \"demo.wat\""))
   assert_true(json.contains("\"source_sha256\": \""))
@@ -377,7 +371,8 @@ test "coverage JSON carries trace-coverage-v1 fields" {
 ///|
 test "trace options follow the policy mode" {
   let digest = @trace.TraceOptions::from_policy(
-    { enabled: true, mode: "digest", include_edges: true }, 0,
+    { enabled: true, mode: "digest", include_edges: true, },
+    0,
   )
   match digest.mode {
     @trace.TraceMode::Digest => ()
@@ -385,7 +380,8 @@ test "trace options follow the policy mode" {
   }
   assert_true(digest.include_edges)
   let bitmap = @trace.TraceOptions::from_policy(
-    { enabled: true, mode: "bitmap", include_edges: false }, 65536,
+    { enabled: true, mode: "bitmap", include_edges: false, },
+    65536,
   )
   match bitmap.mode {
     @trace.TraceMode::Bitmap => ()
@@ -418,7 +414,12 @@ test "CM-14 bitmap_base_offset rejects imported memory 0 and min >= 32768" {
   let imported_mem : @wasm.Module = {
     types: [],
     imports: [
-      { module_name: "env", field_name: "mem", kind: b'\x02', desc: b"\x00\x01" },
+      {
+        module_name: "env",
+        field_name: "mem",
+        kind: b'\x02',
+        desc: b"\x00\x01",
+      },
     ],
     funcs: [],
     globals: [],

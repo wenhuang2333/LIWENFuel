@@ -13,7 +13,7 @@
 ///|
 /// 一个参数区间，字段含义与 `@symbolic.ParamConstraint` 相同。
 priv struct SecondConstraint {
-  param_index : Int
+  param_index : Int32
   lo : Int64
   hi : Int64
 }
@@ -22,7 +22,7 @@ priv struct SecondConstraint {
 /// 第二实现准备的参数域；`params` 升序，`max_args` 按参数下标存放
 /// 域上界，供表达式在域最大值处求值。
 priv struct SecondDomain {
-  params : Array[Int]
+  params : Array[Int32]
   lo : Array[Int64]
   hi : Array[Int64]
   max_args : Array[Int64]
@@ -36,20 +36,17 @@ fn second_expr_sha256(expr : SecondExpr) -> String {
 
 ///|
 /// 表达式用到的参数下标，按首次出现顺序去重（与生成器一致）。
-fn second_expr_params(expr : SecondExpr) -> Array[Int] {
-  let out : Array[Int] = []
+fn second_expr_params(expr : SecondExpr) -> Array[Int32] {
+  let out : Array[Int32] = []
   second_collect_params(expr, out)
   out
 }
 
 ///|
-fn second_collect_params(expr : SecondExpr, out : Array[Int]) -> Unit {
+fn second_collect_params(expr : SecondExpr, out : Array[Int32]) -> Unit {
   match expr {
     SecondExpr::Const(_) => ()
-    SecondExpr::Param(i) =>
-      if !out.contains(i) {
-        out.push(i)
-      }
+    SecondExpr::Param(i) => if !out.contains(i) { out.push(i) }
     SecondExpr::Add(a, b) | SecondExpr::Sub(a, b) => {
       second_collect_params(a, out)
       second_collect_params(b, out)
@@ -79,8 +76,8 @@ fn second_parse_expr(text : String) -> SecondExpr raise SecondShapeError {
 ///|
 fn second_parse_sum(
   s : String,
-  start : Int,
-) -> (SecondExpr, Int) raise SecondShapeError {
+  start : Int32,
+) -> (SecondExpr, Int32) raise SecondShapeError {
   let (left, p0) = second_parse_factor(s, start)
   let mut pos = second_skip_ws(s, p0)
   if pos < s.length() {
@@ -103,8 +100,8 @@ fn second_parse_sum(
 ///|
 fn second_parse_factor(
   s : String,
-  start : Int,
-) -> (SecondExpr, Int) raise SecondShapeError {
+  start : Int32,
+) -> (SecondExpr, Int32) raise SecondShapeError {
   let (left, p0) = second_parse_atom(s, start)
   let mut pos = second_skip_ws(s, p0)
   if pos < s.length() && s[pos].to_int() == 0x2A {
@@ -118,8 +115,8 @@ fn second_parse_factor(
 ///|
 fn second_parse_atom(
   s : String,
-  start : Int,
-) -> (SecondExpr, Int) raise SecondShapeError {
+  start : Int32,
+) -> (SecondExpr, Int32) raise SecondShapeError {
   let mut pos = second_skip_ws(s, start)
   if pos >= s.length() {
     raise SecondShapeError::SecondUnsupported("unexpected end of expression")
@@ -165,15 +162,17 @@ fn second_parse_atom(
     let (v, p1) = second_parse_digits(s, pos)
     (SecondExpr::Const(v), p1)
   } else {
-    raise SecondShapeError::SecondUnsupported("unexpected character in expression")
+    raise SecondShapeError::SecondUnsupported(
+      "unexpected character in expression",
+    )
   }
 }
 
 ///|
 fn second_parse_digits(
   s : String,
-  start : Int,
-) -> (Int64, Int) raise SecondShapeError {
+  start : Int32,
+) -> (Int64, Int32) raise SecondShapeError {
   let mut pos = start
   let mut v : Int64 = 0L
   let mut any = false
@@ -184,7 +183,9 @@ fn second_parse_digits(
     }
     let d = (c - 0x30).to_int64()
     if v > (9223372036854775807L - d) / 10L {
-      raise SecondShapeError::SecondUnsupported("expression literal overflows i64")
+      raise SecondShapeError::SecondUnsupported(
+        "expression literal overflows i64",
+      )
     }
     v = v * 10L + d
     pos = pos + 1
@@ -199,8 +200,8 @@ fn second_parse_digits(
 ///|
 fn second_parse_index(
   s : String,
-  start : Int,
-) -> (Int, Int) raise SecondShapeError {
+  start : Int32,
+) -> (Int32, Int32) raise SecondShapeError {
   let (v, pos) = second_parse_digits(s, start)
   if v > 1073741824L {
     raise SecondShapeError::SecondUnsupported("parameter index is too large")
@@ -209,7 +210,7 @@ fn second_parse_index(
 }
 
 ///|
-fn second_skip_ws(s : String, start : Int) -> Int {
+fn second_skip_ws(s : String, start : Int32) -> Int32 {
   let mut pos = start
   while pos < s.length() {
     let c = s[pos].to_int()
@@ -314,7 +315,7 @@ fn second_parse_constraint_line(line : String) -> SecondConstraint? {
 ///|
 /// 约束的规范文本：按参数下标升序，同一参数取最紧区间。
 fn second_constraints_canonical(cs : Array[SecondConstraint]) -> String {
-  let idxs : Array[Int] = []
+  let idxs : Array[Int32] = []
   for c in cs {
     if !idxs.contains(c.param_index) {
       idxs.push(c.param_index)
@@ -342,8 +343,15 @@ fn second_constraints_canonical(cs : Array[SecondConstraint]) -> String {
         }
       }
     }
-    b.write_string("n" + i.to_string() + " in [" + lo.to_string() + ", " +
-      hi.to_string() + "]\n")
+    b.write_string(
+      "n" +
+      i.to_string() +
+      " in [" +
+      lo.to_string() +
+      ", " +
+      hi.to_string() +
+      "]\n",
+    )
   }
   b.to_string()
 }
@@ -362,7 +370,7 @@ fn second_constraints_sha256(cs : Array[SecondConstraint]) -> String {
 fn second_prepare_domain(
   param_types : Array[Byte],
   constraints : Array[SecondConstraint],
-  required : Array[Int],
+  required : Array[Int32],
 ) -> SecondDomain raise SecondShapeError {
   for c in constraints {
     if c.param_index < 0 || c.param_index >= param_types.length() {
@@ -383,7 +391,7 @@ fn second_prepare_domain(
       )
     }
   }
-  let params : Array[Int] = []
+  let params : Array[Int32] = []
   for p in required {
     if !params.contains(p) {
       params.push(p)

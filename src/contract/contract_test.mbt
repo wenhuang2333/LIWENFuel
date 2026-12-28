@@ -101,7 +101,8 @@ test "contract parser rejects duplicate export names" {
     new="{\"name\": \"run\", \"signature\": \"() -> ()\"}",
   )
   match contract_error(text) {
-    ContractMalformed(message) => assert_true(message.contains("duplicate world item"))
+    ContractMalformed(message) =>
+      assert_true(message.contains("duplicate world item"))
     _ => abort("expected ContractMalformed")
   }
 }
@@ -132,12 +133,10 @@ test "contract parser rejects an unknown canonicalization" {
 
 ///|
 test "contract parser rejects control characters" {
-  let text = sample_contract().replace(
-    old="\"run\"",
-    new="\"ru\\u0000n\"",
-  )
+  let text = sample_contract().replace(old="\"run\"", new="\"ru\\u0000n\"")
   match contract_error(text) {
-    ContractMalformed(message) => assert_true(message.contains("control character"))
+    ContractMalformed(message) =>
+      assert_true(message.contains("control character"))
     _ => abort("expected ContractMalformed")
   }
 }

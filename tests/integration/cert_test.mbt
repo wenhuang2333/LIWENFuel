@@ -21,7 +21,11 @@ test "FR-14 certificate is emitted and self-consistent" {
   }
   assert_true(found)
   // 验证器接受该证书（V4 通过）
-  let r = @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    out.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   assert_true(r.ok)
 }
 
@@ -44,15 +48,21 @@ test "FR-14 tampered certificate is rejected (VF-401)" {
         }
         k = k + 1
       }
-      customs.push({ name: c.name, payload: Bytes::from_array(arr) })
+      customs.push({ name: c.name, payload: Bytes::from_array(arr), })
     } else {
       customs.push(c)
     }
   }
   let mutated = @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
-    exports: m.exports, start: m.start, codes: m.codes,
-    passthrough: m.passthrough, customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports: m.exports,
+    start: m.start,
+    codes: m.codes,
+    passthrough: m.passthrough,
+    customs,
   })
   let r = @verify.verify(mutated, Some(input), @verify.VerifyConfig::default())
   assert_false(r.ok)

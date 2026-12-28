@@ -1,1 +1,0 @@
-version-gate-action: 38 checks passed

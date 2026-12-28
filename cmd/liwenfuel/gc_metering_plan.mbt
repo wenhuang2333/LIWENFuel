@@ -67,7 +67,9 @@ async fn cmd_gc_metering_plan(argv : Array[String]) -> Int32 {
 
 ///|
 fn print_gc_metering_summary(plan : @gcprofile.GcMeteringPlan) -> Unit {
-  println("gc-metering-plan: " + plan.status + " (" + plan.profile_version + ")")
+  println(
+    "gc-metering-plan: " + plan.status + " (" + plan.profile_version + ")",
+  )
   println("  module_sha256=" + plan.module_sha256)
   println(
     "  cost_model=" +

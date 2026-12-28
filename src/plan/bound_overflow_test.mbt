@@ -7,7 +7,7 @@
 
 ///|
 /// 构造 n 层的二倍调用链；最后一层是 `i32.const 1`。
-fn doubling_dag(n : Int) -> Bytes {
+fn doubling_dag(n : Int32) -> Bytes {
   let codes : Array[@wasm.FuncBody] = []
   let mut i = 0
   while i < n {
@@ -15,23 +15,38 @@ fn doubling_dag(n : Int) -> Bytes {
       codes.push({
         locals: [],
         instrs: [
-          { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(1), offset: -1 },
-          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: -1 },
+          {
+            opcode: 0x41,
+            name: "i32.const",
+            imm: @wasm.Imm::I32(1),
+            offset: -1,
+          },
+          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: -1, },
         ],
       })
     } else {
       codes.push({
         locals: [],
         instrs: [
-          { opcode: 0x10, name: "call", imm: @wasm.Imm::Idx(i + 1), offset: -1 },
-          { opcode: 0x10, name: "call", imm: @wasm.Imm::Idx(i + 1), offset: -1 },
-          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: -1 },
+          {
+            opcode: 0x10,
+            name: "call",
+            imm: @wasm.Imm::Idx(i + 1),
+            offset: -1,
+          },
+          {
+            opcode: 0x10,
+            name: "call",
+            imm: @wasm.Imm::Idx(i + 1),
+            offset: -1,
+          },
+          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: -1, },
         ],
       })
     }
     i = i + 1
   }
-  let funcs : Array[Int] = []
+  let funcs : Array[Int32] = []
   let mut k = 0
   while k < n {
     funcs.push(0)
@@ -56,7 +71,8 @@ test "R-06: overflow in a doubling call DAG is Unbounded(Overflow)" {
   let r = @plan.bound_module(m, @cost.default_cost_model(), None)
   match r.funcs[0].bound {
     @plan.Bound::Unbounded(@plan.UnboundReason::Overflow) => ()
-    @plan.Bound::Bounded(v) => abort("overflow wrapped into Bounded(" + v.to_string() + ")")
+    @plan.Bound::Bounded(v) =>
+      abort("overflow wrapped into Bounded(" + v.to_string() + ")")
     @plan.Bound::Unbounded(other) =>
       abort("expected Overflow, got " + other.name())
   }

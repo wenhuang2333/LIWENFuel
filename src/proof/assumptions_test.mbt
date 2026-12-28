@@ -19,7 +19,7 @@ test "proof digest covers the recorded assumptions" {
     integer_arithmetic: proof.assumptions.integer_arithmetic,
     host: proof.assumptions.host,
   }
-  let altered = { ..proof, assumptions }
+  let altered = { ..proof, assumptions, }
   let altered = altered.seal()
   if altered.proof_sha256 == proof.proof_sha256 {
     abort("proof digest did not change with the assumptions")
@@ -30,10 +30,9 @@ test "proof digest covers the recorded assumptions" {
 test "proof parser rejects changed checker assumptions" {
   let (original, metered) = sample_pair()
   let proof = @proof.prove_coverage(original, metered)
-  let text = proof.to_json().replace(
-    old="strict-uleb128-width",
-    new="lax-uleb128-width",
-  )
+  let text = proof
+    .to_json()
+    .replace(old="strict-uleb128-width", new="lax-uleb128-width")
   let err = try @proof.parse_coverage_proof(text) catch {
     e => e
   } noraise {
@@ -49,10 +48,9 @@ test "proof parser rejects changed checker assumptions" {
 test "proof parser rejects a renamed assumptions block" {
   let (original, metered) = sample_pair()
   let proof = @proof.prove_coverage(original, metered)
-  let text = proof.to_json().replace(
-    old="\"assumptions\":",
-    new="\"assumptions_v2\":",
-  )
+  let text = proof
+    .to_json()
+    .replace(old="\"assumptions\":", new="\"assumptions_v2\":")
   let err = try @proof.parse_coverage_proof(text) catch {
     e => e
   } noraise {
@@ -68,10 +66,7 @@ test "proof parser rejects a renamed assumptions block" {
 test "proof parser rejects an empty assumption token" {
   let (original, metered) = sample_pair()
   let proof = @proof.prove_coverage(original, metered)
-  let text = proof.to_json().replace(
-    old="\"strict-uleb128-width\"",
-    new="\"\"",
-  )
+  let text = proof.to_json().replace(old="\"strict-uleb128-width\"", new="\"\"")
   let err = try @proof.parse_coverage_proof(text) catch {
     e => e
   } noraise {
@@ -97,10 +92,9 @@ test "bound proof records the checker assumption set" {
 ///|
 test "bound proof parser rejects changed integer assumptions" {
   let proof = countdown_proof()
-  let text = proof.to_json().replace(
-    old="i64-expression-evaluation",
-    new="i32-expression-evaluation",
-  )
+  let text = proof
+    .to_json()
+    .replace(old="i64-expression-evaluation", new="i32-expression-evaluation")
   let err = try @proof.parse_bound_proof(text) catch {
     e => e
   } noraise {

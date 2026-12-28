@@ -15,13 +15,11 @@ import {
   "moonbitlang/core/env",
   "moonbitlang/x/fs",
   "moonbitlang/async",
-  "moonbitlang/async/process" @process,
+  "moonbitlang/async/process",
 } for "test"
 
 warnings = "-unused_package"
 
 options(
-  targets: {
-    "e2e_test.mbt": [ "native" ],
-  },
+  targets: { "e2e_test.mbt": [ "native" ] },
 )

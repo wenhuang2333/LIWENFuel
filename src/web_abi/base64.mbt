@@ -12,7 +12,7 @@ fn b64_alphabet() -> String {
 
 ///|
 /// 一个 ASCII 字符的 Base64 值；非法字符返回 -1。
-fn b64_value(c : Int) -> Int {
+fn b64_value(c : Int32) -> Int32 {
   if c >= 0x41 && c <= 0x5A {
     c - 0x41
   } else if c >= 0x61 && c <= 0x7A {
@@ -64,7 +64,7 @@ pub fn base64_encode(data : Bytes) -> String {
 
 ///|
 /// Base64 输入长度上限（对应 64 MiB 二进制模块并预留空白余量）。
-const MAX_BASE64_CHARS : Int = 94371840
+const MAX_BASE64_CHARS : Int32 = 94371840
 
 ///|
 /// 解码 Base64。空白字符被忽略；非法字符、错误填充、非零填充位、超限或长度错误返回 `None`。
@@ -112,7 +112,7 @@ pub fn base64_decode(text : String) -> Bytes? {
   if non_ws == 0 {
     return Some(Bytes::from_array([]))
   }
-  if (non_ws % 4) != 0 {
+  if non_ws % 4 != 0 {
     return None
   }
   // 禁止仅含 `=` 填充的输入，并要求填充数与剩余位数及零填充位严格匹配。

@@ -27,16 +27,14 @@ pub fn encode_instr(instr : Instr) -> Bytes {
     Imm::None => ()
     Imm::U32(v) => push_uleb(out, v)
     Imm::BlockType(b) => out.push(b)
-    Imm::BlockTypeBytes(bytes) => {
+    Imm::BlockTypeBytes(bytes) =>
       for b in bytes.to_array() {
         out.push(b)
       }
-    }
-    Imm::BlockTypeIdx(i) => {
+    Imm::BlockTypeIdx(i) =>
       for b in encode_sleb32(i).to_array() {
         out.push(b)
       }
-    }
     Imm::Idx(i) => push_uleb(out, i)
     Imm::Idx2(a, b) => {
       push_uleb(out, a)
@@ -49,16 +47,14 @@ pub fn encode_instr(instr : Instr) -> Bytes {
       }
       push_uleb(out, default)
     }
-    Imm::I32(v) => {
+    Imm::I32(v) =>
       for b in encode_sleb32(v).to_array() {
         out.push(b)
       }
-    }
-    Imm::I64(v) => {
+    Imm::I64(v) =>
       for b in encode_sleb64(v).to_array() {
         out.push(b)
       }
-    }
     Imm::F32Bits(v) => {
       let u = v.reinterpret_as_uint()
       out.push((u & 0xFFU).to_byte())
@@ -93,11 +89,10 @@ pub fn encode_instr(instr : Instr) -> Bytes {
         out.push(t)
       }
     }
-    Imm::SelectTypeBytes(bytes) => {
+    Imm::SelectTypeBytes(bytes) =>
       for b in bytes.to_array() {
         out.push(b)
       }
-    }
     Imm::BrOnCast(flags, label, source, target) => {
       out.push(flags.to_byte())
       push_uleb(out, label)
@@ -110,7 +105,7 @@ pub fn encode_instr(instr : Instr) -> Bytes {
 
 ///|
 /// 向字节数组追加一个 uleb32。
-fn push_uleb(out : Array[Byte], v : Int) -> Unit {
+fn push_uleb(out : Array[Byte], v : Int32) -> Unit {
   for b in encode_uleb32(v.reinterpret_as_uint()).to_array() {
     out.push(b)
   }
@@ -118,7 +113,7 @@ fn push_uleb(out : Array[Byte], v : Int) -> Unit {
 
 ///|
 /// 追加堆类型立即数：负值是抽象堆类型的单字节形式，正值是 s33 索引。
-fn push_heaptype_imm(out : Array[Byte], v : Int) -> Unit {
+fn push_heaptype_imm(out : Array[Byte], v : Int32) -> Unit {
   if v < 0 {
     out.push((-v).to_byte())
   } else {

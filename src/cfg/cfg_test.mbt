@@ -5,8 +5,8 @@
 
 ///|
 /// 构造一条测试指令。
-fn ins(opcode : Int, imm : @wasm.Imm, offset : Int) -> @wasm.Instr {
-  { opcode, name: "test", imm, offset }
+fn ins(opcode : Int32, imm : @wasm.Imm, offset : Int32) -> @wasm.Instr {
+  { opcode, name: "test", imm, offset, }
 }
 
 ///|
@@ -15,42 +15,52 @@ fn block() -> @wasm.Instr {
   ins(0x02, @wasm.Imm::BlockType(b'\x40'), 0)
 }
 
+///|
 fn loop_() -> @wasm.Instr {
   ins(0x03, @wasm.Imm::BlockType(b'\x40'), 0)
 }
 
+///|
 fn if_() -> @wasm.Instr {
   ins(0x04, @wasm.Imm::BlockType(b'\x40'), 0)
 }
 
+///|
 fn else_() -> @wasm.Instr {
   ins(0x05, @wasm.Imm::None, 0)
 }
 
+///|
 fn end_() -> @wasm.Instr {
   ins(0x0B, @wasm.Imm::None, 0)
 }
 
-fn const_(v : Int) -> @wasm.Instr {
+///|
+fn const_(v : Int32) -> @wasm.Instr {
   ins(0x41, @wasm.Imm::I32(v), 0)
 }
 
-fn br_(label : Int) -> @wasm.Instr {
+///|
+fn br_(label : Int32) -> @wasm.Instr {
   ins(0x0C, @wasm.Imm::Idx(label), 0)
 }
 
-fn br_if_(label : Int) -> @wasm.Instr {
+///|
+fn br_if_(label : Int32) -> @wasm.Instr {
   ins(0x0D, @wasm.Imm::Idx(label), 0)
 }
 
-fn call_(callee : Int) -> @wasm.Instr {
+///|
+fn call_(callee : Int32) -> @wasm.Instr {
   ins(0x10, @wasm.Imm::Idx(callee), 0)
 }
 
-fn return_call_(callee : Int) -> @wasm.Instr {
+///|
+fn return_call_(callee : Int32) -> @wasm.Instr {
   ins(0x12, @wasm.Imm::Idx(callee), 0)
 }
 
+///|
 fn call_indirect_() -> @wasm.Instr {
   ins(0x11, @wasm.Imm::CallIndirect(0, 0), 0)
 }
@@ -66,7 +76,16 @@ fn const_cost(i : @wasm.Instr) -> Int64 {
 
 ///|
 test "cfg region tree: nested block/if and dominator helpers" {
-  let instrs = [block(), if_(), const_(1), else_(), const_(2), end_(), end_(), end_()]
+  let instrs = [
+    block(),
+    if_(),
+    const_(1),
+    else_(),
+    const_(2),
+    end_(),
+    end_(),
+    end_(),
+  ]
   let tree = @cfg.build_region_tree(instrs)
   assert_eq(tree.nodes.length(), 3)
   assert_eq(tree.nodes[0].kind.name(), "func_root")
@@ -102,9 +121,7 @@ test "cfg region tree: loop depth and enclosing loop" {
 ///|
 test "cfg min/max: if-else branch extremes and slack" {
   // then = 1 + 3，else = 2；if 头成本 0。
-  let instrs = [
-    if_(), const_(1), const_(3), else_(), const_(2), end_(), end_(),
-  ]
+  let instrs = [if_(), const_(1), const_(3), else_(), const_(2), end_(), end_()]
   let tree = @cfg.build_region_tree(instrs)
   @cfg.compute_region_costs(tree, instrs, const_cost)
   let region = tree.nodes[1]
@@ -170,7 +187,13 @@ test "cfg min/max: loop region is unbounded (max = -1)" {
 
 ///|
 test "cfg min/max: dynamic op makes region unbounded" {
-  let instrs = [block(), const_(1), ins(0x40, @wasm.Imm::Idx(0), 3), end_(), end_()]
+  let instrs = [
+    block(),
+    const_(1),
+    ins(0x40, @wasm.Imm::Idx(0), 3),
+    end_(),
+    end_(),
+  ]
   let tree = @cfg.build_region_tree(instrs)
   @cfg.compute_region_costs(tree, instrs, const_cost)
   let region = tree.nodes[1]
@@ -181,7 +204,7 @@ test "cfg min/max: dynamic op makes region unbounded" {
 ///|
 /// 构造只含给定指令的函数体。
 fn body_of(instrs : Array[@wasm.Instr]) -> @wasm.FuncBody {
-  { locals: [], instrs }
+  { locals: [], instrs, }
 }
 
 ///|

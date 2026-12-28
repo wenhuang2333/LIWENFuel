@@ -146,7 +146,7 @@ pub fn encode_func_body(body : FuncBody) -> Bytes {
 
 ///|
 /// 追加一个节：id + 长度 + 载荷。
-fn push_section(out : Array[Byte], id : Int, payload : Bytes) -> Unit {
+fn push_section(out : Array[Byte], id : Int32, payload : Bytes) -> Unit {
   out.push(id.to_byte())
   push_uleb(out, payload.length())
   for b in payload.to_array() {

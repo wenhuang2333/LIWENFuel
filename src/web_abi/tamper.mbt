@@ -53,7 +53,7 @@ pub fn tamper_attacks() -> Array[TamperAttack] {
 
 ///|
 /// 一条指令的索引立即数。
-fn imm_index(imm : @wasm.Imm) -> Int? {
+fn imm_index(imm : @wasm.Imm) -> Int32? {
   match imm {
     @wasm.Imm::Idx(i) => Some(i)
     _ => None
@@ -62,7 +62,7 @@ fn imm_index(imm : @wasm.Imm) -> Int? {
 
 ///|
 /// 导出函数的绝对索引。
-fn exported_func_index(m : @wasm.Module, name : String) -> Int? {
+fn exported_func_index(m : @wasm.Module, name : String) -> Int32? {
   for e in m.exports {
     if e.kind == 0x00 && e.name == name {
       return Some(e.index)
@@ -73,7 +73,7 @@ fn exported_func_index(m : @wasm.Module, name : String) -> Int? {
 
 ///|
 /// 绝对函数索引对应的函数体。
-fn body_of(m : @wasm.Module, abs_index : Int) -> @wasm.FuncBody? {
+fn body_of(m : @wasm.Module, abs_index : Int32) -> @wasm.FuncBody? {
   let local_idx = abs_index - m.imported_func_count()
   if local_idx >= 0 && local_idx < m.codes.length() {
     Some(m.codes[local_idx])
@@ -84,7 +84,7 @@ fn body_of(m : @wasm.Module, abs_index : Int) -> @wasm.FuncBody? {
 
 ///|
 /// 读取 `__lf_*` getter 函数体第一条 `global.get` 的全局索引。
-fn getter_global(m : @wasm.Module, export_name : String) -> Int? {
+fn getter_global(m : @wasm.Module, export_name : String) -> Int32? {
   match exported_func_index(m, export_name) {
     Some(abs) =>
       match body_of(m, abs) {
@@ -104,8 +104,8 @@ fn getter_global(m : @wasm.Module, export_name : String) -> Int? {
 /// 删除 `[start, start+count)`。
 fn delete_range(
   instrs : Array[@wasm.Instr],
-  start : Int,
-  count : Int,
+  start : Int32,
+  count : Int32,
 ) -> Array[@wasm.Instr] {
   let out : Array[@wasm.Instr] = []
   let mut i = 0
@@ -120,7 +120,7 @@ fn delete_range(
 
 ///|
 /// 找一段燃料扣费：`global.get G; i64.const C; i64.sub; global.set G`。
-fn find_charge(instrs : Array[@wasm.Instr], g_fuel : Int) -> Int? {
+fn find_charge(instrs : Array[@wasm.Instr], g_fuel : Int32) -> Int32? {
   let mut i = 0
   while i + 3 < instrs.length() {
     if instrs[i].opcode == 0x23 &&
@@ -138,8 +138,8 @@ fn find_charge(instrs : Array[@wasm.Instr], g_fuel : Int) -> Int? {
 
 ///|
 /// 找最后一段栈深退栈：`global.get G_DEPTH; i32.const w; i32.sub; global.set G_DEPTH`。
-fn find_stack_epilogue(instrs : Array[@wasm.Instr], g_depth : Int) -> Int? {
-  let mut found : Int? = None
+fn find_stack_epilogue(instrs : Array[@wasm.Instr], g_depth : Int32) -> Int32? {
+  let mut found : Int32? = None
   let mut i = 0
   while i + 3 < instrs.length() {
     if instrs[i].opcode == 0x23 &&
@@ -157,16 +157,14 @@ fn find_stack_epilogue(instrs : Array[@wasm.Instr], g_depth : Int) -> Int? {
 
 ///|
 /// 找 NaN 规范化辅助函数：`local.get 0; i32/i64.const ...; f32/f64.reinterpret; ...`。
-fn find_canon_funcs(m : @wasm.Module) -> (Int?, Int?) {
-  let mut f32_fn : Int? = None
-  let mut f64_fn : Int? = None
+fn find_canon_funcs(m : @wasm.Module) -> (Int32?, Int32?) {
+  let mut f32_fn : Int32? = None
+  let mut f64_fn : Int32? = None
   let imp = m.imported_func_count()
   let mut i = 0
   while i < m.codes.length() {
     let ins = m.codes[i].instrs
-    if ins.length() >= 3 &&
-      ins[0].opcode == 0x20 &&
-      ins[2].opcode == 0xBE {
+    if ins.length() >= 3 && ins[0].opcode == 0x20 && ins[2].opcode == 0xBE {
       f32_fn = Some(imp + i)
     } else if ins.length() >= 3 &&
       ins[0].opcode == 0x20 &&
@@ -182,7 +180,7 @@ fn find_canon_funcs(m : @wasm.Module) -> (Int?, Int?) {
 /// 删除一次对辅助函数的 `call`。
 fn remove_call(
   instrs : Array[@wasm.Instr],
-  target : Int,
+  target : Int32,
 ) -> Array[@wasm.Instr]? {
   let mut i = 0
   while i < instrs.length() {
@@ -196,7 +194,7 @@ fn remove_call(
 
 ///|
 /// i32 可变全局条目。
-fn i32_mutable_global(value : Int) -> Bytes {
+fn i32_mutable_global(value : Int32) -> Bytes {
   let out : Array[Byte] = [0x7F, 0x01, 0x41]
   for b in @wasm.encode_sleb32(value).to_array() {
     out.push(b)
@@ -364,7 +362,7 @@ fn attack_inflate_mem_cap(m : @wasm.Module) -> Bool {
 /// 攻击 4：删除一次 NaN 规范化调用。
 fn attack_delete_nan_canon(m : @wasm.Module) -> Bool {
   let (f32_fn, f64_fn) = find_canon_funcs(m)
-  let targets : Array[Int] = []
+  let targets : Array[Int32] = []
   match f32_fn {
     Some(v) => targets.push(v)
     None => ()
@@ -379,7 +377,7 @@ fn attack_delete_nan_canon(m : @wasm.Module) -> Bool {
       match remove_call(m.codes[i].instrs, target) {
         Some(instrs) => {
           let old = m.codes[i]
-          m.codes[i] = { locals: old.locals, instrs }
+          m.codes[i] = { locals: old.locals, instrs, }
           return true
         }
         None => ()
@@ -436,7 +434,7 @@ fn attack_tamper_guest_instr(m : @wasm.Module) -> Bool {
           imm: instrs[k].imm,
           offset: instrs[k].offset,
         }
-        m.codes[i] = { locals: old.locals, instrs }
+        m.codes[i] = { locals: old.locals, instrs, }
         return true
       }
       k = k + 1
@@ -447,12 +445,12 @@ fn attack_tamper_guest_instr(m : @wasm.Module) -> Bool {
   if m.codes.length() > 0 {
     let old = m.codes[0]
     let instrs : Array[@wasm.Instr] = [
-      { opcode: 0x01, name: "nop", imm: @wasm.Imm::None, offset: -1 },
+      { opcode: 0x01, name: "nop", imm: @wasm.Imm::None, offset: -1, },
     ]
     for ins in old.instrs {
       instrs.push(ins)
     }
-    m.codes[0] = { locals: old.locals, instrs }
+    m.codes[0] = { locals: old.locals, instrs, }
     return true
   }
   false
@@ -520,12 +518,8 @@ pub fn web_tamper_mutate(
   b.write_string(",\"expected_codes\":[")
   b.write_string(json_quote(meta.expected_code))
   b.write_string("]")
-  b.write_string(
-    ",\"tampered_base64\":" + json_quote(base64_encode(out_bytes)),
-  )
-  b.write_string(
-    ",\"tampered_witness_json\":" + json_quote(tampered_witness),
-  )
+  b.write_string(",\"tampered_base64\":" + json_quote(base64_encode(out_bytes)))
+  b.write_string(",\"tampered_witness_json\":" + json_quote(tampered_witness))
   b.write_string("}")
   b.to_string()
 }

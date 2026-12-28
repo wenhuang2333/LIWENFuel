@@ -58,7 +58,9 @@ pub async fn WasmoonEngine::probe_version(self : WasmoonEngine) -> String? {
   if !self.is_available() {
     return None
   }
-  let (code, out, err) = @process.collect_output(self.wasmoon_path, ["--version"])
+  let (code, out, err) = @process.collect_output(self.wasmoon_path, [
+    "--version",
+  ])
   if code != 0 {
     return None
   }
@@ -73,11 +75,7 @@ pub async fn WasmoonEngine::info_probed(self : WasmoonEngine) -> AdapterInfo {
     Some(v) => v
     None => "unknown"
   }
-  {
-    name: "wasmoon",
-    capability: AdapterCapability::NoBudget,
-    version,
-  }
+  { name: "wasmoon", capability: AdapterCapability::NoBudget, version, }
 }
 
 ///|
@@ -95,7 +93,7 @@ pub async fn WasmoonEngine::invoke(
     argv.push(a)
   }
   let (code, out, err) = @process.collect_output(self.wasmoon_path, argv)
-  { exit_code: code, stdout: out.text(), stderr: err.text() }
+  { exit_code: code, stdout: out.text(), stderr: err.text(), }
 }
 
 ///|
@@ -126,8 +124,10 @@ pub async fn WasmoonEngine::invoke_classified(
 /// 文本是否包含 wasmoon 的错误标记。
 fn error_marker(text : String) -> Bool {
   let t = text.trim()
-  t.has_prefix("Error:") || t.has_prefix("error:") ||
-  t.contains("Error:") || t.contains("error:")
+  t.has_prefix("Error:") ||
+  t.has_prefix("error:") ||
+  t.contains("Error:") ||
+  t.contains("error:")
 }
 
 ///|
@@ -182,7 +182,7 @@ fn extract_version_token(text : String) -> String? {
 
 ///|
 /// 是否 ASCII 空白。
-fn is_space_code(c : Int) -> Bool {
+fn is_space_code(c : Int32) -> Bool {
   c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D
 }
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Read-only palette audit for LIWENFuel Studio.
 //
-// Measures styles.css against the logo-derived colour rules recorded in
-// docs/studio-color-alignment.md: white containers (C1), no green (C2),
+// Measures styles.css against the logo-derived colour rules:
+// white containers (C1), no green (C2),
 // yellow layering share (C3), ink/brown skeleton share (C4), sakura accent
 // share (C5), colours only in token definitions (C6).
 //

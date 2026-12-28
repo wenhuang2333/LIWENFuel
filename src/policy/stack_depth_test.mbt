@@ -3,7 +3,7 @@
 
 ///|
 /// 检查操作码序列。
-fn t_seq(instrs : Array[@wasm.Instr], expected : Array[Int]) -> Unit raise {
+fn t_seq(instrs : Array[@wasm.Instr], expected : Array[Int32]) -> Unit raise {
   assert_eq(instrs.length(), expected.length())
   let mut i = 0
   while i < instrs.length() {
@@ -14,7 +14,7 @@ fn t_seq(instrs : Array[@wasm.Instr], expected : Array[Int]) -> Unit raise {
 
 ///|
 /// 统计操作码。
-fn t_count(instrs : Array[@wasm.Instr], opcode : Int) -> Int {
+fn t_count(instrs : Array[@wasm.Instr], opcode : Int32) -> Int32 {
   let mut n = 0
   for ins in instrs {
     if ins.opcode == opcode {
@@ -26,7 +26,7 @@ fn t_count(instrs : Array[@wasm.Instr], opcode : Int) -> Int {
 
 ///|
 /// 查找第一条指定操作码的下标，找不到返回 -1。
-fn t_find(instrs : Array[@wasm.Instr], opcode : Int) -> Int {
+fn t_find(instrs : Array[@wasm.Instr], opcode : Int32) -> Int32 {
   let mut i = 0
   while i < instrs.length() {
     if instrs[i].opcode == opcode {
@@ -49,7 +49,7 @@ test "UnitDepth weight is one" {
 ///|
 test "WeightedFrame weight includes locals and operand depth" {
   let body : @wasm.FuncBody = {
-    locals: [{ count: 2, valtype: b"\x7f" }],
+    locals: [{ count: 2, valtype: b"\x7f", }],
     instrs: [t_i32(1), t_op(0x0B)],
   }
   // 1 + 2 locals + ceil(1 operand / 4) = 4
@@ -88,7 +88,13 @@ test "early return keeps its opcode and gets a depth decrement" {
     t_op(0x0B), // end function
   ])
   let out = @policy.rewrite_body_stack_depth(
-    body, @wasm.Imm::BlockType(0x40), 3, 3, 0, 1, 2,
+    body,
+    @wasm.Imm::BlockType(0x40),
+    3,
+    3,
+    0,
+    1,
+    2,
   )
   // `return` 原样保留，逆序擦除可逐字节还原。
   assert_eq(t_count(out.instrs, 0x0F), 1)
@@ -126,7 +132,13 @@ test "early return keeps its opcode and gets a depth decrement" {
 test "check_weight is used before commit weight" {
   let body = t_body([t_op(0x0B)])
   let out = @policy.rewrite_body_stack_depth(
-    body, @wasm.Imm::BlockType(0x40), 7, 5, 0, 1, 2,
+    body,
+    @wasm.Imm::BlockType(0x40),
+    7,
+    5,
+    0,
+    1,
+    2,
   )
   let mut n5 = 0
   let mut n7 = 0
@@ -151,7 +163,13 @@ test "check_weight is used before commit weight" {
 test "top-level br 0 keeps its depth" {
   let body = t_body([t_ins(0x0C, @wasm.Imm::Idx(0)), t_op(0x0B)])
   let out = @policy.rewrite_body_stack_depth(
-    body, @wasm.Imm::BlockType(0x40), 1, 1, 0, 1, 2,
+    body,
+    @wasm.Imm::BlockType(0x40),
+    1,
+    1,
+    0,
+    1,
+    2,
   )
   let br = t_find(out.instrs, 0x0C)
   match out.instrs[br].imm {
@@ -169,7 +187,13 @@ test "br inside a nested block keeps targeting the inner block" {
     t_op(0x0B),
   ])
   let out = @policy.rewrite_body_stack_depth(
-    body, @wasm.Imm::BlockType(0x40), 1, 1, 0, 1, 2,
+    body,
+    @wasm.Imm::BlockType(0x40),
+    1,
+    1,
+    0,
+    1,
+    2,
   )
   let br = t_find(out.instrs, 0x0C)
   match out.instrs[br].imm {
@@ -187,9 +211,11 @@ test "multi-value function gets an appended block helper type" {
     "{\"schema_version\":\"policy-v1\",\"stack_depth\":{\"mode\":\"unit_depth\"," +
     "\"max_limit\":16,\"elide_leaf\":true}}",
   )
-  let spec = @policy.PolicySpec::{ identity: policy }
+  let spec = @policy.PolicySpec::{ identity: policy, }
   let result = @policy.apply_policy_passes(
-    mod, spec, @policy.PolicyBases::from_module(mod),
+    mod,
+    spec,
+    @policy.PolicyBases::from_module(mod),
   )
   // 原类型 1 + 3 个 ABI 类型 + 1 个多值 block 类型
   assert_eq(result.appended_types, 4)
@@ -199,10 +225,7 @@ test "multi-value function gets an appended block helper type" {
   for ins in wrapped.instrs {
     if ins.opcode == 0x02 {
       match ins.imm {
-        @wasm.Imm::BlockTypeIdx(i) =>
-          if i == 4 {
-            found = true
-          }
+        @wasm.Imm::BlockTypeIdx(i) => if i == 4 { found = true }
         _ => ()
       }
     }

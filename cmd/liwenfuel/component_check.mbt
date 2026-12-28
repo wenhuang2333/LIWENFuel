@@ -68,8 +68,12 @@ async fn cmd_component_check(argv : Array[String]) -> Int32 {
     }
   } else {
     println(
-      "component-check: " + diff.status + " expected=" +
-      diff.expected_sha256 + " actual=" + diff.actual_sha256,
+      "component-check: " +
+      diff.status +
+      " expected=" +
+      diff.expected_sha256 +
+      " actual=" +
+      diff.actual_sha256,
     )
     for item in diff.differences {
       println("  " + item)

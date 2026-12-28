@@ -19,12 +19,12 @@ class EvidenceManifestTest(unittest.TestCase):
         subprocess.run(["git", "config", "commit.gpgsign", "false"], cwd=self.root, check=True)
         subprocess.run(["git", "config", "core.hooksPath", str(self.root / "no-hooks")], cwd=self.root, check=True)
         self.write("moon.mod", 'name = "test/liwenfuel"\nversion = "0.1.1"\n')
-        self.write("docs/evidence/check-summary.md",
+        self.write("_build/evidence/check-summary.md",
                    "# summary\n\nlia: not executed (test)\ncorpus: not executed (test)\n"
                    "release-assets: not executed (test)\n")
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "fixture")
-        self.output = self.root / "docs/evidence/evidence-manifest.json"
+        self.output = self.root / "_build/evidence/evidence-manifest.json"
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -53,54 +53,54 @@ class EvidenceManifestTest(unittest.TestCase):
         self.output.write_text(json.dumps(document), encoding="utf-8")
 
     def test_external_validator_status_is_parsed(self):
-        self.write("docs/evidence/check-summary.md", "# summary\nexternal-validator: ok\n")
-        summary = evidence_manifest.parse_summary(self.root / "docs/evidence/check-summary.md")
+        self.write("_build/evidence/check-summary.md", "# summary\nexternal-validator: ok\n")
+        summary = evidence_manifest.parse_summary(self.root / "_build/evidence/check-summary.md")
         self.assertEqual(summary["external_validator"], "ok")
 
     def test_failed_gate_keeps_completed_cli_identity_status(self):
-        self.write("docs/evidence/check-summary.md",
+        self.write("_build/evidence/check-summary.md",
                    "gate: FAILED (exit 1)\n"
                    "cli-identity: ok (liwenfuel 0.1.1 (LFS-1))\n"
                    "audit: failed\n")
-        summary = evidence_manifest.parse_summary(self.root / "docs/evidence/check-summary.md")
+        summary = evidence_manifest.parse_summary(self.root / "_build/evidence/check-summary.md")
         self.assertEqual(summary["cli_identity"], "ok (liwenfuel 0.1.1 (LFS-1))")
         self.assertEqual(summary["consumer_audit"], "failed")
 
     def test_nested_evidence_is_inventoried_and_verifies(self):
-        self.write("docs/evidence/runs/deep/result.txt", "executed\n")
+        self.write("_build/evidence/runs/deep/result.txt", "executed\n")
         document = self.build()
         paths = [row["path"] for row in document["evidence"]]
-        self.assertIn("docs/evidence/runs/deep/result.txt", paths)
+        self.assertIn("_build/evidence/runs/deep/result.txt", paths)
         self.save(document)
         self.assertEqual(evidence_manifest.verify(self.root, self.output), 0)
 
     def test_release_identity_is_not_part_of_its_own_hash_chain(self):
-        self.write("docs/evidence/release-identity.json", '{"release":{"status":"candidate"}}\n')
+        self.write("_build/evidence/release-identity.json", '{"release":{"status":"candidate"}}\n')
         document = self.build()
         paths = [row["path"] for row in document["evidence"]]
-        self.assertNotIn("docs/evidence/release-identity.json", paths)
+        self.assertNotIn("_build/evidence/release-identity.json", paths)
         self.save(document)
-        self.write("docs/evidence/release-identity.json", '{"release":{"status":"blocked"}}\n')
+        self.write("_build/evidence/release-identity.json", '{"release":{"status":"blocked"}}\n')
         self.assertEqual(evidence_manifest.verify(self.root, self.output), 0)
 
     def test_new_evidence_is_detected(self):
         document = self.build()
         self.save(document)
-        self.write("docs/evidence/new.txt", "new\n")
+        self.write("_build/evidence/new.txt", "new\n")
         self.assertEqual(evidence_manifest.verify(self.root, self.output), 1)
 
     def test_missing_evidence_is_detected(self):
-        self.write("docs/evidence/run.txt", "run\n")
+        self.write("_build/evidence/run.txt", "run\n")
         document = self.build()
         self.save(document)
-        (self.root / "docs/evidence/run.txt").unlink()
+        (self.root / "_build/evidence/run.txt").unlink()
         self.assertEqual(evidence_manifest.verify(self.root, self.output), 1)
 
     def test_digest_change_is_detected(self):
-        self.write("docs/evidence/run.txt", "run\n")
+        self.write("_build/evidence/run.txt", "run\n")
         document = self.build()
         self.save(document)
-        self.write("docs/evidence/run.txt", "changed\n")
+        self.write("_build/evidence/run.txt", "changed\n")
         self.assertEqual(evidence_manifest.verify(self.root, self.output), 1)
 
     def test_non_evidence_path_is_rejected(self):
@@ -114,7 +114,7 @@ class EvidenceManifestTest(unittest.TestCase):
 
     def test_lia_denominator_is_recomputed(self):
         self.write("examples/lia/vectors/add.wasm", b"wasm")
-        self.write("docs/schema/lia-manifest.schema.json", json.dumps({"type": "object"}))
+        self.write("contracts/schemas/lia-manifest.schema.json", json.dumps({"type": "object"}))
         digest = evidence_manifest.sha256_file(self.root / "examples/lia/vectors/add.wasm")
         vector = {
             "source": "demo/gen_vectors.py::add",
@@ -129,7 +129,7 @@ class EvidenceManifestTest(unittest.TestCase):
         }
         report = {
             "schema_version": "lia-vector-report-v1",
-            "manifest_schema": "docs/schema/lia-manifest.schema.json",
+            "manifest_schema": "contracts/schemas/lia-manifest.schema.json",
             "denominator": {"vector_families": 1, "cases": 1,
                             "adapter_manifests": 1, "schema_validated_manifests": 1},
             "vectors": [vector],
@@ -146,13 +146,13 @@ class EvidenceManifestTest(unittest.TestCase):
 
     def test_lia_expected_nonzero_outcomes_are_complete_manifests(self):
         self.write("examples/lia/vectors/loop.wasm", b"loop")
-        self.write("docs/schema/lia-manifest.schema.json", json.dumps({"type": "object"}))
+        self.write("contracts/schemas/lia-manifest.schema.json", json.dumps({"type": "object"}))
         digest = evidence_manifest.sha256_file(self.root / "examples/lia/vectors/loop.wasm")
         manifest = {"status": "fuel-exhausted", "exit_code": 20,
                     "module": {"sha256": digest}}
         report = {
             "schema_version": "lia-vector-report-v1",
-            "manifest_schema": "docs/schema/lia-manifest.schema.json",
+            "manifest_schema": "contracts/schemas/lia-manifest.schema.json",
             "denominator": {"vector_families": 1, "cases": 1,
                             "adapter_manifests": 1, "schema_validated_manifests": 1},
             "vectors": [{
@@ -195,41 +195,41 @@ class EvidenceManifestTest(unittest.TestCase):
                         "regression": 0, "dimensions": rows},
             "comparability": {},
         }
-        self.write("docs/evidence/corpus.json", json.dumps(report))
+        self.write("_build/evidence/corpus.json", json.dumps(report))
         errors = []
         result = evidence_manifest.validate_corpus(self.root, errors)
         self.assertEqual(errors, [])
         self.assertEqual(result["dimensions"]["binary_validation"]["denominator"], 1)
         report["summary"]["dimensions"]["binary_validation"]["pass"] = 2
-        self.write("docs/evidence/corpus.json", json.dumps(report))
+        self.write("_build/evidence/corpus.json", json.dumps(report))
         evidence_manifest.validate_corpus(self.root, errors)
         self.assertTrue(any("binary_validation pass" in error for error in errors))
 
     def test_release_artifacts_outside_evidence_are_covered(self):
         for relative in release_assets.ROLES:
             self.write(relative, b"asset\n")
-        for relative in ("docs/schema/audit-summary.schema.json", "docs/schema/lia-manifest.schema.json",
-                         "docs/schema/verify-report.schema.json"):
+        for relative in ("contracts/schemas/audit-summary.schema.json", "contracts/schemas/lia-manifest.schema.json",
+                         "contracts/schemas/verify-report.schema.json"):
             self.write(relative, b"{}\n")
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "assets")
-        inventory = release_assets.build(self.root, self.root / "docs/evidence/release-assets.json")
-        release_assets.atomic_write(self.root / "docs/evidence/release-assets.json", inventory)
-        self.write("docs/evidence/check-summary.md", "# summary\nrelease-assets: ok\n")
+        inventory = release_assets.build(self.root, self.root / "_build/evidence/release-assets.json")
+        release_assets.atomic_write(self.root / "_build/evidence/release-assets.json", inventory)
+        self.write("_build/evidence/check-summary.md", "# summary\nrelease-assets: ok\n")
         reports, assets, errors = evidence_manifest.structured_reports(
-            self.root, evidence_manifest.parse_summary(self.root / "docs/evidence/check-summary.md"))
+            self.root, evidence_manifest.parse_summary(self.root / "_build/evidence/check-summary.md"))
         self.assertEqual(errors, [])
         self.assertEqual(reports["release_assets"]["asset_count"], len(inventory["assets"]))
         rows = evidence_manifest.artifact_rows(self.root, assets)
         self.assertTrue(rows)
-        self.assertTrue(all(not row["path"].startswith("docs/evidence/") for row in rows))
+        self.assertTrue(all(not row["path"].startswith("_build/evidence/") for row in rows))
         document = self.build()
         self.save(document)
         self.commit("evidence only")
         self.assertEqual(evidence_manifest.verify(self.root, self.output), 0)
-        self.write("docs/LFS-1.md", b"tampered\n")
+        self.write("tests/vectors/release/bundle-v1.json", b"tampered\n")
         inventory_errors = release_assets.verify(self.root, inventory,
-                                                 self.root / "docs/evidence/release-assets.json")
+                                                 self.root / "_build/evidence/release-assets.json")
         self.assertTrue(any("digest mismatch" in error for error in inventory_errors))
 
 

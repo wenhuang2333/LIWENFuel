@@ -21,11 +21,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "script/version_replay.py"
-PACK_SCHEMA = ROOT / "docs/schema/version-vector-pack.schema.json"
-RECORD_SCHEMA = ROOT / "docs/schema/version-replay-record.schema.json"
-COMPARISON_SCHEMA = ROOT / "docs/schema/version-replay-comparison.schema.json"
-REAL_PACK = ROOT / "docs/vectors/version/vector-pack-v1.json"
-REAL_BASELINE = ROOT / "docs/vectors/version/baseline-0.2.0.json"
+PACK_SCHEMA = ROOT / "contracts/schemas/version-vector-pack.schema.json"
+RECORD_SCHEMA = ROOT / "contracts/schemas/version-replay-record.schema.json"
+COMPARISON_SCHEMA = ROOT / "contracts/schemas/version-replay-comparison.schema.json"
+REAL_PACK = ROOT / "tests/vectors/version/vector-pack-v1.json"
+REAL_BASELINE = ROOT / "tests/vectors/version/baseline-0.2.0.json"
 CHECKS = 0
 
 BASE_SPEC = {

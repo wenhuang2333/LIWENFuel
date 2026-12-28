@@ -311,7 +311,7 @@ def main():
         case("declared carries the tool version", admitted["declared"]["tool"].startswith("liwenfuel@"))
         case("declared carries recorded stats", admitted["declared"]["charge_points"] >= 1)
 
-        schema_path = ROOT / "docs/schema/receipt-status.schema.json"
+        schema_path = ROOT / "contracts/schemas/receipt-status.schema.json"
         case("schema file exists", schema_path.is_file())
         try:
             from jsonschema import Draft202012Validator

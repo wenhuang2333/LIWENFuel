@@ -234,7 +234,7 @@ def main():
             ("check", "component-receipt-check.schema.json"),
             ("error", "component-receipt-error.schema.json"),
         ]:
-            schema = json.loads((ROOT / "docs/schema" / file).read_text())
+            schema = json.loads((ROOT / "contracts/schemas" / file).read_text())
             validators[key] = jsonschema.Draft202012Validator(schema)
 
     work = Path(tempfile.mkdtemp(prefix="lf_component_receipt_"))

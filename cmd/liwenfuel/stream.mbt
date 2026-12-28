@@ -134,8 +134,8 @@ async fn cmd_run_stream(argv : Array[String]) -> Int32 {
   let (exec_code, raw) = run_v8_stream_exec(job, outer, inner)
   if exec_code != 0 && raw == "" {
     return stream_input_error(
-      opts, "engine-error", "SC-E006",
-      "the V8 stream executor did not produce a report", 4,
+      opts, "engine-error", "SC-E006", "the V8 stream executor did not produce a report",
+      4,
     )
   }
   let execution = try @stream.parse_stream_execution(raw) catch {
@@ -301,7 +301,9 @@ async fn run_v8_stream_exec(
     eprintln("cannot write the staged inner module")
     return (4, "")
   }
-  let job_text = stream_exec_job_json(job, outer_path, outer_sha, inner_path, inner_sha)
+  let job_text = stream_exec_job_json(
+    job, outer_path, outer_sha, inner_path, inner_sha,
+  )
   let job_path = stage_dir + "/stream.json"
   if !write_output_atomic(job_path, @utf8.encode(job_text), permission=0o600) {
     drop_stage_dir(stage_dir)

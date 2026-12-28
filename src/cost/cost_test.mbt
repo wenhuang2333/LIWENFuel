@@ -67,29 +67,53 @@ test "FR-03 CT-3 dynamic formula stays within i64" {
 ///|
 test "FR-03 CT-2 rejects cost above 2^20" {
   let m = @cost.default_cost_model().with_cost(0x01, 1048577)
-  let e = try @cost.validate_cost_model(m) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @cost.validate_cost_model(m) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E004")
 }
 
 ///|
 test "FR-03 CT-2 rejects negative cost" {
   let m = @cost.default_cost_model().with_cost(0x01, -1)
-  let e = try @cost.validate_cost_model(m) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @cost.validate_cost_model(m) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E004")
 }
 
 ///|
 test "FR-03 CT-1 rejects zero-cost br" {
   let m = @cost.default_cost_model().with_cost(0x0C, 0)
-  let e = try @cost.validate_cost_model(m) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @cost.validate_cost_model(m) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E004")
 }
 
 ///|
 test "FR-03 CT-1 rejects zero-cost call and call_indirect" {
-  let e1 = try @cost.validate_cost_model(@cost.default_cost_model().with_cost(0x10, 0)) catch { err => err } noraise { _ => abort("expected") }
+  let e1 = try
+    @cost.validate_cost_model(@cost.default_cost_model().with_cost(0x10, 0))
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e1.code(), "LF-E004")
-  let e2 = try @cost.validate_cost_model(@cost.default_cost_model().with_cost(0x11, 0)) catch { err => err } noraise { _ => abort("expected") }
+  let e2 = try
+    @cost.validate_cost_model(@cost.default_cost_model().with_cost(0x11, 0))
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e2.code(), "LF-E004")
 }
 
@@ -125,7 +149,13 @@ test "R-04 operand interpretation: max u32 is treated unsigned" {
 /// R-04 边界值：长度 0/1/7/8/9 的向上取整语义必须精确。
 test "R-04 boundary: ceil(n/8) for small lengths" {
   let expect : Array[(Int64, Int64)] = [
-    (0L, 10L), (1L, 11L), (7L, 11L), (8L, 11L), (9L, 12L), (16L, 12L), (17L, 13L),
+    (0L, 10L),
+    (1L, 11L),
+    (7L, 11L),
+    (8L, 11L),
+    (9L, 12L),
+    (16L, 12L),
+    (17L, 13L),
   ]
   for (n, want) in expect {
     assert_eq(@cost.dynamic_cost(0xFC0B, n), want)
@@ -154,4 +184,3 @@ test "R-04 ceil is overflow-safe near i64 max" {
   let c = @cost.dynamic_cost(0xFC0B, n)
   assert_true(c > 0L)
 }
-

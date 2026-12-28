@@ -24,11 +24,15 @@ async fn cmd_gc_type_check(argv : Array[String]) -> Int32 {
   }
   let report = try @gcprofile.gc_type_check_report(bytes) catch {
     @wasm.LfError::Malformed(reason, offset) => {
-      eprintln("gc-type-check: LF-E001 " + reason + " at byte " + offset.to_string())
+      eprintln(
+        "gc-type-check: LF-E001 " + reason + " at byte " + offset.to_string(),
+      )
       return 2
     }
     @wasm.LfError::Unsupported(reason, offset) => {
-      eprintln("gc-type-check: LF-E002 " + reason + " at byte " + offset.to_string())
+      eprintln(
+        "gc-type-check: LF-E002 " + reason + " at byte " + offset.to_string(),
+      )
       return 2
     }
     @wasm.LfError::LimitExceeded(reason) => {
@@ -55,7 +59,12 @@ async fn cmd_gc_type_check(argv : Array[String]) -> Int32 {
         print_gc_type_check_summary(report)
       }
     }
-    _ => if opts.json { println(text) } else { print_gc_type_check_summary(report) }
+    _ =>
+      if opts.json {
+        println(text)
+      } else {
+        print_gc_type_check_summary(report)
+      }
   }
   if report.status == "valid" {
     0
@@ -66,7 +75,9 @@ async fn cmd_gc_type_check(argv : Array[String]) -> Int32 {
 
 ///|
 fn print_gc_type_check_summary(report : @gcprofile.GcTypeCheckReport) -> Unit {
-  println("gc-type-check: " + report.status + " (" + report.profile_version + ")")
+  println(
+    "gc-type-check: " + report.status + " (" + report.profile_version + ")",
+  )
   println("  module_sha256=" + report.module_sha256)
   println(
     "  types=" +

@@ -17,13 +17,13 @@ pub const GATE_POLICY_SCHEMA_VERSION : String = "proof-gate-policy-v1"
 pub const GATE_REPORT_SCHEMA_VERSION : String = "proof-gate-report-v1"
 
 ///|
-pub const GATE_MAX_POLICY_BYTES : Int = 65536
+pub const GATE_MAX_POLICY_BYTES : Int32 = 65536
 
 ///|
-pub const GATE_MAX_FIELD_BYTES : Int = 8192
+pub const GATE_MAX_FIELD_BYTES : Int32 = 8192
 
 ///|
-pub const GATE_MAX_FORMATS : Int = 16
+pub const GATE_MAX_FORMATS : Int32 = 16
 
 ///|
 /// 策略解析错误。
@@ -196,13 +196,14 @@ pub fn parse_gate_policy(text : String) -> GatePolicy raise GateError {
   let formats = parse_formats(require_array(top, "accepted_formats", "policy"))
   let identities = match top.get("required_identities") {
     Some(Object(fields)) => fields
-    _ => raise GateError::GateMalformed(
-      "policy.required_identities must be an object",
-    )
+    _ =>
+      raise GateError::GateMalformed(
+        "policy.required_identities must be an object",
+      )
   }
   let common = [
-    "cost_model_id", "rule_id", "rule_sha256", "ruleset_sha256",
-    "support_profile", "support_profile_sha256", "abi_version", "abi_sha256",
+    "cost_model_id", "rule_id", "rule_sha256", "ruleset_sha256", "support_profile",
+    "support_profile_sha256", "abi_version", "abi_sha256",
   ]
   let expected = common
   if proposition == "coverage" {
@@ -211,19 +212,28 @@ pub fn parse_gate_policy(text : String) -> GatePolicy raise GateError {
     expected.push("emit")
   }
   require_keys(identities, expected, "policy.required_identities")
-  let cost_model_id = require_string(identities, "cost_model_id", "required_identities")
-  let rule_id = require_hex(identities, "rule_id", "required_identities", 16)
-  let rule_sha256 = require_hex(identities, "rule_sha256", "required_identities", 64)
-  let ruleset_sha256 = require_hex(identities, "ruleset_sha256", "required_identities", 64)
-  let support_profile = require_string(identities, "support_profile", "required_identities")
-  let support_profile_sha256 = require_hex(
-    identities,
-    "support_profile_sha256",
-    "required_identities",
-    64,
+  let cost_model_id = require_string(
+    identities, "cost_model_id", "required_identities",
   )
-  let abi_version = require_string(identities, "abi_version", "required_identities")
-  let abi_sha256 = require_hex(identities, "abi_sha256", "required_identities", 64)
+  let rule_id = require_hex(identities, "rule_id", "required_identities", 16)
+  let rule_sha256 = require_hex(
+    identities, "rule_sha256", "required_identities", 64,
+  )
+  let ruleset_sha256 = require_hex(
+    identities, "ruleset_sha256", "required_identities", 64,
+  )
+  let support_profile = require_string(
+    identities, "support_profile", "required_identities",
+  )
+  let support_profile_sha256 = require_hex(
+    identities, "support_profile_sha256", "required_identities", 64,
+  )
+  let abi_version = require_string(
+    identities, "abi_version", "required_identities",
+  )
+  let abi_sha256 = require_hex(
+    identities, "abi_sha256", "required_identities", 64,
+  )
   let enforcement = if proposition == "coverage" {
     let value = require_string(identities, "enforcement", "required_identities")
     if value != "strict" && value != "bounded_lazy" {
@@ -238,9 +248,7 @@ pub fn parse_gate_policy(text : String) -> GatePolicy raise GateError {
   let metering_policy = if proposition == "coverage" {
     let value = require_string(identities, "policy", "required_identities")
     if value != "eager" && value != "lazy" {
-      raise GateError::GateUnsupported(
-        "unsupported policy '" + value + "'",
-      )
+      raise GateError::GateUnsupported("unsupported policy '" + value + "'")
     }
     Some(value)
   } else {
@@ -256,9 +264,9 @@ pub fn parse_gate_policy(text : String) -> GatePolicy raise GateError {
     None
   }
   match (enforcement, metering_policy) {
-    (Some("strict"), Some("eager")) |
-    (Some("bounded_lazy"), Some("lazy")) |
-    (None, None) => ()
+    (Some("strict"), Some("eager"))
+    | (Some("bounded_lazy"), Some("lazy"))
+    | (None, None) => ()
     (Some(e), Some(p)) =>
       raise GateError::GateMalformed(
         "incompatible (enforcement, policy) pair: (" + e + ", " + p + ")",
@@ -295,9 +303,10 @@ pub fn evaluate(
   if policy.proposition == "coverage" {
     match metered {
       Some(m) => coverage_report(policy, proof_text, original, m)
-      None => raise GateError::GateMalformed(
-        "a coverage gate requires the metered module",
-      )
+      None =>
+        raise GateError::GateMalformed(
+          "a coverage gate requires the metered module",
+        )
     }
   } else {
     bound_report(policy, proof_text, original)
@@ -329,7 +338,11 @@ fn coverage_report(
       let format_ok = formats_contain(policy.accepted_formats, format)
       checks.push({
         id: "PG-401",
-        status: if format_ok { "pass" } else { "fail" },
+        status: if format_ok {
+          "pass"
+        } else {
+          "fail"
+        },
         detail: if format_ok {
           "proof format " + format + " is accepted by the policy"
         } else {
@@ -339,18 +352,30 @@ fn coverage_report(
       let check = @proof.check_coverage(proof, original, metered)
       checks.push({
         id: "PG-402",
-        status: if check.result == "verified" { "pass" } else { "fail" },
+        status: if check.result == "verified" {
+          "pass"
+        } else {
+          "fail"
+        },
         detail: if check.result == "verified" {
           "independent checker verified the coverage proposition"
         } else {
-          "independent checker returned " + check.result + ": " + check.code +
-          " " + check.message
+          "independent checker returned " +
+          check.result +
+          ": " +
+          check.code +
+          " " +
+          check.message
         },
       })
       let mismatches = coverage_mismatches(policy, proof)
       checks.push({
         id: "PG-403",
-        status: if mismatches.length() == 0 { "pass" } else { "fail" },
+        status: if mismatches.length() == 0 {
+          "pass"
+        } else {
+          "fail"
+        },
         detail: if mismatches.length() == 0 {
           "proof identities match the policy"
         } else {
@@ -394,7 +419,8 @@ fn bound_report(
 ) -> GateReport {
   let parsed = try BoundOk(@proof.parse_bound_proof(proof_text)) catch {
     @proof.ProofError::ProofUnsupported(msg) => BoundErr("unknown-format", msg)
-    @proof.ProofError::ProofResourceLimit(msg) => BoundErr("resource-limit", msg)
+    @proof.ProofError::ProofResourceLimit(msg) =>
+      BoundErr("resource-limit", msg)
     @proof.ProofError::ProofMalformed(msg) => BoundErr("malformed", msg)
   } noraise {
     p => p
@@ -407,7 +433,11 @@ fn bound_report(
       let format_ok = formats_contain(policy.accepted_formats, format)
       checks.push({
         id: "PG-401",
-        status: if format_ok { "pass" } else { "fail" },
+        status: if format_ok {
+          "pass"
+        } else {
+          "fail"
+        },
         detail: if format_ok {
           "proof format " + format + " is accepted by the policy"
         } else {
@@ -417,18 +447,30 @@ fn bound_report(
       let check = @proof.check_bound(proof, original)
       checks.push({
         id: "PG-402",
-        status: if check.result == "verified" { "pass" } else { "fail" },
+        status: if check.result == "verified" {
+          "pass"
+        } else {
+          "fail"
+        },
         detail: if check.result == "verified" {
           "independent checker verified the bound proposition"
         } else {
-          "independent checker returned " + check.result + ": " + check.code +
-          " " + check.message
+          "independent checker returned " +
+          check.result +
+          ": " +
+          check.code +
+          " " +
+          check.message
         },
       })
       let mismatches = bound_mismatches(policy, proof)
       checks.push({
         id: "PG-403",
-        status: if mismatches.length() == 0 { "pass" } else { "fail" },
+        status: if mismatches.length() == 0 {
+          "pass"
+        } else {
+          "fail"
+        },
         detail: if mismatches.length() == 0 {
           "proof identities match the policy"
         } else {
@@ -471,7 +513,7 @@ fn parse_failure_report(
   message : String,
 ) -> GateReport {
   let checks : Array[GateCheck] = []
-  checks.push({ id: "PG-401", status: "fail", detail: message })
+  checks.push({ id: "PG-401", status: "fail", detail: message, })
   let assumptions = if policy.proposition == "coverage" {
     @proof.coverage_assumptions()
   } else {
@@ -508,9 +550,19 @@ fn coverage_mismatches(
   proof : @proof.CoverageProof,
 ) -> Array[GateMismatch] {
   let out : Array[GateMismatch] = []
-  push_if_different(out, "cost_model_id", policy.cost_model_id, proof.artifact.cost_model_id)
+  push_if_different(
+    out,
+    "cost_model_id",
+    policy.cost_model_id,
+    proof.artifact.cost_model_id,
+  )
   push_if_different(out, "rule_id", policy.rule_id, proof.artifact.rule_id)
-  push_if_different(out, "rule_sha256", policy.rule_sha256, proof.artifact.rule_sha256)
+  push_if_different(
+    out,
+    "rule_sha256",
+    policy.rule_sha256,
+    proof.artifact.rule_sha256,
+  )
   push_if_different(
     out,
     "ruleset_sha256",
@@ -529,8 +581,18 @@ fn coverage_mismatches(
     policy.support_profile_sha256,
     proof.artifact.support_profile_sha256,
   )
-  push_if_different(out, "abi_version", policy.abi_version, proof.artifact.abi_version)
-  push_if_different(out, "abi_sha256", policy.abi_sha256, proof.artifact.abi_sha256)
+  push_if_different(
+    out,
+    "abi_version",
+    policy.abi_version,
+    proof.artifact.abi_version,
+  )
+  push_if_different(
+    out,
+    "abi_sha256",
+    policy.abi_sha256,
+    proof.artifact.abi_sha256,
+  )
   push_if_different(
     out,
     "enforcement",
@@ -553,9 +615,19 @@ fn bound_mismatches(
   proof : @proof.BoundProof,
 ) -> Array[GateMismatch] {
   let out : Array[GateMismatch] = []
-  push_if_different(out, "cost_model_id", policy.cost_model_id, proof.artifact.cost_model_id)
+  push_if_different(
+    out,
+    "cost_model_id",
+    policy.cost_model_id,
+    proof.artifact.cost_model_id,
+  )
   push_if_different(out, "rule_id", policy.rule_id, proof.artifact.rule_id)
-  push_if_different(out, "rule_sha256", policy.rule_sha256, proof.artifact.rule_sha256)
+  push_if_different(
+    out,
+    "rule_sha256",
+    policy.rule_sha256,
+    proof.artifact.rule_sha256,
+  )
   push_if_different(
     out,
     "ruleset_sha256",
@@ -574,8 +646,18 @@ fn bound_mismatches(
     policy.support_profile_sha256,
     proof.artifact.support_profile_sha256,
   )
-  push_if_different(out, "abi_version", policy.abi_version, proof.artifact.abi_version)
-  push_if_different(out, "abi_sha256", policy.abi_sha256, proof.artifact.abi_sha256)
+  push_if_different(
+    out,
+    "abi_version",
+    policy.abi_version,
+    proof.artifact.abi_version,
+  )
+  push_if_different(
+    out,
+    "abi_sha256",
+    policy.abi_sha256,
+    proof.artifact.abi_sha256,
+  )
   out
 }
 
@@ -587,7 +669,7 @@ fn push_if_different(
   actual : String,
 ) -> Unit {
   if expected != actual {
-    out.push({ field, expected, actual })
+    out.push({ field, expected, actual, })
   }
 }
 
@@ -604,13 +686,13 @@ fn formats_contain(formats : Array[String], value : String) -> Bool {
 ///|
 fn parse_formats(items : Array[Json]) -> Array[String] raise GateError {
   if items.length() == 0 {
-    raise GateError::GateMalformed(
-      "policy.accepted_formats must not be empty",
-    )
+    raise GateError::GateMalformed("policy.accepted_formats must not be empty")
   }
   if items.length() > GATE_MAX_FORMATS {
     raise GateError::GateResourceLimit(
-      "policy.accepted_formats exceeds " + GATE_MAX_FORMATS.to_string() + " items",
+      "policy.accepted_formats exceeds " +
+      GATE_MAX_FORMATS.to_string() +
+      " items",
     )
   }
   let formats : Array[String] = []
@@ -629,9 +711,10 @@ fn parse_formats(items : Array[Json]) -> Array[String] raise GateError {
           reject_control(value, "policy.accepted_formats")
           value
         }
-      _ => raise GateError::GateMalformed(
-        "policy.accepted_formats entries must be strings",
-      )
+      _ =>
+        raise GateError::GateMalformed(
+          "policy.accepted_formats entries must be strings",
+        )
     }
     if formats_contain(formats, value) {
       raise GateError::GateMalformed(
@@ -653,7 +736,9 @@ pub fn GateReport::to_json(self : GateReport) -> String {
   )
   b.write_string("  \"proposition\": " + json_q(self.proposition) + ",\n")
   b.write_string("  \"decision\": " + json_q(self.decision) + ",\n")
-  b.write_string("  \"proof_sha256\": " + string_or_null(self.proof_sha256) + ",\n")
+  b.write_string(
+    "  \"proof_sha256\": " + string_or_null(self.proof_sha256) + ",\n",
+  )
   b.write_string("  \"format\": " + string_or_null(self.format) + ",\n")
   b.write_string("  \"check_result\": " + json_q(self.check_result) + ",\n")
   b.write_string("  \"policy_sha256\": " + json_q(self.policy_sha256) + ",\n")
@@ -682,7 +767,9 @@ pub fn GateReport::to_json(self : GateReport) -> String {
       b.write_string(
         "    \"abi_version\": " + json_q(artifact.abi_version) + ",\n",
       )
-      b.write_string("    \"abi_sha256\": " + json_q(artifact.abi_sha256) + ",\n")
+      b.write_string(
+        "    \"abi_sha256\": " + json_q(artifact.abi_sha256) + ",\n",
+      )
       b.write_string(
         "    \"enforcement\": " + string_or_null(artifact.enforcement) + ",\n",
       )
@@ -774,8 +861,11 @@ fn require_keys(
 ) -> Unit raise GateError {
   if fields.length() != expected.length() {
     raise GateError::GateMalformed(
-      what + " must have exactly " + expected.length().to_string() +
-      " fields, got " + fields.length().to_string(),
+      what +
+      " must have exactly " +
+      expected.length().to_string() +
+      " fields, got " +
+      fields.length().to_string(),
     )
   }
   for key in expected {
@@ -809,7 +899,11 @@ fn require_string(
         raise GateError::GateMalformed(what + "." + key + " must not be empty")
       } else if @utf8.encode(value).length() > GATE_MAX_FIELD_BYTES {
         raise GateError::GateResourceLimit(
-          what + "." + key + " exceeds " + GATE_MAX_FIELD_BYTES.to_string() +
+          what +
+          "." +
+          key +
+          " exceeds " +
+          GATE_MAX_FIELD_BYTES.to_string() +
           " bytes",
         )
       } else {
@@ -825,12 +919,16 @@ fn require_hex(
   fields : Map[String, Json],
   key : String,
   what : String,
-  width : Int,
+  width : Int32,
 ) -> String raise GateError {
   let value = require_string(fields, key, what)
   if value.length() != width {
     raise GateError::GateMalformed(
-      what + "." + key + " must be " + width.to_string() +
+      what +
+      "." +
+      key +
+      " must be " +
+      width.to_string() +
       " lowercase hex characters",
     )
   }
@@ -839,7 +937,11 @@ fn require_hex(
     let ok = (c >= 0x30 && c <= 0x39) || (c >= 0x61 && c <= 0x66)
     if !ok {
       raise GateError::GateMalformed(
-        what + "." + key + " must be " + width.to_string() +
+        what +
+        "." +
+        key +
+        " must be " +
+        width.to_string() +
         " lowercase hex characters",
       )
     }
@@ -879,34 +981,68 @@ pub fn evaluate_cert_v2(
 ) -> GateV2Result {
   let checks : Array[String] = []
   let cert = try @cert.parse_certificate_v2_strict(cert_text) catch {
-    _ => return {
-      admitted: false,
-      proposition: "cert-v2",
-      code: "PGV2-101",
-      detail: "cert-v2 failed strict parsing",
-      checks,
-    }
+    _ =>
+      return {
+        admitted: false,
+        proposition: "cert-v2",
+        code: "PGV2-101",
+        detail: "cert-v2 failed strict parsing",
+        checks,
+      }
   } noraise {
     v => v
   }
   checks.push("PGV2-101")
   if cert.schema_version != @cert.CERT_V2_SCHEMA_VERSION {
-    return { admitted: false, proposition: "cert-v2", code: "PGV2-102", detail: "unsupported cert-v2 schema_version", checks }
+    return {
+      admitted: false,
+      proposition: "cert-v2",
+      code: "PGV2-102",
+      detail: "unsupported cert-v2 schema_version",
+      checks,
+    }
   }
   checks.push("PGV2-102")
-  if cert.cost_model_id != expected_cost_model_id || cert.rule_sha256 != expected_rule_sha256 {
-    return { admitted: false, proposition: "cert-v2", code: "PGV2-103", detail: "cost model identity mismatch", checks }
+  if cert.cost_model_id != expected_cost_model_id ||
+    cert.rule_sha256 != expected_rule_sha256 {
+    return {
+      admitted: false,
+      proposition: "cert-v2",
+      code: "PGV2-103",
+      detail: "cost model identity mismatch",
+      checks,
+    }
   }
   checks.push("PGV2-103")
-  if cert.abi_sha256 != expected_abi_sha256 || cert.policy_sha256 != expected_policy_sha256 {
-    return { admitted: false, proposition: "cert-v2", code: "PGV2-104", detail: "abi or policy digest mismatch", checks }
+  if cert.abi_sha256 != expected_abi_sha256 ||
+    cert.policy_sha256 != expected_policy_sha256 {
+    return {
+      admitted: false,
+      proposition: "cert-v2",
+      code: "PGV2-104",
+      detail: "abi or policy digest mismatch",
+      checks,
+    }
   }
   checks.push("PGV2-104")
-  if cert.orig_sha256 != expected_orig_sha256 || cert.erased_sha256 != expected_orig_sha256 {
-    return { admitted: false, proposition: "cert-v2", code: "PGV2-105", detail: "original or erased sha256 mismatch", checks }
+  if cert.orig_sha256 != expected_orig_sha256 ||
+    cert.erased_sha256 != expected_orig_sha256 {
+    return {
+      admitted: false,
+      proposition: "cert-v2",
+      code: "PGV2-105",
+      detail: "original or erased sha256 mismatch",
+      checks,
+    }
   }
   checks.push("PGV2-105")
-  { admitted: true, proposition: "cert-v2", code: "PGV2-OK", detail: "cert-v2 identities admitted", checks }
+  {
+    admitted: true,
+    proposition: "cert-v2",
+    code: "PGV2-OK",
+    detail: "cert-v2 identities admitted",
+    checks,
+  }
 }
 
 ///|
@@ -918,16 +1054,42 @@ pub fn evaluate_bound_v2(
 ) -> GateV2Result {
   let checks : Array[String] = []
   if @utf8.encode(bound_text).length() > 1048576 {
-    return { admitted: false, proposition: "bound-v2", code: "PGV2-201", detail: "bound-v2 payload exceeds 1 MiB", checks }
+    return {
+      admitted: false,
+      proposition: "bound-v2",
+      code: "PGV2-201",
+      detail: "bound-v2 payload exceeds 1 MiB",
+      checks,
+    }
   }
-  let value = try @json.parse(bound_text, reject_duplicate_keys=true, preserve_number_repr=true) catch {
-    _ => return { admitted: false, proposition: "bound-v2", code: "PGV2-201", detail: "bound-v2 is not valid JSON", checks }
+  let value = try
+    @json.parse(
+      bound_text,
+      reject_duplicate_keys=true,
+      preserve_number_repr=true,
+    )
+  catch {
+    _ =>
+      return {
+        admitted: false,
+        proposition: "bound-v2",
+        code: "PGV2-201",
+        detail: "bound-v2 is not valid JSON",
+        checks,
+      }
   } noraise {
     v => v
   }
   let top = match value {
     Object(m) => m
-    _ => return { admitted: false, proposition: "bound-v2", code: "PGV2-201", detail: "bound-v2 must be a JSON object", checks }
+    _ =>
+      return {
+        admitted: false,
+        proposition: "bound-v2",
+        code: "PGV2-201",
+        detail: "bound-v2 must be a JSON object",
+        checks,
+      }
   }
   checks.push("PGV2-201")
   let schema = match top.get("schema_version") {
@@ -935,14 +1097,26 @@ pub fn evaluate_bound_v2(
     _ => ""
   }
   if schema != "bound-v2" {
-    return { admitted: false, proposition: "bound-v2", code: "PGV2-202", detail: "unsupported bound-v2 schema_version", checks }
+    return {
+      admitted: false,
+      proposition: "bound-v2",
+      code: "PGV2-202",
+      detail: "unsupported bound-v2 schema_version",
+      checks,
+    }
   }
   let host_work = match top.get("host_work") {
     Some(String(s)) => s
     _ => ""
   }
   if host_work != "excluded" {
-    return { admitted: false, proposition: "bound-v2", code: "PGV2-203", detail: "bound-v2 must declare host_work=excluded", checks }
+    return {
+      admitted: false,
+      proposition: "bound-v2",
+      code: "PGV2-203",
+      detail: "bound-v2 must declare host_work=excluded",
+      checks,
+    }
   }
   checks.push("PGV2-203")
   let orig = match top.get("orig_sha256") {
@@ -950,7 +1124,13 @@ pub fn evaluate_bound_v2(
     _ => ""
   }
   if orig != expected_orig_sha256 {
-    return { admitted: false, proposition: "bound-v2", code: "PGV2-204", detail: "bound-v2 orig_sha256 mismatch", checks }
+    return {
+      admitted: false,
+      proposition: "bound-v2",
+      code: "PGV2-204",
+      detail: "bound-v2 orig_sha256 mismatch",
+      checks,
+    }
   }
   checks.push("PGV2-204")
   let status = match top.get("status") {
@@ -958,14 +1138,23 @@ pub fn evaluate_bound_v2(
     _ => ""
   }
   if status != "bounded" {
-    return { admitted: false, proposition: "bound-v2", code: "PGV2-205", detail: "bound-v2 status is not bounded", checks }
+    return {
+      admitted: false,
+      proposition: "bound-v2",
+      code: "PGV2-205",
+      detail: "bound-v2 status is not bounded",
+      checks,
+    }
   }
   let fuel_upper = match top.get("fuel_upper") {
     Some(Number(d, repr~)) =>
       match repr {
         Some(s) => gate_parse_nonneg_i64(s)
         None =>
-          if d.is_nan() || d < 0.0 || d > 9007199254740991.0 || d.to_int64().to_double() != d {
+          if d.is_nan() ||
+            d < 0.0 ||
+            d > 9007199254740991.0 ||
+            d.to_int64().to_double() != d {
             None
           } else {
             Some(d.to_int64())
@@ -976,13 +1165,31 @@ pub fn evaluate_bound_v2(
   match fuel_upper {
     Some(u) =>
       if u > max_fuel {
-        return { admitted: false, proposition: "bound-v2", code: "PGV2-206", detail: "fuel_upper exceeds max_fuel", checks }
+        return {
+          admitted: false,
+          proposition: "bound-v2",
+          code: "PGV2-206",
+          detail: "fuel_upper exceeds max_fuel",
+          checks,
+        }
       }
     None =>
-      return { admitted: false, proposition: "bound-v2", code: "PGV2-206", detail: "fuel_upper missing or invalid", checks }
+      return {
+        admitted: false,
+        proposition: "bound-v2",
+        code: "PGV2-206",
+        detail: "fuel_upper missing or invalid",
+        checks,
+      }
   }
   checks.push("PGV2-206")
-  { admitted: true, proposition: "bound-v2", code: "PGV2-OK", detail: "bound-v2 admitted", checks }
+  {
+    admitted: true,
+    proposition: "bound-v2",
+    code: "PGV2-OK",
+    detail: "bound-v2 admitted",
+    checks,
+  }
 }
 
 ///|
@@ -1012,13 +1219,14 @@ pub fn evaluate_bound_proof_v2(
   original : Bytes,
 ) -> GateV2Result {
   let proof = try @proof.parse_bound_proof_v2(proof_text) catch {
-    _ => return {
-      admitted: false,
-      proposition: "bound-proof-v2",
-      code: "PGV2-301",
-      detail: "bound-proof-v2 failed parsing",
-      checks: [],
-    }
+    _ =>
+      return {
+        admitted: false,
+        proposition: "bound-proof-v2",
+        code: "PGV2-301",
+        detail: "bound-proof-v2 failed parsing",
+        checks: [],
+      }
   } noraise {
     v => v
   }

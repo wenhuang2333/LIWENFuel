@@ -9,83 +9,83 @@
 /// 识别出的 ABI v2 布局。所有索引都是绝对索引。
 pub(all) struct AbiV2 {
   /// 导入函数数
-  n_imp_f : Int
+  n_imp_f : Int32
   /// 导入全局数
-  n_imp_g : Int
+  n_imp_g : Int32
   /// 原始定义函数数
-  orig_def_funcs : Int
+  orig_def_funcs : Int32
   /// 原始定义全局数
-  orig_globals : Int
+  orig_globals : Int32
   /// 原始导出数
-  orig_exports : Int
+  orig_exports : Int32
   /// 原始类型索引数
-  orig_types : Int
+  orig_types : Int32
   /// 追加函数基址
-  f_base : Int
+  f_base : Int32
   /// 是否追加 NaN 规范化辅助函数
   need_canon : Bool
   /// `$__lf_canon_f32`
-  f_canon_f32 : Int
+  f_canon_f32 : Int32
   /// `$__lf_canon_f64`
-  f_canon_f64 : Int
+  f_canon_f64 : Int32
   /// 是否有内存守卫
   need_mem_guard : Bool
   /// `$__lf_mem_grow_guard`
-  f_mem_guard : Int
+  f_mem_guard : Int32
   /// 表守卫覆盖的表索引
-  tbl_indices : Array[Int]
+  tbl_indices : Array[Int32]
   /// 表守卫函数索引（与 `tbl_indices` 同序）
-  f_tbl_guards : Array[Int]
+  f_tbl_guards : Array[Int32]
   /// `$__lf_status_reset`
-  f_status_reset : Int
+  f_status_reset : Int32
   /// `$__lf_depth_get`
-  f_depth_get : Int
+  f_depth_get : Int32
   /// `$__lf_depth_limit_set`
-  f_depth_limit_set : Int
+  f_depth_limit_set : Int32
   /// `$__lf_mem_cap_set`
-  f_mem_cap_set : Int
+  f_mem_cap_set : Int32
   /// `$__lf_tbl_cap_set`
-  f_tbl_cap_set : Int
+  f_tbl_cap_set : Int32
   /// `$__lf_dyn_grow`
-  f_dyn_grow : Int
+  f_dyn_grow : Int32
   /// `$__lf_dyn_bulk8`
-  f_dyn_bulk8 : Int
+  f_dyn_bulk8 : Int32
   /// `$__lf_dyn_bulk1`
-  f_dyn_bulk1 : Int
+  f_dyn_bulk1 : Int32
   /// `$__lf_dyn_table`
-  f_dyn_table : Int
+  f_dyn_table : Int32
   /// `$__lf_dyn_table_fill`
-  f_dyn_table_fill : Int
+  f_dyn_table_fill : Int32
   /// `$__lf_exhaust`
-  f_exhaust : Int
+  f_exhaust : Int32
   /// `$__lf_fuel_get`
-  f_fuel_get : Int
+  f_fuel_get : Int32
   /// `$__lf_fuel_set`
-  f_fuel_set : Int
+  f_fuel_set : Int32
   /// `$__lf_status`
-  f_status : Int
+  f_status : Int32
   /// `$__lf_trace_get`
-  f_trace_get : Int
+  f_trace_get : Int32
   /// `$__lf_trace_edges_get`
-  f_trace_edges_get : Int
+  f_trace_edges_get : Int32
   /// `$__lf_trace_reset`
-  f_trace_reset : Int
+  f_trace_reset : Int32
   /// `G_FUEL`
-  g_fuel : Int
+  g_fuel : Int32
   /// `G_STATUS`
-  g_status : Int
+  g_status : Int32
   /// `G_DEPTH`
-  g_depth : Int
+  g_depth : Int32
   /// `G_DEPTH_MAX`
-  g_depth_max : Int
+  g_depth_max : Int32
   /// `G_MEM_CAP`
-  g_mem_cap : Int
+  g_mem_cap : Int32
   /// `G_TBL_CAP`
-  g_tbl_cap : Int
+  g_tbl_cap : Int32
   /// `G_TRACE_HASH`
-  g_trace_hash : Int
+  g_trace_hash : Int32
   /// `G_TRACE_EDGES`
-  g_trace_edges : Int
+  g_trace_edges : Int32
 }
 
 ///|
@@ -179,32 +179,37 @@ pub fn policy_flags(policy : @cost.PolicyIdentity) -> PolicyFlags {
 
 ///|
 /// 构造一条无立即数指令。
-pub fn a_op(opcode : Int) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::None, offset: -1 }
+pub fn a_op(opcode : Int32) -> @wasm.Instr {
+  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::None, offset: -1, }
 }
 
 ///|
 /// 构造一条带索引立即数的指令。
-pub fn a_idx(opcode : Int, i : Int) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::Idx(i), offset: -1 }
+pub fn a_idx(opcode : Int32, i : Int32) -> @wasm.Instr {
+  {
+    opcode,
+    name: @wasm.opcode_name(opcode),
+    imm: @wasm.Imm::Idx(i),
+    offset: -1,
+  }
 }
 
 ///|
 /// 构造一条 `i32.const`。
-pub fn a_i32(v : Int) -> @wasm.Instr {
-  { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(v), offset: -1 }
+pub fn a_i32(v : Int32) -> @wasm.Instr {
+  { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(v), offset: -1, }
 }
 
 ///|
 /// 构造一条 `i64.const`。
 pub fn a_i64(v : Int64) -> @wasm.Instr {
-  { opcode: 0x42, name: "i64.const", imm: @wasm.Imm::I64(v), offset: -1 }
+  { opcode: 0x42, name: "i64.const", imm: @wasm.Imm::I64(v), offset: -1, }
 }
 
 ///|
 /// 构造 `if (void)`。
 pub fn a_if_void() -> @wasm.Instr {
-  { opcode: 0x04, name: "if", imm: @wasm.Imm::BlockType(b'\x40'), offset: -1 }
+  { opcode: 0x04, name: "if", imm: @wasm.Imm::BlockType(b'\x40'), offset: -1, }
 }
 
 ///|
@@ -247,7 +252,10 @@ pub fn bytes_eq(a : Bytes, b : Bytes) -> Bool {
 
 ///|
 /// 比较一条指令序列与期望模板。
-pub fn instrs_equal(got : Array[@wasm.Instr], want : Array[@wasm.Instr]) -> Bool {
+pub fn instrs_equal(
+  got : Array[@wasm.Instr],
+  want : Array[@wasm.Instr],
+) -> Bool {
   if got.length() != want.length() {
     return false
   }
@@ -263,13 +271,17 @@ pub fn instrs_equal(got : Array[@wasm.Instr], want : Array[@wasm.Instr]) -> Bool
 
 ///|
 /// 比较局部变量声明与期望。
-pub fn locals_equal(got : Array[@wasm.LocalDecl], want : Array[@wasm.LocalDecl]) -> Bool {
+pub fn locals_equal(
+  got : Array[@wasm.LocalDecl],
+  want : Array[@wasm.LocalDecl],
+) -> Bool {
   if got.length() != want.length() {
     return false
   }
   let mut i = 0
   while i < got.length() {
-    if got[i].count != want[i].count || !bytes_eq(got[i].valtype, want[i].valtype) {
+    if got[i].count != want[i].count ||
+      !bytes_eq(got[i].valtype, want[i].valtype) {
       return false
     }
     i = i + 1
@@ -294,7 +306,7 @@ pub fn func_type_v2(params : Array[Byte], results : Array[Byte]) -> Bytes {
 
 ///|
 /// 追加 uleb32。
-pub fn append_uleb(out : Array[Byte], v : Int) -> Unit {
+pub fn append_uleb(out : Array[Byte], v : Int32) -> Unit {
   for b in @wasm.encode_uleb32(v.reinterpret_as_uint()).to_array() {
     out.push(b)
   }
@@ -302,7 +314,7 @@ pub fn append_uleb(out : Array[Byte], v : Int) -> Unit {
 
 ///|
 /// 构造 i32 全局条目。
-pub fn i32_global_v2(init : Int) -> Bytes {
+pub fn i32_global_v2(init : Int32) -> Bytes {
   let out : Array[Byte] = [0x7F, 0x01, 0x41]
   for b in @wasm.encode_sleb32(init).to_array() {
     out.push(b)
@@ -328,8 +340,14 @@ pub fn canon_f32_v2() -> @wasm.FuncBody {
   {
     locals: [],
     instrs: [
-      a_idx(0x20, 0), a_i32(0x7FC00000), a_op(0xBE),
-      a_idx(0x20, 0), a_idx(0x20, 0), a_op(0x5B), a_op(0x1B), a_end(),
+      a_idx(0x20, 0),
+      a_i32(0x7FC00000),
+      a_op(0xBE),
+      a_idx(0x20, 0),
+      a_idx(0x20, 0),
+      a_op(0x5B),
+      a_op(0x1B),
+      a_end(),
     ],
   }
 }
@@ -340,8 +358,14 @@ pub fn canon_f64_v2() -> @wasm.FuncBody {
   {
     locals: [],
     instrs: [
-      a_idx(0x20, 0), a_i64(0x7FF8000000000000L), a_op(0xBF),
-      a_idx(0x20, 0), a_idx(0x20, 0), a_op(0x61), a_op(0x1B), a_end(),
+      a_idx(0x20, 0),
+      a_i64(0x7FF8000000000000L),
+      a_op(0xBF),
+      a_idx(0x20, 0),
+      a_idx(0x20, 0),
+      a_op(0x61),
+      a_op(0x1B),
+      a_end(),
     ],
   }
 }
@@ -349,10 +373,10 @@ pub fn canon_f64_v2() -> @wasm.FuncBody {
 ///|
 /// `$__lf_mem_grow_guard` 模板。
 pub fn mem_guard_v2(
-  g_mem_cap : Int,
-  g_status : Int,
+  g_mem_cap : Int32,
+  g_status : Int32,
   action : @cost.QuotaExceedAction,
-  dyn_grow : Int,
+  dyn_grow : Int32,
 ) -> @wasm.FuncBody {
   let instrs : Array[@wasm.Instr] = []
   if dyn_grow >= 0 {
@@ -360,7 +384,12 @@ pub fn mem_guard_v2(
     instrs.push(a_idx(0x10, dyn_grow))
     instrs.push(a_op(0x1A))
   }
-  instrs.push({ opcode: 0x3F, name: "memory.size", imm: @wasm.Imm::U32(0), offset: -1 })
+  instrs.push({
+    opcode: 0x3F,
+    name: "memory.size",
+    imm: @wasm.Imm::U32(0),
+    offset: -1,
+  })
   instrs.push(a_op(0xAD))
   instrs.push(a_idx(0x20, 0))
   instrs.push(a_op(0xAD))
@@ -382,25 +411,35 @@ pub fn mem_guard_v2(
   }
   instrs.push(a_end())
   instrs.push(a_idx(0x20, 0))
-  instrs.push({ opcode: 0x40, name: "memory.grow", imm: @wasm.Imm::U32(0), offset: -1 })
+  instrs.push({
+    opcode: 0x40,
+    name: "memory.grow",
+    imm: @wasm.Imm::U32(0),
+    offset: -1,
+  })
   instrs.push(a_end())
-  { locals: [], instrs }
+  { locals: [], instrs, }
 }
 
 ///|
 /// `$__lf_tbl_grow_guard` 模板。
 pub fn tbl_guard_v2(
-  table_idx : Int,
-  g_tbl_cap : Int,
-  g_status : Int,
+  table_idx : Int32,
+  g_tbl_cap : Int32,
+  g_status : Int32,
   action : @cost.QuotaExceedAction,
-  dyn_table : Int,
+  dyn_table : Int32,
 ) -> @wasm.FuncBody {
   let instrs : Array[@wasm.Instr] = []
   if dyn_table >= 0 {
     instrs.push(a_idx(0x10, dyn_table))
   }
-  instrs.push({ opcode: 0xFC10, name: "table.size", imm: @wasm.Imm::Idx(table_idx), offset: -1 })
+  instrs.push({
+    opcode: 0xFC10,
+    name: "table.size",
+    imm: @wasm.Imm::Idx(table_idx),
+    offset: -1,
+  })
   instrs.push(a_op(0xAD))
   instrs.push(a_idx(0x20, 1))
   instrs.push(a_op(0xAD))
@@ -423,96 +462,134 @@ pub fn tbl_guard_v2(
   instrs.push(a_end())
   instrs.push(a_idx(0x20, 0))
   instrs.push(a_idx(0x20, 1))
-  instrs.push({ opcode: 0xFC0F, name: "table.grow", imm: @wasm.Imm::Idx(table_idx), offset: -1 })
+  instrs.push({
+    opcode: 0xFC0F,
+    name: "table.grow",
+    imm: @wasm.Imm::Idx(table_idx),
+    offset: -1,
+  })
   instrs.push(a_end())
-  { locals: [], instrs }
+  { locals: [], instrs, }
 }
 
 ///|
 /// `$__lf_status_reset` 模板。
-pub fn status_reset_v2(g_status : Int, g_depth : Int) -> @wasm.FuncBody {
+pub fn status_reset_v2(g_status : Int32, g_depth : Int32) -> @wasm.FuncBody {
   let instrs : Array[@wasm.Instr] = [a_i32(0), a_idx(0x24, g_status)]
   if g_depth >= 0 {
     instrs.push(a_i32(0))
     instrs.push(a_idx(0x24, g_depth))
   }
   instrs.push(a_end())
-  { locals: [], instrs }
+  { locals: [], instrs, }
 }
 
 ///|
 /// `$__lf_depth_get` 模板。
-pub fn depth_get_v2(g_depth : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [a_idx(0x23, g_depth), a_end()] }
+pub fn depth_get_v2(g_depth : Int32) -> @wasm.FuncBody {
+  { locals: [], instrs: [a_idx(0x23, g_depth), a_end()], }
 }
 
 ///|
 /// `$__lf_depth_limit_set` 模板。
-pub fn depth_set_v2(g_depth_max : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [a_idx(0x20, 0), a_idx(0x24, g_depth_max), a_end()] }
+pub fn depth_set_v2(g_depth_max : Int32) -> @wasm.FuncBody {
+  { locals: [], instrs: [a_idx(0x20, 0), a_idx(0x24, g_depth_max), a_end()], }
 }
 
 ///|
 /// `$__lf_mem_cap_set` 模板。
-pub fn mem_cap_set_v2(g_mem_cap : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [a_idx(0x20, 0), a_idx(0x24, g_mem_cap), a_end()] }
+pub fn mem_cap_set_v2(g_mem_cap : Int32) -> @wasm.FuncBody {
+  { locals: [], instrs: [a_idx(0x20, 0), a_idx(0x24, g_mem_cap), a_end()], }
 }
 
 ///|
 /// `$__lf_tbl_cap_set` 模板。
-pub fn tbl_cap_set_v2(g_tbl_cap : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [a_idx(0x20, 0), a_idx(0x24, g_tbl_cap), a_end()] }
+pub fn tbl_cap_set_v2(g_tbl_cap : Int32) -> @wasm.FuncBody {
+  { locals: [], instrs: [a_idx(0x20, 0), a_idx(0x24, g_tbl_cap), a_end()], }
 }
 
 ///|
 /// `$__lf_dyn_table` 模板。
-pub fn dyn_table_v2(g_fuel : Int, f_exhaust : Int) -> @wasm.FuncBody {
+pub fn dyn_table_v2(g_fuel : Int32, f_exhaust : Int32) -> @wasm.FuncBody {
   {
     locals: [],
     instrs: [
-      a_idx(0x23, g_fuel), a_i64(@cost.TABLE_FIXED_COST.to_int64()), a_op(0x7D),
-      a_idx(0x24, g_fuel), a_idx(0x23, g_fuel), a_i64(0L), a_op(0x53),
-      a_if_void(), a_idx(0x10, f_exhaust), a_end(), a_end(),
+      a_idx(0x23, g_fuel),
+      a_i64(@cost.TABLE_FIXED_COST.to_int64()),
+      a_op(0x7D),
+      a_idx(0x24, g_fuel),
+      a_idx(0x23, g_fuel),
+      a_i64(0L),
+      a_op(0x53),
+      a_if_void(),
+      a_idx(0x10, f_exhaust),
+      a_end(),
+      a_end(),
     ],
   }
 }
 
 ///|
 /// `$__lf_dyn_table_fill` 模板：`(n : i32) -> (n : i32)`，按元素数动态扣费。
-pub fn dyn_table_fill_v2(g_fuel : Int, f_exhaust : Int) -> @wasm.FuncBody {
+pub fn dyn_table_fill_v2(g_fuel : Int32, f_exhaust : Int32) -> @wasm.FuncBody {
   {
     locals: [],
     instrs: [
-      a_idx(0x23, g_fuel), a_idx(0x20, 0), a_op(0xAD),
-      a_i64(@cost.TABLE_FILL_PER_ELEMENT.to_int64()), a_op(0x7E), a_op(0x7D),
-      a_idx(0x24, g_fuel), a_idx(0x23, g_fuel), a_i64(0L), a_op(0x53),
-      a_if_void(), a_idx(0x10, f_exhaust), a_end(), a_idx(0x20, 0), a_end(),
+      a_idx(0x23, g_fuel),
+      a_idx(0x20, 0),
+      a_op(0xAD),
+      a_i64(@cost.TABLE_FILL_PER_ELEMENT.to_int64()),
+      a_op(0x7E),
+      a_op(0x7D),
+      a_idx(0x24, g_fuel),
+      a_idx(0x23, g_fuel),
+      a_i64(0L),
+      a_op(0x53),
+      a_if_void(),
+      a_idx(0x10, f_exhaust),
+      a_end(),
+      a_idx(0x20, 0),
+      a_end(),
     ],
   }
 }
 
 ///|
 /// `$__lf_exhaust` 模板。
-pub fn exhaust_v2(g_status : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [a_i32(1), a_idx(0x24, g_status), a_op(0x00), a_end()] }
+pub fn exhaust_v2(g_status : Int32) -> @wasm.FuncBody {
+  {
+    locals: [],
+    instrs: [a_i32(1), a_idx(0x24, g_status), a_op(0x00), a_end()],
+  }
 }
 
 ///|
 /// `$__lf_fuel_get` 模板。
-pub fn fuel_get_v2(g_fuel : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [a_idx(0x23, g_fuel), a_end()] }
+pub fn fuel_get_v2(g_fuel : Int32) -> @wasm.FuncBody {
+  { locals: [], instrs: [a_idx(0x23, g_fuel), a_end()], }
 }
 
 ///|
 /// `$__lf_fuel_set` 模板。
-pub fn fuel_set_v2(g_fuel : Int, g_status : Int) -> @wasm.FuncBody {
+pub fn fuel_set_v2(g_fuel : Int32, g_status : Int32) -> @wasm.FuncBody {
   let fuel_max = 4611686018427387903L
   {
-    locals: [{ count: 1, valtype: b"\x7e" }],
+    locals: [{ count: 1, valtype: b"\x7e", }],
     instrs: [
-      a_i64(0L), a_i64(fuel_max), a_idx(0x20, 0), a_idx(0x20, 0),
-      a_i64(fuel_max), a_op(0x55), a_op(0x1B), a_idx(0x20, 0), a_i64(0L),
-      a_op(0x53), a_op(0x1B), a_idx(0x24, g_fuel), a_i32(0), a_idx(0x24, g_status),
+      a_i64(0L),
+      a_i64(fuel_max),
+      a_idx(0x20, 0),
+      a_idx(0x20, 0),
+      a_i64(fuel_max),
+      a_op(0x55),
+      a_op(0x1B),
+      a_idx(0x20, 0),
+      a_i64(0L),
+      a_op(0x53),
+      a_op(0x1B),
+      a_idx(0x24, g_fuel),
+      a_i32(0),
+      a_idx(0x24, g_status),
       a_end(),
     ],
   }
@@ -520,82 +597,126 @@ pub fn fuel_set_v2(g_fuel : Int, g_status : Int) -> @wasm.FuncBody {
 
 ///|
 /// `$__lf_status` 模板。
-pub fn status_v2(g_status : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [a_idx(0x23, g_status), a_end()] }
+pub fn status_v2(g_status : Int32) -> @wasm.FuncBody {
+  { locals: [], instrs: [a_idx(0x23, g_status), a_end()], }
 }
 
 ///|
 /// `$__lf_dyn_grow` 模板。
-pub fn dyn_grow_v2(g_fuel : Int, f_exhaust : Int) -> @wasm.FuncBody {
+pub fn dyn_grow_v2(g_fuel : Int32, f_exhaust : Int32) -> @wasm.FuncBody {
   {
     locals: [],
     instrs: [
-      a_idx(0x23, g_fuel), a_i64(@cost.GROW_BASE.to_int64()), a_idx(0x20, 0),
-      a_op(0xAD), a_i64(@cost.GROW_PER_PAGE.to_int64()), a_op(0x7E), a_op(0x7C),
-      a_op(0x7D), a_idx(0x24, g_fuel), a_idx(0x23, g_fuel), a_i64(0L), a_op(0x53),
-      a_if_void(), a_idx(0x10, f_exhaust), a_end(), a_idx(0x20, 0), a_end(),
+      a_idx(0x23, g_fuel),
+      a_i64(@cost.GROW_BASE.to_int64()),
+      a_idx(0x20, 0),
+      a_op(0xAD),
+      a_i64(@cost.GROW_PER_PAGE.to_int64()),
+      a_op(0x7E),
+      a_op(0x7C),
+      a_op(0x7D),
+      a_idx(0x24, g_fuel),
+      a_idx(0x23, g_fuel),
+      a_i64(0L),
+      a_op(0x53),
+      a_if_void(),
+      a_idx(0x10, f_exhaust),
+      a_end(),
+      a_idx(0x20, 0),
+      a_end(),
     ],
   }
 }
 
 ///|
 /// `$__lf_dyn_bulk8` 模板。
-pub fn dyn_bulk8_v2(g_fuel : Int, f_exhaust : Int) -> @wasm.FuncBody {
+pub fn dyn_bulk8_v2(g_fuel : Int32, f_exhaust : Int32) -> @wasm.FuncBody {
   {
     locals: [
-      { count: 1, valtype: b"\x7f" },
-      { count: 1, valtype: b"\x7f" },
-      { count: 1, valtype: b"\x7f" },
+      { count: 1, valtype: b"\x7f", },
+      { count: 1, valtype: b"\x7f", },
+      { count: 1, valtype: b"\x7f", },
     ],
     instrs: [
-      a_idx(0x23, g_fuel), a_i64(@cost.DYN_BASE.to_int64()), a_idx(0x20, 2),
-      a_op(0xAD), a_i64(7L), a_op(0x7C), a_i64(3L), a_op(0x88), a_op(0x7C),
-      a_op(0x7D), a_idx(0x24, g_fuel), a_idx(0x23, g_fuel), a_i64(0L), a_op(0x53),
-      a_if_void(), a_idx(0x10, f_exhaust), a_end(), a_idx(0x20, 0), a_idx(0x20, 1),
-      a_idx(0x20, 2), a_end(),
+      a_idx(0x23, g_fuel),
+      a_i64(@cost.DYN_BASE.to_int64()),
+      a_idx(0x20, 2),
+      a_op(0xAD),
+      a_i64(7L),
+      a_op(0x7C),
+      a_i64(3L),
+      a_op(0x88),
+      a_op(0x7C),
+      a_op(0x7D),
+      a_idx(0x24, g_fuel),
+      a_idx(0x23, g_fuel),
+      a_i64(0L),
+      a_op(0x53),
+      a_if_void(),
+      a_idx(0x10, f_exhaust),
+      a_end(),
+      a_idx(0x20, 0),
+      a_idx(0x20, 1),
+      a_idx(0x20, 2),
+      a_end(),
     ],
   }
 }
 
 ///|
 /// `$__lf_dyn_bulk1` 模板。
-pub fn dyn_bulk1_v2(g_fuel : Int, f_exhaust : Int) -> @wasm.FuncBody {
+pub fn dyn_bulk1_v2(g_fuel : Int32, f_exhaust : Int32) -> @wasm.FuncBody {
   {
     locals: [
-      { count: 1, valtype: b"\x7f" },
-      { count: 1, valtype: b"\x7f" },
-      { count: 1, valtype: b"\x7f" },
+      { count: 1, valtype: b"\x7f", },
+      { count: 1, valtype: b"\x7f", },
+      { count: 1, valtype: b"\x7f", },
     ],
     instrs: [
-      a_idx(0x23, g_fuel), a_i64(@cost.DYN_BASE.to_int64()), a_idx(0x20, 2),
-      a_op(0xAD), a_op(0x7C), a_op(0x7D), a_idx(0x24, g_fuel),
-      a_idx(0x23, g_fuel), a_i64(0L), a_op(0x53), a_if_void(),
-      a_idx(0x10, f_exhaust), a_end(), a_idx(0x20, 0), a_idx(0x20, 1),
-      a_idx(0x20, 2), a_end(),
+      a_idx(0x23, g_fuel),
+      a_i64(@cost.DYN_BASE.to_int64()),
+      a_idx(0x20, 2),
+      a_op(0xAD),
+      a_op(0x7C),
+      a_op(0x7D),
+      a_idx(0x24, g_fuel),
+      a_idx(0x23, g_fuel),
+      a_i64(0L),
+      a_op(0x53),
+      a_if_void(),
+      a_idx(0x10, f_exhaust),
+      a_end(),
+      a_idx(0x20, 0),
+      a_idx(0x20, 1),
+      a_idx(0x20, 2),
+      a_end(),
     ],
   }
 }
 
 ///|
 /// `$__lf_trace_get` 模板。
-pub fn trace_get_v2(g_hash : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [a_idx(0x23, g_hash), a_end()] }
+pub fn trace_get_v2(g_hash : Int32) -> @wasm.FuncBody {
+  { locals: [], instrs: [a_idx(0x23, g_hash), a_end()], }
 }
 
 ///|
 /// `$__lf_trace_edges_get` 模板。
-pub fn trace_edges_get_v2(g_edges : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [a_idx(0x23, g_edges), a_end()] }
+pub fn trace_edges_get_v2(g_edges : Int32) -> @wasm.FuncBody {
+  { locals: [], instrs: [a_idx(0x23, g_edges), a_end()], }
 }
 
 ///|
 /// `$__lf_trace_reset` 模板。
-pub fn trace_reset_v2(g_hash : Int, g_edges : Int) -> @wasm.FuncBody {
+pub fn trace_reset_v2(g_hash : Int32, g_edges : Int32) -> @wasm.FuncBody {
   {
     locals: [],
     instrs: [
-      a_i64(-7046029288634856825L), a_idx(0x24, g_hash),
-      a_i64(0L), a_idx(0x24, g_edges), a_end(),
+      a_i64(-7046029288634856825L),
+      a_idx(0x24, g_hash),
+      a_i64(0L),
+      a_idx(0x24, g_edges),
+      a_end(),
     ],
   }
 }
@@ -605,47 +726,47 @@ pub fn trace_reset_v2(g_hash : Int, g_edges : Int) -> @wasm.FuncBody {
 priv struct Candidate {
   need_canon : Bool
   need_mem : Bool
-  tbl_count : Int
+  tbl_count : Int32
   need_table_fill : Bool
-  orig_def_funcs : Int
-  orig_globals : Int
-  orig_exports : Int
-  f_base : Int
-  g_fuel : Int
-  g_status : Int
-  g_depth : Int
-  g_depth_max : Int
-  g_mem_cap : Int
-  g_tbl_cap : Int
-  g_trace_hash : Int
-  g_trace_edges : Int
+  orig_def_funcs : Int32
+  orig_globals : Int32
+  orig_exports : Int32
+  f_base : Int32
+  g_fuel : Int32
+  g_status : Int32
+  g_depth : Int32
+  g_depth_max : Int32
+  g_mem_cap : Int32
+  g_tbl_cap : Int32
+  g_trace_hash : Int32
+  g_trace_edges : Int32
 }
 
 ///|
 /// 候选下的辅助函数索引。
 priv struct HelperIdx {
-  count : Int
-  canon_f32 : Int
-  canon_f64 : Int
-  mem_guard : Int
-  tbl_guards : Array[Int]
-  status_reset : Int
-  depth_get : Int
-  depth_limit_set : Int
-  mem_cap_set : Int
-  tbl_cap_set : Int
-  dyn_grow : Int
-  dyn_bulk8 : Int
-  dyn_bulk1 : Int
-  dyn_table : Int
-  dyn_table_fill : Int
-  exhaust : Int
-  fuel_get : Int
-  fuel_set : Int
-  status : Int
-  trace_get : Int
-  trace_edges_get : Int
-  trace_reset : Int
+  count : Int32
+  canon_f32 : Int32
+  canon_f64 : Int32
+  mem_guard : Int32
+  tbl_guards : Array[Int32]
+  status_reset : Int32
+  depth_get : Int32
+  depth_limit_set : Int32
+  mem_cap_set : Int32
+  tbl_cap_set : Int32
+  dyn_grow : Int32
+  dyn_bulk8 : Int32
+  dyn_bulk1 : Int32
+  dyn_table : Int32
+  dyn_table_fill : Int32
+  exhaust : Int32
+  fuel_get : Int32
+  fuel_set : Int32
+  status : Int32
+  trace_get : Int32
+  trace_edges_get : Int32
+  trace_reset : Int32
 }
 
 ///|
@@ -673,7 +794,7 @@ fn compute_helper_indices(c : Candidate, flags : PolicyFlags) -> HelperIdx {
   } else {
     -1
   }
-  let tbl_guards : Array[Int] = []
+  let tbl_guards : Array[Int32] = []
   let mut ti = 0
   while ti < c.tbl_count {
     tbl_guards.push(fp)
@@ -827,7 +948,7 @@ fn compute_helper_indices(c : Candidate, flags : PolicyFlags) -> HelperIdx {
 
 ///|
 /// 取表元素引用类型（与生产端同口径）。
-fn table_reftype_v2(m : @wasm.Module, table_idx : Int) -> Bytes {
+fn table_reftype_v2(m : @wasm.Module, table_idx : Int32) -> Bytes {
   let try_impl = fn() -> Bytes raise {
     let funcref : Bytes = b"\x70"
     let mut pos = 0
@@ -907,11 +1028,13 @@ fn candidate_helpers(
       Some(q) => q.on_exceed
       None => @cost.QuotaExceedAction::TrapStatus
     }
-    out.push((
-      mem_guard_v2(c.g_mem_cap, c.g_status, action, h.dyn_grow),
-      [0x7F],
-      [0x7F],
-    ))
+    out.push(
+      (
+        mem_guard_v2(c.g_mem_cap, c.g_status, action, h.dyn_grow),
+        [0x7F],
+        [0x7F],
+      ),
+    )
   }
   let mut ti = 0
   while ti < c.tbl_count {
@@ -925,11 +1048,13 @@ fn candidate_helpers(
       params.push(b)
     }
     params.push(0x7F)
-    out.push((
-      tbl_guard_v2(0, c.g_tbl_cap, c.g_status, action, h.dyn_table),
-      params,
-      [0x7F],
-    ))
+    out.push(
+      (
+        tbl_guard_v2(0, c.g_tbl_cap, c.g_status, action, h.dyn_table),
+        params,
+        [0x7F],
+      ),
+    )
     ti = ti + 1
   }
   if flags.needs_status {
@@ -947,16 +1072,20 @@ fn candidate_helpers(
   }
   if flags.has_fuel {
     out.push((dyn_grow_v2(c.g_fuel, h.exhaust), [0x7F], [0x7F]))
-    out.push((
-      dyn_bulk8_v2(c.g_fuel, h.exhaust),
-      [0x7F, 0x7F, 0x7F],
-      [0x7F, 0x7F, 0x7F],
-    ))
-    out.push((
-      dyn_bulk1_v2(c.g_fuel, h.exhaust),
-      [0x7F, 0x7F, 0x7F],
-      [0x7F, 0x7F, 0x7F],
-    ))
+    out.push(
+      (
+        dyn_bulk8_v2(c.g_fuel, h.exhaust),
+        [0x7F, 0x7F, 0x7F],
+        [0x7F, 0x7F, 0x7F],
+      ),
+    )
+    out.push(
+      (
+        dyn_bulk1_v2(c.g_fuel, h.exhaust),
+        [0x7F, 0x7F, 0x7F],
+        [0x7F, 0x7F, 0x7F],
+      ),
+    )
     if c.tbl_count > 0 {
       out.push((dyn_table_v2(c.g_fuel, h.exhaust), [], []))
     }
@@ -976,7 +1105,8 @@ fn candidate_helpers(
   out
 }
 
-fn has_table_fill_v2(m : @wasm.Module, orig_def_funcs : Int) -> Bool {
+///|
+fn has_table_fill_v2(m : @wasm.Module, orig_def_funcs : Int32) -> Bool {
   let mut gi = 0
   while gi < orig_def_funcs && gi < m.codes.length() {
     for ins in m.codes[gi].instrs {
@@ -1101,7 +1231,8 @@ fn try_candidate(
       gi = gi + 1
     }
   }
-  if flags.has_fuel && has_table_fill_v2(m, c.orig_def_funcs) != c.need_table_fill {
+  if flags.has_fuel &&
+    has_table_fill_v2(m, c.orig_def_funcs) != c.need_table_fill {
     return None
   }
   // 多值返回 block 类型：按 guest 函数首现顺序去重。
@@ -1116,17 +1247,20 @@ fn try_candidate(
     match ft {
       Some(f) =>
         if f.results.length() > 1 {
-          let dup = block_types.any(fn(r) { r.length() == f.results.length() && {
-            let mut k = 0
-            let mut same = true
-            while k < r.length() {
-              if r[k] != f.results[k] {
-                same = false
+          let dup = block_types.any(fn(r) {
+            r.length() == f.results.length() &&
+            ({
+              let mut k = 0
+              let mut same = true
+              while k < r.length() {
+                if r[k] != f.results[k] {
+                  same = false
+                }
+                k = k + 1
               }
-              k = k + 1
-            }
-            same
-          } })
+              same
+            })
+          })
           if !dup {
             block_types.push(f.results)
           }
@@ -1171,7 +1305,8 @@ fn try_candidate(
   while fi < helper_specs.length() {
     let (body, _, _) = helper_specs[fi]
     let got = m.codes[c.orig_def_funcs + fi]
-    if !locals_equal(got.locals, body.locals) || !instrs_equal(got.instrs, body.instrs) {
+    if !locals_equal(got.locals, body.locals) ||
+      !instrs_equal(got.instrs, body.instrs) {
       return None
     }
     fi = fi + 1
@@ -1179,32 +1314,48 @@ fn try_candidate(
   // 尾部全局。
   let expected_globals : Array[Bytes] = []
   if flags.has_fuel {
-    expected_globals.push(i64_global_v2(match policy.fuel {
-      Some(f) => f.start_fuel
-      None => 0L
-    }))
+    expected_globals.push(
+      i64_global_v2(
+        match policy.fuel {
+          Some(f) => f.start_fuel
+          None => 0L
+        },
+      ),
+    )
   }
   if flags.needs_status {
     expected_globals.push(i32_global_v2(0))
   }
   if flags.has_stack {
     expected_globals.push(i32_global_v2(0))
-    expected_globals.push(i32_global_v2(match policy.stack_depth {
-      Some(s) => s.max_limit
-      None => 0
-    }))
+    expected_globals.push(
+      i32_global_v2(
+        match policy.stack_depth {
+          Some(s) => s.max_limit
+          None => 0
+        },
+      ),
+    )
   }
   if flags.has_mem {
-    expected_globals.push(i32_global_v2(match policy.memory_quota {
-      Some(q) => q.max_pages
-      None => 0
-    }))
+    expected_globals.push(
+      i32_global_v2(
+        match policy.memory_quota {
+          Some(q) => q.max_pages
+          None => 0
+        },
+      ),
+    )
   }
   if flags.has_tbl {
-    expected_globals.push(i32_global_v2(match policy.table_quota {
-      Some(q) => q.max_elems
-      None => 0
-    }))
+    expected_globals.push(
+      i32_global_v2(
+        match policy.table_quota {
+          Some(q) => q.max_elems
+          None => 0
+        },
+      ),
+    )
   }
   if flags.has_trace_digest {
     expected_globals.push(i64_global_v2(-7046029288634856825L))
@@ -1228,7 +1379,7 @@ fn try_candidate(
     return None
   }
   // 期望导出逐项比较。
-  let want_exports : Array[(String, Int)] = []
+  let want_exports : Array[(String, Int32)] = []
   if flags.has_fuel {
     want_exports.push(("__lf_fuel_get", h.fuel_get))
     want_exports.push(("__lf_fuel_set", h.fuel_set))
@@ -1274,7 +1425,11 @@ fn try_candidate(
     f_canon_f64: h.canon_f64,
     need_mem_guard: c.need_mem,
     f_mem_guard: h.mem_guard,
-    tbl_indices: if c.tbl_count > 0 { [0] } else { [] },
+    tbl_indices: if c.tbl_count > 0 {
+      [0]
+    } else {
+      []
+    },
     f_tbl_guards: h.tbl_guards,
     f_status_reset: h.status_reset,
     f_depth_get: h.depth_get,
@@ -1315,7 +1470,10 @@ pub fn identify_abi_v2(
   let flags = policy_flags(policy)
   if flags.has_trace_bitmap {
     push_violation(
-      violations, VF_101, -1, -1,
+      violations,
+      VF_101,
+      -1,
+      -1,
       "ABI v2：bitmap trace 不在 V1 支持范围内（仅 digest）",
     )
     return None
@@ -1325,13 +1483,31 @@ pub fn identify_abi_v2(
   let n_g = m.globals.length()
   let n_e = m.exports.length()
   if m.codes.length() != n_def {
-    push_violation(violations, VF_101, -1, -1, "函数节与代码节数量不一致")
+    push_violation(
+      violations,
+      VF_101,
+      -1,
+      -1,
+      "函数节与代码节数量不一致",
+    )
     return None
   }
-  let canon_choices : Array[Bool] = if flags.has_nan { [true, false] } else { [false] }
-  let mem_choices : Array[Bool] = if flags.has_mem { [true, false] } else { [false] }
-  let tbl_choices : Array[Int] = if flags.has_tbl { [1, 0] } else { [0] }
-  let fill_choices : Array[Bool] = if flags.has_fuel { [true, false] } else { [false] }
+  let canon_choices : Array[Bool] = if flags.has_nan {
+    [true, false]
+  } else {
+    [false]
+  }
+  let mem_choices : Array[Bool] = if flags.has_mem {
+    [true, false]
+  } else {
+    [false]
+  }
+  let tbl_choices : Array[Int32] = if flags.has_tbl { [1, 0] } else { [0] }
+  let fill_choices : Array[Bool] = if flags.has_fuel {
+    [true, false]
+  } else {
+    [false]
+  }
   // 先算辅助项数量下界，快速排除明显不匹配的候选。
   let base_helpers = (if flags.needs_status { 1 } else { 0 }) +
     (if flags.has_stack { 2 } else { 0 }) +
@@ -1355,8 +1531,10 @@ pub fn identify_abi_v2(
     for need_mem in mem_choices {
       for tbl_count in tbl_choices {
         for need_table_fill in fill_choices {
-          let helpers = base_helpers + (if need_canon { 2 } else { 0 }) +
-            (if need_mem { 1 } else { 0 }) + tbl_count +
+          let helpers = base_helpers +
+            (if need_canon { 2 } else { 0 }) +
+            (if need_mem { 1 } else { 0 }) +
+            tbl_count +
             (if flags.has_fuel && tbl_count > 0 { 1 } else { 0 }) +
             (if need_table_fill { 1 } else { 0 })
           let orig_def_funcs = n_def - helpers
@@ -1392,7 +1570,10 @@ pub fn identify_abi_v2(
     }
   }
   push_violation(
-    violations, VF_101, -1, -1,
+    violations,
+    VF_101,
+    -1,
+    -1,
     "找不到完整的 ABI v2 尾部布局（类型/函数/全局/导出/辅助函数模板不匹配）",
   )
   None

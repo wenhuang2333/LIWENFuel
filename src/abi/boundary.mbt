@@ -16,7 +16,7 @@ pub const ABI_BOUNDARY_SCHEMA_VERSION : String = "canonical-abi-boundary-v1"
 /// 边界报告中的一个可达函数。
 pub(all) struct AbiBoundaryFunction {
   /// 函数索引
-  index : Int
+  index : Int32
   /// 角色名
   role : String
   /// 外部标注
@@ -29,13 +29,13 @@ pub(all) struct AbiBoundaryFunction {
 /// 边界报告汇总。
 pub(all) struct AbiBoundaryTotals {
   /// 可达的 guest 定义函数数
-  reachable_functions : Int
+  reachable_functions : Int32
   /// 其中已标注的数量
-  attributed_functions : Int
+  attributed_functions : Int32
   /// 其中未标注的数量
-  unattributed_functions : Int
+  unattributed_functions : Int32
   /// 其中 ABI 转换角色（非业务）的数量
-  conversion_functions : Int
+  conversion_functions : Int32
   /// 可达函数的静态预扣燃料
   precharged_fuel : Int64
   /// 声明预算
@@ -71,7 +71,7 @@ pub(all) struct AbiBoundaryReport {
 /// 内部调用图遍历结果。
 priv struct BoundaryGraph {
   /// 按索引升序的可达函数
-  functions : Array[Int]
+  functions : Array[Int32]
   /// 可达函数是否出现间接调用
   indirect : Bool
   /// 遍历中是否有越界调用目标
@@ -110,19 +110,11 @@ pub fn analyse_boundary(
   let graph = match export_index {
     Some(index) =>
       if index < imported || index - imported >= m.codes.length() {
-        {
-          functions: [],
-          indirect: false,
-          out_of_range: true,
-        }
+        { functions: [], indirect: false, out_of_range: true, }
       } else {
         walk_direct_calls(m, imported, index - imported)
       }
-    None => {
-      functions: [],
-      indirect: false,
-      out_of_range: false,
-    }
+    None => { functions: [], indirect: false, out_of_range: false, }
   }
   let in_contract = contract_has_export(contract, export_name)
   let checks : Array[AbiCheck] = []
@@ -134,7 +126,10 @@ pub fn analyse_boundary(
     if c1_failures.length() == 0 {
       "the C1 report passed its hard checks"
     } else {
-      "the C1 report is rejected: " + c1_failures[0].id + " " + c1_failures[0].detail
+      "the C1 report is rejected: " +
+      c1_failures[0].id +
+      " " +
+      c1_failures[0].detail
     },
   )
   let _ = check(
@@ -145,7 +140,9 @@ pub fn analyse_boundary(
       None => "export '" + export_name + "' is missing or is not a function"
       Some(_) =>
         if graph.out_of_range {
-          "export '" + export_name + "' targets an imported or out-of-range function"
+          "export '" +
+          export_name +
+          "' targets an imported or out-of-range function"
         } else if !in_contract {
           "export '" + export_name + "' is not declared in the contract"
         } else {
@@ -153,13 +150,13 @@ pub fn analyse_boundary(
         }
     },
   )
-  let report_map : Map[Int, AbiFunctionReport] = Map([])
+  let report_map : Map[Int32, AbiFunctionReport] = Map([])
   for item in report.functions {
     report_map[item.index] = item
   }
   let functions : Array[AbiBoundaryFunction] = []
   let conversions : Array[AbiBoundaryFunction] = []
-  let unattributed : Array[Int] = []
+  let unattributed : Array[Int32] = []
   let mut precharged = 0L
   let mut precharged_overflow = false
   for local_index in graph.functions {
@@ -285,7 +282,7 @@ fn boundary_invocation_id(
 }
 
 ///|
-fn find_function_export(m : @wasm.Module, name : String) -> Int? {
+fn find_function_export(m : @wasm.Module, name : String) -> Int32? {
   for e in m.exports {
     if e.kind == 0x00 && e.name == name {
       return Some(e.index)
@@ -295,7 +292,10 @@ fn find_function_export(m : @wasm.Module, name : String) -> Int? {
 }
 
 ///|
-fn contract_has_export(contract : @contract.ContractDescription, name : String) -> Bool {
+fn contract_has_export(
+  contract : @contract.ContractDescription,
+  name : String,
+) -> Bool {
   for world in contract.worlds {
     for item in world.exports {
       if item.name == name {
@@ -306,16 +306,15 @@ fn contract_has_export(contract : @contract.ContractDescription, name : String) 
   false
 }
 
-
 ///|
 /// 从导出函数沿直接调用遍历可达的 guest 定义函数（按索引升序返回）。
 fn walk_direct_calls(
   m : @wasm.Module,
-  imported : Int,
-  start : Int,
+  imported : Int32,
+  start : Int32,
 ) -> BoundaryGraph {
-  let visited : Map[Int, Bool] = Map([])
-  let queue : Array[Int] = [start]
+  let visited : Map[Int32, Bool] = Map([])
+  let queue : Array[Int32] = [start]
   visited.set(start, true)
   let mut indirect = false
   let mut out_of_range = false
@@ -342,7 +341,7 @@ fn walk_direct_calls(
     }
     for instr in m.codes[func_index].instrs {
       match instr.opcode {
-        0x10 | 0x12 => {
+        0x10 | 0x12 =>
           match instr.imm {
             @wasm.Imm::Idx(target) =>
               if target >= imported {
@@ -356,23 +355,22 @@ fn walk_direct_calls(
               }
             _ => ()
           }
-        }
         0x11 | 0x13 | 0x14 | 0x15 => indirect = true
         _ => ()
       }
     }
   }
-  let functions : Array[Int] = []
+  let functions : Array[Int32] = []
   for index in 0..<m.codes.length() {
     if visited.contains(index) {
       functions.push(index)
     }
   }
-  { functions, indirect, out_of_range }
+  { functions, indirect, out_of_range, }
 }
 
 ///|
-fn int_array_abi(items : Array[Int]) -> String {
+fn int_array_abi(items : Array[Int32]) -> String {
   let b = StringBuilder()
   b.write_string("[")
   let mut i = 0
@@ -418,7 +416,9 @@ pub fn AbiBoundaryReport::to_json(self : AbiBoundaryReport) -> String {
     "    \"support_profile\": " + json_q(self.artifact.support_profile) + ",\n",
   )
   b.write_string(
-    "    \"abi_version\": " + json_q(self.artifact.canonical_abi_version) + ",\n",
+    "    \"abi_version\": " +
+    json_q(self.artifact.canonical_abi_version) +
+    ",\n",
   )
   b.write_string(
     "    \"verification_level\": " +
@@ -503,9 +503,14 @@ pub fn AbiBoundaryReport::to_json(self : AbiBoundaryReport) -> String {
 }
 
 ///|
-fn write_boundary_function(b : StringBuilder, item : AbiBoundaryFunction) -> Unit {
+fn write_boundary_function(
+  b : StringBuilder,
+  item : AbiBoundaryFunction,
+) -> Unit {
   b.write_string("\n    { \"index\": " + item.index.to_string())
   b.write_string(", \"role\": " + json_q(item.role))
   b.write_string(", \"label\": " + json_q(item.label))
-  b.write_string(", \"precharged_fuel\": " + item.precharged_fuel.to_string() + " }")
+  b.write_string(
+    ", \"precharged_fuel\": " + item.precharged_fuel.to_string() + " }",
+  )
 }

@@ -116,14 +116,13 @@ async fn cmd_conformance(argv : Array[String]) -> Int32 {
     print_conformance_matrix(report)
   }
   match opts.report {
-    Some(rp) => {
+    Some(rp) =>
       if !write_text_atomic(rp, conformance_json(report)) {
         eprintln("cannot write conformance report to " + rp)
         drop_file(stage + "/v8_exec.mjs")
         drop_stage_dir(stage)
         return 2
       }
-    }
     None => ()
   }
   drop_file(stage + "/v8_exec.mjs")
@@ -561,8 +560,13 @@ fn extract_scalar(s : String, key : String) -> String {
         let mut end = from
         while end < s.length() {
           let d = s[end].to_int()
-          if d == 0x2C || d == 0x7D || d == 0x5D || d == 0x20 || d == 0x09 ||
-            d == 0x0A || d == 0x0D {
+          if d == 0x2C ||
+            d == 0x7D ||
+            d == 0x5D ||
+            d == 0x20 ||
+            d == 0x09 ||
+            d == 0x0A ||
+            d == 0x0D {
             break
           }
           end = end + 1
@@ -599,7 +603,6 @@ fn find_sub_str(s : String, needle : String) -> Int32? {
   }
   None
 }
-
 
 ///|
 /// 解析十进制 i64（严格溢出检查）。

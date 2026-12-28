@@ -8,7 +8,7 @@
 /// 宿主三维预算。
 pub(all) struct AdmitV2Budget {
   fuel : Int64
-  depth : Int
+  depth : Int32
   mem_pages : Int64
 }
 
@@ -17,14 +17,14 @@ pub(all) struct AdmitV2Budget {
 pub(all) struct AdmitV2Report {
   schema_version : String
   decision : String
-  exit_code : Int
+  exit_code : Int32
   export_name : String
   orig_sha256 : String
   args : Array[Int64]
   req_fuel : Int64
   budget_fuel : Int64
-  req_depth : Int
-  budget_depth : Int
+  req_depth : Int32
+  budget_depth : Int32
   req_mem_pages : Int64
   budget_mem_pages : Int64
   violations : Array[String]
@@ -36,11 +36,11 @@ pub const ADMIT_V2_SCHEMA : String = "admit-v2"
 
 ///|
 /// `admit-v2` 放行退出码。
-pub const ADMIT_EXIT_OK : Int = 0
+pub const ADMIT_EXIT_OK : Int32 = 0
 
 ///|
 /// `admit-v2` 拒收退出码（执行前 0 指令）。
-pub const ADMIT_EXIT_REJECT : Int = 20
+pub const ADMIT_EXIT_REJECT : Int32 = 20
 
 ///|
 fn format_deficit(req : Int64, budget : Int64) -> String {
@@ -86,7 +86,7 @@ fn required_fuel(
       } noraise {
         p => p
       }
-      let m : Map[Int, Int64] = Map([])
+      let m : Map[Int32, Int64] = Map([])
       let mut i = 0
       while i < args.length() {
         m.set(i, args[i])
@@ -256,7 +256,9 @@ pub fn encode_admit_v2_json(r : AdmitV2Report) -> String {
   b.write_string("],\n")
   b.write_string("  \"budget_fuel\": " + r.budget_fuel.to_string() + ",\n")
   b.write_string("  \"budget_depth\": " + r.budget_depth.to_string() + ",\n")
-  b.write_string("  \"budget_mem_pages\": " + r.budget_mem_pages.to_string() + ",\n")
+  b.write_string(
+    "  \"budget_mem_pages\": " + r.budget_mem_pages.to_string() + ",\n",
+  )
   b.write_string("  \"req_fuel\": " + r.req_fuel.to_string() + ",\n")
   b.write_string("  \"req_depth\": " + r.req_depth.to_string() + ",\n")
   b.write_string("  \"req_mem_pages\": " + r.req_mem_pages.to_string() + ",\n")

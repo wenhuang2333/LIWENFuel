@@ -47,7 +47,7 @@ pub fn UnboundReason::name(self : UnboundReason) -> String {
 /// 不可分析时给出拒绝位置与依赖链，避免用户只看到一个 `Unbounded(Loop)`。
 pub(all) struct FuncBound {
   /// 函数索引
-  func_index : Int
+  func_index : Int32
   /// 上界
   bound : Bound
   /// 上界值；无上界时为 0
@@ -55,9 +55,9 @@ pub(all) struct FuncBound {
   /// 最坏路径上导入函数调用的成本合计（`Bounded` 时有效）
   import_call_cost : Int64
   /// 拒绝点：模块绝对字节偏移（与 `inspect` 的口径一致）；有上界时为 -1
-  reason_pos : Int
+  reason_pos : Int32
   /// 依赖链：导致无上界的函数索引序列（含自身）；有上界时为空
-  chain : Array[Int]
+  chain : Array[Int32]
 }
 
 ///|
@@ -128,7 +128,7 @@ pub fn bound_module(
       }
     }
   }
-  { funcs, exports, export_details }
+  { funcs, exports, export_details, }
 }
 
 ///|
@@ -174,7 +174,7 @@ fn merge_start_bound(fb : FuncBound, start_a : Analysis) -> FuncBound {
 
 ///|
 /// 把内部结论转成对外结果。
-fn to_func_bound(func_index : Int, a : Analysis) -> FuncBound {
+fn to_func_bound(func_index : Int32, a : Analysis) -> FuncBound {
   match a {
     Analysis::Done(cost, imp) =>
       {
@@ -202,7 +202,7 @@ fn to_func_bound(func_index : Int, a : Analysis) -> FuncBound {
 priv struct Analyser {
   m : @wasm.Module
   cm : @cost.CostModel
-  imported_funcs : Int
+  imported_funcs : Int32
   memo : Array[Analysis?]
   visiting : Array[Bool]
 }
@@ -211,12 +211,12 @@ priv struct Analyser {
 /// 内部结论：有上界（含导入调用成本合计）或失败（原因、模块绝对字节偏移、依赖链）。
 priv enum Analysis {
   Done(Int64, Int64)
-  Fail(UnboundReason, Int, Array[Int])
+  Fail(UnboundReason, Int32, Array[Int32])
 }
 
 ///|
 /// 计算某个函数的上界（带记忆化与递归检测）。
-fn Analyser::analyse(self : Analyser, func_index : Int) -> Analysis {
+fn Analyser::analyse(self : Analyser, func_index : Int32) -> Analysis {
   if func_index < 0 || func_index >= self.m.funcs.length() {
     return Analysis::Fail(UnboundReason::Undecodable, -1, [])
   }
@@ -241,7 +241,7 @@ fn Analyser::analyse(self : Analyser, func_index : Int) -> Analysis {
         PathResult::Ok(cost, imp) => Analysis::Done(cost, imp)
         PathResult::Unbounded(r, pos, chain) => {
           // 依赖链把当前函数放到最前。
-          let c : Array[Int] = [func_index]
+          let c : Array[Int32] = [func_index]
           for x in chain {
             c.push(x)
           }
@@ -260,7 +260,7 @@ priv enum PathResult {
   /// 正常落到序列末尾
   Ok(Int64, Int64)
   /// 无法给出上界：原因、模块绝对字节偏移、依赖链
-  Unbounded(UnboundReason, Int, Array[Int])
+  Unbounded(UnboundReason, Int32, Array[Int32])
 }
 
 ///|
@@ -293,21 +293,37 @@ fn add3(a : Int64, b : Int64, c : Int64) -> Int64? {
 /// 简化实现：无循环代码中所有分支都向前，因此对结构化控制流取各分支 maxima。
 /// 遇到可重入 loop / call_indirect / 动态指令 / 递归调用即判无上界，并记录首个
 /// 触发位置与依赖链（路线图 §4.3 层级 A）。
-fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> PathResult {
+fn Analyser::path_seq(
+  self : Analyser,
+  items : Array[Tree],
+  base : Int64,
+) -> PathResult {
   let mut acc : Int64 = base
   let mut imp : Int64 = 0L
   for it in items {
     match it {
       Tree::Plain(instr) => {
         if is_dynamic_code(instr.opcode) {
-          return PathResult::Unbounded(UnboundReason::DataDependent, instr.offset, [])
+          return PathResult::Unbounded(
+            UnboundReason::DataDependent,
+            instr.offset,
+            [],
+          )
         }
         if instr.opcode == 0x11 || instr.opcode == 0x13 {
-          return PathResult::Unbounded(UnboundReason::IndirectCall, instr.offset, [])
+          return PathResult::Unbounded(
+            UnboundReason::IndirectCall,
+            instr.offset,
+            [],
+          )
         }
         // call_ref / return_call_ref 通过函数引用调用，目标无法静态确定，同样无上界。
         if instr.opcode == 0x14 || instr.opcode == 0x15 {
-          return PathResult::Unbounded(UnboundReason::IndirectCall, instr.offset, [])
+          return PathResult::Unbounded(
+            UnboundReason::IndirectCall,
+            instr.offset,
+            [],
+          )
         }
         // br_on_null / br_on_non_null 与 br_if 同为条件分支：取分支时提前离开，
         // 落空时继续。线性累计只走落空路径，它覆盖了分支路径的全部前缀，因此
@@ -326,12 +342,20 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> Pat
                     match add3(acc, c, b) {
                       Some(v) => acc = v
                       None =>
-                        return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+                        return PathResult::Unbounded(
+                          UnboundReason::Overflow,
+                          instr.offset,
+                          [],
+                        )
                     }
                     match add_cost(imp, nested_imports) {
                       Some(v) => imp = v
                       None =>
-                        return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+                        return PathResult::Unbounded(
+                          UnboundReason::Overflow,
+                          instr.offset,
+                          [],
+                        )
                     }
                   }
                   Analysis::Fail(r, _, chain) =>
@@ -341,18 +365,33 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> Pat
                 // 导入函数：固定权重，单列统计。
                 match add_cost(acc, c) {
                   Some(v) => acc = v
-                  None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+                  None =>
+                    return PathResult::Unbounded(
+                      UnboundReason::Overflow,
+                      instr.offset,
+                      [],
+                    )
                 }
                 match add_cost(imp, c) {
                   Some(v) => imp = v
-                  None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+                  None =>
+                    return PathResult::Unbounded(
+                      UnboundReason::Overflow,
+                      instr.offset,
+                      [],
+                    )
                 }
               }
             }
             _ =>
               match add_cost(acc, c) {
                 Some(v) => acc = v
-                None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+                None =>
+                  return PathResult::Unbounded(
+                    UnboundReason::Overflow,
+                    instr.offset,
+                    [],
+                  )
               }
           }
           if instr.opcode == 0x12 {
@@ -362,24 +401,44 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> Pat
           // return：不落到末尾
           match add_cost(acc, c) {
             Some(v) => return PathResult::Ok(v, imp)
-            None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+            None =>
+              return PathResult::Unbounded(
+                UnboundReason::Overflow,
+                instr.offset,
+                [],
+              )
           }
         } else if instr.opcode == 0x0C || instr.opcode == 0x0E {
           // br / br_table：不落到末尾
           match add_cost(acc, c) {
             Some(v) => return PathResult::Ok(v, imp)
-            None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+            None =>
+              return PathResult::Unbounded(
+                UnboundReason::Overflow,
+                instr.offset,
+                [],
+              )
           }
         } else if instr.opcode == 0x00 {
           // unreachable
           match add_cost(acc, c) {
             Some(v) => return PathResult::Ok(v, imp)
-            None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+            None =>
+              return PathResult::Unbounded(
+                UnboundReason::Overflow,
+                instr.offset,
+                [],
+              )
           }
         } else {
           match add_cost(acc, c) {
             Some(v) => acc = v
-            None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+            None =>
+              return PathResult::Unbounded(
+                UnboundReason::Overflow,
+                instr.offset,
+                [],
+              )
           }
         }
       }
@@ -387,20 +446,31 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> Pat
         if instr.opcode == 0x03 && has_loop_back_edge(body, 0) {
           return PathResult::Unbounded(UnboundReason::Loop, instr.offset, [])
         }
-        let head_c = (@cost.CostModel::cost_of(self.cm, instr.opcode)).to_int64()
+        let head_c = @cost.CostModel::cost_of(self.cm, instr.opcode).to_int64()
         // block：取“落到末尾”的最大值（加上头成本，兼容非零自定义成本模型）。
         match self.path_seq(body, 0L) {
           PathResult::Ok(c, i2) => {
             match add3(acc, head_c, c) {
               Some(v) => acc = v
-              None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+              None =>
+                return PathResult::Unbounded(
+                  UnboundReason::Overflow,
+                  instr.offset,
+                  [],
+                )
             }
             match add_cost(imp, i2) {
               Some(v) => imp = v
-              None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+              None =>
+                return PathResult::Unbounded(
+                  UnboundReason::Overflow,
+                  instr.offset,
+                  [],
+                )
             }
           }
-          PathResult::Unbounded(r, pos, ch) => return PathResult::Unbounded(r, pos, ch)
+          PathResult::Unbounded(r, pos, ch) =>
+            return PathResult::Unbounded(r, pos, ch)
         }
       }
       Tree::If(instr, then_body, else_body) => {
@@ -409,7 +479,12 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> Pat
         let e = self.path_seq(else_body, 0L)
         // 无界性在分支合并中优先：任一侧无界则整体无界（D04）。
         let max_branch : Int64 = match (t, e) {
-          (PathResult::Ok(a, _), PathResult::Ok(b, _)) => if a > b { a } else { b }
+          (PathResult::Ok(a, _), PathResult::Ok(b, _)) =>
+            if a > b {
+              a
+            } else {
+              b
+            }
           (PathResult::Ok(_), PathResult::Unbounded(r, pos, ch)) =>
             return PathResult::Unbounded(r, pos, ch)
           (PathResult::Unbounded(r, pos, ch), PathResult::Ok(_)) =>
@@ -419,24 +494,43 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> Pat
         }
         let max_imp : Int64 = match (t, e) {
           (PathResult::Ok(a, ia), PathResult::Ok(b, ib)) =>
-            if a > b || (a == b && ia >= ib) { ia } else { ib }
+            if a > b || (a == b && ia >= ib) {
+              ia
+            } else {
+              ib
+            }
           _ => 0L
         }
         let _ = instr
-        match add3(acc, (c).to_int64(), max_branch) {
+        match add3(acc, c.to_int64(), max_branch) {
           Some(v) => acc = v
-          None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+          None =>
+            return PathResult::Unbounded(
+              UnboundReason::Overflow,
+              instr.offset,
+              [],
+            )
         }
         match add_cost(imp, max_imp) {
           Some(v) => imp = v
-          None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+          None =>
+            return PathResult::Unbounded(
+              UnboundReason::Overflow,
+              instr.offset,
+              [],
+            )
         }
       }
       Tree::End(instr) => {
-        let end_c = (@cost.CostModel::cost_of(self.cm, instr.opcode)).to_int64()
+        let end_c = @cost.CostModel::cost_of(self.cm, instr.opcode).to_int64()
         match add_cost(acc, end_c) {
           Some(v) => acc = v
-          None => return PathResult::Unbounded(UnboundReason::Overflow, instr.offset, [])
+          None =>
+            return PathResult::Unbounded(
+              UnboundReason::Overflow,
+              instr.offset,
+              [],
+            )
         }
       }
     }
@@ -447,12 +541,16 @@ fn Analyser::path_seq(self : Analyser, items : Array[Tree], base : Int64) -> Pat
 ///|
 /// A loop without any branch to its label executes its body at most once.
 /// Each nested control construct adds one relative label depth.
-fn has_loop_back_edge(items : Array[Tree], depth : Int) -> Bool {
+fn has_loop_back_edge(items : Array[Tree], depth : Int32) -> Bool {
   for item in items {
     match item {
-      Tree::Block(_, body) => if has_loop_back_edge(body, depth + 1) { return true }
+      Tree::Block(_, body) =>
+        if has_loop_back_edge(body, depth + 1) {
+          return true
+        }
       Tree::If(_, then_body, else_body) =>
-        if has_loop_back_edge(then_body, depth + 1) || has_loop_back_edge(else_body, depth + 1) {
+        if has_loop_back_edge(then_body, depth + 1) ||
+          has_loop_back_edge(else_body, depth + 1) {
           return true
         }
       Tree::Plain(instr) =>
@@ -465,7 +563,9 @@ fn has_loop_back_edge(items : Array[Tree], depth : Int) -> Bool {
           0x0E =>
             match instr.imm {
               @wasm.Imm::BrTable(targets, default_target) =>
-                if default_target == depth || targets.contains(depth) { return true }
+                if default_target == depth || targets.contains(depth) {
+                  return true
+                }
               _ => return true
             }
           _ => ()
@@ -483,18 +583,17 @@ fn has_loop_back_edge(items : Array[Tree], depth : Int) -> Bool {
 fn Analyser::instr_cost(self : Analyser, instr : @wasm.Instr) -> Int64 {
   if instr.opcode == 0x10 {
     match instr.imm {
-      @wasm.Imm::Idx(idx) => {
+      @wasm.Imm::Idx(idx) =>
         if idx < self.imported_funcs {
-          (self.cm.import_call_cost).to_int64()
+          self.cm.import_call_cost.to_int64()
         } else {
-          (@cost.CostModel::cost_of(self.cm, 0x10)).to_int64()
+          @cost.CostModel::cost_of(self.cm, 0x10).to_int64()
         }
-      }
-      _ => (@cost.CostModel::cost_of(self.cm, 0x10)).to_int64()
+      _ => @cost.CostModel::cost_of(self.cm, 0x10).to_int64()
     }
   } else {
     // 含动态指令的常数部分（table.grow / table.fill 的固定 100）。
-    (@cost.CostModel::segment_cost(self.cm, instr.opcode)).to_int64()
+    @cost.CostModel::segment_cost(self.cm, instr.opcode).to_int64()
   }
 }
 
@@ -503,7 +602,7 @@ fn Analyser::instr_cost(self : Analyser, instr : @wasm.Instr) -> Int64 {
 ///
 /// `table.grow` / `table.fill` 不在此列：cost-v1 给它们是常数 100，
 /// `segment_cost` 已把它并入静态累计，因此它们有可静态确定的上界。
-fn is_dynamic_code(code : Int) -> Bool {
+fn is_dynamic_code(code : Int32) -> Bool {
   match code {
     0x40 | 0xFC08 | 0xFC0A | 0xFC0B | 0xFC0C | 0xFC0E => true
     _ => false

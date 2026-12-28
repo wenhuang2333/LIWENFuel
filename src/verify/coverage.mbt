@@ -11,21 +11,21 @@
 /// 因为顺序本身也是见证的一部分。
 pub(all) struct FunctionCoverage {
   /// 原函数索引（0 起）
-  func : Int
+  func : Int32
   /// 擦除后指令条数
-  erased_instructions : Int
+  erased_instructions : Int32
   /// 重新切分得到的分段数
-  segments : Int
+  segments : Int32
   /// 扣费记录数
-  charges : Int
+  charges : Int32
   /// 扣费总额
   charge_total : Int64
   /// 最大分段成本
-  max_segment_cost : Int
+  max_segment_cost : Int32
   /// 动态辅助调用数
-  dynamic_calls : Int
+  dynamic_calls : Int32
   /// 动态成本指令数
-  dynamic_sites : Int
+  dynamic_sites : Int32
   /// 分段见证摘要
   segments_sha256 : String
   /// 扣费见证摘要
@@ -44,9 +44,7 @@ pub fn coverage_evidence(
   instrumented : Bytes,
   cfg : VerifyConfig,
 ) -> Array[FunctionCoverage]? {
-  let m = @wasm.decode_module(instrumented) catch {
-    _ => return None
-  }
+  let m = @wasm.decode_module(instrumented) catch { _ => return None }
   let abi = identify_abi(m, cfg.prefix)
   let n_orig_funcs = if m.funcs.length() >= 7 {
     m.funcs.length() - 7
@@ -54,7 +52,7 @@ pub fn coverage_evidence(
     0
   }
   let n_imp_f = m.imported_func_count()
-  let dyn_funcs : Array[Int] = [abi.dyn_grow, abi.dyn_bulk8, abi.dyn_bulk1]
+  let dyn_funcs : Array[Int32] = [abi.dyn_grow, abi.dyn_bulk8, abi.dyn_bulk1]
   let out : Array[FunctionCoverage] = []
   let mut fi = 0
   while fi < n_orig_funcs && fi < m.codes.length() {

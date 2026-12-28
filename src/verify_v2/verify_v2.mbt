@@ -50,11 +50,19 @@ fn verify_v2_mode(
   let violations : Array[ViolationV2] = []
   if check_gc {
     let result = verify_gc_v2_mode(
-      instrumented, original, violations, coalesce, cost=cm,
+      instrumented,
+      original,
+      violations,
+      coalesce,
+      cost=cm,
     )
     return {
       ok: violations.length() == 0,
-      level: if original is None { "structural" } else { "original-bound" },
+      level: if original is None {
+        "structural"
+      } else {
+        "original-bound"
+      },
       violations,
       functions_checked: 0,
       charge_points: result.sites.to_int64(),
@@ -67,7 +75,10 @@ fn verify_v2_mode(
   let m = try @wasm.decode_module(instrumented) catch {
     e => {
       push_violation(
-        violations, VF_101, -1, -1,
+        violations,
+        VF_101,
+        -1,
+        -1,
         "受检模块无法解码：" + e.describe(),
       )
       return {
@@ -92,7 +103,11 @@ fn verify_v2_mode(
     None =>
       return {
         ok: false,
-        level: if original is None { "structural" } else { "original-bound" },
+        level: if original is None {
+          "structural"
+        } else {
+          "original-bound"
+        },
         violations,
         functions_checked: 0,
         charge_points: 0L,
@@ -109,12 +124,19 @@ fn verify_v2_mode(
   let witness = match witness {
     Some(w) => w
     None => {
-      if flags.elide_leaf || (flags.has_nan && (match policy.opt {
-        Some(o) => o.nan_lattice_elision || o.coalesce
-        None => false
-      })) {
+      if flags.elide_leaf ||
+        (
+          flags.has_nan &&
+          (match policy.opt {
+            Some(o) => o.nan_lattice_elision || o.coalesce
+            None => false
+          })
+        ) {
         push_violation(
-          violations, VF_402, -1, -1,
+          violations,
+          VF_402,
+          -1,
+          -1,
           "优化策略启用但未提供 OptWitness",
         )
       }
@@ -126,13 +148,22 @@ fn verify_v2_mode(
     }
   }
   if witness.schema_version != @cert.OPT_WITNESS_SCHEMA_VERSION {
-    push_violation(violations, VF_402, -1, -1, "OptWitness schema_version 不受支持")
+    push_violation(
+      violations,
+      VF_402,
+      -1,
+      -1,
+      "OptWitness schema_version 不受支持",
+    )
   }
-  let witness_by_abs : Map[Int, @cert.FuncOptWitness] = Map([])
+  let witness_by_abs : Map[Int32, @cert.FuncOptWitness] = Map([])
   for fw in witness.functions {
     if witness_by_abs.contains(fw.func_index) {
       push_violation(
-        violations, VF_402, fw.func_index, -1,
+        violations,
+        VF_402,
+        fw.func_index,
+        -1,
         "OptWitness 重复登记同一函数",
       )
     }
@@ -140,12 +171,15 @@ fn verify_v2_mode(
   }
   if witness.functions.length() != abi.orig_def_funcs {
     push_violation(
-      violations, VF_402, -1, -1,
+      violations,
+      VF_402,
+      -1,
+      -1,
       "OptWitness 函数数与原始定义函数数不一致",
     )
   }
   let elided : Array[Bool] = Array::make(total_funcs, false)
-  let sites_by_abs : Map[Int, Array[@cert.ElidedNanSite]] = Map([])
+  let sites_by_abs : Map[Int32, Array[@cert.ElidedNanSite]] = Map([])
   for fw in witness.functions {
     if fw.func_index >= 0 && fw.func_index < total_funcs {
       elided[fw.func_index] = fw.elided_leaf_stack
@@ -169,7 +203,12 @@ fn verify_v2_mode(
     let m3 = strip_trace_v2(body.instrs, abi, flags, violations, abs)
     let scan = strip_fuel_v2(m3, abi, cm, flags)
     let (m2, info) = strip_stack_v2(
-      scan.m3, abi, flags, elided[abs] && flags.elide_leaf, violations, abs,
+      scan.m3,
+      abi,
+      flags,
+      elided[abs] && flags.elide_leaf,
+      violations,
+      abs,
     )
     stack_infos[abs] = info
     let m1 = strip_quota_v2(m2, abi, flags, violations, abs)
@@ -187,7 +226,10 @@ fn verify_v2_mode(
     } else {
       for s in sites {
         push_violation(
-          violations, VF_606, abs, s.instr_idx,
+          violations,
+          VF_606,
+          abs,
+          s.instr_idx,
           "策略未启用 NaN 格消除，见证却登记了省略站点",
         )
       }
@@ -197,13 +239,21 @@ fn verify_v2_mode(
       check_nan_elision_v2(m0, sites, violations, abs)
     }
     let cov = check_coverage_v2(
-      scan.m3, scan, fw, policy, flags, abi, cm, violations, abs,
+      scan.m3,
+      scan,
+      fw,
+      policy,
+      flags,
+      abi,
+      cm,
+      violations,
+      abs,
     )
     total_charges = total_charges + cov.charge_points
     if cov.max_segment_cost > max_seg {
       max_seg = cov.max_segment_cost
     }
-    m0_bodies.push({ locals: body.locals, instrs: m0 })
+    m0_bodies.push({ locals: body.locals, instrs: m0, })
     m3_bodies.push(scan.m3)
     fi = fi + 1
   }
@@ -220,12 +270,18 @@ fn verify_v2_mode(
     Some(orig_bytes) => {
       if !bytes_eq(erased_bytes, orig_bytes) {
         push_violation(
-          violations, VF_301, -1, -1,
+          violations,
+          VF_301,
+          -1,
+          -1,
           "逆序擦除后的字节与原模块不一致",
         )
         if flags.has_trace_digest {
           push_violation(
-            violations, VF_902, -1, -1,
+            violations,
+            VF_902,
+            -1,
+            -1,
             "客体函数体中残留追踪片段或追踪片段位置被篡改",
           )
         }
@@ -242,7 +298,11 @@ fn verify_v2_mode(
   )
   {
     ok: violations.length() == 0,
-    level: if original is None { "structural" } else { "original-bound" },
+    level: if original is None {
+      "structural"
+    } else {
+      "original-bound"
+    },
     violations,
     functions_checked: abi.orig_def_funcs,
     charge_points: total_charges,
@@ -280,67 +340,109 @@ fn check_capability_v2(
     }
     match cap {
       Some(c) => {
-        if c.allow_modules.length() > 0 && !c.allow_modules.contains(imp.module_name) {
+        if c.allow_modules.length() > 0 &&
+          !c.allow_modules.contains(imp.module_name) {
           push_violation(
-            violations, VF_105, -1, -1,
+            violations,
+            VF_105,
+            -1,
+            -1,
             "导入模块 '" + imp.module_name + "' 不在 allow_modules",
           )
         }
         if c.deny_modules.contains(imp.module_name) {
           push_violation(
-            violations, VF_105, -1, -1,
+            violations,
+            VF_105,
+            -1,
+            -1,
             "导入模块 '" + imp.module_name + "' 被 deny_modules 拒绝",
           )
         }
         if hits_patterns_v2(c.deny_patterns, imp.module_name, imp.field_name) {
           push_violation(
-            violations, VF_105, -1, -1,
-            "导入 '" + imp.module_name + "::" + imp.field_name + "' 命中 deny_patterns",
+            violations,
+            VF_105,
+            -1,
+            -1,
+            "导入 '" +
+            imp.module_name +
+            "::" +
+            imp.field_name +
+            "' 命中 deny_patterns",
           )
         }
       }
       None => ()
     }
     match det {
-      Some(d) => {
+      Some(d) =>
         if d.reject_nondet_imports &&
-          hits_patterns_v2(nondet_patterns_v2(), imp.module_name, imp.field_name) {
+          hits_patterns_v2(
+            nondet_patterns_v2(),
+            imp.module_name,
+            imp.field_name,
+          ) {
           push_violation(
-            violations, VF_105, -1, -1,
-            "非确定性导入 '" + imp.module_name + "::" + imp.field_name + "' 未被拒绝",
+            violations,
+            VF_105,
+            -1,
+            -1,
+            "非确定性导入 '" +
+            imp.module_name +
+            "::" +
+            imp.field_name +
+            "' 未被拒绝",
           )
         }
-      }
       None => ()
     }
     if imp.kind == 0x03 && is_mutable_global_import_v2(imp) {
       let forbid = (match cap {
-        Some(c) => c.forbid_mutable_imported_globals
-        None => false
-      }) || (match det {
-        Some(d) => d.reject_mutable_imported_globals
-        None => false
-      })
+          Some(c) => c.forbid_mutable_imported_globals
+          None => false
+        }) ||
+        (match det {
+          Some(d) => d.reject_mutable_imported_globals
+          None => false
+        })
       if forbid {
         push_violation(
-          violations, VF_107, -1, -1,
-          "可变导入全局 '" + imp.module_name + "::" + imp.field_name + "' 未被拒绝",
+          violations,
+          VF_107,
+          -1,
+          -1,
+          "可变导入全局 '" +
+          imp.module_name +
+          "::" +
+          imp.field_name +
+          "' 未被拒绝",
         )
       }
     }
   }
   match cap {
     Some(c) => {
-      if c.max_imported_functions >= 0 && imported_functions > c.max_imported_functions {
+      if c.max_imported_functions >= 0 &&
+        imported_functions > c.max_imported_functions {
         push_violation(
-          violations, VF_106, -1, -1,
+          violations,
+          VF_106,
+          -1,
+          -1,
           "导入函数数超过 max_imported_functions",
         )
       }
       if c.forbid_start_function {
         match m.start {
           Some(_) =>
-            push_violation(violations, VF_106, -1, -1, "策略禁止 start 函数")
+            push_violation(
+              violations,
+              VF_106,
+              -1,
+              -1,
+              "策略禁止 start 函数",
+            )
           None => ()
         }
       }
@@ -354,10 +456,9 @@ fn check_capability_v2(
 /// 默认非确定性导入模式。
 fn nondet_patterns_v2() -> Array[String] {
   [
-    "clock_time_get", "clock_res_get", "random_get", "environ_get",
-    "environ_sizes_get", "args_get", "args_sizes_get", "poll_oneoff",
-    "sock_*", "fd_write", "fd_read", "path_open", "proc_exit",
-    "wasi:random/*", "wasi:clocks/*",
+    "clock_time_get", "clock_res_get", "random_get", "environ_get", "environ_sizes_get",
+    "args_get", "args_sizes_get", "poll_oneoff", "sock_*", "fd_write", "fd_read",
+    "path_open", "proc_exit", "wasi:random/*", "wasi:clocks/*",
   ]
 }
 
@@ -394,7 +495,11 @@ fn wildcard_match_v2(pattern : String, text : String) -> Bool {
 
 ///|
 /// 导入模式匹配：无 `*` 时精确匹配，含 `*` 时通配匹配。
-fn pattern_matches_v2(pattern : String, module_name : String, field_name : String) -> Bool {
+fn pattern_matches_v2(
+  pattern : String,
+  module_name : String,
+  field_name : String,
+) -> Bool {
   if pattern.length() == 0 {
     return false
   }
@@ -410,7 +515,11 @@ fn pattern_matches_v2(pattern : String, module_name : String, field_name : Strin
 
 ///|
 /// 命中任一模式。
-fn hits_patterns_v2(patterns : Array[String], module_name : String, field_name : String) -> Bool {
+fn hits_patterns_v2(
+  patterns : Array[String],
+  module_name : String,
+  field_name : String,
+) -> Bool {
   for p in patterns {
     if pattern_matches_v2(p, module_name, field_name) {
       return true
@@ -457,14 +566,20 @@ fn check_static_quotas_v2(
     Some(q) => {
       if mems.length() > 1 {
         push_violation(
-          violations, VF_106, -1, -1,
+          violations,
+          VF_106,
+          -1,
+          -1,
           "memory_quota 不支持多内存模块",
         )
       }
       for lim in mems {
         if lim.min > q.max_pages {
           push_violation(
-            violations, VF_106, -1, -1,
+            violations,
+            VF_106,
+            -1,
+            -1,
             "初始内存页数超过 max_pages",
           )
         }
@@ -472,13 +587,19 @@ fn check_static_quotas_v2(
           Some(mx) =>
             if mx > q.max_pages {
               push_violation(
-                violations, VF_106, -1, -1,
+                violations,
+                VF_106,
+                -1,
+                -1,
                 "内存 max 未收紧到 max_pages",
               )
             }
           None =>
             push_violation(
-              violations, VF_106, -1, -1,
+              violations,
+              VF_106,
+              -1,
+              -1,
               "内存 limits 缺少 max，配额无法静态约束",
             )
         }
@@ -490,14 +611,20 @@ fn check_static_quotas_v2(
     Some(q) => {
       if tables.length() > 1 {
         push_violation(
-          violations, VF_106, -1, -1,
+          violations,
+          VF_106,
+          -1,
+          -1,
           "table_quota 不支持多表模块",
         )
       }
       for lim in tables {
         if lim.min > q.max_elems {
           push_violation(
-            violations, VF_106, -1, -1,
+            violations,
+            VF_106,
+            -1,
+            -1,
             "初始表元素数超过 max_elems",
           )
         }
@@ -505,13 +632,19 @@ fn check_static_quotas_v2(
           Some(mx) =>
             if mx > q.max_elems {
               push_violation(
-                violations, VF_106, -1, -1,
+                violations,
+                VF_106,
+                -1,
+                -1,
                 "表 max 未收紧到 max_elems",
               )
             }
           None =>
             push_violation(
-              violations, VF_106, -1, -1,
+              violations,
+              VF_106,
+              -1,
+              -1,
               "表 limits 缺少 max，配额无法静态约束",
             )
         }
@@ -540,7 +673,13 @@ fn build_erased_module(
     Some(orig_bytes) => {
       let orig = try @wasm.decode_module(orig_bytes) catch {
         _ => {
-          push_violation(violations, VF_301, -1, -1, "原模块无法解码，无法做逆序擦除绑定")
+          push_violation(
+            violations,
+            VF_301,
+            -1,
+            -1,
+            "原模块无法解码，无法做逆序擦除绑定",
+          )
           return metered
         }
       } noraise {
@@ -548,7 +687,10 @@ fn build_erased_module(
       }
       if orig.codes.length() != abi.orig_def_funcs {
         push_violation(
-          violations, VF_302, -1, -1,
+          violations,
+          VF_302,
+          -1,
+          -1,
           "原模块定义函数数与 ABI 擦除边界不一致",
         )
       }
@@ -559,7 +701,10 @@ fn build_erased_module(
       }
       let mut i = 0
       while i < n {
-        codes.push({ locals: orig.codes[i].locals, instrs: m0_bodies[i].instrs })
+        codes.push({
+          locals: orig.codes[i].locals,
+          instrs: m0_bodies[i].instrs,
+        })
         i = i + 1
       }
       while i < m0_bodies.length() {
@@ -605,8 +750,10 @@ fn build_erased_module(
 ///|
 /// 比较两个导入描述。
 fn import_eq_v2(a : @wasm.Import, b : @wasm.Import) -> Bool {
-  a.module_name == b.module_name && a.field_name == b.field_name &&
-  a.kind == b.kind && bytes_eq(a.desc, b.desc)
+  a.module_name == b.module_name &&
+  a.field_name == b.field_name &&
+  a.kind == b.kind &&
+  bytes_eq(a.desc, b.desc)
 }
 
 ///|
@@ -735,7 +882,10 @@ fn check_original_binding_v2(
   }
   if !ok {
     push_violation(
-      violations, VF_303, -1, -1,
+      violations,
+      VF_303,
+      -1,
+      -1,
       "非代码节与逆序擦除预期不一致",
     )
   }
@@ -750,10 +900,7 @@ fn enabled_passes_v2(policy : @cost.PolicyIdentity) -> Array[String] {
     out.push("capability")
   }
   match policy.determinism {
-    Some(d) =>
-      if d.canonicalize_nan {
-        out.push("nan")
-      }
+    Some(d) => if d.canonicalize_nan { out.push("nan") }
     None => ()
   }
   if policy.memory_quota is Some(_) {
@@ -769,17 +916,11 @@ fn enabled_passes_v2(policy : @cost.PolicyIdentity) -> Array[String] {
     out.push("fuel")
   }
   match policy.opt {
-    Some(o) =>
-      if o.coalesce {
-        out.push("opt_coalesce")
-      }
+    Some(o) => if o.coalesce { out.push("opt_coalesce") }
     None => ()
   }
   match policy.trace {
-    Some(t) =>
-      if t.enabled {
-        out.push("trace")
-      }
+    Some(t) => if t.enabled { out.push("trace") }
     None => ()
   }
   out
@@ -827,8 +968,12 @@ fn check_cert_v2(
   }
   if cert_count > 1 {
     push_violation(
-      violations, VF_401, -1, -1,
-      "存在重复的 liwenfuel.cert.v2 自定义节：" + cert_count.to_string(),
+      violations,
+      VF_401,
+      -1,
+      -1,
+      "存在重复的 liwenfuel.cert.v2 自定义节：" +
+      cert_count.to_string(),
     )
     return None
   }
@@ -836,21 +981,36 @@ fn check_cert_v2(
     Some(p) =>
       try @utf8.decode(p) catch {
         _ => {
-          push_violation(violations, VF_401, -1, -1, "cert-v2 载荷不是合法 UTF-8")
+          push_violation(
+            violations,
+            VF_401,
+            -1,
+            -1,
+            "cert-v2 载荷不是合法 UTF-8",
+          )
           return None
         }
       } noraise {
         v => v
       }
     None => {
-      push_violation(violations, VF_401, -1, -1, "缺少 liwenfuel.cert.v2 自定义节")
+      push_violation(
+        violations,
+        VF_401,
+        -1,
+        -1,
+        "缺少 liwenfuel.cert.v2 自定义节",
+      )
       return None
     }
   }
   let cert = try @cert.parse_certificate_v2_strict(text) catch {
     e => {
       push_violation(
-        violations, VF_401, -1, -1,
+        violations,
+        VF_401,
+        -1,
+        -1,
         "cert-v2 无法解析：" + cert_error_text_v2(e),
       )
       return None
@@ -860,13 +1020,32 @@ fn check_cert_v2(
   }
   let rs = @cost.ruleset(cm)
   if cert.schema_version != @cert.CERT_V2_SCHEMA_VERSION {
-    push_violation(violations, VF_401, -1, -1, "cert schema_version 不受支持")
+    push_violation(
+      violations,
+      VF_401,
+      -1,
+      -1,
+      "cert schema_version 不受支持",
+    )
   }
   if cert.spec != "LFS-2" || cert.spec_version != "2.0.0" {
-    push_violation(violations, VF_401, -1, -1, "cert spec/spec_version 不受支持")
+    push_violation(
+      violations,
+      VF_401,
+      -1,
+      -1,
+      "cert spec/spec_version 不受支持",
+    )
   }
-  if cert.cost_model_id != rs.cost_model_id || cert.rule_sha256 != rs.rule_sha256 {
-    push_violation(violations, VF_401, -1, -1, "cert 成本模型身份不一致")
+  if cert.cost_model_id != rs.cost_model_id ||
+    cert.rule_sha256 != rs.rule_sha256 {
+    push_violation(
+      violations,
+      VF_401,
+      -1,
+      -1,
+      "cert 成本模型身份不一致",
+    )
   }
   if cert.support_profile != @cost.SUPPORT_PROFILE_LFS2 ||
     cert.support_profile_sha256 != @cost.support_profile_lfs2_sha256() {
@@ -880,30 +1059,66 @@ fn check_cert_v2(
     push_violation(violations, VF_401, -1, -1, "cert policy_sha256 不一致")
   }
   if cert.opt_profile_sha256 != @cost.opt_profile_sha256(policy.opt) {
-    push_violation(violations, VF_401, -1, -1, "cert opt_profile_sha256 不一致")
+    push_violation(
+      violations,
+      VF_401,
+      -1,
+      -1,
+      "cert opt_profile_sha256 不一致",
+    )
   }
   if cert.trace_profile_sha256 != @cost.trace_profile_sha256(policy.trace) {
-    push_violation(violations, VF_401, -1, -1, "cert trace_profile_sha256 不一致")
+    push_violation(
+      violations,
+      VF_401,
+      -1,
+      -1,
+      "cert trace_profile_sha256 不一致",
+    )
   }
   if cert.ruleset_v2_sha256 != @cost.ruleset_v2_sha256(rs.rule_sha256, policy) {
-    push_violation(violations, VF_401, -1, -1, "cert ruleset_v2_sha256 不一致")
+    push_violation(
+      violations,
+      VF_401,
+      -1,
+      -1,
+      "cert ruleset_v2_sha256 不一致",
+    )
   }
   if !str_arrays_eq(cert.enabled_passes, enabled_passes_v2(policy)) {
-    push_violation(violations, VF_401, -1, -1, "cert enabled_passes 与策略不一致")
+    push_violation(
+      violations,
+      VF_401,
+      -1,
+      -1,
+      "cert enabled_passes 与策略不一致",
+    )
   }
   let want_start = match policy.fuel {
     Some(f) => f.start_fuel
     None => 0L
   }
   if cert.start_fuel < 0L || cert.start_fuel != want_start {
-    push_violation(violations, VF_403, -1, -1, "cert start_fuel 不一致或为负")
+    push_violation(
+      violations,
+      VF_403,
+      -1,
+      -1,
+      "cert start_fuel 不一致或为负",
+    )
   }
   let want_slack = match policy.opt {
     Some(o) => o.max_coalesce_slack
     None => 0L
   }
   if cert.max_coalesce_slack != want_slack {
-    push_violation(violations, VF_403, -1, -1, "cert max_coalesce_slack 不一致")
+    push_violation(
+      violations,
+      VF_403,
+      -1,
+      -1,
+      "cert max_coalesce_slack 不一致",
+    )
   }
   let want_stack = match policy.stack_depth {
     Some(s) => s.max_limit
@@ -927,39 +1142,84 @@ fn check_cert_v2(
     push_violation(violations, VF_403, -1, -1, "cert max_tbl_elems 不一致")
   }
   if cert.charge_points != charge_points {
-    push_violation(violations, VF_403, -1, -1, "cert charge_points 与独立重算不一致")
+    push_violation(
+      violations,
+      VF_403,
+      -1,
+      -1,
+      "cert charge_points 与独立重算不一致",
+    )
   }
   if cert.max_segment_cost != max_seg {
-    push_violation(violations, VF_403, -1, -1, "cert max_segment_cost 与独立重算不一致")
+    push_violation(
+      violations,
+      VF_403,
+      -1,
+      -1,
+      "cert max_segment_cost 与独立重算不一致",
+    )
   }
   if flags.has_fuel && flags.is_lazy {
     // bounded_lazy：用 `@verify` 的独立路径级实现重算超额上界。
-    let dyn_funcs : Array[Int] = [abi.f_dyn_grow, abi.f_dyn_bulk8, abi.f_dyn_bulk1]
+    let dyn_funcs : Array[Int32] = [
+      abi.f_dyn_grow,
+      abi.f_dyn_bulk8,
+      abi.f_dyn_bulk1,
+    ]
     if abi.f_dyn_table_fill >= 0 {
       dyn_funcs.push(abi.f_dyn_table_fill)
     }
     let scans : Array[@verify.ScanResult] = []
     for body in m3_bodies {
-      scans.push(@verify.scan_function(
-        body, cm, abi.n_imp_f, abi.g_fuel, abi.g_status, abi.f_exhaust, dyn_funcs,
-      ))
+      scans.push(
+        @verify.scan_function(
+          body,
+          cm,
+          abi.n_imp_f,
+          abi.g_fuel,
+          abi.g_status,
+          abi.f_exhaust,
+          dyn_funcs,
+        ),
+      )
     }
     let overrun = @verify.recompute_max_overrun(scans, true).to_int64()
     if overrun < 0L || cert.max_overrun_fuel != overrun {
       push_violation(
-        violations, VF_403, -1, -1,
+        violations,
+        VF_403,
+        -1,
+        -1,
         "cert max_overrun_fuel 与独立路径级重算不一致",
       )
     }
   } else if flags.has_fuel {
     if cert.max_overrun_fuel != 0L {
-      push_violation(violations, VF_403, -1, -1, "strict 下 max_overrun_fuel 必须为 0")
+      push_violation(
+        violations,
+        VF_403,
+        -1,
+        -1,
+        "strict 下 max_overrun_fuel 必须为 0",
+      )
     }
   } else if cert.max_overrun_fuel < 0L {
-    push_violation(violations, VF_403, -1, -1, "max_overrun_fuel 为负，无法证明有界")
+    push_violation(
+      violations,
+      VF_403,
+      -1,
+      -1,
+      "max_overrun_fuel 为负，无法证明有界",
+    )
   }
   if cert.opt_witness_sha256 != @cert.opt_witness_sha256(witness) {
-    push_violation(violations, VF_402, -1, -1, "cert opt_witness_sha256 与见证不一致")
+    push_violation(
+      violations,
+      VF_402,
+      -1,
+      -1,
+      "cert opt_witness_sha256 与见证不一致",
+    )
   }
   if cert.tool != "liwenfuel/1.0.0" {
     push_violation(violations, VF_401, -1, -1, "cert tool 字段不一致")
@@ -968,21 +1228,51 @@ fn check_cert_v2(
     Some(orig_bytes) => {
       let want_orig = @cert.sha256_hex(orig_bytes)
       if cert.orig_sha256 != want_orig {
-        push_violation(violations, VF_401, -1, -1, "cert orig_sha256 与原模块不一致")
+        push_violation(
+          violations,
+          VF_401,
+          -1,
+          -1,
+          "cert orig_sha256 与原模块不一致",
+        )
       }
       if cert.erased_sha256 != erased_sha {
-        push_violation(violations, VF_401, -1, -1, "cert erased_sha256 与独立擦除不一致")
+        push_violation(
+          violations,
+          VF_401,
+          -1,
+          -1,
+          "cert erased_sha256 与独立擦除不一致",
+        )
       }
       if cert.erased_sha256 != cert.orig_sha256 {
-        push_violation(violations, VF_401, -1, -1, "cert erased_sha256 不等于 orig_sha256")
+        push_violation(
+          violations,
+          VF_401,
+          -1,
+          -1,
+          "cert erased_sha256 不等于 orig_sha256",
+        )
       }
     }
     None => {
       if cert.erased_sha256 != erased_sha {
-        push_violation(violations, VF_401, -1, -1, "cert erased_sha256 与独立擦除不一致")
+        push_violation(
+          violations,
+          VF_401,
+          -1,
+          -1,
+          "cert erased_sha256 与独立擦除不一致",
+        )
       }
       if cert.orig_sha256 != cert.erased_sha256 {
-        push_violation(violations, VF_401, -1, -1, "cert erased_sha256 不等于 orig_sha256")
+        push_violation(
+          violations,
+          VF_401,
+          -1,
+          -1,
+          "cert erased_sha256 不等于 orig_sha256",
+        )
       }
     }
   }

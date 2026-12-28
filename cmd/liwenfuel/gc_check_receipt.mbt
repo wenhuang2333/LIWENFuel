@@ -23,7 +23,7 @@ async fn cmd_gc_check_receipt(argv : Array[String]) -> Int32 {
     Some(bytes) => @utf8.decode_lossy(bytes)
     None => return 2
   }
-  let receipt = @gcprofile.parse_gc_receipt(receipt_text) catch {
+  let receipt = try @gcprofile.parse_gc_receipt(receipt_text) catch {
     error => {
       eprintln("gc-check-receipt: " + error.describe())
       return 2
@@ -120,7 +120,11 @@ async fn cmd_gc_check_receipt(argv : Array[String]) -> Int32 {
       metered,
       receipt.export_name,
       receipt.arguments,
-      (if receipt.budget_explicit { receipt.budget } else { -1L }),
+      if receipt.budget_explicit {
+        receipt.budget
+      } else {
+        -1L
+      },
       receipt.budget_explicit,
     )
     side = Some(observed)
@@ -185,20 +189,37 @@ fn gc_receipt_check_json(
   b.write_string("{\n")
   b.write_string(
     "  \"schema_version\": \"" +
-    @gcprofile.GC_RECEIPT_CHECK_SCHEMA_VERSION + "\",\n",
+    @gcprofile.GC_RECEIPT_CHECK_SCHEMA_VERSION +
+    "\",\n",
   )
   b.write_string(
-    "  \"status\": \"" + (if verified { "verified" } else { "rejected" }) + "\",\n",
+    "  \"status\": \"" +
+    (if verified { "verified" } else { "rejected" }) +
+    "\",\n",
   )
   b.write_string(
-    "  \"receipt_sha256\": \"" + @cert.json_escape(receipt.receipt_sha256) + "\",\n",
+    "  \"receipt_sha256\": \"" +
+    @cert.json_escape(receipt.receipt_sha256) +
+    "\",\n",
   )
-  b.write_string("  \"receipt_verified\": " + (if verified { "true" } else { "false" }) + ",\n")
+  b.write_string(
+    "  \"receipt_verified\": " +
+    (if verified { "true" } else { "false" }) +
+    ",\n",
+  )
   b.write_string("  \"checks\": {\n")
-  b.write_string("    \"identity\": " + (if identity_ok { "true" } else { "false" }) + ",\n")
-  b.write_string("    \"modules\": " + (if modules_ok { "true" } else { "false" }) + ",\n")
-  b.write_string("    \"ledger\": " + (if ledger_ok { "true" } else { "false" }) + ",\n")
-  b.write_string("    \"replay\": " + (if replay_ok { "true" } else { "false" }) + "\n")
+  b.write_string(
+    "    \"identity\": " + (if identity_ok { "true" } else { "false" }) + ",\n",
+  )
+  b.write_string(
+    "    \"modules\": " + (if modules_ok { "true" } else { "false" }) + ",\n",
+  )
+  b.write_string(
+    "    \"ledger\": " + (if ledger_ok { "true" } else { "false" }) + ",\n",
+  )
+  b.write_string(
+    "    \"replay\": " + (if replay_ok { "true" } else { "false" }) + "\n",
+  )
   b.write_string("  },\n")
   b.write_string("  \"mismatches\": [")
   let mut first = true
@@ -215,20 +236,28 @@ fn gc_receipt_check_json(
       b.write_string("  \"observed\": {\n")
       b.write_string("    \"engine\": \"v8\",\n")
       b.write_string(
-        "    \"engine_version\": \"" + @cert.json_escape(engine_version) + "\",\n",
+        "    \"engine_version\": \"" +
+        @cert.json_escape(engine_version) +
+        "\",\n",
       )
       b.write_string(
         "    \"class\": \"" + @cert.json_escape(observed.class_name) + "\",\n",
       )
-      b.write_string("    \"result\": \"" + @cert.json_escape(observed.result) + "\",\n")
+      b.write_string(
+        "    \"result\": \"" + @cert.json_escape(observed.result) + "\",\n",
+      )
       b.write_string(
         "    \"printed\": \"" + @cert.json_escape(observed.printed) + "\",\n",
       )
       b.write_string(
-        "    \"fuel_before\": \"" + @cert.json_escape(observed.fuel_before) + "\",\n",
+        "    \"fuel_before\": \"" +
+        @cert.json_escape(observed.fuel_before) +
+        "\",\n",
       )
       b.write_string(
-        "    \"fuel_after\": \"" + @cert.json_escape(observed.fuel_after) + "\"\n",
+        "    \"fuel_after\": \"" +
+        @cert.json_escape(observed.fuel_after) +
+        "\"\n",
       )
       b.write_string("  }\n")
     }
@@ -258,9 +287,7 @@ fn gc_check_receipt_is_hex64(value : String) -> Bool {
 
 ///|
 /// `run_status` 与 `class` / `trapped` / `status` 的语义联动。
-fn gc_check_receipt_run_status(
-  receipt : @gcprofile.GcReceipt,
-) -> Array[String] {
+fn gc_check_receipt_run_status(receipt : @gcprofile.GcReceipt) -> Array[String] {
   let problems : Array[String] = []
   let known = receipt.run_status == @gcprofile.GC_RUN_STATUS_PASSED ||
     receipt.run_status == @gcprofile.GC_RUN_STATUS_FAILED ||
@@ -272,18 +299,24 @@ fn gc_check_receipt_run_status(
   if receipt.class_name == @gcprofile.GC_RUN_CLASS_COMPLETED && receipt.trapped {
     problems.push("class is completed but trapped is true")
   }
-  if receipt.class_name == @gcprofile.GC_RUN_CLASS_FUEL_EXHAUSTED && !receipt.trapped {
+  if receipt.class_name == @gcprofile.GC_RUN_CLASS_FUEL_EXHAUSTED &&
+    !receipt.trapped {
     problems.push("class is fuel_exhausted but trapped is false")
   }
-  if receipt.class_name == @gcprofile.GC_RUN_CLASS_GUEST_TRAP && !receipt.trapped {
+  if receipt.class_name == @gcprofile.GC_RUN_CLASS_GUEST_TRAP &&
+    !receipt.trapped {
     problems.push("class is guest_trap but trapped is false")
   }
-  if receipt.class_name == @gcprofile.GC_RUN_CLASS_UNCLASSIFIED && !receipt.trapped {
+  if receipt.class_name == @gcprofile.GC_RUN_CLASS_UNCLASSIFIED &&
+    !receipt.trapped {
     problems.push("class is unclassified_trap but trapped is false")
   }
   if receipt.run_status == @gcprofile.GC_RUN_STATUS_PASSED {
-    if receipt.class_name != @gcprofile.GC_RUN_CLASS_COMPLETED || receipt.trapped {
-      problems.push("run_status passed requires a completed, untrapped metered run")
+    if receipt.class_name != @gcprofile.GC_RUN_CLASS_COMPLETED ||
+      receipt.trapped {
+      problems.push(
+        "run_status passed requires a completed, untrapped metered run",
+      )
     }
     if receipt.status != "0" && receipt.status != "null" {
       problems.push("run_status passed requires status 0")

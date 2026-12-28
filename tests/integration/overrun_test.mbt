@@ -46,7 +46,7 @@ fn forge_overrun(instrumented : Bytes, fake : Int64) -> Bytes raise {
             erased_sha256: cert.erased_sha256,
             tool: cert.tool,
           }
-          customs.push({ name: c.name, payload: forged.to_bytes() })
+          customs.push({ name: c.name, payload: forged.to_bytes(), })
         }
         None => customs.push(c)
       }
@@ -55,9 +55,15 @@ fn forge_overrun(instrumented : Bytes, fake : Int64) -> Bytes raise {
     }
   }
   @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
-    exports: m.exports, start: m.start, codes: m.codes,
-    passthrough: m.passthrough, customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports: m.exports,
+    start: m.start,
+    codes: m.codes,
+    passthrough: m.passthrough,
+    customs,
   })
 }
 
@@ -89,7 +95,11 @@ test "R-04 forged smaller overrun is rejected" {
     cert: true,
   }
   let out = @instrument.instrument(input, cfg)
-  let honest = @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default())
+  let honest = @verify.verify(
+    out.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   assert_true(honest.ok)
   // 伪造 0：比真实值小。
   let forged = forge_overrun(out.bytes, 0L)
@@ -146,7 +156,11 @@ test "R-04 verifier honours the certificate's declared policy" {
     cert: true,
   }
   let out = @instrument.instrument(input, cfg)
-  let r = @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    out.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   for v in r.violations {
     println(v.code + " " + v.message)
   }

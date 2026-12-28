@@ -38,7 +38,7 @@ test "bound-v2 JSON round-trips an unbounded explanation" {
     [wc_func_type([0x7F], [])],
     [0],
     -1,
-    [{ name: "run", kind: 0, index: 0 }],
+    [{ name: "run", kind: 0, index: 0, }],
     [body],
   )
   let r = @wcet.analyze_bound_v2(bytes, "run", [])

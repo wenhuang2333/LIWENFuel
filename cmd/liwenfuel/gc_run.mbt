@@ -343,7 +343,7 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
       if value < 0L {
         eprintln("--fuel must be non-negative")
         return 1
-      } else if (opts.receipt is Some(_)) && value > 9007199254740991L {
+      } else if opts.receipt is Some(_) && value > 9007199254740991L {
         // `gc-receipt-v1` 用 JSON number 承载余额；超过 2^53-1 的值无法无损
         // 往返，签发出来的收据必然无法被独立检查器解析。
         eprintln(
@@ -406,7 +406,9 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
     } noraise {
       value => value
     }
-    let (core_sites, core_total) = try @gcprofile.gc_core_charge_summary_v2(original) catch {
+    let (core_sites, core_total) = try
+      @gcprofile.gc_core_charge_summary_v2(original)
+    catch {
       error => {
         eprintln("gc-run: " + error.describe())
         return 2
@@ -418,10 +420,7 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
       Some(value) => value
       None => 0L
     }
-    let bound_info = try @gcprofile.gc_bound_v2(
-      original,
-      export_name=export_name,
-    ) catch {
+    let bound_info = try @gcprofile.gc_bound_v2(original, export_name~) catch {
       _ => None
     } noraise {
       value => Some(value)
@@ -470,7 +469,12 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
     let mut v2_param_kinds : Array[Byte] = []
     for e in decoded.exports {
       if e.kind == 0x00 && e.name == export_name {
-        match (try @wasm.func_type_of(decoded, e.index) catch { _ => None } noraise { t => t }) {
+        match
+          (try @wasm.func_type_of(decoded, e.index) catch {
+            _ => None
+          } noraise {
+            t => t
+          }) {
           Some(ft) => v2_param_kinds = ft.params
           None => ()
         }
@@ -500,7 +504,11 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
         metered,
         export_name,
         v2_v8_args,
-        (if budget_explicit { budget } else { -1L }),
+        if budget_explicit {
+          budget
+        } else {
+          -1L
+        },
         budget_explicit,
       )
       let version = if original_version != "unknown" {
@@ -508,7 +516,8 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
       } else {
         metered_version
       }
-      let ledger = metered_side.executed && metered_side.fuel_before != "null" &&
+      let ledger = metered_side.executed &&
+        metered_side.fuel_before != "null" &&
         metered_side.fuel_after != "null"
       let trap_class = metered_side.executed && metered_side.status != "null"
       engines.push(
@@ -527,21 +536,23 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
         ),
       )
       if original_side.executed && original_side.status == "null" {
-        incomparable.push(
-          @gcprofile.GcRunIncomparable::{
-            engine: "v8",
-            field: "original.trap_class",
-            reason: "original module does not export the metering ABI; the trap class is compared on the metered side only",
-          },
-        )
+        incomparable.push(@gcprofile.GcRunIncomparable::{
+          engine: "v8",
+          field: "original.trap_class",
+          reason: "original module does not export the metering ABI; the trap class is compared on the metered side only",
+        })
       }
     }
     if engine == "wasm5" || engine == "both" {
       let (original_side, original_version) = gc_run_wasm5_side(
-        original, export_name, opts.args,
+        original,
+        export_name,
+        opts.args,
       )
       let (metered_side, metered_version) = gc_run_wasm5_side(
-        metered, export_name, opts.args,
+        metered,
+        export_name,
+        opts.args,
       )
       let version = if original_version != "unknown" {
         original_version
@@ -563,36 +574,28 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
           },
         ),
       )
-      incomparable.push(
-        @gcprofile.GcRunIncomparable::{
-          engine: "wasm5",
-          field: "fuel",
-          reason: "process-per-call adapter cannot observe the ledger",
-        },
-      )
-      incomparable.push(
-        @gcprofile.GcRunIncomparable::{
-          engine: "wasm5",
-          field: "status",
-          reason: "process-per-call adapter reads a fresh instance after a trap",
-        },
-      )
-      incomparable.push(
-        @gcprofile.GcRunIncomparable::{
-          engine: "wasm5",
-          field: "trap_class",
-          reason: "process-per-call adapter cannot classify the trapping instance",
-        },
-      )
+      incomparable.push(@gcprofile.GcRunIncomparable::{
+        engine: "wasm5",
+        field: "fuel",
+        reason: "process-per-call adapter cannot observe the ledger",
+      })
+      incomparable.push(@gcprofile.GcRunIncomparable::{
+        engine: "wasm5",
+        field: "status",
+        reason: "process-per-call adapter reads a fresh instance after a trap",
+      })
+      incomparable.push(@gcprofile.GcRunIncomparable::{
+        engine: "wasm5",
+        field: "trap_class",
+        reason: "process-per-call adapter cannot classify the trapping instance",
+      })
     }
     if run_bound_kind == @gcprofile.GC_RUN_BOUND_NONE {
-      incomparable.push(
-        @gcprofile.GcRunIncomparable::{
-          engine: "static",
-          field: "bound",
-          reason: "this export has no conservative static upper bound",
-        },
-      )
+      incomparable.push(@gcprofile.GcRunIncomparable::{
+        engine: "static",
+        field: "bound",
+        reason: "this export has no conservative static upper bound",
+      })
     }
     let report = @gcprofile.gc_run_report_build_v2(
       shape,
@@ -610,7 +613,9 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
     match opts.receipt {
       Some(path) => {
         if path == "-" {
-          eprintln("--receipt must be a file path; the report already uses stdout")
+          eprintln(
+            "--receipt must be a file path; the report already uses stdout",
+          )
           return 1
         }
         let mut v8 : @gcprofile.GcRunEngineReport? = None
@@ -730,9 +735,9 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
     }
     return 2
   }
-  let shape = try @gcprofile.gc_run_shape_with_args(
-    original, export_name, opts.args,
-  ) catch {
+  let shape = try
+    @gcprofile.gc_run_shape_with_args(original, export_name, opts.args)
+  catch {
     error => {
       eprintln("gc-run: " + error.describe())
       return 2
@@ -772,7 +777,11 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
       metered,
       export_name,
       v8_args,
-      (if budget_explicit { budget } else { -1L }),
+      if budget_explicit {
+        budget
+      } else {
+        -1L
+      },
       budget_explicit,
     )
     let version = if original_version != "unknown" {
@@ -780,7 +789,8 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
     } else {
       metered_version
     }
-    let ledger = metered_side.executed && metered_side.fuel_before != "null" &&
+    let ledger = metered_side.executed &&
+      metered_side.fuel_before != "null" &&
       metered_side.fuel_after != "null"
     let trap_class = metered_side.executed && metered_side.status != "null"
     engines.push(
@@ -791,29 +801,27 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
         version,
         original_side,
         metered_side,
-        @gcprofile.GcRunComparability::{
-          semantics: true,
-          ledger,
-          trap_class,
-        },
+        @gcprofile.GcRunComparability::{ semantics: true, ledger, trap_class, },
       ),
     )
     if original_side.executed && original_side.status == "null" {
-      incomparable.push(
-        @gcprofile.GcRunIncomparable::{
-          engine: "v8",
-          field: "original.trap_class",
-          reason: "original module does not export the metering ABI; the trap class is compared on the metered side only",
-        },
-      )
+      incomparable.push(@gcprofile.GcRunIncomparable::{
+        engine: "v8",
+        field: "original.trap_class",
+        reason: "original module does not export the metering ABI; the trap class is compared on the metered side only",
+      })
     }
   }
   if engine == "wasm5" || engine == "both" {
     let (original_side, original_version) = gc_run_wasm5_side(
-      original, export_name, opts.args,
+      original,
+      export_name,
+      opts.args,
     )
     let (metered_side, metered_version) = gc_run_wasm5_side(
-      metered, export_name, opts.args,
+      metered,
+      export_name,
+      opts.args,
     )
     let version = if original_version != "unknown" {
       original_version
@@ -835,40 +843,32 @@ async fn cmd_gc_run(argv : Array[String]) -> Int32 {
         },
       ),
     )
-    incomparable.push(
-      @gcprofile.GcRunIncomparable::{
-        engine: "wasm5",
-        field: "fuel",
-        reason: "process-per-call adapter cannot observe the ledger",
-      },
-    )
-    incomparable.push(
-      @gcprofile.GcRunIncomparable::{
-        engine: "wasm5",
-        field: "status",
-        reason: "process-per-call adapter reads a fresh instance after a trap",
-      },
-    )
-    incomparable.push(
-      @gcprofile.GcRunIncomparable::{
-        engine: "wasm5",
-        field: "trap_class",
-        reason: "process-per-call adapter cannot classify the trapping instance",
-      },
-    )
+    incomparable.push(@gcprofile.GcRunIncomparable::{
+      engine: "wasm5",
+      field: "fuel",
+      reason: "process-per-call adapter cannot observe the ledger",
+    })
+    incomparable.push(@gcprofile.GcRunIncomparable::{
+      engine: "wasm5",
+      field: "status",
+      reason: "process-per-call adapter reads a fresh instance after a trap",
+    })
+    incomparable.push(@gcprofile.GcRunIncomparable::{
+      engine: "wasm5",
+      field: "trap_class",
+      reason: "process-per-call adapter cannot classify the trapping instance",
+    })
   }
   if shape.shape == @gcprofile.GC_RUN_SHAPE_CONTROL_FLOW {
-    incomparable.push(
-      @gcprofile.GcRunIncomparable::{
-        engine: "static",
-        field: "bound",
-        reason: "shape " +
-          shape.shape +
-          " (" +
-          shape.shape_reason +
-          "): no static upper bound is claimed",
-      },
-    )
+    incomparable.push(@gcprofile.GcRunIncomparable::{
+      engine: "static",
+      field: "bound",
+      reason: "shape " +
+      shape.shape +
+      " (" +
+      shape.shape_reason +
+      "): no static upper bound is claimed",
+    })
   }
   let report = @gcprofile.gc_run_report_build(
     shape,
@@ -1023,7 +1023,14 @@ async fn gc_run_wasm5_side(
   let completed = class_name == "completed"
   let result = if completed && trimmed != "" { trimmed } else { "null" }
   let side = @gcprofile.gc_run_side_observed(
-    class_name, !completed, result, trimmed, "null", "null", "null", "",
+    class_name,
+    !completed,
+    result,
+    trimmed,
+    "null",
+    "null",
+    "null",
+    "",
   )
   (side, version)
 }
@@ -1043,7 +1050,7 @@ fn gc_run_trim(s : String) -> String {
 }
 
 ///|
-fn gc_run_ws(c : Int) -> Bool {
+fn gc_run_ws(c : Int32) -> Bool {
   c == 0x20 || c == 0x09 || c == 0x0A || c == 0x0D
 }
 
@@ -1086,9 +1093,7 @@ fn print_gc_run_summary(report : @gcprofile.GcRunReport) -> Unit {
   if report.bound_kind == @gcprofile.GC_RUN_BOUND_NONE {
     println("  bound: none")
   } else {
-    println(
-      "  bound: " + report.bound_kind + " = " + report.bound.to_string(),
-    )
+    println("  bound: " + report.bound_kind + " = " + report.bound.to_string())
   }
   for engine in report.engines {
     println(
@@ -1129,7 +1134,12 @@ fn print_gc_run_summary(report : @gcprofile.GcRunReport) -> Unit {
 ///|
 fn gc_run_side_text(side : @gcprofile.GcRunSide) -> String {
   let trapped = if side.trapped { "/trapped" } else { "" }
-  side.class_name + trapped + " result=" + side.result + " printed=" + side.printed
+  side.class_name +
+  trapped +
+  " result=" +
+  side.result +
+  " printed=" +
+  side.printed
 }
 
 ///|
@@ -1161,7 +1171,7 @@ fn gc_run_printed(text : String) -> String {
 }
 
 ///|
-fn gc_run_hex_digit(c : UInt16) -> Int {
+fn gc_run_hex_digit(c : UInt16) -> Int32 {
   let code = c.to_int()
   if code >= 0x30 && code <= 0x39 {
     code - 0x30

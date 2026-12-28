@@ -11,13 +11,16 @@
 /// 绑定比较使用重算值而不是声明值。
 
 ///|
-pub const GC_PLAN_REPORT_MAX_BYTES : Int = 1048576
+pub const GC_PLAN_REPORT_MAX_BYTES : Int32 = 1048576
 
 ///|
-pub const GC_PLAN_REPORT_MAX_SITES : Int = 1048576
+pub const GC_PLAN_REPORT_MAX_SITES : Int32 = 1048576
 
 ///|
-fn planr_reject_control(value : String, what : String) -> Unit raise @wasm.LfError {
+fn planr_reject_control(
+  value : String,
+  what : String,
+) -> Unit raise @wasm.LfError {
   for i in 0..<value.length() {
     let c = value[i].to_int()
     if c < 0x20 || c == 0x7F {
@@ -35,7 +38,10 @@ fn planr_string(
   match planr_field(fields, key, what) {
     String(value) => {
       if value.length() == 0 {
-        raise @wasm.LfError::Malformed(what + "." + key + " must not be empty", -1)
+        raise @wasm.LfError::Malformed(
+          what + "." + key + " must not be empty",
+          -1,
+        )
       }
       if value.length() > 256 {
         raise @wasm.LfError::LimitExceeded(what + "." + key + " is too long")
@@ -43,7 +49,8 @@ fn planr_string(
       planr_reject_control(value, what + "." + key)
       value
     }
-    _ => raise @wasm.LfError::Malformed(what + "." + key + " must be a string", -1)
+    _ =>
+      raise @wasm.LfError::Malformed(what + "." + key + " must be a string", -1)
   }
 }
 
@@ -79,7 +86,7 @@ fn planr_int(
   key : String,
   what : String,
   max : Double,
-) -> Int raise @wasm.LfError {
+) -> Int32 raise @wasm.LfError {
   match planr_field(fields, key, what) {
     Number(d, ..) =>
       if d < 0.0 || d > max || d.to_int().to_double() != d {
@@ -90,10 +97,11 @@ fn planr_int(
       } else {
         d.to_int()
       }
-    _ => raise @wasm.LfError::Malformed(
-      what + "." + key + " must be an integer",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        what + "." + key + " must be an integer",
+        -1,
+      )
   }
 }
 
@@ -113,10 +121,11 @@ fn planr_i64(
       } else {
         d.to_int64()
       }
-    _ => raise @wasm.LfError::Malformed(
-      what + "." + key + " must be an integer",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        what + "." + key + " must be an integer",
+        -1,
+      )
   }
 }
 
@@ -137,10 +146,11 @@ fn planr_nullable_i64(
       } else {
         Some(d.to_int64())
       }
-    _ => raise @wasm.LfError::Malformed(
-      what + "." + key + " must be an integer or null",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        what + "." + key + " must be an integer or null",
+        -1,
+      )
   }
 }
 
@@ -165,15 +175,16 @@ fn planr_nullable_string(
       planr_reject_control(value, what + "." + key)
       Some(value)
     }
-    _ => raise @wasm.LfError::Malformed(
-      what + "." + key + " must be a string or null",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        what + "." + key + " must be a string or null",
+        -1,
+      )
   }
 }
 
 ///|
-fn planr_site(item : Json, index : Int) -> GcMeteringSite raise @wasm.LfError {
+fn planr_site(item : Json, index : Int32) -> GcMeteringSite raise @wasm.LfError {
   let what = "sites[" + index.to_string() + "]"
   let fields = match item {
     Object(inner) => inner
@@ -182,9 +193,8 @@ fn planr_site(item : Json, index : Int) -> GcMeteringSite raise @wasm.LfError {
   planr_require_keys(
     fields,
     [
-      "body_index", "offset", "subopcode", "name", "source", "checkpoint",
-      "base", "per_unit", "unit", "units", "static_cost", "runtime_operand",
-      "receipt_ready",
+      "body_index", "offset", "subopcode", "name", "source", "checkpoint", "base",
+      "per_unit", "unit", "units", "static_cost", "runtime_operand", "receipt_ready",
     ],
     what,
   )
@@ -211,7 +221,9 @@ fn planr_site(item : Json, index : Int) -> GcMeteringSite raise @wasm.LfError {
 /// 只校验字段集合与类型；声明值是否与本模块、Profile 和成本模型一致，
 /// 由 `gc_plan_report_check` 逐项比对。未知 `schema_version` 按不支持的
 /// 格式拒绝，不按当前格式猜测。
-pub fn parse_gc_metering_plan(text : String) -> GcMeteringPlan raise @wasm.LfError {
+pub fn parse_gc_metering_plan(
+  text : String,
+) -> GcMeteringPlan raise @wasm.LfError {
   if @utf8.encode(text).length() > GC_PLAN_REPORT_MAX_BYTES {
     raise @wasm.LfError::LimitExceeded(
       "GC metering plan exceeds " +
@@ -220,25 +232,25 @@ pub fn parse_gc_metering_plan(text : String) -> GcMeteringPlan raise @wasm.LfErr
     )
   }
   let value = try @json.parse(text, reject_duplicate_keys=true) catch {
-    _ => raise @wasm.LfError::Malformed("GC metering plan is not valid JSON", -1)
+    _ =>
+      raise @wasm.LfError::Malformed("GC metering plan is not valid JSON", -1)
   } noraise {
     v => v
   }
   let top = match value {
     Object(fields) => fields
-    _ => raise @wasm.LfError::Malformed(
-      "GC metering plan must be a JSON object",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        "GC metering plan must be a JSON object", -1,
+      )
   }
   planr_require_keys(
     top,
     [
-      "schema_version", "profile_version", "cost_model", "cost_model_sha256",
-      "module_sha256", "status", "body_count", "instruction_count",
-      "static_sites", "immediate_sites", "dynamic_sites",
-      "static_precharge_total", "static_complete", "receipt_ready", "sites",
-      "plan_sha256",
+      "schema_version", "profile_version", "cost_model", "cost_model_sha256", "module_sha256",
+      "status", "body_count", "instruction_count", "static_sites", "immediate_sites",
+      "dynamic_sites", "static_precharge_total", "static_complete", "receipt_ready",
+      "sites", "plan_sha256",
     ],
     "GC metering plan",
   )
@@ -251,15 +263,14 @@ pub fn parse_gc_metering_plan(text : String) -> GcMeteringPlan raise @wasm.LfErr
   }
   let items = match planr_field(top, "sites", "GC metering plan") {
     Array(list) => list
-    _ => raise @wasm.LfError::Malformed(
-      "GC metering plan.sites must be an array",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        "GC metering plan.sites must be an array", -1,
+      )
   }
   if items.length() > GC_PLAN_REPORT_MAX_SITES {
     raise @wasm.LfError::LimitExceeded(
-      "GC metering plan has too many sites: " +
-      items.length().to_string(),
+      "GC metering plan has too many sites: " + items.length().to_string(),
     )
   }
   let sites : Array[GcMeteringSite] = []
@@ -301,9 +312,7 @@ pub fn parse_gc_metering_plan(text : String) -> GcMeteringPlan raise @wasm.LfErr
       GC_PLAN_REPORT_MAX_SITES.to_double(),
     ),
     static_precharge_total: planr_i64(
-      top,
-      "static_precharge_total",
-      "GC metering plan",
+      top, "static_precharge_total", "GC metering plan",
     ),
     static_complete: planr_bool(top, "static_complete", "GC metering plan"),
     receipt_ready: planr_bool(top, "receipt_ready", "GC metering plan"),
@@ -392,7 +401,11 @@ pub fn gc_plan_report_check_for(
   {
     ..rebuilt,
     plan_sha256: plan_digest,
-    status: if mismatches.length() == 0 { "verified" } else { "mismatch" },
+    status: if mismatches.length() == 0 {
+      "verified"
+    } else {
+      "mismatch"
+    },
     mismatches,
   }
 }

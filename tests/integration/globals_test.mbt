@@ -19,7 +19,7 @@ fn gt_fuel_entry(v : Int64) -> Bytes {
 
 ///|
 /// 构造 `G_STATUS` 的初始化字节：i32.const v ; end。
-fn gt_status_entry(v : Int) -> Bytes {
+fn gt_status_entry(v : Int32) -> Bytes {
   let out : Array[Byte] = [b'\x7f', b'\x01', b'\x41']
   for b in @wasm.encode_sleb32(v).to_array() {
     out.push(b)
@@ -30,7 +30,11 @@ fn gt_status_entry(v : Int) -> Bytes {
 
 ///|
 /// 替换模块最后两个全局（`G_FUEL`、`G_STATUS`）的条目并重新编码。
-fn gt_with_globals(module_bytes : Bytes, fuel_entry : Bytes, status_entry : Bytes) -> Bytes raise {
+fn gt_with_globals(
+  module_bytes : Bytes,
+  fuel_entry : Bytes,
+  status_entry : Bytes,
+) -> Bytes raise {
   let m = @wasm.decode_module(module_bytes)
   let n = m.globals.length()
   if n < 2 {
@@ -63,7 +67,11 @@ fn gt_with_globals(module_bytes : Bytes, fuel_entry : Bytes, status_entry : Byte
 
 ///|
 /// 报告里是否有指定码且消息含给定子串的违规。
-fn gt_has(report : @verify.VerifyReport, code : String, needle : String) -> Bool {
+fn gt_has(
+  report : @verify.VerifyReport,
+  code : String,
+  needle : String,
+) -> Bool {
   for v in report.violations {
     if v.code == code && v.message.contains(needle) {
       return true
@@ -84,7 +92,11 @@ fn gt_fixture() -> (@instrument.InstrumentResult, Bytes) raise {
 /// 基线本身应通过，且不报 VF-105。
 test "R-04 clean instrumented module binds globals and passes" {
   let (out, input) = gt_fixture()
-  let r = @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    out.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   assert_true(r.ok)
   assert_false(gt_has(r, "VF-105", ""))
 }
@@ -141,7 +153,8 @@ fn gt_forge_start_fuel(module_bytes : Bytes, fake : Int64) -> Bytes raise {
     if c.name == "liwenfuel.cert" {
       let cert = match @cert.parse_certificate(c.payload) {
         Some(x) => x
-        None => raise @wasm.LfError::Malformed("fixture certificate did not parse", 0)
+        None =>
+          raise @wasm.LfError::Malformed("fixture certificate did not parse", 0)
       }
       let forged = @cert.Certificate::{
         schema_version: cert.schema_version,
@@ -169,7 +182,7 @@ fn gt_forge_start_fuel(module_bytes : Bytes, fake : Int64) -> Bytes raise {
         erased_sha256: cert.erased_sha256,
         tool: cert.tool,
       }
-      customs.push({ name: c.name, payload: forged.to_bytes() })
+      customs.push({ name: c.name, payload: forged.to_bytes(), })
     } else {
       customs.push(c)
     }

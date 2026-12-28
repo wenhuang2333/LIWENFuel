@@ -105,32 +105,49 @@ test "gc inventory: GC block types and ref.null are skipped correctly" {
 
 ///|
 test "gc inventory: an unknown subopcode is rejected" {
-  let unknown = @wasm.scan_gc_instructions(
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" +
-    b"\x03\x02\x01\x00" +
-    b"\x0a\x06\x01\x04\x00\xfb\x7f\x0b",
-  ) catch { err => err } noraise { _ => abort("expected") }
+  let unknown = try
+    @wasm.scan_gc_instructions(
+      b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+      b"\x01\x04\x01\x60\x00\x00" +
+      b"\x03\x02\x01\x00" +
+      b"\x0a\x06\x01\x04\x00\xfb\x7f\x0b",
+    )
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(unknown.code(), "LF-E002")
 }
 
 ///|
 test "gc inventory: a truncated body is malformed" {
-  let bad = @wasm.scan_gc_instructions(
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x0a\x02\x01\x00",
-  ) catch { err => err } noraise { _ => abort("expected") }
+  let bad = try
+    @wasm.scan_gc_instructions(
+      b"\x00\x61\x73\x6d\x01\x00\x00\x00" + b"\x0a\x02\x01\x00",
+    )
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(bad.code(), "LF-E001")
 }
 
 ///|
 test "gc inventory: invalid cast flags are rejected" {
-  let bad = @wasm.scan_gc_instructions(
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" +
-    b"\x03\x02\x01\x00" +
-    b"\x0a\x0a\x01\x08\x00\xfb\x18\x04\x00\x70\x70\x0b",
-  ) catch { err => err } noraise { _ => abort("expected") }
+  let bad = try
+    @wasm.scan_gc_instructions(
+      b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+      b"\x01\x04\x01\x60\x00\x00" +
+      b"\x03\x02\x01\x00" +
+      b"\x0a\x0a\x01\x08\x00\xfb\x18\x04\x00\x70\x70\x0b",
+    )
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(bad.code(), "LF-E001")
 }
 
@@ -158,67 +175,107 @@ test "gc inventory: nested control labels are accepted" {
 
 ///|
 test "gc inventory: a branch label outside the control stack is rejected" {
-  let bad = @wasm.scan_gc_instructions(
-    inventory_body_module(b"\x00\x0c\x01\x0b"),
-  ) catch { err => err } noraise { _ => abort("expected") }
+  let bad = try
+    @wasm.scan_gc_instructions(inventory_body_module(b"\x00\x0c\x01\x0b"))
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(bad.code(), "LF-E001")
 }
 
 ///|
 test "gc inventory: a br_table label outside the control stack is rejected" {
-  let bad = @wasm.scan_gc_instructions(
-    inventory_body_module(b"\x00\x02\x40\x0e\x00\x02\x0b\x0b"),
-  ) catch { err => err } noraise { _ => abort("expected") }
+  let bad = try
+    @wasm.scan_gc_instructions(
+      inventory_body_module(b"\x00\x02\x40\x0e\x00\x02\x0b\x0b"),
+    )
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(bad.code(), "LF-E001")
 }
 
 ///|
 test "gc inventory: a br_on_cast label outside the control stack is rejected" {
-  let bad = @wasm.scan_gc_instructions(
-    inventory_body_module(
-      b"\x00\x02\x40\x00\xfb\x18\x03\x02\x6e\x6b\x0b\x0b",
-    ),
-  ) catch { err => err } noraise { _ => abort("expected") }
+  let bad = try
+    @wasm.scan_gc_instructions(
+      inventory_body_module(b"\x00\x02\x40\x00\xfb\x18\x03\x02\x6e\x6b\x0b\x0b"),
+    )
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(bad.code(), "LF-E001")
 }
 
 ///|
 test "gc inventory: a br_on_null label outside the control stack is rejected" {
-  let bad = @wasm.scan_gc_instructions(
-    inventory_body_module(b"\x00\x02\x40\x00\xd5\x02\x0b\x0b"),
-  ) catch { err => err } noraise { _ => abort("expected") }
+  let bad = try
+    @wasm.scan_gc_instructions(
+      inventory_body_module(b"\x00\x02\x40\x00\xd5\x02\x0b\x0b"),
+    )
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(bad.code(), "LF-E001")
 }
 
 ///|
 test "gc inventory: else outside if is rejected" {
-  let bad = @wasm.scan_gc_instructions(
-    inventory_body_module(b"\x00\x02\x40\x05\x0b\x0b"),
-  ) catch { err => err } noraise { _ => abort("expected") }
+  let bad = try
+    @wasm.scan_gc_instructions(
+      inventory_body_module(b"\x00\x02\x40\x05\x0b\x0b"),
+    )
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(bad.code(), "LF-E001")
 }
 
 ///|
 test "gc inventory: a repeated else is rejected" {
-  let bad = @wasm.scan_gc_instructions(
-    inventory_body_module(b"\x00\x04\x40\x05\x05\x0b\x0b"),
-  ) catch { err => err } noraise { _ => abort("expected") }
+  let bad = try
+    @wasm.scan_gc_instructions(
+      inventory_body_module(b"\x00\x04\x40\x05\x05\x0b\x0b"),
+    )
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(bad.code(), "LF-E001")
 }
 
 ///|
 test "gc inventory: a second function end is rejected" {
-  let bad = @wasm.scan_gc_instructions(
-    inventory_body_module(b"\x00\x0b\x0b"),
-  ) catch { err => err } noraise { _ => abort("expected") }
+  let bad = try
+    @wasm.scan_gc_instructions(inventory_body_module(b"\x00\x0b\x0b"))
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(bad.code(), "LF-E001")
 }
 
 ///|
 test "gc inventory: a body without a final end is rejected" {
-  let bad = @wasm.scan_gc_instructions(
-    inventory_body_module(b"\x00\x02\x40\x0b"),
-  ) catch { err => err } noraise { _ => abort("expected") }
+  let bad = try
+    @wasm.scan_gc_instructions(inventory_body_module(b"\x00\x02\x40\x0b"))
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(bad.code(), "LF-E001")
 }
 
@@ -296,14 +353,20 @@ test "gc inventory: table and element instruction operands are recorded" {
 
 ///|
 test "gc inventory: data count must match the data section" {
-  let mismatch = try @wasm.scan_gc_instructions(
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" +
-    b"\x03\x02\x01\x00" +
-    b"\x0C\x01\x02" +
-    b"\x0A\x04\x01\x02\x00\x0B" +
-    b"\x0B\x03\x01\x01\x00",
-  ) catch { err => err } noraise { _ => abort("expected") }
+  let mismatch = try
+    @wasm.scan_gc_instructions(
+      b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+      b"\x01\x04\x01\x60\x00\x00" +
+      b"\x03\x02\x01\x00" +
+      b"\x0C\x01\x02" +
+      b"\x0A\x04\x01\x02\x00\x0B" +
+      b"\x0B\x03\x01\x01\x00",
+    )
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(mismatch.code(), "LF-E001")
   assert_eq(mismatch.reason(), "data count and data section length mismatch")
 }

@@ -1,7 +1,7 @@
 ///|
 fn replace_identity(
   m : @identity.IdentityManifest,
-  index : Int,
+  index : Int32,
   entry : @identity.IdentityEntry,
 ) -> @identity.IdentityManifest {
   let ids : Array[@identity.IdentityEntry] = []
@@ -12,13 +12,13 @@ fn replace_identity(
       ids.push(m.identities[i])
     }
   }
-  { ..m, identities: ids, manifest_sha256: m.manifest_sha256 }
+  { ..m, identities: ids, manifest_sha256: m.manifest_sha256, }
 }
 
 ///|
 fn drop_identity(
   m : @identity.IdentityManifest,
-  index : Int,
+  index : Int32,
 ) -> @identity.IdentityManifest {
   let ids : Array[@identity.IdentityEntry] = []
   for i in 0..<m.identities.length() {
@@ -26,7 +26,7 @@ fn drop_identity(
       ids.push(m.identities[i])
     }
   }
-  { ..m, identities: ids }
+  { ..m, identities: ids, }
 }
 
 ///|
@@ -72,7 +72,7 @@ test "status and id changes are incompatible" {
   let status_report = @identity.identity_compat_report(m, status_changed)
   assert_eq(status_report.status, "incompatible")
   assert_true(status_report.entries[0].changes.contains("status-changed"))
-  let id_changed = replace_identity(m, 0, { ..m.identities[0], id: "cost-v2" })
+  let id_changed = replace_identity(m, 0, { ..m.identities[0], id: "cost-v2", })
   let id_report = @identity.identity_compat_report(m, id_changed)
   assert_eq(id_report.status, "incompatible")
   assert_true(id_report.entries[0].changes.contains("id-changed"))
@@ -88,7 +88,9 @@ test "added identity is compatible, removed identity is not" {
   let backward = @identity.identity_compat_report(m, older)
   assert_eq(backward.status, "incompatible")
   assert_eq(backward.incompatible_entries, 1)
-  assert_true(backward.entries[backward.entries.length() - 1].changes.contains("removed"))
+  assert_true(
+    backward.entries[backward.entries.length() - 1].changes.contains("removed"),
+  )
 }
 
 ///|
@@ -135,7 +137,7 @@ test "compatibility JSON carries counts and nullable sides" {
 ///|
 fn drop_format(
   m : @identity.IdentityManifest,
-  index : Int,
+  index : Int32,
 ) -> @identity.IdentityManifest {
   let out : Array[@identity.FormatEntry] = []
   for i in 0..<m.formats.length() {
@@ -143,13 +145,13 @@ fn drop_format(
       out.push(m.formats[i])
     }
   }
-  { ..m, formats: out }
+  { ..m, formats: out, }
 }
 
 ///|
 fn replace_format(
   m : @identity.IdentityManifest,
-  index : Int,
+  index : Int32,
   entry : @identity.FormatEntry,
 ) -> @identity.IdentityManifest {
   let out : Array[@identity.FormatEntry] = []
@@ -160,13 +162,13 @@ fn replace_format(
       out.push(m.formats[i])
     }
   }
-  { ..m, formats: out }
+  { ..m, formats: out, }
 }
 
 ///|
 fn drop_adapter(
   m : @identity.IdentityManifest,
-  index : Int,
+  index : Int32,
 ) -> @identity.IdentityManifest {
   let out : Array[@identity.AdapterEntry] = []
   for i in 0..<m.adapters.length() {
@@ -174,13 +176,13 @@ fn drop_adapter(
       out.push(m.adapters[i])
     }
   }
-  { ..m, adapters: out }
+  { ..m, adapters: out, }
 }
 
 ///|
 fn replace_adapter(
   m : @identity.IdentityManifest,
-  index : Int,
+  index : Int32,
   entry : @identity.AdapterEntry,
 ) -> @identity.IdentityManifest {
   let out : Array[@identity.AdapterEntry] = []
@@ -191,7 +193,7 @@ fn replace_adapter(
       out.push(m.adapters[i])
     }
   }
-  { ..m, adapters: out }
+  { ..m, adapters: out, }
 }
 
 ///|
@@ -201,11 +203,15 @@ test "format removal is incompatible, format addition is allowed" {
   let forward = @identity.identity_compat_report(older, m)
   assert_eq(forward.status, "compatible")
   assert_eq(forward.incompatible_formats, 0)
-  assert_true(forward.formats[forward.formats.length() - 1].changes.contains("added"))
+  assert_true(
+    forward.formats[forward.formats.length() - 1].changes.contains("added"),
+  )
   let backward = @identity.identity_compat_report(m, older)
   assert_eq(backward.status, "incompatible")
   assert_eq(backward.incompatible_formats, 1)
-  assert_true(backward.formats[backward.formats.length() - 1].changes.contains("removed"))
+  assert_true(
+    backward.formats[backward.formats.length() - 1].changes.contains("removed"),
+  )
 }
 
 ///|
@@ -225,12 +231,14 @@ test "format purpose text does not change compatibility" {
 ///|
 test "adapter capability change is incompatible and names the field" {
   let m = @identity.identity_manifest()
-  let flipped = replace_adapter(m, 0, { ..m.adapters[0], memory_limit: true })
+  let flipped = replace_adapter(m, 0, { ..m.adapters[0], memory_limit: true, })
   let report = @identity.identity_compat_report(m, flipped)
   assert_eq(report.status, "incompatible")
   assert_eq(report.incompatible_adapters, 1)
   assert_true(report.adapters[0].changes.contains("capability-changed"))
-  assert_eq(report.adapters[0].changed_capabilities, ["memory_limit=false->true"])
+  assert_eq(report.adapters[0].changed_capabilities, [
+    "memory_limit=false->true",
+  ])
 }
 
 ///|
@@ -240,11 +248,17 @@ test "adapter removal is incompatible, adapter addition is allowed" {
   let forward = @identity.identity_compat_report(older, m)
   assert_eq(forward.status, "compatible")
   assert_eq(forward.incompatible_adapters, 0)
-  assert_true(forward.adapters[forward.adapters.length() - 1].changes.contains("added"))
+  assert_true(
+    forward.adapters[forward.adapters.length() - 1].changes.contains("added"),
+  )
   let backward = @identity.identity_compat_report(m, older)
   assert_eq(backward.status, "incompatible")
   assert_eq(backward.incompatible_adapters, 1)
-  assert_true(backward.adapters[backward.adapters.length() - 1].changes.contains("removed"))
+  assert_true(
+    backward.adapters[backward.adapters.length() - 1].changes.contains(
+      "removed",
+    ),
+  )
 }
 
 ///|

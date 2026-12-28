@@ -27,7 +27,8 @@ pub fn build_module(
   let name_bytes = @utf8.encode(export_name)
   let payload : Array[Byte] = []
   payload.push(b'\x01')
-  for b in @wasm.encode_uleb32(name_bytes.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(name_bytes.length().reinterpret_as_uint()).to_array() {
     payload.push(b)
   }
   for b in name_bytes.to_array() {
@@ -62,7 +63,8 @@ pub fn build_module(
 /// 追加一个节。
 fn push_section(res : Array[Byte], id : Byte, payload : Array[Byte]) -> Unit {
   res.push(id)
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -72,7 +74,10 @@ fn push_section(res : Array[Byte], id : Byte, payload : Array[Byte]) -> Unit {
 
 ///|
 /// 插桩 + 验证，返回验证报告。
-pub fn instrument_and_verify(body : Bytes, with_memory : Bool) -> @verify.VerifyReport raise {
+pub fn instrument_and_verify(
+  body : Bytes,
+  with_memory : Bool,
+) -> @verify.VerifyReport raise {
   let input = build_module(body, with_memory, false, "run")
   let out = @instrument.instrument(input, @instrument.Config::default())
   @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default())
@@ -83,7 +88,9 @@ pub fn instrument_and_verify(body : Bytes, with_memory : Bool) -> @verify.Verify
 #cfg(target="native")
 fn fixture_tmp(name : String) -> String {
   let dir = @env.get_env_var("TMPDIR").unwrap_or(
-    @env.get_env_var("TEMP").unwrap_or(@env.get_env_var("TMP").unwrap_or("/tmp")),
+    @env.get_env_var("TEMP").unwrap_or(
+      @env.get_env_var("TMP").unwrap_or("/tmp"),
+    ),
   )
   dir + "/" + name
 }

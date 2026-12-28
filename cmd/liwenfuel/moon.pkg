@@ -81,6 +81,7 @@ options(
     "v8_script.mbt": [ "native" ],
     "gc_check_graph.mbt": [ "native" ],
     "conform.mbt": [ "native" ],
+    "conform_wbtest.mbt": [ "native" ],
     "io.mbt": [ "native" ],
     "conformance.mbt": [ "native" ],
     "levels.mbt": [ "native" ],

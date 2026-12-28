@@ -143,8 +143,8 @@ async fn cmd_run_future(argv : Array[String]) -> Int32 {
   let (exec_code, raw) = run_v8_future_exec(job, outer, inner)
   if exec_code != 0 && raw == "" {
     return future_input_error(
-      opts, "engine-error", "FC-E006",
-      "the V8 future executor did not produce a report", 4,
+      opts, "engine-error", "FC-E006", "the V8 future executor did not produce a report",
+      4,
     )
   }
   let execution = try @future.parse_future_execution(raw) catch {
@@ -204,7 +204,8 @@ fn future_exit_code(report : @future.FutureReport) -> Int32 {
   }
   match report.class {
     "completed" | "cancelled" => 0
-    "start_fuel_exhausted" | "poll_fuel_exhausted" | "resume_fuel_exhausted" => 20
+    "start_fuel_exhausted" | "poll_fuel_exhausted" | "resume_fuel_exhausted" =>
+      20
     "start_unclassified_trap"
     | "poll_unclassified_trap"
     | "resume_unclassified_trap" => 22
@@ -293,9 +294,7 @@ async fn run_v8_future_exec(
   let inner_sha = @cert.sha256_hex(inner)
   let stage_dir = make_stage_dir("liwenfuel-future")
   if stage_dir == "" {
-    eprintln(
-      "cannot stage the future context: no unique temporary directory",
-    )
+    eprintln("cannot stage the future context: no unique temporary directory")
     return (4, "")
   }
   let outer_path = stage_dir + "/outer.wasm"
@@ -310,7 +309,9 @@ async fn run_v8_future_exec(
     eprintln("cannot write the staged inner module")
     return (4, "")
   }
-  let job_text = future_exec_job_json(job, outer_path, outer_sha, inner_path, inner_sha)
+  let job_text = future_exec_job_json(
+    job, outer_path, outer_sha, inner_path, inner_sha,
+  )
   let job_path = stage_dir + "/future.json"
   if !write_output_atomic(job_path, @utf8.encode(job_text), permission=0o600) {
     drop_stage_dir(stage_dir)

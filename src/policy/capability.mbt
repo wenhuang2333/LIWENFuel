@@ -16,10 +16,9 @@
 /// `field`、`module::field` 三者做精确或前缀匹配。
 pub fn default_nondet_import_patterns() -> Array[String] {
   [
-    "clock_time_get", "clock_res_get", "random_get", "environ_get",
-    "environ_sizes_get", "args_get", "args_sizes_get", "poll_oneoff",
-    "sock_*", "fd_write", "fd_read", "path_open", "proc_exit",
-    "wasi:random/*", "wasi:clocks/*",
+    "clock_time_get", "clock_res_get", "random_get", "environ_get", "environ_sizes_get",
+    "args_get", "args_sizes_get", "poll_oneoff", "sock_*", "fd_write", "fd_read",
+    "path_open", "proc_exit", "wasi:random/*", "wasi:clocks/*",
   ]
 }
 
@@ -27,13 +26,13 @@ pub fn default_nondet_import_patterns() -> Array[String] {
 /// 一个导入项的审计事实。
 pub(all) struct CapabilityAuditResult {
   /// 导入函数数量
-  imported_functions : Int
+  imported_functions : Int32
   /// 导入全局数量
-  imported_globals : Int
+  imported_globals : Int32
   /// 导入内存数量
-  imported_memories : Int
+  imported_memories : Int32
   /// 导入表数量
-  imported_tables : Int
+  imported_tables : Int32
   /// 是否存在 start 函数
   has_start : Bool
   /// 是否含任何浮点相关指令
@@ -60,7 +59,9 @@ fn import_kind_name(kind : Byte) -> String {
 ///|
 /// 导入全局是否为可变（描述符为 `valtype mutability`）。
 fn imported_global_is_mutable(imp : @wasm.Import) -> Bool {
-  imp.kind == 0x03 && imp.desc.length() >= 2 && imp.desc[imp.desc.length() - 1].to_int() == 0x01
+  imp.kind == 0x03 &&
+  imp.desc.length() >= 2 &&
+  imp.desc[imp.desc.length() - 1].to_int() == 0x01
 }
 
 ///|
@@ -96,7 +97,11 @@ fn wildcard_match(pattern : String, text : String) -> Bool {
 
 ///|
 /// 模式匹配：无 `*` 时做精确匹配，含 `*` 时做完整通配匹配。
-fn pattern_matches(pattern : String, module_name : String, field_name : String) -> Bool {
+fn pattern_matches(
+  pattern : String,
+  module_name : String,
+  field_name : String,
+) -> Bool {
   if pattern.length() == 0 {
     return false
   }
@@ -158,7 +163,8 @@ pub fn audit_capability(
     let qual = imp.module_name + "::" + imp.field_name
     let allow_denied = match cap {
       Some(c) =>
-        if c.allow_modules.length() > 0 && !c.allow_modules.contains(imp.module_name) {
+        if c.allow_modules.length() > 0 &&
+          !c.allow_modules.contains(imp.module_name) {
           true
         } else {
           false
@@ -182,14 +188,20 @@ pub fn audit_capability(
     match cap {
       Some(c) =>
         if hits_patterns(c.deny_patterns, imp.module_name, imp.field_name) {
-          raise PolicyError::CapabilityDenied("import '" + qual + "' matches deny_patterns")
+          raise PolicyError::CapabilityDenied(
+            "import '" + qual + "' matches deny_patterns",
+          )
         }
       None => ()
     }
     match det {
       Some(d) =>
         if d.reject_nondet_imports &&
-          hits_patterns(default_nondet_import_patterns(), imp.module_name, imp.field_name) {
+          hits_patterns(
+            default_nondet_import_patterns(),
+            imp.module_name,
+            imp.field_name,
+          ) {
           raise PolicyError::CapabilityDenied(
             "non-deterministic import '" + qual + "' rejected",
           )
@@ -199,7 +211,8 @@ pub fn audit_capability(
   }
   match cap {
     Some(c) =>
-      if c.max_imported_functions >= 0 && imported_functions > c.max_imported_functions {
+      if c.max_imported_functions >= 0 &&
+        imported_functions > c.max_imported_functions {
         raise PolicyError::CapabilityDenied(
           "imported functions " +
           imported_functions.to_string() +
@@ -221,17 +234,22 @@ pub fn audit_capability(
     None => ()
   }
   let forbid_mutable = (match cap {
-    Some(c) => c.forbid_mutable_imported_globals
-    None => false
-  }) || (match det {
-    Some(d) => d.reject_mutable_imported_globals
-    None => false
-  })
+      Some(c) => c.forbid_mutable_imported_globals
+      None => false
+    }) ||
+    (match det {
+      Some(d) => d.reject_mutable_imported_globals
+      None => false
+    })
   if forbid_mutable {
     for imp in mod.imports {
       if imported_global_is_mutable(imp) {
         raise PolicyError::CapabilityDenied(
-          "mutable imported global '" + imp.module_name + "::" + imp.field_name + "' is forbidden",
+          "mutable imported global '" +
+          imp.module_name +
+          "::" +
+          imp.field_name +
+          "' is forbidden",
         )
       }
     }
@@ -282,11 +300,11 @@ pub fn audit_capability(
 /// 规范导入摘要：逐行、无排序歧义，供 `capability_digest` 使用。
 fn capability_summary(
   imports : Array[String],
-  imported_functions : Int,
-  imported_globals : Int,
-  imported_memories : Int,
-  imported_tables : Int,
-  start : Int?,
+  imported_functions : Int32,
+  imported_globals : Int32,
+  imported_memories : Int32,
+  imported_tables : Int32,
+  start : Int32?,
   has_floats : Bool,
 ) -> String {
   let b = StringBuilder()
@@ -298,7 +316,9 @@ fn capability_summary(
   b.write_string("count|global|" + imported_globals.to_string() + "\n")
   b.write_string("count|memory|" + imported_memories.to_string() + "\n")
   b.write_string("count|table|" + imported_tables.to_string() + "\n")
-  b.write_string("has_start|" + (if start is Some(_) { "1" } else { "0" }) + "\n")
+  b.write_string(
+    "has_start|" + (if start is Some(_) { "1" } else { "0" }) + "\n",
+  )
   b.write_string("has_floats|" + (if has_floats { "1" } else { "0" }) + "\n")
   b.to_string()
 }

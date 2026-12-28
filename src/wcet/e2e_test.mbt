@@ -6,7 +6,9 @@
 ///|
 fn e2e_tmp(name : String) -> String {
   let dir = @env.get_env_var("TMPDIR").unwrap_or(
-    @env.get_env_var("TEMP").unwrap_or(@env.get_env_var("TMP").unwrap_or("/tmp")),
+    @env.get_env_var("TEMP").unwrap_or(
+      @env.get_env_var("TMP").unwrap_or("/tmp"),
+    ),
   )
   dir + "/" + name
 }
@@ -42,9 +44,14 @@ async fn e2e_node_available() -> Bool {
 async fn e2e_measure(wasm_path : String, fuel : Int64, arg : Int64) -> Int64 {
   let js = e2e_tmp("liwenfuel_wcet_e2e.js")
   @fs.write_bytes_to_file(js, @utf8.encode(e2e_harness()))
-  let (code, out) = try @process.collect_stdout("node", [
-    js, wasm_path, fuel.to_string(), arg.to_string(),
-  ]) catch {
+  let (code, out) = try
+    @process.collect_stdout("node", [
+      js,
+      wasm_path,
+      fuel.to_string(),
+      arg.to_string(),
+    ])
+  catch {
     _ => abort("node spawn failed")
   } noraise {
     r => r
@@ -64,20 +71,21 @@ async fn e2e_measure(wasm_path : String, fuel : Int64, arg : Int64) -> Int64 {
     end = end + 1
   }
   let digits = text[start:end].to_owned()
-  let after = @wcet.parse_poly(digits) catch {
+  let after = try @wcet.parse_poly(digits) catch {
     _ => abort("bad fuel output: " + digits)
   } noraise {
-    p => match @wcet.poly_const_value(p) {
-      Some(v) => v
-      None => abort("bad fuel output: " + digits)
-    }
+    p =>
+      match @wcet.poly_const_value(p) {
+        Some(v) => v
+        None => abort("bad fuel output: " + digits)
+      }
   }
   fuel - after
 }
 
 ///|
 async test "bound-v2 covers instrumented V8 fuel for a parameter loop" {
-  if !(e2e_node_available()) {
+  if !e2e_node_available() {
     println("skipped: node not available")
     return
   }
@@ -86,11 +94,11 @@ async test "bound-v2 covers instrumented V8 fuel for a parameter loop" {
     [wc_func_type([0x7F], [])],
     [0],
     -1,
-    [{ name: "run", kind: 0, index: 0 }],
+    [{ name: "run", kind: 0, index: 0, }],
     [body],
   )
   let report = @wcet.analyze_bound_v2(bytes, "run", [
-    { param_idx: 0, min: 0L, max: 100L },
+    { param_idx: 0, min: 0L, max: 100L, },
   ])
   assert_eq(report.status, "bounded")
   let poly_text = match report.fuel_poly {
@@ -99,7 +107,7 @@ async test "bound-v2 covers instrumented V8 fuel for a parameter loop" {
   }
   let poly = @wcet.parse_poly(poly_text)
   let arg = 37L
-  let mm : Map[Int, Int64] = Map([])
+  let mm : Map[Int32, Int64] = Map([])
   mm.set(0, arg)
   let bound = @wcet.eval_upper(poly, mm)
   let metered = @instrument.instrument(bytes, @instrument.Config::default())
@@ -112,7 +120,7 @@ async test "bound-v2 covers instrumented V8 fuel for a parameter loop" {
 
 ///|
 async test "bound-v2 covers instrumented V8 fuel for a constant loop" {
-  if !(e2e_node_available()) {
+  if !e2e_node_available() {
     println("skipped: node not available")
     return
   }
@@ -144,5 +152,8 @@ test "admit-v2 receipt fixture for the reference checker" {
   let receipt = @wcet.admit_v2(report, bytes, [], budget)
   assert_eq(receipt.decision, "admit")
   let path = e2e_tmp("liwenfuel_admit_v2_receipt.json")
-  @fs.write_bytes_to_file(path, @utf8.encode(@wcet.encode_admit_v2_json(receipt)))
+  @fs.write_bytes_to_file(
+    path,
+    @utf8.encode(@wcet.encode_admit_v2_json(receipt)),
+  )
 }

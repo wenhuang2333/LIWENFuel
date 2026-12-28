@@ -12,7 +12,7 @@ Generate after a gate run:
     python3 script/evidence_manifest.py --command "sh script/check.sh" --gate-exit 0
 
 Verify a manifest against the files on disk:
-    python3 script/evidence_manifest.py --verify docs/evidence/evidence-manifest.json
+    python3 script/evidence_manifest.py --verify _build/evidence/evidence-manifest.json
 """
 import argparse
 from collections import Counter
@@ -104,12 +104,12 @@ def git_state(root):
     _, branch = run(["git", "rev-parse", "--abbrev-ref", "HEAD"], root)
     trc, tag = run(["git", "describe", "--tags", "--exact-match"], root)
     _, status = run(["git", "status", "--porcelain"], root)
-    # docs/evidence/ 是门禁自己的输出目录：其中文件在生成清单时必然与
+    # _build/evidence/ 是门禁自己的输出目录：其中文件在生成清单时必然与
     # HEAD 不同。它们由 evidence[*].sha256 记录，不应把源码身份标成 dirty。
     def is_evidence_output(line):
         stripped = line.strip()
         path = stripped[2:].strip().strip('"') if len(stripped) > 2 else ""
-        return path.startswith("docs/evidence/")
+        return path.startswith("_build/evidence/")
     dirty_paths = [l for l in status.splitlines()
                    if l.strip() and not is_evidence_output(l)]
     return {
@@ -230,7 +230,7 @@ def validate_lia(root, errors):
 
 
 def validate_corpus(root, errors):
-    relative = "docs/evidence/corpus.json"
+    relative = "_build/evidence/corpus.json"
     report = load_report(root, relative, errors)
     if report is None:
         return None
@@ -288,7 +288,7 @@ def validate_corpus(root, errors):
 def validate_release_assets(root, summary, errors, source_commit=None):
     if not str(summary.get("release_assets", "")).startswith("ok"):
         return None, []
-    relative = "docs/evidence/release-assets.json"
+    relative = "_build/evidence/release-assets.json"
     document = load_report(root, relative, errors)
     if document is None:
         return None, []
@@ -296,7 +296,7 @@ def validate_release_assets(root, summary, errors, source_commit=None):
                   release_assets.verify(root, document, root / relative,
                                         expected_source=source_commit, check_worktree=True))
     assets = [asset for asset in document.get("assets", [])
-              if not asset.get("path", "").startswith("docs/evidence/")]
+              if not asset.get("path", "").startswith("_build/evidence/")]
     return {
         "path": relative,
         "asset_count": len(document.get("assets", [])),
@@ -320,14 +320,14 @@ EXCLUDED_EVIDENCE = {"evidence-manifest.json", "release-identity.json"}
 
 
 def evidence_files(root):
-    ev = root / "docs/evidence"
+    ev = root / "_build/evidence"
     rows = []
     for p in sorted(ev.rglob("*")):
         if not p.is_file() or p.relative_to(ev).as_posix() in EXCLUDED_EVIDENCE:
             continue
         st = p.stat()
         rows.append({
-            "path": str(p.relative_to(root)),
+            "path": p.relative_to(root).as_posix(),
             "bytes": st.st_size,
             "sha256": sha256_file(p),
             "mtime": datetime.fromtimestamp(st.st_mtime, timezone.utc).isoformat(),
@@ -351,7 +351,7 @@ def artifact_rows(root, assets):
 
 
 def build(root, command, gate_exit):
-    summary = parse_summary(root / "docs/evidence/check-summary.md")
+    summary = parse_summary(root / "_build/evidence/check-summary.md")
     source = git_state(root)
     reports, assets, report_errors = structured_reports(root, summary, source["git_sha"])
     manifest = {
@@ -363,7 +363,7 @@ def build(root, command, gate_exit):
         "gate": {
             "command": command,
             "exit_code": gate_exit,
-            "evidence": "docs/evidence/check-summary.md",
+            "evidence": "_build/evidence/check-summary.md",
         },
         "summary": summary,
         "report_validation": {"reports": reports, "errors": report_errors},
@@ -398,19 +398,19 @@ def verify(root, manifest_path):
             errors.append(f"{row['path']}: size mismatch")
     listed_evidence = {row["path"] for row in evidence if isinstance(row.get("path"), str)}
     listed_artifacts = {row["path"] for row in artifacts if isinstance(row.get("path"), str)}
-    on_disk = {str(p.relative_to(root)) for p in (root / "docs/evidence").rglob("*")
-               if p.is_file() and p.relative_to(root / "docs/evidence").as_posix() not in EXCLUDED_EVIDENCE}
+    on_disk = {p.relative_to(root).as_posix() for p in (root / "_build/evidence").rglob("*")
+               if p.is_file() and p.relative_to(root / "_build/evidence").as_posix() not in EXCLUDED_EVIDENCE}
     for missing in sorted(on_disk - listed_evidence):
         errors.append(f"{missing}: present on disk but absent from the manifest")
     for unexpected in sorted(listed_evidence - on_disk):
         errors.append(f"{unexpected}: evidence path is outside the current evidence inventory")
     if listed_evidence & listed_artifacts:
         errors.append("evidence and release artifact inventories overlap")
-    if any(not path.startswith("docs/evidence/") for path in listed_evidence):
+    if any(not path.startswith("_build/evidence/") for path in listed_evidence):
         errors.append("evidence inventory contains a non-evidence path")
-    if any(path.startswith("docs/evidence/") for path in listed_artifacts):
+    if any(path.startswith("_build/evidence/") for path in listed_artifacts):
         errors.append("release artifact inventory contains an evidence-directory path")
-    summary = parse_summary(root / "docs/evidence/check-summary.md")
+    summary = parse_summary(root / "_build/evidence/check-summary.md")
     reports, assets, report_errors = structured_reports(root, summary, m.get("source", {}).get("git_sha"))
     errors.extend(report_errors)
     expected_artifacts = {asset["path"] for asset in assets}
@@ -445,14 +445,14 @@ def main():
     if args.verify:
         return verify(root, Path(args.verify).resolve())
 
-    out = Path(args.out).resolve() if args.out else root / "docs/evidence/evidence-manifest.json"
+    out = Path(args.out).resolve() if args.out else root / "_build/evidence/evidence-manifest.json"
     manifest = build(root, args.command, args.gate_exit)
     if manifest["report_validation"]["errors"]:
         for error in manifest["report_validation"]["errors"]:
             print(f"  FAIL {error}", file=sys.stderr)
         return 1
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    out.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     print(f"  wrote {out.relative_to(root)} ({len(manifest['evidence'])} evidence file(s), "
           f"{len(manifest['release_artifacts'])} release artifact(s))")
     print(f"  source={manifest['source']['git_sha'][:12]} moonc={manifest['toolchain']['moonc']} dirty={manifest['source']['dirty']}")

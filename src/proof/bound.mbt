@@ -14,20 +14,20 @@ pub const BOUND_PROOF_FORMAT : String = "bound-v1"
 
 ///|
 /// 证明对象的资源上限。超过时属于 `resource-limit`，不是反例也不是通过。
-pub const BOUND_MAX_PARAMETERS : Int = 1000
+pub const BOUND_MAX_PARAMETERS : Int32 = 1000
 
 ///|
-pub const BOUND_MAX_LOOPS : Int = 1000
+pub const BOUND_MAX_LOOPS : Int32 = 1000
 
 ///|
-pub const BOUND_MAX_CALLS : Int = 10000
+pub const BOUND_MAX_CALLS : Int32 = 10000
 
 ///|
 /// 表达式与约束文本的上限，避免递归解析超出检查器资源。
-pub const BOUND_MAX_EXPRESSION_BYTES : Int = 16384
+pub const BOUND_MAX_EXPRESSION_BYTES : Int32 = 16384
 
 ///|
-pub const BOUND_MAX_CONSTRAINTS_BYTES : Int = 131072
+pub const BOUND_MAX_CONSTRAINTS_BYTES : Int32 = 131072
 
 ///|
 /// Bound Proof 绑定的制品与规则身份。
@@ -46,9 +46,9 @@ pub(all) struct BoundArtifact {
 ///|
 /// 证明声明的参数域。
 pub(all) struct BoundParameter {
-  index : Int
+  index : Int32
   wasm_type : String
-  bit_width : Int
+  bit_width : Int32
   interpretation : String
   minimum : Int64
   maximum : Int64
@@ -58,10 +58,10 @@ pub(all) struct BoundParameter {
 /// 一个可证明循环的声明。
 pub(all) struct BoundLoopProof {
   rule : String
-  func : Int
-  offset : Int
-  counter_param : Int
-  step : Int
+  func : Int32
+  offset : Int32
+  counter_param : Int32
+  step : Int32
   max_iterations : String
   max_over_domain : Int64
   zero_check_cost : Int64
@@ -71,9 +71,9 @@ pub(all) struct BoundLoopProof {
 ///|
 /// 一次直接调用的声明（调用方、模块内字节偏移、目标函数索引）。
 pub(all) struct BoundCall {
-  func : Int
-  offset : Int
-  target : Int
+  func : Int32
+  offset : Int32
+  target : Int32
 }
 
 ///|
@@ -123,8 +123,8 @@ pub fn parse_bound_proof(text : String) -> BoundProof raise ProofError {
   require_keys(
     top,
     [
-      "schema_version", "proposition", "format", "artifact", "claim",
-      "checker", "proof_sha256",
+      "schema_version", "proposition", "format", "artifact", "claim", "checker",
+      "proof_sha256",
     ],
     "proof",
   )
@@ -145,7 +145,11 @@ pub fn parse_bound_proof(text : String) -> BoundProof raise ProofError {
   let artifact = parse_bound_artifact(require_object(top, "artifact", "proof"))
   let claim = parse_bound_claim(require_object(top, "claim", "proof"))
   let checker = require_object(top, "checker", "proof")
-  require_keys(checker, ["analysis_rule", "shared_tcb", "assumptions"], "checker")
+  require_keys(
+    checker,
+    ["analysis_rule", "shared_tcb", "assumptions"],
+    "checker",
+  )
   let analysis_rule = require_string(checker, "analysis_rule", "checker")
   if analysis_rule != BOUND_PROOF_FORMAT {
     raise ProofError::ProofUnsupported(
@@ -161,16 +165,21 @@ pub fn parse_bound_proof(text : String) -> BoundProof raise ProofError {
     match item {
       String(s) =>
         if s == "" {
-          raise ProofError::ProofMalformed("checker.shared_tcb contains an empty entry")
+          raise ProofError::ProofMalformed(
+            "checker.shared_tcb contains an empty entry",
+          )
         } else {
           shared_tcb.push(s)
         }
-      _ => raise ProofError::ProofMalformed("checker.shared_tcb must contain strings")
+      _ =>
+        raise ProofError::ProofMalformed(
+          "checker.shared_tcb must contain strings",
+        )
     }
   }
   let expected_tcb = [
-    "cost-v1", "second-decode-v1", "second-cost-v1", "second-shape-v1",
-    "second-expr-v1", "second-sha256-v1",
+    "cost-v1", "second-decode-v1", "second-cost-v1", "second-shape-v1", "second-expr-v1",
+    "second-sha256-v1",
   ]
   if shared_tcb.length() != expected_tcb.length() {
     raise ProofError::ProofMalformed(
@@ -197,13 +206,14 @@ pub fn parse_bound_proof(text : String) -> BoundProof raise ProofError {
 }
 
 ///|
-fn parse_bound_artifact(fields : Map[String, Json]) -> BoundArtifact raise ProofError {
+fn parse_bound_artifact(
+  fields : Map[String, Json],
+) -> BoundArtifact raise ProofError {
   require_keys(
     fields,
     [
-      "cost_model_id", "rule_id", "rule_sha256", "ruleset_sha256",
-      "support_profile", "support_profile_sha256", "abi_version", "abi_sha256",
-      "original_sha256",
+      "cost_model_id", "rule_id", "rule_sha256", "ruleset_sha256", "support_profile",
+      "support_profile_sha256", "abi_version", "abi_sha256", "original_sha256",
     ],
     "artifact",
   )
@@ -213,7 +223,9 @@ fn parse_bound_artifact(fields : Map[String, Json]) -> BoundArtifact raise Proof
     rule_sha256: require_hex64(fields, "rule_sha256", "artifact"),
     ruleset_sha256: require_hex64(fields, "ruleset_sha256", "artifact"),
     support_profile: require_string(fields, "support_profile", "artifact"),
-    support_profile_sha256: require_hex64(fields, "support_profile_sha256", "artifact"),
+    support_profile_sha256: require_hex64(
+      fields, "support_profile_sha256", "artifact",
+    ),
     abi_version: require_string(fields, "abi_version", "artifact"),
     abi_sha256: require_hex64(fields, "abi_sha256", "artifact"),
     original_sha256: require_hex64(fields, "original_sha256", "artifact"),
@@ -225,9 +237,9 @@ fn parse_bound_claim(fields : Map[String, Json]) -> BoundClaim raise ProofError 
   require_keys(
     fields,
     [
-      "export", "bound_type", "expression", "expression_hash", "constraints",
-      "constraint_hash", "verification_level", "precondition_enforced",
-      "parameters", "loop_proofs", "calls",
+      "export", "bound_type", "expression", "expression_hash", "constraints", "constraint_hash",
+      "verification_level", "precondition_enforced", "parameters", "loop_proofs",
+      "calls",
     ],
     "claim",
   )
@@ -267,22 +279,22 @@ fn parse_bound_claim(fields : Map[String, Json]) -> BoundClaim raise ProofError 
   let parameters = require_array(fields, "parameters", "claim")
   if parameters.length() > BOUND_MAX_PARAMETERS {
     raise ProofError::ProofResourceLimit(
-      "claim has more than " +
-      BOUND_MAX_PARAMETERS.to_string() +
-      " parameters",
+      "claim has more than " + BOUND_MAX_PARAMETERS.to_string() + " parameters",
     )
   }
   let parameter_list : Array[BoundParameter] = []
   for item in parameters {
     let f = match item {
       Object(inner) => inner
-      _ => raise ProofError::ProofMalformed("claim.parameters entry is not an object")
+      _ =>
+        raise ProofError::ProofMalformed(
+          "claim.parameters entry is not an object",
+        )
     }
     require_keys(
       f,
       [
-        "index", "wasm_type", "bit_width", "interpretation", "minimum",
-        "maximum",
+        "index", "wasm_type", "bit_width", "interpretation", "minimum", "maximum",
       ],
       "claim.parameters entry",
     )
@@ -294,7 +306,9 @@ fn parse_bound_claim(fields : Map[String, Json]) -> BoundClaim raise ProofError 
     if bit_width != 32 {
       raise ProofError::ProofMalformed("claim.parameters.bit_width must be 32")
     }
-    let interpretation = require_string(f, "interpretation", "claim.parameters entry")
+    let interpretation = require_string(
+      f, "interpretation", "claim.parameters entry",
+    )
     if interpretation != "unsigned" {
       raise ProofError::ProofMalformed(
         "claim.parameters.interpretation must be unsigned",
@@ -319,13 +333,16 @@ fn parse_bound_claim(fields : Map[String, Json]) -> BoundClaim raise ProofError 
   for item in loops {
     let f = match item {
       Object(inner) => inner
-      _ => raise ProofError::ProofMalformed("claim.loop_proofs entry is not an object")
+      _ =>
+        raise ProofError::ProofMalformed(
+          "claim.loop_proofs entry is not an object",
+        )
     }
     require_keys(
       f,
       [
-        "rule", "func", "offset", "counter_param", "step", "max_iterations",
-        "max_over_domain", "zero_check_cost", "iteration_cost",
+        "rule", "func", "offset", "counter_param", "step", "max_iterations", "max_over_domain",
+        "zero_check_cost", "iteration_cost",
       ],
       "claim.loop_proofs entry",
     )
@@ -335,10 +352,18 @@ fn parse_bound_claim(fields : Map[String, Json]) -> BoundClaim raise ProofError 
       offset: require_int(f, "offset", "claim.loop_proofs entry"),
       counter_param: require_int(f, "counter_param", "claim.loop_proofs entry"),
       step: require_signed_int(f, "step", "claim.loop_proofs entry"),
-      max_iterations: require_string(f, "max_iterations", "claim.loop_proofs entry"),
-      max_over_domain: require_i64(f, "max_over_domain", "claim.loop_proofs entry"),
-      zero_check_cost: require_i64(f, "zero_check_cost", "claim.loop_proofs entry"),
-      iteration_cost: require_i64(f, "iteration_cost", "claim.loop_proofs entry"),
+      max_iterations: require_string(
+        f, "max_iterations", "claim.loop_proofs entry",
+      ),
+      max_over_domain: require_i64(
+        f, "max_over_domain", "claim.loop_proofs entry",
+      ),
+      zero_check_cost: require_i64(
+        f, "zero_check_cost", "claim.loop_proofs entry",
+      ),
+      iteration_cost: require_i64(
+        f, "iteration_cost", "claim.loop_proofs entry",
+      ),
     })
   }
   let calls = require_array(fields, "calls", "claim")
@@ -351,7 +376,8 @@ fn parse_bound_claim(fields : Map[String, Json]) -> BoundClaim raise ProofError 
   for item in calls {
     let f = match item {
       Object(inner) => inner
-      _ => raise ProofError::ProofMalformed("claim.calls entry is not an object")
+      _ =>
+        raise ProofError::ProofMalformed("claim.calls entry is not an object")
     }
     require_keys(f, ["func", "offset", "target"], "claim.calls entry")
     call_list.push({
@@ -380,30 +406,58 @@ fn parse_bound_claim(fields : Map[String, Json]) -> BoundClaim raise ProofError 
 pub fn BoundProof::canonical_body(self : BoundProof) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
-  b.write_string("  \"schema_version\": " + json_q(PROOF_SCHEMA_VERSION) + ",\n")
+  b.write_string(
+    "  \"schema_version\": " + json_q(PROOF_SCHEMA_VERSION) + ",\n",
+  )
   b.write_string("  \"proposition\": \"bound\",\n")
   b.write_string("  \"format\": " + json_q(BOUND_PROOF_FORMAT) + ",\n")
   b.write_string("  \"artifact\": {\n")
-  b.write_string("    \"cost_model_id\": " + json_q(self.artifact.cost_model_id) + ",\n")
-  b.write_string("    \"rule_id\": " + json_q(self.artifact.rule_id) + ",\n")
-  b.write_string("    \"rule_sha256\": " + json_q(self.artifact.rule_sha256) + ",\n")
-  b.write_string("    \"ruleset_sha256\": " + json_q(self.artifact.ruleset_sha256) + ",\n")
-  b.write_string("    \"support_profile\": " + json_q(self.artifact.support_profile) + ",\n")
   b.write_string(
-    "    \"support_profile_sha256\": " + json_q(self.artifact.support_profile_sha256) + ",\n",
+    "    \"cost_model_id\": " + json_q(self.artifact.cost_model_id) + ",\n",
   )
-  b.write_string("    \"abi_version\": " + json_q(self.artifact.abi_version) + ",\n")
-  b.write_string("    \"abi_sha256\": " + json_q(self.artifact.abi_sha256) + ",\n")
-  b.write_string("    \"original_sha256\": " + json_q(self.artifact.original_sha256) + "\n")
+  b.write_string("    \"rule_id\": " + json_q(self.artifact.rule_id) + ",\n")
+  b.write_string(
+    "    \"rule_sha256\": " + json_q(self.artifact.rule_sha256) + ",\n",
+  )
+  b.write_string(
+    "    \"ruleset_sha256\": " + json_q(self.artifact.ruleset_sha256) + ",\n",
+  )
+  b.write_string(
+    "    \"support_profile\": " + json_q(self.artifact.support_profile) + ",\n",
+  )
+  b.write_string(
+    "    \"support_profile_sha256\": " +
+    json_q(self.artifact.support_profile_sha256) +
+    ",\n",
+  )
+  b.write_string(
+    "    \"abi_version\": " + json_q(self.artifact.abi_version) + ",\n",
+  )
+  b.write_string(
+    "    \"abi_sha256\": " + json_q(self.artifact.abi_sha256) + ",\n",
+  )
+  b.write_string(
+    "    \"original_sha256\": " + json_q(self.artifact.original_sha256) + "\n",
+  )
   b.write_string("  },\n")
   b.write_string("  \"claim\": {\n")
   b.write_string("    \"export\": " + json_q(self.claim.export_name) + ",\n")
   b.write_string("    \"bound_type\": " + json_q(self.claim.bound_type) + ",\n")
   b.write_string("    \"expression\": " + json_q(self.claim.expression) + ",\n")
-  b.write_string("    \"expression_hash\": " + json_q(self.claim.expression_hash) + ",\n")
-  b.write_string("    \"constraints\": " + json_q(self.claim.constraints) + ",\n")
-  b.write_string("    \"constraint_hash\": " + json_q(self.claim.constraint_hash) + ",\n")
-  b.write_string("    \"verification_level\": " + json_q(self.claim.verification_level) + ",\n")
+  b.write_string(
+    "    \"expression_hash\": " + json_q(self.claim.expression_hash) + ",\n",
+  )
+  b.write_string(
+    "    \"constraints\": " + json_q(self.claim.constraints) + ",\n",
+  )
+  b.write_string(
+    "    \"constraint_hash\": " + json_q(self.claim.constraint_hash) + ",\n",
+  )
+  b.write_string(
+    "    \"verification_level\": " +
+    json_q(self.claim.verification_level) +
+    ",\n",
+  )
   b.write_string("    \"precondition_enforced\": false,\n")
   b.write_string("    \"parameters\": [")
   let mut pi = 0
@@ -437,7 +491,9 @@ pub fn BoundProof::canonical_body(self : BoundProof) -> String {
     b.write_string(", \"max_iterations\": " + json_q(p.max_iterations))
     b.write_string(", \"max_over_domain\": " + p.max_over_domain.to_string())
     b.write_string(", \"zero_check_cost\": " + p.zero_check_cost.to_string())
-    b.write_string(", \"iteration_cost\": " + p.iteration_cost.to_string() + " }")
+    b.write_string(
+      ", \"iteration_cost\": " + p.iteration_cost.to_string() + " }",
+    )
     li = li + 1
   }
   if li > 0 {
@@ -492,7 +548,7 @@ pub fn BoundProof::to_json(self : BoundProof) -> String {
 /// 给证明对象封上内容摘要。
 pub fn BoundProof::seal(self : BoundProof) -> BoundProof {
   let id = @cert.sha256_hex(@utf8.encode(self.canonical_body()))
-  { ..self, proof_sha256: id }
+  { ..self, proof_sha256: id, }
 }
 
 ///|
@@ -510,7 +566,7 @@ pub fn prove_bound(
     None => raise ProveError::ProveError("export not found: " + export_name)
   }
   let param_types = second_param_types(m, fi)
-  validate_bound_constraints(param_types, constraints) catch {
+  try validate_bound_constraints(param_types, constraints) catch {
     ProveError::ProveError(msg) => raise ProveError::ProveError(msg)
   } noraise {
     _ => ()
@@ -519,23 +575,27 @@ pub fn prove_bound(
   let memo : Array[@symbolic.SymShape?] = Array::make(m.codes.length(), None)
   let visiting : Array[Bool] = Array::make(m.codes.length(), false)
   let shape = try @symbolic.analyse_sym_shape(m, cm, fi, memo, visiting) catch {
-    e => raise ProveError::ProveError(
-      "cannot derive a bound: " + @symbolic.describe_sym(e),
-    )
+    e =>
+      raise ProveError::ProveError(
+        "cannot derive a bound: " + @symbolic.describe_sym(e),
+      )
   } noraise {
     s => s
   }
   let expr = shape.expression()
   // 参数域取表达式实际用到的参数与调用方约束的交集。
-  let domain = prepare_bound_domain(param_types, constraints, @symbolic.expr_params(expr)) catch {
+  let domain = try
+    prepare_bound_domain(param_types, constraints, @symbolic.expr_params(expr))
+  catch {
     ProveError::ProveError(msg) => raise ProveError::ProveError(msg)
   } noraise {
     d => d
   }
   let max_value = try expr.eval(domain.max_args) catch {
-    _ => raise ProveError::ProveError(
-      "expression overflows within the parameter domain",
-    )
+    _ =>
+      raise ProveError::ProveError(
+        "expression overflows within the parameter domain",
+      )
   } noraise {
     v => v
   }
@@ -561,9 +621,10 @@ pub fn prove_bound(
   let loops : Array[BoundLoopProof] = []
   for lp in shape.loops {
     let max = try lp.iterations.eval(domain.max_args) catch {
-      _ => raise ProveError::ProveError(
-        "loop iteration limit overflows within the parameter domain",
-      )
+      _ =>
+        raise ProveError::ProveError(
+          "loop iteration limit overflows within the parameter domain",
+        )
     } noraise {
       v => v
     }
@@ -593,7 +654,7 @@ pub fn prove_bound(
       original_sha256: @cert.sha256_hex(original),
     },
     claim: {
-      export_name: export_name,
+      export_name,
       bound_type: claim.bound_type,
       expression: claim.expression,
       expression_hash: claim.expression_hash,
@@ -607,11 +668,7 @@ pub fn prove_bound(
     },
     analysis_rule: BOUND_PROOF_FORMAT,
     shared_tcb: [
-      "cost-v1",
-      "second-decode-v1",
-      "second-cost-v1",
-      "second-shape-v1",
-      "second-expr-v1",
+      "cost-v1", "second-decode-v1", "second-cost-v1", "second-shape-v1", "second-expr-v1",
       "second-sha256-v1",
     ],
     assumptions: bound_assumptions(),
@@ -639,7 +696,9 @@ fn validate_bound_constraints(
     }
     if c.lo < 0L || c.hi > 4294967295L || c.lo > c.hi {
       raise ProveError::ProveError(
-        "constraint n" + c.param_index.to_string() + " is outside the u32 domain",
+        "constraint n" +
+        c.param_index.to_string() +
+        " is outside the u32 domain",
       )
     }
   }
@@ -805,7 +864,7 @@ fn bound_unknown(
 ///|
 fn bound_counterexample(
   code : String,
-  func : Int,
+  func : Int32,
   message : String,
   proof_sha : String,
   original_sha : String,
@@ -881,7 +940,7 @@ pub fn check_bound(proof : BoundProof, original : Bytes) -> ProofCheck {
       passed,
     )
   }
-  let expr = second_parse_expr(proof.claim.expression) catch {
+  let expr = try second_parse_expr(proof.claim.expression) catch {
     _ =>
       return bound_counterexample(
         "PR-202",
@@ -946,11 +1005,9 @@ pub fn check_bound(proof : BoundProof, original : Bytes) -> ProofCheck {
       passed,
     )
   }
-  let domain = second_prepare_domain(
-    param_types,
-    constraints,
-    second_expr_params(expr),
-  ) catch {
+  let domain = try
+    second_prepare_domain(param_types, constraints, second_expr_params(expr))
+  catch {
     SecondShapeError::SecondUnsupported(msg) =>
       return bound_counterexample(
         "PR-203",
@@ -987,9 +1044,7 @@ pub fn check_bound(proof : BoundProof, original : Bytes) -> ProofCheck {
       return bound_counterexample(
         "PR-203",
         -1,
-        "parameter entry " +
-        i.to_string() +
-        " does not match the claim domain",
+        "parameter entry " + i.to_string() + " does not match the claim domain",
         proof.proof_sha256,
         original_sha,
         passed,
@@ -1087,7 +1142,8 @@ pub fn check_bound(proof : BoundProof, original : Bytes) -> ProofCheck {
   for i in 0..<shape.loops.length() {
     let lp = shape.loops[i]
     let claimed = proof.claim.loop_proofs[i]
-    if claimed.rule != "i32-u32-countdown-v1" || claimed.step != -1 ||
+    if claimed.rule != "i32-u32-countdown-v1" ||
+      claimed.step != -1 ||
       claimed.func != lp.func.to_int() ||
       claimed.offset != lp.offset.to_int() ||
       claimed.counter_param != lp.counter ||
@@ -1097,7 +1153,9 @@ pub fn check_bound(proof : BoundProof, original : Bytes) -> ProofCheck {
       return bound_counterexample(
         "PR-204",
         lp.func.to_int(),
-        "loop proof " + i.to_string() + " does not match the derived countdown rule",
+        "loop proof " +
+        i.to_string() +
+        " does not match the derived countdown rule",
         proof.proof_sha256,
         original_sha,
         passed,
@@ -1229,4 +1287,3 @@ pub fn check_bound(proof : BoundProof, original : Bytes) -> ProofCheck {
     checks: passed,
   }
 }
-

@@ -16,11 +16,11 @@ fn param_admit_fixture() -> (@wcet.BoundV2Report, Bytes) raise @wcet.WcetError {
     [wc_func_type([0x7F], [])],
     [0],
     -1,
-    [{ name: "run", kind: 0, index: 0 }],
+    [{ name: "run", kind: 0, index: 0, }],
     [body],
   )
   let report = @wcet.analyze_bound_v2(bytes, "run", [
-    { param_idx: 0, min: 0L, max: 1000L },
+    { param_idx: 0, min: 0L, max: 1000L, },
   ])
   (report, bytes)
 }
@@ -131,7 +131,7 @@ test "admit-v2 rejects an unbounded report" {
     [wc_func_type([0x7F], [])],
     [0],
     -1,
-    [{ name: "run", kind: 0, index: 0 }],
+    [{ name: "run", kind: 0, index: 0, }],
     [body],
   )
   let report = @wcet.analyze_bound_v2(bytes, "run", [])
@@ -150,12 +150,12 @@ test "admit-v2 JSON emits the reference checker field names" {
   let (report, bytes) = loop_admit_fixture()
   let a = @wcet.admit_v2(report, bytes, [], exact_budget(report))
   let text = @wcet.encode_admit_v2_json(a)
-  for key in [
-    "\"schema_version\": \"admit-v2\"", "\"export\": \"run\"",
-    "\"orig_sha256\"", "\"args\": []", "\"budget_fuel\"", "\"budget_depth\"",
-    "\"budget_mem_pages\"", "\"req_fuel\"", "\"req_depth\"", "\"req_mem_pages\"",
-    "\"decision\": \"admit\"",
-  ] {
+  for
+    key in [
+      "\"schema_version\": \"admit-v2\"", "\"export\": \"run\"", "\"orig_sha256\"",
+      "\"args\": []", "\"budget_fuel\"", "\"budget_depth\"", "\"budget_mem_pages\"",
+      "\"req_fuel\"", "\"req_depth\"", "\"req_mem_pages\"", "\"decision\": \"admit\"",
+    ] {
     assert_true(text.contains(key))
   }
 }
@@ -181,7 +181,7 @@ test "admit-v2 rejects a report without a numeric memory bound" {
     [wc_func_type([0x7F], [])],
     [0],
     1,
-    [{ name: "run", kind: 0, index: 0 }],
+    [{ name: "run", kind: 0, index: 0, }],
     [body],
   )
   let report = @wcet.analyze_bound_v2(bytes, "run", [])
@@ -206,7 +206,7 @@ test "admit-v2 rejects a report without a numeric memory bound" {
 /// CV-19 回归：bounded 报告同时缺少 fuel_poly 与 fuel_upper 时必须拒收。
 test "cv19: admit-v2 rejects bounded report missing both fuel_poly and fuel_upper" {
   let (report, bytes) = loop_admit_fixture()
-  let forged = { ..report, fuel_poly: None, fuel_upper: None }
+  let forged = { ..report, fuel_poly: None, fuel_upper: None, }
   let a = @wcet.admit_v2(forged, bytes, [], {
     fuel: 1000000L,
     depth: 10,

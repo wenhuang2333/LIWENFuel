@@ -81,7 +81,7 @@ fn completed_execution() -> @stream.StreamExecution {
       reading("poll", 1, 85L, 80L, Some(0), false, "completed", Some(1)),
       reading("poll", 2, 80L, 75L, Some(0), false, "completed", Some(2)),
     ],
-    waits: [{ after_frame: 1, kind: "host-wait", charged_fuel: 0L }],
+    waits: [{ after_frame: 1, kind: "host-wait", charged_fuel: 0L, }],
     events: [],
     engine_version: "test",
   }
@@ -100,7 +100,9 @@ fn status_of(report : @stream.StreamReport, id : String) -> String {
 ///|
 test "settles a completed stream continuation" {
   let report = @stream.settle_stream(
-    sample_job(), sample_artifact(), completed_execution(),
+    sample_job(),
+    sample_artifact(),
+    completed_execution(),
   )
   assert_eq(report.result, "completed")
   assert_eq(report.class, "completed")
@@ -123,7 +125,9 @@ test "settles a completed stream continuation" {
 ///|
 test "assigns each frame to its owning module" {
   let report = @stream.settle_stream(
-    sample_job(), sample_artifact(), completed_execution(),
+    sample_job(),
+    sample_artifact(),
+    completed_execution(),
   )
   assert_eq(report.frames[0].owner, "outer")
   assert_eq(report.frames[0].export_name, "start")
@@ -150,8 +154,8 @@ fn cancelled_execution() -> @stream.StreamExecution {
     ],
     waits: [],
     events: [
-      { after_frame: 1, kind: "cancel", charged_fuel: 0L },
-      { after_frame: 1, kind: "release", charged_fuel: 0L },
+      { after_frame: 1, kind: "cancel", charged_fuel: 0L, },
+      { after_frame: 1, kind: "release", charged_fuel: 0L, },
     ],
     engine_version: "test",
   }
@@ -159,8 +163,12 @@ fn cancelled_execution() -> @stream.StreamExecution {
 
 ///|
 test "settles a cancelled stream with one release" {
-  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true }
-  let report = @stream.settle_stream(job, sample_artifact(), cancelled_execution())
+  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true, }
+  let report = @stream.settle_stream(
+    job,
+    sample_artifact(),
+    cancelled_execution(),
+  )
   assert_eq(report.result, "cancelled")
   assert_eq(report.class, "cancelled")
   assert_eq(report.closed, Some(false))
@@ -178,12 +186,12 @@ test "settles a cancelled stream with one release" {
 
 ///|
 test "rejects a cancelled stream without a cancellation event" {
-  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true }
+  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true, }
   let exec = cancelled_execution()
   let events : Array[@stream.StreamEvent] = [
-    { after_frame: 1, kind: "release", charged_fuel: 0L },
+    { after_frame: 1, kind: "release", charged_fuel: 0L, },
   ]
-  let exec = { ..exec, events }
+  let exec = { ..exec, events, }
   let report = @stream.settle_stream(job, sample_artifact(), exec)
   assert_eq(status_of(report, "SV-606"), "fail")
   assert_eq(report.claim, "none")
@@ -191,7 +199,7 @@ test "rejects a cancelled stream without a cancellation event" {
 
 ///|
 test "rejects a cancellation at the wrong poll" {
-  let job = { ..sample_job(), cancel_after_pending: Some(2), release: true }
+  let job = { ..sample_job(), cancel_after_pending: Some(2), release: true, }
   let exec : @stream.StreamExecution = {
     ok: true,
     stage: None,
@@ -205,8 +213,8 @@ test "rejects a cancellation at the wrong poll" {
       reading("poll", 2, 80L, 75L, Some(0), false, "completed", Some(2)),
     ],
     waits: [
-      { after_frame: 1, kind: "host-wait", charged_fuel: 0L },
-      { after_frame: 2, kind: "host-wait", charged_fuel: 0L },
+      { after_frame: 1, kind: "host-wait", charged_fuel: 0L, },
+      { after_frame: 2, kind: "host-wait", charged_fuel: 0L, },
     ],
     events: [],
     engine_version: "test",
@@ -218,13 +226,13 @@ test "rejects a cancellation at the wrong poll" {
 
 ///|
 test "rejects a charged cancellation and release" {
-  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true }
+  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true, }
   let exec = cancelled_execution()
   let events : Array[@stream.StreamEvent] = [
-    { after_frame: 1, kind: "cancel", charged_fuel: 1L },
-    { after_frame: 1, kind: "release", charged_fuel: 2L },
+    { after_frame: 1, kind: "cancel", charged_fuel: 1L, },
+    { after_frame: 1, kind: "release", charged_fuel: 2L, },
   ]
-  let exec = { ..exec, events }
+  let exec = { ..exec, events, }
   let report = @stream.settle_stream(job, sample_artifact(), exec)
   assert_eq(status_of(report, "SV-606"), "fail")
   assert_eq(status_of(report, "SV-607"), "fail")
@@ -233,34 +241,39 @@ test "rejects a charged cancellation and release" {
 
 ///|
 test "rejects a release that is not attached to the final frame" {
-  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true }
+  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true, }
   let exec = cancelled_execution()
   let events : Array[@stream.StreamEvent] = [
-    { after_frame: 1, kind: "cancel", charged_fuel: 0L },
-    { after_frame: 0, kind: "release", charged_fuel: 0L },
+    { after_frame: 1, kind: "cancel", charged_fuel: 0L, },
+    { after_frame: 0, kind: "release", charged_fuel: 0L, },
   ]
-  let exec = { ..exec, events }
+  let exec = { ..exec, events, }
   let report = @stream.settle_stream(job, sample_artifact(), exec)
   assert_eq(status_of(report, "SV-607"), "fail")
 }
 
 ///|
 test "rejects an unrequested release event" {
-  let report = @stream.settle_stream(
-    sample_job(),
-    sample_artifact(),
-    {
-      ..completed_execution(),
-      events: [{ after_frame: 3, kind: "release", charged_fuel: 0L }],
-    },
-  )
+  let report = @stream.settle_stream(sample_job(), sample_artifact(), {
+    ..completed_execution(),
+    events: [{ after_frame: 3, kind: "release", charged_fuel: 0L, }],
+  })
   assert_eq(status_of(report, "SV-607"), "fail")
 }
 
 ///|
 test "rejects a budget reset between polls" {
   let exec = completed_execution()
-  exec.frames[2] = reading("poll", 1, 86L, 80L, Some(0), false, "completed", Some(1))
+  exec.frames[2] = reading(
+    "poll",
+    1,
+    86L,
+    80L,
+    Some(0),
+    false,
+    "completed",
+    Some(1),
+  )
   let report = @stream.settle_stream(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "SV-601"), "fail")
   assert_eq(report.ledger, "incomplete")
@@ -271,7 +284,16 @@ test "rejects a budget reset between polls" {
 ///|
 test "rejects a terminal frame before the end" {
   let exec = completed_execution()
-  exec.frames[2] = reading("poll", 1, 85L, 0L, Some(1), true, "fuel_exhausted", None)
+  exec.frames[2] = reading(
+    "poll",
+    1,
+    85L,
+    0L,
+    Some(1),
+    true,
+    "fuel_exhausted",
+    None,
+  )
   let report = @stream.settle_stream(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "SV-602"), "fail")
 }
@@ -279,9 +301,36 @@ test "rejects a terminal frame before the end" {
 ///|
 test "results derived from a closed poll" {
   let exec = completed_execution()
-  exec.frames[1] = reading("poll", 0, 90L, 85L, Some(0), false, "completed", Some(2))
-  exec.frames[2] = reading("poll", 1, 85L, 80L, Some(0), false, "completed", Some(1))
-  exec.frames[3] = reading("poll", 2, 80L, 75L, Some(0), false, "completed", Some(2))
+  exec.frames[1] = reading(
+    "poll",
+    0,
+    90L,
+    85L,
+    Some(0),
+    false,
+    "completed",
+    Some(2),
+  )
+  exec.frames[2] = reading(
+    "poll",
+    1,
+    85L,
+    80L,
+    Some(0),
+    false,
+    "completed",
+    Some(1),
+  )
+  exec.frames[3] = reading(
+    "poll",
+    2,
+    80L,
+    75L,
+    Some(0),
+    false,
+    "completed",
+    Some(2),
+  )
   let report = @stream.settle_stream(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "SV-603"), "fail")
   assert_eq(report.claim, "none")
@@ -290,7 +339,16 @@ test "results derived from a closed poll" {
 ///|
 test "rejects a completed stream without a closed poll" {
   let exec = completed_execution()
-  exec.frames[3] = reading("poll", 2, 80L, 75L, Some(0), false, "completed", Some(1))
+  exec.frames[3] = reading(
+    "poll",
+    2,
+    80L,
+    75L,
+    Some(0),
+    false,
+    "completed",
+    Some(1),
+  )
   let report = @stream.settle_stream(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "SV-603"), "fail")
   assert_eq(report.items, Some(2))
@@ -301,8 +359,26 @@ test "rejects a completed stream without a closed poll" {
 ///|
 test "rejects a close before the final frame" {
   let exec = completed_execution()
-  exec.frames[2] = reading("poll", 1, 85L, 80L, Some(0), false, "completed", Some(2))
-  exec.frames[3] = reading("poll", 2, 80L, 75L, Some(0), false, "completed", Some(2))
+  exec.frames[2] = reading(
+    "poll",
+    1,
+    85L,
+    80L,
+    Some(0),
+    false,
+    "completed",
+    Some(2),
+  )
+  exec.frames[3] = reading(
+    "poll",
+    2,
+    80L,
+    75L,
+    Some(0),
+    false,
+    "completed",
+    Some(2),
+  )
   let report = @stream.settle_stream(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "SV-603"), "fail")
 }
@@ -310,7 +386,16 @@ test "rejects a close before the final frame" {
 ///|
 test "rejects a completed poll without a poll result" {
   let exec = completed_execution()
-  exec.frames[1] = reading("poll", 0, 90L, 85L, Some(0), false, "completed", None)
+  exec.frames[1] = reading(
+    "poll",
+    0,
+    90L,
+    85L,
+    Some(0),
+    false,
+    "completed",
+    None,
+  )
   let report = @stream.settle_stream(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "SV-602"), "fail")
 }
@@ -318,7 +403,7 @@ test "rejects a completed poll without a poll result" {
 ///|
 test "rejects a now-unmatched wait after an item" {
   let exec = completed_execution()
-  exec.waits.push({ after_frame: 2, kind: "host-wait", charged_fuel: 0L })
+  exec.waits.push({ after_frame: 2, kind: "host-wait", charged_fuel: 0L, })
   let report = @stream.settle_stream(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "SV-605"), "fail")
 }
@@ -337,7 +422,7 @@ test "rejects a charged host wait" {
 test "requires a wait after every pending poll" {
   let exec = completed_execution()
   let empty : Array[@stream.StreamWait] = []
-  let exec = { ..exec, waits: empty, events: [] }
+  let exec = { ..exec, waits: empty, events: [], }
   let report = @stream.settle_stream(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "SV-605"), "fail")
 }
@@ -350,7 +435,9 @@ test "classifies a start trap" {
     error: None,
     budget: 100L,
     class: "start_guest_trap",
-    frames: [reading("start", -1, 100L, 100L, Some(0), true, "guest_trap", None)],
+    frames: [
+      reading("start", -1, 100L, 100L, Some(0), true, "guest_trap", None),
+    ],
     waits: [],
     events: [],
     engine_version: "test",
@@ -404,7 +491,7 @@ test "classifies a pending poll followed by a trap" {
       reading("poll", 0, 90L, 85L, Some(0), false, "completed", Some(0)),
       reading("poll", 1, 85L, 85L, Some(0), true, "guest_trap", None),
     ],
-    waits: [{ after_frame: 1, kind: "host-wait", charged_fuel: 0L }],
+    waits: [{ after_frame: 1, kind: "host-wait", charged_fuel: 0L, }],
     events: [],
     engine_version: "test",
   }
@@ -497,7 +584,9 @@ test "rejects invalid stream lifecycle jobs" {
     old="\"max_polls\":8,",
     new="\"max_polls\":8,\"cancel_after_pending\":2,",
   )
-  assert_true(job_error(no_release) is Some(@stream.StreamError::StreamMalformed(_)))
+  assert_true(
+    job_error(no_release) is Some(@stream.StreamError::StreamMalformed(_)),
+  )
   let zero = valid_job_text().replace(
     old="\"max_polls\":8,",
     new="\"max_polls\":8,\"cancel_after_pending\":0,\"release\":true,",
@@ -507,34 +596,67 @@ test "rejects invalid stream lifecycle jobs" {
     old="\"max_polls\":8,",
     new="\"max_polls\":8,\"cancel_after_pending\":9,\"release\":true,",
   )
-  assert_true(job_error(beyond) is Some(@stream.StreamError::StreamMalformed(_)))
+  assert_true(
+    job_error(beyond) is Some(@stream.StreamError::StreamMalformed(_)),
+  )
   let bad_release = valid_job_text().replace(
     old="\"max_polls\":8,",
     new="\"max_polls\":8,\"release\":\"yes\",",
   )
-  assert_true(job_error(bad_release) is Some(@stream.StreamError::StreamMalformed(_)))
+  assert_true(
+    job_error(bad_release) is Some(@stream.StreamError::StreamMalformed(_)),
+  )
 }
 
 ///|
 test "rejects malformed stream jobs" {
   let missing_inner = "{\"schema_version\":\"stream-context-v1\",\"budget\":\"100\"," +
     "\"outer\":{\"module\":\"o.wasm\",\"start\":\"start\"}}"
-  assert_true(job_error(missing_inner) is Some(@stream.StreamError::StreamMalformed(_)))
-  let unknown = valid_job_text().replace(old="\"max_polls\":8,", new="\"max_polls\":8,\"extra\":1,")
-  assert_true(job_error(unknown) is Some(@stream.StreamError::StreamMalformed(_)))
-  let unknown_schema = valid_job_text().replace(old="stream-context-v1", new="stream-context-v2")
-  assert_true(job_error(unknown_schema) is Some(@stream.StreamError::StreamUnsupported(_)))
-  let zero_polls = valid_job_text().replace(old="\"max_polls\":8", new="\"max_polls\":0")
-  assert_true(job_error(zero_polls) is Some(@stream.StreamError::StreamMalformed(_)))
-  let too_many = valid_job_text().replace(old="\"max_polls\":8", new="\"max_polls\":129")
-  assert_true(job_error(too_many) is Some(@stream.StreamError::StreamMalformed(_)))
-  let fractional = valid_job_text().replace(old="\"budget\":\"100\"", new="\"budget\":1.5")
-  assert_true(job_error(fractional) is Some(@stream.StreamError::StreamMalformed(_)))
+  assert_true(
+    job_error(missing_inner) is Some(@stream.StreamError::StreamMalformed(_)),
+  )
+  let unknown = valid_job_text().replace(
+    old="\"max_polls\":8,",
+    new="\"max_polls\":8,\"extra\":1,",
+  )
+  assert_true(
+    job_error(unknown) is Some(@stream.StreamError::StreamMalformed(_)),
+  )
+  let unknown_schema = valid_job_text().replace(
+    old="stream-context-v1",
+    new="stream-context-v2",
+  )
+  assert_true(
+    job_error(unknown_schema) is Some(@stream.StreamError::StreamUnsupported(_)),
+  )
+  let zero_polls = valid_job_text().replace(
+    old="\"max_polls\":8",
+    new="\"max_polls\":0",
+  )
+  assert_true(
+    job_error(zero_polls) is Some(@stream.StreamError::StreamMalformed(_)),
+  )
+  let too_many = valid_job_text().replace(
+    old="\"max_polls\":8",
+    new="\"max_polls\":129",
+  )
+  assert_true(
+    job_error(too_many) is Some(@stream.StreamError::StreamMalformed(_)),
+  )
+  let fractional = valid_job_text().replace(
+    old="\"budget\":\"100\"",
+    new="\"budget\":1.5",
+  )
+  assert_true(
+    job_error(fractional) is Some(@stream.StreamError::StreamMalformed(_)),
+  )
   let duplicate = "{\"schema_version\":\"stream-context-v1\",\"budget\":\"100\"," +
     "\"budget\":\"200\",\"outer\":{\"module\":\"o.wasm\"," +
     "\"start\":\"start\"},\"inner\":{\"module\":\"i.wasm\"," +
     "\"poll\":\"poll\"}}"
-  assert_true(job_error(duplicate) is Some(@stream.StreamError::StreamMalformed(_)))
+  assert_true(
+    job_error(duplicate) is Some(@stream.StreamError::StreamMalformed(_)),
+  )
 }
 
 ///|
@@ -593,9 +715,12 @@ test "parses lifecycle events in executor output" {
       "{\"after_frame\":1,\"kind\":\"release\",\"charged_fuel\":0}]",
   )
   let exec = try @stream.parse_stream_execution(text) catch {
-    @stream.StreamError::StreamMalformed(message) => abort("malformed: " + message)
-    @stream.StreamError::StreamUnsupported(message) => abort("unsupported: " + message)
-    @stream.StreamError::StreamResourceLimit(message) => abort("limit: " + message)
+    @stream.StreamError::StreamMalformed(message) =>
+      abort("malformed: " + message)
+    @stream.StreamError::StreamUnsupported(message) =>
+      abort("unsupported: " + message)
+    @stream.StreamError::StreamResourceLimit(message) =>
+      abort("limit: " + message)
   } noraise {
     value => value
   }
@@ -606,17 +731,31 @@ test "parses lifecycle events in executor output" {
     old="\"events\":[]",
     new="\"events\":[{\"after_frame\":1,\"kind\":\"abort\",\"charged_fuel\":0}]",
   )
-  assert_true(exec_error(bad_kind) is Some(@stream.StreamError::StreamUnsupported(_)))
+  assert_true(
+    exec_error(bad_kind) is Some(@stream.StreamError::StreamUnsupported(_)),
+  )
   let missing = valid_execution_text().replace(old=",\"events\":[]", new="")
-  assert_true(exec_error(missing) is Some(@stream.StreamError::StreamMalformed(_)))
+  assert_true(
+    exec_error(missing) is Some(@stream.StreamError::StreamMalformed(_)),
+  )
 }
 
 ///|
 test "rejects invalid executor readings" {
-  let bad_role = valid_execution_text().replace(old="\"role\":\"start\"", new="\"role\":\"resume\"")
-  assert_true(exec_error(bad_role) is Some(@stream.StreamError::StreamUnsupported(_)))
-  let bad_class = valid_execution_text().replace(old="\"class\":\"completed\"", new="\"class\":\"aborted\"")
-  assert_true(exec_error(bad_class) is Some(@stream.StreamError::StreamUnsupported(_)))
+  let bad_role = valid_execution_text().replace(
+    old="\"role\":\"start\"",
+    new="\"role\":\"resume\"",
+  )
+  assert_true(
+    exec_error(bad_role) is Some(@stream.StreamError::StreamUnsupported(_)),
+  )
+  let bad_class = valid_execution_text().replace(
+    old="\"class\":\"completed\"",
+    new="\"class\":\"aborted\"",
+  )
+  assert_true(
+    exec_error(bad_class) is Some(@stream.StreamError::StreamUnsupported(_)),
+  )
   let result_on_start = valid_execution_text().replace(
     old="\"role\":\"start\",\"poll\":-1,\"entry_balance\":\"100\"," +
       "\"exit_balance\":\"90\",\"status\":0,\"trapped\":false,\"class\":\"completed\"," +
@@ -625,34 +764,51 @@ test "rejects invalid executor readings" {
       "\"exit_balance\":\"90\",\"status\":0,\"trapped\":false,\"class\":\"completed\"," +
       "\"poll_result\":1",
   )
-  assert_true(exec_error(result_on_start) is Some(@stream.StreamError::StreamMalformed(_)))
+  assert_true(
+    exec_error(result_on_start) is Some(@stream.StreamError::StreamMalformed(_)),
+  )
   let bad_result = valid_execution_text().replace(
-    old="\"poll_result\":1", new="\"poll_result\":3",
+    old="\"poll_result\":1",
+    new="\"poll_result\":3",
   )
-  assert_true(exec_error(bad_result) is Some(@stream.StreamError::StreamUnsupported(_)))
+  assert_true(
+    exec_error(bad_result) is Some(@stream.StreamError::StreamUnsupported(_)),
+  )
   let wrong_position = valid_execution_text().replace(
-    old="{\"frame\":2,\"role\":\"poll\",\"poll\":1", new="{\"frame\":9,\"role\":\"poll\",\"poll\":1",
+    old="{\"frame\":2,\"role\":\"poll\",\"poll\":1",
+    new="{\"frame\":9,\"role\":\"poll\",\"poll\":1",
   )
-  assert_true(exec_error(wrong_position) is Some(@stream.StreamError::StreamMalformed(_)))
+  assert_true(
+    exec_error(wrong_position) is Some(@stream.StreamError::StreamMalformed(_)),
+  )
   let negative_poll = valid_execution_text().replace(
-    old="{\"frame\":1,\"role\":\"poll\",\"poll\":0", new="{\"frame\":1,\"role\":\"poll\",\"poll\":-2",
+    old="{\"frame\":1,\"role\":\"poll\",\"poll\":0",
+    new="{\"frame\":1,\"role\":\"poll\",\"poll\":-2",
   )
-  assert_true(exec_error(negative_poll) is Some(@stream.StreamError::StreamMalformed(_)))
+  assert_true(
+    exec_error(negative_poll) is Some(@stream.StreamError::StreamMalformed(_)),
+  )
 }
 
 ///|
 test "context and continuation ids are deterministic" {
   let report = @stream.settle_stream(
-    sample_job(), sample_artifact(), completed_execution(),
+    sample_job(),
+    sample_artifact(),
+    completed_execution(),
   )
   let again = @stream.settle_stream(
-    sample_job(), sample_artifact(), completed_execution(),
+    sample_job(),
+    sample_artifact(),
+    completed_execution(),
   )
   assert_eq(report.context_id, again.context_id)
   assert_eq(report.continuation_id, again.continuation_id)
-  let other = { ..sample_job(), budget: 200L }
+  let other = { ..sample_job(), budget: 200L, }
   let changed = @stream.settle_stream(
-    other, sample_artifact(), completed_execution(),
+    other,
+    sample_artifact(),
+    completed_execution(),
   )
   assert_true(report.context_id != changed.context_id)
 }
@@ -660,7 +816,9 @@ test "context and continuation ids are deterministic" {
 ///|
 test "report JSON carries the proposition" {
   let report = @stream.settle_stream(
-    sample_job(), sample_artifact(), completed_execution(),
+    sample_job(),
+    sample_artifact(),
+    completed_execution(),
   )
   let text = report.to_json()
   assert_true(text.contains("\"schema_version\": \"stream-context-report-v1\""))
@@ -692,8 +850,12 @@ test "rejects exit above entry and max_polls overflow (MS-03/MS-09)" {
   assert_eq(status_of(r1, "SV-604"), "fail")
   assert_eq(r1.claim, "none")
 
-  let small_job = { ..sample_job(), max_polls: 2 }
-  let r2 = @stream.settle_stream(small_job, sample_artifact(), completed_execution())
+  let small_job = { ..sample_job(), max_polls: 2, }
+  let r2 = @stream.settle_stream(
+    small_job,
+    sample_artifact(),
+    completed_execution(),
+  )
   assert_eq(status_of(r2, "SV-603"), "fail")
   assert_eq(r2.closed, None)
   assert_eq(r2.claim, "none")
@@ -701,12 +863,12 @@ test "rejects exit above entry and max_polls overflow (MS-03/MS-09)" {
   let dup_events : @stream.StreamExecution = {
     ..completed_execution(),
     events: [
-      { after_frame: 3, kind: "release", charged_fuel: 0L },
-      { after_frame: 3, kind: "release", charged_fuel: 0L },
+      { after_frame: 3, kind: "release", charged_fuel: 0L, },
+      { after_frame: 3, kind: "release", charged_fuel: 0L, },
     ],
   }
   let r3 = @stream.settle_stream(
-    { ..sample_job(), release: true },
+    { ..sample_job(), release: true, },
     sample_artifact(),
     dup_events,
   )
@@ -715,7 +877,7 @@ test "rejects exit above entry and max_polls overflow (MS-03/MS-09)" {
 
   let bad_sha = @stream.settle_stream(
     sample_job(),
-    { ..sample_artifact(), job_sha256: hex_repeat("9") },
+    { ..sample_artifact(), job_sha256: hex_repeat("9"), },
     completed_execution(),
   )
   assert_eq(status_of(bad_sha, "SV-601"), "fail")

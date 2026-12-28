@@ -83,9 +83,18 @@ async fn cmd_gc_check_type(argv : Array[String]) -> Int32 {
         print_gc_check_type_summary(check)
       }
     }
-    _ => if opts.json { println(text) } else { print_gc_check_type_summary(check) }
+    _ =>
+      if opts.json {
+        println(text)
+      } else {
+        print_gc_check_type_summary(check)
+      }
   }
-  if check.status == "verified" { 0 } else { 3 }
+  if check.status == "verified" {
+    0
+  } else {
+    3
+  }
 }
 
 ///|
@@ -126,6 +135,13 @@ fn print_gc_check_type_summary(report : @gcprofile.GcTypeRecheck) -> Unit {
   println("  check_sha256=" + report.check_sha256)
   println("  second_sha256=" + report.second_sha256)
   for item in report.mismatches {
-    println("  mismatch " + item.field + " expected=" + item.expected + " actual=" + item.actual)
+    println(
+      "  mismatch " +
+      item.field +
+      " expected=" +
+      item.expected +
+      " actual=" +
+      item.actual,
+    )
   }
 }

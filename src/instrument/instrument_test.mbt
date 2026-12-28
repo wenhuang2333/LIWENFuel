@@ -29,7 +29,8 @@ fn module_with_body(body : Bytes) -> Bytes {
     payload.push(b)
   }
   res.push(b'\x0a')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -40,7 +41,9 @@ fn module_with_body(body : Bytes) -> Bytes {
 
 ///|
 /// 默认配置插桩，返回 (输入, 输出, 结果)。
-fn do_instrument(body : Bytes) -> (Bytes, Bytes, @instrument.InstrumentResult) raise {
+fn do_instrument(
+  body : Bytes,
+) -> (Bytes, Bytes, @instrument.InstrumentResult) raise {
   let input = module_with_body(body)
   let cfg = @instrument.Config::default()
   let result = @instrument.instrument(input, cfg)
@@ -127,7 +130,10 @@ test "FR-09 start-fuel configurable" {
 /// CM-08 回归：Emit::Call 尚未实现时必须 fail-closed 拒绝，不能静默回退到 inline。
 test "CM-08 emit=call fails closed with LF-E002" {
   let input = module_with_body(b"\x41\x01\x0b")
-  let cfg = @instrument.Config::{ ..@instrument.Config::default(), emit: @instrument.Emit::Call }
+  let cfg = @instrument.Config::{
+    ..@instrument.Config::default(),
+    emit: @instrument.Emit::Call,
+  }
   let err = try @instrument.instrument(input, cfg) catch {
     e => e
   } noraise {
@@ -140,14 +146,20 @@ test "CM-08 emit=call fails closed with LF-E002" {
 /// TR-01 回归：负数或大于 FUEL_MAX 的 start_fuel 必须拒绝。
 test "TR-01 out-of-range start_fuel fails closed with LF-E005" {
   let input = module_with_body(b"\x41\x01\x0b")
-  let cfg_neg = @instrument.Config::{ ..@instrument.Config::default(), start_fuel: -1L }
+  let cfg_neg = @instrument.Config::{
+    ..@instrument.Config::default(),
+    start_fuel: -1L,
+  }
   let e1 = try @instrument.instrument(input, cfg_neg) catch {
     e => e
   } noraise {
     _ => abort("expected LF-E005 for negative start_fuel")
   }
   assert_eq(e1.code(), "LF-E005")
-  let cfg_big = @instrument.Config::{ ..@instrument.Config::default(), start_fuel: 4611686018427387904L }
+  let cfg_big = @instrument.Config::{
+    ..@instrument.Config::default(),
+    start_fuel: 4611686018427387904L,
+  }
   let e2 = try @instrument.instrument(input, cfg_big) catch {
     e => e
   } noraise {
@@ -183,7 +195,8 @@ test "LF-E003 export collision detected" {
   let name_bytes = @utf8.encode(nm)
   let payload : Array[Byte] = []
   payload.push(b'\x01') // 1 个导出
-  for b in @wasm.encode_uleb32(name_bytes.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(name_bytes.length().reinterpret_as_uint()).to_array() {
     payload.push(b)
   }
   for b in name_bytes.to_array() {
@@ -192,7 +205,8 @@ test "LF-E003 export collision detected" {
   payload.push(b'\x00') // func
   payload.push(b'\x00') // index 0
   res.push(b'\x07')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -203,7 +217,13 @@ test "LF-E003 export collision detected" {
     res.push(b)
   }
   let input = Bytes::from_array(res)
-  let e = try @instrument.instrument(input, @instrument.Config::default()) catch { err => err } noraise { _ => abort("expected") }
+  let e = try
+    @instrument.instrument(input, @instrument.Config::default())
+  catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E003")
 }
 
@@ -257,7 +277,8 @@ test "FR-07 dynamic instruction gets helper call" {
     payload.push(b)
   }
   res.push(b'\x0a')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {

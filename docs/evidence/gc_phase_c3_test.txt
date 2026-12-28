@@ -1,2 +1,0 @@
-gc-phase-c3: external differential 18/18 modules accepted
-gc-phase-c3: 117/117 cases passed

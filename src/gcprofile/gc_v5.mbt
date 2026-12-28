@@ -32,7 +32,13 @@ pub fn check_gc_instrument_v2_independent(
   orig : Bytes,
   metered : Bytes,
 ) -> @verify_v2.VerifyV2Report {
-  @verify_v2.verify_v2(metered, Some(orig), gc_restricted_2_policy(), None, true)
+  @verify_v2.verify_v2(
+    metered,
+    Some(orig),
+    gc_restricted_2_policy(),
+    None,
+    true,
+  )
 }
 
 ///|
@@ -46,10 +52,7 @@ pub fn verify_gc_restricted_2_independent(
 
 ///|
 /// `receipt_ready` 晋级门槛（Doc 07 §2.2 第 3 条）：V5 独立验证必须通过。
-pub fn gc_restricted_2_receipt_ready(
-  orig : Bytes,
-  metered : Bytes,
-) -> Bool {
+pub fn gc_restricted_2_receipt_ready(orig : Bytes, metered : Bytes) -> Bool {
   let policy = gc_restricted_2_policy()
   if @verify_v2.verify_v2_gc_mode(metered, Some(orig), policy, false).ok {
     return true
@@ -71,7 +74,7 @@ pub(all) struct GcV2Options {
 ///|
 /// 默认选项：保持既有 `gc-restricted-2` 行为。
 pub fn gc_v2_default_options() -> GcV2Options {
-  { exact_coalesce: false, stack_depth: None, determinism: None }
+  { exact_coalesce: false, stack_depth: None, determinism: None, }
 }
 
 ///|
@@ -102,7 +105,7 @@ pub fn instrument_gc_restricted_2_v2(
     if ready == report0.receipt_ready {
       return (metered0, report0)
     }
-    let draft = { ..report0, receipt_ready: ready, report_sha256: "" }
+    let draft = { ..report0, receipt_ready: ready, report_sha256: "", }
     let report = {
       ..draft,
       report_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())),
@@ -128,11 +131,12 @@ fn gc_v2_apply_policy(
   orig : Bytes,
   opts : GcV2Options,
 ) -> Bytes raise @wasm.LfError {
-  let spec : @policy.PolicySpec = { identity: gc_v2_policy_identity(opts) }
+  let spec : @policy.PolicySpec = { identity: gc_v2_policy_identity(opts), }
   let result = try @policy.apply_policy_bytes_gc(orig, spec) catch {
     e =>
       raise @wasm.LfError::Unsupported(
-        "gc-restricted-2 策略叠加失败：" + e.describe(), -1,
+        "gc-restricted-2 策略叠加失败：" + e.describe(),
+        -1,
       )
   } noraise {
     value => value
@@ -153,11 +157,15 @@ pub fn check_gc_instrument_v2_independent_opts(
     // 策略 Pass 在 GC 布局之后追加辅助类型/函数，V5 的定长尾部布局复核
     // 不覆盖这种形态；显式 fail-closed 而不是给出错误的 verified。
     raise @wasm.LfError::Unsupported(
-      "V5 GC 复核不支持在 gc-metering-layout-v2 之后叠加策略布局", -1,
+      "V5 GC 复核不支持在 gc-metering-layout-v2 之后叠加策略布局",
+      -1,
     )
   }
   @verify_v2.verify_v2_gc_mode(
-    metered, Some(orig), gc_v2_policy_identity(opts), opts.exact_coalesce,
+    metered,
+    Some(orig),
+    gc_v2_policy_identity(opts),
+    opts.exact_coalesce,
   )
 }
 
@@ -167,9 +175,9 @@ pub fn verify_gc_restricted_2_coalesced(
   orig : Bytes,
   metered : Bytes,
 ) -> @verify_v2.VerifyV2Report raise @wasm.LfError {
-  check_gc_instrument_v2_independent_opts(
-    orig,
-    metered,
-    { exact_coalesce: true, stack_depth: None, determinism: None },
-  )
+  check_gc_instrument_v2_independent_opts(orig, metered, {
+    exact_coalesce: true,
+    stack_depth: None,
+    determinism: None,
+  })
 }

@@ -17,7 +17,7 @@
 /// `depth == 0` 表示到达当前区域末尾（正常 fallthrough）；
 /// `depth >= 1` 表示跳出当前区域并继续跳出 `depth` 层祖先标签。
 priv struct CfgExit {
-  depth : Int
+  depth : Int32
   mut min : Int64
   mut max : Int64
 }
@@ -58,13 +58,13 @@ fn empty_analysis() -> CfgAnalysis {
 
 ///|
 /// 是否为调用类指令（`call` / `call_indirect` / `call_ref` 及尾调用）。
-fn cfg_is_call(opcode : Int) -> Bool {
+fn cfg_is_call(opcode : Int32) -> Bool {
   opcode >= 0x10 && opcode <= 0x15
 }
 
 ///|
 /// 是否为动态成本指令（与 `cost-v1` 的 K6 集合一致，外加调用）。
-fn cfg_is_dynamic(opcode : Int) -> Bool {
+fn cfg_is_dynamic(opcode : Int32) -> Bool {
   opcode == 0x40 ||
   (opcode >= 0xFC08 && opcode <= 0xFC11) ||
   cfg_is_call(opcode)
@@ -72,7 +72,7 @@ fn cfg_is_dynamic(opcode : Int) -> Bool {
 
 ///|
 /// 是否具有外部可见写副作用（存储、全局写、扩容、批量内存/表与调用）。
-fn cfg_is_side_effect(opcode : Int) -> Bool {
+fn cfg_is_side_effect(opcode : Int32) -> Bool {
   (opcode >= 0x36 && opcode <= 0x3E) || // 各类 store
   opcode == 0x24 || // global.set
   opcode == 0x26 || // table.set
@@ -100,7 +100,12 @@ fn record_end(acc : CfgAnalysis, mn : Int64, mx : Int64) -> Unit {
 
 ///|
 /// 记录一条跳出 `depth` 层祖先的路径。
-fn record_exit(acc : CfgAnalysis, depth : Int, mn : Int64, mx : Int64) -> Unit {
+fn record_exit(
+  acc : CfgAnalysis,
+  depth : Int32,
+  mn : Int64,
+  mx : Int64,
+) -> Unit {
   let mut i = 0
   while i < acc.exits.length() {
     if acc.exits[i].depth == depth {
@@ -114,7 +119,7 @@ fn record_exit(acc : CfgAnalysis, depth : Int, mn : Int64, mx : Int64) -> Unit {
     }
     i = i + 1
   }
-  acc.exits.push({ depth, min: mn, max: mx })
+  acc.exits.push({ depth, min: mn, max: mx, })
 }
 
 ///|
@@ -204,7 +209,7 @@ fn combine_branches(a : CfgAnalysis, b : CfgAnalysis) -> CfgAnalysis {
 fn record_branch(
   acc : CfgAnalysis,
   is_loop : Bool,
-  l : Int,
+  l : Int32,
   mn : Int64,
   mx : Int64,
 ) -> Unit {
@@ -226,9 +231,9 @@ fn analyze_sequence(
   tree : RegionTree,
   instrs : Array[@wasm.Instr],
   analyses : Array[CfgAnalysis],
-  node_id : Int,
-  lo : Int,
-  hi : Int,
+  node_id : Int32,
+  lo : Int32,
+  hi : Int32,
   is_loop : Bool,
   cost_fn : (@wasm.Instr) -> Int64,
 ) -> CfgAnalysis {
@@ -238,7 +243,7 @@ fn analyze_sequence(
     return acc
   }
   // 只保留落在 [lo, hi] 内的直接子区域，按 start_idx 升序。
-  let kids : Array[Int] = []
+  let kids : Array[Int32] = []
   for cid in tree.nodes[node_id].children {
     let c = tree.nodes[cid]
     if c.start_idx >= lo && c.start_idx <= hi {
@@ -312,7 +317,8 @@ fn analyze_sequence(
         } else if op == 0x0D || op == 0xD5 || op == 0xD6 {
           // br_if / br_on_null / br_on_non_null：条件出口 + fallthrough 都保留
           match ins.imm {
-            @wasm.Imm::Idx(l) => record_branch(acc, is_loop, l, cur_min, cur_max)
+            @wasm.Imm::Idx(l) =>
+              record_branch(acc, is_loop, l, cur_min, cur_max)
             _ => ()
           }
         } else if op == 0x0E {
@@ -352,20 +358,43 @@ fn analyze_node(
   tree : RegionTree,
   instrs : Array[@wasm.Instr],
   analyses : Array[CfgAnalysis],
-  node_id : Int,
+  node_id : Int32,
   cost_fn : (@wasm.Instr) -> Int64,
 ) -> CfgAnalysis {
   let node = tree.nodes[node_id]
   let res = match node.kind {
     RegionKind::FuncRoot =>
-      analyze_sequence(tree, instrs, analyses, node_id, 0, node.end_idx - 1, false, cost_fn)
+      analyze_sequence(
+        tree,
+        instrs,
+        analyses,
+        node_id,
+        0,
+        node.end_idx - 1,
+        false,
+        cost_fn,
+      )
     RegionKind::Block =>
       analyze_sequence(
-        tree, instrs, analyses, node_id, node.start_idx + 1, node.end_idx - 1, false, cost_fn,
+        tree,
+        instrs,
+        analyses,
+        node_id,
+        node.start_idx + 1,
+        node.end_idx - 1,
+        false,
+        cost_fn,
       )
     RegionKind::Loop => {
       let r = analyze_sequence(
-        tree, instrs, analyses, node_id, node.start_idx + 1, node.end_idx - 1, true, cost_fn,
+        tree,
+        instrs,
+        analyses,
+        node_id,
+        node.start_idx + 1,
+        node.end_idx - 1,
+        true,
+        cost_fn,
       )
       r.has_loop = true
       r
@@ -377,11 +406,25 @@ fn analyze_node(
         node.end_idx - 1
       }
       let then_a = analyze_sequence(
-        tree, instrs, analyses, node_id, node.start_idx + 1, then_hi, false, cost_fn,
+        tree,
+        instrs,
+        analyses,
+        node_id,
+        node.start_idx + 1,
+        then_hi,
+        false,
+        cost_fn,
       )
       let else_a = if node.else_idx >= 0 {
         analyze_sequence(
-          tree, instrs, analyses, node_id, node.else_idx + 1, node.end_idx - 1, false, cost_fn,
+          tree,
+          instrs,
+          analyses,
+          node_id,
+          node.else_idx + 1,
+          node.end_idx - 1,
+          false,
+          cost_fn,
         )
       } else {
         let empty = empty_analysis()

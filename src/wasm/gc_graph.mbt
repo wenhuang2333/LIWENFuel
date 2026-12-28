@@ -6,17 +6,20 @@
 /// 计量流水线；`gc-admit` 仍按 `gc-restricted-0` 拒绝全部 GC 构造。
 ///
 /// 所有错误偏移都是模块绝对字节偏移。
+pub const MAX_GC_TYPES : Int32 = 65536
 
-pub const MAX_GC_TYPES : Int = 65536
-pub const MAX_GC_FIELDS : Int = 65536
-pub const MAX_GC_SUPERTYPES : Int = 1024
+///|
+pub const MAX_GC_FIELDS : Int32 = 65536
+
+///|
+pub const MAX_GC_SUPERTYPES : Int32 = 1024
 
 ///|
 /// 结构字段：存储类型、可变性与绝对偏移。
 pub(all) struct GcFieldDef {
   storage : String
   mutable : Bool
-  offset : Int
+  offset : Int32
 }
 
 ///|
@@ -24,15 +27,15 @@ pub(all) struct GcFieldDef {
 /// 不在 rec group 中。函数类型有 `params` / `results`，结构类型与数组类型
 /// 有 `fields`。
 pub(all) struct GcTypeDef {
-  index : Int
-  rec_group : Int?
+  index : Int32
+  rec_group : Int32?
   kind : String
   is_final : Bool
-  supertypes : Array[Int]
+  supertypes : Array[Int32]
   params : Array[String]
   results : Array[String]
   fields : Array[GcFieldDef]
-  offset : Int
+  offset : Int32
 }
 
 ///|
@@ -40,15 +43,15 @@ pub(all) struct GcTypeDef {
 /// 类型节只含 Core 函数类型。
 pub(all) struct GcTypeGraph {
   types : Array[GcTypeDef]
-  first_gc_offset : Int?
+  first_gc_offset : Int32?
 }
 
 ///|
 /// 构建期状态。
 priv struct GcGraphBuilder {
   types : Array[GcTypeDef]
-  mut first_gc : Int?
-  mut next_index : Int
+  mut first_gc : Int32?
+  mut next_index : Int32
 }
 
 ///|
@@ -71,7 +74,10 @@ fn parse_gc_type_graph_body(bytes : Bytes) -> GcTypeGraph raise LfError {
   }
   let r = Reader::new(bytes)
   let magic = r.read_bytes(4)
-  if magic[0] != b'\x00' || magic[1] != b'\x61' || magic[2] != b'\x73' || magic[3] != b'\x6d' {
+  if magic[0] != b'\x00' ||
+    magic[1] != b'\x61' ||
+    magic[2] != b'\x73' ||
+    magic[3] != b'\x6d' {
     raise LfError::Malformed("bad magic", 0)
   }
   let version = r.read_u32_le()
@@ -81,10 +87,10 @@ fn parse_gc_type_graph_body(bytes : Bytes) -> GcTypeGraph raise LfError {
   if version != 1U {
     raise LfError::Malformed("unsupported version", 4)
   }
-  let builder : GcGraphBuilder = { types: [], first_gc: None, next_index: 0 }
+  let builder : GcGraphBuilder = { types: [], first_gc: None, next_index: 0, }
   let mut saw_type = false
   let mut last_rank = 0
-  let mut data_count_declared : Int? = None
+  let mut data_count_declared : Int32? = None
   let mut data_count_offset = 0
   let mut data_segments = 0
   let mut data_present = false
@@ -100,16 +106,22 @@ fn parse_gc_type_graph_body(bytes : Bytes) -> GcTypeGraph raise LfError {
     }
     // 13 = tag 节，属于异常处理提案；按不支持特性拒绝（LF-E002）。
     if id == 13 {
-      raise LfError::Unsupported("exception handling (tag section)", section_start)
+      raise LfError::Unsupported(
+        "exception handling (tag section)", section_start,
+      )
     }
     if id < 1 || id > 12 {
-      raise LfError::Malformed("unknown section id " + id.to_string(), section_start)
+      raise LfError::Malformed(
+        "unknown section id " + id.to_string(),
+        section_start,
+      )
     }
     // 节序与重复检查：规范物理秩必须严格递增；秩持平或回退即重复或乱序。
     let rank = section_rank(id)
     if rank <= last_rank {
       raise LfError::Malformed(
-        "section out of order: " + section_name(id), section_start,
+        "section out of order: " + section_name(id),
+        section_start,
       )
     }
     last_rank = rank
@@ -134,7 +146,8 @@ fn parse_gc_type_graph_body(bytes : Bytes) -> GcTypeGraph raise LfError {
       let declared = read_u32_abs(pr, payload_start)
       if !pr.at_end() {
         raise LfError::Malformed(
-          "trailing bytes in data count section", payload_start + pr.offset(),
+          "trailing bytes in data count section",
+          payload_start + pr.offset(),
         )
       }
       data_count_declared = Some(declared)
@@ -154,11 +167,11 @@ fn parse_gc_type_graph_body(bytes : Bytes) -> GcTypeGraph raise LfError {
       }
     None => ()
   }
-  { types: builder.types, first_gc_offset: builder.first_gc }
+  { types: builder.types, first_gc_offset: builder.first_gc, }
 }
 
 ///|
-fn mark_gc(builder : GcGraphBuilder, offset : Int) -> Unit {
+fn mark_gc(builder : GcGraphBuilder, offset : Int32) -> Unit {
   match builder.first_gc {
     None => builder.first_gc = Some(offset)
     Some(_) => ()
@@ -167,7 +180,7 @@ fn mark_gc(builder : GcGraphBuilder, offset : Int) -> Unit {
 
 ///|
 /// 读一个 u32 LEB 并把错误偏移换算成模块绝对偏移。
-fn read_u32_abs(r : Reader, base : Int) -> Int raise LfError {
+fn read_u32_abs(r : Reader, base : Int32) -> Int32 raise LfError {
   try u32_index(read_uleb32(r)) catch {
     LfError::Malformed(reason, offset) =>
       raise LfError::Malformed(reason, base + offset)
@@ -181,7 +194,7 @@ fn read_u32_abs(r : Reader, base : Int) -> Int raise LfError {
 
 ///|
 /// 读一个字节并把错误偏移换算成模块绝对偏移。
-fn read_byte_abs(r : Reader, base : Int) -> Byte raise LfError {
+fn read_byte_abs(r : Reader, base : Int32) -> Byte raise LfError {
   try r.read_byte() catch {
     LfError::Malformed(reason, offset) =>
       raise LfError::Malformed(reason, base + offset)
@@ -198,7 +211,7 @@ fn read_byte_abs(r : Reader, base : Int) -> Byte raise LfError {
 /// 单条 rectype 的 `rec_group` 为 `None`。
 fn parse_gc_type_section(
   payload : Bytes,
-  base : Int,
+  base : Int32,
   builder : GcGraphBuilder,
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
@@ -237,7 +250,10 @@ fn parse_gc_type_section(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in type section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in type section",
+      base + r.offset(),
+    )
   }
 }
 
@@ -245,14 +261,14 @@ fn parse_gc_type_section(
 /// 一个 subtype：可选的 `0x50` sub / `0x4F` final sub 包装，或直接的 comptype。
 fn parse_gc_subtype(
   r : Reader,
-  base : Int,
+  base : Int32,
   builder : GcGraphBuilder,
-  rec_group : Int?,
-  tag_offset : Int,
+  rec_group : Int32?,
+  tag_offset : Int32,
   first_tag : Byte,
 ) -> Unit raise LfError {
   let mut is_final = true
-  let supertypes : Array[Int] = []
+  let supertypes : Array[Int32] = []
   let first = first_tag.to_int()
   let mut comp_offset = tag_offset
   let mut comp_tag = first_tag
@@ -346,7 +362,7 @@ fn parse_gc_subtype(
 /// 一个字段：存储类型 + 可变性。
 fn parse_gc_field(
   r : Reader,
-  base : Int,
+  base : Int32,
   builder : GcGraphBuilder,
 ) -> GcFieldDef raise LfError {
   let offset = r.offset()
@@ -356,18 +372,14 @@ fn parse_gc_field(
   if mutability.to_int() > 1 {
     raise LfError::Malformed("bad field mutability", base + mut_off)
   }
-  {
-    storage,
-    mutable: mutability.to_int() == 1,
-    offset: base + offset,
-  }
+  { storage, mutable: mutability.to_int() == 1, offset: base + offset, }
 }
 
 ///|
 /// 字段存储类型：packed i8/i16 或一般值类型。
 fn parse_gc_storage(
   r : Reader,
-  base : Int,
+  base : Int32,
   builder : GcGraphBuilder,
 ) -> String raise LfError {
   match r.peek_byte() {
@@ -387,7 +399,7 @@ fn parse_gc_storage(
 /// 值类型。抽象堆类型的单字节简写也按 `(ref null <heap>)` 形式报告。
 fn parse_gc_valtype(
   r : Reader,
-  base : Int,
+  base : Int32,
   builder : GcGraphBuilder,
 ) -> String raise LfError {
   let offset = r.offset()
@@ -461,7 +473,7 @@ fn parse_gc_valtype(
 /// 堆类型：抽象堆类型名称，或 `type#N` 形式的具体类型索引。
 fn parse_gc_heaptype(
   r : Reader,
-  base : Int,
+  base : Int32,
   builder : GcGraphBuilder,
 ) -> String raise LfError {
   let offset = r.offset()

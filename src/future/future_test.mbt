@@ -83,7 +83,7 @@ fn completed_execution() -> @future.FutureExecution {
       reading("poll", 1, 85L, 80L, Some(0), false, "completed", Some(1)),
       reading("resume", -1, 80L, 75L, Some(0), false, "completed", None),
     ],
-    waits: [{ after_frame: 1, kind: "host-wait", charged_fuel: 0L }],
+    waits: [{ after_frame: 1, kind: "host-wait", charged_fuel: 0L, }],
     events: [],
     engine_version: "test",
   }
@@ -102,7 +102,9 @@ fn status_of(report : @future.FutureReport, id : String) -> String {
 ///|
 test "settles a completed future continuation" {
   let report = @future.settle_future(
-    sample_job(), sample_artifact(), completed_execution(),
+    sample_job(),
+    sample_artifact(),
+    completed_execution(),
   )
   assert_eq(report.result, "completed")
   assert_eq(report.class, "completed")
@@ -134,8 +136,8 @@ fn cancelled_execution() -> @future.FutureExecution {
     ],
     waits: [],
     events: [
-      { after_frame: 1, kind: "cancel", charged_fuel: 0L },
-      { after_frame: 1, kind: "release", charged_fuel: 0L },
+      { after_frame: 1, kind: "cancel", charged_fuel: 0L, },
+      { after_frame: 1, kind: "release", charged_fuel: 0L, },
     ],
     engine_version: "test",
   }
@@ -143,8 +145,12 @@ fn cancelled_execution() -> @future.FutureExecution {
 
 ///|
 test "settles a cancelled future with one release" {
-  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true }
-  let report = @future.settle_future(job, sample_artifact(), cancelled_execution())
+  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true, }
+  let report = @future.settle_future(
+    job,
+    sample_artifact(),
+    cancelled_execution(),
+  )
   assert_eq(report.result, "cancelled")
   assert_eq(report.class, "cancelled")
   assert_eq(report.cancelled, Some(true))
@@ -160,12 +166,12 @@ test "settles a cancelled future with one release" {
 
 ///|
 test "rejects a cancelled future without a cancellation event" {
-  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true }
+  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true, }
   let exec = cancelled_execution()
   let events : Array[@future.FutureEvent] = [
-    { after_frame: 1, kind: "release", charged_fuel: 0L },
+    { after_frame: 1, kind: "release", charged_fuel: 0L, },
   ]
-  let exec = { ..exec, events }
+  let exec = { ..exec, events, }
   let report = @future.settle_future(job, sample_artifact(), exec)
   assert_eq(status_of(report, "CV-506"), "fail")
   assert_eq(report.claim, "none")
@@ -173,9 +179,11 @@ test "rejects a cancelled future without a cancellation event" {
 
 ///|
 test "rejects a requested cancellation that did not happen" {
-  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true }
+  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true, }
   let report = @future.settle_future(
-    job, sample_artifact(), completed_execution(),
+    job,
+    sample_artifact(),
+    completed_execution(),
   )
   assert_eq(status_of(report, "CV-506"), "fail")
   assert_eq(report.claim, "none")
@@ -183,13 +191,13 @@ test "rejects a requested cancellation that did not happen" {
 
 ///|
 test "rejects a charged cancellation and release" {
-  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true }
+  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true, }
   let exec = cancelled_execution()
   let events : Array[@future.FutureEvent] = [
-    { after_frame: 1, kind: "cancel", charged_fuel: 1L },
-    { after_frame: 1, kind: "release", charged_fuel: 2L },
+    { after_frame: 1, kind: "cancel", charged_fuel: 1L, },
+    { after_frame: 1, kind: "release", charged_fuel: 2L, },
   ]
-  let exec = { ..exec, events }
+  let exec = { ..exec, events, }
   let report = @future.settle_future(job, sample_artifact(), exec)
   assert_eq(status_of(report, "CV-506"), "fail")
   assert_eq(status_of(report, "CV-507"), "fail")
@@ -198,34 +206,32 @@ test "rejects a charged cancellation and release" {
 
 ///|
 test "rejects a release that is not attached to the final frame" {
-  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true }
+  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true, }
   let exec = cancelled_execution()
   let events : Array[@future.FutureEvent] = [
-    { after_frame: 1, kind: "cancel", charged_fuel: 0L },
-    { after_frame: 0, kind: "release", charged_fuel: 0L },
+    { after_frame: 1, kind: "cancel", charged_fuel: 0L, },
+    { after_frame: 0, kind: "release", charged_fuel: 0L, },
   ]
-  let exec = { ..exec, events }
+  let exec = { ..exec, events, }
   let report = @future.settle_future(job, sample_artifact(), exec)
   assert_eq(status_of(report, "CV-507"), "fail")
 }
 
 ///|
 test "rejects an unrequested release event" {
-  let report = @future.settle_future(
-    sample_job(),
-    sample_artifact(),
-    {
-      ..completed_execution(),
-      events: [{ after_frame: 3, kind: "release", charged_fuel: 0L }],
-    },
-  )
+  let report = @future.settle_future(sample_job(), sample_artifact(), {
+    ..completed_execution(),
+    events: [{ after_frame: 3, kind: "release", charged_fuel: 0L, }],
+  })
   assert_eq(status_of(report, "CV-507"), "fail")
 }
 
 ///|
 test "assigns each frame to its owning module" {
   let report = @future.settle_future(
-    sample_job(), sample_artifact(), completed_execution(),
+    sample_job(),
+    sample_artifact(),
+    completed_execution(),
   )
   assert_eq(report.frames[0].owner, "outer")
   assert_eq(report.frames[0].export_name, "start")
@@ -239,7 +245,16 @@ test "assigns each frame to its owning module" {
 ///|
 test "rejects a budget reset between frames" {
   let exec = completed_execution()
-  exec.frames[2] = reading("poll", 1, 86L, 80L, Some(0), false, "completed", Some(1))
+  exec.frames[2] = reading(
+    "poll",
+    1,
+    86L,
+    80L,
+    Some(0),
+    false,
+    "completed",
+    Some(1),
+  )
   let report = @future.settle_future(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "CV-501"), "fail")
   assert_eq(report.ledger, "incomplete")
@@ -250,7 +265,16 @@ test "rejects a budget reset between frames" {
 ///|
 test "rejects a terminal frame before the end" {
   let exec = completed_execution()
-  exec.frames[2] = reading("poll", 1, 85L, 0L, Some(1), true, "fuel_exhausted", None)
+  exec.frames[2] = reading(
+    "poll",
+    1,
+    85L,
+    0L,
+    Some(1),
+    true,
+    "fuel_exhausted",
+    None,
+  )
   let report = @future.settle_future(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "CV-502"), "fail")
 }
@@ -258,8 +282,17 @@ test "rejects a terminal frame before the end" {
 ///|
 test "requires exactly one ready poll" {
   let exec = completed_execution()
-  exec.frames[2] = reading("poll", 1, 85L, 80L, Some(0), false, "completed", Some(0))
-  exec.waits.push({ after_frame: 2, kind: "host-wait", charged_fuel: 0L })
+  exec.frames[2] = reading(
+    "poll",
+    1,
+    85L,
+    80L,
+    Some(0),
+    false,
+    "completed",
+    Some(0),
+  )
+  exec.waits.push({ after_frame: 2, kind: "host-wait", charged_fuel: 0L, })
   let report = @future.settle_future(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "CV-503"), "fail")
 }
@@ -267,7 +300,16 @@ test "requires exactly one ready poll" {
 ///|
 test "rejects duplicate ready polls" {
   let exec = completed_execution()
-  exec.frames[1] = reading("poll", 0, 90L, 85L, Some(0), false, "completed", Some(1))
+  exec.frames[1] = reading(
+    "poll",
+    0,
+    90L,
+    85L,
+    Some(0),
+    false,
+    "completed",
+    Some(1),
+  )
   let report = @future.settle_future(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "CV-503"), "fail")
   assert_eq(report.claim, "none")
@@ -276,7 +318,9 @@ test "rejects duplicate ready polls" {
 ///|
 test "rejects a second resume" {
   let exec = completed_execution()
-  exec.frames.push(reading("resume", -1, 75L, 70L, Some(0), false, "completed", None))
+  exec.frames.push(
+    reading("resume", -1, 75L, 70L, Some(0), false, "completed", None),
+  )
   let report = @future.settle_future(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "CV-503"), "fail")
 }
@@ -284,8 +328,26 @@ test "rejects a second resume" {
 ///|
 test "rejects a resume before the ready poll" {
   let exec = completed_execution()
-  exec.frames[2] = reading("resume", -1, 85L, 80L, Some(0), false, "completed", None)
-  exec.frames[3] = reading("poll", 1, 80L, 75L, Some(0), false, "completed", Some(1))
+  exec.frames[2] = reading(
+    "resume",
+    -1,
+    85L,
+    80L,
+    Some(0),
+    false,
+    "completed",
+    None,
+  )
+  exec.frames[3] = reading(
+    "poll",
+    1,
+    80L,
+    75L,
+    Some(0),
+    false,
+    "completed",
+    Some(1),
+  )
   let report = @future.settle_future(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "CV-503"), "fail")
 }
@@ -304,7 +366,7 @@ test "rejects a charged host wait" {
 test "requires a wait after every pending poll" {
   let exec = completed_execution()
   let empty : Array[@future.FutureWait] = []
-  let exec = { ..exec, waits: empty, events: [] }
+  let exec = { ..exec, waits: empty, events: [], }
   let report = @future.settle_future(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "CV-505"), "fail")
 }
@@ -312,7 +374,16 @@ test "requires a wait after every pending poll" {
 ///|
 test "rejects a completed poll without a ready value" {
   let exec = completed_execution()
-  exec.frames[1] = reading("poll", 0, 90L, 85L, Some(0), false, "completed", None)
+  exec.frames[1] = reading(
+    "poll",
+    0,
+    90L,
+    85L,
+    Some(0),
+    false,
+    "completed",
+    None,
+  )
   let report = @future.settle_future(sample_job(), sample_artifact(), exec)
   assert_eq(status_of(report, "CV-502"), "fail")
 }
@@ -325,7 +396,9 @@ test "classifies a start trap" {
     error: None,
     budget: 100L,
     class: "start_guest_trap",
-    frames: [reading("start", -1, 100L, 100L, Some(0), true, "guest_trap", None)],
+    frames: [
+      reading("start", -1, 100L, 100L, Some(0), true, "guest_trap", None),
+    ],
     waits: [],
     events: [],
     engine_version: "test",
@@ -365,8 +438,17 @@ test "classifies a poll exhaustion" {
 ///|
 test "classifies a resume exhaustion" {
   let exec = completed_execution()
-  exec.frames[3] = reading("resume", -1, 80L, 0L, Some(1), true, "fuel_exhausted", None)
-  let exec = { ..exec, class: "resume_fuel_exhausted" }
+  exec.frames[3] = reading(
+    "resume",
+    -1,
+    80L,
+    0L,
+    Some(1),
+    true,
+    "fuel_exhausted",
+    None,
+  )
+  let exec = { ..exec, class: "resume_fuel_exhausted", }
   let report = @future.settle_future(sample_job(), sample_artifact(), exec)
   assert_eq(report.result, "exhausted")
   assert_eq(report.consumed, Some(100L))
@@ -454,7 +536,8 @@ test "rejects invalid lifecycle jobs" {
     new="\"max_polls\":8,\"cancel_after_pending\":1,",
   )
   assert_true(
-    job_error(cancel_without_release) is Some(@future.FutureError::FutureMalformed(_)),
+    job_error(cancel_without_release)
+    is Some(@future.FutureError::FutureMalformed(_)),
   )
   let zero_cancel = valid_job_text().replace(
     old="\"max_polls\":8,",
@@ -483,20 +566,44 @@ test "rejects invalid lifecycle jobs" {
 test "rejects malformed jobs" {
   let missing_inner = "{\"schema_version\":\"future-context-v1\",\"budget\":\"100\"," +
     "\"outer\":{\"module\":\"o.wasm\",\"start\":\"start\",\"resume\":\"resume\"}}"
-  assert_true(job_error(missing_inner) is Some(@future.FutureError::FutureMalformed(_)))
-  let unknown = valid_job_text().replace(old="\"max_polls\":8,", new="\"max_polls\":8,\"extra\":1,")
-  assert_true(job_error(unknown) is Some(@future.FutureError::FutureMalformed(_)))
-  let unknown_schema = valid_job_text().replace(old="future-context-v1", new="future-context-v2")
-  assert_true(job_error(unknown_schema) is Some(@future.FutureError::FutureUnsupported(_)))
-  let zero_polls = valid_job_text().replace(old="\"max_polls\":8", new="\"max_polls\":0")
-  assert_true(job_error(zero_polls) is Some(@future.FutureError::FutureMalformed(_)))
-  let fractional = valid_job_text().replace(old="\"budget\":\"100\"", new="\"budget\":1.5")
-  assert_true(job_error(fractional) is Some(@future.FutureError::FutureMalformed(_)))
+  assert_true(
+    job_error(missing_inner) is Some(@future.FutureError::FutureMalformed(_)),
+  )
+  let unknown = valid_job_text().replace(
+    old="\"max_polls\":8,",
+    new="\"max_polls\":8,\"extra\":1,",
+  )
+  assert_true(
+    job_error(unknown) is Some(@future.FutureError::FutureMalformed(_)),
+  )
+  let unknown_schema = valid_job_text().replace(
+    old="future-context-v1",
+    new="future-context-v2",
+  )
+  assert_true(
+    job_error(unknown_schema) is Some(@future.FutureError::FutureUnsupported(_)),
+  )
+  let zero_polls = valid_job_text().replace(
+    old="\"max_polls\":8",
+    new="\"max_polls\":0",
+  )
+  assert_true(
+    job_error(zero_polls) is Some(@future.FutureError::FutureMalformed(_)),
+  )
+  let fractional = valid_job_text().replace(
+    old="\"budget\":\"100\"",
+    new="\"budget\":1.5",
+  )
+  assert_true(
+    job_error(fractional) is Some(@future.FutureError::FutureMalformed(_)),
+  )
   let duplicate = "{\"schema_version\":\"future-context-v1\",\"budget\":\"100\"," +
     "\"budget\":\"200\",\"outer\":{\"module\":\"o.wasm\"," +
     "\"start\":\"start\",\"resume\":\"resume\"},\"inner\":{\"module\":\"i.wasm\"," +
     "\"poll\":\"poll\"}}"
-  assert_true(job_error(duplicate) is Some(@future.FutureError::FutureMalformed(_)))
+  assert_true(
+    job_error(duplicate) is Some(@future.FutureError::FutureMalformed(_)),
+  )
 }
 
 ///|
@@ -583,10 +690,20 @@ test "rejects invalid executor events" {
 
 ///|
 test "rejects invalid executor readings" {
-  let bad_role = valid_execution_text().replace(old="\"role\":\"start\"", new="\"role\":\"wake\"")
-  assert_true(exec_error(bad_role) is Some(@future.FutureError::FutureUnsupported(_)))
-  let bad_class = valid_execution_text().replace(old="\"class\":\"completed\"", new="\"class\":\"aborted\"")
-  assert_true(exec_error(bad_class) is Some(@future.FutureError::FutureUnsupported(_)))
+  let bad_role = valid_execution_text().replace(
+    old="\"role\":\"start\"",
+    new="\"role\":\"wake\"",
+  )
+  assert_true(
+    exec_error(bad_role) is Some(@future.FutureError::FutureUnsupported(_)),
+  )
+  let bad_class = valid_execution_text().replace(
+    old="\"class\":\"completed\"",
+    new="\"class\":\"aborted\"",
+  )
+  assert_true(
+    exec_error(bad_class) is Some(@future.FutureError::FutureUnsupported(_)),
+  )
   let ready_on_start = valid_execution_text().replace(
     old="\"role\":\"start\",\"poll\":-1,\"entry_balance\":\"100\"," +
       "\"exit_balance\":\"90\",\"status\":0,\"trapped\":false,\"class\":\"completed\"," +
@@ -595,26 +712,37 @@ test "rejects invalid executor readings" {
       "\"exit_balance\":\"90\",\"status\":0,\"trapped\":false,\"class\":\"completed\"," +
       "\"ready\":1",
   )
-  assert_true(exec_error(ready_on_start) is Some(@future.FutureError::FutureMalformed(_)))
-  let wrong_position = valid_execution_text().replace(
-    old="{\"frame\":2,\"role\":\"poll\",\"poll\":1", new="{\"frame\":9,\"role\":\"poll\",\"poll\":1",
+  assert_true(
+    exec_error(ready_on_start) is Some(@future.FutureError::FutureMalformed(_)),
   )
-  assert_true(exec_error(wrong_position) is Some(@future.FutureError::FutureMalformed(_)))
+  let wrong_position = valid_execution_text().replace(
+    old="{\"frame\":2,\"role\":\"poll\",\"poll\":1",
+    new="{\"frame\":9,\"role\":\"poll\",\"poll\":1",
+  )
+  assert_true(
+    exec_error(wrong_position) is Some(@future.FutureError::FutureMalformed(_)),
+  )
 }
 
 ///|
 test "context and continuation ids are deterministic" {
   let report = @future.settle_future(
-    sample_job(), sample_artifact(), completed_execution(),
+    sample_job(),
+    sample_artifact(),
+    completed_execution(),
   )
   let again = @future.settle_future(
-    sample_job(), sample_artifact(), completed_execution(),
+    sample_job(),
+    sample_artifact(),
+    completed_execution(),
   )
   assert_eq(report.context_id, again.context_id)
   assert_eq(report.continuation_id, again.continuation_id)
-  let other = { ..sample_job(), budget: 200L }
+  let other = { ..sample_job(), budget: 200L, }
   let changed = @future.settle_future(
-    other, sample_artifact(), completed_execution(),
+    other,
+    sample_artifact(),
+    completed_execution(),
   )
   assert_true(report.context_id != changed.context_id)
 }
@@ -622,7 +750,9 @@ test "context and continuation ids are deterministic" {
 ///|
 test "report JSON carries the proposition" {
   let report = @future.settle_future(
-    sample_job(), sample_artifact(), completed_execution(),
+    sample_job(),
+    sample_artifact(),
+    completed_execution(),
   )
   let text = report.to_json()
   assert_true(text.contains("\"schema_version\": \"future-context-report-v1\""))
@@ -637,8 +767,12 @@ test "report JSON carries the proposition" {
 
 ///|
 test "cancelled report JSON carries lifecycle fields" {
-  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true }
-  let report = @future.settle_future(job, sample_artifact(), cancelled_execution())
+  let job = { ..sample_job(), cancel_after_pending: Some(1), release: true, }
+  let report = @future.settle_future(
+    job,
+    sample_artifact(),
+    cancelled_execution(),
+  )
   let text = report.to_json()
   assert_true(text.contains("\"cancelled\": true"))
   assert_true(text.contains("\"released\": true"))

@@ -8,7 +8,7 @@
 ///|
 /// 参数域约束（闭区间）。字段名按 `bound-v2` 报告使用 `min`/`max`。
 pub(all) struct ParamConstraint {
-  param_idx : Int
+  param_idx : Int32
   min : Int64
   max : Int64
 }
@@ -23,10 +23,10 @@ pub(all) struct ParamRange {
 ///|
 /// 一个已证明的仿射循环。
 pub(all) struct AffineLoopProof {
-  func_index : Int
-  loop_idx : Int
-  loop_offset : Int
-  iv_local : Int
+  func_index : Int32
+  loop_idx : Int32
+  loop_offset : Int32
+  iv_local : Int32
   init_expr : String
   bound_expr : String
   step : Int64
@@ -111,36 +111,36 @@ priv enum CmpOp {
 
 ///|
 priv struct CmpInfo {
-  width : Int
+  width : Int32
   signed : Bool
   op : CmpOp
 }
 
 ///|
-fn cmp_info(opcode : Int) -> CmpInfo? {
+fn cmp_info(opcode : Int32) -> CmpInfo? {
   match opcode {
-    0x45 => Some({ width: 32, signed: false, op: CmpOp::Eq })
-    0x46 => Some({ width: 32, signed: false, op: CmpOp::Eq })
-    0x47 => Some({ width: 32, signed: false, op: CmpOp::Ne })
-    0x48 => Some({ width: 32, signed: true, op: CmpOp::Lt })
-    0x49 => Some({ width: 32, signed: false, op: CmpOp::Lt })
-    0x4A => Some({ width: 32, signed: true, op: CmpOp::Gt })
-    0x4B => Some({ width: 32, signed: false, op: CmpOp::Gt })
-    0x4C => Some({ width: 32, signed: true, op: CmpOp::Le })
-    0x4D => Some({ width: 32, signed: false, op: CmpOp::Le })
-    0x4E => Some({ width: 32, signed: true, op: CmpOp::Ge })
-    0x4F => Some({ width: 32, signed: false, op: CmpOp::Ge })
-    0x50 => Some({ width: 64, signed: false, op: CmpOp::Eq })
-    0x51 => Some({ width: 64, signed: false, op: CmpOp::Eq })
-    0x52 => Some({ width: 64, signed: false, op: CmpOp::Ne })
-    0x53 => Some({ width: 64, signed: true, op: CmpOp::Lt })
-    0x54 => Some({ width: 64, signed: false, op: CmpOp::Lt })
-    0x55 => Some({ width: 64, signed: true, op: CmpOp::Gt })
-    0x56 => Some({ width: 64, signed: false, op: CmpOp::Gt })
-    0x57 => Some({ width: 64, signed: true, op: CmpOp::Le })
-    0x58 => Some({ width: 64, signed: false, op: CmpOp::Le })
-    0x59 => Some({ width: 64, signed: true, op: CmpOp::Ge })
-    0x5A => Some({ width: 64, signed: false, op: CmpOp::Ge })
+    0x45 => Some({ width: 32, signed: false, op: CmpOp::Eq, })
+    0x46 => Some({ width: 32, signed: false, op: CmpOp::Eq, })
+    0x47 => Some({ width: 32, signed: false, op: CmpOp::Ne, })
+    0x48 => Some({ width: 32, signed: true, op: CmpOp::Lt, })
+    0x49 => Some({ width: 32, signed: false, op: CmpOp::Lt, })
+    0x4A => Some({ width: 32, signed: true, op: CmpOp::Gt, })
+    0x4B => Some({ width: 32, signed: false, op: CmpOp::Gt, })
+    0x4C => Some({ width: 32, signed: true, op: CmpOp::Le, })
+    0x4D => Some({ width: 32, signed: false, op: CmpOp::Le, })
+    0x4E => Some({ width: 32, signed: true, op: CmpOp::Ge, })
+    0x4F => Some({ width: 32, signed: false, op: CmpOp::Ge, })
+    0x50 => Some({ width: 64, signed: false, op: CmpOp::Eq, })
+    0x51 => Some({ width: 64, signed: false, op: CmpOp::Eq, })
+    0x52 => Some({ width: 64, signed: false, op: CmpOp::Ne, })
+    0x53 => Some({ width: 64, signed: true, op: CmpOp::Lt, })
+    0x54 => Some({ width: 64, signed: false, op: CmpOp::Lt, })
+    0x55 => Some({ width: 64, signed: true, op: CmpOp::Gt, })
+    0x56 => Some({ width: 64, signed: false, op: CmpOp::Gt, })
+    0x57 => Some({ width: 64, signed: true, op: CmpOp::Le, })
+    0x58 => Some({ width: 64, signed: false, op: CmpOp::Le, })
+    0x59 => Some({ width: 64, signed: true, op: CmpOp::Ge, })
+    0x5A => Some({ width: 64, signed: false, op: CmpOp::Ge, })
     _ => None
   }
 }
@@ -166,12 +166,12 @@ fn cmp_op_string(info : CmpInfo) -> String {
 
 ///|
 priv enum BoundVal {
-  BoundConst(Int64, Int)
-  BoundParam(Int, Int)
+  BoundConst(Int64, Int32)
+  BoundParam(Int32, Int32)
 }
 
 ///|
-fn bound_width(b : BoundVal) -> Int {
+fn bound_width(b : BoundVal) -> Int32 {
   match b {
     BoundConst(_, w) => w
     BoundParam(_, w) => w
@@ -180,23 +180,23 @@ fn bound_width(b : BoundVal) -> Int {
 
 ///|
 priv struct GuardMatch {
-  iv : Int
+  iv : Int32
   bound : BoundVal?
   cmp : CmpInfo
-  next : Int
+  next : Int32
 }
 
 ///|
 priv struct UpdateMatch {
-  iv : Int
+  iv : Int32
   step : Int64
   increment : Bool
-  width : Int
-  next : Int
+  width : Int32
+  next : Int32
 }
 
 ///|
-fn local_index(instr : @wasm.Instr) -> Int? {
+fn local_index(instr : @wasm.Instr) -> Int32? {
   match instr.imm {
     @wasm.Imm::Idx(i) => Some(i)
     _ => None
@@ -204,7 +204,7 @@ fn local_index(instr : @wasm.Instr) -> Int? {
 }
 
 ///|
-fn read_const(instr : @wasm.Instr) -> (Int64, Int)? {
+fn read_const(instr : @wasm.Instr) -> (Int64, Int32)? {
   match (instr.opcode, instr.imm) {
     (0x41, @wasm.Imm::I32(v)) => Some((v.to_int64(), 32))
     (0x42, @wasm.Imm::I64(v)) => Some((v, 64))
@@ -213,7 +213,7 @@ fn read_const(instr : @wasm.Instr) -> (Int64, Int)? {
 }
 
 ///|
-fn branch_label(instr : @wasm.Instr) -> Int? {
+fn branch_label(instr : @wasm.Instr) -> Int32? {
   if instr.opcode == 0x0C || instr.opcode == 0x0D {
     match instr.imm {
       @wasm.Imm::Idx(l) => Some(l)
@@ -225,8 +225,8 @@ fn branch_label(instr : @wasm.Instr) -> Int? {
 }
 
 ///|
-fn branch_targets(instr : @wasm.Instr) -> Array[Int] {
-  let out : Array[Int] = []
+fn branch_targets(instr : @wasm.Instr) -> Array[Int32] {
+  let out : Array[Int32] = []
   match instr.opcode {
     0x0C | 0x0D | 0xD5 | 0xD6 =>
       match instr.imm {
@@ -255,7 +255,7 @@ fn branch_targets(instr : @wasm.Instr) -> Array[Int] {
 
 ///|
 /// 识别更新序列：`local.get iv; const s; add/sub; local.set/tee iv`。
-fn match_update(instrs : Array[@wasm.Instr], pos : Int) -> UpdateMatch? {
+fn match_update(instrs : Array[@wasm.Instr], pos : Int32) -> UpdateMatch? {
   if pos < 0 || pos + 3 >= instrs.length() {
     return None
   }
@@ -287,11 +287,13 @@ fn match_update(instrs : Array[@wasm.Instr], pos : Int) -> UpdateMatch? {
   match local_index(write) {
     Some(k) if k == iv => {
       let mut next = pos + 4
-      if write.opcode == 0x22 && next < instrs.length() && instrs[next].opcode == 0x1A {
+      if write.opcode == 0x22 &&
+        next < instrs.length() &&
+        instrs[next].opcode == 0x1A {
         // local.tee 后紧跟 drop：把剩余值丢弃，序列仍等价。
         next = next + 1
       }
-      Some({ iv, step: s, increment, width, next })
+      Some({ iv, step: s, increment, width, next, })
     }
     _ => None
   }
@@ -299,7 +301,7 @@ fn match_update(instrs : Array[@wasm.Instr], pos : Int) -> UpdateMatch? {
 
 ///|
 /// 识别守卫：`local.get iv; [bound]; cmp`。
-fn match_guard(instrs : Array[@wasm.Instr], pos : Int) -> GuardMatch? {
+fn match_guard(instrs : Array[@wasm.Instr], pos : Int32) -> GuardMatch? {
   if pos < 0 || pos + 1 >= instrs.length() {
     return None
   }
@@ -313,7 +315,7 @@ fn match_guard(instrs : Array[@wasm.Instr], pos : Int) -> GuardMatch? {
       Some(c) => c
       None => return None
     }
-    return Some({ iv, bound: None, cmp: info, next: pos + 2 })
+    return Some({ iv, bound: None, cmp: info, next: pos + 2, })
   }
   // 双操作数：bound producer + cmp。
   if pos + 2 >= instrs.length() {
@@ -346,7 +348,7 @@ fn match_guard(instrs : Array[@wasm.Instr], pos : Int) -> GuardMatch? {
   if bw != info.width {
     return None
   }
-  Some({ iv, bound: Some(b), cmp: info, next: pos + 3 })
+  Some({ iv, bound: Some(b), cmp: info, next: pos + 3, })
 }
 
 // ---------------------------------------------------------------------------
@@ -355,7 +357,7 @@ fn match_guard(instrs : Array[@wasm.Instr], pos : Int) -> GuardMatch? {
 
 ///|
 /// 包含某指令的最深区域。
-fn innermost_region(tree : @cfg.RegionTree, idx : Int) -> Int {
+fn innermost_region(tree : @cfg.RegionTree, idx : Int32) -> Int32 {
   let mut best = -1
   let mut best_depth = -1
   let mut i = 0
@@ -377,9 +379,9 @@ fn innermost_region(tree : @cfg.RegionTree, idx : Int) -> Int {
 /// 把 `br` 的相对标签解析为区域节点；`-1` 表示函数标签。
 pub fn resolve_label(
   tree : @cfg.RegionTree,
-  instr_idx : Int,
-  label : Int,
-) -> Int {
+  instr_idx : Int32,
+  label : Int32,
+) -> Int32 {
   let mut cur = innermost_region(tree, instr_idx)
   let mut k = 0
   while k < label && cur >= 0 {
@@ -393,18 +395,18 @@ pub fn resolve_label(
 /// 区域内、跳过完整子区域的直接指令下标。
 fn direct_indices_range(
   tree : @cfg.RegionTree,
-  node_id : Int,
-  lo : Int,
-  hi : Int,
-) -> Array[Int] {
-  let kids : Array[Int] = []
+  node_id : Int32,
+  lo : Int32,
+  hi : Int32,
+) -> Array[Int32] {
+  let kids : Array[Int32] = []
   for c in tree.nodes[node_id].children {
     let n = tree.nodes[c]
     if n.start_idx >= lo && n.start_idx <= hi {
       kids.push(c)
     }
   }
-  let out : Array[Int] = []
+  let out : Array[Int32] = []
   let mut i = lo
   let mut ci = 0
   while i <= hi {
@@ -424,9 +426,9 @@ fn direct_indices_range(
 fn collect_back_edges(
   tree : @cfg.RegionTree,
   instrs : Array[@wasm.Instr],
-  loop_node : Int,
-) -> Array[Int] {
-  let out : Array[Int] = []
+  loop_node : Int32,
+) -> Array[Int32] {
+  let out : Array[Int32] = []
   let lo = tree.nodes[loop_node].start_idx + 1
   let hi = tree.nodes[loop_node].end_idx - 1
   let mut i = lo
@@ -444,7 +446,11 @@ fn collect_back_edges(
 
 ///|
 /// 统计循环体内对每个 local 的写次数。
-fn write_counts(instrs : Array[@wasm.Instr], lo : Int, hi : Int) -> Array[Int] {
+fn write_counts(
+  instrs : Array[@wasm.Instr],
+  lo : Int32,
+  hi : Int32,
+) -> Array[Int32] {
   let mut max_local = -1
   let mut j = 0
   while j < instrs.length() {
@@ -464,10 +470,7 @@ fn write_counts(instrs : Array[@wasm.Instr], lo : Int, hi : Int) -> Array[Int] {
     let op = instrs[i].opcode
     if op == 0x21 || op == 0x22 {
       match local_index(instrs[i]) {
-        Some(k) =>
-          if k >= 0 && k < nlocals {
-            counts[k] = counts[k] + 1
-          }
+        Some(k) => if k >= 0 && k < nlocals { counts[k] = counts[k] + 1 }
         None => ()
       }
     }
@@ -478,7 +481,7 @@ fn write_counts(instrs : Array[@wasm.Instr], lo : Int, hi : Int) -> Array[Int] {
 
 ///|
 /// 参数类型字节转位宽。
-fn param_width(b : Byte) -> Int? {
+fn param_width(b : Byte) -> Int32? {
   match b.to_int() {
     0x7F => Some(32)
     0x7E => Some(64)
@@ -492,12 +495,12 @@ fn param_width(b : Byte) -> Int? {
 
 ///|
 priv enum InitVal {
-  InitConst(Int64, Int)
-  InitParam(Int, Int)
+  InitConst(Int64, Int32)
+  InitParam(Int32, Int32)
 }
 
 ///|
-fn init_width(v : InitVal) -> Int {
+fn init_width(v : InitVal) -> Int32 {
   match v {
     InitConst(_, w) => w
     InitParam(_, w) => w
@@ -516,10 +519,10 @@ fn init_text(v : InitVal) -> String {
 fn find_init(
   tree : @cfg.RegionTree,
   instrs : Array[@wasm.Instr],
-  loop_start : Int,
-  iv : Int,
+  loop_start : Int32,
+  iv : Int32,
   param_types : Array[Byte],
-  writes : Array[Int],
+  writes : Array[Int32],
 ) -> InitVal? raise AffineFailReason {
   let mut write_idx = -1
   let mut count = 0
@@ -540,19 +543,26 @@ fn find_init(
     if iv < param_types.length() {
       let w = match param_width(param_types[iv]) {
         Some(w) => w
-        None => raise AffineFailReason::LoopVariantBound(
-          "induction variable local#" + iv.to_string() + " is not an i32/i64 parameter",
-        )
+        None =>
+          raise AffineFailReason::LoopVariantBound(
+            "induction variable local#" +
+            iv.to_string() +
+            " is not an i32/i64 parameter",
+          )
       }
       return Some(InitParam(iv, w))
     }
     raise AffineFailReason::LoopVariantBound(
-      "induction variable local#" + iv.to_string() + " has no known initial value",
+      "induction variable local#" +
+      iv.to_string() +
+      " has no known initial value",
     )
   }
   if count > 1 {
     raise AffineFailReason::LoopVariantBound(
-      "induction variable local#" + iv.to_string() + " is written more than once before the loop",
+      "induction variable local#" +
+      iv.to_string() +
+      " is written more than once before the loop",
     )
   }
   // 初值写必须是直线代码，且位于函数根或直接包围目标循环的祖先循环中。
@@ -571,7 +581,9 @@ fn find_init(
   }
   if !straight {
     raise AffineFailReason::LoopVariantBound(
-      "initial value of local#" + iv.to_string() + " is not in straight-line code enclosing the loop",
+      "initial value of local#" +
+      iv.to_string() +
+      " is not in straight-line code enclosing the loop",
     )
   }
   if write_idx == 0 {
@@ -586,26 +598,35 @@ fn find_init(
       if prod.opcode == 0x20 {
         match local_index(prod) {
           Some(k) =>
-            if k < param_types.length() && (k >= writes.length() || writes[k] == 0) {
+            if k < param_types.length() &&
+              (k >= writes.length() || writes[k] == 0) {
               let w = match param_width(param_types[k]) {
                 Some(w) => w
-                None => raise AffineFailReason::LoopVariantBound(
-                  "initial value parameter p" + k.to_string() + " is not i32/i64",
-                )
+                None =>
+                  raise AffineFailReason::LoopVariantBound(
+                    "initial value parameter p" +
+                    k.to_string() +
+                    " is not i32/i64",
+                  )
               }
               Some(InitParam(k, w))
             } else {
               raise AffineFailReason::LoopVariantBound(
-                "initial value of local#" + iv.to_string() + " depends on a mutable local",
+                "initial value of local#" +
+                iv.to_string() +
+                " depends on a mutable local",
               )
             }
-          None => raise AffineFailReason::LoopVariantBound(
-            "initial value of local#" + iv.to_string() + " is not trackable",
-          )
+          None =>
+            raise AffineFailReason::LoopVariantBound(
+              "initial value of local#" + iv.to_string() + " is not trackable",
+            )
         }
       } else {
         raise AffineFailReason::LoopVariantBound(
-          "initial value of local#" + iv.to_string() + " is not a constant or parameter",
+          "initial value of local#" +
+          iv.to_string() +
+          " is not a constant or parameter",
         )
       }
   }
@@ -641,19 +662,22 @@ fn plus_one_checked(q : Int64) -> Int64 raise AffineFailReason {
 /// 把多项式错误转换为循环诊断，保持 fail-closed。
 fn poly_fail(e : PolyError) -> AffineFailReason {
   match e {
-    PolyError::Overflow => AffineFailReason::LoopVariantBound(
-      "polynomial cost overflow while computing the iteration bound",
-    )
-    PolyError::DegreeExceeded => AffineFailReason::LoopNonAffine(
-      "nested loop bound exceeds polynomial degree 3",
-    )
-    PolyError::InvalidDivisor => AffineFailReason::LoopNonAffine("invalid step divisor")
-    PolyError::NegativeCoeff => AffineFailReason::LoopNonAffine(
-      "negative polynomial coefficient is not a valid upper bound",
-    )
-    PolyError::MissingParam(i) => AffineFailReason::LoopVariantBound(
-      "missing parameter p" + i.to_string(),
-    )
+    PolyError::Overflow =>
+      AffineFailReason::LoopVariantBound(
+        "polynomial cost overflow while computing the iteration bound",
+      )
+    PolyError::DegreeExceeded =>
+      AffineFailReason::LoopNonAffine(
+        "nested loop bound exceeds polynomial degree 3",
+      )
+    PolyError::InvalidDivisor =>
+      AffineFailReason::LoopNonAffine("invalid step divisor")
+    PolyError::NegativeCoeff =>
+      AffineFailReason::LoopNonAffine(
+        "negative polynomial coefficient is not a valid upper bound",
+      )
+    PolyError::MissingParam(i) =>
+      AffineFailReason::LoopVariantBound("missing parameter p" + i.to_string())
     PolyError::Syntax(m) => AffineFailReason::LoopNonAffine(m)
   }
 }
@@ -754,10 +778,7 @@ fn iter_poly_decrement(
 }
 
 ///|
-fn range_of(
-  idx : Int,
-  domain : Array[ParamRange?],
-) -> ParamRange? {
+fn range_of(idx : Int32, domain : Array[ParamRange?]) -> ParamRange? {
   if idx < 0 || idx >= domain.length() {
     None
   } else {
@@ -769,10 +790,11 @@ fn range_of(
 fn bound_upper(b : BoundVal, domain : Array[ParamRange?]) -> Int64? {
   match b {
     BoundConst(c, _) => Some(c)
-    BoundParam(k, _) => match range_of(k, domain) {
-      Some(r) => Some(r.max)
-      None => None
-    }
+    BoundParam(k, _) =>
+      match range_of(k, domain) {
+        Some(r) => Some(r.max)
+        None => None
+      }
   }
 }
 
@@ -780,10 +802,11 @@ fn bound_upper(b : BoundVal, domain : Array[ParamRange?]) -> Int64? {
 fn bound_lower(b : BoundVal, domain : Array[ParamRange?]) -> Int64? {
   match b {
     BoundConst(c, _) => Some(c)
-    BoundParam(k, _) => match range_of(k, domain) {
-      Some(r) => Some(r.min)
-      None => None
-    }
+    BoundParam(k, _) =>
+      match range_of(k, domain) {
+        Some(r) => Some(r.min)
+        None => None
+      }
   }
 }
 
@@ -791,10 +814,11 @@ fn bound_lower(b : BoundVal, domain : Array[ParamRange?]) -> Int64? {
 fn init_lower(v : InitVal, domain : Array[ParamRange?]) -> Int64? {
   match v {
     InitConst(c, _) => Some(c)
-    InitParam(k, _) => match range_of(k, domain) {
-      Some(r) => Some(r.min)
-      None => None
-    }
+    InitParam(k, _) =>
+      match range_of(k, domain) {
+        Some(r) => Some(r.min)
+        None => None
+      }
   }
 }
 
@@ -832,20 +856,22 @@ fn check_wrap(
   if increment {
     let ub = match bound_upper(bound, domain) {
       Some(v) => v
-      None => raise AffineFailReason::LoopWrapAroundUnproven(
-        "loop bound is an unconstrained parameter; cannot prove u" +
-        width.to_string() +
-        " wrap-around freedom. " +
-        bound_suggestion(bound, s),
-      )
+      None =>
+        raise AffineFailReason::LoopWrapAroundUnproven(
+          "loop bound is an unconstrained parameter; cannot prove u" +
+          width.to_string() +
+          " wrap-around freedom. " +
+          bound_suggestion(bound, s),
+        )
     }
     if signed {
       let lo = match init_lower(init, domain) {
         Some(v) => v
-        None => raise AffineFailReason::LoopWrapAroundUnproven(
-          "signed loop initial value is an unconstrained parameter; cannot prove a non-negative start. " +
-          bound_suggestion(bound, s),
-        )
+        None =>
+          raise AffineFailReason::LoopWrapAroundUnproven(
+            "signed loop initial value is an unconstrained parameter; cannot prove a non-negative start. " +
+            bound_suggestion(bound, s),
+          )
       }
       if lo < 0L {
         raise AffineFailReason::LoopWrapAroundUnproven(
@@ -879,10 +905,11 @@ fn check_wrap(
   } else {
     let lb = match bound_lower(bound, domain) {
       Some(v) => v
-      None => raise AffineFailReason::LoopWrapAroundUnproven(
-        "loop lower bound is an unconstrained parameter; cannot prove underflow freedom. " +
-        bound_suggestion(bound, s),
-      )
+      None =>
+        raise AffineFailReason::LoopWrapAroundUnproven(
+          "loop lower bound is an unconstrained parameter; cannot prove underflow freedom. " +
+          bound_suggestion(bound, s),
+        )
     }
     let slack = if strict { s - 1L } else { s }
     let limit = if width == 32 {
@@ -897,7 +924,7 @@ fn check_wrap(
     // 有已知初值时按实际递减序列判断最后一次更新后的值；否则退回
     // 只用下界的保守条件。
     let wrap_free = match init {
-      InitConst(c, _) => {
+      InitConst(c, _) =>
         if c <= lb {
           c >= limit
         } else if lb < 0L && c > 9223372036854775807L + lb {
@@ -922,7 +949,6 @@ fn check_wrap(
             }
           }
         }
-      }
       InitParam(_, _) => lb >= limit + slack
     }
     if !wrap_free {
@@ -950,10 +976,10 @@ fn check_wrap(
 pub fn prove_affine_loop(
   tree : @cfg.RegionTree,
   instrs : Array[@wasm.Instr],
-  func_index : Int,
-  loop_node : Int,
+  func_index : Int32,
+  loop_node : Int32,
   param_types : Array[Byte],
-  writes : Array[Int],
+  writes : Array[Int32],
   domain : Array[ParamRange?],
 ) -> LoopAnalysis raise AffineFailReason {
   let node = tree.nodes[loop_node]
@@ -967,7 +993,9 @@ pub fn prove_affine_loop(
   }
   let direct = direct_indices_range(tree, loop_node, lo, hi)
   if direct.length() == 0 {
-    raise AffineFailReason::LoopNonAffine("loop body has no direct instructions")
+    raise AffineFailReason::LoopNonAffine(
+      "loop body has no direct instructions",
+    )
   }
   let back_edges = collect_back_edges(tree, instrs, loop_node)
 
@@ -1008,7 +1036,11 @@ pub fn prove_affine_loop(
     }
   }
   let body_counts = write_counts(instrs, lo, hi)
-  let iv_writes = if iv0 >= 0 && iv0 < body_counts.length() { body_counts[iv0] } else { 0 }
+  let iv_writes = if iv0 >= 0 && iv0 < body_counts.length() {
+    body_counts[iv0]
+  } else {
+    0
+  }
   if iv_writes != 1 {
     raise AffineFailReason::LoopMultiDef(
       "induction variable local#" +
@@ -1028,21 +1060,26 @@ pub fn prove_affine_loop(
   if update.next < instrs.length() && update.next <= last {
     match match_guard(instrs, update.next) {
       Some(g) =>
-        if g.iv == iv0 && g.next == last && instrs[last].opcode == 0x0D &&
-          (branch_label(instrs[last]) == Some(resolve_label_depth(tree, last, loop_node))) {
+        if g.iv == iv0 &&
+          g.next == last &&
+          instrs[last].opcode == 0x0D &&
+          branch_label(instrs[last]) ==
+          Some(resolve_label_depth(tree, last, loop_node)) {
           bottom = Some(g)
         }
       None => ()
     }
     // 无显式比较的 `local.get iv; br_if loop`（continue while iv != 0）。
-    if update.next + 1 == last && instrs[update.next].opcode == 0x20 &&
-      (local_index(instrs[update.next]) == Some(iv0)) &&
+    if update.next + 1 == last &&
+      instrs[update.next].opcode == 0x20 &&
+      local_index(instrs[update.next]) == Some(iv0) &&
       instrs[last].opcode == 0x0D &&
-      (branch_label(instrs[last]) == Some(resolve_label_depth(tree, last, loop_node))) {
+      branch_label(instrs[last]) ==
+      Some(resolve_label_depth(tree, last, loop_node)) {
       bottom = Some({
         iv: iv0,
         bound: None,
-        cmp: { width: update.width, signed: false, op: CmpOp::Ne },
+        cmp: { width: update.width, signed: false, op: CmpOp::Ne, },
         next: last,
       })
     }
@@ -1051,15 +1088,18 @@ pub fn prove_affine_loop(
   if direct.length() > 0 {
     match match_guard(instrs, direct[0]) {
       Some(g) =>
-        if g.iv == iv0 && g.next < instrs.length() &&
+        if g.iv == iv0 &&
+          g.next < instrs.length() &&
           instrs[g.next].opcode == 0x0D {
           let target = match branch_label(instrs[g.next]) {
             Some(l) => resolve_label(tree, g.next, l)
             None => -1
           }
-          if target != loop_node && update.next == last &&
+          if target != loop_node &&
+            update.next == last &&
             instrs[last].opcode == 0x0C &&
-            (branch_label(instrs[last]) == Some(resolve_label_depth(tree, last, loop_node))) {
+            branch_label(instrs[last]) ==
+            Some(resolve_label_depth(tree, last, loop_node)) {
             top_guard = Some(g)
           }
         }
@@ -1067,20 +1107,23 @@ pub fn prove_affine_loop(
     }
     // `local.get iv; br_if exit` 形式（exit when iv != 0）。
     if !(top_guard is Some(_)) {
-      if direct.length() >= 2 && instrs[direct[0]].opcode == 0x20 &&
-        (local_index(instrs[direct[0]]) == Some(iv0)) &&
+      if direct.length() >= 2 &&
+        instrs[direct[0]].opcode == 0x20 &&
+        local_index(instrs[direct[0]]) == Some(iv0) &&
         instrs[direct[1]].opcode == 0x0D {
         let target = match branch_label(instrs[direct[1]]) {
           Some(l) => resolve_label(tree, direct[1], l)
           None => -1
         }
-        if target != loop_node && update.next == last &&
+        if target != loop_node &&
+          update.next == last &&
           instrs[last].opcode == 0x0C &&
-          (branch_label(instrs[last]) == Some(resolve_label_depth(tree, last, loop_node))) {
+          branch_label(instrs[last]) ==
+          Some(resolve_label_depth(tree, last, loop_node)) {
           top_guard = Some({
             iv: iv0,
             bound: None,
-            cmp: { width: update.width, signed: false, op: CmpOp::Ne },
+            cmp: { width: update.width, signed: false, op: CmpOp::Ne, },
             next: direct[1],
           })
         }
@@ -1116,7 +1159,9 @@ pub fn prove_affine_loop(
   // 回边必须恰好是规范形状中的那一条。
   if back_edges.length() != 1 {
     raise AffineFailReason::LoopFreeBackedge(
-      "loop has " + back_edges.length().to_string() + " backedges; expected exactly one.",
+      "loop has " +
+      back_edges.length().to_string() +
+      " backedges; expected exactly one.",
     )
   }
 
@@ -1130,9 +1175,10 @@ pub fn prove_affine_loop(
       CmpOp::Gt => (false, true)
       CmpOp::Ge => (false, false)
       CmpOp::Ne => (false, true)
-      CmpOp::Eq => raise AffineFailReason::LoopNonAffine(
-        "bottom-tested loop continues while the counter is zero; not an affine countdown.",
-      )
+      CmpOp::Eq =>
+        raise AffineFailReason::LoopNonAffine(
+          "bottom-tested loop continues while the counter is zero; not an affine countdown.",
+        )
     }
   } else {
     // 分支离开表示「退出」，对偶方向。
@@ -1142,18 +1188,21 @@ pub fn prove_affine_loop(
       CmpOp::Le => (false, true)
       CmpOp::Lt => (false, false)
       CmpOp::Eq => (false, true)
-      CmpOp::Ne => raise AffineFailReason::LoopNonAffine(
-        "top-tested loop exits while the counter is non-zero; not a supported affine shape.",
-      )
+      CmpOp::Ne =>
+        raise AffineFailReason::LoopNonAffine(
+          "top-tested loop exits while the counter is non-zero; not a supported affine shape.",
+        )
     }
-  };
+  }
   if is_increment != update.increment {
     raise AffineFailReason::LoopNonAffine(
       "update direction does not match the loop guard direction.",
     )
   }
   if cmp.width != update.width {
-    raise AffineFailReason::LoopNonAffine("comparison width does not match update width.")
+    raise AffineFailReason::LoopNonAffine(
+      "comparison width does not match update width.",
+    )
   }
   if cmp.op == CmpOp::Ne && update.step != 1L {
     raise AffineFailReason::LoopNonAffine(
@@ -1170,9 +1219,10 @@ pub fn prove_affine_loop(
       }
       let w = match param_width(param_types[k]) {
         Some(w) => w
-        None => raise AffineFailReason::LoopNonAffine(
-          "loop bound parameter p" + k.to_string() + " is not i32/i64.",
-        )
+        None =>
+          raise AffineFailReason::LoopNonAffine(
+            "loop bound parameter p" + k.to_string() + " is not i32/i64.",
+          )
       }
       BoundVal::BoundParam(k, w)
     }
@@ -1180,33 +1230,43 @@ pub fn prove_affine_loop(
     None => BoundVal::BoundConst(0L, update.width)
   }
   if bound_width(bound) != update.width {
-    raise AffineFailReason::LoopNonAffine("bound width does not match induction variable width.")
+    raise AffineFailReason::LoopNonAffine(
+      "bound width does not match induction variable width.",
+    )
   }
   // 参数界必须是未被写入的函数参数。
   match bound {
     BoundVal::BoundParam(k, _) =>
-      if k < 0 || k >= param_types.length() || (k < writes.length() && writes[k] != 0) {
+      if k < 0 ||
+        k >= param_types.length() ||
+        (k < writes.length() && writes[k] != 0) {
         raise AffineFailReason::LoopVariantBound(
-          "loop bound p" + k.to_string() + " is not a stable function parameter.",
+          "loop bound p" +
+          k.to_string() +
+          " is not a stable function parameter.",
         )
       }
     BoundVal::BoundConst(c, _) =>
       if c < 0L {
-        raise AffineFailReason::LoopVariantBound("loop bound must be a non-negative constant.")
+        raise AffineFailReason::LoopVariantBound(
+          "loop bound must be a non-negative constant.",
+        )
       }
   }
   // 已知初值。
-  let init = match find_init(tree, instrs, node.start_idx, iv0, param_types, writes) {
+  let init = match
+    find_init(tree, instrs, node.start_idx, iv0, param_types, writes) {
     Some(v) => v
-    None => raise AffineFailReason::LoopVariantBound("unknown loop initial value.")
+    None =>
+      raise AffineFailReason::LoopVariantBound("unknown loop initial value.")
   }
   if init_width(init) != update.width {
-    raise AffineFailReason::LoopNonAffine("initial value width does not match induction variable.")
+    raise AffineFailReason::LoopNonAffine(
+      "initial value width does not match induction variable.",
+    )
   }
   // 无回绕保证。
-  check_wrap(
-    is_increment, strict, cmp, bound, init, update.step, domain,
-  )
+  check_wrap(is_increment, strict, cmp, bound, init, update.step, domain)
   // 迭代次数上界。
   let iter = if is_increment {
     iter_poly_increment(bound, init, update.step, strict)
@@ -1229,12 +1289,16 @@ pub fn prove_affine_loop(
     wrap_free_proved: true,
     iter_poly: iter,
   }
-  { proof, top_tested: !is_bottom }
+  { proof, top_tested: !is_bottom, }
 }
 
 ///|
 /// 计算从某指令到目标循环的准确相对标签深度。
-fn resolve_label_depth(tree : @cfg.RegionTree, instr_idx : Int, target : Int) -> Int {
+fn resolve_label_depth(
+  tree : @cfg.RegionTree,
+  instr_idx : Int32,
+  target : Int32,
+) -> Int32 {
   let mut cur = innermost_region(tree, instr_idx)
   let mut depth = 0
   while cur >= 0 {

@@ -45,8 +45,7 @@ pub const COST_V2_ID : String = "cost-v2"
 ///
 /// 这个值一旦发布就不应再变。测试会断言它等于当前 `default_cost_model()`
 /// 的摘要，从而在代码层面守住"cost-v1 没有被悄悄改动"。
-pub const COST_V1_RULE_SHA256 : String =
-  "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055"
+pub const COST_V1_RULE_SHA256 : String = "29c4f2e4f979920a1ea6f38ee4a2006b3bbed27e9aff6fe7ecf1e13c75fd1055"
 
 ///|
 /// 当前登记的成本模型版本。
@@ -83,14 +82,15 @@ pub fn support_status(id : String) -> String {
   } else {
     match id {
       COST_V2_ID => "evaluating (receipts not yet issued under this id)"
-      _ => "unsupported (verifier cannot validate receipts under this cost model)"
+      _ =>
+        "unsupported (verifier cannot validate receipts under this cost model)"
     }
   }
 }
 
 ///|
 /// LFS-2 `table.fill`（`0xFC11`）每元素动态成本（由插桩器与验证器共享，不改变已冻结的 cost-v1）。
-pub const TABLE_FILL_PER_ELEMENT : Int = 1
+pub const TABLE_FILL_PER_ELEMENT : Int32 = 1
 
 ///|
 /// cost-v2 的候选动态成本（评估用，不启用）。
@@ -100,13 +100,13 @@ pub const TABLE_FILL_PER_ELEMENT : Int = 1
 /// 公式形状与溢出检查，不签发正式收据。
 ///
 /// 返回 `None` 表示该操作在候选模型下没有定义（例如尚未决定的失败口径）。
-pub fn cost_v2_table_cost(op : Int, n : Int64, success : Bool) -> Int64? {
+pub fn cost_v2_table_cost(op : Int32, n : Int64, success : Bool) -> Int64? {
   // 尚未发布：成功/失败口径要等实验。目前只对"成功"给出形状。
   if !success {
     return None
   }
   let base = 100L
-  let per_element = (TABLE_FILL_PER_ELEMENT).to_int64()
+  let per_element = TABLE_FILL_PER_ELEMENT.to_int64()
   match op {
     // table.grow / table.fill
     0xFC0F | 0xFC11 => {

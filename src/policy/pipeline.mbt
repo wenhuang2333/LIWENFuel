@@ -16,11 +16,11 @@
 /// ABI 项，再把下一个空闲索引传进来，即可与 Fuel 维度共存。
 pub(all) struct PolicyBases {
   /// 下一个空闲类型索引
-  next_type : Int
+  next_type : Int32
   /// 下一个空闲函数索引
-  next_func : Int
+  next_func : Int32
   /// 下一个空闲全局索引
-  next_global : Int
+  next_global : Int32
 }
 
 ///|
@@ -43,24 +43,27 @@ pub(all) struct PolicyResult {
   /// 规范序已启用 Pass
   enabled_passes : Array[String]
   /// 插入的 NaN 规范化调用数
-  nan_inserts : Int
+  nan_inserts : Int32
   /// 替换的 memory.grow 数
-  mem_rewrites : Int
+  mem_rewrites : Int32
   /// 替换的 table.grow 数
-  tbl_rewrites : Int
+  tbl_rewrites : Int32
   /// 施加栈守卫的函数数
-  stack_guarded : Int
+  stack_guarded : Int32
   /// 追加的全局数
-  appended_globals : Int
+  appended_globals : Int32
   /// 追加的函数数
-  appended_functions : Int
+  appended_functions : Int32
   /// 追加的类型数
-  appended_types : Int
+  appended_types : Int32
 }
 
 ///|
 /// `() -> ()` 状态重置：`G_STATUS = 0`；栈深启用时同时 `G_DEPTH = 0`。
-pub fn build_status_reset_body(g_status : Int, g_depth : Int?) -> @wasm.FuncBody {
+pub fn build_status_reset_body(
+  g_status : Int32,
+  g_depth : Int32?,
+) -> @wasm.FuncBody {
   let instrs : Array[@wasm.Instr] = [i32_const(0), idx(0x24, g_status)]
   match g_depth {
     Some(g) => {
@@ -70,36 +73,36 @@ pub fn build_status_reset_body(g_status : Int, g_depth : Int?) -> @wasm.FuncBody
     None => ()
   }
   instrs.push(end())
-  { locals: [], instrs }
+  { locals: [], instrs, }
 }
 
 ///|
 /// `() -> i32` 读取当前深度。
-pub fn build_depth_get_body(g_depth : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [idx(0x23, g_depth), end()] }
+pub fn build_depth_get_body(g_depth : Int32) -> @wasm.FuncBody {
+  { locals: [], instrs: [idx(0x23, g_depth), end()], }
 }
 
 ///|
 /// `(i32) -> ()` 动态设置深度限额。
-pub fn build_depth_limit_set_body(g_depth_max : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [idx(0x20, 0), idx(0x24, g_depth_max), end()] }
+pub fn build_depth_limit_set_body(g_depth_max : Int32) -> @wasm.FuncBody {
+  { locals: [], instrs: [idx(0x20, 0), idx(0x24, g_depth_max), end()], }
 }
 
 ///|
 /// `(i32) -> ()` 动态收紧内存页数上限。
-pub fn build_mem_cap_set_body(g_mem_cap : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [idx(0x20, 0), idx(0x24, g_mem_cap), end()] }
+pub fn build_mem_cap_set_body(g_mem_cap : Int32) -> @wasm.FuncBody {
+  { locals: [], instrs: [idx(0x20, 0), idx(0x24, g_mem_cap), end()], }
 }
 
 ///|
 /// `(i32) -> ()` 动态收紧表元素上限。
-pub fn build_tbl_cap_set_body(g_tbl_cap : Int) -> @wasm.FuncBody {
-  { locals: [], instrs: [idx(0x20, 0), idx(0x24, g_tbl_cap), end()] }
+pub fn build_tbl_cap_set_body(g_tbl_cap : Int32) -> @wasm.FuncBody {
+  { locals: [], instrs: [idx(0x20, 0), idx(0x24, g_tbl_cap), end()], }
 }
 
 ///|
 /// 追加一个类型条目并返回其索引。
-fn add_type(t_base : Int, types : Array[Bytes], entry : Bytes) -> Int {
+fn add_type(t_base : Int32, types : Array[Bytes], entry : Bytes) -> Int32 {
   let i = t_base + types.length()
   types.push(entry)
   i
@@ -108,12 +111,12 @@ fn add_type(t_base : Int, types : Array[Bytes], entry : Bytes) -> Int {
 ///|
 /// 追加一个函数体并返回其索引。
 fn add_func(
-  f_base : Int,
+  f_base : Int32,
   funcs : Array[@wasm.FuncBody],
-  func_types : Array[Int],
-  type_idx : Int,
+  func_types : Array[Int32],
+  type_idx : Int32,
   body : @wasm.FuncBody,
-) -> Int {
+) -> Int32 {
   let i = f_base + funcs.length()
   funcs.push(body)
   func_types.push(type_idx)
@@ -137,7 +140,7 @@ fn ensure_no_export_collision(
 /// 取函数类型；缺失或畸形时 fail-closed。
 fn func_type_or_error(
   mod : @wasm.Module,
-  func_index : Int,
+  func_index : Int32,
 ) -> @wasm.FuncType raise PolicyError {
   let opt = try @wasm.func_type_of(mod, func_index) catch {
     e => raise PolicyError::UnsupportedFeature("function type: " + e.describe())
@@ -157,7 +160,7 @@ fn func_type_or_error(
 /// 取表元素的原始引用类型编码（Core：单字节 `0x70`/`0x6F`）。
 fn table_element_type_impl(
   mod : @wasm.Module,
-  table_idx : Int,
+  table_idx : Int32,
 ) -> Bytes raise @wasm.LfError {
   let funcref : Bytes = b"\x70"
   let mut pos = 0
@@ -215,7 +218,7 @@ fn table_element_type_impl(
 
 ///|
 /// 取表元素引用类型；解析失败时退回 `funcref`。
-fn table_element_type(mod : @wasm.Module, table_idx : Int) -> Bytes {
+fn table_element_type(mod : @wasm.Module, table_idx : Int32) -> Bytes {
   try table_element_type_impl(mod, table_idx) catch {
     _ => b"\x70"
   } noraise {
@@ -230,10 +233,10 @@ fn table_element_type(mod : @wasm.Module, table_idx : Int) -> Bytes {
 /// 返回同长度数组；对每个调用方取它直接调用的纯叶函数权重的最大值。
 /// `src/opt` 的 Leaf Stack Elision 与 Pass 4 的 `check_weight` 共用此结果。
 pub fn compute_leaf_margins(
-  num_imports : Int,
+  num_imports : Int32,
   bodies : Array[@wasm.FuncBody],
-  weights : Array[Int],
-) -> Array[Int] {
+  weights : Array[Int32],
+) -> Array[Int32] {
   let total = num_imports + bodies.length()
   let margins = Array::make(total, 0)
   let cg = @cfg.build_call_graph(num_imports, bodies)
@@ -299,10 +302,11 @@ pub fn apply_policy_passes(
   // 扫描站点，决定是否真的追加辅助函数（启用但无站点时保持零注入）
   let mut has_mem_grow = false
   let mut has_arith_float = false
-  let table_sites : Array[Int] = []
+  let table_sites : Array[Int32] = []
   for body in mod.codes {
     for ins in body.instrs {
-      if @wasm.needs_nan_canon_f32(ins.opcode) || @wasm.needs_nan_canon_f64(ins.opcode) {
+      if @wasm.needs_nan_canon_f32(ins.opcode) ||
+        @wasm.needs_nan_canon_f64(ins.opcode) {
         has_arith_float = true
       }
       if ins.opcode == 0x40 {
@@ -358,44 +362,41 @@ pub fn apply_policy_passes(
   }
   let mut g_depth = -1
   let mut g_depth_max = -1
-  if has_stack {
-    let s = match policy.stack_depth {
-      Some(v) => v
-      None => abort("stack policy disappeared")
+  match policy.stack_depth {
+    Some(s) => {
+      g_depth = next_g
+      next_g = next_g + 1
+      new_globals.push(i32_global_entry(0, true))
+      g_depth_max = next_g
+      next_g = next_g + 1
+      new_globals.push(i32_global_entry(s.max_limit, true))
     }
-    g_depth = next_g
-    next_g = next_g + 1
-    new_globals.push(i32_global_entry(0, true))
-    g_depth_max = next_g
-    next_g = next_g + 1
-    new_globals.push(i32_global_entry(s.max_limit, true))
+    None => ()
   }
   let mut g_mem_cap = -1
-  if has_mem {
-    let m = match policy.memory_quota {
-      Some(v) => v
-      None => abort("memory policy disappeared")
+  match policy.memory_quota {
+    Some(m) => {
+      g_mem_cap = next_g
+      next_g = next_g + 1
+      new_globals.push(i32_global_entry(m.max_pages, true))
     }
-    g_mem_cap = next_g
-    next_g = next_g + 1
-    new_globals.push(i32_global_entry(m.max_pages, true))
+    None => ()
   }
   let mut g_tbl_cap = -1
-  if has_tbl {
-    let t = match policy.table_quota {
-      Some(v) => v
-      None => abort("table policy disappeared")
+  match policy.table_quota {
+    Some(t) => {
+      g_tbl_cap = next_g
+      next_g = next_g + 1
+      new_globals.push(i32_global_entry(t.max_elems, true))
     }
-    g_tbl_cap = next_g
-    next_g = next_g + 1
-    new_globals.push(i32_global_entry(t.max_elems, true))
+    None => ()
   }
   // 类型 / 函数 / 导出追加即从这里开始
   let t_base = bases.next_type
   let f_base = bases.next_func
   let appended_types : Array[Bytes] = []
   let appended_funcs : Array[@wasm.FuncBody] = []
-  let appended_func_types : Array[Int] = []
+  let appended_func_types : Array[Int32] = []
   let appended_exports : Array[@wasm.Export] = []
   // Canonical NaN helpers
   let mut f_canon_f32 = -1
@@ -403,11 +404,19 @@ pub fn apply_policy_passes(
   if append_canon {
     let t32 = add_type(t_base, appended_types, func_type_entry([0x7D], [0x7D]))
     f_canon_f32 = add_func(
-      f_base, appended_funcs, appended_func_types, t32, build_canon_f32_body(),
+      f_base,
+      appended_funcs,
+      appended_func_types,
+      t32,
+      build_canon_f32_body(),
     )
     let t64 = add_type(t_base, appended_types, func_type_entry([0x7C], [0x7C]))
     f_canon_f64 = add_func(
-      f_base, appended_funcs, appended_func_types, t64, build_canon_f64_body(),
+      f_base,
+      appended_funcs,
+      appended_func_types,
+      t64,
+      build_canon_f64_body(),
     )
   }
   // Memory guard
@@ -427,7 +436,7 @@ pub fn apply_policy_passes(
     )
   }
   // Table guards
-  let tbl_guard_map : Map[Int, Int] = Map([])
+  let tbl_guard_map : Map[Int32, Int32] = Map([])
   if has_tbl {
     let action = match policy.table_quota {
       Some(t) => t.on_exceed
@@ -477,7 +486,7 @@ pub fn apply_policy_passes(
       t,
       build_status_reset_body(g_status, depth),
     )
-    appended_exports.push({ name: "__lf_status_reset", kind: 0x00, index: f })
+    appended_exports.push({ name: "__lf_status_reset", kind: 0x00, index: f, })
   }
   if has_stack {
     let t = add_type(t_base, appended_types, func_type_entry([], [0x7F]))
@@ -488,7 +497,7 @@ pub fn apply_policy_passes(
       t,
       build_depth_get_body(g_depth),
     )
-    appended_exports.push({ name: "__lf_depth_get", kind: 0x00, index: f })
+    appended_exports.push({ name: "__lf_depth_get", kind: 0x00, index: f, })
     let t2 = add_type(t_base, appended_types, func_type_entry([0x7F], []))
     let f2 = add_func(
       f_base,
@@ -497,7 +506,11 @@ pub fn apply_policy_passes(
       t2,
       build_depth_limit_set_body(g_depth_max),
     )
-    appended_exports.push({ name: "__lf_depth_limit_set", kind: 0x00, index: f2 })
+    appended_exports.push({
+      name: "__lf_depth_limit_set",
+      kind: 0x00,
+      index: f2,
+    })
   }
   if has_mem {
     let t = add_type(t_base, appended_types, func_type_entry([0x7F], []))
@@ -508,7 +521,7 @@ pub fn apply_policy_passes(
       t,
       build_mem_cap_set_body(g_mem_cap),
     )
-    appended_exports.push({ name: "__lf_mem_cap_set", kind: 0x00, index: f })
+    appended_exports.push({ name: "__lf_mem_cap_set", kind: 0x00, index: f, })
   }
   if has_tbl {
     let t = add_type(t_base, appended_types, func_type_entry([0x7F], []))
@@ -519,12 +532,12 @@ pub fn apply_policy_passes(
       t,
       build_tbl_cap_set_body(g_tbl_cap),
     )
-    appended_exports.push({ name: "__lf_tbl_cap_set", kind: 0x00, index: f })
+    appended_exports.push({ name: "__lf_tbl_cap_set", kind: 0x00, index: f, })
   }
   // 多值返回的包裹 block 需要 `() -> (results...)` 类型。GC 引用结果
   // （`0x63`/`0x64`）在 `FuncType` 中只保留首字节，无法重建完整 valtype，
   // 因此这类函数跳过栈守卫，避免写出截断的类型条目。
-  let block_type_map : Map[String, Int] = Map([])
+  let block_type_map : Map[String, Int32] = Map([])
   let n_imp_f = mod.imported_func_count()
   let mut fi = 0
   if has_stack {
@@ -534,7 +547,11 @@ pub fn apply_policy_passes(
         let key = @cert.to_hex(Bytes::from_array(ft.results))
         if !block_type_map.contains(key) {
           let empty : Array[Byte] = []
-          let idx = add_type(t_base, appended_types, func_type_entry(empty, ft.results))
+          let idx = add_type(
+            t_base,
+            appended_types,
+            func_type_entry(empty, ft.results),
+          )
           block_type_map.set(key, idx)
         }
       }
@@ -542,15 +559,13 @@ pub fn apply_policy_passes(
     }
   }
   // 权重（仅 WeightedFrame 需要逐函数估算；UnitDepth 恒为 1）
-  let weights : Array[Int] = []
-  if has_stack {
-    let s = match policy.stack_depth {
-      Some(v) => v
-      None => abort("stack policy disappeared")
-    }
-    for body in mod.codes {
-      weights.push(compute_frame_weight(body, s.mode))
-    }
+  let weights : Array[Int32] = []
+  match policy.stack_depth {
+    Some(s) =>
+      for body in mod.codes {
+        weights.push(compute_frame_weight(body, s.mode))
+      }
+    None => ()
   }
   // 规范顺序重写：NaN -> Quota -> Stack
   let new_codes : Array[@wasm.FuncBody] = []
@@ -562,13 +577,17 @@ pub fn apply_policy_passes(
   while fi < mod.codes.length() {
     let mut b = mod.codes[fi]
     if append_canon {
-      let elided : Map[Int, Bool] = Map([])
+      let elided : Map[Int32, Bool] = Map([])
       let (nb, n) = rewrite_body_nan_canon(b, f_canon_f32, f_canon_f64, elided)
       b = nb
       nan_inserts = nan_inserts + n
     }
     if has_mem || has_tbl {
-      let mem_fn = if has_mem && has_mem_grow { Some(f_mem_guard) } else { None }
+      let mem_fn = if has_mem && has_mem_grow {
+        Some(f_mem_guard)
+      } else {
+        None
+      }
       let (nb, m, t) = rewrite_body_quota(b, mem_fn, tbl_guard_map)
       b = nb
       mem_rewrites = mem_rewrites + m

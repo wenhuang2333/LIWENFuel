@@ -9,9 +9,9 @@
 ///|
 /// 一个循环见证。
 pub(all) struct LoopCertV2 {
-  func_index : Int
-  loop_offset : Int
-  iv_local : Int
+  func_index : Int32
+  loop_offset : Int32
+  iv_local : Int32
   step : Int64
   is_increment : Bool
   cmp_op : String
@@ -23,8 +23,8 @@ pub(all) struct LoopCertV2 {
 ///|
 /// 一条调用替换边。
 pub(all) struct CallSubstCertV2 {
-  caller_func : Int
-  callee_func : Int
+  caller_func : Int32
+  callee_func : Int32
   is_tail : Bool
 }
 
@@ -35,7 +35,7 @@ pub(all) struct BoundProofV2 {
   export_name : String
   orig_sha256 : String
   fuel_upper : Int64
-  max_depth : Int
+  max_depth : Int32
   max_mem_pages : Int64
   loops : Array[LoopCertV2]
   calls : Array[CallSubstCertV2]
@@ -71,22 +71,36 @@ fn b2_bool(v : Bool) -> String {
 
 ///|
 fn loop_cert_json(l : LoopCertV2) -> String {
-  "{\"func_index\":" + l.func_index.to_string() +
-  ",\"loop_offset\":" + l.loop_offset.to_string() +
-  ",\"iv_local\":" + l.iv_local.to_string() +
-  ",\"step\":" + l.step.to_string() +
-  ",\"is_increment\":" + b2_bool(l.is_increment) +
-  ",\"cmp_op\":" + json_q(l.cmp_op) +
-  ",\"upper_bound\":" + l.upper_bound.to_string() +
-  ",\"iter_upper\":" + l.iter_upper.to_string() +
-  ",\"wrap_free_proved\":" + b2_bool(l.wrap_free_proved) + "}"
+  "{\"func_index\":" +
+  l.func_index.to_string() +
+  ",\"loop_offset\":" +
+  l.loop_offset.to_string() +
+  ",\"iv_local\":" +
+  l.iv_local.to_string() +
+  ",\"step\":" +
+  l.step.to_string() +
+  ",\"is_increment\":" +
+  b2_bool(l.is_increment) +
+  ",\"cmp_op\":" +
+  json_q(l.cmp_op) +
+  ",\"upper_bound\":" +
+  l.upper_bound.to_string() +
+  ",\"iter_upper\":" +
+  l.iter_upper.to_string() +
+  ",\"wrap_free_proved\":" +
+  b2_bool(l.wrap_free_proved) +
+  "}"
 }
 
 ///|
 fn call_cert_json(c : CallSubstCertV2) -> String {
-  "{\"caller_func\":" + c.caller_func.to_string() +
-  ",\"callee_func\":" + c.callee_func.to_string() +
-  ",\"is_tail\":" + b2_bool(c.is_tail) + "}"
+  "{\"caller_func\":" +
+  c.caller_func.to_string() +
+  ",\"callee_func\":" +
+  c.callee_func.to_string() +
+  ",\"is_tail\":" +
+  b2_bool(c.is_tail) +
+  "}"
 }
 
 ///|
@@ -94,7 +108,9 @@ fn call_cert_json(c : CallSubstCertV2) -> String {
 pub fn encode_bound_proof_v2(p : BoundProofV2) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
-  b.write_string("  \"schema_version\": " + json_q(BOUND_PROOF_V2_SCHEMA) + ",\n")
+  b.write_string(
+    "  \"schema_version\": " + json_q(BOUND_PROOF_V2_SCHEMA) + ",\n",
+  )
   b.write_string("  \"export\": " + json_q(p.export_name) + ",\n")
   b.write_string("  \"orig_sha256\": " + json_q(p.orig_sha256) + ",\n")
   b.write_string("  \"fuel_upper\": " + p.fuel_upper.to_string() + ",\n")
@@ -172,7 +188,8 @@ fn b2_u64_field(
             what + "." + key + " must carry an exact integer representation",
           )
       }
-    _ => raise ProofError::ProofMalformed(what + "." + key + " must be an integer")
+    _ =>
+      raise ProofError::ProofMalformed(what + "." + key + " must be an integer")
   }
 }
 
@@ -185,7 +202,8 @@ fn b2_bool_field(
   match fields.get(key) {
     Some(True) => true
     Some(False) => false
-    _ => raise ProofError::ProofMalformed(what + "." + key + " must be a boolean")
+    _ =>
+      raise ProofError::ProofMalformed(what + "." + key + " must be a boolean")
   }
 }
 
@@ -198,8 +216,8 @@ fn parse_loop_cert(v : Json) -> LoopCertV2 raise ProofError {
   require_keys(
     f,
     [
-      "func_index", "loop_offset", "iv_local", "step", "is_increment",
-      "cmp_op", "upper_bound", "iter_upper", "wrap_free_proved",
+      "func_index", "loop_offset", "iv_local", "step", "is_increment", "cmp_op",
+      "upper_bound", "iter_upper", "wrap_free_proved",
     ],
     "loops entry",
   )
@@ -238,11 +256,9 @@ pub fn parse_bound_proof_v2(text : String) -> BoundProofV2 raise ProofError {
       "proof exceeds " + PROOF_MAX_BYTES.to_string() + " bytes",
     )
   }
-  let value = try @json.parse(
-      text,
-      reject_duplicate_keys=true,
-      preserve_number_repr=true,
-    ) catch {
+  let value = try
+    @json.parse(text, reject_duplicate_keys=true, preserve_number_repr=true)
+  catch {
     _ => raise ProofError::ProofMalformed("proof is not valid JSON")
   } noraise {
     v => v
@@ -254,8 +270,8 @@ pub fn parse_bound_proof_v2(text : String) -> BoundProofV2 raise ProofError {
   require_keys(
     top,
     [
-      "schema_version", "export", "orig_sha256", "fuel_upper", "max_depth",
-      "max_mem_pages", "loops", "calls",
+      "schema_version", "export", "orig_sha256", "fuel_upper", "max_depth", "max_mem_pages",
+      "loops", "calls",
     ],
     "proof",
   )
@@ -297,13 +313,7 @@ pub fn parse_bound_proof_v2(text : String) -> BoundProofV2 raise ProofError {
 
 ///|
 fn b2_ok(checks : Array[String]) -> BoundProofV2Check {
-  {
-    ok: true,
-    result: "verified",
-    code: "verified",
-    message: "",
-    checks,
-  }
+  { ok: true, result: "verified", code: "verified", message: "", checks, }
 }
 
 ///|
@@ -312,12 +322,12 @@ fn b2_fail(
   message : String,
   checks : Array[String],
 ) -> BoundProofV2Check {
-  { ok: false, result: "counterexample", code, message, checks }
+  { ok: false, result: "counterexample", code, message, checks, }
 }
 
 ///|
 /// 解析十进制小整数（比较操作码里的位宽）。
-fn parse_width_digits(s : StringView) -> Int? {
+fn parse_width_digits(s : StringView) -> Int32? {
   if s.length() == 0 {
     return None
   }
@@ -339,7 +349,7 @@ fn parse_width_digits(s : StringView) -> Int? {
 
 ///|
 /// 解析比较操作码：返回 `(width, signed, op)`。
-fn parse_cmp_op(s : String) -> (Int, Bool, String)? {
+fn parse_cmp_op(s : String) -> (Int32, Bool, String)? {
   if s.length() >= 3 && s[0:2].to_owned() == "ne" {
     // ne_i32 / ne_i64
     let width = match parse_width_digits(s[3:]) {
@@ -453,20 +463,14 @@ fn wrap_ok(l : LoopCertV2) -> Bool {
 /// 声明的调用边是否真的对应模块中的 call/return_call。
 fn call_edge_exists(
   instrs : Array[@wasm.Instr],
-  callee : Int,
+  callee : Int32,
   is_tail : Bool,
 ) -> Bool {
-  let want = if is_tail {
-    0x12
-  } else {
-    0x10
-  }
+  let want = if is_tail { 0x12 } else { 0x10 }
   for ins in instrs {
     if ins.opcode == want {
       match ins.imm {
-        @wasm.Imm::Idx(t) => if t == callee {
-          return true
-        }
+        @wasm.Imm::Idx(t) => if t == callee { return true }
         _ => ()
       }
     }
@@ -477,9 +481,9 @@ fn call_edge_exists(
 ///|
 /// 深度优先检测声明的调用边是否有环。
 fn dfs_cycle(
-  u : Int,
-  adj : Array[Array[Int]],
-  color : Array[Int],
+  u : Int32,
+  adj : Array[Array[Int32]],
+  color : Array[Int32],
 ) -> Bool {
   color[u] = 1
   for v in adj[u] {
@@ -495,8 +499,8 @@ fn dfs_cycle(
 }
 
 ///|
-fn calls_acyclic(calls : Array[CallSubstCertV2], n : Int) -> Bool {
-  let adj : Array[Array[Int]] = []
+fn calls_acyclic(calls : Array[CallSubstCertV2], n : Int32) -> Bool {
+  let adj : Array[Array[Int32]] = []
   let mut i = 0
   while i < n {
     adj.push([])
@@ -518,15 +522,22 @@ fn calls_acyclic(calls : Array[CallSubstCertV2], n : Int) -> Bool {
 
 ///|
 /// 计算调用 DAG 的最长深度（单函数深度为 1）。
-fn dag_max_depth(calls : Array[CallSubstCertV2], n : Int, root : Int) -> Int {
-  let memo : Array[Int] = Array::make(n, 0)
-  let adj : Array[Array[Int]] = Array::makei(n, fn(_) { [] })
+fn dag_max_depth(
+  calls : Array[CallSubstCertV2],
+  n : Int32,
+  root : Int32,
+) -> Int32 {
+  let memo : Array[Int32] = Array::make(n, 0)
+  let adj : Array[Array[Int32]] = Array::makei(n, fn(_) { [] })
   for c in calls {
-    if c.caller_func >= 0 && c.caller_func < n && c.callee_func >= 0 && c.callee_func < n {
+    if c.caller_func >= 0 &&
+      c.caller_func < n &&
+      c.callee_func >= 0 &&
+      c.callee_func < n {
       adj[c.caller_func].push(c.callee_func)
     }
   }
-  fn go(u : Int, depth_rem : Int) -> Int {
+  fn go(u : Int32, depth_rem : Int32) -> Int32 {
     if u < 0 || u >= n || depth_rem <= 0 {
       return 1
     }
@@ -550,7 +561,7 @@ fn dag_max_depth(calls : Array[CallSubstCertV2], n : Int, root : Int) -> Int {
 /// 检查循环体内是否实际包含对 `iv_local` 的 `step` 步长更新、比较边界及仅一次 `iv_local` 写入。
 fn verify_loop_body_v2(
   body : @wasm.FuncBody,
-  loop_offset : Int,
+  loop_offset : Int32,
   l : LoopCertV2,
 ) -> Bool {
   let instrs = body.instrs
@@ -590,9 +601,15 @@ fn verify_loop_body_v2(
   let mut saw_step_update = false
   let mut saw_cmp = false
   let want_update_op = if l.is_increment {
-    if l.cmp_op.has_suffix("64") { 0x7C } else { 0x6A }
+    if l.cmp_op.has_suffix("64") {
+      0x7C
+    } else {
+      0x6A
+    }
+  } else if l.cmp_op.has_suffix("64") {
+    0x7D
   } else {
-    if l.cmp_op.has_suffix("64") { 0x7D } else { 0x6B }
+    0x6B
   }
   let want_cmp_op = match l.cmp_op {
     "lt_u32" => 0x49
@@ -636,16 +653,22 @@ fn verify_loop_body_v2(
         @wasm.Imm::Idx(loc) => loc == l.iv_local
         _ => false
       }) &&
-      ((instrs[i + 1].opcode == 0x41 &&
+      (
+        (
+          instrs[i + 1].opcode == 0x41 &&
           (match instrs[i + 1].imm {
             @wasm.Imm::I32(v) => v.to_int64() == l.step
             _ => false
-          })) ||
-        (instrs[i + 1].opcode == 0x42 &&
+          })
+        ) ||
+        (
+          instrs[i + 1].opcode == 0x42 &&
           (match instrs[i + 1].imm {
             @wasm.Imm::I64(v) => v == l.step
             _ => false
-          }))) &&
+          })
+        )
+      ) &&
       instrs[i + 2].opcode == want_update_op &&
       (instrs[i + 3].opcode == 0x21 || instrs[i + 3].opcode == 0x22) &&
       (match instrs[i + 3].imm {
@@ -660,16 +683,22 @@ fn verify_loop_body_v2(
         @wasm.Imm::Idx(loc) => loc == l.iv_local
         _ => false
       }) &&
-      ((instrs[i + 1].opcode == 0x41 &&
+      (
+        (
+          instrs[i + 1].opcode == 0x41 &&
           (match instrs[i + 1].imm {
             @wasm.Imm::I32(v) => v.to_int64() == l.upper_bound
             _ => false
-          })) ||
-        (instrs[i + 1].opcode == 0x42 &&
+          })
+        ) ||
+        (
+          instrs[i + 1].opcode == 0x42 &&
           (match instrs[i + 1].imm {
             @wasm.Imm::I64(v) => v == l.upper_bound
             _ => false
-          }))) &&
+          })
+        )
+      ) &&
       instrs[i + 2].opcode == want_cmp_op {
       saw_cmp = true
     }
@@ -687,10 +716,12 @@ pub fn verify_bound_proof_v2(
   let checks : Array[String] = []
   let sha = @cert.sha256_hex(orig_bytes)
   if sha != proof.orig_sha256 {
-    return b2_fail("BP2-101", "orig_sha256 does not match the supplied bytes", checks)
+    return b2_fail(
+      "BP2-101", "orig_sha256 does not match the supplied bytes", checks,
+    )
   }
   checks.push("BP2-101")
-  let m = @wasm.decode_module(orig_bytes) catch {
+  let m = try @wasm.decode_module(orig_bytes) catch {
     _ => return b2_fail("BP2-102", "cannot decode the original module", checks)
   } noraise {
     x => x
@@ -705,11 +736,22 @@ pub fn verify_bound_proof_v2(
     }
   }
   if export_idx < imported || export_idx >= total {
-    return b2_fail("BP2-103", "defined export not found: " + proof.export_name, checks)
+    return b2_fail(
+      "BP2-103",
+      "defined export not found: " + proof.export_name,
+      checks,
+    )
   }
   checks.push("BP2-103")
-  if proof.fuel_upper < 0L || (proof.fuel_upper == 0L && m.codes[export_idx - imported].instrs.length() > 1) {
-    return b2_fail("BP2-104", "fuel_upper must be non-negative and positive for non-empty bodies", checks)
+  if proof.fuel_upper < 0L ||
+    (
+      proof.fuel_upper == 0L &&
+      m.codes[export_idx - imported].instrs.length() > 1
+    ) {
+    return b2_fail(
+      "BP2-104", "fuel_upper must be non-negative and positive for non-empty bodies",
+      checks,
+    )
   }
   checks.push("BP2-104")
   if proof.max_depth < 1 {
@@ -737,15 +779,13 @@ pub fn verify_bound_proof_v2(
         Some(mx) =>
           if proof.max_mem_pages < mx.to_int64() {
             return b2_fail(
-              "BP2-106",
-              "max_mem_pages is below declared memory maximum while memory.grow is present",
+              "BP2-106", "max_mem_pages is below declared memory maximum while memory.grow is present",
               checks,
             )
           }
         None =>
           return b2_fail(
-            "BP2-106",
-            "unbounded memory with memory.grow cannot be bounded by max_mem_pages",
+            "BP2-106", "unbounded memory with memory.grow cannot be bounded by max_mem_pages",
             checks,
           )
       }
@@ -753,9 +793,7 @@ pub fn verify_bound_proof_v2(
   }
   if proof.max_mem_pages < initial {
     return b2_fail(
-      "BP2-106",
-      "max_mem_pages is below the module's initial page count",
-      checks,
+      "BP2-106", "max_mem_pages is below the module's initial page count", checks,
     )
   }
   checks.push("BP2-106")
@@ -774,8 +812,7 @@ pub fn verify_bound_proof_v2(
     }
     if !found {
       return b2_fail(
-        "BP2-202",
-        "loop certificate does not point to a 0x03 loop instruction",
+        "BP2-202", "loop certificate does not point to a 0x03 loop instruction",
         checks,
       )
     }
@@ -783,25 +820,35 @@ pub fn verify_bound_proof_v2(
       return b2_fail("BP2-203", "loop step must be positive", checks)
     }
     if !l.wrap_free_proved {
-      return b2_fail("BP2-204", "loop certificate does not prove wrap-around freedom", checks)
+      return b2_fail(
+        "BP2-204", "loop certificate does not prove wrap-around freedom", checks,
+      )
     }
     if !wrap_ok(l) {
-      return b2_fail("BP2-205", "loop wrap-around inequality does not hold", checks)
+      return b2_fail(
+        "BP2-205", "loop wrap-around inequality does not hold", checks,
+      )
     }
     if l.iter_upper < 0L {
-      return b2_fail("BP2-206", "iteration upper bound must be non-negative", checks)
+      return b2_fail(
+        "BP2-206", "iteration upper bound must be non-negative", checks,
+      )
     }
     if l.iv_local < 0 {
-      return b2_fail("BP2-207", "induction variable local index must be non-negative", checks)
+      return b2_fail(
+        "BP2-207", "induction variable local index must be non-negative", checks,
+      )
     }
     if !verify_loop_body_v2(body, l.loop_offset, l) {
       return b2_fail(
-        "BP2-208",
-        "loop body does not match declared induction variable, step, or comparison",
+        "BP2-208", "loop body does not match declared induction variable, step, or comparison",
         checks,
       )
     }
-    covered_loops.set(l.func_index.to_string() + ":" + l.loop_offset.to_string(), true)
+    covered_loops.set(
+      l.func_index.to_string() + ":" + l.loop_offset.to_string(),
+      true,
+    )
     checks.push("BP2-201")
     checks.push("BP2-202")
     checks.push("BP2-203")
@@ -831,19 +878,25 @@ pub fn verify_bound_proof_v2(
   // 调用边：拒绝间接/引用调用，并要求覆盖全部直接调用边。
   let covered_calls : Map[String, Bool] = Map([])
   for c in proof.calls {
-    if c.caller_func < imported || c.caller_func >= total ||
-      c.callee_func < 0 || c.callee_func >= total {
-      return b2_fail("BP2-301", "call certificate index is out of range", checks)
+    if c.caller_func < imported ||
+      c.caller_func >= total ||
+      c.callee_func < 0 ||
+      c.callee_func >= total {
+      return b2_fail(
+        "BP2-301", "call certificate index is out of range", checks,
+      )
     }
     let body = m.codes[c.caller_func - imported]
     if !call_edge_exists(body.instrs, c.callee_func, c.is_tail) {
       return b2_fail(
-        "BP2-302",
-        "call certificate does not match a call instruction",
-        checks,
+        "BP2-302", "call certificate does not match a call instruction", checks,
       )
     }
-    let key = c.caller_func.to_string() + ":" + c.callee_func.to_string() + ":" + b2_bool(c.is_tail)
+    let key = c.caller_func.to_string() +
+      ":" +
+      c.callee_func.to_string() +
+      ":" +
+      b2_bool(c.is_tail)
     covered_calls.set(key, true)
     checks.push("BP2-301")
     checks.push("BP2-302")
@@ -852,26 +905,34 @@ pub fn verify_bound_proof_v2(
   while ci < m.codes.length() {
     let abs = imported + ci
     for ins in m.codes[ci].instrs {
-      if ins.opcode == 0x11 || ins.opcode == 0x13 || ins.opcode == 0x14 || ins.opcode == 0x15 {
+      if ins.opcode == 0x11 ||
+        ins.opcode == 0x13 ||
+        ins.opcode == 0x14 ||
+        ins.opcode == 0x15 {
         return b2_fail(
-          "BP2-304",
-          "indirect or reference call is not covered by BoundProofV2",
+          "BP2-304", "indirect or reference call is not covered by BoundProofV2",
           checks,
         )
       }
       if ins.opcode == 0x10 || ins.opcode == 0x12 {
         match ins.imm {
           @wasm.Imm::Idx(t) => {
-            let key = abs.to_string() + ":" + t.to_string() + ":" + b2_bool(ins.opcode == 0x12)
+            let key = abs.to_string() +
+              ":" +
+              t.to_string() +
+              ":" +
+              b2_bool(ins.opcode == 0x12)
             if !covered_calls.contains(key) {
               return b2_fail(
                 "BP2-302",
-                "module contains a direct call not covered by call certificates: " + key,
+                "module contains a direct call not covered by call certificates: " +
+                key,
                 checks,
               )
             }
           }
-          _ => return b2_fail("BP2-302", "malformed direct call immediate", checks)
+          _ =>
+            return b2_fail("BP2-302", "malformed direct call immediate", checks)
         }
       }
     }
@@ -882,7 +943,9 @@ pub fn verify_bound_proof_v2(
   }
   let min_depth = dag_max_depth(proof.calls, total, export_idx)
   if proof.max_depth < min_depth {
-    return b2_fail("BP2-105", "max_depth is below call DAG longest path depth", checks)
+    return b2_fail(
+      "BP2-105", "max_depth is below call DAG longest path depth", checks,
+    )
   }
   checks.push("BP2-303")
   b2_ok(checks)

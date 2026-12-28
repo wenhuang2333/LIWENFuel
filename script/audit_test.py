@@ -24,7 +24,7 @@ MODULE = ROOT / "examples/add.wasm"
 FILL_MODULE = ROOT / "examples/lia/vectors/fill.wasm"
 OTHER_MODULE = ROOT / "examples/moonbit_add/_build/wasm/debug/build/lib/lib.wasm"
 AUDIT_VALIDATOR = (
-    Draft202012Validator(json.loads((ROOT / "docs/schema/audit-summary.schema.json").read_text(encoding="utf-8")))
+    Draft202012Validator(json.loads((ROOT / "contracts/schemas/audit-summary.schema.json").read_text(encoding="utf-8")))
     if Draft202012Validator is not None
     else None
 )

@@ -1,17 +1,17 @@
 ///|
 /// 一条 `ref.func` 的函数索引及其操作码首字节的模块绝对偏移。
 pub(all) struct GcRefFuncUse {
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 一条常量表达式中的 `global.get`：全局索引、立即数字节偏移，以及该
 /// 位置可见的全局索引空间大小。
 pub(all) struct GcConstGlobalUse {
-  value : Int
-  offset : Int
-  available : Int
+  value : Int32
+  offset : Int32
+  available : Int32
 }
 
 ///|
@@ -22,17 +22,17 @@ pub(all) struct GcConstTypeUse {
   position : String
   expected : String
   actual : String
-  pushed : Int
+  pushed : Int32
   known : Bool
-  offset : Int
+  offset : Int32
 }
 
 ///|
 /// 一条活动数据段使用的内存索引及其标志立即数的模块绝对偏移。被动段
 /// 不产生记录。
 pub(all) struct GcDataMemoryUse {
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
@@ -41,10 +41,10 @@ pub(all) struct GcDataMemoryUse {
 /// UTF-8 导出名，`name_offset` 为名称长度前缀的模块绝对偏移。
 pub(all) struct GcExportUse {
   kind : String
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
   name : String
-  name_offset : Int
+  name_offset : Int32
 }
 
 ///|
@@ -52,9 +52,9 @@ pub(all) struct GcExportUse {
 /// 最大值（仅在声明 max 时存在）与 limits 标志字节的模块绝对偏移。
 pub(all) struct GcLimitUse {
   kind : String
-  min : Int
-  max : Int?
-  offset : Int
+  min : Int32
+  max : Int32?
+  offset : Int32
 }
 
 ///|
@@ -63,19 +63,19 @@ pub(all) struct GcLimitUse {
 /// 导出项的目标索引、start 节入口、由导出或元素段声明的函数索引集合，
 /// 以及常量表达式中的 `ref.func`、`global.get` 与结果类型使用。
 pub(all) struct GcRefFuncScope {
-  func_count : Int
-  func_types : Array[Int]
-  global_count : Int
+  func_count : Int32
+  func_types : Array[Int32]
+  global_count : Int32
   global_mutable : Array[Bool]
   global_types : Array[String]
-  memory_count : Int
-  table_count : Int
+  memory_count : Int32
+  table_count : Int32
   limits : Array[GcLimitUse]
   export_uses : Array[GcExportUse]
   data_memories : Array[GcDataMemoryUse]
-  start_index : Int?
-  start_offset : Int
-  declared : Array[Int]
+  start_index : Int32?
+  start_offset : Int32
+  declared : Array[Int32]
   const_uses : Array[GcRefFuncUse]
   elem_func_uses : Array[GcRefFuncUse]
   const_global_uses : Array[GcConstGlobalUse]
@@ -95,7 +95,10 @@ pub fn scan_ref_func_scope(bytes : Bytes) -> GcRefFuncScope raise LfError {
   }
   let r = Reader::new(bytes)
   let magic = r.read_bytes(4)
-  if magic[0] != b'\x00' || magic[1] != b'\x61' || magic[2] != b'\x73' || magic[3] != b'\x6d' {
+  if magic[0] != b'\x00' ||
+    magic[1] != b'\x61' ||
+    magic[2] != b'\x73' ||
+    magic[3] != b'\x6d' {
     raise LfError::Malformed("bad magic", 0)
   }
   let version = r.read_u32_le()
@@ -115,12 +118,12 @@ pub fn scan_ref_func_scope(bytes : Bytes) -> GcRefFuncScope raise LfError {
   let mut imported_global_count = 0
   let mut memory_count = 0
   let mut table_count = 0
-  let mut start_index : Int? = None
+  let mut start_index : Int32? = None
   let mut start_offset = 0
-  let func_types : Array[Int] = []
+  let func_types : Array[Int32] = []
   let global_mutable : Array[Bool] = []
   let global_types : Array[String] = []
-  let declared : Array[Int] = []
+  let declared : Array[Int32] = []
   let const_uses : Array[GcRefFuncUse] = []
   let elem_func_uses : Array[GcRefFuncUse] = []
   let const_global_uses : Array[GcConstGlobalUse] = []
@@ -128,7 +131,7 @@ pub fn scan_ref_func_scope(bytes : Bytes) -> GcRefFuncScope raise LfError {
   let export_uses : Array[GcExportUse] = []
   let data_memories : Array[GcDataMemoryUse] = []
   let limits : Array[GcLimitUse] = []
-  let mut data_count_declared : Int? = None
+  let mut data_count_declared : Int32? = None
   let mut data_count_offset = 0
   let mut data_segments = 0
   let mut data_present = false
@@ -145,27 +148,30 @@ pub fn scan_ref_func_scope(bytes : Bytes) -> GcRefFuncScope raise LfError {
     }
     // 13 = tag 节，属于异常处理提案；按不支持特性拒绝（LF-E002）。
     if id == 13 {
-      raise LfError::Unsupported("exception handling (tag section)", section_start)
+      raise LfError::Unsupported(
+        "exception handling (tag section)", section_start,
+      )
     }
     if id < 1 || id > 12 {
-      raise LfError::Malformed("unknown section id " + id.to_string(), section_start)
+      raise LfError::Malformed(
+        "unknown section id " + id.to_string(),
+        section_start,
+      )
     }
     // 节序与重复检查：规范物理秩必须严格递增（数据计数节在元素与代码
     // 之间，见 section_rank）；秩持平或回退即重复或乱序。
     let rank = section_rank(id)
     if rank <= last_rank {
       raise LfError::Malformed(
-        "section out of order: " + section_name(id), section_start,
+        "section out of order: " + section_name(id),
+        section_start,
       )
     }
     last_rank = rank
     if id == SEC_IMPORT {
-      let (imported_funcs, imported_globals, imported_memories,
-        imported_tables) =
-        shape_scan_ref_imports(
-          payload, payload_start, func_types, global_mutable, global_types,
-          limits,
-        )
+      let (imported_funcs, imported_globals, imported_memories, imported_tables) = shape_scan_ref_imports(
+        payload, payload_start, func_types, global_mutable, global_types, limits,
+      )
       func_count = func_count + imported_funcs
       global_count = global_count + imported_globals
       imported_global_count = imported_global_count + imported_globals
@@ -187,16 +193,14 @@ pub fn scan_ref_func_scope(bytes : Bytes) -> GcRefFuncScope raise LfError {
     } else if id == SEC_TABLE {
       table_count = table_count +
         shape_scan_ref_tables(
-          payload, payload_start, declared, const_uses, const_global_uses,
-          const_type_uses, imported_global_count, func_types, global_types,
-          limits,
+          payload, payload_start, declared, const_uses, const_global_uses, const_type_uses,
+          imported_global_count, func_types, global_types, limits,
         )
     } else if id == SEC_GLOBAL {
       global_count = global_count +
         shape_scan_ref_globals(
-          payload, payload_start, declared, const_uses, global_mutable,
-          global_types, const_global_uses, const_type_uses,
-          imported_global_count, func_types,
+          payload, payload_start, declared, const_uses, global_mutable, global_types,
+          const_global_uses, const_type_uses, imported_global_count, func_types,
         )
     } else if id == SEC_EXPORT {
       shape_scan_ref_exports(payload, payload_start, declared, export_uses)
@@ -211,19 +215,19 @@ pub fn scan_ref_func_scope(bytes : Bytes) -> GcRefFuncScope raise LfError {
       start_offset = payload_start
       if !start_r.at_end() {
         raise LfError::Malformed(
-          "trailing bytes in start section", payload_start + start_r.offset(),
+          "trailing bytes in start section",
+          payload_start + start_r.offset(),
         )
       }
     } else if id == SEC_ELEMENT {
       shape_scan_ref_elements(
-        payload, payload_start, declared, const_uses, elem_func_uses,
-        const_global_uses, const_type_uses, global_count, func_types,
-        global_types,
+        payload, payload_start, declared, const_uses, elem_func_uses, const_global_uses,
+        const_type_uses, global_count, func_types, global_types,
       )
     } else if id == SEC_DATA {
       data_segments = shape_scan_ref_data(
-        payload, payload_start, const_global_uses, const_type_uses,
-        data_memories, global_count, func_types, global_types,
+        payload, payload_start, const_global_uses, const_type_uses, data_memories,
+        global_count, func_types, global_types,
       )
       data_present = true
     } else if id == SEC_DATACOUNT {
@@ -231,7 +235,8 @@ pub fn scan_ref_func_scope(bytes : Bytes) -> GcRefFuncScope raise LfError {
       let declared = read_u32_inv(pr, payload_start)
       if !pr.at_end() {
         raise LfError::Malformed(
-          "trailing bytes in data count section", payload_start + pr.offset(),
+          "trailing bytes in data count section",
+          payload_start + pr.offset(),
         )
       }
       data_count_declared = Some(declared)
@@ -253,7 +258,9 @@ pub fn scan_ref_func_scope(bytes : Bytes) -> GcRefFuncScope raise LfError {
   }
   if defined_func_count != code_body_count {
     let offset = if code_present { code_offset } else { func_section_offset }
-    raise LfError::Malformed("function and code section length mismatch", offset)
+    raise LfError::Malformed(
+      "function and code section length mismatch", offset,
+    )
   }
   {
     func_count,
@@ -281,7 +288,7 @@ pub fn scan_ref_func_scope(bytes : Bytes) -> GcRefFuncScope raise LfError {
 /// `(ref null ht)` / `(ref ht)`。具体堆类型同时记入模块类型使用。
 fn shape_scan_valtype_text(
   r : Reader,
-  base : Int,
+  base : Int32,
   position : String,
   uses : Array[GcModuleTypeUse],
 ) -> String raise LfError {
@@ -327,19 +334,22 @@ fn shape_scan_valtype_text(
 ///|
 fn shape_scan_ref_memories(
   payload : Bytes,
-  base : Int,
+  base : Int32,
   limits : Array[GcLimitUse],
-) -> Int raise LfError {
+) -> Int32 raise LfError {
   let r = Reader::new(payload)
   let n = read_u32_inv(r, base)
   let mut i = 0
   while i < n {
     let (min, max, offset) = shape_read_limits(r, base)
-    limits.push({ kind: "memory", min, max, offset })
+    limits.push({ kind: "memory", min, max, offset, })
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in memory section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in memory section",
+      base + r.offset(),
+    )
   }
   n
 }
@@ -347,12 +357,12 @@ fn shape_scan_ref_memories(
 ///|
 fn shape_scan_ref_imports(
   payload : Bytes,
-  base : Int,
-  func_types : Array[Int],
+  base : Int32,
+  func_types : Array[Int32],
   global_mutable : Array[Bool],
   global_types : Array[String],
   limits : Array[GcLimitUse],
-) -> (Int, Int, Int, Int) raise LfError {
+) -> (Int32, Int32, Int32, Int32) raise LfError {
   let r = Reader::new(payload)
   let mut func_count = 0
   let mut global_count = 0
@@ -372,16 +382,14 @@ fn shape_scan_ref_imports(
     } else if tag == 1 {
       let _ = module_reftype_text(r, base)
       let (min, max, offset) = shape_read_table_limits(r, base)
-      limits.push({ kind: "table", min, max, offset })
+      limits.push({ kind: "table", min, max, offset, })
       table_count = table_count + 1
     } else if tag == 2 {
       let (min, max, offset) = shape_read_limits(r, base)
-      limits.push({ kind: "memory", min, max, offset })
+      limits.push({ kind: "memory", min, max, offset, })
       memory_count = memory_count + 1
     } else if tag == 3 {
-      let value_type = shape_scan_valtype_text(
-        r, base, "imported global", uses,
-      )
+      let value_type = shape_scan_valtype_text(r, base, "imported global", uses)
       let mut_off = r.offset()
       let mutability = read_byte_inv(r, base).to_int()
       if mutability != 0 && mutability != 1 {
@@ -397,13 +405,19 @@ fn shape_scan_ref_imports(
       match import_kind_diagnostic(tag) {
         Some(feature) => raise LfError::Unsupported(feature, base + off)
         None =>
-          raise LfError::Malformed("bad import kind 0x" + hex_of(tag), base + off)
+          raise LfError::Malformed(
+            "bad import kind 0x" + hex_of(tag),
+            base + off,
+          )
       }
     }
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in import section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in import section",
+      base + r.offset(),
+    )
   }
   (func_count, global_count, memory_count, table_count)
 }
@@ -411,9 +425,9 @@ fn shape_scan_ref_imports(
 ///|
 fn shape_scan_ref_functions(
   payload : Bytes,
-  base : Int,
-  func_types : Array[Int],
-) -> Int raise LfError {
+  base : Int32,
+  func_types : Array[Int32],
+) -> Int32 raise LfError {
   let r = Reader::new(payload)
   let n = read_u32_inv(r, base)
   let mut i = 0
@@ -422,7 +436,10 @@ fn shape_scan_ref_functions(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in function section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in function section",
+      base + r.offset(),
+    )
   }
   n
 }
@@ -430,16 +447,16 @@ fn shape_scan_ref_functions(
 ///|
 fn shape_scan_ref_tables(
   payload : Bytes,
-  base : Int,
-  declared : Array[Int],
+  base : Int32,
+  declared : Array[Int32],
   const_uses : Array[GcRefFuncUse],
   const_global_uses : Array[GcConstGlobalUse],
   const_type_uses : Array[GcConstTypeUse],
-  available_globals : Int,
-  func_types : Array[Int],
+  available_globals : Int32,
+  func_types : Array[Int32],
   global_types : Array[String],
   limits : Array[GcLimitUse],
-) -> Int raise LfError {
+) -> Int32 raise LfError {
   let r = Reader::new(payload)
   let n = read_u32_inv(r, base)
   let uses : Array[GcModuleTypeUse] = []
@@ -459,13 +476,12 @@ fn shape_scan_ref_tables(
     }
     let element_type = module_reftype_text(r, base)
     let (min, max, offset) = shape_read_table_limits(r, base)
-    limits.push({ kind: "table", min, max, offset })
+    limits.push({ kind: "table", min, max, offset, })
     if has_init {
       let before = const_uses.length()
       shape_scan_ref_const_expr_typed(
-        r, base, uses, const_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, element_type,
-        "table initializer",
+        r, base, uses, const_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, element_type, "table initializer",
       )
       // 表初始化表达式中的 `ref.func` 与元素段一样声明该函数，供代码节
       // 中的 `ref.func` 使用。
@@ -478,7 +494,10 @@ fn shape_scan_ref_tables(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in table section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in table section",
+      base + r.offset(),
+    )
   }
   n
 }
@@ -486,16 +505,16 @@ fn shape_scan_ref_tables(
 ///|
 fn shape_scan_ref_globals(
   payload : Bytes,
-  base : Int,
-  declared : Array[Int],
+  base : Int32,
+  declared : Array[Int32],
   const_uses : Array[GcRefFuncUse],
   global_mutable : Array[Bool],
   global_types : Array[String],
   const_global_uses : Array[GcConstGlobalUse],
   const_type_uses : Array[GcConstTypeUse],
-  imported_global_count : Int,
-  func_types : Array[Int],
-) -> Int raise LfError {
+  imported_global_count : Int32,
+  func_types : Array[Int32],
+) -> Int32 raise LfError {
   let r = Reader::new(payload)
   let n = read_u32_inv(r, base)
   let uses : Array[GcModuleTypeUse] = []
@@ -510,9 +529,17 @@ fn shape_scan_ref_globals(
     global_mutable.push(mutability == 1)
     let before = const_uses.length()
     shape_scan_ref_const_expr_typed(
-      r, base, uses, const_uses, const_global_uses, const_type_uses,
-      imported_global_count + i, func_types, global_types,
-      value_type, "global initializer",
+      r,
+      base,
+      uses,
+      const_uses,
+      const_global_uses,
+      const_type_uses,
+      imported_global_count + i,
+      func_types,
+      global_types,
+      value_type,
+      "global initializer",
     )
     global_types.push(value_type)
     // 全局初始化表达式中的 `ref.func` 同样声明该函数。
@@ -524,7 +551,10 @@ fn shape_scan_ref_globals(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in global section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in global section",
+      base + r.offset(),
+    )
   }
   n
 }
@@ -532,7 +562,10 @@ fn shape_scan_ref_globals(
 ///|
 /// 读一个导出名并返回文本与长度前缀的模块绝对偏移；非法 UTF-8 以
 /// `LF-E001` 拒绝，与准入解码器的名称处理一致。
-fn shape_read_ref_name(r : Reader, base : Int) -> (String, Int) raise LfError {
+fn shape_read_ref_name(
+  r : Reader,
+  base : Int32,
+) -> (String, Int32) raise LfError {
   let start = r.offset()
   let n = u32_index(read_uleb32(r))
   let bytes = try r.read_bytes(n) catch {
@@ -553,8 +586,8 @@ fn shape_read_ref_name(r : Reader, base : Int) -> (String, Int) raise LfError {
 ///|
 fn shape_scan_ref_exports(
   payload : Bytes,
-  base : Int,
-  declared : Array[Int],
+  base : Int32,
+  declared : Array[Int32],
   export_uses : Array[GcExportUse],
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
@@ -566,10 +599,16 @@ fn shape_scan_ref_exports(
     let kind = read_byte_inv(r, base).to_int()
     // 导出种类 4 是 tag，属于异常处理提案；按不支持特性拒绝（LF-E002）。
     if kind == 4 {
-      raise LfError::Unsupported("exception handling (tag export)", base + kind_off)
+      raise LfError::Unsupported(
+        "exception handling (tag export)",
+        base + kind_off,
+      )
     }
     if kind < 0 || kind > 4 {
-      raise LfError::Malformed("bad export kind " + kind.to_string(), base + kind_off)
+      raise LfError::Malformed(
+        "bad export kind " + kind.to_string(),
+        base + kind_off,
+      )
     }
     let index_off = r.offset()
     let index = read_u32_inv(r, base)
@@ -593,21 +632,24 @@ fn shape_scan_ref_exports(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in export section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in export section",
+      base + r.offset(),
+    )
   }
 }
 
 ///|
 fn shape_scan_ref_elements(
   payload : Bytes,
-  base : Int,
-  declared : Array[Int],
+  base : Int32,
+  declared : Array[Int32],
   const_uses : Array[GcRefFuncUse],
   elem_func_uses : Array[GcRefFuncUse],
   const_global_uses : Array[GcConstGlobalUse],
   const_type_uses : Array[GcConstTypeUse],
-  available_globals : Int,
-  func_types : Array[Int],
+  available_globals : Int32,
+  func_types : Array[Int32],
   global_types : Array[String],
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
@@ -619,8 +661,8 @@ fn shape_scan_ref_elements(
     let flags = read_u32_inv(r, base)
     if flags == 0 {
       shape_scan_ref_const_expr_typed(
-        r, base, uses, const_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, "i32", "element offset",
+        r, base, uses, const_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, "i32", "element offset",
       )
       shape_scan_ref_funcidx_vec(r, base, declared, elem_func_uses)
     } else if flags == 1 {
@@ -629,8 +671,8 @@ fn shape_scan_ref_elements(
     } else if flags == 2 {
       let _ = read_u32_inv(r, base)
       shape_scan_ref_const_expr_typed(
-        r, base, uses, const_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, "i32", "element offset",
+        r, base, uses, const_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, "i32", "element offset",
       )
       shape_skip_elemkind(r, base)
       shape_scan_ref_funcidx_vec(r, base, declared, elem_func_uses)
@@ -639,39 +681,35 @@ fn shape_scan_ref_elements(
       shape_scan_ref_funcidx_vec(r, base, declared, elem_func_uses)
     } else if flags == 4 {
       shape_scan_ref_const_expr_typed(
-        r, base, uses, const_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, "i32", "element offset",
+        r, base, uses, const_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, "i32", "element offset",
       )
       shape_scan_ref_expr_vec(
-        r, base, uses, declared, const_uses, const_global_uses,
-        const_type_uses, available_globals, func_types, global_types,
-        "(ref null func)", "element expression",
+        r, base, uses, declared, const_uses, const_global_uses, const_type_uses,
+        available_globals, func_types, global_types, "(ref null func)", "element expression",
       )
     } else if flags == 5 {
       let element_type = module_reftype_text(r, base)
       shape_scan_ref_expr_vec(
-        r, base, uses, declared, const_uses, const_global_uses,
-        const_type_uses, available_globals, func_types, global_types,
-        element_type, "element expression",
+        r, base, uses, declared, const_uses, const_global_uses, const_type_uses,
+        available_globals, func_types, global_types, element_type, "element expression",
       )
     } else if flags == 6 {
       let _ = read_u32_inv(r, base)
       shape_scan_ref_const_expr_typed(
-        r, base, uses, const_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, "i32", "element offset",
+        r, base, uses, const_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, "i32", "element offset",
       )
       let element_type = module_reftype_text(r, base)
       shape_scan_ref_expr_vec(
-        r, base, uses, declared, const_uses, const_global_uses,
-        const_type_uses, available_globals, func_types, global_types,
-        element_type, "element expression",
+        r, base, uses, declared, const_uses, const_global_uses, const_type_uses,
+        available_globals, func_types, global_types, element_type, "element expression",
       )
     } else if flags == 7 {
       let element_type = module_reftype_text(r, base)
       shape_scan_ref_expr_vec(
-        r, base, uses, declared, const_uses, const_global_uses,
-        const_type_uses, available_globals, func_types, global_types,
-        element_type, "element expression",
+        r, base, uses, declared, const_uses, const_global_uses, const_type_uses,
+        available_globals, func_types, global_types, element_type, "element expression",
       )
     } else {
       raise LfError::Malformed(
@@ -682,15 +720,18 @@ fn shape_scan_ref_elements(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in element section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in element section",
+      base + r.offset(),
+    )
   }
 }
 
 ///|
 fn shape_scan_ref_funcidx_vec(
   r : Reader,
-  base : Int,
-  declared : Array[Int],
+  base : Int32,
+  declared : Array[Int32],
   func_uses : Array[GcRefFuncUse],
 ) -> Unit raise LfError {
   let n = read_u32_inv(r, base)
@@ -699,7 +740,7 @@ fn shape_scan_ref_funcidx_vec(
     let off = r.offset()
     let value = read_u32_inv(r, base)
     declared.push(value)
-    func_uses.push({ value, offset: base + off })
+    func_uses.push({ value, offset: base + off, })
     i = i + 1
   }
 }
@@ -707,14 +748,14 @@ fn shape_scan_ref_funcidx_vec(
 ///|
 fn shape_scan_ref_expr_vec(
   r : Reader,
-  base : Int,
+  base : Int32,
   uses : Array[GcModuleTypeUse],
-  declared : Array[Int],
+  declared : Array[Int32],
   const_uses : Array[GcRefFuncUse],
   const_global_uses : Array[GcConstGlobalUse],
   const_type_uses : Array[GcConstTypeUse],
-  available_globals : Int,
-  func_types : Array[Int],
+  available_globals : Int32,
+  func_types : Array[Int32],
   global_types : Array[String],
   expected : String,
   position : String,
@@ -724,8 +765,8 @@ fn shape_scan_ref_expr_vec(
   while i < n {
     let before = const_uses.length()
     shape_scan_ref_const_expr_typed(
-      r, base, uses, const_uses, const_global_uses, const_type_uses,
-      available_globals, func_types, global_types, expected, position,
+      r, base, uses, const_uses, const_global_uses, const_type_uses, available_globals,
+      func_types, global_types, expected, position,
     )
     let mut j = before
     while j < const_uses.length() {
@@ -741,14 +782,14 @@ fn shape_scan_ref_expr_vec(
 /// 数据字节本身只按长度跳过。
 fn shape_scan_ref_data(
   payload : Bytes,
-  base : Int,
+  base : Int32,
   const_global_uses : Array[GcConstGlobalUse],
   const_type_uses : Array[GcConstTypeUse],
   data_memories : Array[GcDataMemoryUse],
-  available_globals : Int,
-  func_types : Array[Int],
+  available_globals : Int32,
+  func_types : Array[Int32],
   global_types : Array[String],
-) -> Int raise LfError {
+) -> Int32 raise LfError {
   let r = Reader::new(payload)
   let n = read_u32_inv(r, base)
   let uses : Array[GcModuleTypeUse] = []
@@ -758,19 +799,19 @@ fn shape_scan_ref_data(
     let flags_off = r.offset()
     let flags = read_u32_inv(r, base)
     if flags == 0 {
-      data_memories.push({ value: 0, offset: base + flags_off })
+      data_memories.push({ value: 0, offset: base + flags_off, })
       shape_scan_ref_const_expr_typed(
-        r, base, uses, func_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, "i32", "data offset",
+        r, base, uses, func_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, "i32", "data offset",
       )
     } else if flags == 1 {
       ()
     } else if flags == 2 {
       let memory = read_u32_inv(r, base)
-      data_memories.push({ value: memory, offset: base + flags_off })
+      data_memories.push({ value: memory, offset: base + flags_off, })
       shape_scan_ref_const_expr_typed(
-        r, base, uses, func_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, "i32", "data offset",
+        r, base, uses, func_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, "i32", "data offset",
       )
     } else {
       raise LfError::Malformed(
@@ -783,13 +824,16 @@ fn shape_scan_ref_data(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in data section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in data section",
+      base + r.offset(),
+    )
   }
   n
 }
 
 ///|
-fn shape_skip_elemkind(r : Reader, base : Int) -> Unit raise LfError {
+fn shape_skip_elemkind(r : Reader, base : Int32) -> Unit raise LfError {
   let off = r.offset()
   let kind = read_byte_inv(r, base).to_int()
   if kind != 0 {
@@ -802,13 +846,13 @@ fn shape_skip_elemkind(r : Reader, base : Int) -> Unit raise LfError {
 /// 引用。其余指令与 `shape_scan_const_expr` 一致。
 fn shape_scan_ref_const_expr_typed(
   r : Reader,
-  base : Int,
+  base : Int32,
   uses : Array[GcModuleTypeUse],
   func_uses : Array[GcRefFuncUse],
   global_uses : Array[GcConstGlobalUse],
   type_uses : Array[GcConstTypeUse],
-  available_globals : Int,
-  func_types : Array[Int],
+  available_globals : Int32,
+  func_types : Array[Int32],
   global_types : Array[String],
   expected : String,
   position : String,
@@ -859,7 +903,9 @@ fn shape_scan_ref_const_expr_typed(
         offset: base + off + 1,
         available: available_globals,
       })
-      if value >= 0 && value < available_globals && value < global_types.length() {
+      if value >= 0 &&
+        value < available_globals &&
+        value < global_types.length() {
         actual = global_types[value]
         types.push(global_types[value])
       } else {
@@ -869,7 +915,7 @@ fn shape_scan_ref_const_expr_typed(
       pushed = pushed + 1
     } else if v == 0xD2 {
       let value = read_u32_inv(r, base)
-      func_uses.push({ value, offset: base + off })
+      func_uses.push({ value, offset: base + off, })
       if value >= 0 && value < func_types.length() {
         actual = "(ref type#" + func_types[value].to_string() + ")"
         types.push(actual)
@@ -884,8 +930,12 @@ fn shape_scan_ref_const_expr_typed(
       actual = "(ref null " + text + ")"
       pushed = pushed + 1
       types.push(actual)
-    } else if v == 0x6A || v == 0x6B || v == 0x6C ||
-      v == 0x7C || v == 0x7D || v == 0x7E {
+    } else if v == 0x6A ||
+      v == 0x6B ||
+      v == 0x6C ||
+      v == 0x7C ||
+      v == 0x7D ||
+      v == 0x7E {
       let kind = if v < 0x7C { "i32" } else { "i64" }
       let n = types.length()
       if n >= 2 && types[n - 1] == kind && types[n - 2] == kind {
@@ -910,12 +960,13 @@ fn shape_scan_ref_const_expr_typed(
             base + off,
           )
       }
-      if sub != 0x1C && sub != 0x00 && sub != 0x01 && sub != 0x06 &&
-        sub != 0x07 && sub != 0x08 {
-        raise LfError::Unsupported(
-          "constant expression GC " + name,
-          base + off,
-        )
+      if sub != 0x1C &&
+        sub != 0x00 &&
+        sub != 0x01 &&
+        sub != 0x06 &&
+        sub != 0x07 &&
+        sub != 0x08 {
+        raise LfError::Unsupported("constant expression GC " + name, base + off)
       }
       let imms = parse_gc_immediates(r, base, sub, None)
       for imm in imms {

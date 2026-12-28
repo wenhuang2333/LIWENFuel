@@ -106,7 +106,9 @@ async fn cmd_gc_check_cost_sites(argv : Array[String]) -> Int32 {
 }
 
 ///|
-fn print_gc_cost_sites_check_summary(report : @gcprofile.GcCostSitesCheck) -> Unit {
+fn print_gc_cost_sites_check_summary(
+  report : @gcprofile.GcCostSitesCheck,
+) -> Unit {
   println(
     "gc-check-cost-sites: " +
     report.status +
@@ -122,7 +124,12 @@ fn print_gc_cost_sites_check_summary(report : @gcprofile.GcCostSitesCheck) -> Un
   println("  actual_report_sha256=" + report.actual_report_sha256)
   for item in report.mismatches {
     println(
-      "  mismatch " + item.field + " expected=" + item.expected + " actual=" + item.actual,
+      "  mismatch " +
+      item.field +
+      " expected=" +
+      item.expected +
+      " actual=" +
+      item.actual,
     )
   }
 }

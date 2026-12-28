@@ -23,7 +23,8 @@ fn module_of(body : Bytes) -> Bytes {
     payload.push(b)
   }
   res.push(b'\x0a')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -50,7 +51,12 @@ test "FR-17 straight-line bound is exact" {
 test "FR-17 if takes maximum of branches" {
   // const(1) ; if(2) ; then const(1) ; else const(1)+const(1) ; end ; end
   // 1 + 2 + max(1, 2) = 4
-  assert_true(bound_is(bound_of(b"\x41\x01\x04\x40\x41\x02\x05\x41\x03\x41\x04\x0b\x0b"), 5L))
+  assert_true(
+    bound_is(
+      bound_of(b"\x41\x01\x04\x40\x41\x02\x05\x41\x03\x41\x04\x0b\x0b"),
+      5L,
+    ),
+  )
 }
 
 ///|
@@ -65,9 +71,15 @@ test "FR-17 loop gives Unbounded(Loop)" {
 ///|
 test "FR-17 loop without a back edge executes at most once" {
   // (loop (block (br 0)) i32.const 1 drop)
-  let m = @wasm.decode_module(module_of(b"\x03\x40\x02\x40\x0c\x00\x0b\x41\x01\x1a\x0b\x0b"))
+  let m = @wasm.decode_module(
+    module_of(b"\x03\x40\x02\x40\x0c\x00\x0b\x41\x01\x1a\x0b\x0b"),
+  )
   let cm = @cost.default_cost_model()
-  match (@plan.bound_module(m, cm, None).funcs[0].bound, @plan.analyse_module(m, cm)[0]) {
+  match
+    (
+      @plan.bound_module(m, cm, None).funcs[0].bound,
+      @plan.analyse_module(m, cm)[0],
+    ) {
     (@plan.Bound::Bounded(cost), @plan.BoundResult::Bounded(independent)) => {
       assert_eq(cost, 4L)
       assert_eq(cost, independent)
@@ -124,7 +136,8 @@ test "FR-17 dynamic instruction gives Unbounded(DataDependent)" {
     payload.push(x)
   }
   res.push(b'\x0a')
-  for x in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    x in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(x)
   }
   for x in payload {
@@ -142,7 +155,14 @@ test "FR-17 dynamic instruction gives Unbounded(DataDependent)" {
 test "FR-17 nested if accumulates maximum" {
   // const(1) ; if(2) ; const(1) ; if(2) ; const(1) ; else const(1) ; end ; else const(1) ; end ; end
   // 1 + 2 + (1 + 2 + 1) = 7
-  assert_true(bound_is(bound_of(b"\x41\x01\x04\x40\x41\x01\x04\x40\x41\x01\x05\x41\x01\x0b\x05\x41\x01\x0b\x0b"), 7L))
+  assert_true(
+    bound_is(
+      bound_of(
+        b"\x41\x01\x04\x40\x41\x01\x04\x40\x41\x01\x05\x41\x01\x0b\x05\x41\x01\x0b\x0b",
+      ),
+      7L,
+    ),
+  )
 }
 
 ///|
@@ -150,7 +170,6 @@ test "FR-17 return stops path" {
   // const(1) ; return ; const(1) ; end → 1 + 2 = 3
   assert_true(bound_is(bound_of(b"\x41\x01\x0f\x41\x01\x0b"), 3L))
 }
-
 
 ///|
 /// 上界是否等于给定值。
@@ -213,7 +232,8 @@ fn two_func_module(f0 : Bytes, f1 : Bytes) -> Bytes {
     }
   }
   res.push(b'\x0a')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -240,7 +260,9 @@ test "R-07 return_call charges the callee's cost" {
     i = i + 1
   }
   many.push(b'\x0b')
-  let m = @wasm.decode_module(two_func_module(b"\x12\x01\x0b", Bytes::from_array(many)))
+  let m = @wasm.decode_module(
+    two_func_module(b"\x12\x01\x0b", Bytes::from_array(many)),
+  )
   let analysed = @plan.analyse_module(m, @cost.default_cost_model())
   // return_call 5 + 100 条 (const 1 + drop 1) = 205
   match analysed[0] {
@@ -268,7 +290,8 @@ test "R-07 return_call self-recursion is Unbounded(Recursion)" {
 /// 不能误报 Bounded（路线图 I-03 / 安全前提）。
 test "bound: call_ref decodes as not-gc and reports Unbounded(IndirectCall)" {
   let decoded = @wasm.decode_module(module_of(b"\x14\x00\x0b"))
-  match @plan.bound_module(decoded, @cost.default_cost_model(), None).funcs[0].bound {
+  match
+    @plan.bound_module(decoded, @cost.default_cost_model(), None).funcs[0].bound {
     @plan.Bound::Unbounded(@plan.UnboundReason::IndirectCall) => ()
     _ => abort("expected Unbounded(IndirectCall) for decoded call_ref")
   }
@@ -283,8 +306,8 @@ test "bound: call_ref decodes as not-gc and reports Unbounded(IndirectCall)" {
       {
         locals: [],
         instrs: [
-          { opcode: 0x14, name: "call_ref", imm: @wasm.Imm::Idx(0), offset: 0 },
-          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 2 },
+          { opcode: 0x14, name: "call_ref", imm: @wasm.Imm::Idx(0), offset: 0, },
+          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 2, },
         ],
       },
     ],
@@ -323,7 +346,8 @@ fn module_with_funcref_param(body : Bytes) -> Bytes {
     payload.push(b)
   }
   res.push(b'\x0a')
-  for b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
+  for
+    b in @wasm.encode_uleb32(payload.length().reinterpret_as_uint()).to_array() {
     res.push(b)
   }
   for b in payload {
@@ -338,10 +362,16 @@ fn module_with_funcref_param(body : Bytes) -> Bytes {
 test "bound: br_on_null inside a block is bounded" {
   // (block (result i32) i32.const 0; local.get 0; br_on_null 0; drop; i32.const 1)
   let m = @wasm.decode_module(
-    module_with_funcref_param(b"\x02\x7f\x41\x00\x20\x00\xd5\x00\x1a\x41\x01\x0b\x0b"),
+    module_with_funcref_param(
+      b"\x02\x7f\x41\x00\x20\x00\xd5\x00\x1a\x41\x01\x0b\x0b",
+    ),
   )
   let cm = @cost.default_cost_model()
-  match (@plan.bound_module(m, cm, None).funcs[0].bound, @plan.analyse_module(m, cm)[0]) {
+  match
+    (
+      @plan.bound_module(m, cm, None).funcs[0].bound,
+      @plan.analyse_module(m, cm)[0],
+    ) {
     (@plan.Bound::Bounded(v), @plan.BoundResult::Bounded(o)) => {
       assert_eq(v, 6L)
       assert_eq(o, 6L)
@@ -362,7 +392,11 @@ test "bound: br_on_non_null inside a block is bounded" {
     module_with_funcref_param(b"\x02\x70\x20\x00\xd6\x00\x0b\x1a\x41\x00\x0b"),
   )
   let cm = @cost.default_cost_model()
-  match (@plan.bound_module(m, cm, None).funcs[0].bound, @plan.analyse_module(m, cm)[0]) {
+  match
+    (
+      @plan.bound_module(m, cm, None).funcs[0].bound,
+      @plan.analyse_module(m, cm)[0],
+    ) {
     (@plan.Bound::Bounded(v), @plan.BoundResult::Bounded(o)) => {
       assert_eq(v, 5L)
       assert_eq(o, 5L)
@@ -395,21 +429,28 @@ test "bound: infinite start function makes export Unbounded(Loop)" {
     imports: [],
     funcs: [0, 0],
     globals: [],
-    exports: [{ name: "run", kind: 0x00, index: 1 }],
+    exports: [{ name: "run", kind: 0x00, index: 1, }],
     start: Some(0),
     codes: [
       {
         locals: [],
         instrs: [
-          { opcode: 0x03, name: "loop", imm: @wasm.Imm::BlockType(b'\x40'), offset: 0 },
-          { opcode: 0x0C, name: "br", imm: @wasm.Imm::Idx(0), offset: 2 },
-          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 4 },
-          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 5 },
+          {
+            opcode: 0x03,
+            name: "loop",
+            imm: @wasm.Imm::BlockType(b'\x40'),
+            offset: 0,
+          },
+          { opcode: 0x0C, name: "br", imm: @wasm.Imm::Idx(0), offset: 2, },
+          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 4, },
+          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 5, },
         ],
       },
       {
         locals: [],
-        instrs: [{ opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 0 }],
+        instrs: [
+          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 0, },
+        ],
       },
     ],
     passthrough: [],
@@ -430,23 +471,33 @@ test "bound: bounded start function cost added to export" {
     imports: [],
     funcs: [0, 0],
     globals: [],
-    exports: [{ name: "run", kind: 0x00, index: 1 }],
+    exports: [{ name: "run", kind: 0x00, index: 1, }],
     start: Some(0),
     codes: [
       {
         locals: [],
         instrs: [
-          { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(1), offset: 0 },
-          { opcode: 0x1A, name: "drop", imm: @wasm.Imm::None, offset: 2 },
-          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 3 },
+          {
+            opcode: 0x41,
+            name: "i32.const",
+            imm: @wasm.Imm::I32(1),
+            offset: 0,
+          },
+          { opcode: 0x1A, name: "drop", imm: @wasm.Imm::None, offset: 2, },
+          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 3, },
         ],
       },
       {
         locals: [],
         instrs: [
-          { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(2), offset: 0 },
-          { opcode: 0x1A, name: "drop", imm: @wasm.Imm::None, offset: 2 },
-          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 3 },
+          {
+            opcode: 0x41,
+            name: "i32.const",
+            imm: @wasm.Imm::I32(2),
+            offset: 0,
+          },
+          { opcode: 0x1A, name: "drop", imm: @wasm.Imm::None, offset: 2, },
+          { opcode: 0x0B, name: "end", imm: @wasm.Imm::None, offset: 3, },
         ],
       },
     ],

@@ -6,13 +6,16 @@
 /// 格式拒绝，不按当前格式猜测。
 
 ///|
-pub const GC_INSTRUMENT_REPORT_MAX_BYTES : Int = 1048576
+pub const GC_INSTRUMENT_REPORT_MAX_BYTES : Int32 = 1048576
 
 ///|
-pub const GC_INSTRUMENT_REPORT_MAX_SITES : Int = 1048576
+pub const GC_INSTRUMENT_REPORT_MAX_SITES : Int32 = 1048576
 
 ///|
-fn gcir_site(item : Json, index : Int) -> GcInstrumentSite raise @wasm.LfError {
+fn gcir_site(
+  item : Json,
+  index : Int32,
+) -> GcInstrumentSite raise @wasm.LfError {
   let what = "sites[" + index.to_string() + "]"
   let fields = match item {
     Object(inner) => inner
@@ -34,7 +37,9 @@ fn gcir_site(item : Json, index : Int) -> GcInstrumentSite raise @wasm.LfError {
 
 ///|
 /// 严格读取一份 `gc-instrument-v1` JSON。
-pub fn parse_gc_instrument_report(text : String) -> GcInstrumentReport raise @wasm.LfError {
+pub fn parse_gc_instrument_report(
+  text : String,
+) -> GcInstrumentReport raise @wasm.LfError {
   if @utf8.encode(text).length() > GC_INSTRUMENT_REPORT_MAX_BYTES {
     raise @wasm.LfError::LimitExceeded(
       "GC instrument report exceeds " +
@@ -43,28 +48,27 @@ pub fn parse_gc_instrument_report(text : String) -> GcInstrumentReport raise @wa
     )
   }
   let value = try @json.parse(text, reject_duplicate_keys=true) catch {
-    _ => raise @wasm.LfError::Malformed(
-      "GC instrument report is not valid JSON",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        "GC instrument report is not valid JSON", -1,
+      )
   } noraise {
     v => v
   }
   let top = match value {
     Object(fields) => fields
-    _ => raise @wasm.LfError::Malformed(
-      "GC instrument report must be a JSON object",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        "GC instrument report must be a JSON object", -1,
+      )
   }
   planr_require_keys(
     top,
     [
-      "schema_version", "profile_version", "cost_model", "cost_model_sha256",
-      "layout_id", "layout_sha256", "status", "original_sha256",
-      "instrumented_sha256", "erased_sha256", "start_fuel", "body_count",
-      "instruction_count", "site_count", "charge_points", "static_cost_total",
-      "receipt_ready", "sites", "report_sha256",
+      "schema_version", "profile_version", "cost_model", "cost_model_sha256", "layout_id",
+      "layout_sha256", "status", "original_sha256", "instrumented_sha256", "erased_sha256",
+      "start_fuel", "body_count", "instruction_count", "site_count", "charge_points",
+      "static_cost_total", "receipt_ready", "sites", "report_sha256",
     ],
     "GC instrument report",
   )
@@ -77,15 +81,14 @@ pub fn parse_gc_instrument_report(text : String) -> GcInstrumentReport raise @wa
   }
   let items = match planr_field(top, "sites", "GC instrument report") {
     Array(list) => list
-    _ => raise @wasm.LfError::Malformed(
-      "GC instrument report.sites must be an array",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        "GC instrument report.sites must be an array", -1,
+      )
   }
   if items.length() > GC_INSTRUMENT_REPORT_MAX_SITES {
     raise @wasm.LfError::LimitExceeded(
-      "GC instrument report has too many sites: " +
-      items.length().to_string(),
+      "GC instrument report has too many sites: " + items.length().to_string(),
     )
   }
   let sites : Array[GcInstrumentSite] = []
@@ -96,38 +99,36 @@ pub fn parse_gc_instrument_report(text : String) -> GcInstrumentReport raise @wa
   }
   {
     schema_version: schema,
-    profile_version: planr_string(top, "profile_version", "GC instrument report"),
+    profile_version: planr_string(
+      top, "profile_version", "GC instrument report",
+    ),
     cost_model: planr_string(top, "cost_model", "GC instrument report"),
-    cost_model_sha256: planr_hex64(top, "cost_model_sha256", "GC instrument report"),
+    cost_model_sha256: planr_hex64(
+      top, "cost_model_sha256", "GC instrument report",
+    ),
     layout_id: planr_string(top, "layout_id", "GC instrument report"),
     layout_sha256: planr_hex64(top, "layout_sha256", "GC instrument report"),
     status: planr_string(top, "status", "GC instrument report"),
     original_sha256: planr_hex64(top, "original_sha256", "GC instrument report"),
     instrumented_sha256: planr_hex64(
-      top,
-      "instrumented_sha256",
-      "GC instrument report",
+      top, "instrumented_sha256", "GC instrument report",
     ),
     erased_sha256: planr_hex64(top, "erased_sha256", "GC instrument report"),
     start_fuel: planr_i64(top, "start_fuel", "GC instrument report"),
-    body_count: planr_int(top, "body_count", "GC instrument report", 2147483647.0),
-    instruction_count: planr_int(
-      top,
-      "instruction_count",
-      "GC instrument report",
-      2147483647.0,
+    body_count: planr_int(
+      top, "body_count", "GC instrument report", 2147483647.0,
     ),
-    site_count: planr_int(top, "site_count", "GC instrument report", 2147483647.0),
+    instruction_count: planr_int(
+      top, "instruction_count", "GC instrument report", 2147483647.0,
+    ),
+    site_count: planr_int(
+      top, "site_count", "GC instrument report", 2147483647.0,
+    ),
     charge_points: planr_int(
-      top,
-      "charge_points",
-      "GC instrument report",
-      2147483647.0,
+      top, "charge_points", "GC instrument report", 2147483647.0,
     ),
     static_cost_total: planr_i64(
-      top,
-      "static_cost_total",
-      "GC instrument report",
+      top, "static_cost_total", "GC instrument report",
     ),
     receipt_ready: planr_bool(top, "receipt_ready", "GC instrument report"),
     sites,

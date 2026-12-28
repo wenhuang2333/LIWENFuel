@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild docs/vectors/cost/baseline-v1.json from the CLI cost model.
+"""Rebuild tests/vectors/cost/baseline-v1.json from the CLI cost model.
 
 Maintenance tool. The Gate runs script/cost_baseline_test.py, which is
 read-only; this generator is only for a deliberate cost-model version change.
@@ -76,7 +76,7 @@ def main():
         default=str(ROOT / "_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"),
     )
     parser.add_argument(
-        "--output", default=str(ROOT / "docs/vectors/cost/baseline-v1.json")
+        "--output", default=str(ROOT / "tests/vectors/cost/baseline-v1.json")
     )
     args = parser.parse_args()
     cli = Path(args.cli).resolve()

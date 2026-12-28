@@ -88,10 +88,16 @@ test "component graph reads modules, instances, alias, canon and export" {
   let graph = @component.parse_component_graph(bytes)
   assert_eq(graph.version, 13)
   assert_eq(graph.layer, 1)
-  assert_eq(graph.sections.join(","), "core-module,core-instance,alias,canon,export")
+  assert_eq(
+    graph.sections.join(","),
+    "core-module,core-instance,alias,canon,export",
+  )
   assert_eq(graph.core_modules.length(), 1)
   assert_eq(graph.core_modules[0].bytes, 8)
-  assert_eq(graph.core_modules[0].sha256, @cert.sha256_hex(b"\x00\x61\x73\x6d\x01\x00\x00\x00"))
+  assert_eq(
+    graph.core_modules[0].sha256,
+    @cert.sha256_hex(b"\x00\x61\x73\x6d\x01\x00\x00\x00"),
+  )
   assert_eq(graph.core_instances.length(), 1)
   assert_eq(graph.core_instances[0].kind, "instantiate")
   assert_eq(graph.core_instances[0].module_index, 0)
@@ -170,16 +176,15 @@ test "component graph rejects trailing bytes in a section" {
 ///|
 test "component graph rejects a truncated component" {
   assert_true(graph_error_of(b"\x00\x61\x73\x6d\x0d\x00\x01") is Some(_))
-  assert_true(graph_error_of(b"\x00\x61\x73\x6d\x0d\x00\x01\x00\x07") is Some(_))
+  assert_true(
+    graph_error_of(b"\x00\x61\x73\x6d\x0d\x00\x01\x00\x07") is Some(_),
+  )
 }
 
 ///|
 test "component graph reads from_exports without an extra kind byte" {
   // header + core-instance section: count=1, kind=0x01, vec(exports)=0.
-  let bytes = graph_concat([
-    graph_header(),
-    b"\x02\x03\x01\x01\x00",
-  ])
+  let bytes = graph_concat([graph_header(), b"\x02\x03\x01\x01\x00"])
   let graph = @component.parse_component_graph(bytes)
   assert_eq(graph.core_instances.length(), 1)
   assert_eq(graph.core_instances[0].kind, "export-items")

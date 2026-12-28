@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GATE = ROOT / ".github/actions/liwenfuel-audit/cost_gate.sh"
 ACTION = ROOT / ".github/actions/liwenfuel-audit/action.yml"
-BASELINE = ROOT / "docs/vectors/cost/baseline-v1.json"
+BASELINE = ROOT / "tests/vectors/cost/baseline-v1.json"
 CHECKS = 0
 
 

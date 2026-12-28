@@ -25,7 +25,7 @@ def schema_validator(name):
     if jsonschema is None:
         return None
     root = Path(__file__).resolve().parent.parent
-    schema = json.loads((root / "docs/schema" / name).read_text())
+    schema = json.loads((root / "contracts/schemas" / name).read_text())
     jsonschema.Draft202012Validator.check_schema(schema)
     return jsonschema.Draft202012Validator(schema)
 

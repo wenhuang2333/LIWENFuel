@@ -24,16 +24,16 @@ fn c42_module() -> Bytes {
 /// 插桩并写回，返回插桩模块路径。
 fn prepare_metered(tag : String) -> String {
   let input = c42_module()
-  let out = try @instrument.instrument(input, @instrument.Config::default()) catch {
+  let out = try
+    @instrument.instrument(input, @instrument.Config::default())
+  catch {
     _ => abort("instrument failed")
   } noraise {
     r => r
   }
   let path = fixture_tmp("liwenfuel_run_" + tag + ".wasm")
   let _ = try @fs.write_bytes_to_file(path, out.bytes) catch {
-    _ => {
-      println("write failed")
-    }
+    _ => println("write failed")
   } noraise {
     _ => ()
   }
@@ -46,7 +46,7 @@ async test "Phase3 run --fuel sets a budget on one V8 instance" {
     println("skipped: CLI binary not built")
     return
   }
-  let (nc, _) = @process.collect_stdout("node", ["--version"]) catch {
+  let (nc, _) = try @process.collect_stdout("node", ["--version"]) catch {
     _ => (1, "")
   } noraise {
     (c, o) => (c, o.text())
@@ -56,9 +56,11 @@ async test "Phase3 run --fuel sets a budget on one V8 instance" {
     return
   }
   let path = prepare_metered("budget")
-  let (code, out) = try @process.collect_stdout(run_cli_path(), [
-    "run", path, "--invoke", "run", "--engine", "v8", "--fuel", "100", "--json",
-  ]) catch {
+  let (code, out) = try
+    @process.collect_stdout(run_cli_path(), [
+      "run", path, "--invoke", "run", "--engine", "v8", "--fuel", "100", "--json",
+    ])
+  catch {
     _ => {
       println("spawn failed")
       return
@@ -85,9 +87,11 @@ async test "Phase3 exhausted budget is classified fuel_exhausted" {
     return
   }
   let path = prepare_metered("exhaust")
-  let (code, out) = try @process.collect_stdout(run_cli_path(), [
-    "run", path, "--invoke", "run", "--engine", "v8", "--fuel", "0", "--json",
-  ]) catch {
+  let (code, out) = try
+    @process.collect_stdout(run_cli_path(), [
+      "run", path, "--invoke", "run", "--engine", "v8", "--fuel", "0", "--json",
+    ])
+  catch {
     _ => {
       println("spawn failed")
       return
@@ -109,9 +113,11 @@ async test "Phase3 wasm5 refuses --fuel instead of ignoring it" {
     return
   }
   let path = prepare_metered("refuse")
-  let (code, out) = try @process.collect_stdout(run_cli_path(), [
-    "run", path, "--invoke", "run", "--fuel", "100",
-  ]) catch {
+  let (code, out) = try
+    @process.collect_stdout(run_cli_path(), [
+      "run", path, "--invoke", "run", "--fuel", "100",
+    ])
+  catch {
     _ => {
       println("spawn failed")
       return
@@ -137,20 +143,22 @@ async test "R-10 instrument -o - writes only the metered Wasm bytes" {
   }
   let input = fixture_tmp("liwenfuel_r10_in.wasm")
   let file_out = fixture_tmp("liwenfuel_r10_file.wasm")
-  try @fs.write_bytes_to_file(input, c42_module()) catch {
+  @fs.write_bytes_to_file(input, c42_module()) catch {
     _ => abort("cannot write R-10 input")
   }
-  let (fc, _) = @process.collect_stdout(run_cli_path(), [
-    "instrument", input, "-o", file_out,
-  ]) catch {
+  let (fc, _) = try
+    @process.collect_stdout(run_cli_path(), [
+      "instrument", input, "-o", file_out,
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
   }
   assert_eq(fc, 0)
-  let (sc, stdout) = @process.collect_stdout(run_cli_path(), [
-    "instrument", input, "-o", "-",
-  ]) catch {
+  let (sc, stdout) = try
+    @process.collect_stdout(run_cli_path(), ["instrument", input, "-o", "-"])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -184,21 +192,25 @@ async test "R-09 run refuses a budget it cannot enforce" {
     return
   }
   let raw = fixture_tmp("liwenfuel_r09_raw.wasm")
-  try @fs.write_bytes_to_file(raw, c42_module()) catch {
+  @fs.write_bytes_to_file(raw, c42_module()) catch {
     _ => abort("cannot write R-09 input")
   }
-  let (raw_code, _) = @process.collect_stdout(run_cli_path(), [
-    "run", raw, "--invoke", "run", "--engine", "v8", "--fuel", "100", "--json",
-  ]) catch {
+  let (raw_code, _) = try
+    @process.collect_stdout(run_cli_path(), [
+      "run", raw, "--invoke", "run", "--engine", "v8", "--fuel", "100", "--json",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
   }
   assert_eq(raw_code, 4)
   let metered = prepare_metered("neg")
-  let (neg_code, _) = @process.collect_stdout(run_cli_path(), [
-    "run", metered, "--invoke", "run", "--engine", "v8", "--fuel", "-1", "--json",
-  ]) catch {
+  let (neg_code, _) = try
+    @process.collect_stdout(run_cli_path(), [
+      "run", metered, "--invoke", "run", "--engine", "v8", "--fuel", "-1", "--json",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -216,7 +228,7 @@ async test "R-04 executor refuses bytes whose digest changed" {
     println("skipped: CLI binary not built")
     return
   }
-  let (nc, _) = @process.collect_stdout("node", ["--version"]) catch {
+  let (nc, _) = try @process.collect_stdout("node", ["--version"]) catch {
     _ => (1, "")
   } noraise {
     (c, o) => (c, o.text())
@@ -233,18 +245,22 @@ async test "R-04 executor refuses bytes whose digest changed" {
   }
   let good = @cert.digest_hex(bytes)
   let bad = "0000000000000000000000000000000000000000000000000000000000000000"
-  let (bc, bout) = @process.collect_stdout("node", [
-    "script/v8_exec.mjs", path, "run",
-  ], extra_env={ "LF_EXPECT_SHA256": bad }) catch {
+  let (bc, bout) = try
+    @process.collect_stdout("node", ["script/v8_exec.mjs", path, "run"], extra_env={
+      "LF_EXPECT_SHA256": bad,
+    })
+  catch {
     _ => return
   } noraise {
     r => r
   }
   let bad_text = bout.text()
   assert_true(bad_text.contains("\"stage\":\"digest\""))
-  let (gc, gout) = @process.collect_stdout("node", [
-    "script/v8_exec.mjs", path, "run",
-  ], extra_env={ "LF_EXPECT_SHA256": good }) catch {
+  let (gc, gout) = try
+    @process.collect_stdout("node", ["script/v8_exec.mjs", path, "run"], extra_env={
+      "LF_EXPECT_SHA256": good,
+    })
+  catch {
     _ => return
   } noraise {
     r => r
@@ -267,8 +283,8 @@ fn forged_abi_module() -> Bytes raise {
   for e in m.exports {
     exports.push(e)
   }
-  exports.push({ name: "__lf_fuel_set", kind: 0x00, index: 0 })
-  exports.push({ name: "__lf_fuel_get", kind: 0x00, index: 0 })
+  exports.push({ name: "__lf_fuel_set", kind: 0x00, index: 0, })
+  exports.push({ name: "__lf_fuel_get", kind: 0x00, index: 0, })
   @wasm.encode_module({
     types: m.types,
     imports: m.imports,
@@ -288,7 +304,7 @@ async test "R-09 forged __lf_fuel_set/get exports do not satisfy --fuel" {
     println("skipped: CLI binary not built")
     return
   }
-  let (nc, _) = @process.collect_stdout("node", ["--version"]) catch {
+  let (nc, _) = try @process.collect_stdout("node", ["--version"]) catch {
     _ => (1, "")
   } noraise {
     (c, o) => (c, o.text())
@@ -298,12 +314,14 @@ async test "R-09 forged __lf_fuel_set/get exports do not satisfy --fuel" {
     return
   }
   let path = fixture_tmp("liwenfuel_r09_forged.wasm")
-  try @fs.write_bytes_to_file(path, forged_abi_module()) catch {
+  @fs.write_bytes_to_file(path, forged_abi_module()) catch {
     _ => abort("cannot write forged ABI module")
   }
-  let (code, out) = @process.collect_stdout(run_cli_path(), [
-    "run", path, "--invoke", "run", "--engine", "v8", "--fuel", "0", "--json",
-  ]) catch {
+  let (code, out) = try
+    @process.collect_stdout(run_cli_path(), [
+      "run", path, "--invoke", "run", "--engine", "v8", "--fuel", "0", "--json",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -325,12 +343,14 @@ async test "R-10 -o - with --report - is a usage error" {
     return
   }
   let input = fixture_tmp("liwenfuel_r10_conflict_in.wasm")
-  try @fs.write_bytes_to_file(input, c42_module()) catch {
+  @fs.write_bytes_to_file(input, c42_module()) catch {
     _ => abort("cannot write R-10 conflict input")
   }
-  let (code, out) = @process.collect_stdout(run_cli_path(), [
-    "instrument", input, "-o", "-", "--report", "-",
-  ]) catch {
+  let (code, out) = try
+    @process.collect_stdout(run_cli_path(), [
+      "instrument", input, "-o", "-", "--report", "-",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r

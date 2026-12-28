@@ -13,7 +13,9 @@ async fn cmd_component_inspect(argv : Array[String]) -> Int32 {
     }
   }
   if opts.positional.length() != 1 {
-    eprintln("usage: liwenfuel component-inspect <component.wasm> [--json] [-o FILE]")
+    eprintln(
+      "usage: liwenfuel component-inspect <component.wasm> [--json] [-o FILE]",
+    )
     return 1
   }
   let input = match read_input(opts.positional[0]) {
@@ -46,13 +48,23 @@ async fn cmd_component_inspect(argv : Array[String]) -> Int32 {
     }
   } else {
     println(
-      "component " + graph.sha256 + " version=" + graph.version.to_string() +
-      " layer=" + graph.layer.to_string() + " modules=" +
-      graph.core_modules.length().to_string() + " instances=" +
-      graph.core_instances.length().to_string() + " aliases=" +
-      graph.aliases.length().to_string() + " canons=" +
-      graph.canons.length().to_string() + " exports=" +
-      graph.exports.length().to_string() + " nested_components=" +
+      "component " +
+      graph.sha256 +
+      " version=" +
+      graph.version.to_string() +
+      " layer=" +
+      graph.layer.to_string() +
+      " modules=" +
+      graph.core_modules.length().to_string() +
+      " instances=" +
+      graph.core_instances.length().to_string() +
+      " aliases=" +
+      graph.aliases.length().to_string() +
+      " canons=" +
+      graph.canons.length().to_string() +
+      " exports=" +
+      graph.exports.length().to_string() +
+      " nested_components=" +
       graph.nested_components.to_string(),
     )
   }

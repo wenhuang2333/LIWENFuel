@@ -1,1 +1,0 @@
-gc-business-corpus: 102/102 checks passed

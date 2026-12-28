@@ -7,7 +7,7 @@
 
 ///|
 priv enum Gc3EraseOutcome {
-  Ok(Bytes, Array[GcInstrumentSite], Int)
+  Ok(Bytes, Array[GcInstrumentSite], Int32)
   Fail(String)
 }
 
@@ -23,11 +23,13 @@ fn gc3_try_erase(metered : @wasm.Module) -> Gc3EraseOutcome {
   }
 }
 
-
 ///|
 fn gc3_site_equal(a : GcInstrumentSite, b : GcInstrumentSite) -> Bool {
-  a.body_index == b.body_index && a.offset == b.offset &&
-  a.subopcode == b.subopcode && a.name == b.name && a.cost == b.cost
+  a.body_index == b.body_index &&
+  a.offset == b.offset &&
+  a.subopcode == b.subopcode &&
+  a.name == b.name &&
+  a.cost == b.cost
 }
 
 ///|
@@ -73,7 +75,9 @@ fn gc3_sites_equal_offsets_ignored(
 
 ///|
 /// 原模块中应当被插桩的站点；规则缺失或非静态直接拒绝。
-fn gc3_expected_sites(bytes : Bytes) -> Array[GcInstrumentSite] raise @wasm.LfError {
+fn gc3_expected_sites(
+  bytes : Bytes,
+) -> Array[GcInstrumentSite] raise @wasm.LfError {
   let inventory = @wasm.scan_gc_instructions(bytes)
   let sites : Array[GcInstrumentSite] = []
   for item in inventory.instructions {
@@ -208,8 +212,8 @@ fn gc3_bind_report(
   metered : Bytes,
   erased_sha : String,
   model_sha : String,
-  body_count : Int,
-  instruction_count : Int,
+  body_count : Int32,
+  instruction_count : Int32,
   static_total : Int64,
   mismatches : Array[String],
 ) -> Unit {
@@ -270,7 +274,8 @@ fn gc3_bind_report(
   if report.receipt_ready {
     mismatches.push("report receipt_ready must stay false")
   }
-  if !gc3_sites_equal(expected, report.sites) || !gc3_sites_equal(report.sites, found) {
+  if !gc3_sites_equal(expected, report.sites) ||
+    !gc3_sites_equal(report.sites, found) {
     mismatches.push("report sites do not match the rebuilt sites")
   }
 }
@@ -301,9 +306,8 @@ pub fn gc_instrument_check_v1(
       erased_body_count = count
       erase_ok = true
     }
-    Gc3EraseOutcome::Fail(message) => {
+    Gc3EraseOutcome::Fail(message) =>
       mismatches.push("erasure failed: " + message)
-    }
   }
   let erased_equal = erase_ok && erased_bytes == original
   if erase_ok {
@@ -326,18 +330,14 @@ pub fn gc_instrument_check_v1(
   }
   gc3_check_prefix(orig, met, mismatches)
   let model = gc_cost_model_report_v1()
-  let erased_sha = if erase_ok {
-    @cert.sha256_hex(erased_bytes)
-  } else {
-    ""
-  }
+  let erased_sha = if erase_ok { @cert.sha256_hex(erased_bytes) } else { "" }
   let mut static_total : Int64 = 0L
   let mut instruction_count = 0
   for body in orig.codes {
     instruction_count = instruction_count + body.instrs.length()
   }
   for site in expected {
-    static_total = static_total + (site.cost).to_int64()
+    static_total = static_total + site.cost.to_int64()
   }
   match report {
     Some(value) =>
@@ -379,8 +379,8 @@ fn gc3_check_build(
   mismatches : Array[String],
   erased_bytes_equal : Bool,
   report_bound : Bool,
-  expected_sites : Int,
-  checked_sites : Int,
+  expected_sites : Int32,
+  checked_sites : Int32,
   original_sha : String,
   instrumented_sha : String,
   erased_sha : String,
@@ -409,5 +409,5 @@ fn gc3_check_build(
     mismatches,
     check_sha256: "",
   }
-  { ..draft, check_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())) }
+  { ..draft, check_sha256: @cert.sha256_hex(@utf8.encode(draft.canonical())), }
 }

@@ -21,7 +21,9 @@ fn lazy_cfg() -> @instrument.Config {
 
 ///|
 test "R-02: zero-cost entry prefix keeps the entry check" {
-  let input = build_module(b"\x02\x40\x41\x00\x1a\x0b\x41\x07\x0b", false, false, "run")
+  let input = build_module(
+    b"\x02\x40\x41\x00\x1a\x0b\x41\x07\x0b", false, false, "run",
+  )
   let out = @instrument.instrument(input, lazy_cfg())
   // 证书声明的超额上界必须从入口检查点算起，覆盖整个零成本前缀之后的路径。
   let m = @wasm.decode_module(out.bytes)
@@ -40,7 +42,11 @@ test "R-02: zero-cost entry prefix keeps the entry check" {
   }
   assert_eq(overrun, 3L)
   assert_eq(points, 3L)
-  let r = @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    out.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   for v in r.violations {
     println("VIOL " + v.code + " " + v.message)
   }
@@ -49,7 +55,9 @@ test "R-02: zero-cost entry prefix keeps the entry check" {
 
 ///|
 test "R-02: deleting the entry check is rejected (VF-204)" {
-  let input = build_module(b"\x02\x40\x41\x00\x1a\x0b\x41\x07\x0b", false, false, "run")
+  let input = build_module(
+    b"\x02\x40\x41\x00\x1a\x0b\x41\x07\x0b", false, false, "run",
+  )
   let out = @instrument.instrument(input, lazy_cfg())
   let m = @wasm.decode_module(out.bytes)
   let instrs = m.codes[0].instrs
@@ -78,9 +86,15 @@ test "R-02: deleting the entry check is rejected (VF-204)" {
 /// 零成本的 `loop` 前缀同样不能吞掉环头检查。
 test "R-02: zero-cost loop prefix keeps the loop-head check" {
   // loop; block; end; br 0; end; end
-  let input = build_module(b"\x03\x40\x02\x40\x0b\x0c\x00\x0b\x0b", false, false, "run")
+  let input = build_module(
+    b"\x03\x40\x02\x40\x0b\x0c\x00\x0b\x0b", false, false, "run",
+  )
   let out = @instrument.instrument(input, lazy_cfg())
-  let r = @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    out.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   for v in r.violations {
     println("VIOL " + v.code + " " + v.message)
   }

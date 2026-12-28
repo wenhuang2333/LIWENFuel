@@ -32,7 +32,7 @@ pub fn ProcessEngine::new(wasm5_path : String) -> ProcessEngine {
 /// 一次调用的文本结果。
 pub(all) struct InvokeResult {
   /// 进程退出码
-  exit_code : Int
+  exit_code : Int32
   /// 标准输出
   stdout : String
   /// 标准错误
@@ -55,12 +55,15 @@ pub async fn ProcessEngine::invoke(
     argv.push(a)
   }
   let (code, out, err) = @process.collect_output(self.wasm5_path, argv)
-  { exit_code: code, stdout: out.text(), stderr: err.text() }
+  { exit_code: code, stdout: out.text(), stderr: err.text(), }
 }
 
 ///|
 /// 调用 `__lf_fuel_get`，解析返回的十进制 i64。
-pub async fn ProcessEngine::fuel_get(self : ProcessEngine, module_path : String) -> Int64? {
+pub async fn ProcessEngine::fuel_get(
+  self : ProcessEngine,
+  module_path : String,
+) -> Int64? {
   let r = self.invoke(module_path, "__lf_fuel_get", [])
   if r.exit_code != 0 {
     return None
@@ -70,7 +73,10 @@ pub async fn ProcessEngine::fuel_get(self : ProcessEngine, module_path : String)
 
 ///|
 /// 调用 `__lf_status`，解析返回的十进制 i32。
-pub async fn ProcessEngine::status(self : ProcessEngine, module_path : String) -> Int? {
+pub async fn ProcessEngine::status(
+  self : ProcessEngine,
+  module_path : String,
+) -> Int32? {
   let r = self.invoke(module_path, "__lf_status", [])
   if r.exit_code != 0 {
     return None
@@ -122,7 +128,7 @@ pub async fn ProcessEngine::invoke_classified(
   let r = self.invoke(module_path, func, args)
   let trapped = r.exit_code != 0 || r.stdout.contains("Unreachable")
   // 进程级适配器无法观测 trap 实例的状态：一律 None ⇒ UnclassifiedTrap。
-  let status : Int? = None
+  let status : Int32? = None
   {
     class: classify_for(self.info().capability, trapped, status),
     exit_code: r.exit_code,

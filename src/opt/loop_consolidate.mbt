@@ -14,10 +14,11 @@
 
 ///|
 /// 节点 `id` 的子树中是否还含另一个 `Loop`（自身不算）。
-fn has_descendant_loop(tree : @cfg.RegionTree, id : Int) -> Bool {
+fn has_descendant_loop(tree : @cfg.RegionTree, id : Int32) -> Bool {
   let mut j = 0
   while j < tree.nodes.length() {
-    if j != id && tree.nodes[j].kind == @cfg.RegionKind::Loop &&
+    if j != id &&
+      tree.nodes[j].kind == @cfg.RegionKind::Loop &&
       tree.dominates(id, j) {
       return true
     }
@@ -45,7 +46,8 @@ pub fn plan_loop_regions(
     let node = tree.nodes[id]
     if node.kind == @cfg.RegionKind::Loop &&
       !has_descendant_loop(tree, id) &&
-      !node.has_dynamic_op && !node.has_call {
+      !node.has_dynamic_op &&
+      !node.has_call {
       let start_idx = node.start_idx + 1
       let end_idx = node.end_idx
       if end_idx > start_idx && end_idx <= instrs.length() {
@@ -53,7 +55,9 @@ pub fn plan_loop_regions(
         // `slice_minmax` 会返回 -1，从而被下面的条件拒绝。
         let slice = slice_of(instrs, start_idx, end_idx)
         let (min_cost, max_cost) = slice_minmax(slice, cost_fn)
-        if max_cost >= 0L && min_cost >= 0L && max_cost > 0L &&
+        if max_cost >= 0L &&
+          min_cost >= 0L &&
+          max_cost > 0L &&
           max_cost - min_cost <= max_coalesce_slack &&
           max_cost <= max_segment_cost &&
           (!strict_exact_trap || max_cost == min_cost || !node.has_side_effect) &&

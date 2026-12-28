@@ -18,12 +18,12 @@ pub(all) struct GcInventoryCheck {
   inventory_sha256 : String
   second_sha256 : String
   status : String
-  expected_bodies : Int
-  actual_bodies : Int
-  expected_instructions : Int
-  actual_instructions : Int
-  expected_immediates : Int
-  actual_immediates : Int
+  expected_bodies : Int32
+  actual_bodies : Int32
+  expected_instructions : Int32
+  actual_instructions : Int32
+  expected_immediates : Int32
+  actual_immediates : Int32
   mismatches : Array[GcPlanMismatch]
 }
 
@@ -44,7 +44,7 @@ pub fn gc_inventory_check_for(
   profile_version : String,
 ) -> GcInventoryCheck raise @wasm.LfError {
   if profile_version != GC_PROFILE_VERSION &&
-      profile_version != GC_PROFILE_V1_VERSION {
+    profile_version != GC_PROFILE_V1_VERSION {
     raise @wasm.LfError::Unsupported(
       "unknown GC profile: " + profile_version,
       -1,
@@ -88,7 +88,7 @@ pub fn gc_inventory_check_for(
           index: -1,
           field: "profile-instruction",
           expected: "GC instruction outside gc-restricted-1: " +
-            gc2_use_name(item),
+          gc2_use_name(item),
           actual: "",
         })
       }
@@ -183,7 +183,11 @@ pub fn gc_inventory_check_for(
     module_sha256: module_sha,
     inventory_sha256: report.inventory_sha256,
     second_sha256: second_sha,
-    status: if mismatches.length() == 0 { "verified" } else { "mismatch" },
+    status: if mismatches.length() == 0 {
+      "verified"
+    } else {
+      "mismatch"
+    },
     expected_bodies: report.body_count,
     actual_bodies,
     expected_instructions: report.instructions.length(),
@@ -212,12 +216,7 @@ fn gc_inventory_report_lines(
     )
     for imm in item.immediates {
       lines.push(
-        "imm|" +
-        imm.kind +
-        "|" +
-        imm.value +
-        "|" +
-        imm.offset.to_string(),
+        "imm|" + imm.kind + "|" + imm.value + "|" + imm.offset.to_string(),
       )
     }
     lines.push("end-instruction")
@@ -267,9 +266,7 @@ fn gc2_v1_supported_use(item : Gc2Use) -> Bool {
     return false
   }
   for imm in item.immediates {
-    if imm.kind == "heaptype" &&
-        imm.value != "func" &&
-        imm.value != "extern" {
+    if imm.kind == "heaptype" && imm.value != "func" && imm.value != "extern" {
       return false
     }
   }
@@ -282,15 +279,25 @@ pub fn GcInventoryCheck::to_json(self : GcInventoryCheck) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"module_sha256\": " + json_q(self.module_sha256) + ",\n")
-  b.write_string("  \"inventory_sha256\": " + json_q(self.inventory_sha256) + ",\n")
+  b.write_string(
+    "  \"inventory_sha256\": " + json_q(self.inventory_sha256) + ",\n",
+  )
   b.write_string("  \"second_sha256\": " + json_q(self.second_sha256) + ",\n")
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
-  b.write_string("  \"expected_bodies\": " + self.expected_bodies.to_string() + ",\n")
-  b.write_string("  \"actual_bodies\": " + self.actual_bodies.to_string() + ",\n")
   b.write_string(
-    "  \"expected_instructions\": " + self.expected_instructions.to_string() + ",\n",
+    "  \"expected_bodies\": " + self.expected_bodies.to_string() + ",\n",
+  )
+  b.write_string(
+    "  \"actual_bodies\": " + self.actual_bodies.to_string() + ",\n",
+  )
+  b.write_string(
+    "  \"expected_instructions\": " +
+    self.expected_instructions.to_string() +
+    ",\n",
   )
   b.write_string(
     "  \"actual_instructions\": " + self.actual_instructions.to_string() + ",\n",

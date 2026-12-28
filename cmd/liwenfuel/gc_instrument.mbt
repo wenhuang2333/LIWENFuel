@@ -27,7 +27,8 @@ async fn cmd_gc_instrument(argv : Array[String]) -> Int32 {
     Some("gc-restricted-2") => true
     Some(other) => {
       eprintln(
-        "gc-instrument supports gc-restricted-1 or gc-restricted-2, got " + other,
+        "gc-instrument supports gc-restricted-1 or gc-restricted-2, got " +
+        other,
       )
       return 1
     }
@@ -48,7 +49,9 @@ async fn cmd_gc_instrument(argv : Array[String]) -> Int32 {
     return 1
   }
   if out_path == "-" && opts.json {
-    eprintln("cannot print JSON to standard output while writing the module there")
+    eprintln(
+      "cannot print JSON to standard output while writing the module there",
+    )
     return 1
   }
   let bytes = match read_input_or_stdin(opts.positional[0]) {
@@ -106,12 +109,11 @@ async fn cmd_gc_instrument(argv : Array[String]) -> Int32 {
     }
     let text = report.to_json() + "\n"
     match opts.report {
-      Some(path) if path != "-" => {
+      Some(path) if path != "-" =>
         if !write_text_atomic(path, text) {
           eprintln("cannot write the GC instrument report")
           return 2
         }
-      }
       _ => ()
     }
     if report_to_stdout {
@@ -145,12 +147,11 @@ async fn cmd_gc_instrument(argv : Array[String]) -> Int32 {
     }
     let text = report.to_json() + "\n"
     match opts.report {
-      Some(path) if path != "-" => {
+      Some(path) if path != "-" =>
         if !write_text_atomic(path, text) {
           eprintln("cannot write the GC instrument report")
           return 2
         }
-      }
       _ => ()
     }
     if report_to_stdout {
@@ -169,13 +170,11 @@ async fn cmd_gc_instrument(argv : Array[String]) -> Int32 {
 }
 
 ///|
-fn print_gc_instrument2_summary(report : @gcprofile.GcInstrument2Report) -> Unit {
+fn print_gc_instrument2_summary(
+  report : @gcprofile.GcInstrument2Report,
+) -> Unit {
   println(
-    "gc-instrument: " +
-    report.status +
-    " (" +
-    report.profile_version +
-    ")",
+    "gc-instrument: " + report.status + " (" + report.profile_version + ")",
   )
   println("  cost_model=" + report.cost_model)
   println("  layout=" + report.layout_id + " sha256=" + report.layout_sha256)
@@ -223,11 +222,7 @@ fn print_gc_instrument2_summary(report : @gcprofile.GcInstrument2Report) -> Unit
 ///|
 fn print_gc_instrument_summary(report : @gcprofile.GcInstrumentReport) -> Unit {
   println(
-    "gc-instrument: " +
-    report.status +
-    " (" +
-    report.profile_version +
-    ")",
+    "gc-instrument: " + report.status + " (" + report.profile_version + ")",
   )
   println("  cost_model=" + report.cost_model)
   println("  layout=" + report.layout_id + " sha256=" + report.layout_sha256)

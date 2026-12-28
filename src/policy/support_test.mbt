@@ -6,26 +6,26 @@
 
 ///|
 /// 构造一条指令。
-fn t_ins(opcode : Int, imm : @wasm.Imm) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm, offset: 0 }
+fn t_ins(opcode : Int32, imm : @wasm.Imm) -> @wasm.Instr {
+  { opcode, name: @wasm.opcode_name(opcode), imm, offset: 0, }
 }
 
 ///|
 /// 无立即数指令。
-fn t_op(opcode : Int) -> @wasm.Instr {
+fn t_op(opcode : Int32) -> @wasm.Instr {
   t_ins(opcode, @wasm.Imm::None)
 }
 
 ///|
 /// `i32.const`。
-fn t_i32(v : Int) -> @wasm.Instr {
+fn t_i32(v : Int32) -> @wasm.Instr {
   t_ins(0x41, @wasm.Imm::I32(v))
 }
 
 ///|
 /// 函数体。
 fn t_body(instrs : Array[@wasm.Instr]) -> @wasm.FuncBody {
-  { locals: [], instrs }
+  { locals: [], instrs, }
 }
 
 ///|
@@ -47,13 +47,13 @@ fn t_func_type(params : Array[Byte], results : Array[Byte]) -> Bytes {
 /// 一个最小模块。
 fn t_module(
   types : Array[Bytes],
-  funcs : Array[Int],
+  funcs : Array[Int32],
   codes : Array[@wasm.FuncBody],
 ) -> @wasm.Module {
   let imports : Array[@wasm.Import] = []
   let globals : Array[Bytes] = []
   let exports : Array[@wasm.Export] = []
-  let passthrough : Array[(Int, Bytes)] = []
+  let passthrough : Array[(Int32, Bytes)] = []
   let customs : Array[@wasm.Custom] = []
   {
     types,
@@ -73,11 +73,11 @@ fn t_module(
 fn t_module_full(
   types : Array[Bytes],
   imports : Array[@wasm.Import],
-  funcs : Array[Int],
+  funcs : Array[Int32],
   codes : Array[@wasm.FuncBody],
-  passthrough : Array[(Int, Bytes)],
+  passthrough : Array[(Int32, Bytes)],
   exports : Array[@wasm.Export],
-  start : Int?,
+  start : Int32?,
 ) -> @wasm.Module {
   let globals : Array[Bytes] = []
   let customs : Array[@wasm.Custom] = []
@@ -96,7 +96,11 @@ fn t_module_full(
 
 ///|
 /// 一个函数导入。
-fn t_func_import(module_name : String, field_name : String, type_idx : Int) -> @wasm.Import {
+fn t_func_import(
+  module_name : String,
+  field_name : String,
+  type_idx : Int32,
+) -> @wasm.Import {
   {
     module_name,
     field_name,
@@ -107,8 +111,11 @@ fn t_func_import(module_name : String, field_name : String, type_idx : Int) -> @
 
 ///|
 /// 一个可变 i32 全局导入。
-fn t_mut_global_import(module_name : String, field_name : String) -> @wasm.Import {
-  { module_name, field_name, kind: 0x03, desc: b"\x7f\x01" }
+fn t_mut_global_import(
+  module_name : String,
+  field_name : String,
+) -> @wasm.Import {
+  { module_name, field_name, kind: 0x03, desc: b"\x7f\x01", }
 }
 
 ///|

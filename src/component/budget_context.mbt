@@ -17,7 +17,7 @@
 /// 一次跨组件调用的账本帧。
 pub(all) struct ComponentCallFrame {
   /// 组件实例编号
-  component_instance : Int
+  component_instance : Int32
   /// 被调导出名
   export_name : String
   /// 进入子实例时的燃料余额（即写入 `__lf_fuel_set` 的值）
@@ -29,7 +29,7 @@ pub(all) struct ComponentCallFrame {
   /// Canonical ABI lower 成本（宿主读回结果后支付）
   canonical_abi_lower_cost : Int64
   /// 子实例返回的状态码，与 `G_STATUS` 码表统一
-  status : Int
+  status : Int32
 }
 
 ///|
@@ -46,9 +46,9 @@ pub(all) struct InvocationBudgetContext {
   /// 当前剩余燃料
   mut remaining_fuel : Int64
   /// 最大栈深
-  max_stack_depth : Int
+  max_stack_depth : Int32
   /// 当前栈深
-  mut current_depth : Int
+  mut current_depth : Int32
   /// 绑定的策略摘要
   policy_sha256 : String
   /// A -> B -> C 每层入口/出口余额账本
@@ -61,7 +61,7 @@ pub(all) struct BudgetGrant {
   /// 写入子实例 `__lf_fuel_set` 的初始燃料
   initial_fuel : Int64
   /// 写入子实例 `__lf_depth_limit_set` 的剩余深度限额
-  depth_limit : Int
+  depth_limit : Int32
 }
 
 ///|
@@ -72,11 +72,11 @@ pub(all) enum BudgetError {
   /// 剩余燃料不足以支付 lift 成本
   FuelExhausted(Int64, Int64)
   /// 超过最大栈深
-  StackDepthExceeded(Int, Int)
+  StackDepthExceeded(Int32, Int32)
   /// 没有待退出的帧
   NoOpenFrame
   /// 退出帧的实例或导出名不匹配
-  FrameMismatch(Int, Int, String, String)
+  FrameMismatch(Int32, Int32, String, String)
   /// 读回的余额大于进入余额
   FuelInflation(Int64, Int64)
   /// 读回余额为负
@@ -90,7 +90,7 @@ pub(all) enum BudgetError {
 pub fn InvocationBudgetContext::new(
   invocation_id : String,
   root_fuel_budget : Int64,
-  max_stack_depth : Int,
+  max_stack_depth : Int32,
   policy_sha256 : String,
 ) -> InvocationBudgetContext {
   {
@@ -108,7 +108,7 @@ pub fn InvocationBudgetContext::new(
 /// 当前未退出的帧数量。
 pub fn InvocationBudgetContext::open_frames(
   self : InvocationBudgetContext,
-) -> Int {
+) -> Int32 {
   let mut n = 0
   for frame in self.frames {
     if frame.exit_fuel == COMPONENT_FRAME_OPEN {
@@ -133,7 +133,7 @@ pub fn InvocationBudgetContext::consumed(
 /// 并把扣费后的余额登记为子帧的 `entry_fuel`。
 pub fn InvocationBudgetContext::enter_frame(
   self : InvocationBudgetContext,
-  component_instance : Int,
+  component_instance : Int32,
   export_name : String,
   lift_cost : Int64,
 ) -> Result[BudgetGrant, BudgetError] {
@@ -142,7 +142,10 @@ pub fn InvocationBudgetContext::enter_frame(
   }
   if self.current_depth + 1 > self.max_stack_depth {
     return Err(
-      BudgetError::StackDepthExceeded(self.current_depth + 1, self.max_stack_depth),
+      BudgetError::StackDepthExceeded(
+        self.current_depth + 1,
+        self.max_stack_depth,
+      ),
     )
   }
   if self.remaining_fuel < lift_cost {
@@ -173,11 +176,11 @@ pub fn InvocationBudgetContext::enter_frame(
 /// 为何，本函数都不会把已消耗的燃料加回去。
 pub fn InvocationBudgetContext::exit_frame(
   self : InvocationBudgetContext,
-  component_instance : Int,
+  component_instance : Int32,
   export_name : String,
   exit_fuel : Int64,
   lower_cost : Int64,
-  status : Int,
+  status : Int32,
 ) -> Result[ComponentCallFrame, BudgetError] {
   if lower_cost < 0L {
     return Err(BudgetError::NegativeCost("lower", lower_cost))
@@ -233,9 +236,9 @@ pub fn InvocationBudgetContext::exit_frame(
 /// Trap 路径的便捷退出：余额归零、不支付 lower 成本，绝不退款。
 pub fn InvocationBudgetContext::exit_frame_trap(
   self : InvocationBudgetContext,
-  component_instance : Int,
+  component_instance : Int32,
   export_name : String,
-  status : Int,
+  status : Int32,
 ) -> Result[ComponentCallFrame, BudgetError] {
   self.exit_frame(component_instance, export_name, 0L, 0L, status)
 }

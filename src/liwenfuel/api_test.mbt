@@ -59,12 +59,11 @@ test "facade identity manifest publishes the GC profiles" {
 ///|
 fn facade_component(name : String) -> Bytes {
   let out : Array[Byte] = [
-    b'\x00', b'\x61', b'\x73', b'\x6d', b'\x0d', b'\x00', b'\x01', b'\x00',
-    b'\x01', b'\x08', b'\x00', b'\x61', b'\x73', b'\x6d', b'\x01', b'\x00',
-    b'\x00', b'\x00', b'\x02', b'\x04', b'\x01', b'\x00', b'\x00', b'\x00',
-    b'\x06', b'\x0a', b'\x01', b'\x00', b'\x00', b'\x01', b'\x00', b'\x04',
-    b'\x61', b'\x64', b'\x64', b'\x33', b'\x08', b'\x06', b'\x01', b'\x00',
-    b'\x00', b'\x00', b'\x00', b'\x00',
+    b'\x00', b'\x61', b'\x73', b'\x6d', b'\x0d', b'\x00', b'\x01', b'\x00', b'\x01',
+    b'\x08', b'\x00', b'\x61', b'\x73', b'\x6d', b'\x01', b'\x00', b'\x00', b'\x00',
+    b'\x02', b'\x04', b'\x01', b'\x00', b'\x00', b'\x00', b'\x06', b'\x0a', b'\x01',
+    b'\x00', b'\x00', b'\x01', b'\x00', b'\x04', b'\x61', b'\x64', b'\x64', b'\x33',
+    b'\x08', b'\x06', b'\x01', b'\x00', b'\x00', b'\x00', b'\x00', b'\x00',
   ]
   out.push(b'\x0b')
   out.push((6 + name.length()).to_byte())
@@ -91,9 +90,9 @@ test "facade component graph and diff localize an export change" {
   assert_eq(same.status, "identical")
   let changed = @liwenfuel.component_graph_diff(expected, actual)
   assert_eq(changed.status, "changed")
-  assert_true(changed.differences.join(",").contains(
-    "exports[0].name: add3 -> mul3",
-  ))
+  assert_true(
+    changed.differences.join(",").contains("exports[0].name: add3 -> mul3"),
+  )
 }
 
 ///|
@@ -124,21 +123,42 @@ fn facade_import_call_module() -> Bytes {
     out.push(b)
   }
   // type 0: () -> ()
-  out.push(b'\x01'); out.push(b'\x04'); out.push(b'\x01'); out.push(b'\x60'); out.push(b'\x00'); out.push(b'\x00')
+  out.push(b'\x01')
+  out.push(b'\x04')
+  out.push(b'\x01')
+  out.push(b'\x60')
+  out.push(b'\x00')
+  out.push(b'\x00')
   // import env.ping : func 0
-  let imp : Array[Byte] = [0x01, 0x03, 0x65, 0x6E, 0x76, 0x04, 0x70, 0x69, 0x6E, 0x67, 0x00, 0x00]
-  out.push(b'\x02'); out.push(imp.length().to_byte())
-  for b in imp { out.push(b) }
+  let imp : Array[Byte] = [
+    0x01, 0x03, 0x65, 0x6E, 0x76, 0x04, 0x70, 0x69, 0x6E, 0x67, 0x00, 0x00,
+  ]
+  out.push(b'\x02')
+  out.push(imp.length().to_byte())
+  for b in imp {
+    out.push(b)
+  }
   // func section: 1 defined func (index 1), type 0
-  out.push(b'\x03'); out.push(b'\x02'); out.push(b'\x01'); out.push(b'\x00')
+  out.push(b'\x03')
+  out.push(b'\x02')
+  out.push(b'\x01')
+  out.push(b'\x00')
   // export "run" -> func 1
   let exp : Array[Byte] = [0x01, 0x03, 0x72, 0x75, 0x6E, 0x00, 0x01]
-  out.push(b'\x07'); out.push(exp.length().to_byte())
-  for b in exp { out.push(b) }
+  out.push(b'\x07')
+  out.push(exp.length().to_byte())
+  for b in exp {
+    out.push(b)
+  }
   // code: call 0; end
   let body : Array[Byte] = [0x00, 0x10, 0x00, 0x0B]
-  out.push(b'\x0A'); out.push((body.length() + 2).to_byte()); out.push(b'\x01'); out.push(body.length().to_byte())
-  for b in body { out.push(b) }
+  out.push(b'\x0A')
+  out.push((body.length() + 2).to_byte())
+  out.push(b'\x01')
+  out.push(body.length().to_byte())
+  for b in body {
+    out.push(b)
+  }
   Bytes::from_array(out)
 }
 
@@ -146,7 +166,11 @@ fn facade_import_call_module() -> Bytes {
 test "cv14: facade threads custom CostModel through instrument_checked, bound, and analyse" {
   let input = facade_import_call_module()
   let custom = @liwenfuel.default_cost_model().with_import_call_cost(37)
-  let (_, report) = @liwenfuel.instrument_checked(input, @liwenfuel.default_config(), cost=custom)
+  let (_, report) = @liwenfuel.instrument_checked(
+    input,
+    @liwenfuel.default_config(),
+    cost=custom,
+  )
   assert_true(report.ok)
   let default_report = @liwenfuel.verify(
     @liwenfuel.instrument(input, @liwenfuel.default_config(), cost=custom).bytes,

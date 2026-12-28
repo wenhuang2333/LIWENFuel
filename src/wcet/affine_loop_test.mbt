@@ -2,7 +2,10 @@
 /// 仿射循环四条件证明测试：形状、精确/符号迭代次数、回绕攻击与 fail-closed。
 
 ///|
-fn affine_report(bytes : Bytes, params : Array[@wcet.ParamConstraint]) -> @wcet.BoundV2Report raise @wcet.WcetError {
+fn affine_report(
+  bytes : Bytes,
+  params : Array[@wcet.ParamConstraint],
+) -> @wcet.BoundV2Report raise @wcet.WcetError {
   @wcet.analyze_bound_v2(bytes, "run", params)
 }
 
@@ -23,7 +26,9 @@ fn must_explanation(r : @wcet.BoundV2Report) -> @wcet.UnboundedExplanation {
 }
 
 ///|
-fn single_loop_report(body : Array[Byte]) -> @wcet.BoundV2Report raise @wcet.WcetError {
+fn single_loop_report(
+  body : Array[Byte],
+) -> @wcet.BoundV2Report raise @wcet.WcetError {
   affine_report(wc_single_function([], body), [])
 }
 
@@ -69,13 +74,20 @@ test "affine increment supports signed comparison" {
 
 ///|
 test "affine countdown to zero with br_if has exact trip count" {
-  let body = wc_body_one_i32(wc_cat([
-    i32c(10), lset(0),
-    [0x03, 0x40],
-    lget(0), i32c(1), op(0x6B), lset(0),
-    lget(0), brif(0),
-    [0x0B, 0x0B],
-  ]))
+  let body = wc_body_one_i32(
+    wc_cat([
+      i32c(10),
+      lset(0),
+      [0x03, 0x40],
+      lget(0),
+      i32c(1),
+      op(0x6B),
+      lset(0),
+      lget(0),
+      brif(0),
+      [0x0B, 0x0B],
+    ]),
+  )
   let r = single_loop_report(body)
   assert_eq(r.status, "bounded")
   let p = r.loop_proofs[0]
@@ -87,13 +99,22 @@ test "affine countdown to zero with br_if has exact trip count" {
 
 ///|
 test "affine countdown with gt_u and step two" {
-  let body = wc_body_one_i32(wc_cat([
-    i32c(10), lset(0),
-    [0x03, 0x40],
-    lget(0), i32c(2), op(0x6B), lset(0),
-    lget(0), i32c(0), op(0x4B), brif(0),
-    [0x0B, 0x0B],
-  ]))
+  let body = wc_body_one_i32(
+    wc_cat([
+      i32c(10),
+      lset(0),
+      [0x03, 0x40],
+      lget(0),
+      i32c(2),
+      op(0x6B),
+      lset(0),
+      lget(0),
+      i32c(0),
+      op(0x4B),
+      brif(0),
+      [0x0B, 0x0B],
+    ]),
+  )
   let r = single_loop_report(body)
   assert_eq(r.status, "bounded")
   assert_eq(r.loop_proofs[0].cmp_op, "gt_u32")
@@ -103,18 +124,28 @@ test "affine countdown with gt_u and step two" {
 
 ///|
 test "affine i64 loop reports 64-bit comparison" {
-  let body = wc_body_locals([(1, 0x7E)], wc_cat([
-    i64c(0L), lset(0),
-    [0x03, 0x40],
-    lget(0), i64c(1L), op(0x7C), lset(0),
-    lget(0), i64c(10L), op(0x54), brif(0),
-    [0x0B, 0x0B],
-  ]))
+  let body = wc_body_locals(
+    [(1, 0x7E)],
+    wc_cat([
+      i64c(0L),
+      lset(0),
+      [0x03, 0x40],
+      lget(0),
+      i64c(1L),
+      op(0x7C),
+      lset(0),
+      lget(0),
+      i64c(10L),
+      op(0x54),
+      brif(0),
+      [0x0B, 0x0B],
+    ]),
+  )
   let bytes = wc_module(
     [wc_func_type([], [])],
     [0],
     -1,
-    [{ name: "run", kind: 0, index: 0 }],
+    [{ name: "run", kind: 0, index: 0, }],
     [body],
   )
   let r = affine_report(bytes, [])
@@ -125,14 +156,23 @@ test "affine i64 loop reports 64-bit comparison" {
 
 ///|
 test "affine top-tested loop counts the extra header iteration" {
-  let body = wc_body_one_i32(wc_cat([
-    i32c(0), lset(0),
-    [0x02, 0x40, 0x03, 0x40],
-    lget(0), i32c(10), op(0x4F), brif(1),
-    lget(0), i32c(1), op(0x6A), lset(0),
-    br(0),
-    [0x0B, 0x0B, 0x0B],
-  ]))
+  let body = wc_body_one_i32(
+    wc_cat([
+      i32c(0),
+      lset(0),
+      [0x02, 0x40, 0x03, 0x40],
+      lget(0),
+      i32c(10),
+      op(0x4F),
+      brif(1),
+      lget(0),
+      i32c(1),
+      op(0x6A),
+      lset(0),
+      br(0),
+      [0x0B, 0x0B, 0x0B],
+    ]),
+  )
   let r = single_loop_report(body)
   assert_eq(r.status, "bounded")
   assert_eq(r.loop_proofs[0].cmp_op, "ge_u32")
@@ -146,7 +186,7 @@ test "affine parameter bound requires a domain and suggests --param" {
     [wc_func_type([0x7F], [])],
     [0],
     -1,
-    [{ name: "run", kind: 0, index: 0 }],
+    [{ name: "run", kind: 0, index: 0, }],
     [body],
   )
   let denied = affine_report(bytes, [])
@@ -154,9 +194,12 @@ test "affine parameter bound requires a domain and suggests --param" {
   let e = must_explanation(denied)
   assert_eq(e.reason_code, "LOOP_WRAPAROUND_UNPROVEN")
   assert_true(e.suggestion.contains("--param"))
-  let allowed = affine_report(bytes, [{ param_idx: 0, min: 0L, max: 1000L }])
+  let allowed = affine_report(bytes, [{ param_idx: 0, min: 0L, max: 1000L, }])
   assert_eq(allowed.status, "bounded")
-  assert_eq(@wcet.format_poly(allowed.loop_proofs[0].iter_poly), "ceil_div(p0, 1)")
+  assert_eq(
+    @wcet.format_poly(allowed.loop_proofs[0].iter_poly),
+    "ceil_div(p0, 1)",
+  )
   assert_eq(must_fuel(allowed), wc_expected_loop_fuel(body, 1000L, false))
 }
 
@@ -167,24 +210,33 @@ test "affine le_u at u32 max is rejected even with a domain" {
     [wc_func_type([0x7F], [])],
     [0],
     -1,
-    [{ name: "run", kind: 0, index: 0 }],
+    [{ name: "run", kind: 0, index: 0, }],
     [body],
   )
-  let r = affine_report(bytes, [{ param_idx: 0, min: 0L, max: 4294967295L }])
+  let r = affine_report(bytes, [{ param_idx: 0, min: 0L, max: 4294967295L, }])
   assert_eq(r.status, "unbounded")
   assert_eq(must_explanation(r).reason_code, "LOOP_WRAPAROUND_UNPROVEN")
 }
 
 ///|
 test "affine free backedge is rejected" {
-  let body = wc_body_one_i32(wc_cat([
-    i32c(0), lset(0),
-    [0x03, 0x40],
-    lget(0), i32c(1), op(0x6A), lset(0),
-    lget(0), i32c(10), op(0x49), brif(0),
-    br(0),
-    [0x0B, 0x0B],
-  ]))
+  let body = wc_body_one_i32(
+    wc_cat([
+      i32c(0),
+      lset(0),
+      [0x03, 0x40],
+      lget(0),
+      i32c(1),
+      op(0x6A),
+      lset(0),
+      lget(0),
+      i32c(10),
+      op(0x49),
+      brif(0),
+      br(0),
+      [0x0B, 0x0B],
+    ]),
+  )
   let r = single_loop_report(body)
   let e = must_explanation(r)
   assert_eq(r.status, "unbounded")
@@ -193,14 +245,26 @@ test "affine free backedge is rejected" {
 
 ///|
 test "affine multi definition of the induction variable is rejected" {
-  let body = wc_body_one_i32(wc_cat([
-    i32c(0), lset(0),
-    [0x03, 0x40],
-    lget(0), i32c(1), op(0x6A), lset(0),
-    lget(0), i32c(1), op(0x6A), lset(0),
-    lget(0), i32c(10), op(0x49), brif(0),
-    [0x0B, 0x0B],
-  ]))
+  let body = wc_body_one_i32(
+    wc_cat([
+      i32c(0),
+      lset(0),
+      [0x03, 0x40],
+      lget(0),
+      i32c(1),
+      op(0x6A),
+      lset(0),
+      lget(0),
+      i32c(1),
+      op(0x6A),
+      lset(0),
+      lget(0),
+      i32c(10),
+      op(0x49),
+      brif(0),
+      [0x0B, 0x0B],
+    ]),
+  )
   let r = single_loop_report(body)
   assert_eq(r.status, "unbounded")
   assert_eq(must_explanation(r).reason_code, "LOOP_MULTI_DEF")
@@ -208,28 +272,45 @@ test "affine multi definition of the induction variable is rejected" {
 
 ///|
 test "affine nested loops produce a bilinear bound" {
-  let body = wc_body_locals([(2, 0x7F)], wc_cat([
-    i32c(0), lset(2),
-    [0x03, 0x40],
-    i32c(0), lset(3),
-    [0x03, 0x40],
-    lget(3), i32c(1), op(0x6A), lset(3),
-    lget(3), lget(1), op(0x49), brif(0),
-    [0x0B],
-    lget(2), i32c(1), op(0x6A), lset(2),
-    lget(2), lget(0), op(0x49), brif(0),
-    [0x0B, 0x0B],
-  ]))
+  let body = wc_body_locals(
+    [(2, 0x7F)],
+    wc_cat([
+      i32c(0),
+      lset(2),
+      [0x03, 0x40],
+      i32c(0),
+      lset(3),
+      [0x03, 0x40],
+      lget(3),
+      i32c(1),
+      op(0x6A),
+      lset(3),
+      lget(3),
+      lget(1),
+      op(0x49),
+      brif(0),
+      [0x0B],
+      lget(2),
+      i32c(1),
+      op(0x6A),
+      lset(2),
+      lget(2),
+      lget(0),
+      op(0x49),
+      brif(0),
+      [0x0B, 0x0B],
+    ]),
+  )
   let bytes = wc_module(
     [wc_func_type([0x7F, 0x7F], [])],
     [0],
     -1,
-    [{ name: "run", kind: 0, index: 0 }],
+    [{ name: "run", kind: 0, index: 0, }],
     [body],
   )
   let r = affine_report(bytes, [
-    { param_idx: 0, min: 0L, max: 5L },
-    { param_idx: 1, min: 0L, max: 4L },
+    { param_idx: 0, min: 0L, max: 5L, },
+    { param_idx: 1, min: 0L, max: 4L, },
   ])
   assert_eq(r.status, "bounded")
   assert_eq(r.loop_proofs.length(), 2)
@@ -248,10 +329,10 @@ test "negative parameter domains are rejected before evaluation" {
     [wc_func_type([0x7F], [])],
     [0],
     -1,
-    [{ name: "run", kind: 0, index: 0 }],
+    [{ name: "run", kind: 0, index: 0, }],
     [body],
   )
-  let r = affine_report(bytes, [{ param_idx: 0, min: -1L, max: 10L }])
+  let r = affine_report(bytes, [{ param_idx: 0, min: -1L, max: 10L, }])
   assert_eq(r.status, "unbounded")
   assert_eq(must_explanation(r).reason_code, "INVALID_PARAM_DOMAIN")
 }

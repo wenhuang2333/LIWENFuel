@@ -3,7 +3,7 @@
 /// 差分对照。
 
 ///|
-fn ssw_bytes(n : Int) -> Bytes {
+fn ssw_bytes(n : Int32) -> Bytes {
   let out : Array[Byte] = Array::make(n, b'\x00')
   let mut i = 0
   while i < n {

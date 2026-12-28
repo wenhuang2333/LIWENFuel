@@ -1,6 +1,9 @@
 ///|
 /// 断言局部变量声明数组相等。
-fn assert_locals_eq(a : Array[@wasm.LocalDecl], b : Array[@wasm.LocalDecl]) -> Unit raise {
+fn assert_locals_eq(
+  a : Array[@wasm.LocalDecl],
+  b : Array[@wasm.LocalDecl],
+) -> Unit raise {
   assert_eq(a.length(), b.length())
   for i in 0..<a.length() {
     assert_eq(a[i].count, b[i].count)
@@ -10,7 +13,10 @@ fn assert_locals_eq(a : Array[@wasm.LocalDecl], b : Array[@wasm.LocalDecl]) -> U
 
 ///|
 /// 断言指令序列逐条相等（比较操作码与立即数）。
-fn assert_instrs_eq(a : Array[@wasm.Instr], b : Array[@wasm.Instr]) -> Unit raise {
+fn assert_instrs_eq(
+  a : Array[@wasm.Instr],
+  b : Array[@wasm.Instr],
+) -> Unit raise {
   assert_eq(a.length(), b.length())
   for i in 0..<a.length() {
     assert_eq(a[i].opcode, b[i].opcode)
@@ -79,7 +85,11 @@ test "FR-02 reject SIMD opcode" {
     b"\x01\x04\x01\x60\x00\x00" +
     b"\x03\x02\x01\x00" +
     b"\x0a\x07\x01\x05\x00\xfd\x0c\x0b\x0b"
-  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E002")
 }
 
@@ -89,13 +99,21 @@ test "FR-02 reject atomics and GC prefixes" {
     b"\x01\x04\x01\x60\x00\x00" +
     b"\x03\x02\x01\x00" +
     b"\x0a\x07\x01\x05\x00\xfe\x10\x0b\x0b"
-  let e1 = try @wasm.decode_module(atom_bytes) catch { err => err } noraise { _ => abort("expected") }
+  let e1 = try @wasm.decode_module(atom_bytes) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e1.code(), "LF-E002")
   let gc = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x01\x04\x01\x60\x00\x00" +
     b"\x03\x02\x01\x00" +
     b"\x0a\x07\x01\x05\x00\xfb\x00\x0b\x0b"
-  let e2 = try @wasm.decode_module(gc) catch { err => err } noraise { _ => abort("expected") }
+  let e2 = try @wasm.decode_module(gc) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e2.code(), "LF-E002")
 }
 
@@ -103,22 +121,38 @@ test "FR-02 reject atomics and GC prefixes" {
 test "FR-02 reject v128 value type" {
   let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x01\x05\x01\x60\x01\x7b\x00"
-  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E002")
 }
 
 ///|
 test "NFR-07 bad magic and version" {
-  let bad = try @wasm.decode_module(b"\x00\x61\x73\x00\x01\x00\x00\x00") catch { err => err } noraise { _ => abort("expected") }
+  let bad = try @wasm.decode_module(b"\x00\x61\x73\x00\x01\x00\x00\x00") catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(bad.code(), "LF-E001")
-  let v2 = try @wasm.decode_module(b"\x00\x61\x73\x6d\x02\x00\x00\x00") catch { err => err } noraise { _ => abort("expected") }
+  let v2 = try @wasm.decode_module(b"\x00\x61\x73\x6d\x02\x00\x00\x00") catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(v2.code(), "LF-E001")
 }
 
 ///|
 test "component binary is unsupported rather than malformed" {
   let component = b"\x00\x61\x73\x6d\x0d\x00\x01\x00"
-  let err = try @wasm.decode_module(component) catch { err => err } noraise { _ => abort("expected") }
+  let err = try @wasm.decode_module(component) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(err.code(), "LF-E002")
   assert_eq(err.reason(), "component model")
   assert_eq(err.offset(), 4)
@@ -178,11 +212,19 @@ test "D05 datacount between element and code is accepted" {
 test "D09 GC rec group and tag import are LF-E002" {
   let gc = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x01\x05\x01\x4e\x00\x00\x00\x00"
-  let e1 = try @wasm.decode_module(gc) catch { err => err } noraise { _ => abort("expected") }
+  let e1 = try @wasm.decode_module(gc) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e1.code(), "LF-E002")
   let tag = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x02\x08\x01\x01\x65\x01\x74\x04\x00\x01"
-  let e2 = try @wasm.decode_module(tag) catch { err => err } noraise { _ => abort("expected") }
+  let e2 = try @wasm.decode_module(tag) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e2.code(), "LF-E002")
 }
 
@@ -200,7 +242,6 @@ test "D06 instruction offsets are absolute" {
   assert_eq(m.codes[0].instrs[0].offset, src.length() - 3)
   assert_eq(src.length(), 36)
 }
-
 
 ///|
 /// 回归：`memory.fill` 只带一个内存索引（此前误按两个读，导致合法模块解析失败）。
@@ -231,7 +272,11 @@ test "table with init expression roundtrips" {
 test "table with bad init flag rejected" {
   let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x04\x09\x01\x40\x01\x70\x00\x02\xd0\x70\x0b"
-  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E001")
 }
 
@@ -240,7 +285,11 @@ test "table with bad init flag rejected" {
 test "table init with GC heap type rejected" {
   let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x04\x09\x01\x40\x00\x70\x00\x02\xd0\x6e\x0b"
-  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E002")
 }
 
@@ -249,7 +298,11 @@ test "table init with GC heap type rejected" {
 test "bulk: multiple tables rejected" {
   let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x04\x07\x02\x70\x00\x01\x70\x00\x01"
-  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E002")
 }
 
@@ -258,7 +311,11 @@ test "bulk: multiple tables rejected" {
 test "bulk: multiple memories rejected at section level" {
   let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x05\x05\x02\x00\x01\x00\x01"
-  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E002")
 }
 
@@ -268,7 +325,11 @@ test "bulk: two imported tables rejected" {
     b"\x02\x11\x02" +
     b"\x01\x6D\x01\x61\x01\x70\x00\x01" +
     b"\x01\x6D\x01\x62\x01\x70\x00\x01"
-  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E002")
   assert_eq(e.reason(), "multiple tables")
 }
@@ -278,7 +339,11 @@ test "bulk: imported plus defined table rejected" {
   let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x02\x09\x01\x01\x6D\x01\x74\x01\x70\x00\x01" +
     b"\x04\x04\x01\x70\x00\x01"
-  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E002")
   assert_eq(e.reason(), "multiple tables")
 }
@@ -289,7 +354,11 @@ test "bulk: two imported memories rejected" {
     b"\x02\x0F\x02" +
     b"\x01\x6D\x01\x61\x02\x00\x01" +
     b"\x01\x6D\x01\x62\x02\x00\x01"
-  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E002")
   assert_eq(e.reason(), "multi-memory")
 }
@@ -299,7 +368,11 @@ test "bulk: imported plus defined memory rejected" {
   let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x02\x08\x01\x01\x6D\x01\x6D\x02\x00\x01" +
     b"\x05\x03\x01\x00\x01"
-  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E002")
   assert_eq(e.reason(), "multi-memory")
 }
@@ -316,9 +389,14 @@ test "bulk: one imported table and one imported memory accepted" {
 ///|
 test "control: block without function end rejected at admission" {
   let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" + b"\x03\x02\x01\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
     b"\x0A\x05\x01\x03\x00\x02\x40"
-  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E001")
   assert_eq(e.reason(), "function body does not end with end")
   assert_eq(e.offset(), 22)
@@ -327,9 +405,14 @@ test "control: block without function end rejected at admission" {
 ///|
 test "control: extra end after function end rejected at admission" {
   let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" + b"\x03\x02\x01\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
     b"\x0A\x05\x01\x03\x00\x0B\x0B"
-  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E001")
   assert_eq(e.reason(), "trailing bytes after function end")
   assert_eq(e.offset(), 24)
@@ -338,9 +421,14 @@ test "control: extra end after function end rejected at admission" {
 ///|
 test "control: else outside if rejected at admission" {
   let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" + b"\x03\x02\x01\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
     b"\x0A\x08\x01\x06\x00\x02\x40\x05\x0B\x0B"
-  let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
+    _ => abort("expected")
+  }
   assert_eq(e.code(), "LF-E001")
   assert_eq(e.reason(), "else outside if")
   assert_eq(e.offset(), 25)
@@ -349,7 +437,8 @@ test "control: else outside if rejected at admission" {
 ///|
 test "control: paired if/else is accepted structurally" {
   let src = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" + b"\x03\x02\x01\x00" +
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00" +
     b"\x0A\x08\x01\x06\x00\x04\x40\x05\x0B\x0B"
   let m = @wasm.decode_module(src)
   assert_eq(m.codes[0].instrs.length(), 4)
@@ -358,15 +447,23 @@ test "control: paired if/else is accepted structurally" {
 ///|
 test "control: branch label index beyond depth rejected at admission" {
   let prefix = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
-    b"\x01\x04\x01\x60\x00\x00" + b"\x03\x02\x01\x00"
-  let cases : Array[(Bytes, Int)] = [
+    b"\x01\x04\x01\x60\x00\x00" +
+    b"\x03\x02\x01\x00"
+  let cases : Array[(Bytes, Int32)] = [
     (prefix + b"\x0A\x09\x01\x07\x00\x02\x40\x0C\x05\x0B\x0B", 25),
-    (prefix + b"\x0A\x0D\x01\x0B\x00\x02\x40\x41\x00\x0E\x01\x05\x05\x0B\x0B", 27),
+    (
+      prefix + b"\x0A\x0D\x01\x0B\x00\x02\x40\x41\x00\x0E\x01\x05\x05\x0B\x0B",
+      27,
+    ),
     (prefix + b"\x0A\x06\x01\x04\x00\x0C\x05\x0B", 23),
     (prefix + b"\x0A\x08\x01\x06\x00\x20\x00\xD5\x05\x0B", 25),
   ]
   for (src, offset) in cases {
-    let e = try @wasm.decode_module(src) catch { err => err } noraise { _ => abort("expected") }
+    let e = try @wasm.decode_module(src) catch {
+      err => err
+    } noraise {
+      _ => abort("expected")
+    }
     assert_eq(e.code(), "LF-E001")
     assert_eq(e.reason(), "control label index out of bounds")
     assert_eq(e.offset(), offset)
@@ -418,7 +515,9 @@ test "Phase C cast decode encode roundtrip" {
 ///|
 test "Phase C casts stay fail-closed in the default decoder" {
   let src = phase_c_cast_module(b'\x14', b'\x70')
-  let e = try @wasm.decode_module(src) catch { err => err } noraise {
+  let e = try @wasm.decode_module(src) catch {
+    err => err
+  } noraise {
     _ => abort("expected a rejection")
   }
   assert_eq(e.code(), "LF-E002")
@@ -428,7 +527,9 @@ test "Phase C casts stay fail-closed in the default decoder" {
 ///|
 test "Phase C decoder rejects a non-func-extern cast heap" {
   let src = phase_c_cast_module(b'\x14', b'\x6e')
-  let e = try @wasm.decode_module_gc_casts(src) catch { err => err } noraise {
+  let e = try @wasm.decode_module_gc_casts(src) catch {
+    err => err
+  } noraise {
     _ => abort("expected a rejection")
   }
   assert_eq(e.code(), "LF-E002")
@@ -467,7 +568,6 @@ test "C82 non-whitelisted constant expression opcode is LF-E002" {
   }
   assert_eq(e.code(), "LF-E002")
 }
-
 
 ///|
 /// C83：元素段偏移接受 i32 扩展常量表达式 `4 + 2`，并逐字节还原。
@@ -629,8 +729,7 @@ test "C109 br_on_cast and i31 opcodes decode and roundtrip" {
 ///|
 /// Wasm-GC 块类型/select 的抽象引用与原编码往返（B-05）。
 test "gc v5: abstract anyref blocktype decodes and re-encodes losslessly" {
-  let src : Bytes =
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  let src : Bytes = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x01\x04\x01\x60\x00\x00" +
     b"\x03\x02\x01\x00" +
     b"\x0a\x0a\x01\x08\x00\x02\x6e\xd0\x6e\x0b\x1a\x0b"
@@ -644,8 +743,7 @@ test "gc v5: abstract anyref blocktype decodes and re-encodes losslessly" {
 
 ///|
 test "gc v5: select with abstract anyref decodes and re-encodes losslessly" {
-  let src : Bytes =
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  let src : Bytes = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x01\x04\x01\x60\x00\x00" +
     b"\x03\x02\x01\x00" +
     b"\x0a\x0e\x01\x0c\x00\xd0\x6e\xd0\x6e\x41\x01\x1c\x01\x6e\x1a\x0b"
@@ -659,8 +757,7 @@ test "gc v5: select with abstract anyref decodes and re-encodes losslessly" {
 
 ///|
 test "gc v5: select with concrete (ref null any) decodes and re-encodes" {
-  let src : Bytes =
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  let src : Bytes = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x01\x04\x01\x60\x00\x00" +
     b"\x03\x02\x01\x00" +
     b"\x0a\x0f\x01\x0d\x00\xd0\x6e\xd0\x6e\x41\x01\x1c\x01\x63\x6e\x1a\x0b"
@@ -670,8 +767,7 @@ test "gc v5: select with concrete (ref null any) decodes and re-encodes" {
 
 ///|
 test "gc v5: br_on_cast rejects flags above 0x03" {
-  let src : Bytes =
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  let src : Bytes = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x01\x04\x01\x60\x00\x00" +
     b"\x03\x02\x01\x00" +
     b"\x0a\x0d\x01\x0b\x00\xd0\x6e\xfb\x18\xff\x00\x6e\x6e\x1a\x0b"
@@ -688,8 +784,7 @@ test "gc v5: br_on_cast rejects flags above 0x03" {
 /// GC 常量表达式：具体引用类型的表、`struct.new`/`array.new_fixed` 全局
 /// 初始化器与元素段表达式在 `decode_module_gc_v2` 下逐字节往返。
 test "gc v5: table and element constant expressions roundtrip" {
-  let src : Bytes =
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  let src : Bytes = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x01\x0b\x03\x5f\x01\x7f\x00\x5e\x7f\x01\x60\x00\x00" +
     b"\x03\x02\x01\x02" +
     b"\x04\x05\x01\x63\x01\x00\x02" +
@@ -709,8 +804,7 @@ test "gc v5: table and element constant expressions roundtrip" {
 
 ///|
 test "gc v5: default profile still rejects GC table and element types" {
-  let src : Bytes =
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  let src : Bytes = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x01\x0b\x03\x5f\x01\x7f\x00\x5e\x7f\x01\x60\x00\x00" +
     b"\x03\x02\x01\x02" +
     b"\x04\x05\x01\x63\x01\x00\x02" +
@@ -736,8 +830,7 @@ test "gc v5: default profile still rejects GC table and element types" {
 /// 常量表达式只接受 GC 构造指令；`array.get` 虽在函数体中合法，在全局
 /// 初始化器中被拒绝。
 test "gc v5: non-constant GC opcode in global initializer is rejected" {
-  let src : Bytes =
-    b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
+  let src : Bytes = b"\x00\x61\x73\x6d\x01\x00\x00\x00" +
     b"\x01\x0b\x03\x5f\x01\x7f\x00\x5e\x7f\x01\x60\x00\x00" +
     b"\x06\x08\x01\x63\x01\x00\xfb\x0b\x01\x0b"
   let message = try @wasm.decode_module_gc_v2(src) catch {

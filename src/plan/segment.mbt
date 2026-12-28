@@ -12,52 +12,52 @@
 pub struct Planner {
   cost : @cost.CostModel
   /// 导入函数数量；`call` 指向导入函数时用固定权重
-  imported_funcs : Int
+  imported_funcs : Int32
 }
 
 ///|
 /// 新建规划器。
-pub fn Planner::new(cost : @cost.CostModel, imported_funcs : Int) -> Planner {
-  { cost, imported_funcs }
+pub fn Planner::new(cost : @cost.CostModel, imported_funcs : Int32) -> Planner {
+  { cost, imported_funcs, }
 }
 
 ///|
 /// 一个分段。
 pub struct Segment {
   /// 分段起点在原函数体中的指令下标
-  start_index : Int
+  start_index : Int32
   /// 分段的指令条数
-  length : Int
+  length : Int32
   /// 分段成本（静态成本之和）
-  cost : Int
+  cost : Int32
   /// 分段起点在原模块中的零起点字节偏移
-  offset : Int
+  offset : Int32
   /// 该分段是否含循环头（用于 lazy 策略的检查点判定）
   is_loop_head : Bool
   /// 该分段是否位于函数入口
   is_entry : Bool
   /// 命中该分段的最后一条 `call` 的目标索引（无调用为 -1）。
   /// 用于判断入口检查是否足以覆盖函数体内全部调用（LFS-1 §4.4.2）。
-  call_target : Int
+  call_target : Int32
 }
 
 ///|
 /// 一个函数的分段计划。
 pub struct FuncPlan {
   /// 函数索引
-  func_index : Int
+  func_index : Int32
   /// 各分段的计量点
   segments : Array[Segment]
   /// 最大分段成本（strict 策略的超支上界，LFS-1 §4.4.2）
-  max_segment_cost : Int
+  max_segment_cost : Int32
   /// 动态指令站点数量
-  dynamic_sites : Array[(Int, Int)]
+  dynamic_sites : Array[(Int32, Int32)]
   /// 是否含有“无法静态限定成本”的动态指令。
   /// 只要出现，bounded-lazy 就无法给出可证明的超额上界，必须拒绝或退化为 strict。
   dynamic_unbounded : Bool
   /// 按真实控制流路径算出的 bounded-lazy 超额上界；
   /// 无法证明（含非检查点回路或结构无法解析）为 -1。
-  overrun : Int
+  overrun : Int32
 }
 
 ///|
@@ -76,7 +76,7 @@ pub fn Segment::is_check_point(self : Segment) -> Bool {
 ///
 /// `table.grow` / `table.fill` 不在此列：cost-v1 给它们是常数 100，
 /// 常数成本并入分段预扣费，因此静态可限定，bounded-lazy 也能证明其超额上界。
-fn is_unbounded_dynamic(opcode : Int) -> Bool {
+fn is_unbounded_dynamic(opcode : Int32) -> Bool {
   match opcode {
     0x40 | 0xFC08 | 0xFC0A | 0xFC0B | 0xFC0C | 0xFC0E => true
     _ => false
@@ -94,7 +94,7 @@ fn is_unbounded_dynamic(opcode : Int) -> Bool {
 ///
 /// 含无法静态限定的动态指令、或存在非检查点回路而无法证明时返回 -1
 /// （调用方必须拒绝或退化为 strict）。
-pub fn FuncPlan::max_overrun_fuel(self : FuncPlan) -> Int {
+pub fn FuncPlan::max_overrun_fuel(self : FuncPlan) -> Int32 {
   if self.dynamic_unbounded {
     return -1
   }
@@ -103,16 +103,21 @@ pub fn FuncPlan::max_overrun_fuel(self : FuncPlan) -> Int {
 
 ///|
 /// 规划一个函数的分段。
-pub fn Planner::plan_func(self : Planner, func_index : Int, body : @wasm.FuncBody) -> FuncPlan {
+pub fn Planner::plan_func(
+  self : Planner,
+  func_index : Int32,
+  body : @wasm.FuncBody,
+) -> FuncPlan {
   let tree = build_tree(body.instrs) catch {
-    _ => return {
-      func_index,
-      segments: [],
-      max_segment_cost: 0,
-      dynamic_sites: [],
-      dynamic_unbounded: false,
-      overrun: -1,
-    }
+    _ =>
+      return {
+        func_index,
+        segments: [],
+        max_segment_cost: 0,
+        dynamic_sites: [],
+        dynamic_unbounded: false,
+        overrun: -1,
+      }
   }
   let ctx = PlanCtx::{
     cost: self.cost,
@@ -143,7 +148,11 @@ pub fn Planner::plan_func(self : Planner, func_index : Int, body : @wasm.FuncBod
   {
     func_index,
     segments: ctx.segments,
-    max_segment_cost: if ctx.cost_overflow { -1 } else { ctx.max_segment_cost },
+    max_segment_cost: if ctx.cost_overflow {
+      -1
+    } else {
+      ctx.max_segment_cost
+    },
     dynamic_sites: dyn_sites,
     dynamic_unbounded: dyn_unbounded,
     overrun,
@@ -154,10 +163,10 @@ pub fn Planner::plan_func(self : Planner, func_index : Int, body : @wasm.FuncBod
 /// 规划过程中的可变状态。
 priv struct PlanCtx {
   cost : @cost.CostModel
-  imported_funcs : Int
+  imported_funcs : Int32
   segments : Array[Segment]
-  dynamic_sites : Array[(Int, Int)]
-  mut max_segment_cost : Int
+  dynamic_sites : Array[(Int32, Int32)]
+  mut max_segment_cost : Int32
   mut cost_overflow : Bool
 }
 
@@ -166,7 +175,7 @@ priv struct PlanCtx {
 fn plan_seq_marked(
   ctx : PlanCtx,
   items : Array[Tree],
-  base_index : Int,
+  base_index : Int32,
   is_entry : Bool,
   mark_head : Bool,
 ) -> Unit {
@@ -187,7 +196,12 @@ fn plan_seq_marked(
 
 ///|
 /// 递归切分一段序列（DOC-06 §6.2 的 `plan_seq`）。
-fn plan_seq(ctx : PlanCtx, items : Array[Tree], base_index : Int, is_entry : Bool) -> Unit {
+fn plan_seq(
+  ctx : PlanCtx,
+  items : Array[Tree],
+  base_index : Int32,
+  is_entry : Bool,
+) -> Unit {
   let mut seg = SegState::new(base_index, is_entry)
   let mut idx = base_index
   let mut i = 0
@@ -256,21 +270,30 @@ fn plan_seq(ctx : PlanCtx, items : Array[Tree], base_index : Int, is_entry : Boo
 ///|
 /// 正在构造中的分段。
 priv struct SegState {
-  start_index : Int
-  mut length : Int
+  start_index : Int32
+  mut length : Int32
   mut cost : Int64
-  mut offset : Int
+  mut offset : Int32
   is_loop_head : Bool
   is_entry : Bool
   mut closed : Bool
   /// 本段内最后一条 `call` 的目标索引（间接/引用调用记 0 以触发检查点；无调用为 -1）
-  mut call_target : Int
+  mut call_target : Int32
 }
 
 ///|
 /// 新建分段。
-fn SegState::new(start_index : Int, is_entry : Bool) -> SegState {
-  { start_index, length: 0, cost: 0L, offset: -1, is_loop_head: false, is_entry, closed: false, call_target: -1 }
+fn SegState::new(start_index : Int32, is_entry : Bool) -> SegState {
+  {
+    start_index,
+    length: 0,
+    cost: 0L,
+    offset: -1,
+    is_loop_head: false,
+    is_entry,
+    closed: false,
+    call_target: -1,
+  }
 }
 
 ///|
@@ -293,8 +316,10 @@ fn SegState::add(self : SegState, ctx : PlanCtx, instr : @wasm.Instr) -> Unit {
       @wasm.Imm::Idx(t) => self.call_target = t
       _ => ()
     }
-  } else if instr.opcode == 0x11 || instr.opcode == 0x13 ||
-    instr.opcode == 0x14 || instr.opcode == 0x15 {
+  } else if instr.opcode == 0x11 ||
+    instr.opcode == 0x13 ||
+    instr.opcode == 0x14 ||
+    instr.opcode == 0x15 {
     if self.call_target < 0 {
       self.call_target = 0
     }
@@ -336,16 +361,15 @@ fn SegState::close(self : SegState, ctx : PlanCtx) -> Unit {
 /// 动态指令中成本为常数的那些（`table.grow` / `table.fill`，固定 100）
 /// 由 `segment_cost` 并入分段成本：它们的值不依赖操作数，可以和静态成本一样
 /// 在段首预扣。其余动态指令的静态部分为 0，真实成本由辅助函数在执行前计算。
-fn instr_cost(ctx : PlanCtx, instr : @wasm.Instr) -> Int {
+fn instr_cost(ctx : PlanCtx, instr : @wasm.Instr) -> Int32 {
   if instr.opcode == 0x10 {
     match instr.imm {
-      @wasm.Imm::Idx(idx) => {
+      @wasm.Imm::Idx(idx) =>
         if idx < ctx.imported_funcs {
           ctx.cost.import_call_cost
         } else {
           ctx.cost.cost_of(0x10)
         }
-      }
       _ => ctx.cost.cost_of(0x10)
     }
   } else {
@@ -357,8 +381,19 @@ fn instr_cost(ctx : PlanCtx, instr : @wasm.Instr) -> Int {
 /// 指令是否终结当前分段。
 fn is_terminator(instr : @wasm.Instr) -> Bool {
   match instr.opcode {
-    0x0C | 0x0D | 0x0E | 0x0F | 0x12 | 0x13 | 0x15 | 0x00 | 0x04 | 0x05 | 0x0B |
-    0xD5 | 0xD6 => true
+    0x0C
+    | 0x0D
+    | 0x0E
+    | 0x0F
+    | 0x12
+    | 0x13
+    | 0x15
+    | 0x00
+    | 0x04
+    | 0x05
+    | 0x0B
+    | 0xD5
+    | 0xD6 => true
     _ => false
   }
 }
@@ -387,7 +422,7 @@ fn is_dynamic_instr(instr : @wasm.Instr) -> Bool {
 
 ///|
 /// 数一棵树包含的指令条数。
-fn count_instrs(items : Array[Tree]) -> Int {
+fn count_instrs(items : Array[Tree]) -> Int32 {
   let mut n = 0
   for it in items {
     match it {
@@ -395,10 +430,9 @@ fn count_instrs(items : Array[Tree]) -> Int {
       Tree::End(_) => n = n + 1
       // block/loop/if 本身 + 分支体 + 其 `end`（`end` 不进树，但占平铺位置）
       Tree::Block(_, body) => n = n + 2 + count_instrs(body)
-      Tree::If(_, then_body, else_body) => {
+      Tree::If(_, then_body, else_body) =>
         n = n + 2 + count_instrs(then_body) + count_instrs(else_body)
-        // 含 else 时 `else` 已在 then_body 末尾计入；`end` 已由 +2 计入
-      }
+      // 含 else 时 `else` 已在 then_body 末尾计入；`end` 已由 +2 计入
     }
   }
   n

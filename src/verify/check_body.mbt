@@ -9,7 +9,7 @@
 /// - `BoundedLazy` 策略只要求检查点（环头、入口、含调用段）带检查。
 pub fn check_v2(
   scan : ScanResult,
-  func_index : Int,
+  func_index : Int32,
   cfg : VerifyConfig,
   violations : Array[Violation],
 ) -> Unit {
@@ -58,18 +58,22 @@ pub fn check_v2(
             code: "VF-202",
             func: func_index,
             offset: seg.start,
-            message: "charge amount " + amount.to_string() + " != segment cost " + seg.cost.to_string(),
+            message: "charge amount " +
+            amount.to_string() +
+            " != segment cost " +
+            seg.cost.to_string(),
           })
         }
-      } else {
-        if amount < seg.cost.to_int64() {
-          violations.push({
-            code: "VF-202",
-            func: func_index,
-            offset: seg.start,
-            message: "charge amount " + amount.to_string() + " < segment cost " + seg.cost.to_string(),
-          })
-        }
+      } else if amount < seg.cost.to_int64() {
+        violations.push({
+          code: "VF-202",
+          func: func_index,
+          offset: seg.start,
+          message: "charge amount " +
+          amount.to_string() +
+          " < segment cost " +
+          seg.cost.to_string(),
+        })
       }
     }
   }
@@ -136,8 +140,8 @@ pub fn check_v2(
 /// `targets` 按 kind 顺序给出：`[0]` grow、`[1]` bulk8、`[2]` bulk1。
 pub fn check_dyn_calls(
   scan : ScanResult,
-  func_index : Int,
-  targets : Array[Int],
+  func_index : Int32,
+  targets : Array[Int32],
   violations : Array[Violation],
 ) -> Unit {
   let used : Array[Bool] = Array::make(scan.dyn_calls.length(), false)
@@ -172,7 +176,9 @@ pub fn check_dyn_calls(
         code: "VF-205",
         func: func_index,
         offset: pos,
-        message: "dynamic cost instruction has " + total.to_string() + " helper calls; exactly one is allowed",
+        message: "dynamic cost instruction has " +
+        total.to_string() +
+        " helper calls; exactly one is allowed",
       })
     } else if matching != 1 {
       violations.push({
@@ -207,7 +213,7 @@ pub fn check_v3(
   instrumented : @wasm.Module,
   erased_bodies : Array[Array[@wasm.Instr]],
   abi : Abi,
-  violations : Array[Violation]
+  violations : Array[Violation],
 ) -> Unit {
   // 导入段必须逐字节不变（插桩只追加，不改写在先的函数/全局导入语义）。
   // V3 之前不比较 import，导致 import 描述符被改写后仍放行（D02/D13）。
@@ -216,7 +222,10 @@ pub fn check_v3(
       code: "VF-301",
       func: -1,
       offset: -1,
-      message: "import count changed: " + orig.imports.length().to_string() + " vs " + instrumented.imports.length().to_string(),
+      message: "import count changed: " +
+      orig.imports.length().to_string() +
+      " vs " +
+      instrumented.imports.length().to_string(),
     })
   } else {
     let mut k = 0
@@ -226,7 +235,10 @@ pub fn check_v3(
           code: "VF-301",
           func: -1,
           offset: -1,
-          message: "import changed: " + orig.imports[k].module_name + "." + orig.imports[k].field_name,
+          message: "import changed: " +
+          orig.imports[k].module_name +
+          "." +
+          orig.imports[k].field_name,
         })
       }
       k = k + 1
@@ -235,7 +247,12 @@ pub fn check_v3(
   // 函数体逐指令比较
   let n = orig.codes.length()
   if n != erased_bodies.length() {
-    violations.push({ code: "VF-301", func: -1, offset: -1, message: "function count mismatch after erase" })
+    violations.push({
+      code: "VF-301",
+      func: -1,
+      offset: -1,
+      message: "function count mismatch after erase",
+    })
     return
   }
   let mut fi = 0
@@ -247,7 +264,10 @@ pub fn check_v3(
         code: "VF-301",
         func: fi,
         offset: -1,
-        message: "instruction count mismatch after erase: " + a.length().to_string() + " vs " + b.length().to_string(),
+        message: "instruction count mismatch after erase: " +
+        a.length().to_string() +
+        " vs " +
+        b.length().to_string(),
       })
     } else {
       let mut i = 0
@@ -270,7 +290,12 @@ pub fn check_v3(
     let orig_locals = orig.codes[fi].locals
     let got_locals = instrumented.codes[fi].locals
     if orig_locals.length() != got_locals.length() {
-      violations.push({ code: "VF-301", func: fi, offset: -1, message: "locals mismatch" })
+      violations.push({
+        code: "VF-301",
+        func: fi,
+        offset: -1,
+        message: "locals mismatch",
+      })
     } else {
       let mut lk = 0
       while lk < orig_locals.length() {
@@ -295,7 +320,7 @@ pub fn check_v3(
     for instr in erased_bodies[g] {
       if instr.opcode == 0x23 || instr.opcode == 0x24 {
         match instr.imm {
-          @wasm.Imm::Idx(i) => {
+          @wasm.Imm::Idx(i) =>
             if i == abi.fuel_global || i == abi.status_global {
               violations.push({
                 code: "VF-302",
@@ -304,7 +329,6 @@ pub fn check_v3(
                 message: "original code accesses ABI global",
               })
             }
-          }
           _ => ()
         }
       }
@@ -314,14 +338,24 @@ pub fn check_v3(
   // 非追加式改动（VF-303）：原导出前缀必须保留
   let n_exp = orig.exports.length()
   if instrumented.exports.length() < n_exp {
-    violations.push({ code: "VF-303", func: -1, offset: -1, message: "original exports removed" })
+    violations.push({
+      code: "VF-303",
+      func: -1,
+      offset: -1,
+      message: "original exports removed",
+    })
   } else {
     let mut e = 0
     while e < n_exp {
       if instrumented.exports[e].name != orig.exports[e].name ||
         instrumented.exports[e].index != orig.exports[e].index ||
         instrumented.exports[e].kind != orig.exports[e].kind {
-        violations.push({ code: "VF-303", func: -1, offset: -1, message: "export prefix changed: " + orig.exports[e].name })
+        violations.push({
+          code: "VF-303",
+          func: -1,
+          offset: -1,
+          message: "export prefix changed: " + orig.exports[e].name,
+        })
       }
       e = e + 1
     }
@@ -335,15 +369,22 @@ pub fn check_v3(
       func: -1,
       offset: -1,
       message: "unexpected extra exports: " +
-        instrumented.exports.length().to_string() + " exports, original has " +
-        n_exp.to_string() + " plus 3 ABI",
+      instrumented.exports.length().to_string() +
+      " exports, original has " +
+      n_exp.to_string() +
+      " plus 3 ABI",
     })
   }
   // 原函数前缀必须保留：类型索引逐个相同（R-05）。
   // 只比较函数数量会放过“把某个定义函数的类型索引换掉”的变异；
   // 参数/返回值类型改变后，擦除后的指令序列仍然可能逐指令相同。
   if instrumented.funcs.length() < orig.funcs.length() {
-    violations.push({ code: "VF-303", func: -1, offset: -1, message: "original functions removed" })
+    violations.push({
+      code: "VF-303",
+      func: -1,
+      offset: -1,
+      message: "original functions removed",
+    })
   } else {
     let mut fk = 0
     while fk < orig.funcs.length() {
@@ -352,8 +393,10 @@ pub fn check_v3(
           code: "VF-303",
           func: fk,
           offset: -1,
-          message: "function type index changed: " + orig.funcs[fk].to_string() +
-            " vs " + instrumented.funcs[fk].to_string(),
+          message: "function type index changed: " +
+          orig.funcs[fk].to_string() +
+          " vs " +
+          instrumented.funcs[fk].to_string(),
         })
       }
       fk = fk + 1
@@ -361,7 +404,12 @@ pub fn check_v3(
   }
   // 原有类型条目必须逐字节保留（插桩只在末尾追加 ABI 类型）。
   if instrumented.types.length() < orig.types.length() {
-    violations.push({ code: "VF-303", func: -1, offset: -1, message: "original types removed" })
+    violations.push({
+      code: "VF-303",
+      func: -1,
+      offset: -1,
+      message: "original types removed",
+    })
   } else {
     let mut tk = 0
     while tk < orig.types.length() {
@@ -379,7 +427,12 @@ pub fn check_v3(
   // 原全局前缀必须逐字节保留：类型、可变性、初始化表达式都不能变。
   // 只比较数量会放过“i64.const 1 改成 i64.const 2”这类初值篡改。
   if instrumented.globals.length() < orig.globals.length() {
-    violations.push({ code: "VF-303", func: -1, offset: -1, message: "original globals removed" })
+    violations.push({
+      code: "VF-303",
+      func: -1,
+      offset: -1,
+      message: "original globals removed",
+    })
   } else {
     let mut gk = 0
     while gk < orig.globals.length() {
@@ -417,8 +470,10 @@ pub fn check_v3(
       code: "VF-303",
       func: -1,
       offset: -1,
-      message: "passthrough section count changed: " + orig.passthrough.length().to_string() +
-        " vs " + instrumented.passthrough.length().to_string(),
+      message: "passthrough section count changed: " +
+      orig.passthrough.length().to_string() +
+      " vs " +
+      instrumented.passthrough.length().to_string(),
     })
   } else {
     let mut pk = 0
@@ -450,10 +505,12 @@ fn imm_equal(a : @wasm.Imm, b : @wasm.Imm) -> Bool {
     (@wasm.Imm::I64(x), @wasm.Imm::I64(y)) => x == y
     (@wasm.Imm::F32Bits(x), @wasm.Imm::F32Bits(y)) => x == y
     (@wasm.Imm::F64Bits(x), @wasm.Imm::F64Bits(y)) => x == y
-    (@wasm.Imm::MemArg(a1, a2), @wasm.Imm::MemArg(b1, b2)) => a1 == b1 && a2 == b2
+    (@wasm.Imm::MemArg(a1, a2), @wasm.Imm::MemArg(b1, b2)) =>
+      a1 == b1 && a2 == b2
     (@wasm.Imm::BlockType(x), @wasm.Imm::BlockType(y)) => x == y
     (@wasm.Imm::BlockTypeIdx(x), @wasm.Imm::BlockTypeIdx(y)) => x == y
-    (@wasm.Imm::CallIndirect(x1, x2), @wasm.Imm::CallIndirect(y1, y2)) => x1 == y1 && x2 == y2
+    (@wasm.Imm::CallIndirect(x1, x2), @wasm.Imm::CallIndirect(y1, y2)) =>
+      x1 == y1 && x2 == y2
     (@wasm.Imm::RefType(x), @wasm.Imm::RefType(y)) => x == y
     (@wasm.Imm::ValTypes(x), @wasm.Imm::ValTypes(y)) => byte_arrays_equal(x, y)
     (@wasm.Imm::SelectTypeBytes(x), @wasm.Imm::SelectTypeBytes(y)) => x == y
@@ -506,7 +563,7 @@ fn byte_arrays_equal(a : Array[Byte], b : Array[Byte]) -> Bool {
 
 ///|
 /// 两个整数数组是否逐元素相等。
-fn int_arrays_equal(a : Array[Int], b : Array[Int]) -> Bool {
+fn int_arrays_equal(a : Array[Int32], b : Array[Int32]) -> Bool {
   if a.length() != b.length() {
     return false
   }

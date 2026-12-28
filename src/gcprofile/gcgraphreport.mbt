@@ -7,14 +7,14 @@
 /// `mismatch`，不返回 `verified`。
 
 ///|
-pub const GC_GRAPH_REPORT_MAX_TYPES : Int = 1048576
+pub const GC_GRAPH_REPORT_MAX_TYPES : Int32 = 1048576
 
 ///|
 fn graphr_nullable_int(
   fields : Map[String, Json],
   key : String,
   label : String,
-) -> Int? raise @wasm.LfError {
+) -> Int32? raise @wasm.LfError {
   match planr_field(fields, key, label) {
     Null => None
     Number(d, ..) =>
@@ -26,10 +26,11 @@ fn graphr_nullable_int(
       } else {
         Some(d.to_int())
       }
-    _ => raise @wasm.LfError::Malformed(
-      label + "." + key + " must be an integer or null",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        label + "." + key + " must be an integer or null",
+        -1,
+      )
   }
 }
 
@@ -38,20 +39,21 @@ fn graphr_int_array(
   fields : Map[String, Json],
   key : String,
   label : String,
-) -> Array[Int] raise @wasm.LfError {
+) -> Array[Int32] raise @wasm.LfError {
   let raw = match planr_field(fields, key, label) {
     Array(list) => list
-    _ => raise @wasm.LfError::Malformed(
-      label + "." + key + " must be an array",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        label + "." + key + " must be an array",
+        -1,
+      )
   }
   if raw.length() > GC_GRAPH_REPORT_MAX_TYPES {
     raise @wasm.LfError::LimitExceeded(
       label + "." + key + " has too many entries",
     )
   }
-  let out : Array[Int] = []
+  let out : Array[Int32] = []
   for item in raw {
     match item {
       Number(d, ..) =>
@@ -63,10 +65,11 @@ fn graphr_int_array(
         } else {
           out.push(d.to_int())
         }
-      _ => raise @wasm.LfError::Malformed(
-        label + "." + key + " must contain integers",
-        -1,
-      )
+      _ =>
+        raise @wasm.LfError::Malformed(
+          label + "." + key + " must contain integers",
+          -1,
+        )
     }
   }
   out
@@ -80,10 +83,11 @@ fn graphr_string_array(
 ) -> Array[String] raise @wasm.LfError {
   let raw = match planr_field(fields, key, label) {
     Array(list) => list
-    _ => raise @wasm.LfError::Malformed(
-      label + "." + key + " must be an array",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        label + "." + key + " must be an array",
+        -1,
+      )
   }
   if raw.length() > GC_GRAPH_REPORT_MAX_TYPES {
     raise @wasm.LfError::LimitExceeded(
@@ -107,17 +111,22 @@ fn graphr_string_array(
           planr_reject_control(value, label + "." + key)
           out.push(value)
         }
-      _ => raise @wasm.LfError::Malformed(
-        label + "." + key + " must contain strings",
-        -1,
-      )
+      _ =>
+        raise @wasm.LfError::Malformed(
+          label + "." + key + " must contain strings",
+          -1,
+        )
     }
   }
   out
 }
 
 ///|
-fn graphr_field(item : Json, index : Int, label : String) -> @wasm.GcFieldDef raise @wasm.LfError {
+fn graphr_field(
+  item : Json,
+  index : Int32,
+  label : String,
+) -> @wasm.GcFieldDef raise @wasm.LfError {
   let what = label + ".fields[" + index.to_string() + "]"
   let fields = match item {
     Object(inner) => inner
@@ -132,7 +141,10 @@ fn graphr_field(item : Json, index : Int, label : String) -> @wasm.GcFieldDef ra
 }
 
 ///|
-fn graphr_type(item : Json, index : Int) -> @wasm.GcTypeDef raise @wasm.LfError {
+fn graphr_type(
+  item : Json,
+  index : Int32,
+) -> @wasm.GcTypeDef raise @wasm.LfError {
   let what = "types[" + index.to_string() + "]"
   let fields = match item {
     Object(inner) => inner
@@ -141,8 +153,8 @@ fn graphr_type(item : Json, index : Int) -> @wasm.GcTypeDef raise @wasm.LfError 
   planr_require_keys(
     fields,
     [
-      "index", "rec_group", "kind", "is_final", "supertypes", "params",
-      "results", "fields", "offset",
+      "index", "rec_group", "kind", "is_final", "supertypes", "params", "results",
+      "fields", "offset",
     ],
     what,
   )
@@ -179,9 +191,7 @@ pub fn parse_gc_type_graph_report(
 ) -> GcTypeGraphReport raise @wasm.LfError {
   if @utf8.encode(text).length() > GC_PLAN_REPORT_MAX_BYTES {
     raise @wasm.LfError::LimitExceeded(
-      "GC type graph exceeds " +
-      GC_PLAN_REPORT_MAX_BYTES.to_string() +
-      " bytes",
+      "GC type graph exceeds " + GC_PLAN_REPORT_MAX_BYTES.to_string() + " bytes",
     )
   }
   let value = try @json.parse(text, reject_duplicate_keys=true) catch {
@@ -191,16 +201,14 @@ pub fn parse_gc_type_graph_report(
   }
   let top = match value {
     Object(fields) => fields
-    _ => raise @wasm.LfError::Malformed(
-      "GC type graph must be a JSON object",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed("GC type graph must be a JSON object", -1)
   }
   planr_require_keys(
     top,
     [
-      "schema_version", "profile_version", "status", "module_sha256",
-      "first_gc_offset", "types", "graph_sha256",
+      "schema_version", "profile_version", "status", "module_sha256", "first_gc_offset",
+      "types", "graph_sha256",
     ],
     "GC type graph",
   )
@@ -213,10 +221,8 @@ pub fn parse_gc_type_graph_report(
   }
   let raw = match planr_field(top, "types", "GC type graph") {
     Array(list) => list
-    _ => raise @wasm.LfError::Malformed(
-      "GC type graph.types must be an array",
-      -1,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed("GC type graph.types must be an array", -1)
   }
   if raw.length() > GC_GRAPH_REPORT_MAX_TYPES {
     raise @wasm.LfError::LimitExceeded(
@@ -234,7 +240,9 @@ pub fn parse_gc_type_graph_report(
     profile_version: planr_string(top, "profile_version", "GC type graph"),
     status: planr_string(top, "status", "GC type graph"),
     module_sha256: planr_hex64(top, "module_sha256", "GC type graph"),
-    first_gc_offset: graphr_nullable_int(top, "first_gc_offset", "GC type graph"),
+    first_gc_offset: graphr_nullable_int(
+      top, "first_gc_offset", "GC type graph",
+    ),
     types,
     graph_sha256: planr_hex64(top, "graph_sha256", "GC type graph"),
   }
@@ -268,7 +276,11 @@ pub fn gc_graph_report_check(
   {
     ..rebuilt,
     graph_sha256: digest,
-    status: if mismatches.length() == 0 { "verified" } else { "mismatch" },
+    status: if mismatches.length() == 0 {
+      "verified"
+    } else {
+      "mismatch"
+    },
     mismatches,
   }
 }

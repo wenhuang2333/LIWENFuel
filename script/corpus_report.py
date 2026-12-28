@@ -1409,7 +1409,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         "```sh",
         "sh script/corpus.sh",
         "# 或直接运行报告器",
-        "python3 script/corpus_report.py --out docs/evidence/corpus.json",
+        "python3 script/corpus_report.py --out _build/evidence/corpus.json",
         "```",
         "",
         "`LIWENFUEL_BIN`、`LIWENFUEL_CORPUS_REPORT`、`LIWENFUEL_CORPUS_MIN`、",
@@ -1939,7 +1939,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", default=os.environ.get("LIWENFUEL_ROOT", "."))
     parser.add_argument("--cli", default=os.environ.get("LIWENFUEL_BIN", "_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"))
-    parser.add_argument("--out", default=os.environ.get("LIWENFUEL_CORPUS_REPORT", "docs/evidence/corpus.json"))
+    parser.add_argument("--out", default=os.environ.get("LIWENFUEL_CORPUS_REPORT", "_build/evidence/corpus.json"))
     parser.add_argument("--markdown", default=os.environ.get("LIWENFUEL_CORPUS_MARKDOWN"))
     parser.add_argument("--min-total", type=int, default=int(os.environ.get("LIWENFUEL_CORPUS_MIN", "32")))
     parser.add_argument("--perf-runs", type=int, default=int(os.environ.get("LIWENFUEL_CORPUS_PERF_RUNS", "5")))

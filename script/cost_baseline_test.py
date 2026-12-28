@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Replay the frozen cost-v1 baseline (long-term plan §6.2).
 
-The baseline in docs/vectors/cost/baseline-v1.json records the rule identity,
+The baseline in tests/vectors/cost/baseline-v1.json records the rule identity,
 fuel declaration, dynamic formulas and the per-opcode static/segment cost table
 of cost-v1. This script is read-only: it runs `spec --json` and
 `cost-table --json`, validates the outputs against their schemas when
@@ -54,7 +54,7 @@ def check(label, condition, detail=""):
 def schema_validator(name):
     if jsonschema is None:
         return None
-    path = ROOT / "docs/schema" / name
+    path = ROOT / "contracts/schemas" / name
     schema = json.loads(path.read_text())
     jsonschema.Draft202012Validator.check_schema(schema)
     return jsonschema.Draft202012Validator(schema)
@@ -143,7 +143,7 @@ def main():
         default=str(ROOT / "_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"),
     )
     parser.add_argument(
-        "--baseline", default=str(ROOT / "docs/vectors/cost/baseline-v1.json")
+        "--baseline", default=str(ROOT / "tests/vectors/cost/baseline-v1.json")
     )
     args = parser.parse_args()
     cli = Path(args.cli).resolve()

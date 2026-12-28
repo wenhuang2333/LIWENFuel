@@ -29,11 +29,13 @@ def generate(src):
     lines = src.split("\n")
     if lines and lines[-1] == "":
         lines = lines[:-1]
-    parts = []
-    for line in lines:
+    if not lines:
+        return HEADER + 'const V8_EXEC_SOURCE : String = ""\n'
+    parts = ['"' + escape(lines[0]) + '\\n"']
+    for line in lines[1:]:
         parts.append('  "' + escape(line) + '\\n"')
     body = " +\n".join(parts)
-    return HEADER + "const V8_EXEC_SOURCE : String =\n" + body + "\n"
+    return HEADER + "const V8_EXEC_SOURCE : String = " + body + "\n"
 
 def main():
     ap = argparse.ArgumentParser()

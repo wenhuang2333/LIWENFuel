@@ -4,9 +4,9 @@ pub(all) struct Violation {
   /// 违规码，如 `VF-201`
   code : String
   /// 函数索引（非函数内违规为 -1）
-  func : Int
+  func : Int32
   /// V2 为擦除后指令下标；V3 为原指令字节偏移；未知为 -1
-  offset : Int
+  offset : Int32
   /// 说明
   message : String
 }
@@ -21,11 +21,11 @@ pub(all) struct VerifyReport {
   /// 违规清单
   violations : Array[Violation]
   /// 检查过的函数数
-  functions_checked : Int
+  functions_checked : Int32
   /// 计量点总数
-  charge_points : Int
+  charge_points : Int32
   /// 最大分段成本
-  max_segment_cost : Int
+  max_segment_cost : Int32
   /// 是否提供了原模块
   has_original : Bool
   /// 擦除后的模块摘要（供外部比对，LFS-1 §4.8）

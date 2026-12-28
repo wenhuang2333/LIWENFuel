@@ -2,7 +2,7 @@
 /// `gc-metering-layout-v2` 插桩、擦除与复核的单元测试。
 
 ///|
-fn gc5_test_size(n : Int) -> Bytes {
+fn gc5_test_size(n : Int32) -> Bytes {
   if n >= 128 {
     abort("gc5_test_size only supports small sections")
   }
@@ -37,7 +37,7 @@ fn gc5_test_four_casts() -> Bytes {
 }
 
 ///|
-fn gc5_test_find_pair(bytes : Bytes, first : Byte, second : Byte) -> Int {
+fn gc5_test_find_pair(bytes : Bytes, first : Byte, second : Byte) -> Int32 {
   let mut i = 0
   while i + 1 < bytes.length() {
     if bytes[i] == first && bytes[i + 1] == second {
@@ -139,7 +139,9 @@ fn gc5_test_loop_module() -> Bytes {
 }
 
 ///|
-fn gc5_test_metered_indices(metered : Bytes) -> (Array[@wasm.FuncBody], Gc5Indices) raise {
+fn gc5_test_metered_indices(
+  metered : Bytes,
+) -> (Array[@wasm.FuncBody], Gc5Indices) raise {
   let m = @wasm.decode_module_gc_v2(metered)
   let idx = gc5_indices(
     m.imported_func_count(),
@@ -151,7 +153,10 @@ fn gc5_test_metered_indices(metered : Bytes) -> (Array[@wasm.FuncBody], Gc5Indic
 }
 
 ///|
-fn gc5_test_first_fragment(instrs : Array[@wasm.Instr], idx : Gc5Indices) -> Int {
+fn gc5_test_first_fragment(
+  instrs : Array[@wasm.Instr],
+  idx : Gc5Indices,
+) -> Int32 {
   let mut i = 0
   while i < instrs.length() {
     if gc3_match_fragment(instrs, i, idx.fuel_global, idx.exhaust_func) != None {
@@ -165,7 +170,7 @@ fn gc5_test_first_fragment(instrs : Array[@wasm.Instr], idx : Gc5Indices) -> Int
 ///|
 /// 变异体：0 = 堆叠片段；1 = 删除片段；2 = 篡改片段金额；3 = 零成本指令
 /// 前插入游离片段。
-fn gc5_test_mutate(metered : Bytes, kind : Int) -> Bytes raise {
+fn gc5_test_mutate(metered : Bytes, kind : Int32) -> Bytes raise {
   let (codes, idx) = gc5_test_metered_indices(metered)
   let body = codes[0]
   let instrs = body.instrs
@@ -207,7 +212,7 @@ fn gc5_test_mutate(metered : Bytes, kind : Int) -> Bytes raise {
         if i == at + 1 {
           match instrs[i].imm {
             @wasm.Imm::I64(value) =>
-              out.push({ ..instrs[i], imm: @wasm.Imm::I64(value + 1L) })
+              out.push({ ..instrs[i], imm: @wasm.Imm::I64(value + 1L), })
             _ => abort("expected an i64 fragment amount")
           }
         } else {
@@ -232,13 +237,18 @@ fn gc5_test_mutate(metered : Bytes, kind : Int) -> Bytes raise {
       out.push(instrs[last])
     }
   }
-  let new_codes : Array[@wasm.FuncBody] = [{ locals: body.locals, instrs: out }]
+  let new_codes : Array[@wasm.FuncBody] = [
+    { locals: body.locals, instrs: out, },
+  ]
   let mut k = 1
   while k < codes.length() {
     new_codes.push(codes[k])
     k = k + 1
   }
-  @wasm.encode_module({ ..@wasm.decode_module_gc_v2(metered), codes: new_codes })
+  @wasm.encode_module({
+    ..@wasm.decode_module_gc_v2(metered),
+    codes: new_codes,
+  })
 }
 
 ///|
@@ -302,7 +312,10 @@ test "gc c7: dynamic Core opcode in zero-cost segment fails closed" {
   }
   match inst_res {
     Err(msg) => assert_true(msg.contains("memory.grow"))
-    Ok(_) => fail("expected gc_instrument_v2 to reject memory.grow in zero-cost segment")
+    Ok(_) =>
+      fail(
+        "expected gc_instrument_v2 to reject memory.grow in zero-cost segment",
+      )
   }
   let check_res = try gc_instrument_check_v2(mod_bytes, mod_bytes) catch {
     error => Err(error.describe())
@@ -311,7 +324,10 @@ test "gc c7: dynamic Core opcode in zero-cost segment fails closed" {
   }
   match check_res {
     Err(msg) => assert_true(msg.contains("memory.grow"))
-    Ok(_) => fail("expected gc_instrument_check_v2 to reject memory.grow in zero-cost segment")
+    Ok(_) =>
+      fail(
+        "expected gc_instrument_check_v2 to reject memory.grow in zero-cost segment",
+      )
   }
 }
 
@@ -376,8 +392,8 @@ test "cv01: runtime fragment base minus 2^32 is rejected by checker and V5" {
   }
   assert_true(patched)
   let new_codes = m.codes.copy()
-  new_codes[0] = { locals: body.locals, instrs }
-  let tampered = @wasm.encode_module({ ..m, codes: new_codes })
+  new_codes[0] = { locals: body.locals, instrs, }
+  let tampered = @wasm.encode_module({ ..m, codes: new_codes, })
   let check = gc_instrument_check_v2(original, tampered)
   assert_eq(check.status, "mismatch")
   let v5 = check_gc_instrument_v2_independent(original, tampered)

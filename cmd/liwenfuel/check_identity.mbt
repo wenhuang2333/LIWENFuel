@@ -16,7 +16,9 @@ async fn cmd_check_identity(argv : Array[String]) -> Int32 {
     }
   }
   if opts.positional.length() != 1 {
-    eprintln("usage: liwenfuel check-identity <manifest.json|-> [--json] [-o FILE]")
+    eprintln(
+      "usage: liwenfuel check-identity <manifest.json|-> [--json] [-o FILE]",
+    )
     return 1
   }
   let text = match read_input_or_stdin(opts.positional[0]) {
@@ -52,13 +54,24 @@ async fn cmd_check_identity(argv : Array[String]) -> Int32 {
         print_identity_compat_summary(report)
       }
     }
-    _ => if opts.json { println(output) } else { print_identity_compat_summary(report) }
+    _ =>
+      if opts.json {
+        println(output)
+      } else {
+        print_identity_compat_summary(report)
+      }
   }
-  if report.status == "compatible" { 0 } else { 3 }
+  if report.status == "compatible" {
+    0
+  } else {
+    3
+  }
 }
 
 ///|
-fn print_identity_compat_summary(report : @identity.IdentityCompatReport) -> Unit {
+fn print_identity_compat_summary(
+  report : @identity.IdentityCompatReport,
+) -> Unit {
   println("identity-compat: " + report.status)
   println("  reference_manifest_sha256=" + report.reference_manifest_sha256)
   println("  current_manifest_sha256=" + report.current_manifest_sha256)
@@ -76,12 +89,7 @@ fn print_identity_compat_summary(report : @identity.IdentityCompatReport) -> Uni
   )
   for entry in report.entries {
     if entry.changes.length() > 0 {
-      println(
-        "  " +
-        entry.kind +
-        " " +
-        join_text(entry.changes),
-      )
+      println("  " + entry.kind + " " + join_text(entry.changes))
     }
   }
   for entry in report.formats {

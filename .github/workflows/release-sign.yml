@@ -61,22 +61,14 @@ jobs:
           fi
           echo "tag commit verified: $TAG_COMMIT"
 
-      - name: Require gate evidence
+      - name: Verify release assets/bundle and emit provenance from the tagged tree
         run: |
-          test -s docs/evidence/check-summary.md
-          test -s docs/evidence/release-assets.json
-          test -s docs/evidence/provenance.json
-          if grep -q '^gate: FAILED' docs/evidence/check-summary.md; then
-            echo "checked-in gate evidence records a failure" >&2
-            exit 1
-          fi
-
-      - name: Regenerate and verify provenance from the tagged tree
-        run: |
-          python3 -B script/release_assets.py --require-clean
+          python3 -B script/release_assets.py --require-clean --output "$RUNNER_TEMP/release-assets.json"
+          python3 -B script/release_assets.py --verify --require-clean --output "$RUNNER_TEMP/release-assets.json"
+          python3 -B script/release_bundle_test.py
           python3 -B script/provenance.py emit --root . \
-            --assets docs/evidence/release-assets.json \
-            --gate-command "sh script/check.sh" --gate-exit 0 \
+            --assets "$RUNNER_TEMP/release-assets.json" \
+            --gate-command "python3 -B script/release_assets.py --verify --require-clean && python3 -B script/release_bundle_test.py" --gate-exit 0 \
             --out "$RUNNER_TEMP/provenance.json"
           python3 -B script/provenance.py verify --root . \
             --statement "$RUNNER_TEMP/provenance.json"

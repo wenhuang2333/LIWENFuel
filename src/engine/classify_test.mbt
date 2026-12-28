@@ -21,6 +21,7 @@ test "R-05 must_discard: only Completed is reusable" {
   assert_true(@engine.CallClass::GuestTrap.must_discard())
   assert_true(@engine.CallClass::UnclassifiedTrap.must_discard())
 }
+
 ///|
 /// 路线图 Phase 4：适配器能力契约。
 ///
@@ -40,11 +41,19 @@ test "Phase4 adapter capability governs trap classification" {
   // 进程级语义：即使传入了 status 也不得使用（可能是新实例的状态）
   assert_false(@engine.AdapterCapability::ProcessPerCall.can_classify_traps())
   assert_eq(
-    @engine.classify_for(@engine.AdapterCapability::ProcessPerCall, true, Some(0)).name(),
+    @engine.classify_for(
+      @engine.AdapterCapability::ProcessPerCall,
+      true,
+      Some(0),
+    ).name(),
     "unclassified_trap",
   )
   assert_eq(
-    @engine.classify_for(@engine.AdapterCapability::ProcessPerCall, true, Some(1)).name(),
+    @engine.classify_for(
+      @engine.AdapterCapability::ProcessPerCall,
+      true,
+      Some(1),
+    ).name(),
     "unclassified_trap",
   )
   // 未 trap 一律 completed
@@ -69,8 +78,14 @@ test "wasmoon adapter declares no budget, ledger or trap classification" {
 ///|
 test "CM-22 parse_decimal_i64 rejects overflow and accepts Int64 bounds" {
   assert_eq(@engine.parse_decimal_i64("0"), Some(0L))
-  assert_eq(@engine.parse_decimal_i64("9223372036854775807"), Some(9223372036854775807L))
-  assert_eq(@engine.parse_decimal_i64("-9223372036854775808"), Some(-9223372036854775808L))
+  assert_eq(
+    @engine.parse_decimal_i64("9223372036854775807"),
+    Some(9223372036854775807L),
+  )
+  assert_eq(
+    @engine.parse_decimal_i64("-9223372036854775808"),
+    Some(-9223372036854775808L),
+  )
   assert_eq(@engine.parse_decimal_i64("9223372036854775808"), None)
   assert_eq(@engine.parse_decimal_i64("-9223372036854775809"), None)
   assert_eq(@engine.parse_decimal_i64("99999999999999999999"), None)

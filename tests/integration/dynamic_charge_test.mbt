@@ -14,12 +14,16 @@
 
 ///|
 /// 把第 `fi` 个函数的体替换为新序列，其余不动。
-fn with_body(m : @wasm.Module, fi : Int, instrs : Array[@wasm.Instr]) -> Bytes {
+fn with_body(
+  m : @wasm.Module,
+  fi : Int32,
+  instrs : Array[@wasm.Instr],
+) -> Bytes {
   let codes : Array[@wasm.FuncBody] = []
   let mut k = 0
   while k < m.codes.length() {
     if k == fi {
-      codes.push({ locals: m.codes[k].locals, instrs })
+      codes.push({ locals: m.codes[k].locals, instrs, })
     } else {
       codes.push(m.codes[k])
     }
@@ -54,7 +58,7 @@ fn vcodes(r : @verify.VerifyReport) -> Array[String] {
 /// 用于“只改费率常量、不动指令形态”的变异：操作码序列完全保持原样。
 fn rewrite_i64_const(
   instrs : Array[@wasm.Instr],
-  nth : Int,
+  nth : Int32,
   new_value : Int64,
 ) -> Array[@wasm.Instr] {
   let out : Array[@wasm.Instr] = []
@@ -62,15 +66,19 @@ fn rewrite_i64_const(
   for x in instrs {
     if x.opcode == 0x42 {
       match x.imm {
-        @wasm.Imm::I64(_) => {
+        @wasm.Imm::I64(_) =>
           if seen == nth {
-            out.push({ opcode: x.opcode, name: x.name, imm: @wasm.Imm::I64(new_value), offset: x.offset })
+            out.push({
+              opcode: x.opcode,
+              name: x.name,
+              imm: @wasm.Imm::I64(new_value),
+              offset: x.offset,
+            })
             seen = seen + 1
           } else {
             out.push(x)
             seen = seen + 1
           }
-        }
         _ => out.push(x)
       }
     } else {
@@ -91,7 +99,11 @@ test "T4 M11: tampering a dynamic helper rate constant is rejected" {
   let input = grow_module()
   let out = @instrument.instrument(input, @instrument.Config::default())
   // 诚实产物先要能过，否则下面证明不了什么。
-  let honest = @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default())
+  let honest = @verify.verify(
+    out.bytes,
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   assert_true(honest.ok)
   let m = @wasm.decode_module(out.bytes)
   // 辅助函数是模块末尾 7 个；F_DYN_GROW 是其中倒数第 3 个。
@@ -114,9 +126,13 @@ test "T4 M11: tampering a dynamic helper rate constant is rejected" {
 
 ///|
 test "T4 M11b: tampering a dynamic bulk helper base constant is rejected" {
-  let input = build_module(b"\x41\x00\x41\x01\x41\x10\xfc\x0b\x00\x0b", true, false, "run")
+  let input = build_module(
+    b"\x41\x00\x41\x01\x41\x10\xfc\x0b\x00\x0b", true, false, "run",
+  )
   let out = @instrument.instrument(input, @instrument.Config::default())
-  assert_true(@verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok)
+  assert_true(
+    @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok,
+  )
   let m = @wasm.decode_module(out.bytes)
   let dyn_bulk8_idx = m.funcs.length() - 2
   let body = m.codes[dyn_bulk8_idx]
@@ -131,15 +147,21 @@ test "T4 M11b: tampering a dynamic bulk helper base constant is rejected" {
 ///|
 test "table.fill is charged the fixed 100 declared by cost-v1" {
   // const dst=0 ; ref.null func ; const len=0 ; table.fill 0
-  let input = build_module(b"\x41\x00\xd0\x70\x41\x00\xfc\x11\x00\x0b", false, false, "run")
+  let input = build_module(
+    b"\x41\x00\xd0\x70\x41\x00\xfc\x11\x00\x0b", false, false, "run",
+  )
   // 这个模块需要一张表，build_module 不带表节，因此这里手工补一个。
-  let with_table = append_table(input) catch {
+  let with_table = try append_table(input) catch {
     _ => abort("append_table failed")
   } noraise {
     b => b
   }
   let out = @instrument.instrument(with_table, @instrument.Config::default())
-  let r = @verify.verify(out.bytes, Some(with_table), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    out.bytes,
+    Some(with_table),
+    @verify.VerifyConfig::default(),
+  )
   assert_true(r.ok)
   // 固定 100 必须计入分段成本：三条 i32/ref 指令各 1，加 100 = 103。
   assert_eq(r.max_segment_cost, 103)
@@ -150,14 +172,20 @@ test "table.fill is charged the fixed 100 declared by cost-v1" {
 ///|
 test "table.copy is charged 10 + n, not a flat weight" {
   // const dst=0 ; const src=0 ; const len=0 ; table.copy 0 0
-  let input = build_module(b"\x41\x00\x41\x00\x41\x00\xfc\x0e\x00\x00\x0b", false, false, "run")
-  let with_table = append_table(input) catch {
+  let input = build_module(
+    b"\x41\x00\x41\x00\x41\x00\xfc\x0e\x00\x00\x0b", false, false, "run",
+  )
+  let with_table = try append_table(input) catch {
     _ => abort("append_table failed")
   } noraise {
     b => b
   }
   let out = @instrument.instrument(with_table, @instrument.Config::default())
-  let r = @verify.verify(out.bytes, Some(with_table), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    out.bytes,
+    Some(with_table),
+    @verify.VerifyConfig::default(),
+  )
   assert_true(r.ok)
   // table.copy 是 10 + n（n=0 时 10），不是固定 100。
   assert_eq(@cost.fixed_dynamic_cost(0xFC0E), 0)
@@ -170,7 +198,7 @@ fn append_table(module_bytes : Bytes) -> Bytes raise {
   let m = @wasm.decode_module(module_bytes)
   // 表节内容：1 张表，funcref(0x70)，无上限(0x00)，min 8
   let table_payload = b"\x01\x70\x00\x08"
-  let passthrough : Array[(Int, Bytes)] = []
+  let passthrough : Array[(Int32, Bytes)] = []
   let mut inserted = false
   for (id, payload) in m.passthrough {
     // 表节（id 4）应排在内存（5）、导出（7）、代码（10）之前，

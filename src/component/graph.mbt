@@ -16,11 +16,11 @@ pub const COMPONENT_GRAPH_SCHEMA_VERSION : String = "component-graph-v1"
 /// 组件图中的 Core Module。
 pub(all) struct ComponentGraphModule {
   /// Core Module 索引
-  index : Int
+  index : Int32
   /// 模块字节在组件中的绝对偏移
-  offset : Int
+  offset : Int32
   /// 模块字节数
-  bytes : Int
+  bytes : Int32
   /// 模块字节的 SHA-256
   sha256 : String
 }
@@ -29,32 +29,32 @@ pub(all) struct ComponentGraphModule {
 /// 组件图中的 Core Instance。
 pub(all) struct ComponentGraphInstance {
   /// Core Instance 索引
-  index : Int
+  index : Int32
   /// `instantiate` 或 `export-items`
   kind : String
   /// 被实例化的 Core Module 索引；`export-items` 时为 -1
-  module_index : Int
+  module_index : Int32
   /// 实例化实参个数
-  arguments : Int
+  arguments : Int32
   /// 实例化实参 `(name, instance_index)`，保留连线目标
-  argument_items : Array[(String, Int)]
+  argument_items : Array[(String, Int32)]
   /// 直接导出的项个数
-  exports : Int
+  exports : Int32
   /// 直接导出项 `(name, sort, index)`
-  export_items : Array[(String, String, Int)]
+  export_items : Array[(String, String, Int32)]
 }
 
 ///|
 /// 未深度解析但必须参与图比较的段摘要。
 pub(all) struct ComponentGraphSection {
   /// 段 id
-  id : Int
+  id : Int32
   /// 段名
   name : String
   /// 载荷在组件中的绝对偏移
-  offset : Int
+  offset : Int32
   /// 载荷字节数
-  bytes : Int
+  bytes : Int32
   /// 载荷字节的 SHA-256
   sha256 : String
 }
@@ -63,35 +63,35 @@ pub(all) struct ComponentGraphSection {
 /// 组件图中的 Alias。
 pub(all) struct ComponentGraphAlias {
   /// Alias 索引
-  index : Int
+  index : Int32
   /// `core-export` / `export` / `outer`
   scope : String
   /// `func` / `table` / `memory` / `global` / `tag` / `module` / `type` /
   /// `value` / `component` / `instance`
   sort : String
   /// 来源实例索引；`outer` 时为 -1
-  instance_index : Int
+  instance_index : Int32
   /// 导出名；`outer` 时为空串
   name : String
   /// `outer` 的层数；其他为 -1
-  outer_count : Int
+  outer_count : Int32
   /// `outer` 的索引；其他为 -1
-  outer_index : Int
+  outer_index : Int32
 }
 
 ///|
 /// 组件图中的 Canonical Function。
 pub(all) struct ComponentGraphCanon {
   /// Canon 索引
-  index : Int
+  index : Int32
   /// `lift` 或 `lower`
   kind : String
   /// lift 的被调用 Core 函数索引；lower 时为 -1
-  core_func_index : Int
+  core_func_index : Int32
   /// lower 的被降低组件函数索引；lift 时为 -1
-  func_index : Int
+  func_index : Int32
   /// lift 的组件函数类型索引；lower 时为 -1
-  type_index : Int
+  type_index : Int32
   /// Canonical ABI 选项文本，例如 `utf8`、`memory=0`、`post-return=3`
   options : Array[String]
 }
@@ -100,13 +100,13 @@ pub(all) struct ComponentGraphCanon {
 /// 组件图中的 Export。
 pub(all) struct ComponentGraphExport {
   /// Export 索引
-  index : Int
+  index : Int32
   /// 外部名
   name : String
   /// `func` / `module` / `value` / `type` / `instance` / `component`
   kind : String
   /// 被导出的项索引
-  item_index : Int
+  item_index : Int32
   /// 是否带显式类型标注
   has_type : Bool
 }
@@ -117,9 +117,9 @@ pub(all) struct ComponentGraph {
   /// 组件字节的 SHA-256
   sha256 : String
   /// Component Model 版本（当前只接受 13）
-  version : Int
+  version : Int32
   /// Component Model layer（当前只接受 1）
-  layer : Int
+  layer : Int32
   /// 段名序列，保持文件中的出现顺序
   sections : Array[String]
   /// Core Module 列表
@@ -135,7 +135,7 @@ pub(all) struct ComponentGraph {
   /// 未深度解析段的摘要（custom/core-type/instance/type/start/import）
   opaque_sections : Array[ComponentGraphSection]
   /// 嵌套组件个数（只计数，不解析）
-  mut nested_components : Int
+  mut nested_components : Int32
   /// 嵌套组件字节的 SHA-256，按出现顺序；不递归解析
   nested_component_digests : Array[String]
 }
@@ -146,26 +146,22 @@ fn graph_error(message : String) -> ComponentError {
 }
 
 ///|
-fn graph_u32(r : @wasm.Reader) -> Int raise ComponentError {
-  let raw = try @wasm.read_uleb32(r) catch {
-    e => raise graph_error(e.describe())
-  }
-  try @wasm.u32_index(raw) catch {
+fn graph_u32(r : @wasm.Reader) -> Int32 raise ComponentError {
+  let raw = @wasm.read_uleb32(r) catch { e => raise graph_error(e.describe()) }
+  @wasm.u32_index(raw) catch {
     e => raise graph_error(e.describe())
   }
 }
 
 ///|
-fn graph_byte(r : @wasm.Reader) -> Int raise ComponentError {
-  let b = try r.read_byte() catch {
-    e => raise graph_error(e.describe())
-  }
+fn graph_byte(r : @wasm.Reader) -> Int32 raise ComponentError {
+  let b = r.read_byte() catch { e => raise graph_error(e.describe()) }
   b.to_int()
 }
 
 ///|
-fn graph_bytes(r : @wasm.Reader, n : Int) -> Bytes raise ComponentError {
-  try r.read_bytes(n) catch {
+fn graph_bytes(r : @wasm.Reader, n : Int32) -> Bytes raise ComponentError {
+  r.read_bytes(n) catch {
     e => raise graph_error(e.describe())
   }
 }
@@ -174,16 +170,18 @@ fn graph_bytes(r : @wasm.Reader, n : Int) -> Bytes raise ComponentError {
 fn graph_name(r : @wasm.Reader) -> String raise ComponentError {
   let n = graph_u32(r)
   if n > COMPONENT_MAX_FIELD_BYTES {
-    raise graph_error("name exceeds " + COMPONENT_MAX_FIELD_BYTES.to_string() + " bytes")
+    raise graph_error(
+      "name exceeds " + COMPONENT_MAX_FIELD_BYTES.to_string() + " bytes",
+    )
   }
   let raw = graph_bytes(r, n)
-  try @utf8.decode(raw) catch {
+  @utf8.decode(raw) catch {
     _ => raise graph_error("name is not valid UTF-8")
   }
 }
 
 ///|
-fn graph_count(r : @wasm.Reader) -> Int raise ComponentError {
+fn graph_count(r : @wasm.Reader) -> Int32 raise ComponentError {
   let n = graph_u32(r)
   if n > 1000000 {
     raise graph_error("count exceeds 1000000")
@@ -192,7 +190,7 @@ fn graph_count(r : @wasm.Reader) -> Int raise ComponentError {
 }
 
 ///|
-fn core_sort_name(sort : Int) -> String raise ComponentError {
+fn core_sort_name(sort : Int32) -> String raise ComponentError {
   match sort {
     0x00 => "func"
     0x01 => "table"
@@ -207,7 +205,7 @@ fn core_sort_name(sort : Int) -> String raise ComponentError {
 }
 
 ///|
-fn component_sort_name(sort : Int) -> String raise ComponentError {
+fn component_sort_name(sort : Int32) -> String raise ComponentError {
   match sort {
     0x01 => "func"
     0x02 => "value"
@@ -219,7 +217,10 @@ fn component_sort_name(sort : Int) -> String raise ComponentError {
 }
 
 ///|
-fn graph_expect_end(r : @wasm.Reader, section : String) -> Unit raise ComponentError {
+fn graph_expect_end(
+  r : @wasm.Reader,
+  section : String,
+) -> Unit raise ComponentError {
   if !r.at_end() {
     raise graph_error("trailing bytes in " + section + " section")
   }
@@ -228,7 +229,7 @@ fn graph_expect_end(r : @wasm.Reader, section : String) -> Unit raise ComponentE
 ///|
 fn parse_core_module(
   payload : Bytes,
-  offset : Int,
+  offset : Int32,
   graph : ComponentGraph,
 ) -> Unit raise ComponentError {
   if payload.length() < 8 ||
@@ -238,8 +239,10 @@ fn parse_core_module(
     payload[3] != b'\x6d' {
     raise graph_error("core module section does not start with the wasm magic")
   }
-  if payload[4] != b'\x01' || payload[5] != b'\x00' ||
-    payload[6] != b'\x00' || payload[7] != b'\x00' {
+  if payload[4] != b'\x01' ||
+    payload[5] != b'\x00' ||
+    payload[6] != b'\x00' ||
+    payload[7] != b'\x00' {
     raise graph_error("core module section is not a version 1 core module")
   }
   graph.core_modules.push({
@@ -251,7 +254,7 @@ fn parse_core_module(
 }
 
 ///|
-fn read_module_argument(r : @wasm.Reader) -> Int raise ComponentError {
+fn read_module_argument(r : @wasm.Reader) -> Int32 raise ComponentError {
   let sort = graph_byte(r)
   if sort != 0x12 {
     raise graph_error("unsupported core instantiate argument sort")
@@ -260,7 +263,10 @@ fn read_module_argument(r : @wasm.Reader) -> Int raise ComponentError {
 }
 
 ///|
-fn parse_core_instances(payload : Bytes, graph : ComponentGraph) -> Unit raise ComponentError {
+fn parse_core_instances(
+  payload : Bytes,
+  graph : ComponentGraph,
+) -> Unit raise ComponentError {
   let r = @wasm.Reader::new(payload)
   let count = graph_count(r)
   let mut i = 0
@@ -269,7 +275,7 @@ fn parse_core_instances(payload : Bytes, graph : ComponentGraph) -> Unit raise C
     if kind == 0x00 {
       let module_index = graph_u32(r)
       let args = graph_count(r)
-      let argument_items : Array[(String, Int)] = []
+      let argument_items : Array[(String, Int32)] = []
       let mut a = 0
       while a < args {
         let name = graph_name(r)
@@ -289,7 +295,7 @@ fn parse_core_instances(payload : Bytes, graph : ComponentGraph) -> Unit raise C
     } else if kind == 0x01 {
       // `from_exports`：0x01 后直接是 vec(core:inlineexport)，没有额外字节。
       let exports = graph_count(r)
-      let export_items : Array[(String, String, Int)] = []
+      let export_items : Array[(String, String, Int32)] = []
       let mut e = 0
       while e < exports {
         let name = graph_name(r)
@@ -316,8 +322,12 @@ fn parse_core_instances(payload : Bytes, graph : ComponentGraph) -> Unit raise C
 }
 
 ///|
+
 ///|
-fn parse_aliases(payload : Bytes, graph : ComponentGraph) -> Unit raise ComponentError {
+fn parse_aliases(
+  payload : Bytes,
+  graph : ComponentGraph,
+) -> Unit raise ComponentError {
   let r = @wasm.Reader::new(payload)
   let count = graph_count(r)
   let mut i = 0
@@ -494,7 +504,10 @@ fn parse_canon_options(r : @wasm.Reader) -> Array[String] raise ComponentError {
 }
 
 ///|
-fn parse_canons(payload : Bytes, graph : ComponentGraph) -> Unit raise ComponentError {
+fn parse_canons(
+  payload : Bytes,
+  graph : ComponentGraph,
+) -> Unit raise ComponentError {
   let r = @wasm.Reader::new(payload)
   let count = graph_count(r)
   let mut i = 0
@@ -533,7 +546,9 @@ fn parse_canons(payload : Bytes, graph : ComponentGraph) -> Unit raise Component
         options,
       })
     } else {
-      raise graph_error("unsupported canonical function kind 0x" + tag.to_string())
+      raise graph_error(
+        "unsupported canonical function kind 0x" + tag.to_string(),
+      )
     }
     i = i + 1
   }
@@ -545,7 +560,9 @@ fn skip_extern_name(r : @wasm.Reader) -> String raise ComponentError {
   let tag = graph_byte(r)
   // 0x00 plain, 0x01 interface name (`wasi:cli/run@0.2.0`), 0x02 URL-like.
   if tag != 0x00 && tag != 0x01 && tag != 0x02 {
-    raise graph_error("unsupported component extern name tag 0x" + tag.to_string())
+    raise graph_error(
+      "unsupported component extern name tag 0x" + tag.to_string(),
+    )
   }
   let name = graph_name(r)
   if tag == 0x02 {
@@ -595,12 +612,16 @@ fn skip_export_type(r : @wasm.Reader) -> Unit raise ComponentError {
         raise graph_error("unknown component typebound 0x" + inner.to_string())
       }
     }
-    _ => raise graph_error("unknown component type ref kind 0x" + kind.to_string())
+    _ =>
+      raise graph_error("unknown component type ref kind 0x" + kind.to_string())
   }
 }
 
 ///|
-fn parse_exports(payload : Bytes, graph : ComponentGraph) -> Unit raise ComponentError {
+fn parse_exports(
+  payload : Bytes,
+  graph : ComponentGraph,
+) -> Unit raise ComponentError {
   let r = @wasm.Reader::new(payload)
   let count = graph_count(r)
   let mut i = 0
@@ -625,7 +646,13 @@ fn parse_exports(payload : Bytes, graph : ComponentGraph) -> Unit raise Componen
     if has_type {
       skip_export_type(r)
     }
-    graph.exports.push({ index: graph.exports.length(), name, kind, item_index, has_type })
+    graph.exports.push({
+      index: graph.exports.length(),
+      name,
+      kind,
+      item_index,
+      has_type,
+    })
     i = i + 1
   }
   graph_expect_end(r, "export")
@@ -635,9 +662,14 @@ fn parse_exports(payload : Bytes, graph : ComponentGraph) -> Unit raise Componen
 fn validate_graph(graph : ComponentGraph) -> Unit raise ComponentError {
   for instance in graph.core_instances {
     if instance.kind == "instantiate" &&
-      (instance.module_index < 0 || instance.module_index >= graph.core_modules.length()) {
+      (
+        instance.module_index < 0 ||
+        instance.module_index >= graph.core_modules.length()
+      ) {
       raise graph_error(
-        "core instance " + instance.index.to_string() + " references module " +
+        "core instance " +
+        instance.index.to_string() +
+        " references module " +
         instance.module_index.to_string(),
       )
     }
@@ -645,8 +677,10 @@ fn validate_graph(graph : ComponentGraph) -> Unit raise ComponentError {
       let (_, target) = item
       if target < 0 || target >= graph.core_instances.length() {
         raise graph_error(
-          "core instance " + instance.index.to_string() +
-          " argument references core instance " + target.to_string(),
+          "core instance " +
+          instance.index.to_string() +
+          " argument references core instance " +
+          target.to_string(),
         )
       }
     }
@@ -655,9 +689,14 @@ fn validate_graph(graph : ComponentGraph) -> Unit raise ComponentError {
     // 组件实例别名引用的是组件实例索引空间，不能用 Core Instance 数量做
     // 越界检查；只有 `core-export` 别名才属于 Core 实例空间。
     if entry.scope == "core-export" &&
-      (entry.instance_index < 0 || entry.instance_index >= graph.core_instances.length()) {
+      (
+        entry.instance_index < 0 ||
+        entry.instance_index >= graph.core_instances.length()
+      ) {
       raise graph_error(
-        "alias " + entry.index.to_string() + " references core instance " +
+        "alias " +
+        entry.index.to_string() +
+        " references core instance " +
         entry.instance_index.to_string(),
       )
     }
@@ -681,7 +720,7 @@ fn validate_graph(graph : ComponentGraph) -> Unit raise ComponentError {
 }
 
 ///|
-fn section_name(id : Int) -> String raise ComponentError {
+fn section_name(id : Int32) -> String raise ComponentError {
   match id {
     0x00 => "custom"
     0x01 => "core-module"
@@ -701,10 +740,14 @@ fn section_name(id : Int) -> String raise ComponentError {
 
 ///|
 /// 读取组件二进制的外层图。格式错误或越界引用抛 `ComponentMalformed`。
-pub fn parse_component_graph(component : Bytes) -> ComponentGraph raise ComponentError {
+pub fn parse_component_graph(
+  component : Bytes,
+) -> ComponentGraph raise ComponentError {
   if component.length() > COMPONENT_MAX_COMPONENT_BYTES {
     raise ComponentError::ComponentResourceLimit(
-      "component exceeds " + COMPONENT_MAX_COMPONENT_BYTES.to_string() + " bytes",
+      "component exceeds " +
+      COMPONENT_MAX_COMPONENT_BYTES.to_string() +
+      " bytes",
     )
   }
   let header = component_header_error(component)
@@ -737,7 +780,8 @@ pub fn parse_component_graph(component : Bytes) -> ComponentGraph raise Componen
     let id = graph_byte(r)
     let size = graph_u32(r)
     let offset = r.offset()
-    if size > COMPONENT_MAX_COMPONENT_BYTES || size > component.length() - offset {
+    if size > COMPONENT_MAX_COMPONENT_BYTES ||
+      size > component.length() - offset {
       raise graph_error("component section size exceeds remaining bytes")
     }
     let payload = graph_bytes(r, size)
@@ -753,7 +797,7 @@ pub fn parse_component_graph(component : Bytes) -> ComponentGraph raise Componen
       0x06 => parse_aliases(payload, graph)
       0x08 => parse_canons(payload, graph)
       0x0B => parse_exports(payload, graph)
-      _ => {
+      _ =>
         // custom(0x00)、core-type(0x03)、instance(0x05)、type(0x07)、
         // start(0x09)、import(0x0A) 暂不展开，但必须保留摘要参与 diff，
         // 否则改写这些段会被判成 identical。
@@ -764,7 +808,6 @@ pub fn parse_component_graph(component : Bytes) -> ComponentGraph raise Componen
           bytes: payload.length(),
           sha256: @cert.sha256_hex(payload),
         })
-      }
     }
   }
   validate_graph(graph)
@@ -797,7 +840,9 @@ fn json_escape(value : String) -> String {
 pub fn ComponentGraph::to_json(self : ComponentGraph) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
-  b.write_string("  \"schema_version\": \"" + COMPONENT_GRAPH_SCHEMA_VERSION + "\",\n")
+  b.write_string(
+    "  \"schema_version\": \"" + COMPONENT_GRAPH_SCHEMA_VERSION + "\",\n",
+  )
   b.write_string("  \"sha256\": \"" + self.sha256 + "\",\n")
   b.write_string("  \"version\": " + self.version.to_string() + ",\n")
   b.write_string("  \"layer\": " + self.layer.to_string() + ",\n")
@@ -809,9 +854,15 @@ pub fn ComponentGraph::to_json(self : ComponentGraph) -> String {
       b.write_string(",")
     }
     b.write_string(
-      "\n    { \"index\": " + m.index.to_string() + ", \"offset\": " +
-      m.offset.to_string() + ", \"bytes\": " + m.bytes.to_string() +
-      ", \"sha256\": \"" + m.sha256 + "\" }",
+      "\n    { \"index\": " +
+      m.index.to_string() +
+      ", \"offset\": " +
+      m.offset.to_string() +
+      ", \"bytes\": " +
+      m.bytes.to_string() +
+      ", \"sha256\": \"" +
+      m.sha256 +
+      "\" }",
     )
     first = false
   }
@@ -823,9 +874,15 @@ pub fn ComponentGraph::to_json(self : ComponentGraph) -> String {
       b.write_string(",")
     }
     b.write_string(
-      "\n    { \"index\": " + i.index.to_string() + ", \"kind\": \"" + i.kind +
-      "\", \"module_index\": " + i.module_index.to_string() + ", \"arguments\": " +
-      i.arguments.to_string() + ", \"argument_items\": [",
+      "\n    { \"index\": " +
+      i.index.to_string() +
+      ", \"kind\": \"" +
+      i.kind +
+      "\", \"module_index\": " +
+      i.module_index.to_string() +
+      ", \"arguments\": " +
+      i.arguments.to_string() +
+      ", \"argument_items\": [",
     )
     let mut arg_first = true
     for item in i.argument_items {
@@ -834,8 +891,11 @@ pub fn ComponentGraph::to_json(self : ComponentGraph) -> String {
         b.write_string(", ")
       }
       b.write_string(
-        "{ \"name\": \"" + json_escape(name) + "\", \"instance_index\": " +
-        target.to_string() + " }",
+        "{ \"name\": \"" +
+        json_escape(name) +
+        "\", \"instance_index\": " +
+        target.to_string() +
+        " }",
       )
       arg_first = false
     }
@@ -849,8 +909,13 @@ pub fn ComponentGraph::to_json(self : ComponentGraph) -> String {
         b.write_string(", ")
       }
       b.write_string(
-        "{ \"name\": \"" + json_escape(name) + "\", \"sort\": \"" + sort +
-        "\", \"index\": " + index.to_string() + " }",
+        "{ \"name\": \"" +
+        json_escape(name) +
+        "\", \"sort\": \"" +
+        sort +
+        "\", \"index\": " +
+        index.to_string() +
+        " }",
       )
       exp_first = false
     }
@@ -865,11 +930,21 @@ pub fn ComponentGraph::to_json(self : ComponentGraph) -> String {
       b.write_string(",")
     }
     b.write_string(
-      "\n    { \"index\": " + a.index.to_string() + ", \"scope\": \"" + a.scope +
-      "\", \"sort\": \"" + a.sort + "\", \"instance_index\": " +
-      a.instance_index.to_string() + ", \"name\": \"" + json_escape(a.name) +
-      "\", \"outer_count\": " + a.outer_count.to_string() + ", \"outer_index\": " +
-      a.outer_index.to_string() + " }",
+      "\n    { \"index\": " +
+      a.index.to_string() +
+      ", \"scope\": \"" +
+      a.scope +
+      "\", \"sort\": \"" +
+      a.sort +
+      "\", \"instance_index\": " +
+      a.instance_index.to_string() +
+      ", \"name\": \"" +
+      json_escape(a.name) +
+      "\", \"outer_count\": " +
+      a.outer_count.to_string() +
+      ", \"outer_index\": " +
+      a.outer_index.to_string() +
+      " }",
     )
     first = false
   }
@@ -881,11 +956,19 @@ pub fn ComponentGraph::to_json(self : ComponentGraph) -> String {
       b.write_string(",")
     }
     b.write_string(
-      "\n    { \"index\": " + c.index.to_string() + ", \"kind\": \"" + c.kind +
-      "\", \"core_func_index\": " + c.core_func_index.to_string() +
-      ", \"func_index\": " + c.func_index.to_string() +
-      ", \"type_index\": " + c.type_index.to_string() + ", \"options\": " +
-      graph_array_json(c.options) + " }",
+      "\n    { \"index\": " +
+      c.index.to_string() +
+      ", \"kind\": \"" +
+      c.kind +
+      "\", \"core_func_index\": " +
+      c.core_func_index.to_string() +
+      ", \"func_index\": " +
+      c.func_index.to_string() +
+      ", \"type_index\": " +
+      c.type_index.to_string() +
+      ", \"options\": " +
+      graph_array_json(c.options) +
+      " }",
     )
     first = false
   }
@@ -897,10 +980,17 @@ pub fn ComponentGraph::to_json(self : ComponentGraph) -> String {
       b.write_string(",")
     }
     b.write_string(
-      "\n    { \"index\": " + e.index.to_string() + ", \"name\": \"" +
-      json_escape(e.name) + "\", \"kind\": \"" + e.kind + "\", \"item_index\": " +
-      e.item_index.to_string() + ", \"has_type\": " +
-      (if e.has_type { "true" } else { "false" }) + " }",
+      "\n    { \"index\": " +
+      e.index.to_string() +
+      ", \"name\": \"" +
+      json_escape(e.name) +
+      "\", \"kind\": \"" +
+      e.kind +
+      "\", \"item_index\": " +
+      e.item_index.to_string() +
+      ", \"has_type\": " +
+      (if e.has_type { "true" } else { "false" }) +
+      " }",
     )
     first = false
   }
@@ -912,17 +1002,28 @@ pub fn ComponentGraph::to_json(self : ComponentGraph) -> String {
       b.write_string(",")
     }
     b.write_string(
-      "\n    { \"id\": " + s.id.to_string() + ", \"name\": \"" + s.name +
-      "\", \"offset\": " + s.offset.to_string() + ", \"bytes\": " +
-      s.bytes.to_string() + ", \"sha256\": \"" + s.sha256 + "\" }",
+      "\n    { \"id\": " +
+      s.id.to_string() +
+      ", \"name\": \"" +
+      s.name +
+      "\", \"offset\": " +
+      s.offset.to_string() +
+      ", \"bytes\": " +
+      s.bytes.to_string() +
+      ", \"sha256\": \"" +
+      s.sha256 +
+      "\" }",
     )
     first = false
   }
   b.write_string("\n  ],\n")
-  b.write_string("  \"nested_components\": " + self.nested_components.to_string() + ",\n")
+  b.write_string(
+    "  \"nested_components\": " + self.nested_components.to_string() + ",\n",
+  )
   b.write_string(
     "  \"nested_component_digests\": " +
-    graph_array_json(self.nested_component_digests) + "\n",
+    graph_array_json(self.nested_component_digests) +
+    "\n",
   )
   b.write_string("}\n")
   b.to_string()

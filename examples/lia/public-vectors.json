@@ -1,7 +1,7 @@
 {
   "lia_version": "0.1",
   "schema_version": "lia-vector-report-v1",
-  "manifest_schema": "docs/schema/lia-manifest.schema.json",
+  "manifest_schema": "contracts/schemas/lia-manifest.schema.json",
   "generated_by": {
     "tool": "examples/lia/build_report.py",
     "version": "0.1"

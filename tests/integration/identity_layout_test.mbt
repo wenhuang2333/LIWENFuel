@@ -21,12 +21,8 @@ test "instrumented ABI matches the published metering layout" {
   assert_eq(after.exports.length(), before.exports.length() + 3)
   let t_base = before.types.length()
   let expected_types : Array[Bytes] = [
-    b"\x60\x00\x00",
-    b"\x60\x00\x01\x7e",
-    b"\x60\x01\x7e\x00",
-    b"\x60\x00\x01\x7f",
-    b"\x60\x01\x7f\x01\x7f",
-    b"\x60\x03\x7f\x7f\x7f\x03\x7f\x7f\x7f",
+    b"\x60\x00\x00", b"\x60\x00\x01\x7e", b"\x60\x01\x7e\x00", b"\x60\x00\x01\x7f",
+    b"\x60\x01\x7f\x01\x7f", b"\x60\x03\x7f\x7f\x7f\x03\x7f\x7f\x7f",
   ]
   for i in 0..<6 {
     let got = after.types[t_base + i]
@@ -54,5 +50,7 @@ test "instrumented ABI matches the published metering layout" {
     assert_eq(after.exports[e_base + i].name, "__lf_" + suffixes[i])
     assert_eq(after.exports[e_base + i].kind, 0x00)
   }
-  assert_true(@identity.metering_layout_canonical().contains("function|fuel_set|2"))
+  assert_true(
+    @identity.metering_layout_canonical().contains("function|fuel_set|2"),
+  )
 }

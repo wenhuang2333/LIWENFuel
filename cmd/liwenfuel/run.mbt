@@ -149,7 +149,11 @@ async fn cmd_run(argv : Array[String]) -> Int32 {
     "wasmoon" => run_wasmoon(input, invoke, opts)
     "wasmtime" => run_wasmtime(input, invoke, opts)
     _ => {
-      eprintln("unknown --engine '" + engine + "'; supported: v8, wasm5, wasmoon, wasmtime")
+      eprintln(
+        "unknown --engine '" +
+        engine +
+        "'; supported: v8, wasm5, wasmoon, wasmtime",
+      )
       1
     }
   }
@@ -267,16 +271,24 @@ async fn run_v8(
     w.write_string("  \"status\": " + json_num_or_null(status) + ",\n")
     w.write_string("  \"class\": " + json_q(class) + ",\n")
     w.write_string(
-      "  \"depth_limit\": " + json_num_or_null(extract_scalar(text, "depthLimit")) + ",\n",
+      "  \"depth_limit\": " +
+      json_num_or_null(extract_scalar(text, "depthLimit")) +
+      ",\n",
     )
     w.write_string(
-      "  \"mem_pages\": " + json_num_or_null(extract_scalar(text, "memPages")) + ",\n",
+      "  \"mem_pages\": " +
+      json_num_or_null(extract_scalar(text, "memPages")) +
+      ",\n",
     )
     w.write_string(
-      "  \"trace_hash\": " + json_num_or_null(extract_scalar(text, "traceHash")) + ",\n",
+      "  \"trace_hash\": " +
+      json_num_or_null(extract_scalar(text, "traceHash")) +
+      ",\n",
     )
     w.write_string(
-      "  \"trace_edges\": " + json_num_or_null(extract_scalar(text, "traceEdges")) + ",\n",
+      "  \"trace_edges\": " +
+      json_num_or_null(extract_scalar(text, "traceEdges")) +
+      ",\n",
     )
     w.write_string("  \"trapped\": " + trapped.to_string() + ",\n")
     w.write_string("  \"result\": " + json_q(result))
@@ -349,8 +361,11 @@ async fn run_v8(
   match class_value(class) {
     "completed" => 0
     "fuel_exhausted" => 20
-    "guest_trap" | "stack_exceeded" | "memory_quota" | "table_quota" |
-    "policy_trap" => 21
+    "guest_trap"
+    | "stack_exceeded"
+    | "memory_quota"
+    | "table_quota"
+    | "policy_trap" => 21
     _ => 22
   }
 }
@@ -464,7 +479,7 @@ async fn run_v8_exec(
   args : Array[String],
   budget : Int64,
   start_fuel : Int64?,
-  depth_limit : Int?,
+  depth_limit : Int32?,
   mem_pages : Int64?,
   tbl_elems : Int64?,
   trace : Bool,
@@ -660,7 +675,13 @@ async fn run_wasmtime(input : Bytes, invoke : String, opts : Opts) -> Int32 {
       let obs = eng.invoke_classified(staged, invoke, opts.args)
       remove_staged(staged, stage_dir)
       let info = eng.info()
-      print_per_call_report("wasmtime", info.version, info.capability, obs, opts)
+      print_per_call_report(
+        "wasmtime",
+        info.version,
+        info.capability,
+        obs,
+        opts,
+      )
       match obs.class {
         @engine.CallClass::Completed => 0
         @engine.CallClass::FuelExhausted => 20

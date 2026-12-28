@@ -12,9 +12,11 @@ async test "conform labels process-per-call fuel and status observations" {
     }
     Some(_) => ()
   }
-  let (code, out) = @process.collect_stdout(sym_cli(), [
-    "conform", "--vectors", "tests/conform", "--json",
-  ]) catch {
+  let (code, out) = try
+    @process.collect_stdout(sym_cli(), [
+      "conform", "--vectors", "tests/conform", "--json",
+    ])
+  catch {
     _ => return
   } noraise {
     r => r
@@ -24,7 +26,9 @@ async test "conform labels process-per-call fuel and status observations" {
   assert_true(text.contains("\"total\": 3"))
   assert_true(text.contains("\"passed\": 3"))
   assert_true(text.contains("\"adapter_capability\": \"process_per_call\""))
-  assert_true(text.contains("\"instance_lifecycle\": \"new_instance_per_call\""))
+  assert_true(
+    text.contains("\"instance_lifecycle\": \"new_instance_per_call\""),
+  )
   assert_true(text.contains("\"fuel_phase\": \"fresh_instance\""))
   assert_true(text.contains("\"status_phase\": \"fresh_instance\""))
 }

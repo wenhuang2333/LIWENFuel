@@ -7,8 +7,14 @@
 
 ///|
 /// 构造一个等级结果。
-fn lr(l : @lab.Level, v : @lab.Verdict, p : Int, m : Int, d : String) -> @lab.LevelResult {
-  { level: l, verdict: v, passed: p, measured: m, detail: d }
+fn lr(
+  l : @lab.Level,
+  v : @lab.Verdict,
+  p : Int32,
+  m : Int32,
+  d : String,
+) -> @lab.LevelResult {
+  { level: l, verdict: v, passed: p, measured: m, detail: d, }
 }
 
 ///|
@@ -31,10 +37,13 @@ test "I-04 skip is not a pass and not measured" {
 ///|
 test "I-04 only pass counts as pass" {
   assert_true(@lab.Verdict::Pass.is_pass())
-  for v in [
-    @lab.Verdict::Fail, @lab.Verdict::Skip, @lab.Verdict::NotApplicable,
-    @lab.Verdict::NotComparable,
-  ] {
+  for
+    v in [
+      @lab.Verdict::Fail,
+      @lab.Verdict::Skip,
+      @lab.Verdict::NotApplicable,
+      @lab.Verdict::NotComparable,
+    ] {
     assert_false(v.is_pass())
   }
 }
@@ -49,7 +58,7 @@ test "I-04 one skipped level means overall not pass" {
     lr(@lab.Level::C3, @lab.Verdict::Skip, 0, 0, "no vectors"),
     lr(@lab.Level::C4, @lab.Verdict::Skip, 0, 0, "no vectors"),
   ]
-  let report : @lab.LeveledReport = { engines: ["v8"], levels: results }
+  let report : @lab.LeveledReport = { engines: ["v8"], levels: results, }
   assert_false(report.all_pass())
 }
 
@@ -62,7 +71,7 @@ test "I-04 all five levels pass means overall pass" {
     lr(@lab.Level::C3, @lab.Verdict::Pass, 4, 4, ""),
     lr(@lab.Level::C4, @lab.Verdict::Pass, 6, 6, ""),
   ]
-  let report : @lab.LeveledReport = { engines: ["v8"], levels: results }
+  let report : @lab.LeveledReport = { engines: ["v8"], levels: results, }
   assert_true(report.all_pass())
 }
 
@@ -71,10 +80,19 @@ test "I-04 report renders each level separately, never one boolean" {
   let results : Array[@lab.LevelResult] = [
     lr(@lab.Level::C0, @lab.Verdict::Pass, 4, 4, ""),
     lr(@lab.Level::C1, @lab.Verdict::Pass, 3, 3, ""),
-    lr(@lab.Level::C2, @lab.Verdict::NotComparable, 0, 0, "adapter lacks same-instance ledger"),
+    lr(
+      @lab.Level::C2,
+      @lab.Verdict::NotComparable,
+      0,
+      0,
+      "adapter lacks same-instance ledger",
+    ),
     lr(@lab.Level::C3, @lab.Verdict::Skip, 0, 0, "no exhaustion vectors"),
   ]
-  let report : @lab.LeveledReport = { engines: ["wasm5", "v8"], levels: results }
+  let report : @lab.LeveledReport = {
+    engines: ["wasm5", "v8"],
+    levels: results,
+  }
   let text = report.render()
   // 五级都要出现，缺的补 Skip
   assert_true(text.contains("C0: PASS"))

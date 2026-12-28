@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Maintenance generator for docs/vectors/proof/vector-pack-v1.json.
+"""Maintenance generator for tests/vectors/proof/vector-pack-v1.json.
 
 Gate integration runs only the read-only replay script
 `script/proof_vector_test.py`. This generator is run by a maintainer when the
@@ -21,7 +21,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACK_PATH = ROOT / "docs/vectors/proof/vector-pack-v1.json"
+PACK_PATH = ROOT / "tests/vectors/proof/vector-pack-v1.json"
 
 
 def uleb(n):

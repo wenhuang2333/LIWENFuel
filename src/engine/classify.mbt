@@ -38,7 +38,7 @@ pub fn CallClass::name(self : CallClass) -> String {
 /// - trap 且读到 status == 1 → `FuelExhausted`。
 /// - trap 且读到 status == 0 → `GuestTrap`。
 /// - trap 且读不到、或 status 不是 0/1 → `UnclassifiedTrap`（绝不猜测为耗尽）。
-pub fn classify(trapped : Bool, status : Int?) -> CallClass {
+pub fn classify(trapped : Bool, status : Int32?) -> CallClass {
   if !trapped {
     CallClass::Completed
   } else {
@@ -64,27 +64,27 @@ pub fn CallClass::must_discard(self : CallClass) -> Bool {
 
 ///|
 /// LFS-2 `G_STATUS` 状态码（Doc 02 §3.2）。
-pub const STATUS_OK : Int = 0
+pub const STATUS_OK : Int32 = 0
 
 ///|
 /// CPU 燃料耗尽。
-pub const STATUS_FUEL_EXHAUSTED : Int = 1
+pub const STATUS_FUEL_EXHAUSTED : Int32 = 1
 
 ///|
 /// 触发确定性调用栈深度上限。
-pub const STATUS_STACK_EXCEEDED : Int = 2
+pub const STATUS_STACK_EXCEEDED : Int32 = 2
 
 ///|
 /// `memory.grow` 超出线性内存配额。
-pub const STATUS_MEMORY_QUOTA : Int = 3
+pub const STATUS_MEMORY_QUOTA : Int32 = 3
 
 ///|
 /// `table.grow` 超出表配额。
-pub const STATUS_TABLE_QUOTA : Int = 4
+pub const STATUS_TABLE_QUOTA : Int32 = 4
 
 ///|
 /// 运行期能力策略拦截（保留码）。
-pub const STATUS_POLICY_TRAP : Int = 5
+pub const STATUS_POLICY_TRAP : Int32 = 5
 
 ///|
 /// LFS-2 的五维 Trap 分类。
@@ -134,7 +134,7 @@ pub fn CallClassV2::name(self : CallClassV2) -> String {
 /// - trap + status 0 → `GuestTrap`（客体自身 trap）；
 /// - trap + status 1..5 → 对应维度；
 /// - trap + 读不到或未知 status → `UnclassifiedTrap`。
-pub fn classify_status_v2(trapped : Bool, status : Int?) -> CallClassV2 {
+pub fn classify_status_v2(trapped : Bool, status : Int32?) -> CallClassV2 {
   if !trapped {
     return CallClassV2::Completed
   }

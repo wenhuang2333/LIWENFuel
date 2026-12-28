@@ -20,7 +20,7 @@ pub(all) struct Built {
   /// 序列
   items : Array[Tree]
   /// 新的读位置
-  pos : Int
+  pos : Int32
   /// 是否遇到匹配的 `end`
   saw_end : Bool
 }
@@ -29,7 +29,9 @@ pub(all) struct Built {
 /// 把平铺指令序列建成树。
 ///
 /// 嵌套深度上限 1000 层（NFR-07）。
-pub fn build_tree(instrs : Array[@wasm.Instr]) -> Array[Tree] raise @wasm.LfError {
+pub fn build_tree(
+  instrs : Array[@wasm.Instr],
+) -> Array[Tree] raise @wasm.LfError {
   let r = build_seq(instrs, 0, 0, false)
   r.items
 }
@@ -41,8 +43,8 @@ pub fn build_tree(instrs : Array[@wasm.Instr]) -> Array[Tree] raise @wasm.LfErro
 /// 为假时（函数体顶层）遇到的 `end` 保留为 `Tree::End`。
 fn build_seq(
   instrs : Array[@wasm.Instr],
-  start_pos : Int,
-  depth : Int,
+  start_pos : Int32,
+  depth : Int32,
   stop_at_end : Bool,
 ) -> Built raise @wasm.LfError {
   if depth > 1000 {
@@ -56,11 +58,11 @@ fn build_seq(
       // else：属于 then 分支的最后一条（LFS-1 §4.4.1 R2 的终结指令），
       // 放进序列后返回，由上层 if 消费。
       out.push(Tree::Plain(instr))
-      return { items: out, pos: pos + 1, saw_end: false }
+      return { items: out, pos: pos + 1, saw_end: false, }
     } else if instr.opcode == 0x0B {
       // end
       if stop_at_end {
-        return { items: out, pos: pos + 1, saw_end: true }
+        return { items: out, pos: pos + 1, saw_end: true, }
       } else {
         out.push(Tree::End(instr))
         pos = pos + 1
@@ -82,11 +84,7 @@ fn build_seq(
       let mut has_else = false
       if then_items.length() > 0 {
         match then_items[then_items.length() - 1] {
-          Tree::Plain(e) => {
-            if e.opcode == 0x05 {
-              has_else = true
-            }
-          }
+          Tree::Plain(e) => if e.opcode == 0x05 { has_else = true }
           _ => ()
         }
       }
@@ -113,5 +111,5 @@ fn build_seq(
       pos = pos + 1
     }
   }
-  { items: out, pos, saw_end: false }
+  { items: out, pos, saw_end: false, }
 }

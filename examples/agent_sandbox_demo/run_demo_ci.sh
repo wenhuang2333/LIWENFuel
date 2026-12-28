@@ -10,7 +10,7 @@
 #   sh examples/agent_sandbox_demo/run_demo_ci.sh [--cli PATH] [--plugins DIR] [--policy FILE] [--out DIR]
 #
 # Defaults: --cli "$LIWENFUEL_BIN", else "liwenfuel" on PATH, else this
-#           repository's _build/native/debug/build/cmd/liwenfuel/liwenfuel,
+#           repository's _build/native/debug/build/cmd/liwenfuel/liwenfuel[.exe],
 #           --plugins examples/agent_sandbox_demo/plugins,
 #           --policy examples/agent_sandbox_demo/policy.json,
 #           --out "${TMPDIR:-/tmp}/liwenfuel-agent-sandbox-demo".

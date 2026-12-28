@@ -11,21 +11,34 @@ pub(all) struct GcModuleTypeUse {
   position : String
   /// `typeidx-func` 或 `heaptype`
   kind : String
-  value : Int
+  value : Int32
   /// 立即数首字节的模块绝对偏移
-  offset : Int
+  offset : Int32
 }
 
 ///|
-fn shape_is_valtype_tag(v : Int) -> Bool {
-  v == 0x7F || v == 0x7E || v == 0x7D || v == 0x7C || v == 0x7B ||
-  v == 0x70 || v == 0x6F || v == 0x69 || v == 0x6A || v == 0x6B ||
-  v == 0x6C || v == 0x6D || v == 0x6E || v == 0x71 || v == 0x72 ||
-  v == 0x73 || v == 0x74
+fn shape_is_valtype_tag(v : Int32) -> Bool {
+  v == 0x7F ||
+  v == 0x7E ||
+  v == 0x7D ||
+  v == 0x7C ||
+  v == 0x7B ||
+  v == 0x70 ||
+  v == 0x6F ||
+  v == 0x69 ||
+  v == 0x6A ||
+  v == 0x6B ||
+  v == 0x6C ||
+  v == 0x6D ||
+  v == 0x6E ||
+  v == 0x71 ||
+  v == 0x72 ||
+  v == 0x73 ||
+  v == 0x74
 }
 
 ///|
-fn shape_read_bytes(r : Reader, base : Int, n : Int) -> Unit raise LfError {
+fn shape_read_bytes(r : Reader, base : Int32, n : Int32) -> Unit raise LfError {
   let _ = try r.read_bytes(n) catch {
     LfError::Malformed(reason, offset) =>
       raise LfError::Malformed(reason, base + offset)
@@ -38,7 +51,7 @@ fn shape_read_bytes(r : Reader, base : Int, n : Int) -> Unit raise LfError {
 }
 
 ///|
-fn shape_skip_name(r : Reader, base : Int) -> Unit raise LfError {
+fn shape_skip_name(r : Reader, base : Int32) -> Unit raise LfError {
   let n = read_u32_inv(r, base)
   let start = r.offset()
   let bytes = try r.read_bytes(n) catch {
@@ -57,7 +70,7 @@ fn shape_skip_name(r : Reader, base : Int) -> Unit raise LfError {
 }
 
 ///|
-fn shape_type_index_text(text : String) -> Int? {
+fn shape_type_index_text(text : String) -> Int32? {
   if !text.has_prefix("type#") {
     return None
   }
@@ -81,13 +94,12 @@ fn shape_type_index_text(text : String) -> Int? {
 ///|
 fn shape_push_heaptype(
   text : String,
-  offset : Int,
+  offset : Int32,
   position : String,
   uses : Array[GcModuleTypeUse],
 ) -> Unit {
   match shape_type_index_text(text) {
-    Some(value) =>
-      uses.push({ position, kind: "heaptype", value, offset })
+    Some(value) => uses.push({ position, kind: "heaptype", value, offset, })
     None => ()
   }
 }
@@ -95,7 +107,7 @@ fn shape_push_heaptype(
 ///|
 fn shape_scan_valtype(
   r : Reader,
-  base : Int,
+  base : Int32,
   position : String,
   uses : Array[GcModuleTypeUse],
 ) -> Unit raise LfError {
@@ -110,14 +122,11 @@ fn shape_scan_valtype(
     shape_push_heaptype(text, text_offset, position, uses)
     return
   }
-  raise LfError::Malformed(
-    "unknown GC value type 0x" + hex_of(v),
-    base + off,
-  )
+  raise LfError::Malformed("unknown GC value type 0x" + hex_of(v), base + off)
 }
 
 ///|
-fn shape_decimal(text : String) -> Int? {
+fn shape_decimal(text : String) -> Int32? {
   let bytes = @utf8.encode(text)
   if bytes.length() == 0 {
     return None
@@ -138,19 +147,19 @@ fn shape_decimal(text : String) -> Int? {
 ///|
 fn shape_push_typeidx(
   r : Reader,
-  base : Int,
+  base : Int32,
   position : String,
   uses : Array[GcModuleTypeUse],
 ) -> Unit raise LfError {
   let off = base + r.offset()
   let value = read_u32_inv(r, base)
-  uses.push({ position, kind: "typeidx-func", value, offset: off })
+  uses.push({ position, kind: "typeidx-func", value, offset: off, })
 }
 
 ///|
 /// 读任意 u32（按位重解释、不做下标范围检查），畸形偏移按 `base` 重定位。
 /// 用于 limits 的 min/max：规范允许取值到 `0xFFFFFFFF`，它们不是数组下标。
-fn shape_read_u32_bits(r : Reader, base : Int) -> Int raise LfError {
+fn shape_read_u32_bits(r : Reader, base : Int32) -> Int32 raise LfError {
   try u32_bits(read_uleb32(r)) catch {
     LfError::Malformed(reason, offset) =>
       raise LfError::Malformed(reason, base + offset)
@@ -166,7 +175,10 @@ fn shape_read_u32_bits(r : Reader, base : Int) -> Int raise LfError {
 /// 读内存 limits，返回 `(min, max, flags 偏移)`：`max` 仅在 flags bit 0
 /// 置位时存在，偏移为 flags 字节的模块绝对偏移。min/max 是任意 u32，
 /// 大于 `2^31−1` 的值以负的位模式存入 `Int`，比较时按无符号语义处理。
-fn shape_read_limits(r : Reader, base : Int) -> (Int, Int?, Int) raise LfError {
+fn shape_read_limits(
+  r : Reader,
+  base : Int32,
+) -> (Int32, Int32?, Int32) raise LfError {
   let off = r.offset()
   let flags = read_byte_inv(r, base).to_int()
   if flags < 0 || flags > 3 {
@@ -180,7 +192,7 @@ fn shape_read_limits(r : Reader, base : Int) -> (Int, Int?, Int) raise LfError {
     raise LfError::Malformed("shared memory must have maximum size", base + off)
   }
   let min = shape_read_u32_bits(r, base)
-  let mut max : Int? = None
+  let mut max : Int32? = None
   if (flags & 1) != 0 {
     max = Some(shape_read_u32_bits(r, base))
   }
@@ -192,8 +204,8 @@ fn shape_read_limits(r : Reader, base : Int) -> (Int, Int?, Int) raise LfError {
 /// 相同；表只接受 flags 0 与 1。
 fn shape_read_table_limits(
   r : Reader,
-  base : Int,
-) -> (Int, Int?, Int) raise LfError {
+  base : Int32,
+) -> (Int32, Int32?, Int32) raise LfError {
   let off = r.offset()
   let flags = read_byte_inv(r, base).to_int()
   if flags != 0 && flags != 1 {
@@ -203,7 +215,7 @@ fn shape_read_table_limits(
     )
   }
   let min = shape_read_u32_bits(r, base)
-  let mut max : Int? = None
+  let mut max : Int32? = None
   if flags == 1 {
     max = Some(shape_read_u32_bits(r, base))
   }
@@ -213,7 +225,7 @@ fn shape_read_table_limits(
 ///|
 fn shape_scan_tabletype(
   r : Reader,
-  base : Int,
+  base : Int32,
   position : String,
   uses : Array[GcModuleTypeUse],
 ) -> Unit raise LfError {
@@ -224,7 +236,7 @@ fn shape_scan_tabletype(
 ///|
 fn shape_scan_globaltype(
   r : Reader,
-  base : Int,
+  base : Int32,
   position : String,
   uses : Array[GcModuleTypeUse],
 ) -> Unit raise LfError {
@@ -242,8 +254,8 @@ fn shape_scan_globaltype(
 ///|
 fn shape_skip_sleb(
   r : Reader,
-  base : Int,
-  max_bytes : Int,
+  base : Int32,
+  max_bytes : Int32,
 ) -> Unit raise LfError {
   let off = r.offset()
   let mut count = 0
@@ -254,10 +266,7 @@ fn shape_skip_sleb(
       return
     }
     if count >= max_bytes {
-      raise LfError::Malformed(
-        "constant expression LEB too long",
-        base + off,
-      )
+      raise LfError::Malformed("constant expression LEB too long", base + off)
     }
   }
 }
@@ -265,7 +274,7 @@ fn shape_skip_sleb(
 ///|
 fn shape_scan_const_expr(
   r : Reader,
-  base : Int,
+  base : Int32,
   position : String,
   uses : Array[GcModuleTypeUse],
 ) -> Unit raise LfError {
@@ -289,8 +298,12 @@ fn shape_scan_const_expr(
     } else if v == 0xD0 {
       let (text, text_offset) = parse_inventory_heaptype(r, base)
       shape_push_heaptype(text, text_offset, position, uses)
-    } else if v == 0x6A || v == 0x6B || v == 0x6C ||
-      v == 0x7C || v == 0x7D || v == 0x7E {
+    } else if v == 0x6A ||
+      v == 0x6B ||
+      v == 0x6C ||
+      v == 0x7C ||
+      v == 0x7D ||
+      v == 0x7E {
       // 扩展常量表达式：i32/i64 的 add/sub/mul，无立即数。
     } else if v == 0xFB {
       let sub = read_u32_inv(r, base)
@@ -302,12 +315,13 @@ fn shape_scan_const_expr(
             base + off,
           )
       }
-      if sub != 0x1C && sub != 0x00 && sub != 0x01 && sub != 0x06 &&
-        sub != 0x07 && sub != 0x08 {
-        raise LfError::Unsupported(
-          "constant expression GC " + name,
-          base + off,
-        )
+      if sub != 0x1C &&
+        sub != 0x00 &&
+        sub != 0x01 &&
+        sub != 0x06 &&
+        sub != 0x07 &&
+        sub != 0x08 {
+        raise LfError::Unsupported("constant expression GC " + name, base + off)
       }
       let imms = parse_gc_immediates(r, base, sub, None)
       for imm in imms {
@@ -336,7 +350,7 @@ fn shape_scan_const_expr(
 }
 
 ///|
-fn shape_skip_funcidx_vec(r : Reader, base : Int) -> Unit raise LfError {
+fn shape_skip_funcidx_vec(r : Reader, base : Int32) -> Unit raise LfError {
   let n = read_u32_inv(r, base)
   let mut i = 0
   while i < n {
@@ -348,7 +362,7 @@ fn shape_skip_funcidx_vec(r : Reader, base : Int) -> Unit raise LfError {
 ///|
 fn shape_skip_expr_vec(
   r : Reader,
-  base : Int,
+  base : Int32,
   position : String,
   uses : Array[GcModuleTypeUse],
 ) -> Unit raise LfError {
@@ -361,21 +375,18 @@ fn shape_skip_expr_vec(
 }
 
 ///|
-fn shape_scan_elemkind(r : Reader, base : Int) -> Unit raise LfError {
+fn shape_scan_elemkind(r : Reader, base : Int32) -> Unit raise LfError {
   let off = r.offset()
   let kind = read_byte_inv(r, base).to_int()
   if kind != 0 {
-    raise LfError::Malformed(
-      "bad element kind 0x" + hex_of(kind),
-      base + off,
-    )
+    raise LfError::Malformed("bad element kind 0x" + hex_of(kind), base + off)
   }
 }
 
 ///|
 fn shape_scan_import_section(
   payload : Bytes,
-  base : Int,
+  base : Int32,
   uses : Array[GcModuleTypeUse],
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
@@ -410,14 +421,17 @@ fn shape_scan_import_section(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in import section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in import section",
+      base + r.offset(),
+    )
   }
 }
 
 ///|
 fn shape_scan_function_section(
   payload : Bytes,
-  base : Int,
+  base : Int32,
   uses : Array[GcModuleTypeUse],
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
@@ -428,7 +442,10 @@ fn shape_scan_function_section(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in function section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in function section",
+      base + r.offset(),
+    )
   }
 }
 
@@ -436,7 +453,7 @@ fn shape_scan_function_section(
 /// 一个定义表；`0x40` 前缀表示表带初始化表达式。
 fn shape_scan_table_entry(
   r : Reader,
-  base : Int,
+  base : Int32,
   position : String,
   uses : Array[GcModuleTypeUse],
 ) -> Unit raise LfError {
@@ -464,7 +481,7 @@ fn shape_scan_table_entry(
 ///|
 fn shape_scan_table_section(
   payload : Bytes,
-  base : Int,
+  base : Int32,
   uses : Array[GcModuleTypeUse],
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
@@ -475,14 +492,17 @@ fn shape_scan_table_section(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in table section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in table section",
+      base + r.offset(),
+    )
   }
 }
 
 ///|
 fn shape_scan_global_section(
   payload : Bytes,
-  base : Int,
+  base : Int32,
   uses : Array[GcModuleTypeUse],
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
@@ -494,14 +514,17 @@ fn shape_scan_global_section(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in global section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in global section",
+      base + r.offset(),
+    )
   }
 }
 
 ///|
 fn shape_scan_element_section(
   payload : Bytes,
-  base : Int,
+  base : Int32,
   uses : Array[GcModuleTypeUse],
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
@@ -547,14 +570,17 @@ fn shape_scan_element_section(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in element section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in element section",
+      base + r.offset(),
+    )
   }
 }
 
 ///|
 fn shape_scan_code_section(
   payload : Bytes,
-  base : Int,
+  base : Int32,
   uses : Array[GcModuleTypeUse],
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
@@ -583,7 +609,10 @@ fn shape_scan_code_section(
     body_index = body_index + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in code section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in code section",
+      base + r.offset(),
+    )
   }
 }
 
@@ -597,7 +626,10 @@ pub fn scan_module_type_uses(
   }
   let r = Reader::new(bytes)
   let magic = r.read_bytes(4)
-  if magic[0] != b'\x00' || magic[1] != b'\x61' || magic[2] != b'\x73' || magic[3] != b'\x6d' {
+  if magic[0] != b'\x00' ||
+    magic[1] != b'\x61' ||
+    magic[2] != b'\x73' ||
+    magic[3] != b'\x6d' {
     raise LfError::Malformed("bad magic", 0)
   }
   let version = r.read_u32_le()
@@ -627,16 +659,22 @@ pub fn scan_module_type_uses(
     }
     // 13 = tag 节，属于异常处理提案；按不支持特性拒绝（LF-E002）。
     if id == 13 {
-      raise LfError::Unsupported("exception handling (tag section)", section_start)
+      raise LfError::Unsupported(
+        "exception handling (tag section)", section_start,
+      )
     }
     if id < 1 || id > 12 {
-      raise LfError::Malformed("unknown section id " + id.to_string(), section_start)
+      raise LfError::Malformed(
+        "unknown section id " + id.to_string(),
+        section_start,
+      )
     }
     // 节序与重复检查：规范物理秩必须严格递增；秩持平或回退即重复或乱序。
     let rank = section_rank(id)
     if rank <= last_rank {
       raise LfError::Malformed(
-        "section out of order: " + section_name(id), section_start,
+        "section out of order: " + section_name(id),
+        section_start,
       )
     }
     last_rank = rank
@@ -687,20 +725,21 @@ pub(all) struct GcTableDecl {
   element_type : String
   imported : Bool
   has_init : Bool
-  offset : Int
+  offset : Int32
 }
 
 ///|
 /// 扫描模块表声明：导入表在前、定义表在后，记录是否带初始化表达式。
-pub fn scan_table_decls(
-  bytes : Bytes,
-) -> Array[GcTableDecl] raise LfError {
+pub fn scan_table_decls(bytes : Bytes) -> Array[GcTableDecl] raise LfError {
   if bytes.length() > MAX_MODULE_BYTES {
     raise LfError::LimitExceeded("module size")
   }
   let r = Reader::new(bytes)
   let magic = r.read_bytes(4)
-  if magic[0] != b'\x00' || magic[1] != b'\x61' || magic[2] != b'\x73' || magic[3] != b'\x6d' {
+  if magic[0] != b'\x00' ||
+    magic[1] != b'\x61' ||
+    magic[2] != b'\x73' ||
+    magic[3] != b'\x6d' {
     raise LfError::Malformed("bad magic", 0)
   }
   let version = r.read_u32_le()
@@ -724,16 +763,22 @@ pub fn scan_table_decls(
     }
     // 13 = tag 节，属于异常处理提案；按不支持特性拒绝（LF-E002）。
     if id == 13 {
-      raise LfError::Unsupported("exception handling (tag section)", section_start)
+      raise LfError::Unsupported(
+        "exception handling (tag section)", section_start,
+      )
     }
     if id < 1 || id > 12 {
-      raise LfError::Malformed("unknown section id " + id.to_string(), section_start)
+      raise LfError::Malformed(
+        "unknown section id " + id.to_string(),
+        section_start,
+      )
     }
     // 节序与重复检查：规范物理秩必须严格递增；秩持平或回退即重复或乱序。
     let rank = section_rank(id)
     if rank <= last_rank {
       raise LfError::Malformed(
-        "section out of order: " + section_name(id), section_start,
+        "section out of order: " + section_name(id),
+        section_start,
       )
     }
     last_rank = rank
@@ -751,25 +796,26 @@ pub fn scan_table_decls(
 /// 会初始化表，因此只有它们参与表元素类型匹配；被动与声明段不记录。
 pub(all) struct GcElementDecl {
   /// 目标表索引
-  table_index : Int
+  table_index : Int32
   /// 声明类型文本：索引式段（flags 0–3）为非空 `(ref func)`，
   /// 表达式段（flags 4）为可空 `(ref null func)`，显式 reftype 段按声明
   element_type : String
   /// 表索引字段（flags 2/6）或段起始（flags 0/4）的绝对偏移
-  offset : Int
+  offset : Int32
 }
 
 ///|
 /// 扫描元素段声明：记录活动段的目标表、声明类型与偏移。
-pub fn scan_element_decls(
-  bytes : Bytes,
-) -> Array[GcElementDecl] raise LfError {
+pub fn scan_element_decls(bytes : Bytes) -> Array[GcElementDecl] raise LfError {
   if bytes.length() > MAX_MODULE_BYTES {
     raise LfError::LimitExceeded("module size")
   }
   let r = Reader::new(bytes)
   let magic = r.read_bytes(4)
-  if magic[0] != b'\x00' || magic[1] != b'\x61' || magic[2] != b'\x73' || magic[3] != b'\x6d' {
+  if magic[0] != b'\x00' ||
+    magic[1] != b'\x61' ||
+    magic[2] != b'\x73' ||
+    magic[3] != b'\x6d' {
     raise LfError::Malformed("bad magic", 0)
   }
   let version = r.read_u32_le()
@@ -793,16 +839,22 @@ pub fn scan_element_decls(
     }
     // 13 = tag 节，属于异常处理提案；按不支持特性拒绝（LF-E002）。
     if id == 13 {
-      raise LfError::Unsupported("exception handling (tag section)", section_start)
+      raise LfError::Unsupported(
+        "exception handling (tag section)", section_start,
+      )
     }
     if id < 1 || id > 12 {
-      raise LfError::Malformed("unknown section id " + id.to_string(), section_start)
+      raise LfError::Malformed(
+        "unknown section id " + id.to_string(),
+        section_start,
+      )
     }
     // 节序与重复检查：规范物理秩必须严格递增；秩持平或回退即重复或乱序。
     let rank = section_rank(id)
     if rank <= last_rank {
       raise LfError::Malformed(
-        "section out of order: " + section_name(id), section_start,
+        "section out of order: " + section_name(id),
+        section_start,
       )
     }
     last_rank = rank
@@ -816,7 +868,7 @@ pub fn scan_element_decls(
 ///|
 fn shape_scan_element_decls(
   payload : Bytes,
-  base : Int,
+  base : Int32,
   elements : Array[GcElementDecl],
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
@@ -868,11 +920,7 @@ fn shape_scan_element_decls(
       shape_scan_const_expr(r, base, "element offset", uses)
       let element_type = module_reftype_text(r, base)
       shape_skip_expr_vec(r, base, "element expression", uses)
-      elements.push({
-        table_index,
-        element_type,
-        offset: base + table_off,
-      })
+      elements.push({ table_index, element_type, offset: base + table_off, })
     } else if flags == 7 {
       let _ = module_reftype_text(r, base)
       shape_skip_expr_vec(r, base, "element expression", uses)
@@ -885,14 +933,17 @@ fn shape_scan_element_decls(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in element section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in element section",
+      base + r.offset(),
+    )
   }
 }
 
 ///|
 fn shape_scan_import_table_types(
   payload : Bytes,
-  base : Int,
+  base : Int32,
   tables : Array[GcTableDecl],
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
@@ -943,14 +994,17 @@ fn shape_scan_import_table_types(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in import section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in import section",
+      base + r.offset(),
+    )
   }
 }
 
 ///|
 fn shape_scan_defined_table_types(
   payload : Bytes,
-  base : Int,
+  base : Int32,
   tables : Array[GcTableDecl],
 ) -> Unit raise LfError {
   let r = Reader::new(payload)
@@ -987,6 +1041,9 @@ fn shape_scan_defined_table_types(
     i = i + 1
   }
   if !r.at_end() {
-    raise LfError::Malformed("trailing bytes in table section", base + r.offset())
+    raise LfError::Malformed(
+      "trailing bytes in table section",
+      base + r.offset(),
+    )
   }
 }

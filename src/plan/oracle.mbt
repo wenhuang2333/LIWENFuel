@@ -19,7 +19,7 @@
 /// 一次分支转移。
 pub(all) struct Branch {
   /// 相对本序列的深度（0 = 离开本序列）
-  depth : Int
+  depth : Int32
   /// 到该转移为止的累计成本
   cost : Int64
 }
@@ -42,7 +42,13 @@ pub(all) struct Flow {
 ///|
 /// 空序列。
 fn flow_empty() -> Flow {
-  { fall: Some((0L, 0L)), brs: [], ret: None, unreach: false, unreach_cost: None }
+  {
+    fall: Some((0L, 0L)),
+    brs: [],
+    ret: None,
+    unreach: false,
+    unreach_cost: None,
+  }
 }
 
 ///|
@@ -133,7 +139,7 @@ priv enum FlowResult {
 /// 分析上下文。
 priv struct BCtx {
   cm : @cost.CostModel
-  imported : Int
+  imported : Int32
   codes : Array[@wasm.FuncBody]
   memo : Array[BoundResult?]
   visiting : Array[Bool]
@@ -163,7 +169,7 @@ pub fn analyse_module(
 
 ///|
 /// 分析一个函数。
-fn analyse_func(ctx : BCtx, fi : Int) -> BoundResult {
+fn analyse_func(ctx : BCtx, fi : Int32) -> BoundResult {
   if fi < 0 || fi >= ctx.codes.length() {
     return BoundResult::Failed(BoundFail::Undecodable)
   }
@@ -183,45 +189,45 @@ fn analyse_func(ctx : BCtx, fi : Int) -> BoundResult {
         t => t
       }
       let r = match seq_flow(ctx, tree) {
-          FlowResult::Ok(flow) => {
-            // 函数的离开方式只有三种：落到末尾（隐式 return）、显式 return、
-            // 以及顶层残留的分支。结构化的 `br k` 若在函数体顶层，
-            // k 就指向函数隐含的 label，等价于 return，因此也计入。
-            let mut best : Int64 = 0L
-            let mut any = false
-            match flow.fall {
-              Some((c, _)) => {
-                best = c
-                any = true
-              }
-              None => ()
-            }
-            match flow.ret {
-              Some((c, _)) => {
-                best = max64(best, c)
-                any = true
-              }
-              None => ()
-            }
-            for b in flow.brs {
-              best = max64(best, b.cost)
+        FlowResult::Ok(flow) => {
+          // 函数的离开方式只有三种：落到末尾（隐式 return）、显式 return、
+          // 以及顶层残留的分支。结构化的 `br k` 若在函数体顶层，
+          // k 就指向函数隐含的 label，等价于 return，因此也计入。
+          let mut best : Int64 = 0L
+          let mut any = false
+          match flow.fall {
+            Some((c, _)) => {
+              best = c
               any = true
             }
-            match flow.unreach_cost {
-              Some(c) => {
-                best = max64(best, c)
-                any = true
-              }
-              None => ()
-            }
-            if any {
-              BoundResult::Bounded(best)
-            } else {
-              // 既不能落、也不能退、也无分支：只能是 unreachable 结尾。
-              BoundResult::Bounded(0L)
-            }
+            None => ()
           }
-          FlowResult::Fail(f) => BoundResult::Failed(f)
+          match flow.ret {
+            Some((c, _)) => {
+              best = max64(best, c)
+              any = true
+            }
+            None => ()
+          }
+          for b in flow.brs {
+            best = max64(best, b.cost)
+            any = true
+          }
+          match flow.unreach_cost {
+            Some(c) => {
+              best = max64(best, c)
+              any = true
+            }
+            None => ()
+          }
+          if any {
+            BoundResult::Bounded(best)
+          } else {
+            // 既不能落、也不能退、也无分支：只能是 unreachable 结尾。
+            BoundResult::Bounded(0L)
+          }
+        }
+        FlowResult::Fail(f) => BoundResult::Failed(f)
       }
       ctx.visiting[fi] = false
       ctx.memo[fi] = Some(r)
@@ -263,12 +269,11 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
                 let lf = t - ctx.imported
                 if lf >= 0 {
                   match analyse_func(ctx, lf) {
-                    BoundResult::Bounded(b) => {
+                    BoundResult::Bounded(b) =>
                       match add3(acc, c, b) {
                         Some(x) => acc = x
                         None => return FlowResult::Fail(BoundFail::Overflow)
                       }
-                    }
                     BoundResult::Failed(f) => return FlowResult::Fail(f)
                   }
                 } else {
@@ -304,7 +309,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
               Some(x) => x
               None => return FlowResult::Fail(BoundFail::Overflow)
             }
-            brs.push({ depth: br_depth(instr), cost: t })
+            brs.push({ depth: br_depth(instr), cost: t, })
             live = false
           }
           0x0D | 0xD5 | 0xD6 => {
@@ -313,7 +318,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
               Some(x) => x
               None => return FlowResult::Fail(BoundFail::Overflow)
             }
-            brs.push({ depth: br_depth(instr), cost: t })
+            brs.push({ depth: br_depth(instr), cost: t, })
             acc = t
           }
           0x0E => {
@@ -327,9 +332,9 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
               _ => ([], 0)
             }
             for t in targets {
-              brs.push({ depth: t, cost: here })
+              brs.push({ depth: t, cost: here, })
             }
-            brs.push({ depth: dflt, cost: here })
+            brs.push({ depth: dflt, cost: here, })
             live = false
           }
           0x0F => {
@@ -365,7 +370,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
       }
       Tree::Block(instr_bi, body) => {
         let loop_head = instr_bi.opcode == 0x03
-        let head_c = (@cost.CostModel::cost_of(ctx.cm, instr_bi.opcode)).to_int64()
+        let head_c = @cost.CostModel::cost_of(ctx.cm, instr_bi.opcode).to_int64()
         let base_in = match add_cost(acc, head_c) {
           Some(v) => v
           None => return FlowResult::Fail(BoundFail::Overflow)
@@ -390,7 +395,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
               Some(v) => v
               None => return FlowResult::Fail(BoundFail::Overflow)
             }
-            outward.push({ depth: b.depth - 1, cost: total })
+            outward.push({ depth: b.depth - 1, cost: total, })
           }
         }
         for b in outward {
@@ -453,7 +458,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
         }
       }
       Tree::If(_instr_if, then_body, else_body) => {
-        let c = (@cost.CostModel::cost_of(ctx.cm, 0x04)).to_int64()
+        let c = @cost.CostModel::cost_of(ctx.cm, 0x04).to_int64()
         let base_in = match add_cost(acc, c) {
           Some(v) => v
           None => return FlowResult::Fail(BoundFail::Overflow)
@@ -485,7 +490,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
               Some(v) => v
               None => return FlowResult::Fail(BoundFail::Overflow)
             }
-            outward.push({ depth: b.depth - 1, cost: total })
+            outward.push({ depth: b.depth - 1, cost: total, })
           }
         }
         for b in e.brs {
@@ -497,7 +502,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
               Some(v) => v
               None => return FlowResult::Fail(BoundFail::Overflow)
             }
-            outward.push({ depth: b.depth - 1, cost: total })
+            outward.push({ depth: b.depth - 1, cost: total, })
           }
         }
         for b in outward {
@@ -562,7 +567,11 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
     }
   }
   FlowResult::Ok({
-    fall: if live { Some((acc, acc_imp)) } else { None },
+    fall: if live {
+      Some((acc, acc_imp))
+    } else {
+      None
+    },
     brs,
     ret,
     unreach,
@@ -572,7 +581,7 @@ fn seq_flow(ctx : BCtx, items : Array[Tree]) -> FlowResult {
 
 ///|
 /// 取分支目标深度。
-fn br_depth(instr : @wasm.Instr) -> Int {
+fn br_depth(instr : @wasm.Instr) -> Int32 {
   match instr.imm {
     @wasm.Imm::Idx(k) => k
     _ => 0
@@ -584,18 +593,17 @@ fn br_depth(instr : @wasm.Instr) -> Int {
 fn oracle_instr_cost(ctx : BCtx, instr : @wasm.Instr) -> Int64 {
   if instr.opcode == 0x10 {
     match instr.imm {
-      @wasm.Imm::Idx(idx) => {
+      @wasm.Imm::Idx(idx) =>
         if idx < ctx.imported {
-          (ctx.cm.import_call_cost).to_int64()
+          ctx.cm.import_call_cost.to_int64()
         } else {
-          (@cost.CostModel::cost_of(ctx.cm, 0x10)).to_int64()
+          @cost.CostModel::cost_of(ctx.cm, 0x10).to_int64()
         }
-      }
-      _ => (@cost.CostModel::cost_of(ctx.cm, 0x10)).to_int64()
+      _ => @cost.CostModel::cost_of(ctx.cm, 0x10).to_int64()
     }
   } else {
     // 含动态指令的常数部分（table.grow / table.fill 的固定 100）。
-    (@cost.CostModel::segment_cost(ctx.cm, instr.opcode)).to_int64()
+    @cost.CostModel::segment_cost(ctx.cm, instr.opcode).to_int64()
   }
 }
 
@@ -604,7 +612,7 @@ fn oracle_instr_cost(ctx : BCtx, instr : @wasm.Instr) -> Int64 {
 ///
 /// `table.grow` / `table.fill` 不在此列：cost-v1 给它们是常数 100，
 /// 已由 `segment_cost` 并入静态累计。
-fn is_dynamic(code : Int) -> Bool {
+fn is_dynamic(code : Int32) -> Bool {
   match code {
     0x40 | 0xFC08 | 0xFC0A | 0xFC0B | 0xFC0C | 0xFC0E => true
     _ => false
@@ -621,17 +629,17 @@ fn is_dynamic(code : Int) -> Bool {
 pub fn enumerate_bound(
   m : @wasm.Module,
   cm : @cost.CostModel,
-  fi : Int,
+  fi : Int32,
 ) -> Int64? {
   if fi < 0 || fi >= m.codes.length() {
     return None
   }
-  let tree = build_tree(m.codes[fi].instrs) catch {
+  let tree = try build_tree(m.codes[fi].instrs) catch {
     _ => return None
   } noraise {
     t => t
   }
-  let result = walk_paths(tree, [0L], cm, [true]) catch {
+  let result = try walk_paths(tree, [0L], cm, [true]) catch {
     _ => None
   } noraise {
     ps => {
@@ -673,7 +681,7 @@ fn walk_paths(
         if is_dynamic(code) || (code >= 0x10 && code <= 0x15) {
           raise EnumerateUnsupported
         }
-        let c = (@cost.CostModel::segment_cost(cm, code)).to_int64()
+        let c = @cost.CostModel::segment_cost(cm, code).to_int64()
         if code == 0x0C || code == 0x0E {
           // br / br_table 与深层转移不在子集内
           raise EnumerateUnsupported
@@ -732,7 +740,7 @@ fn walk_paths(
         cur = walk_paths(body, cur, cm, ok)
       }
       Tree::If(_instr_i, then_body, else_body) => {
-        let c = (@cost.CostModel::cost_of(cm, 0x04)).to_int64()
+        let c = @cost.CostModel::cost_of(cm, 0x04).to_int64()
         let base : Array[Int64] = []
         for p in cur {
           let np = match add_cost(p, c) {

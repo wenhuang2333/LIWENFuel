@@ -16,21 +16,37 @@ fn write_temp(name : String, data : Bytes) -> String raise {
 /// 构造 `() -> i32` 的模块，函数体由给定字节定义，导出 `run`。
 fn module_i32(body : Bytes) -> Bytes {
   let res : Array[Byte] = []
-  for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() { res.push(b) }
-  for b in b"\x01\x05\x01\x60\x00\x01\x7f".to_array() { res.push(b) }
-  for b in b"\x03\x02\x01\x00".to_array() { res.push(b) }
+  for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() {
+    res.push(b)
+  }
+  for b in b"\x01\x05\x01\x60\x00\x01\x7f".to_array() {
+    res.push(b)
+  }
+  for b in b"\x03\x02\x01\x00".to_array() {
+    res.push(b)
+  }
   let nm = @utf8.encode("run")
   let ep : Array[Byte] = [b'\x01']
-  for b in @wasm.encode_uleb32(nm.length().reinterpret_as_uint()).to_array() { ep.push(b) }
-  for b in nm.to_array() { ep.push(b) }
+  for b in @wasm.encode_uleb32(nm.length().reinterpret_as_uint()).to_array() {
+    ep.push(b)
+  }
+  for b in nm.to_array() {
+    ep.push(b)
+  }
   ep.push(b'\x00')
   ep.push(b'\x00')
   push_section(res, 7, ep)
   let fb : Array[Byte] = [b'\x00']
-  for b in body.to_array() { fb.push(b) }
+  for b in body.to_array() {
+    fb.push(b)
+  }
   let cp : Array[Byte] = [b'\x01']
-  for b in @wasm.encode_uleb32(fb.length().reinterpret_as_uint()).to_array() { cp.push(b) }
-  for b in fb { cp.push(b) }
+  for b in @wasm.encode_uleb32(fb.length().reinterpret_as_uint()).to_array() {
+    cp.push(b)
+  }
+  for b in fb {
+    cp.push(b)
+  }
   push_section(res, 10, cp)
   Bytes::from_array(res)
 }
@@ -131,21 +147,37 @@ async test "T6 infinite loop traps after metering" {
       let eng = @engine.ProcessEngine::new(exe)
       // () -> () ; loop br 0 end end
       let res : Array[Byte] = []
-      for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() { res.push(b) }
-      for b in b"\x01\x04\x01\x60\x00\x00".to_array() { res.push(b) }
-      for b in b"\x03\x02\x01\x00".to_array() { res.push(b) }
+      for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() {
+        res.push(b)
+      }
+      for b in b"\x01\x04\x01\x60\x00\x00".to_array() {
+        res.push(b)
+      }
+      for b in b"\x03\x02\x01\x00".to_array() {
+        res.push(b)
+      }
       let nm = @utf8.encode("run")
       let ep : Array[Byte] = [b'\x01']
-      for b in @wasm.encode_uleb32(nm.length().reinterpret_as_uint()).to_array() { ep.push(b) }
-      for b in nm.to_array() { ep.push(b) }
+      for b in @wasm.encode_uleb32(nm.length().reinterpret_as_uint()).to_array() {
+        ep.push(b)
+      }
+      for b in nm.to_array() {
+        ep.push(b)
+      }
       ep.push(b'\x00')
       ep.push(b'\x00')
       push_section(res, 7, ep)
       let fb : Array[Byte] = [b'\x00']
-      for b in b"\x03\x40\x0c\x00\x0b\x0b".to_array() { fb.push(b) }
+      for b in b"\x03\x40\x0c\x00\x0b\x0b".to_array() {
+        fb.push(b)
+      }
       let cp : Array[Byte] = [b'\x01']
-      for b in @wasm.encode_uleb32(fb.length().reinterpret_as_uint()).to_array() { cp.push(b) }
-      for b in fb { cp.push(b) }
+      for b in @wasm.encode_uleb32(fb.length().reinterpret_as_uint()).to_array() {
+        cp.push(b)
+      }
+      for b in fb {
+        cp.push(b)
+      }
       push_section(res, 10, cp)
       let input = Bytes::from_array(res)
       let cfg = @instrument.Config::{

@@ -3,7 +3,10 @@
 
 ///|
 /// 断言两个字符串数组逐项相等。
-fn t_assert_passes(actual : Array[String], expected : Array[String]) -> Unit raise {
+fn t_assert_passes(
+  actual : Array[String],
+  expected : Array[String],
+) -> Unit raise {
   assert_eq(actual.length(), expected.length())
   let mut i = 0
   while i < actual.length() {
@@ -15,13 +18,9 @@ fn t_assert_passes(actual : Array[String], expected : Array[String]) -> Unit rai
 ///|
 test "default_lfs2 enables the canonical pass order" {
   let p = @policy.PolicySpec::default_lfs2()
-  t_assert_passes(
-    p.enabled_passes(),
-    [
-      "capability", "nan", "mem_quota", "table_quota", "stack_depth", "fuel",
-      "opt_coalesce",
-    ],
-  )
+  t_assert_passes(p.enabled_passes(), [
+    "capability", "nan", "mem_quota", "table_quota", "stack_depth", "fuel", "opt_coalesce",
+  ])
 }
 
 ///|
@@ -87,15 +86,15 @@ test "invalid JSON is rejected" {
 
 ///|
 test "unknown keys are rejected" {
-  let text =
-    "{\"schema_version\":\"policy-v1\",\"mystery\":true}"
+  let text = "{\"schema_version\":\"policy-v1\",\"mystery\":true}"
   let err = try @policy.parse_policy_json(text) catch {
     e => e
   } noraise {
     _ => abort("expected parse failure")
   }
   match err {
-    @policy.PolicyError::InvalidPolicy(msg) => assert_true(msg.contains("mystery"))
+    @policy.PolicyError::InvalidPolicy(msg) =>
+      assert_true(msg.contains("mystery"))
     _ => abort("wrong error variant")
   }
 }
@@ -109,15 +108,15 @@ test "unsupported schema version is rejected" {
     _ => abort("expected parse failure")
   }
   match err {
-    @policy.PolicyError::InvalidPolicy(msg) => assert_true(msg.contains("policy-v2"))
+    @policy.PolicyError::InvalidPolicy(msg) =>
+      assert_true(msg.contains("policy-v2"))
     _ => abort("wrong error variant")
   }
 }
 
 ///|
 test "optional dimensions may be null or absent" {
-  let text =
-    "{\"schema_version\":\"policy-v1\",\"fuel\":null,\"memory_quota\":null}"
+  let text = "{\"schema_version\":\"policy-v1\",\"fuel\":null,\"memory_quota\":null}"
   let p = @policy.parse_policy_json(text)
   match p.fuel {
     Some(_) => abort("fuel should be none")
@@ -132,8 +131,7 @@ test "optional dimensions may be null or absent" {
 
 ///|
 test "single-dimension policies list only their passes" {
-  let text =
-    "{\"schema_version\":\"policy-v1\",\"stack_depth\":{\"mode\":\"weighted_frame\"," +
+  let text = "{\"schema_version\":\"policy-v1\",\"stack_depth\":{\"mode\":\"weighted_frame\"," +
     "\"max_limit\":16384,\"elide_leaf\":true}}"
   let p = @policy.parse_policy_json(text)
   let passes = @policy.enabled_passes_canonical(p)
@@ -152,8 +150,7 @@ test "single-dimension policies list only their passes" {
 ///|
 /// TR-06 / CV-17 回归：拒绝负/零 max_segment_cost、负 start_fuel 与未知 enforcement。
 test "tr06/cv17: policy parser rejects out-of-range fuel values and bad enforcement" {
-  let bad_seg =
-    "{\"schema_version\":\"policy-v1\",\"fuel\":{\"enforcement\":\"strict\",\"start_fuel\":100,\"max_segment_cost\":-1}}"
+  let bad_seg = "{\"schema_version\":\"policy-v1\",\"fuel\":{\"enforcement\":\"strict\",\"start_fuel\":100,\"max_segment_cost\":-1}}"
   let e1 = try {
     let _ = @policy.parse_policy_json(bad_seg)
     false
@@ -164,8 +161,7 @@ test "tr06/cv17: policy parser rejects out-of-range fuel values and bad enforcem
     x => x
   }
   assert_true(e1)
-  let bad_enf =
-    "{\"schema_version\":\"policy-v1\",\"fuel\":{\"enforcement\":\"yolo\",\"start_fuel\":100,\"max_segment_cost\":8}}"
+  let bad_enf = "{\"schema_version\":\"policy-v1\",\"fuel\":{\"enforcement\":\"yolo\",\"start_fuel\":100,\"max_segment_cost\":8}}"
   let e2 = try {
     let _ = @policy.parse_policy_json(bad_enf)
     false
@@ -181,13 +177,11 @@ test "tr06/cv17: policy parser rejects out-of-range fuel values and bad enforcem
 ///|
 /// D-7 回归：max_coalesce_slack 超过 MAX_COALESCE_SLACK 必须被拒绝。
 test "d7: policy parser enforces MAX_COALESCE_SLACK upper bound" {
-  let ok_json =
-    "{\"schema_version\":\"policy-v1\",\"opt\":{\"coalesce\":true,\"max_coalesce_slack\":" +
+  let ok_json = "{\"schema_version\":\"policy-v1\",\"opt\":{\"coalesce\":true,\"max_coalesce_slack\":" +
     @policy.MAX_COALESCE_SLACK.to_string() +
     ",\"loop_consolidate\":true,\"leaf_stack_elision\":false,\"nan_lattice_elision\":false}}"
   let _ = @policy.parse_policy_json(ok_json)
-  let bad_json =
-    "{\"schema_version\":\"policy-v1\",\"opt\":{\"coalesce\":true,\"max_coalesce_slack\":" +
+  let bad_json = "{\"schema_version\":\"policy-v1\",\"opt\":{\"coalesce\":true,\"max_coalesce_slack\":" +
     (@policy.MAX_COALESCE_SLACK + 1L).to_string() +
     ",\"loop_consolidate\":true,\"leaf_stack_elision\":false,\"nan_lattice_elision\":false}}"
   let rejected = try {

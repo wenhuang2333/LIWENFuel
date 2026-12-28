@@ -75,15 +75,15 @@ pub fn GcCostSource::operand(self : GcCostSource) -> String {
 /// 一条 GC 成本规则。
 pub(all) struct GcCostRule {
   /// 0xFB 之后的子操作码
-  subopcode : Int
+  subopcode : Int32
   /// 规范助记符，与 `@wasm.gc_opcode_table()` 一致
   name : String
   /// 成本来源
   source : GcCostSource
   /// 静态基价，或动态公式的固定部分
-  base : Int
+  base : Int32
   /// 每个计价单位的增量
-  per_unit : Int
+  per_unit : Int32
   /// 计价单位：`none`、`element`、`field`
   unit : String
   /// 零长度口径：`charge-base` 或 `not-applicable`
@@ -122,7 +122,7 @@ pub fn GcCostRule::cost_for(self : GcCostRule, units : Int64) -> Int64? {
 
 ///|
 /// 构造一条静态规则。
-fn gc_static_rule(subopcode : Int, name : String, cost : Int) -> GcCostRule {
+fn gc_static_rule(subopcode : Int32, name : String, cost : Int32) -> GcCostRule {
   {
     subopcode,
     name,
@@ -140,11 +140,11 @@ fn gc_static_rule(subopcode : Int, name : String, cost : Int) -> GcCostRule {
 ///|
 /// 构造一条动态规则。
 fn gc_dynamic_rule(
-  subopcode : Int,
+  subopcode : Int32,
   name : String,
   source : GcCostSource,
-  base : Int,
-  per_unit : Int,
+  base : Int32,
+  per_unit : Int32,
 ) -> GcCostRule {
   {
     subopcode,
@@ -174,20 +174,68 @@ pub fn gc_cost_rules() -> Array[GcCostRule] {
     gc_static_rule(0x03, "struct.get_s", 1),
     gc_static_rule(0x04, "struct.get_u", 1),
     gc_static_rule(0x05, "struct.set", 1),
-    gc_dynamic_rule(0x06, "array.new", GcCostSource::OperandLength("length"), 3, 1),
-    gc_dynamic_rule(0x07, "array.new_default", GcCostSource::OperandLength("length"), 3, 1),
+    gc_dynamic_rule(
+      0x06,
+      "array.new",
+      GcCostSource::OperandLength("length"),
+      3,
+      1,
+    ),
+    gc_dynamic_rule(
+      0x07,
+      "array.new_default",
+      GcCostSource::OperandLength("length"),
+      3,
+      1,
+    ),
     gc_dynamic_rule(0x08, "array.new_fixed", GcCostSource::ImmediateCount, 3, 1),
-    gc_dynamic_rule(0x09, "array.new_data", GcCostSource::OperandLength("length"), 3, 1),
-    gc_dynamic_rule(0x0A, "array.new_elem", GcCostSource::OperandLength("length"), 3, 1),
+    gc_dynamic_rule(
+      0x09,
+      "array.new_data",
+      GcCostSource::OperandLength("length"),
+      3,
+      1,
+    ),
+    gc_dynamic_rule(
+      0x0A,
+      "array.new_elem",
+      GcCostSource::OperandLength("length"),
+      3,
+      1,
+    ),
     gc_static_rule(0x0B, "array.get", 1),
     gc_static_rule(0x0C, "array.get_s", 1),
     gc_static_rule(0x0D, "array.get_u", 1),
     gc_static_rule(0x0E, "array.set", 1),
     gc_static_rule(0x0F, "array.len", 1),
-    gc_dynamic_rule(0x10, "array.fill", GcCostSource::OperandLength("count"), 3, 1),
-    gc_dynamic_rule(0x11, "array.copy", GcCostSource::OperandLength("length"), 3, 1),
-    gc_dynamic_rule(0x12, "array.init_data", GcCostSource::OperandLength("length"), 3, 1),
-    gc_dynamic_rule(0x13, "array.init_elem", GcCostSource::OperandLength("length"), 3, 1),
+    gc_dynamic_rule(
+      0x10,
+      "array.fill",
+      GcCostSource::OperandLength("count"),
+      3,
+      1,
+    ),
+    gc_dynamic_rule(
+      0x11,
+      "array.copy",
+      GcCostSource::OperandLength("length"),
+      3,
+      1,
+    ),
+    gc_dynamic_rule(
+      0x12,
+      "array.init_data",
+      GcCostSource::OperandLength("length"),
+      3,
+      1,
+    ),
+    gc_dynamic_rule(
+      0x13,
+      "array.init_elem",
+      GcCostSource::OperandLength("length"),
+      3,
+      1,
+    ),
     gc_static_rule(0x14, "ref.test", 2),
     gc_static_rule(0x15, "ref.test null", 2),
     gc_static_rule(0x16, "ref.cast", 2),
@@ -222,7 +270,7 @@ pub fn gc_cost_rules_v2() -> Array[GcCostRule] {
 
 ///|
 /// 按子操作码查找规则；目录外返回 `None`。
-pub fn gc_cost_rule(subopcode : Int) -> GcCostRule? {
+pub fn gc_cost_rule(subopcode : Int32) -> GcCostRule? {
   for rule in gc_cost_rules() {
     if rule.subopcode == subopcode {
       return Some(rule)
@@ -249,7 +297,7 @@ pub fn gc_cost_rules_for_profile(
 
 ///|
 /// 在 `gc-cost-v1` 的四条规则中查找；目录外返回 `None`。
-pub fn gc_cost_rule_v1(subopcode : Int) -> GcCostRule? {
+pub fn gc_cost_rule_v1(subopcode : Int32) -> GcCostRule? {
   for rule in gc_cost_rules_v1() {
     if rule.subopcode == subopcode {
       return Some(rule)
@@ -279,9 +327,9 @@ pub(all) struct GcCostModelReport {
   cost_model : String
   status : String
   core_cost_model : String
-  total_instructions : Int
-  defined_rules : Int
-  receipt_ready_rules : Int
+  total_instructions : Int32
+  defined_rules : Int32
+  receipt_ready_rules : Int32
   ledgers : Array[String]
   host_recorded : Array[String]
   rules : Array[GcCostRule]
@@ -356,7 +404,7 @@ pub fn gc_cost_model_report_for_profile(
 }
 
 ///|
-fn gc_cost_ready_count(rules : Array[GcCostRule]) -> Int {
+fn gc_cost_ready_count(rules : Array[GcCostRule]) -> Int32 {
   let mut ready = 0
   for rule in rules {
     if rule.receipt_ready {
@@ -372,19 +420,13 @@ fn gc_cost_model_report_for(
   cost_model : String,
   status : String,
   rules : Array[GcCostRule],
-  total_instructions : Int,
+  total_instructions : Int32,
 ) -> GcCostModelReport {
   let ledgers = gc_cost_ledgers()
   let host_recorded = gc_cost_host_recorded()
   let ready = gc_cost_ready_count(rules)
   let canonical = gc_cost_canonical(
-    profile_version,
-    cost_model,
-    status,
-    rules,
-    ledgers,
-    host_recorded,
-    total_instructions,
+    profile_version, cost_model, status, rules, ledgers, host_recorded, total_instructions,
     ready,
   )
   {
@@ -411,8 +453,8 @@ fn gc_cost_canonical(
   rules : Array[GcCostRule],
   ledgers : Array[String],
   host_recorded : Array[String],
-  total_instructions : Int,
-  ready : Int,
+  total_instructions : Int32,
+  ready : Int32,
 ) -> String {
   let b = StringBuilder()
   b.write_string(GC_COST_MODEL_SCHEMA_VERSION + "\n")
@@ -466,7 +508,9 @@ pub fn GcCostModelReport::to_json(self : GcCostModelReport) -> String {
   let b = StringBuilder()
   b.write_string("{\n")
   b.write_string("  \"schema_version\": " + json_q(self.schema_version) + ",\n")
-  b.write_string("  \"profile_version\": " + json_q(self.profile_version) + ",\n")
+  b.write_string(
+    "  \"profile_version\": " + json_q(self.profile_version) + ",\n",
+  )
   b.write_string("  \"cost_model\": " + json_q(self.cost_model) + ",\n")
   b.write_string("  \"status\": " + json_q(self.status) + ",\n")
   b.write_string(

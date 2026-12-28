@@ -49,7 +49,10 @@ pub fn parse_i64_checked(s : String) -> Int64? {
 pub fn parse_i64(s : String) -> Int64 raise UsageError {
   match parse_i64_checked(s) {
     Some(v) => v
-    None => raise UsageError("invalid i64 (not a decimal integer or out of range): " + s)
+    None =>
+      raise UsageError(
+        "invalid i64 (not a decimal integer or out of range): " + s,
+      )
   }
 }
 

@@ -27,7 +27,10 @@ test "manifest identities are distinct by kind and id, bound to authoritative di
   assert_eq(by_id("dynamic_cost", "cost-v1"), rs.dynamic_cost_sha256)
   assert_eq(by_id("enforcement_policy", "LFS-1"), rs.policy_sha256)
   assert_eq(by_id("core_abi", rs.abi_version), rs.abi_sha256)
-  assert_eq(by_id("feature_profile", rs.profile_version), rs.support_profile_sha256)
+  assert_eq(
+    by_id("feature_profile", rs.profile_version),
+    rs.support_profile_sha256,
+  )
   assert_eq(by_id("ruleset", "ruleset-v1"), rs.ruleset_sha256)
   assert_eq(
     by_id("metering_layout", "metering-layout-v1"),
@@ -84,23 +87,14 @@ test "manifest lists public formats and verification levels" {
     assert_false(ids.contains(item.id))
     ids.push(item.id)
   }
-  for want in [
-    "contract-description-v1",
-    "canonical-abi-map-v1",
-    "proof-gate-policy-v1",
-    "component-receipt-v1",
-    "component-graph-v1",
-    "component-graph-diff-v1",
-    "gc-reference-receipt-check-v1",
-    "provenance-statement-v1",
-    "invocation-context-report-v1",
-    "future-context-report-v1",
-    "stream-context-report-v1",
-    "liwenfuel-proof-v1",
-    "gc-profile-v1",
-    "gc-metering-plan-v1",
-    "gc-plan-check-v1",
-  ] {
+  for
+    want in [
+      "contract-description-v1", "canonical-abi-map-v1", "proof-gate-policy-v1",
+      "component-receipt-v1", "component-graph-v1", "component-graph-diff-v1", "gc-reference-receipt-check-v1",
+      "provenance-statement-v1", "invocation-context-report-v1", "future-context-report-v1",
+      "stream-context-report-v1", "liwenfuel-proof-v1", "gc-profile-v1", "gc-metering-plan-v1",
+      "gc-plan-check-v1",
+    ] {
     assert_true(ids.contains(want))
   }
   assert_eq(m.verification_levels[3].id, "V4")
@@ -139,7 +133,9 @@ test "manifest JSON binds the same digest" {
   let m = @identity.identity_manifest()
   let json = m.to_json()
   assert_true(json.contains("\"schema_version\": \"identity-manifest-v1\""))
-  assert_true(json.contains("\"manifest_sha256\": \"" + m.manifest_sha256 + "\""))
+  assert_true(
+    json.contains("\"manifest_sha256\": \"" + m.manifest_sha256 + "\""),
+  )
   assert_true(json.has_suffix("}\n"))
   assert_eq(m.to_json(), json)
 }

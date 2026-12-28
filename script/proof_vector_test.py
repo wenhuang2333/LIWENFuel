@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Replay the public Coverage/Bound proof vector pack.
 
-`docs/vectors/proof/vector-pack-v1.json` fixes small modules, proof objects,
+`tests/vectors/proof/vector-pack-v1.json` fixes small modules, proof objects,
 and expected check results. This runner is read-only with respect to the
 repository: it materialises the pack's modules and proofs in a temporary
 directory and asks the independent checker to replay each case. A positive
@@ -20,7 +20,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PACK_PATH = ROOT / "docs/vectors/proof/vector-pack-v1.json"
+PACK_PATH = ROOT / "tests/vectors/proof/vector-pack-v1.json"
 CHECKER_CHECKS = 0
 
 

@@ -8,8 +8,8 @@
 ///|
 priv struct Gc2ShapeUse {
   kind : String
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
@@ -21,16 +21,17 @@ fn gc2_shape_skip_name(r : Gc2Reader) -> Unit raise @wasm.LfError {
   let bytes = r.bytes[bytes_start:r.pos].to_owned()
   // 导入名必须是合法 UTF-8；非法编码按畸形拒绝（与导出名处理一致）。
   let _ = @utf8.decode(bytes) catch {
-    _ => raise @wasm.LfError::Malformed(
-      "second GC scan: invalid UTF-8 name", start,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        "second GC scan: invalid UTF-8 name", start,
+      )
   }
 }
 
 ///|
 fn gc2_shape_record_heaptype(
   text : String,
-  offset : Int,
+  offset : Int32,
   uses : Array[Gc2ShapeUse],
 ) -> Unit {
   if text.has_prefix("type#") {
@@ -50,7 +51,7 @@ fn gc2_shape_record_heaptype(
         i = i + 1
       }
       if ok {
-        let item : Gc2ShapeUse = { kind: "heaptype", value, offset }
+        let item : Gc2ShapeUse = { kind: "heaptype", value, offset, }
         uses.push(item)
       }
     }
@@ -123,7 +124,7 @@ fn gc2_shape_push_typeidx(
 ) -> Unit raise @wasm.LfError {
   let at = r.pos
   let value = r.take_u32()
-  let item : Gc2ShapeUse = { kind: "typeidx-func", value, offset: at }
+  let item : Gc2ShapeUse = { kind: "typeidx-func", value, offset: at, }
   uses.push(item)
 }
 
@@ -133,7 +134,7 @@ fn gc2_shape_push_typeidx(
 fn gc2_shape_limits(
   r : Gc2Reader,
   table : Bool,
-) -> (Int, Int?, Int) raise @wasm.LfError {
+) -> (Int32, Int32?, Int32) raise @wasm.LfError {
   let start = r.pos
   let flags = r.take_byte()
   let max_flags = if table { 1 } else { 3 }
@@ -150,7 +151,7 @@ fn gc2_shape_limits(
     )
   }
   let min = r.take_u32()
-  let mut max : Int? = None
+  let mut max : Int32? = None
   if (flags & 1) != 0 {
     max = Some(r.take_u32())
   }
@@ -175,12 +176,14 @@ fn gc2_shape_globaltype(
   let start = r.pos
   let mutability = r.take_byte()
   if mutability != 0 && mutability != 1 {
-    raise @wasm.LfError::Malformed("second shape scan: bad global mutability", start)
+    raise @wasm.LfError::Malformed(
+      "second shape scan: bad global mutability", start,
+    )
   }
 }
 
 ///|
-fn gc2_shape_decimal(text : String) -> Int? {
+fn gc2_shape_decimal(text : String) -> Int32? {
   let bytes = @utf8.encode(text)
   if bytes.length() == 0 {
     return None
@@ -221,8 +224,12 @@ fn gc2_shape_const_expr(
     } else if opcode == 0xD0 {
       let (text, offset) = gc2_heaptype_text(r)
       gc2_shape_record_heaptype(text, offset, uses)
-    } else if opcode == 0x6A || opcode == 0x6B || opcode == 0x6C ||
-      opcode == 0x7C || opcode == 0x7D || opcode == 0x7E {
+    } else if opcode == 0x6A ||
+      opcode == 0x6B ||
+      opcode == 0x6C ||
+      opcode == 0x7C ||
+      opcode == 0x7D ||
+      opcode == 0x7E {
       // 扩展常量表达式：i32/i64 的 add/sub/mul，无立即数。
     } else if opcode == 0xFB {
       let sub = r.take_u32()
@@ -242,11 +249,7 @@ fn gc2_shape_const_expr(
         } else if imm.kind == "typeidx" {
           match gc2_shape_decimal(imm.value) {
             Some(value) =>
-              uses.push({
-                kind: "typeidx",
-                value,
-                offset: imm.offset,
-              })
+              uses.push({ kind: "typeidx", value, offset: imm.offset, })
             None => ()
           }
         }
@@ -317,8 +320,7 @@ fn gc2_shape_imports(
       raise @wasm.LfError::Unsupported("exception handling (tag import)", start)
     } else {
       match @wasm.import_kind_diagnostic(tag) {
-        Some(feature) =>
-          raise @wasm.LfError::Unsupported(feature, start)
+        Some(feature) => raise @wasm.LfError::Unsupported(feature, start)
         None =>
           raise @wasm.LfError::Malformed(
             "second shape scan: bad import kind", start,
@@ -340,7 +342,10 @@ fn gc2_shape_table_entry(
   if marker == 0x40 {
     let reserved = r.take_byte()
     if reserved != 0 {
-      raise @wasm.LfError::Malformed("second shape scan: bad table flags", r.pos - 1)
+      raise @wasm.LfError::Malformed(
+        "second shape scan: bad table flags",
+        r.pos - 1,
+      )
     }
     gc2_shape_tabletype(r, uses)
     gc2_shape_const_expr(r, uses)
@@ -389,7 +394,9 @@ fn gc2_shape_elements(
       gc2_shape_valtype(r, uses)
       gc2_shape_expr_vec(r, uses)
     } else {
-      raise @wasm.LfError::Malformed("second shape scan: bad element flags", start)
+      raise @wasm.LfError::Malformed(
+        "second shape scan: bad element flags", start,
+      )
     }
     i = i + 1
   }
@@ -398,7 +405,7 @@ fn gc2_shape_elements(
 ///|
 fn gc2_shape_code(
   r : Gc2Reader,
-  end : Int,
+  end : Int32,
   uses : Array[Gc2ShapeUse],
 ) -> Unit raise @wasm.LfError {
   let n = r.take_u32()
@@ -408,7 +415,9 @@ fn gc2_shape_code(
     let body_start = r.pos
     let body_end = body_start + size
     if body_end > end {
-      raise @wasm.LfError::Malformed("second shape scan: body exceeds section", body_start)
+      raise @wasm.LfError::Malformed(
+        "second shape scan: body exceeds section", body_start,
+      )
     }
     let groups = r.take_u32()
     let mut g = 0
@@ -421,7 +430,9 @@ fn gc2_shape_code(
       g = g + 1
     }
     if r.pos > body_end {
-      raise @wasm.LfError::Malformed("second shape scan: locals exceed body", body_start)
+      raise @wasm.LfError::Malformed(
+        "second shape scan: locals exceed body", body_start,
+      )
     }
     r.pos = body_end
     body_index = body_index + 1
@@ -442,7 +453,10 @@ fn gc2_shape_scan(bytes : Bytes) -> Array[Gc2ShapeUse] raise @wasm.LfError {
   if magic0 != 0x00 || magic1 != 0x61 || magic2 != 0x73 || magic3 != 0x6D {
     raise @wasm.LfError::Malformed("second shape scan: bad magic", 0)
   }
-  let version = r.take_byte() | (r.take_byte() << 8) | (r.take_byte() << 16) | (r.take_byte() << 24)
+  let version = r.take_byte() |
+    (r.take_byte() << 8) |
+    (r.take_byte() << 16) |
+    (r.take_byte() << 24)
   if version != 1 {
     raise @wasm.LfError::Malformed("second shape scan: unsupported version", 4)
   }
@@ -460,7 +474,9 @@ fn gc2_shape_scan(bytes : Bytes) -> Array[Gc2ShapeUse] raise @wasm.LfError {
     let payload_start = r.pos
     let payload_end = payload_start + size
     if payload_end > bytes.length() {
-      raise @wasm.LfError::Malformed("second shape scan: section exceeds module", section_start)
+      raise @wasm.LfError::Malformed(
+        "second shape scan: section exceeds module", section_start,
+      )
     }
     if id == 0 {
       r.pos = payload_end
@@ -472,17 +488,23 @@ fn gc2_shape_scan(bytes : Bytes) -> Array[Gc2ShapeUse] raise @wasm.LfError {
       )
     }
     if id < 1 || id > 12 {
-      raise @wasm.LfError::Malformed("second shape scan: unknown section", section_start)
+      raise @wasm.LfError::Malformed(
+        "second shape scan: unknown section", section_start,
+      )
     }
     if id == 2 {
       if saw_import {
-        raise @wasm.LfError::Malformed("second shape scan: duplicate import section", section_start)
+        raise @wasm.LfError::Malformed(
+          "second shape scan: duplicate import section", section_start,
+        )
       }
       saw_import = true
       gc2_shape_imports(r, uses)
     } else if id == 3 {
       if saw_function {
-        raise @wasm.LfError::Malformed("second shape scan: duplicate function section", section_start)
+        raise @wasm.LfError::Malformed(
+          "second shape scan: duplicate function section", section_start,
+        )
       }
       saw_function = true
       let n = r.take_u32()
@@ -493,7 +515,9 @@ fn gc2_shape_scan(bytes : Bytes) -> Array[Gc2ShapeUse] raise @wasm.LfError {
       }
     } else if id == 4 {
       if saw_table {
-        raise @wasm.LfError::Malformed("second shape scan: duplicate table section", section_start)
+        raise @wasm.LfError::Malformed(
+          "second shape scan: duplicate table section", section_start,
+        )
       }
       saw_table = true
       let n = r.take_u32()
@@ -504,7 +528,9 @@ fn gc2_shape_scan(bytes : Bytes) -> Array[Gc2ShapeUse] raise @wasm.LfError {
       }
     } else if id == 6 {
       if saw_global {
-        raise @wasm.LfError::Malformed("second shape scan: duplicate global section", section_start)
+        raise @wasm.LfError::Malformed(
+          "second shape scan: duplicate global section", section_start,
+        )
       }
       saw_global = true
       let n = r.take_u32()
@@ -516,13 +542,17 @@ fn gc2_shape_scan(bytes : Bytes) -> Array[Gc2ShapeUse] raise @wasm.LfError {
       }
     } else if id == 9 {
       if saw_element {
-        raise @wasm.LfError::Malformed("second shape scan: duplicate element section", section_start)
+        raise @wasm.LfError::Malformed(
+          "second shape scan: duplicate element section", section_start,
+        )
       }
       saw_element = true
       gc2_shape_elements(r, uses)
     } else if id == 10 {
       if saw_code {
-        raise @wasm.LfError::Malformed("second shape scan: duplicate code section", section_start)
+        raise @wasm.LfError::Malformed(
+          "second shape scan: duplicate code section", section_start,
+        )
       }
       saw_code = true
       gc2_shape_code(r, payload_end, uses)
@@ -530,7 +560,10 @@ fn gc2_shape_scan(bytes : Bytes) -> Array[Gc2ShapeUse] raise @wasm.LfError {
       r.pos = payload_end
     }
     if r.pos != payload_end {
-      raise @wasm.LfError::Malformed("second shape scan: trailing section bytes", r.pos)
+      raise @wasm.LfError::Malformed(
+        "second shape scan: trailing section bytes",
+        r.pos,
+      )
     }
   }
   uses
@@ -540,9 +573,9 @@ fn gc2_shape_scan(bytes : Bytes) -> Array[Gc2ShapeUse] raise @wasm.LfError {
 /// 第二实现的一个活动元素段声明：目标表索引、声明类型与表索引字段
 /// （flags 2/6）或段起始（flags 0/4）的偏移。
 priv struct Gc2ElementDecl {
-  table_index : Int
+  table_index : Int32
   element_type : String
-  offset : Int
+  offset : Int32
 }
 
 ///|
@@ -551,13 +584,15 @@ priv struct Gc2TableDecl {
   element_type : String
   imported : Bool
   has_init : Bool
-  offset : Int
+  offset : Int32
 }
 
 ///|
 /// 第二实现独立扫描模块表声明：导入表在前、定义表在后，记录是否带
 /// 初始化表达式。
-fn gc2_scan_table_decls(bytes : Bytes) -> Array[Gc2TableDecl] raise @wasm.LfError {
+fn gc2_scan_table_decls(
+  bytes : Bytes,
+) -> Array[Gc2TableDecl] raise @wasm.LfError {
   if bytes.length() > @wasm.MAX_MODULE_BYTES {
     raise @wasm.LfError::LimitExceeded("module size")
   }
@@ -569,7 +604,10 @@ fn gc2_scan_table_decls(bytes : Bytes) -> Array[Gc2TableDecl] raise @wasm.LfErro
   if magic0 != 0x00 || magic1 != 0x61 || magic2 != 0x73 || magic3 != 0x6D {
     raise @wasm.LfError::Malformed("second shape scan: bad magic", 0)
   }
-  let version = r.take_byte() | (r.take_byte() << 8) | (r.take_byte() << 16) | (r.take_byte() << 24)
+  let version = r.take_byte() |
+    (r.take_byte() << 8) |
+    (r.take_byte() << 16) |
+    (r.take_byte() << 24)
   if version != 1 {
     raise @wasm.LfError::Malformed("second shape scan: unsupported version", 4)
   }
@@ -581,7 +619,9 @@ fn gc2_scan_table_decls(bytes : Bytes) -> Array[Gc2TableDecl] raise @wasm.LfErro
     let payload_start = r.pos
     let payload_end = payload_start + size
     if payload_end > bytes.length() {
-      raise @wasm.LfError::Malformed("second shape scan: section exceeds module", section_start)
+      raise @wasm.LfError::Malformed(
+        "second shape scan: section exceeds module", section_start,
+      )
     }
     if id == 0 {
       r.pos = payload_end
@@ -593,7 +633,9 @@ fn gc2_scan_table_decls(bytes : Bytes) -> Array[Gc2TableDecl] raise @wasm.LfErro
       )
     }
     if id < 1 || id > 12 {
-      raise @wasm.LfError::Malformed("second shape scan: unknown section", section_start)
+      raise @wasm.LfError::Malformed(
+        "second shape scan: unknown section", section_start,
+      )
     }
     if id == 2 {
       gc2_shape_import_table_decls(r, tables)
@@ -646,8 +688,7 @@ fn gc2_shape_import_table_decls(
       raise @wasm.LfError::Unsupported("exception handling (tag import)", start)
     } else {
       match @wasm.import_kind_diagnostic(tag) {
-        Some(feature) =>
-          raise @wasm.LfError::Unsupported(feature, start)
+        Some(feature) => raise @wasm.LfError::Unsupported(feature, start)
         None =>
           raise @wasm.LfError::Malformed(
             "second shape scan: bad import kind", start,
@@ -698,17 +739,17 @@ fn gc2_shape_defined_table_decls(
 ///|
 /// 第二实现的一条 `ref.func` 使用：函数索引与操作码首字节的模块绝对偏移。
 priv struct Gc2RefFuncUse {
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
 /// 第二实现的一条常量表达式 `global.get`：全局索引、立即数字节偏移与
 /// 该位置可见的全局索引空间大小。
 priv struct Gc2ConstGlobalUse {
-  value : Int
-  offset : Int
-  available : Int
+  value : Int32
+  offset : Int32
+  available : Int32
 }
 
 ///|
@@ -716,16 +757,16 @@ priv struct Gc2ConstGlobalUse {
 priv struct Gc2ConstTypeUse {
   expected : String
   actual : String
-  pushed : Int
+  pushed : Int32
   known : Bool
-  offset : Int
+  offset : Int32
 }
 
 ///|
 /// 第二实现记录的一条活动数据段内存索引与标志立即数偏移。
 priv struct Gc2DataMemoryUse {
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
 }
 
 ///|
@@ -733,10 +774,10 @@ priv struct Gc2DataMemoryUse {
 /// `function`、`table`、`memory`、`global` 或 `tag`。
 priv struct Gc2ExportUse {
   kind : String
-  value : Int
-  offset : Int
+  value : Int32
+  offset : Int32
   name : String
-  name_offset : Int
+  name_offset : Int32
 }
 
 ///|
@@ -744,9 +785,9 @@ priv struct Gc2ExportUse {
 /// （仅在声明 max 时存在）与 limits 标志字节的模块绝对偏移。
 priv struct Gc2LimitUse {
   kind : String
-  min : Int
-  max : Int?
-  offset : Int
+  min : Int32
+  max : Int32?
+  offset : Int32
 }
 
 ///|
@@ -755,18 +796,18 @@ priv struct Gc2LimitUse {
 /// 导出项的目标索引、start 节入口、由导出或元素段声明的函数索引集合，
 /// 以及常量表达式中的 `ref.func`、`global.get` 与结果类型使用。
 priv struct Gc2RefFuncScope {
-  func_count : Int
-  func_types : Array[Int]
-  global_count : Int
+  func_count : Int32
+  func_types : Array[Int32]
+  global_count : Int32
   global_mutable : Array[Bool]
-  memory_count : Int
-  table_count : Int
+  memory_count : Int32
+  table_count : Int32
   limits : Array[Gc2LimitUse]
   export_uses : Array[Gc2ExportUse]
   data_memories : Array[Gc2DataMemoryUse]
-  start_index : Int?
-  start_offset : Int
-  declared : Array[Int]
+  start_index : Int32?
+  start_offset : Int32
+  declared : Array[Int32]
   const_uses : Array[Gc2RefFuncUse]
   elem_func_uses : Array[Gc2RefFuncUse]
   const_global_uses : Array[Gc2ConstGlobalUse]
@@ -779,7 +820,9 @@ priv struct Gc2RefFuncScope {
 /// 全局索引空间由导入全局与全局节条目组成；start 节记录入口函数索引
 /// 与立即数字节偏移；声明集合来自导出节的函数导出与元素段中的函数
 /// 引用；常量表达式中的 `ref.func` 只记录索引与偏移。
-fn gc2_scan_ref_func_scope(bytes : Bytes) -> Gc2RefFuncScope raise @wasm.LfError {
+fn gc2_scan_ref_func_scope(
+  bytes : Bytes,
+) -> Gc2RefFuncScope raise @wasm.LfError {
   if bytes.length() > @wasm.MAX_MODULE_BYTES {
     raise @wasm.LfError::LimitExceeded("module size")
   }
@@ -791,7 +834,10 @@ fn gc2_scan_ref_func_scope(bytes : Bytes) -> Gc2RefFuncScope raise @wasm.LfError
   if m0 != 0x00 || m1 != 0x61 || m2 != 0x73 || m3 != 0x6D {
     raise @wasm.LfError::Malformed("second GC scan: bad magic", 0)
   }
-  let version = r.take_byte() | (r.take_byte() << 8) | (r.take_byte() << 16) | (r.take_byte() << 24)
+  let version = r.take_byte() |
+    (r.take_byte() << 8) |
+    (r.take_byte() << 16) |
+    (r.take_byte() << 24)
   if version != 1 {
     raise @wasm.LfError::Malformed("second GC scan: unsupported version", 4)
   }
@@ -805,12 +851,12 @@ fn gc2_scan_ref_func_scope(bytes : Bytes) -> Gc2RefFuncScope raise @wasm.LfError
   let mut imported_global_count = 0
   let mut memory_count = 0
   let mut table_count = 0
-  let mut start_index : Int? = None
+  let mut start_index : Int32? = None
   let mut start_offset = 0
-  let func_types : Array[Int] = []
+  let func_types : Array[Int32] = []
   let global_mutable : Array[Bool] = []
   let global_types : Array[String] = []
-  let declared : Array[Int] = []
+  let declared : Array[Int32] = []
   let const_uses : Array[Gc2RefFuncUse] = []
   let elem_func_uses : Array[Gc2RefFuncUse] = []
   let const_global_uses : Array[Gc2ConstGlobalUse] = []
@@ -818,7 +864,7 @@ fn gc2_scan_ref_func_scope(bytes : Bytes) -> Gc2RefFuncScope raise @wasm.LfError
   let export_uses : Array[Gc2ExportUse] = []
   let data_memories : Array[Gc2DataMemoryUse] = []
   let limits : Array[Gc2LimitUse] = []
-  let mut data_count_declared : Int? = None
+  let mut data_count_declared : Int32? = None
   let mut data_count_offset = 0
   let mut data_segments = 0
   let mut data_present = false
@@ -844,7 +890,9 @@ fn gc2_scan_ref_func_scope(bytes : Bytes) -> Gc2RefFuncScope raise @wasm.LfError
       )
     }
     if id < 1 || id > 12 {
-      raise @wasm.LfError::Malformed("second GC scan: unknown section", section_start)
+      raise @wasm.LfError::Malformed(
+        "second GC scan: unknown section", section_start,
+      )
     }
     // 节序与重复检查：与 `section_rank` 同一规则，数据计数节在元素与
     // 代码之间；秩持平或回退即重复或乱序。
@@ -857,9 +905,9 @@ fn gc2_scan_ref_func_scope(bytes : Bytes) -> Gc2RefFuncScope raise @wasm.LfError
     }
     last_rank = rank
     if id == 2 {
-      let (imported_funcs, imported_globals, imported_memories,
-        imported_tables) =
-        gc2_ref_imports(r, func_types, global_mutable, global_types, limits)
+      let (imported_funcs, imported_globals, imported_memories, imported_tables) = gc2_ref_imports(
+        r, func_types, global_mutable, global_types, limits,
+      )
       func_count = func_count + imported_funcs
       global_count = global_count + imported_globals
       imported_global_count = imported_global_count + imported_globals
@@ -883,24 +931,23 @@ fn gc2_scan_ref_func_scope(bytes : Bytes) -> Gc2RefFuncScope raise @wasm.LfError
     } else if id == 4 {
       table_count = table_count +
         gc2_ref_tables(
-          r, declared, const_uses, const_global_uses, const_type_uses,
-          imported_global_count, func_types, global_types, limits,
+          r, declared, const_uses, const_global_uses, const_type_uses, imported_global_count,
+          func_types, global_types, limits,
         )
     } else if id == 5 {
       let n = r.take_u32()
       let mut i = 0
       while i < n {
         let (min, max, offset) = gc2_shape_limits(r, false)
-        limits.push({ kind: "memory", min, max, offset })
+        limits.push({ kind: "memory", min, max, offset, })
         i = i + 1
       }
       memory_count = memory_count + n
     } else if id == 6 {
       global_count = global_count +
         gc2_ref_globals(
-          r, declared, const_uses, global_mutable, global_types,
-          const_global_uses, const_type_uses, imported_global_count,
-          func_types,
+          r, declared, const_uses, global_mutable, global_types, const_global_uses,
+          const_type_uses, imported_global_count, func_types,
         )
     } else if id == 7 {
       gc2_ref_exports(r, declared, export_uses)
@@ -916,13 +963,13 @@ fn gc2_scan_ref_func_scope(bytes : Bytes) -> Gc2RefFuncScope raise @wasm.LfError
       start_offset = payload_start
     } else if id == 9 {
       gc2_ref_elements(
-        r, declared, const_uses, elem_func_uses, const_global_uses,
-        const_type_uses, global_count, func_types, global_types,
+        r, declared, const_uses, elem_func_uses, const_global_uses, const_type_uses,
+        global_count, func_types, global_types,
       )
     } else if id == 11 {
       data_segments = gc2_ref_data(
-        r, const_global_uses, const_type_uses, data_memories, global_count,
-        func_types, global_types,
+        r, const_global_uses, const_type_uses, data_memories, global_count, func_types,
+        global_types,
       )
       data_present = true
     } else if id == 12 {
@@ -933,7 +980,8 @@ fn gc2_scan_ref_func_scope(bytes : Bytes) -> Gc2RefFuncScope raise @wasm.LfError
     }
     if r.pos != payload_end {
       raise @wasm.LfError::Malformed(
-        "second GC scan: trailing section bytes", r.pos,
+        "second GC scan: trailing section bytes",
+        r.pos,
       )
     }
   }
@@ -941,13 +989,11 @@ fn gc2_scan_ref_func_scope(bytes : Bytes) -> Gc2RefFuncScope raise @wasm.LfError
     Some(declared) =>
       if !data_present && declared != 0 {
         raise @wasm.LfError::Malformed(
-          "second GC scan: data count is non-zero but data section is absent",
-          data_count_offset,
+          "second GC scan: data count is non-zero but data section is absent", data_count_offset,
         )
       } else if data_present && declared != data_segments {
         raise @wasm.LfError::Malformed(
-          "second GC scan: data count and data section length mismatch",
-          data_count_offset,
+          "second GC scan: data count and data section length mismatch", data_count_offset,
         )
       }
     None => ()
@@ -981,11 +1027,11 @@ fn gc2_scan_ref_func_scope(bytes : Bytes) -> Gc2RefFuncScope raise @wasm.LfError
 ///|
 fn gc2_ref_imports(
   r : Gc2Reader,
-  func_types : Array[Int],
+  func_types : Array[Int32],
   global_mutable : Array[Bool],
   global_types : Array[String],
   limits : Array[Gc2LimitUse],
-) -> (Int, Int, Int, Int) raise @wasm.LfError {
+) -> (Int32, Int32, Int32, Int32) raise @wasm.LfError {
   let n = r.take_u32()
   let mut funcs = 0
   let mut globals = 0
@@ -1003,11 +1049,11 @@ fn gc2_ref_imports(
     } else if tag == 1 {
       let _ = gc2_reftype_text(r)
       let (min, max, offset) = gc2_shape_limits(r, true)
-      limits.push({ kind: "table", min, max, offset })
+      limits.push({ kind: "table", min, max, offset, })
       tables = tables + 1
     } else if tag == 2 {
       let (min, max, offset) = gc2_shape_limits(r, false)
-      limits.push({ kind: "memory", min, max, offset })
+      limits.push({ kind: "memory", min, max, offset, })
       memories = memories + 1
     } else if tag == 3 {
       let uses : Array[Gc2ShapeUse] = []
@@ -1027,8 +1073,7 @@ fn gc2_ref_imports(
       raise @wasm.LfError::Unsupported("exception handling (tag import)", start)
     } else {
       match @wasm.import_kind_diagnostic(tag) {
-        Some(feature) =>
-          raise @wasm.LfError::Unsupported(feature, start)
+        Some(feature) => raise @wasm.LfError::Unsupported(feature, start)
         None =>
           raise @wasm.LfError::Malformed(
             "second GC scan: bad import kind", start,
@@ -1043,15 +1088,15 @@ fn gc2_ref_imports(
 ///|
 fn gc2_ref_tables(
   r : Gc2Reader,
-  declared : Array[Int],
+  declared : Array[Int32],
   const_uses : Array[Gc2RefFuncUse],
   const_global_uses : Array[Gc2ConstGlobalUse],
   const_type_uses : Array[Gc2ConstTypeUse],
-  available_globals : Int,
-  func_types : Array[Int],
+  available_globals : Int32,
+  func_types : Array[Int32],
   global_types : Array[String],
   limits : Array[Gc2LimitUse],
-) -> Int raise @wasm.LfError {
+) -> Int32 raise @wasm.LfError {
   let n = r.take_u32()
   let mut i = 0
   while i < n {
@@ -1071,14 +1116,13 @@ fn gc2_ref_tables(
     }
     let element_type = gc2_reftype_text(r)
     let (min, max, offset) = gc2_shape_limits(r, true)
-    limits.push({ kind: "table", min, max, offset })
+    limits.push({ kind: "table", min, max, offset, })
     if has_init {
       let uses : Array[Gc2ShapeUse] = []
       let before = const_uses.length()
       gc2_shape_ref_const_expr_typed(
-        r, uses, const_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, element_type,
-        "table initializer",
+        r, uses, const_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, element_type, "table initializer",
       )
       let mut j = before
       while j < const_uses.length() {
@@ -1094,15 +1138,15 @@ fn gc2_ref_tables(
 ///|
 fn gc2_ref_globals(
   r : Gc2Reader,
-  declared : Array[Int],
+  declared : Array[Int32],
   const_uses : Array[Gc2RefFuncUse],
   global_mutable : Array[Bool],
   global_types : Array[String],
   const_global_uses : Array[Gc2ConstGlobalUse],
   const_type_uses : Array[Gc2ConstTypeUse],
-  imported_global_count : Int,
-  func_types : Array[Int],
-) -> Int raise @wasm.LfError {
+  imported_global_count : Int32,
+  func_types : Array[Int32],
+) -> Int32 raise @wasm.LfError {
   let n = r.take_u32()
   let mut i = 0
   while i < n {
@@ -1119,8 +1163,15 @@ fn gc2_ref_globals(
     global_types.push(value_type)
     let before = const_uses.length()
     gc2_shape_ref_const_expr_typed(
-      r, uses, const_uses, const_global_uses, const_type_uses,
-      imported_global_count + i, func_types, global_types, value_type,
+      r,
+      uses,
+      const_uses,
+      const_global_uses,
+      const_type_uses,
+      imported_global_count + i,
+      func_types,
+      global_types,
+      value_type,
       "global initializer",
     )
     let mut j = before
@@ -1136,16 +1187,17 @@ fn gc2_ref_globals(
 ///|
 /// 第二实现的导出名读取：返回文本与长度前缀绝对偏移，非法 UTF-8 以
 /// `LF-E001` 拒绝。
-fn gc2_ref_name(r : Gc2Reader) -> (String, Int) raise @wasm.LfError {
+fn gc2_ref_name(r : Gc2Reader) -> (String, Int32) raise @wasm.LfError {
   let start = r.pos
   let n = r.take_u32()
   let bytes_start = r.pos
   r.take_bytes(n)
   let bytes = r.bytes[bytes_start:r.pos].to_owned()
   let text = @utf8.decode(bytes) catch {
-    _ => raise @wasm.LfError::Malformed(
-      "second GC scan: invalid UTF-8 export name", start,
-    )
+    _ =>
+      raise @wasm.LfError::Malformed(
+        "second GC scan: invalid UTF-8 export name", start,
+      )
   }
   (text, start)
 }
@@ -1153,7 +1205,7 @@ fn gc2_ref_name(r : Gc2Reader) -> (String, Int) raise @wasm.LfError {
 ///|
 fn gc2_ref_exports(
   r : Gc2Reader,
-  declared : Array[Int],
+  declared : Array[Int32],
   export_uses : Array[Gc2ExportUse],
 ) -> Unit raise @wasm.LfError {
   let n = r.take_u32()
@@ -1163,7 +1215,9 @@ fn gc2_ref_exports(
     let kind_off = r.pos
     let kind = r.take_byte()
     if kind == 4 {
-      raise @wasm.LfError::Unsupported("exception handling (tag export)", kind_off)
+      raise @wasm.LfError::Unsupported(
+        "exception handling (tag export)", kind_off,
+      )
     }
     if kind < 0 || kind > 4 {
       raise @wasm.LfError::Malformed(
@@ -1196,13 +1250,13 @@ fn gc2_ref_exports(
 ///|
 fn gc2_ref_elements(
   r : Gc2Reader,
-  declared : Array[Int],
+  declared : Array[Int32],
   const_uses : Array[Gc2RefFuncUse],
   elem_func_uses : Array[Gc2RefFuncUse],
   const_global_uses : Array[Gc2ConstGlobalUse],
   const_type_uses : Array[Gc2ConstTypeUse],
-  available_globals : Int,
-  func_types : Array[Int],
+  available_globals : Int32,
+  func_types : Array[Int32],
   global_types : Array[String],
 ) -> Unit raise @wasm.LfError {
   let n = r.take_u32()
@@ -1213,8 +1267,8 @@ fn gc2_ref_elements(
     let flags = r.take_u32()
     if flags == 0 {
       gc2_shape_ref_const_expr_typed(
-        r, uses, const_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, "i32", "element offset",
+        r, uses, const_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, "i32", "element offset",
       )
       gc2_ref_funcidx_vec(r, declared, elem_func_uses)
     } else if flags == 1 {
@@ -1223,8 +1277,8 @@ fn gc2_ref_elements(
     } else if flags == 2 {
       let _ = r.take_u32()
       gc2_shape_ref_const_expr_typed(
-        r, uses, const_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, "i32", "element offset",
+        r, uses, const_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, "i32", "element offset",
       )
       gc2_shape_elemkind(r)
       gc2_ref_funcidx_vec(r, declared, elem_func_uses)
@@ -1233,39 +1287,35 @@ fn gc2_ref_elements(
       gc2_ref_funcidx_vec(r, declared, elem_func_uses)
     } else if flags == 4 {
       gc2_shape_ref_const_expr_typed(
-        r, uses, const_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, "i32", "element offset",
+        r, uses, const_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, "i32", "element offset",
       )
       gc2_ref_expr_vec(
-        r, uses, declared, const_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, "(ref null func)",
-        "element expression",
+        r, uses, declared, const_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, "(ref null func)", "element expression",
       )
     } else if flags == 5 {
       let element_type = gc2_reftype_text(r)
       gc2_ref_expr_vec(
-        r, uses, declared, const_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, element_type,
-        "element expression",
+        r, uses, declared, const_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, element_type, "element expression",
       )
     } else if flags == 6 {
       let _ = r.take_u32()
       gc2_shape_ref_const_expr_typed(
-        r, uses, const_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, "i32", "element offset",
+        r, uses, const_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, "i32", "element offset",
       )
       let element_type = gc2_reftype_text(r)
       gc2_ref_expr_vec(
-        r, uses, declared, const_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, element_type,
-        "element expression",
+        r, uses, declared, const_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, element_type, "element expression",
       )
     } else if flags == 7 {
       let element_type = gc2_reftype_text(r)
       gc2_ref_expr_vec(
-        r, uses, declared, const_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, element_type,
-        "element expression",
+        r, uses, declared, const_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, element_type, "element expression",
       )
     } else {
       raise @wasm.LfError::Malformed(
@@ -1284,10 +1334,10 @@ fn gc2_ref_data(
   const_global_uses : Array[Gc2ConstGlobalUse],
   const_type_uses : Array[Gc2ConstTypeUse],
   data_memories : Array[Gc2DataMemoryUse],
-  available_globals : Int,
-  func_types : Array[Int],
+  available_globals : Int32,
+  func_types : Array[Int32],
   global_types : Array[String],
-) -> Int raise @wasm.LfError {
+) -> Int32 raise @wasm.LfError {
   let n = r.take_u32()
   let uses : Array[Gc2ShapeUse] = []
   let func_uses : Array[Gc2RefFuncUse] = []
@@ -1296,19 +1346,19 @@ fn gc2_ref_data(
     let flags_start = r.pos
     let flags = r.take_u32()
     if flags == 0 {
-      data_memories.push({ value: 0, offset: flags_start })
+      data_memories.push({ value: 0, offset: flags_start, })
       gc2_shape_ref_const_expr_typed(
-        r, uses, func_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, "i32", "data offset",
+        r, uses, func_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, "i32", "data offset",
       )
     } else if flags == 1 {
       ()
     } else if flags == 2 {
       let memory = r.take_u32()
-      data_memories.push({ value: memory, offset: flags_start })
+      data_memories.push({ value: memory, offset: flags_start, })
       gc2_shape_ref_const_expr_typed(
-        r, uses, func_uses, const_global_uses, const_type_uses,
-        available_globals, func_types, global_types, "i32", "data offset",
+        r, uses, func_uses, const_global_uses, const_type_uses, available_globals,
+        func_types, global_types, "i32", "data offset",
       )
     } else {
       raise @wasm.LfError::Malformed(
@@ -1325,7 +1375,7 @@ fn gc2_ref_data(
 ///|
 fn gc2_ref_funcidx_vec(
   r : Gc2Reader,
-  declared : Array[Int],
+  declared : Array[Int32],
   func_uses : Array[Gc2RefFuncUse],
 ) -> Unit raise @wasm.LfError {
   let n = r.take_u32()
@@ -1334,7 +1384,7 @@ fn gc2_ref_funcidx_vec(
     let at = r.pos
     let value = r.take_u32()
     declared.push(value)
-    func_uses.push({ value, offset: at })
+    func_uses.push({ value, offset: at, })
     i = i + 1
   }
 }
@@ -1343,12 +1393,12 @@ fn gc2_ref_funcidx_vec(
 fn gc2_ref_expr_vec(
   r : Gc2Reader,
   uses : Array[Gc2ShapeUse],
-  declared : Array[Int],
+  declared : Array[Int32],
   const_uses : Array[Gc2RefFuncUse],
   const_global_uses : Array[Gc2ConstGlobalUse],
   const_type_uses : Array[Gc2ConstTypeUse],
-  available_globals : Int,
-  func_types : Array[Int],
+  available_globals : Int32,
+  func_types : Array[Int32],
   global_types : Array[String],
   expected : String,
   position : String,
@@ -1358,8 +1408,8 @@ fn gc2_ref_expr_vec(
   while i < n {
     let before = const_uses.length()
     gc2_shape_ref_const_expr_typed(
-      r, uses, const_uses, const_global_uses, const_type_uses,
-      available_globals, func_types, global_types, expected, position,
+      r, uses, const_uses, const_global_uses, const_type_uses, available_globals,
+      func_types, global_types, expected, position,
     )
     let mut j = before
     while j < const_uses.length() {
@@ -1379,8 +1429,8 @@ fn gc2_shape_ref_const_expr_typed(
   func_uses : Array[Gc2RefFuncUse],
   global_uses : Array[Gc2ConstGlobalUse],
   type_uses : Array[Gc2ConstTypeUse],
-  available_globals : Int,
-  func_types : Array[Int],
+  available_globals : Int32,
+  func_types : Array[Int32],
   global_types : Array[String],
   expected : String,
   _position : String,
@@ -1393,13 +1443,7 @@ fn gc2_shape_ref_const_expr_typed(
   while true {
     let opcode = r.take_byte()
     if opcode == 0x0B {
-      type_uses.push({
-        expected,
-        actual,
-        pushed,
-        known,
-        offset: start,
-      })
+      type_uses.push({ expected, actual, pushed, known, offset: start, })
       return
     } else if opcode == 0x41 {
       r.take_sleb(5)
@@ -1424,7 +1468,7 @@ fn gc2_shape_ref_const_expr_typed(
     } else if opcode == 0x23 {
       let at = r.pos
       let value = r.take_u32()
-      global_uses.push({ value, offset: at, available: available_globals })
+      global_uses.push({ value, offset: at, available: available_globals, })
       if value >= 0 && value < global_types.length() {
         actual = global_types[value]
         types.push(global_types[value])
@@ -1435,7 +1479,7 @@ fn gc2_shape_ref_const_expr_typed(
       pushed = pushed + 1
     } else if opcode == 0xD2 {
       let value = r.take_u32()
-      func_uses.push({ value, offset: start })
+      func_uses.push({ value, offset: start, })
       if value >= 0 && value < func_types.length() {
         actual = "(ref type#" + func_types[value].to_string() + ")"
         types.push(actual)
@@ -1450,8 +1494,12 @@ fn gc2_shape_ref_const_expr_typed(
       actual = "(ref null " + text + ")"
       pushed = pushed + 1
       types.push(actual)
-    } else if opcode == 0x6A || opcode == 0x6B || opcode == 0x6C ||
-      opcode == 0x7C || opcode == 0x7D || opcode == 0x7E {
+    } else if opcode == 0x6A ||
+      opcode == 0x6B ||
+      opcode == 0x6C ||
+      opcode == 0x7C ||
+      opcode == 0x7D ||
+      opcode == 0x7E {
       let kind = if opcode < 0x7C { "i32" } else { "i64" }
       let n = types.length()
       if n >= 2 && types[n - 1] == kind && types[n - 2] == kind {
@@ -1481,11 +1529,7 @@ fn gc2_shape_ref_const_expr_typed(
         } else if imm.kind == "typeidx" {
           match gc2_shape_decimal(imm.value) {
             Some(value) =>
-              uses.push({
-                kind: "typeidx",
-                value,
-                offset: imm.offset,
-              })
+              uses.push({ kind: "typeidx", value, offset: imm.offset, })
             None => ()
           }
         }

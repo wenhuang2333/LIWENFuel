@@ -30,13 +30,13 @@ fn catalog_lazy_cfg() -> @instrument.Config {
 
 ///|
 /// 按 10 条 S-EAGER 片段模板取出一段。
-fn eager_len() -> Int {
+fn eager_len() -> Int32 {
   10
 }
 
 ///|
 /// 把第 0 个函数体中 `[start, start+len)` 的指令删除。
-fn delete_range(m : @wasm.Module, start : Int, len : Int) -> Bytes {
+fn delete_range(m : @wasm.Module, start : Int32, len : Int32) -> Bytes {
   let kept : Array[@wasm.Instr] = []
   let mut i = 0
   while i < m.codes[0].instrs.length() {
@@ -52,7 +52,12 @@ fn delete_range(m : @wasm.Module, start : Int, len : Int) -> Bytes {
 
 ///|
 /// 把第 0 个函数体中 `[start, start+len)` 的指令移到 `before` 之前。
-fn move_range(m : @wasm.Module, start : Int, len : Int, before : Int) -> Bytes {
+fn move_range(
+  m : @wasm.Module,
+  start : Int32,
+  len : Int32,
+  before : Int32,
+) -> Bytes {
   let n = m.codes[0].instrs.length()
   let moved : Array[@wasm.Instr] = []
   let mut i = 0
@@ -87,7 +92,7 @@ fn move_range(m : @wasm.Module, start : Int, len : Int, before : Int) -> Bytes {
 
 ///|
 /// 找到第 0 个函数里第一段 eager 片段的起点。
-fn first_eager(m : @wasm.Module) -> Int {
+fn first_eager(m : @wasm.Module) -> Int32 {
   let starts = find_eager_starts(m.codes[0].instrs)
   if starts.length() == 0 {
     abort("fixture has no eager fragment")
@@ -99,16 +104,26 @@ fn first_eager(m : @wasm.Module) -> Int {
 test "T4 M01: deleting a function-entry charge point is rejected (VF-201)" {
   let input = build_module(b"\x41\x01\x41\x02\x6a\x0b", false, false, "run")
   let out = @instrument.instrument(input, catalog_strict_cfg())
-  assert_true(@verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok)
+  assert_true(
+    @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok,
+  )
   let m = @wasm.decode_module(out.bytes)
-  assert_violation(delete_range(m, first_eager(m), eager_len()), input, "VF-201")
+  assert_violation(
+    delete_range(m, first_eager(m), eager_len()),
+    input,
+    "VF-201",
+  )
 }
 
 ///|
 test "T4 M02: deleting a loop-head charge point is rejected (VF-201)" {
-  let input = build_module(b"\x03\x40\x41\x01\x0c\x00\x0b\x0b", false, false, "run")
+  let input = build_module(
+    b"\x03\x40\x41\x01\x0c\x00\x0b\x0b", false, false, "run",
+  )
   let out = @instrument.instrument(input, catalog_strict_cfg())
-  assert_true(@verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok)
+  assert_true(
+    @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok,
+  )
   let m = @wasm.decode_module(out.bytes)
   // `loop` 之后的第一个分段就是环头；它的片段紧跟在 `loop` 之后。
   let start = first_eager(m)
@@ -138,13 +153,22 @@ test "T4 M06: changing the check comparison lt_s to gt_s is rejected" {
     let x = m.codes[0].instrs[i]
     if i == start + 6 {
       // i64.lt_s → i64.gt_s
-      instrs.push({ opcode: 0x55, name: "i64.gt_s", imm: @wasm.Imm::None, offset: x.offset })
+      instrs.push({
+        opcode: 0x55,
+        name: "i64.gt_s",
+        imm: @wasm.Imm::None,
+        offset: x.offset,
+      })
     } else {
       instrs.push(x)
     }
     i = i + 1
   }
-  let r = @verify.verify(replace_func0(m, instrs), Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    replace_func0(m, instrs),
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   assert_false(r.ok)
 }
 
@@ -162,10 +186,14 @@ test "T4 M07: removing the if-check from an eager fragment is rejected (VF-204)"
 ///|
 test "T4 M08: a charge fragment with the wrong global index is rejected" {
   // 带一个原全局，保证 G_FUEL 的索引不是 0。
-  let base = @wasm.decode_module(build_module(b"\x41\x01\x41\x02\x6a\x0b", false, false, "run"))
+  let base = @wasm.decode_module(
+    build_module(b"\x41\x01\x41\x02\x6a\x0b", false, false, "run"),
+  )
   let input = with_globals(base, [i64_global_entry(7L)])
   let out = @instrument.instrument(input, catalog_strict_cfg())
-  assert_true(@verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok)
+  assert_true(
+    @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok,
+  )
   let m = @wasm.decode_module(out.bytes)
   let start = first_eager(m)
   let instrs : Array[@wasm.Instr] = []
@@ -173,13 +201,22 @@ test "T4 M08: a charge fragment with the wrong global index is rejected" {
   while i < m.codes[0].instrs.length() {
     let x = m.codes[0].instrs[i]
     if i == start {
-      instrs.push({ opcode: 0x23, name: "global.get", imm: @wasm.Imm::Idx(0), offset: x.offset })
+      instrs.push({
+        opcode: 0x23,
+        name: "global.get",
+        imm: @wasm.Imm::Idx(0),
+        offset: x.offset,
+      })
     } else {
       instrs.push(x)
     }
     i = i + 1
   }
-  let r = @verify.verify(replace_func0(m, instrs), Some(input), @verify.VerifyConfig::default())
+  let r = @verify.verify(
+    replace_func0(m, instrs),
+    Some(input),
+    @verify.VerifyConfig::default(),
+  )
   assert_false(r.ok)
 }
 
@@ -192,11 +229,17 @@ test "T4 M14b: an extra export beyond the ABI is rejected (VF-303)" {
   for e in m.exports {
     exports.push(e)
   }
-  exports.push({ name: "evil", kind: 0x00, index: 0 })
+  exports.push({ name: "evil", kind: 0x00, index: 0, })
   let mutated = @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
-    exports, start: m.start, codes: m.codes,
-    passthrough: m.passthrough, customs: m.customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports,
+    start: m.start,
+    codes: m.codes,
+    passthrough: m.passthrough,
+    customs: m.customs,
   })
   assert_violation(mutated, input, "VF-303")
 }
@@ -207,7 +250,7 @@ test "T4 M15: a non-code section byte change is rejected" {
   let out = @instrument.instrument(input, catalog_strict_cfg())
   let m = @wasm.decode_module(out.bytes)
   // memory 节 min 1 → 2（证书开启时可能先由 V4 的 erased_sha 拦住）
-  let ps : Array[(Int, Bytes)] = []
+  let ps : Array[(Int32, Bytes)] = []
   for (id, payload) in m.passthrough {
     if id == 5 {
       ps.push((id, b"\x01\x00\x02"))
@@ -216,9 +259,15 @@ test "T4 M15: a non-code section byte change is rejected" {
     }
   }
   let mutated = @wasm.encode_module({
-    types: m.types, imports: m.imports, funcs: m.funcs, globals: m.globals,
-    exports: m.exports, start: m.start, codes: m.codes,
-    passthrough: ps, customs: m.customs,
+    types: m.types,
+    imports: m.imports,
+    funcs: m.funcs,
+    globals: m.globals,
+    exports: m.exports,
+    start: m.start,
+    codes: m.codes,
+    passthrough: ps,
+    customs: m.customs,
   })
   let r = @verify.verify(mutated, Some(input), @verify.VerifyConfig::default())
   assert_false(r.ok)
@@ -226,7 +275,9 @@ test "T4 M15: a non-code section byte change is rejected" {
 
 ///|
 test "T4 M17: moving the loop charge point before the loop is rejected" {
-  let input = build_module(b"\x03\x40\x41\x01\x0c\x00\x0b\x0b", false, false, "run")
+  let input = build_module(
+    b"\x03\x40\x41\x01\x0c\x00\x0b\x0b", false, false, "run",
+  )
   let out = @instrument.instrument(input, catalog_strict_cfg())
   let m = @wasm.decode_module(out.bytes)
   let start = first_eager(m)
@@ -251,9 +302,13 @@ test "T4 M18: a br_if successor segment without a charge point is rejected (VF-2
 
 ///|
 test "T4 M19: lazy: deleting the loop-head check is rejected (VF-201)" {
-  let input = build_module(b"\x03\x40\x41\x01\x0c\x00\x0b\x0b", false, false, "run")
+  let input = build_module(
+    b"\x03\x40\x41\x01\x0c\x00\x0b\x0b", false, false, "run",
+  )
   let out = @instrument.instrument(input, catalog_lazy_cfg())
-  assert_true(@verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok)
+  assert_true(
+    @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok,
+  )
   let m = @wasm.decode_module(out.bytes)
   let start = first_eager(m)
   assert_eq(m.codes[0].instrs[start - 1].opcode, 0x03)
@@ -266,7 +321,13 @@ test "T4 M19: lazy: deleting the loop-head check is rejected (VF-201)" {
 test "T4 M20: lazy: deleting the entry check of a call-bearing function is rejected (VF-204)" {
   let input = build_module(b"\x10\x00\x0b", false, false, "run")
   let out = @instrument.instrument(input, catalog_lazy_cfg())
-  assert_true(@verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok)
+  assert_true(
+    @verify.verify(out.bytes, Some(input), @verify.VerifyConfig::default()).ok,
+  )
   let m = @wasm.decode_module(out.bytes)
-  assert_violation(delete_range(m, first_eager(m), eager_len()), input, "VF-204")
+  assert_violation(
+    delete_range(m, first_eager(m), eager_len()),
+    input,
+    "VF-204",
+  )
 }

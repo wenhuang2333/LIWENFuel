@@ -20,26 +20,26 @@ pub(all) struct LeafStackPlan {
   /// 每个绝对函数索引是否消除栈守卫
   elided : Array[Bool]
   /// 每个函数的提交权重 `W(f)`
-  weights : Array[Int]
+  weights : Array[Int32]
   /// 每个函数的检查权重 `W(f) + leaf_callee_margin(f)`
-  check_weights : Array[Int]
+  check_weights : Array[Int32]
   /// 每个调用方需要预留的直接叶被调余量
-  leaf_margins : Array[Int]
+  leaf_margins : Array[Int32]
 }
 
 ///|
 /// 恒等计划：不消除任何函数，检查权重等于提交权重。
 pub fn LeafStackPlan::identity(
-  total : Int,
-  weights : Array[Int],
+  total : Int32,
+  weights : Array[Int32],
 ) -> LeafStackPlan {
-  let w : Array[Int] = Array::make(total, 0)
+  let w : Array[Int32] = Array::make(total, 0)
   let mut i = 0
   while i < total && i < weights.length() {
     w[i] = weights[i]
     i = i + 1
   }
-  let check : Array[Int] = Array::make(total, 0)
+  let check : Array[Int32] = Array::make(total, 0)
   let mut j = 0
   while j < total {
     check[j] = w[j]
@@ -57,10 +57,7 @@ pub fn LeafStackPlan::identity(
 /// 模块是否存在任何间接函数引用渠道（元素段、表、`ref.func`、间接调用）。
 ///
 /// 这是保守充分条件：只要存在任一渠道，就整体放弃叶函数消除。
-fn has_indirect_func_channel(
-  mod : @wasm.Module,
-  orig_bytes : Bytes,
-) -> Bool {
+fn has_indirect_func_channel(mod : @wasm.Module, orig_bytes : Bytes) -> Bool {
   // 受保护的函数索引集合也顺带收集，见 `plan_leaf_stack`。
   for imp in mod.imports {
     if imp.kind == 0x01 {
@@ -98,7 +95,7 @@ fn has_indirect_func_channel(
 fn collect_protected(
   mod : @wasm.Module,
   orig_bytes : Bytes,
-  total : Int,
+  total : Int32,
 ) -> Array[Bool] {
   let guarded : Array[Bool] = Array::make(total, false)
   for e in mod.exports {
@@ -107,9 +104,7 @@ fn collect_protected(
     }
   }
   match mod.start {
-    Some(i) => if i >= 0 && i < total {
-      guarded[i] = true
-    }
+    Some(i) => if i >= 0 && i < total { guarded[i] = true }
     None => ()
   }
   // `ref.func` 指令直接保护其目标。
@@ -117,19 +112,16 @@ fn collect_protected(
     for ins in body.instrs {
       if ins.opcode == 0xD2 {
         match ins.imm {
-          @wasm.Imm::Idx(t) =>
-            if t >= 0 && t < total {
-              guarded[t] = true
-            }
+          @wasm.Imm::Idx(t) => if t >= 0 && t < total { guarded[t] = true }
           _ => ()
         }
       }
     }
   }
   // 元素段 / 常量表达式 / 声明集合。扫描失败时保守保护全部函数。
-  let scanned : @wasm.GcRefFuncScope? = try {
-    Some(@wasm.scan_ref_func_scope(orig_bytes))
-  } catch {
+  let scanned : @wasm.GcRefFuncScope? = Some(
+    @wasm.scan_ref_func_scope(orig_bytes),
+  ) catch {
     _ => None
   }
   match scanned {
@@ -165,12 +157,12 @@ fn collect_protected(
 /// 构建叶函数栈消除计划。
 pub fn plan_leaf_stack(
   mod : @wasm.Module,
-  weights : Array[Int],
+  weights : Array[Int32],
   orig_bytes : Bytes,
 ) -> LeafStackPlan {
   let num_imports = mod.imported_func_count()
   let total = num_imports + mod.codes.length()
-  let w : Array[Int] = Array::make(total, 0)
+  let w : Array[Int32] = Array::make(total, 0)
   let mut i = 0
   while i < total && i < weights.length() {
     w[i] = weights[i]
@@ -186,20 +178,23 @@ pub fn plan_leaf_stack(
     elided[g] = !channel && !guarded[g] && cg.is_pure_leaf(g)
     k = k + 1
   }
-  let margins : Array[Int] = Array::make(total, 0)
+  let margins : Array[Int32] = Array::make(total, 0)
   for e in cg.edges {
-    if e.callee >= 0 && e.callee < total && elided[e.callee] &&
-      e.caller >= 0 && e.caller < total {
+    if e.callee >= 0 &&
+      e.callee < total &&
+      elided[e.callee] &&
+      e.caller >= 0 &&
+      e.caller < total {
       if w[e.callee] > margins[e.caller] {
         margins[e.caller] = w[e.callee]
       }
     }
   }
-  let check : Array[Int] = Array::make(total, 0)
+  let check : Array[Int32] = Array::make(total, 0)
   let mut j = 0
   while j < total {
     check[j] = w[j] + margins[j]
     j = j + 1
   }
-  { elided, weights: w, check_weights: check, leaf_margins: margins }
+  { elided, weights: w, check_weights: check, leaf_margins: margins, }
 }

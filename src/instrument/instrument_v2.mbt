@@ -70,7 +70,9 @@ pub fn InstrumentV2Error::code(self : InstrumentV2Error) -> String {
 ///|
 /// 人类可读描述。
 pub fn InstrumentV2Error::describe(self : InstrumentV2Error) -> String {
-  self.code() + " " + (match self {
+  self.code() +
+  " " +
+  (match self {
     InstrumentV2Error::DecodeFailed(m) => m
     InstrumentV2Error::PolicyFailed(m) => m
     InstrumentV2Error::ExportCollision(m) => m
@@ -92,36 +94,36 @@ pub(all) struct InstrumentV2Config {
 ///|
 /// 默认配置。
 pub fn InstrumentV2Config::default() -> InstrumentV2Config {
-  { keep_debug: false, strict_exact_trap: false, emit_cert: true }
+  { keep_debug: false, strict_exact_trap: false, emit_cert: true, }
 }
 
 ///|
 /// 各维度统计。
 pub(all) struct InstrumentV2Stats {
   /// 未优化时 pre-Fuel 函数体的 LFS-1 计费点数量
-  orig_charge_points : Int
+  orig_charge_points : Int32
   /// 优化后实际插入的计费点数量
-  opt_charge_points : Int
+  opt_charge_points : Int32
   /// 登记的合并区域数量
-  coalesced_regions : Int
+  coalesced_regions : Int32
   /// 消除栈守卫的叶函数数量
-  elided_leaf_funcs : Int
+  elided_leaf_funcs : Int32
   /// 消除 NaN 规范化的站点数量
-  elided_nan_sites : Int
+  elided_nan_sites : Int32
   /// 实际插入的 NaN 规范化调用数量
-  nan_inserts : Int
+  nan_inserts : Int32
   /// `memory.grow` 重写数量
-  mem_rewrites : Int
+  mem_rewrites : Int32
   /// `table.grow` 重写数量
-  tbl_rewrites : Int
+  tbl_rewrites : Int32
   /// 施加栈守卫的函数数量
-  stack_guarded : Int
+  stack_guarded : Int32
   /// 注入的追踪片段数量
-  trace_sites : Int
+  trace_sites : Int32
   /// 输入字节数
-  input_bytes : Int
+  input_bytes : Int32
   /// 输出字节数
-  output_bytes : Int
+  output_bytes : Int32
 }
 
 ///|
@@ -131,17 +133,17 @@ pub(all) struct InstrumentV2Stats {
 /// （Pass 5 运行前），与 `verify_v2` 的擦除索引一致。
 pub(all) struct FunctionV2Stats {
   /// 函数绝对索引（导入函数在前）
-  func_index : Int
+  func_index : Int32
   /// 未优化时 LFS-1 基础计费点数量
-  base_charge_points : Int
+  base_charge_points : Int32
   /// 优化后计费点数量
-  opt_charge_points : Int
+  opt_charge_points : Int32
   /// 本函数最大单点金额
   max_segment_cost : Int64
   /// 合并区域数量
-  coalesced_regions : Int
+  coalesced_regions : Int32
   /// 消除的 NaN 规范化站点数量
-  elided_nan_sites : Int
+  elided_nan_sites : Int32
   /// 是否消除叶函数栈守卫
   elided_leaf : Bool
   /// 计费点（`instr_idx` 升序）
@@ -171,37 +173,37 @@ pub(all) struct InstrumentV2Result {
 
 ///|
 /// 构造一条无立即数指令。
-fn v2_op(opcode : Int) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::None, offset: -1 }
+fn v2_op(opcode : Int32) -> @wasm.Instr {
+  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::None, offset: -1, }
 }
 
 ///|
 /// 构造一条带索引立即数的指令。
-fn v2_idx(opcode : Int, i : Int) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::Idx(i), offset: -1 }
+fn v2_idx(opcode : Int32, i : Int32) -> @wasm.Instr {
+  {
+    opcode,
+    name: @wasm.opcode_name(opcode),
+    imm: @wasm.Imm::Idx(i),
+    offset: -1,
+  }
 }
 
 ///|
 /// 构造一条 `i32.const`。
-fn v2_i32(v : Int) -> @wasm.Instr {
-  { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(v), offset: -1 }
+fn v2_i32(v : Int32) -> @wasm.Instr {
+  { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(v), offset: -1, }
 }
 
 ///|
 /// 构造一条 `i64.const`。
 fn v2_i64(v : Int64) -> @wasm.Instr {
-  { opcode: 0x42, name: "i64.const", imm: @wasm.Imm::I64(v), offset: -1 }
+  { opcode: 0x42, name: "i64.const", imm: @wasm.Imm::I64(v), offset: -1, }
 }
 
 ///|
 /// 构造一条 `if (void)`。
 fn v2_if_void() -> @wasm.Instr {
-  {
-    opcode: 0x04,
-    name: "if",
-    imm: @wasm.Imm::BlockType(b'\x40'),
-    offset: -1,
-  }
+  { opcode: 0x04, name: "if", imm: @wasm.Imm::BlockType(b'\x40'), offset: -1, }
 }
 
 ///|
@@ -224,10 +226,10 @@ fn v2_i64_global(init : Int64) -> Bytes {
 ///|
 /// `(i32) -> (i32)` 内存守卫；Fuel 启用时先调用 dyn_grow 计费再做配额检查（CM-14.1）。
 fn build_mem_guard_v2(
-  g_mem_cap : Int,
-  g_status : Int,
+  g_mem_cap : Int32,
+  g_status : Int32,
   action : @cost.QuotaExceedAction,
-  dyn_grow_fn : Int,
+  dyn_grow_fn : Int32,
 ) -> @wasm.FuncBody {
   let instrs : Array[@wasm.Instr] = []
   if dyn_grow_fn >= 0 {
@@ -235,7 +237,12 @@ fn build_mem_guard_v2(
     instrs.push(v2_idx(0x10, dyn_grow_fn))
     instrs.push(v2_op(0x1A)) // drop
   }
-  instrs.push({ opcode: 0x3F, name: "memory.size", imm: @wasm.Imm::U32(0), offset: -1 })
+  instrs.push({
+    opcode: 0x3F,
+    name: "memory.size",
+    imm: @wasm.Imm::U32(0),
+    offset: -1,
+  })
   instrs.push(v2_op(0xAD)) // i64.extend_i32_u
   instrs.push(v2_idx(0x20, 0))
   instrs.push(v2_op(0xAD))
@@ -257,25 +264,35 @@ fn build_mem_guard_v2(
   }
   instrs.push(v2_end())
   instrs.push(v2_idx(0x20, 0))
-  instrs.push({ opcode: 0x40, name: "memory.grow", imm: @wasm.Imm::U32(0), offset: -1 })
+  instrs.push({
+    opcode: 0x40,
+    name: "memory.grow",
+    imm: @wasm.Imm::U32(0),
+    offset: -1,
+  })
   instrs.push(v2_end())
-  { locals: [], instrs }
+  { locals: [], instrs, }
 }
 
 ///|
 /// `(reftype, i32) -> (i32)` 表守卫；Fuel 启用时先调用 dyn_table 预扣 100 再做配额检查（CM-14.1）。
 fn build_tbl_guard_v2(
-  table_idx : Int,
-  g_tbl_cap : Int,
-  g_status : Int,
+  table_idx : Int32,
+  g_tbl_cap : Int32,
+  g_status : Int32,
   action : @cost.QuotaExceedAction,
-  dyn_table_fn : Int,
+  dyn_table_fn : Int32,
 ) -> @wasm.FuncBody {
   let instrs : Array[@wasm.Instr] = []
   if dyn_table_fn >= 0 {
     instrs.push(v2_idx(0x10, dyn_table_fn))
   }
-  instrs.push({ opcode: 0xFC10, name: "table.size", imm: @wasm.Imm::Idx(table_idx), offset: -1 })
+  instrs.push({
+    opcode: 0xFC10,
+    name: "table.size",
+    imm: @wasm.Imm::Idx(table_idx),
+    offset: -1,
+  })
   instrs.push(v2_op(0xAD))
   instrs.push(v2_idx(0x20, 1))
   instrs.push(v2_op(0xAD))
@@ -298,19 +315,24 @@ fn build_tbl_guard_v2(
   instrs.push(v2_end())
   instrs.push(v2_idx(0x20, 0))
   instrs.push(v2_idx(0x20, 1))
-  instrs.push({ opcode: 0xFC0F, name: "table.grow", imm: @wasm.Imm::Idx(table_idx), offset: -1 })
+  instrs.push({
+    opcode: 0xFC0F,
+    name: "table.grow",
+    imm: @wasm.Imm::Idx(table_idx),
+    offset: -1,
+  })
   instrs.push(v2_end())
-  { locals: [], instrs }
+  { locals: [], instrs, }
 }
 
 ///|
 /// `() -> ()`：`G_FUEL -= 100` 并检查；表 `table.grow` 固定成本的辅助函数。
-fn build_dyn_table_v2(g_fuel : Int, f_exhaust : Int) -> @wasm.FuncBody {
+fn build_dyn_table_v2(g_fuel : Int32, f_exhaust : Int32) -> @wasm.FuncBody {
   {
     locals: [],
     instrs: [
       v2_idx(0x23, g_fuel),
-      v2_i64((@cost.TABLE_FIXED_COST).to_int64()),
+      v2_i64(@cost.TABLE_FIXED_COST.to_int64()),
       v2_op(0x7D), // i64.sub
       v2_idx(0x24, g_fuel),
       v2_idx(0x23, g_fuel),
@@ -328,14 +350,14 @@ fn build_dyn_table_v2(g_fuel : Int, f_exhaust : Int) -> @wasm.FuncBody {
 /// `(i32) -> (i32)`：`G_FUEL -= n * TABLE_FILL_PER_ELEMENT` 并检查；
 /// LFS-2 `table.fill`（`0xFC11`）动态元素计费辅助函数（ER-01 / TR-05）。
 /// 固定基价 `TABLE_FIXED_COST = 100` 仍由分段静态成本计入，合计 `100 + n`。
-fn build_dyn_table_fill_v2(g_fuel : Int, f_exhaust : Int) -> @wasm.FuncBody {
+fn build_dyn_table_fill_v2(g_fuel : Int32, f_exhaust : Int32) -> @wasm.FuncBody {
   {
     locals: [],
     instrs: [
       v2_idx(0x23, g_fuel),
       v2_idx(0x20, 0),
       v2_op(0xAD), // i64.extend_i32_u
-      v2_i64((@cost.TABLE_FILL_PER_ELEMENT).to_int64()),
+      v2_i64(@cost.TABLE_FILL_PER_ELEMENT.to_int64()),
       v2_op(0x7E), // i64.mul
       v2_op(0x7D), // i64.sub
       v2_idx(0x24, g_fuel),
@@ -353,7 +375,10 @@ fn build_dyn_table_fill_v2(g_fuel : Int, f_exhaust : Int) -> @wasm.FuncBody {
 
 ///|
 /// 取表元素引用类型的原始编码（与 `src/policy` 的口径一致）。
-fn table_reftype_v2(mod : @wasm.Module, table_idx : Int) -> Bytes raise @wasm.LfError {
+fn table_reftype_v2(
+  mod : @wasm.Module,
+  table_idx : Int32,
+) -> Bytes raise @wasm.LfError {
   let funcref : Bytes = b"\x70"
   let mut pos = 0
   for imp in mod.imports {
@@ -409,7 +434,7 @@ fn table_reftype_v2(mod : @wasm.Module, table_idx : Int) -> Bytes raise @wasm.Lf
 
 ///|
 /// 动态指令的辅助函数种类：`0=Grow, 1=Bulk8, 2=Bulk1, 3=TableFill, -1=none`。
-fn dyn_kind_v2(opcode : Int) -> Int {
+fn dyn_kind_v2(opcode : Int32) -> Int32 {
   if opcode == 0x40 {
     0
   } else if opcode == 0xFC0A || opcode == 0xFC0B {
@@ -424,37 +449,57 @@ fn dyn_kind_v2(opcode : Int) -> Int {
 }
 
 ///|
+/// 共享内存检查结果：区分合法无共享内存、存在共享内存与畸形内存节。
+priv enum SharedMemCheck {
+  NoShared
+  HasShared
+  Malformed(String)
+}
+
+///|
 /// 检查模块是否存在 shared 线性内存（limits flags bit 1，threads 提案）。
 /// GC 结构检查器需按向量接受 `shared_with_max`（`gc_profile_test.py`），
-/// 因此 fail-closed 拒绝放在计量/执行插桩入口。
-fn has_shared_memory(mod : @wasm.Module) -> Bool {
+/// 因此 fail-closed 拒绝放在计量/执行插桩入口；畸形内存节单独报告解码失败。
+fn has_shared_memory(mod : @wasm.Module) -> SharedMemCheck {
   for imp in mod.imports {
-    if imp.kind == 0x02 && imp.desc.length() > 0 && (imp.desc[0].to_int() & 0x02) != 0 {
-      return true
+    if imp.kind == 0x02 &&
+      imp.desc.length() > 0 &&
+      (imp.desc[0].to_int() & 0x02) != 0 {
+      return SharedMemCheck::HasShared
     }
   }
   for (id, payload) in mod.passthrough {
     if id == @wasm.SEC_MEMORY {
       let r = @wasm.Reader::new(payload)
-      let n = @wasm.u32_index(@wasm.read_uleb32(r)) catch { _ => return true }
+      let n = @wasm.u32_index(@wasm.read_uleb32(r)) catch {
+        _ => return SharedMemCheck::Malformed("bad memory section count")
+      }
       let mut i = 0
       while i < n {
-        let flags = r.read_byte().to_int() catch { _ => return true }
+        let flags = r.read_byte().to_int() catch {
+            _ =>
+              return SharedMemCheck::Malformed("truncated memory limits flags")
+          }
         if (flags & 0x02) != 0 {
-          return true
+          return SharedMemCheck::HasShared
         }
-        let _ = @wasm.read_uleb32(r) catch { _ => return true }
+        let _ = @wasm.read_uleb32(r) catch {
+          _ => return SharedMemCheck::Malformed("bad memory limits min")
+        }
         if (flags & 0x01) != 0 {
-          let _ = @wasm.read_uleb32(r) catch { _ => return true }
+          let _ = @wasm.read_uleb32(r) catch {
+            _ => return SharedMemCheck::Malformed("bad memory limits max")
+          }
         }
         i = i + 1
       }
     }
   }
-  false
+  SharedMemCheck::NoShared
 }
 
 ///|
+
 ///|
 /// 校验仅在计量/执行阶段 fail-closed 的语义条件（保留 `decode_module` 对
 /// `vector-pack-v1.json` 与 `gc_profile_test.py` 的结构兼容）：
@@ -470,24 +515,40 @@ fn validate_metering_semantics(mod : @wasm.Module) -> String? {
   for imp in mod.imports {
     if imp.kind == 0x02 {
       let r = @wasm.Reader::new(imp.desc)
-      let flags = r.read_byte().to_int() catch { _ => return Some("bad imported memory limits") }
-      let min_u = @wasm.read_uleb32(r) catch { _ => return Some("bad imported memory limits") }
+      let flags = r.read_byte().to_int() catch {
+          _ => return Some("bad imported memory limits")
+        }
+      let min_u = @wasm.read_uleb32(r) catch {
+        _ => return Some("bad imported memory limits")
+      }
       if (flags & 0x01) != 0 {
-        let max_u = @wasm.read_uleb32(r) catch { _ => return Some("bad imported memory limits") }
+        let max_u = @wasm.read_uleb32(r) catch {
+          _ => return Some("bad imported memory limits")
+        }
         if min_u > max_u {
           return Some("limits min exceeds max")
         }
       }
     } else if imp.kind == 0x01 {
       let r = @wasm.Reader::new(imp.desc)
-      let rt = r.read_byte().to_int() catch { _ => return Some("bad imported table limits") }
+      let rt = r.read_byte().to_int() catch {
+          _ => return Some("bad imported table limits")
+        }
       if rt == 0x63 || rt == 0x64 {
-        let _ = @wasm.read_heaptype_imm(r) catch { _ => return Some("bad imported table limits") }
+        let _ = @wasm.read_heaptype_imm(r) catch {
+          _ => return Some("bad imported table limits")
+        }
       }
-      let flags = r.read_byte().to_int() catch { _ => return Some("bad imported table limits") }
-      let min_u = @wasm.read_uleb32(r) catch { _ => return Some("bad imported table limits") }
+      let flags = r.read_byte().to_int() catch {
+          _ => return Some("bad imported table limits")
+        }
+      let min_u = @wasm.read_uleb32(r) catch {
+        _ => return Some("bad imported table limits")
+      }
       if flags == 1 {
-        let max_u = @wasm.read_uleb32(r) catch { _ => return Some("bad imported table limits") }
+        let max_u = @wasm.read_uleb32(r) catch {
+          _ => return Some("bad imported table limits")
+        }
         if min_u > max_u {
           return Some("table limits min exceeds max")
         }
@@ -497,13 +558,21 @@ fn validate_metering_semantics(mod : @wasm.Module) -> String? {
   for (id, payload) in mod.passthrough {
     if id == @wasm.SEC_MEMORY {
       let r = @wasm.Reader::new(payload)
-      let n = @wasm.u32_index(@wasm.read_uleb32(r)) catch { _ => return Some("bad memory limits") }
+      let n = @wasm.u32_index(@wasm.read_uleb32(r)) catch {
+        _ => return Some("bad memory limits")
+      }
       let mut i = 0
       while i < n {
-        let flags = r.read_byte().to_int() catch { _ => return Some("bad memory limits") }
-        let min_u = @wasm.read_uleb32(r) catch { _ => return Some("bad memory limits") }
+        let flags = r.read_byte().to_int() catch {
+            _ => return Some("bad memory limits")
+          }
+        let min_u = @wasm.read_uleb32(r) catch {
+          _ => return Some("bad memory limits")
+        }
         if (flags & 0x01) != 0 {
-          let max_u = @wasm.read_uleb32(r) catch { _ => return Some("bad memory limits") }
+          let max_u = @wasm.read_uleb32(r) catch {
+            _ => return Some("bad memory limits")
+          }
           if min_u > max_u {
             return Some("limits min exceeds max")
           }
@@ -512,31 +581,47 @@ fn validate_metering_semantics(mod : @wasm.Module) -> String? {
       }
     } else if id == @wasm.SEC_TABLE {
       let r = @wasm.Reader::new(payload)
-      let n = @wasm.u32_index(@wasm.read_uleb32(r)) catch { _ => return Some("bad table limits") }
+      let n = @wasm.u32_index(@wasm.read_uleb32(r)) catch {
+        _ => return Some("bad table limits")
+      }
       let mut i = 0
       while i < n {
-        let first = r.read_byte().to_int() catch { _ => return Some("bad table limits") }
+        let first = r.read_byte().to_int() catch {
+            _ => return Some("bad table limits")
+          }
         let mut has_init = false
         let rt = if first == 0x40 {
           has_init = true
           let _ = r.read_byte() catch { _ => return Some("bad table limits") }
-          r.read_byte().to_int() catch { _ => return Some("bad table limits") }
+          r.read_byte().to_int() catch {
+            _ => return Some("bad table limits")
+          }
         } else {
           first
         }
         if rt == 0x63 || rt == 0x64 {
-          let _ = @wasm.read_heaptype_imm(r) catch { _ => return Some("bad table limits") }
+          let _ = @wasm.read_heaptype_imm(r) catch {
+            _ => return Some("bad table limits")
+          }
         }
-        let flags = r.read_byte().to_int() catch { _ => return Some("bad table limits") }
-        let min_u = @wasm.read_uleb32(r) catch { _ => return Some("bad table limits") }
+        let flags = r.read_byte().to_int() catch {
+            _ => return Some("bad table limits")
+          }
+        let min_u = @wasm.read_uleb32(r) catch {
+          _ => return Some("bad table limits")
+        }
         if flags == 1 {
-          let max_u = @wasm.read_uleb32(r) catch { _ => return Some("bad table limits") }
+          let max_u = @wasm.read_uleb32(r) catch {
+            _ => return Some("bad table limits")
+          }
           if min_u > max_u {
             return Some("table limits min exceeds max")
           }
         }
         if has_init {
-          @wasm.skip_const_expr(r) catch { _ => return Some("bad table init expr") }
+          @wasm.skip_const_expr(r) catch {
+            _ => return Some("bad table init expr")
+          }
         }
         i = i + 1
       }
@@ -573,12 +658,17 @@ fn extend_memory_one_page(payload : Bytes) -> Bytes raise @wasm.LfError {
       raise @wasm.LfError::Unsupported("memory64", off)
     }
     if flags > 7 {
-      raise @wasm.LfError::Unsupported("unsupported limits flags " + flags.to_string(), off)
+      raise @wasm.LfError::Unsupported(
+        "unsupported limits flags " + flags.to_string(),
+        off,
+      )
     }
     let has_max = (flags & 0x01) != 0
     let min_u = @wasm.read_uleb32(r)
     if min_u >= 32768U {
-      raise @wasm.LfError::LimitExceeded("bitmap trace requires initial memory < 32768 pages")
+      raise @wasm.LfError::LimitExceeded(
+        "bitmap trace requires initial memory < 32768 pages",
+      )
     }
     let min = min_u.reinterpret_as_int()
     let max = if has_max {
@@ -587,7 +677,9 @@ fn extend_memory_one_page(payload : Bytes) -> Bytes raise @wasm.LfError {
         raise @wasm.LfError::Malformed("memory limits min exceeds max", off)
       }
       if max_u >= 65536U {
-        raise @wasm.LfError::LimitExceeded("cannot extend memory beyond 65536 pages")
+        raise @wasm.LfError::LimitExceeded(
+          "cannot extend memory beyond 65536 pages",
+        )
       }
       Some(max_u.reinterpret_as_int())
     } else {
@@ -602,7 +694,10 @@ fn extend_memory_one_page(payload : Bytes) -> Bytes raise @wasm.LfError {
     i = i + 1
   }
   if !r.at_end() {
-    raise @wasm.LfError::Malformed("trailing bytes in memory section", r.offset())
+    raise @wasm.LfError::Malformed(
+      "trailing bytes in memory section",
+      r.offset(),
+    )
   }
   Bytes::from_array(out)
 }
@@ -621,8 +716,8 @@ fn has_nan_producers(instrs : Array[@wasm.Instr]) -> Bool {
 
 ///|
 /// 收集 `table.grow` 使用的表索引（升序、去重）。
-fn collect_table_sites(mod : @wasm.Module) -> Array[Int] {
-  let sites : Array[Int] = []
+fn collect_table_sites(mod : @wasm.Module) -> Array[Int32] {
+  let sites : Array[Int32] = []
   for body in mod.codes {
     for ins in body.instrs {
       if ins.opcode == 0xFC0F {
@@ -632,10 +727,7 @@ fn collect_table_sites(mod : @wasm.Module) -> Array[Int] {
           _ => None
         }
         match t {
-          Some(v) =>
-            if !sites.contains(v) {
-              sites.push(v)
-            }
+          Some(v) => if !sites.contains(v) { sites.push(v) }
           None => ()
         }
       }
@@ -661,7 +753,8 @@ fn validate_witness_regions(
   for r in regions {
     let mut found = false
     for node in tree.nodes {
-      if node.kind == @cfg.RegionKind::Block || node.kind == @cfg.RegionKind::IfThenElse {
+      if node.kind == @cfg.RegionKind::Block ||
+        node.kind == @cfg.RegionKind::IfThenElse {
         if node.start_idx == r.start_idx && node.end_idx + 1 == r.end_idx {
           found = true
         }
@@ -674,8 +767,11 @@ fn validate_witness_regions(
     }
     if !found {
       raise InstrumentV2Error::Unsupported(
-        "opt witness region [" + r.start_idx.to_string() + ", " +
-        r.end_idx.to_string() + ") is not a structured region",
+        "opt witness region [" +
+        r.start_idx.to_string() +
+        ", " +
+        r.end_idx.to_string() +
+        ") is not a structured region",
       )
     }
   }
@@ -709,9 +805,13 @@ pub fn instrument_v2_with_config(
   } noraise {
     v => v
   }
-  // CM-24: threads/shared memory 在计量插桩入口 fail-closed 拒绝。
-  if has_shared_memory(mod) {
-    raise InstrumentV2Error::Unsupported("threads (shared memory)")
+  // CM-24: threads/shared memory 在计量插桩入口 fail-closed 拒绝；畸形内存节返回解码错误。
+  match has_shared_memory(mod) {
+    SharedMemCheck::HasShared =>
+      raise InstrumentV2Error::Unsupported("threads (shared memory)")
+    SharedMemCheck::Malformed(msg) =>
+      raise InstrumentV2Error::DecodeFailed("LF-E001 " + msg)
+    SharedMemCheck::NoShared => ()
   }
   match validate_metering_semantics(mod) {
     Some(msg) => raise InstrumentV2Error::DecodeFailed("LF-E001 " + msg)
@@ -722,14 +822,16 @@ pub fn instrument_v2_with_config(
   let n_imp_g = mod.imported_global_count()
   let n_g = mod.global_count()
   // ---- Pass 1: capability gate + static quotas（只读） ----
-  let audit = try @policy.audit_capability(
-    mod, policy.capability, policy.determinism,
-  ) catch {
+  let audit = try
+    @policy.audit_capability(mod, policy.capability, policy.determinism)
+  catch {
     e => raise InstrumentV2Error::PolicyFailed(e.describe())
   } noraise {
     v => v
   }
-  try @policy.check_static_quotas(mod, policy.memory_quota, policy.table_quota) catch {
+  try
+    @policy.check_static_quotas(mod, policy.memory_quota, policy.table_quota)
+  catch {
     e => raise InstrumentV2Error::PolicyFailed(e.describe())
   } noraise {
     _ => ()
@@ -765,7 +867,9 @@ pub fn instrument_v2_with_config(
   let has_trace_digest = trace_enabled && trace_mode == "digest"
   let has_trace_bitmap = trace_enabled && trace_mode == "bitmap"
   if trace_enabled && !has_trace_digest && !has_trace_bitmap {
-    raise InstrumentV2Error::Unsupported("unknown trace mode '" + trace_mode + "'")
+    raise InstrumentV2Error::Unsupported(
+      "unknown trace mode '" + trace_mode + "'",
+    )
   }
   if has_trace_bitmap && has_mem {
     raise InstrumentV2Error::Unsupported(
@@ -801,13 +905,19 @@ pub fn instrument_v2_with_config(
   let start_fuel = match fuel_policy {
     Some(f) => {
       if f.start_fuel < 0L || f.start_fuel > 4611686018427387903L {
-        raise InstrumentV2Error::PolicyFailed("start_fuel must be within 0..4611686018427387903")
+        raise InstrumentV2Error::PolicyFailed(
+          "start_fuel must be within 0..4611686018427387903",
+        )
       }
       if f.max_segment_cost <= 0L {
-        raise InstrumentV2Error::PolicyFailed("max_segment_cost must be positive")
+        raise InstrumentV2Error::PolicyFailed(
+          "max_segment_cost must be positive",
+        )
       }
       if f.enforcement != "strict" && f.enforcement != "bounded_lazy" {
-        raise InstrumentV2Error::Unsupported("unknown fuel enforcement '" + f.enforcement + "'")
+        raise InstrumentV2Error::Unsupported(
+          "unknown fuel enforcement '" + f.enforcement + "'",
+        )
       }
       f.start_fuel
     }
@@ -818,9 +928,8 @@ pub fn instrument_v2_with_config(
     None => false
   }
   // ---- 扫描 Pass 2/3 站点 ----
-  let need_canon = canonicalize_nan && has_nan_producers(
-    flatten_bodies(mod.codes),
-  )
+  let need_canon = canonicalize_nan &&
+    has_nan_producers(flatten_bodies(mod.codes))
   let mut has_mem_grow = false
   for body in mod.codes {
     for ins in body.instrs {
@@ -842,10 +951,13 @@ pub fn instrument_v2_with_config(
   let need_mem_guard = has_mem && has_mem_grow
   let need_tbl_guards = has_tbl && table_sites.length() > 0
   // ---- 栈深权重与叶函数计划 ----
-  let weights_abs : Array[Int] = Array::make(n_imp_f + n_def, 0)
+  let weights_abs : Array[Int32] = Array::make(n_imp_f + n_def, 0)
   let mut wi = 0
   while wi < n_def {
-    weights_abs[n_imp_f + wi] = @policy.compute_frame_weight(mod.codes[wi], stack_mode)
+    weights_abs[n_imp_f + wi] = @policy.compute_frame_weight(
+      mod.codes[wi],
+      stack_mode,
+    )
     wi = wi + 1
   }
   let elide_leaf = has_stack && elide_leaf_policy && opt_leaf
@@ -925,7 +1037,7 @@ pub fn instrument_v2_with_config(
     f_mem_guard = fp
     fp = fp + 1
   }
-  let f_tbl_guard : Map[Int, Int] = Map([])
+  let f_tbl_guard : Map[Int32, Int32] = Map([])
   if need_tbl_guards {
     for t in table_sites {
       f_tbl_guard.set(t, fp)
@@ -1034,19 +1146,24 @@ pub fn instrument_v2_with_config(
   // ---- 类型表：多返回值包裹 block 类型先分配 ----
   let t_base = mod.type_index_count()
   let appended_types : Array[Bytes] = []
-  let block_type_map : Map[String, Int] = Map([])
+  let block_type_map : Map[String, Int32] = Map([])
   let mut bfi = 0
   while bfi < n_def {
-    let ft : @wasm.FuncType? = try @wasm.func_type_of(mod, n_imp_f + bfi) catch {
-      e => raise InstrumentV2Error::Unsupported("function type: " + e.describe())
+    let ft : @wasm.FuncType? = try
+      @wasm.func_type_of(mod, n_imp_f + bfi)
+    catch {
+      e =>
+        raise InstrumentV2Error::Unsupported("function type: " + e.describe())
     } noraise {
       v => v
     }
     match ft {
       Some(f) =>
         if f.results.length() > 1 ||
-          (f.results.length() == 1 &&
-            (f.results[0] == b'\x63' || f.results[0] == b'\x64')) {
+          (
+            f.results.length() == 1 &&
+            (f.results[0] == b'\x63' || f.results[0] == b'\x64')
+          ) {
           let key = @cert.to_hex(Bytes::from_array(f.results))
           if !block_type_map.contains(key) {
             block_type_map.set(key, t_base + appended_types.length())
@@ -1059,7 +1176,7 @@ pub fn instrument_v2_with_config(
   }
   // ---- 追加辅助函数（顺序必须与上面的索引分配完全一致） ----
   let appended_funcs : Array[@wasm.FuncBody] = []
-  let appended_func_types : Array[Int] = []
+  let appended_func_types : Array[Int32] = []
   if need_canon {
     let t32 = t_base + appended_types.length()
     appended_types.push(@policy.func_type_entry([0x7D], [0x7D]))
@@ -1077,7 +1194,9 @@ pub fn instrument_v2_with_config(
     }
     let t = t_base + appended_types.length()
     appended_types.push(@policy.func_type_entry([0x7F], [0x7F]))
-    appended_funcs.push(build_mem_guard_v2(g_mem_cap, g_status, action, f_dyn_grow))
+    appended_funcs.push(
+      build_mem_guard_v2(g_mem_cap, g_status, action, f_dyn_grow),
+    )
     appended_func_types.push(t)
   }
   if need_tbl_guards {
@@ -1087,7 +1206,8 @@ pub fn instrument_v2_with_config(
     }
     for table_idx in table_sites {
       let rt = try table_reftype_v2(mod, table_idx) catch {
-        e => raise InstrumentV2Error::Unsupported("table reftype: " + e.describe())
+        e =>
+          raise InstrumentV2Error::Unsupported("table reftype: " + e.describe())
       } noraise {
         v => v
       }
@@ -1100,9 +1220,12 @@ pub fn instrument_v2_with_config(
       appended_types.push(@policy.func_type_entry(params, [0x7F]))
       let f = match f_tbl_guard.get(table_idx) {
         Some(v) => v
-        None => raise InstrumentV2Error::Unsupported("table guard index missing")
+        None =>
+          raise InstrumentV2Error::Unsupported("table guard index missing")
       }
-      appended_funcs.push(build_tbl_guard_v2(table_idx, g_tbl_cap, g_status, action, f_dyn_table))
+      appended_funcs.push(
+        build_tbl_guard_v2(table_idx, g_tbl_cap, g_status, action, f_dyn_table),
+      )
       appended_func_types.push(t)
       let _ = f
     }
@@ -1150,19 +1273,31 @@ pub fn instrument_v2_with_config(
   if has_fuel {
     let t = t_base + appended_types.length()
     appended_types.push(@policy.func_type_entry([0x7F], [0x7F]))
-    appended_funcs.push({ locals: [], instrs: dyn_grow_body(idxs) })
+    appended_funcs.push({ locals: [], instrs: dyn_grow_body(idxs), })
     appended_func_types.push(t)
     let t2 = t_base + appended_types.length()
-    appended_types.push(@policy.func_type_entry([0x7F, 0x7F, 0x7F], [0x7F, 0x7F, 0x7F]))
+    appended_types.push(
+      @policy.func_type_entry([0x7F, 0x7F, 0x7F], [0x7F, 0x7F, 0x7F]),
+    )
     appended_funcs.push({
-      locals: [{ count: 1, valtype: b"\x7f" }, { count: 1, valtype: b"\x7f" }, { count: 1, valtype: b"\x7f" }],
+      locals: [
+        { count: 1, valtype: b"\x7f", },
+        { count: 1, valtype: b"\x7f", },
+        { count: 1, valtype: b"\x7f", },
+      ],
       instrs: dyn_bulk8_body(idxs),
     })
     appended_func_types.push(t2)
     let t3 = t_base + appended_types.length()
-    appended_types.push(@policy.func_type_entry([0x7F, 0x7F, 0x7F], [0x7F, 0x7F, 0x7F]))
+    appended_types.push(
+      @policy.func_type_entry([0x7F, 0x7F, 0x7F], [0x7F, 0x7F, 0x7F]),
+    )
     appended_funcs.push({
-      locals: [{ count: 1, valtype: b"\x7f" }, { count: 1, valtype: b"\x7f" }, { count: 1, valtype: b"\x7f" }],
+      locals: [
+        { count: 1, valtype: b"\x7f", },
+        { count: 1, valtype: b"\x7f", },
+        { count: 1, valtype: b"\x7f", },
+      ],
       instrs: dyn_bulk1_body(idxs),
     })
     appended_func_types.push(t3)
@@ -1180,22 +1315,22 @@ pub fn instrument_v2_with_config(
     }
     let t5 = t_base + appended_types.length()
     appended_types.push(@policy.func_type_entry([], []))
-    appended_funcs.push({ locals: [], instrs: exhaust_body(idxs) })
+    appended_funcs.push({ locals: [], instrs: exhaust_body(idxs), })
     appended_func_types.push(t5)
     let t6 = t_base + appended_types.length()
     appended_types.push(@policy.func_type_entry([], [0x7E]))
-    appended_funcs.push({ locals: [], instrs: fuel_get_body(idxs) })
+    appended_funcs.push({ locals: [], instrs: fuel_get_body(idxs), })
     appended_func_types.push(t6)
     let t7 = t_base + appended_types.length()
     appended_types.push(@policy.func_type_entry([0x7E], []))
     appended_funcs.push({
-      locals: [{ count: 1, valtype: b"\x7e" }],
+      locals: [{ count: 1, valtype: b"\x7e", }],
       instrs: fuel_set_body(idxs),
     })
     appended_func_types.push(t7)
     let t8 = t_base + appended_types.length()
     appended_types.push(@policy.func_type_entry([], [0x7F]))
-    appended_funcs.push({ locals: [], instrs: status_body(idxs) })
+    appended_funcs.push({ locals: [], instrs: status_body(idxs), })
     appended_func_types.push(t8)
   }
   if has_trace_digest {
@@ -1209,11 +1344,13 @@ pub fn instrument_v2_with_config(
     appended_func_types.push(t2)
     let t3 = t_base + appended_types.length()
     appended_types.push(@policy.func_type_entry([], []))
-    appended_funcs.push(@trace.build_trace_reset_body(g_trace_hash, g_trace_edges))
+    appended_funcs.push(
+      @trace.build_trace_reset_body(g_trace_hash, g_trace_edges),
+    )
     appended_func_types.push(t3)
   }
   // ---- Pass 2 -> Pass 3 -> Pass 4 ----
-  let nan_elided_maps : Array[Map[Int, Bool]] = []
+  let nan_elided_maps : Array[Map[Int32, Bool]] = []
   let mut npi = 0
   while npi < n_def {
     let sites = if canonicalize_nan && opt_nan {
@@ -1222,14 +1359,14 @@ pub fn instrument_v2_with_config(
       let empty : Array[@cert.ElidedNanSite] = []
       empty
     }
-    let m : Map[Int, Bool] = Map([])
+    let m : Map[Int32, Bool] = Map([])
     for s in sites {
       m.set(s.instr_idx, true)
     }
     nan_elided_maps.push(m)
     npi = npi + 1
   }
-  let mem_guard_fn : Int? = if need_mem_guard {
+  let mem_guard_fn : Int32? = if need_mem_guard {
     Some(f_mem_guard)
   } else {
     None
@@ -1244,7 +1381,10 @@ pub fn instrument_v2_with_config(
     let mut b = mod.codes[fi]
     if need_canon {
       let (nb, n) = @policy.rewrite_body_nan_canon(
-        b, f_canon_f32, f_canon_f64, nan_elided_maps[fi],
+        b,
+        f_canon_f32,
+        f_canon_f64,
+        nan_elided_maps[fi],
       )
       b = nb
       nan_inserts = nan_inserts + n
@@ -1258,15 +1398,19 @@ pub fn instrument_v2_with_config(
     let abs = n_imp_f + fi
     if has_stack && !leaf_plan.elided[abs] {
       let ft : @wasm.FuncType? = try @wasm.func_type_of(mod, abs) catch {
-        e => raise InstrumentV2Error::Unsupported("function type: " + e.describe())
+        e =>
+          raise InstrumentV2Error::Unsupported("function type: " + e.describe())
       } noraise {
         v => v
       }
       let bt = match ft {
         Some(f) =>
           if f.results.length() == 0 ||
-            (f.results.length() == 1 &&
-              f.results[0] != b'\x63' && f.results[0] != b'\x64') {
+            (
+              f.results.length() == 1 &&
+              f.results[0] != b'\x63' &&
+              f.results[0] != b'\x64'
+            ) {
             @policy.result_blocktype(f.results, 0)
           } else {
             let key = @cert.to_hex(Bytes::from_array(f.results))
@@ -1279,8 +1423,13 @@ pub fn instrument_v2_with_config(
         None => @policy.result_blocktype([], 0)
       }
       b = @policy.rewrite_body_stack_depth(
-        b, bt, weights_abs[abs], leaf_plan.check_weights[abs],
-        g_depth, g_depth_max, g_status,
+        b,
+        bt,
+        weights_abs[abs],
+        leaf_plan.check_weights[abs],
+        g_depth,
+        g_depth_max,
+        g_status,
       )
       stack_guarded = stack_guarded + 1
     }
@@ -1290,7 +1439,13 @@ pub fn instrument_v2_with_config(
   // ---- Pass 5: Fuel + Opt ----
   let cm = cost.unwrap_or(@cost.default_cost_model())
   let opt_result = @opt.plan_optimizations(
-    mod, policy, mod.codes, bodies3, weights_abs, leaf_plan, cm,
+    mod,
+    policy,
+    mod.codes,
+    bodies3,
+    weights_abs,
+    leaf_plan,
+    cm,
     strict_exact_trap=config.strict_exact_trap,
   )
   let mut max_segment_cost = 0L
@@ -1329,11 +1484,15 @@ pub fn instrument_v2_with_config(
           check_only_fragment(idxs, bodies3[fj].instrs[p.instr_idx].offset)
         } else if p.is_charge_only {
           charge_only_fragment_i64(
-            idxs, p.cost, bodies3[fj].instrs[p.instr_idx].offset,
+            idxs,
+            p.cost,
+            bodies3[fj].instrs[p.instr_idx].offset,
           )
         } else {
           eager_fragment_i64(
-            idxs, p.cost, bodies3[fj].instrs[p.instr_idx].offset,
+            idxs,
+            p.cost,
+            bodies3[fj].instrs[p.instr_idx].offset,
           )
         }
         charge_at[p.instr_idx] = frag
@@ -1371,15 +1530,23 @@ pub fn instrument_v2_with_config(
         out_instrs.push(bodies3[fj].instrs[ii])
         ii = ii + 1
       }
-      bodies5.push({ locals: bodies3[fj].locals, instrs: out_instrs })
+      bodies5.push({ locals: bodies3[fj].locals, instrs: out_instrs, })
     } else {
       bodies5.push(bodies3[fj])
     }
     function_stats.push({
       func_index: n_imp_f + fj,
       base_charge_points: plan.base_charge_points,
-      opt_charge_points: if has_fuel { plan.points.length() } else { 0 },
-      max_segment_cost: if has_fuel { plan.max_segment_cost } else { 0L },
+      opt_charge_points: if has_fuel {
+        plan.points.length()
+      } else {
+        0
+      },
+      max_segment_cost: if has_fuel {
+        plan.max_segment_cost
+      } else {
+        0L
+      },
       coalesced_regions: plan.regions.length(),
       elided_nan_sites: per.nan_sites.length(),
       elided_leaf: per.elided_leaf,
@@ -1391,13 +1558,16 @@ pub fn instrument_v2_with_config(
   let trace_edges : Array[@trace.TraceEdgeMeta] = []
   let mut trace_sites = 0
   let mut edge_table : @trace.EdgeTable? = None
-  let mut passthrough : Array[(Int, Bytes)] = mod.passthrough.copy()
+  let mut passthrough : Array[(Int32, Bytes)] = mod.passthrough.copy()
   let bodies6 : Array[@wasm.FuncBody] = []
   if has_trace_digest {
     let mut ti = 0
     while ti < bodies5.length() {
       let (nb, metas) = @trace.instrument_body_trace_digest(
-        bodies5[ti], n_imp_f + ti, g_trace_hash, g_trace_edges,
+        bodies5[ti],
+        n_imp_f + ti,
+        g_trace_hash,
+        g_trace_edges,
       )
       bodies6.push(nb)
       trace_sites = trace_sites + metas.length()
@@ -1409,15 +1579,21 @@ pub fn instrument_v2_with_config(
   } else if has_trace_bitmap {
     let base = match @trace.bitmap_base_offset(mod) {
       Some(v) => v
-      None => raise InstrumentV2Error::Unsupported("bitmap trace requires a defined linear memory")
+      None =>
+        raise InstrumentV2Error::Unsupported(
+          "bitmap trace requires a defined linear memory",
+        )
     }
     // 为位图保留一页：把 memory 节中每个定义内存的初始页数 +1。
     let mut found_mem = false
-    let extended : Array[(Int, Bytes)] = []
+    let extended : Array[(Int32, Bytes)] = []
     for (id, payload) in passthrough {
       if id == @wasm.SEC_MEMORY {
         let np = try extend_memory_one_page(payload) catch {
-          e => raise InstrumentV2Error::Unsupported("bitmap memory: " + e.describe())
+          e =>
+            raise InstrumentV2Error::Unsupported(
+              "bitmap memory: " + e.describe(),
+            )
         } noraise {
           v => v
         }
@@ -1428,7 +1604,9 @@ pub fn instrument_v2_with_config(
       }
     }
     if !found_mem {
-      raise InstrumentV2Error::Unsupported("bitmap trace requires a defined linear memory")
+      raise InstrumentV2Error::Unsupported(
+        "bitmap trace requires a defined linear memory",
+      )
     }
     passthrough = extended
     let entries : Array[@trace.EdgeTableEntry] = []
@@ -1436,12 +1614,17 @@ pub fn instrument_v2_with_config(
     let mut ti = 0
     while ti < bodies5.length() {
       let (nb, table) = @trace.instrument_body_bitmap(
-        bodies5[ti], n_imp_f + ti, base, ordinal,
+        bodies5[ti],
+        n_imp_f + ti,
+        base,
+        ordinal,
       )
       bodies6.push(nb)
       ordinal = ordinal + table.entries.length()
       if ordinal > @trace.BITMAP_PAGE_BYTES * 8 {
-        raise InstrumentV2Error::Unsupported("bitmap trace exceeds single reserved page (524288 edges)")
+        raise InstrumentV2Error::Unsupported(
+          "bitmap trace exceeds single reserved page (524288 edges)",
+        )
       }
       trace_sites = trace_sites + table.entries.length()
       for e in table.entries {
@@ -1449,20 +1632,25 @@ pub fn instrument_v2_with_config(
       }
       ti = ti + 1
     }
-    edge_table = Some({ base_offset: base, entries })
+    edge_table = Some({ base_offset: base, entries, })
   } else {
     for b in bodies5 {
       bodies6.push(b)
     }
   }
   // ---- 收紧 memory/table limits（双保险） ----
-  let tightened : Array[(Int, Bytes)] = []
+  let tightened : Array[(Int32, Bytes)] = []
   for (id, payload) in passthrough {
     if id == @wasm.SEC_MEMORY {
       match policy.memory_quota {
         Some(m) => {
-          let np = try @wasm.tighten_memory_section_max(payload, m.max_pages) catch {
-            e => raise InstrumentV2Error::PolicyFailed("memory limits: " + e.describe())
+          let np = try
+            @wasm.tighten_memory_section_max(payload, m.max_pages)
+          catch {
+            e =>
+              raise InstrumentV2Error::PolicyFailed(
+                "memory limits: " + e.describe(),
+              )
           } noraise {
             v => v
           }
@@ -1473,8 +1661,13 @@ pub fn instrument_v2_with_config(
     } else if id == @wasm.SEC_TABLE {
       match policy.table_quota {
         Some(t) => {
-          let np = try @wasm.tighten_table_section_max(payload, t.max_elems) catch {
-            e => raise InstrumentV2Error::PolicyFailed("table limits: " + e.describe())
+          let np = try
+            @wasm.tighten_table_section_max(payload, t.max_elems)
+          catch {
+            e =>
+              raise InstrumentV2Error::PolicyFailed(
+                "table limits: " + e.describe(),
+              )
           } noraise {
             v => v
           }
@@ -1489,27 +1682,39 @@ pub fn instrument_v2_with_config(
   // ---- 追加控制面导出（固定顺序） ----
   let exports : Array[@wasm.Export] = mod.exports.copy()
   if has_fuel {
-    exports.push({ name: "__lf_fuel_get", kind: 0x00, index: f_fuel_get })
-    exports.push({ name: "__lf_fuel_set", kind: 0x00, index: f_fuel_set })
-    exports.push({ name: "__lf_status", kind: 0x00, index: f_status })
+    exports.push({ name: "__lf_fuel_get", kind: 0x00, index: f_fuel_get, })
+    exports.push({ name: "__lf_fuel_set", kind: 0x00, index: f_fuel_set, })
+    exports.push({ name: "__lf_status", kind: 0x00, index: f_status, })
   }
   if needs_status {
-    exports.push({ name: "__lf_status_reset", kind: 0x00, index: f_status_reset })
+    exports.push({
+      name: "__lf_status_reset",
+      kind: 0x00,
+      index: f_status_reset,
+    })
   }
   if has_stack {
-    exports.push({ name: "__lf_depth_get", kind: 0x00, index: f_depth_get })
-    exports.push({ name: "__lf_depth_limit_set", kind: 0x00, index: f_depth_limit_set })
+    exports.push({ name: "__lf_depth_get", kind: 0x00, index: f_depth_get, })
+    exports.push({
+      name: "__lf_depth_limit_set",
+      kind: 0x00,
+      index: f_depth_limit_set,
+    })
   }
   if has_mem {
-    exports.push({ name: "__lf_mem_cap_set", kind: 0x00, index: f_mem_cap_set })
+    exports.push({ name: "__lf_mem_cap_set", kind: 0x00, index: f_mem_cap_set, })
   }
   if has_tbl {
-    exports.push({ name: "__lf_tbl_cap_set", kind: 0x00, index: f_tbl_cap_set })
+    exports.push({ name: "__lf_tbl_cap_set", kind: 0x00, index: f_tbl_cap_set, })
   }
   if has_trace_digest {
-    exports.push({ name: "__lf_trace_get", kind: 0x00, index: f_trace_get })
-    exports.push({ name: "__lf_trace_edges_get", kind: 0x00, index: f_trace_edges_get })
-    exports.push({ name: "__lf_trace_reset", kind: 0x00, index: f_trace_reset })
+    exports.push({ name: "__lf_trace_get", kind: 0x00, index: f_trace_get, })
+    exports.push({
+      name: "__lf_trace_edges_get",
+      kind: 0x00,
+      index: f_trace_edges_get,
+    })
+    exports.push({ name: "__lf_trace_reset", kind: 0x00, index: f_trace_reset, })
   }
   // ---- 组装模块 ----
   let types = mod.types.copy()

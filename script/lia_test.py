@@ -22,7 +22,7 @@ except ImportError:
 
 ROOT = Path.cwd()
 ADAPTER = ROOT / "examples/lia/lia_adapter.py"
-SCHEMA = ROOT / "docs/schema/lia-manifest.schema.json"
+SCHEMA = ROOT / "contracts/schemas/lia-manifest.schema.json"
 MODULE = ROOT / "examples/add.wasm"
 REAL_CLI = ROOT / "_build/native/debug/build/cmd/liwenfuel/liwenfuel.exe"
 REAL_WASM_TOOLS_ENV = os.environ.get("WASM_TOOLS")

@@ -5,6 +5,7 @@
 /// 可证明的倒计时循环按参数表达式计费，动态指令的操作数必须来自稳定参数
 /// 或常数。分支按全部执行累计，因此结果是上界而不是精确值。
 ///
+
 ///|
 /// 形态的完整成本表达式（常数部分 + 参数相关部分）。
 pub fn SymShape::expression(self : SymShape) -> Expr {
@@ -15,6 +16,7 @@ pub fn SymShape::expression(self : SymShape) -> Expr {
   }
 }
 
+///|
 pub(all) struct SymShape {
   /// 与参数无关的成本合计
   static_cost : Int64
@@ -57,7 +59,8 @@ pub(all) suberror SymShapeError {
 /// 失败原因的可读描述（附模块内字节偏移）。
 pub fn describe_sym(e : SymShapeError) -> String {
   match e {
-    SymShapeError::SymLoop(off, _) => "cannot prove a loop iteration limit at offset " + off.to_string()
+    SymShapeError::SymLoop(off, _) =>
+      "cannot prove a loop iteration limit at offset " + off.to_string()
     SymShapeError::SymIndirectCall(off) =>
       "indirect call at offset " + off.to_string()
     SymShapeError::SymConditionalBranch(off) =>
@@ -144,10 +147,7 @@ fn dynamic_term(
           let unit = match code {
             0x40 =>
               // 200 + 8192 * delta
-              Expr::MulConst(
-                Expr::Param(k),
-                @cost.GROW_PER_PAGE.to_int64(),
-              )
+              Expr::MulConst(Expr::Param(k), @cost.GROW_PER_PAGE.to_int64())
             0xFC0A | 0xFC0B =>
               // 10 + ceil(n / 8)
               Expr::CeilDiv(Expr::Param(k), 8L)
@@ -280,10 +280,17 @@ pub fn analyse_sym_shape(
           }
           let iterations = Expr::Param(proof.counter_param)
           st = sym_add(st, proof.zero_check_cost, instr.offset)
-          dynpart = combine_expr(dynpart, Some(Expr::MulConst(iterations, proof.iteration_cost)))
+          dynpart = combine_expr(
+            dynpart,
+            Some(Expr::MulConst(iterations, proof.iteration_cost)),
+          )
           loops.push({
-            func: fi, offset: instr.offset, counter: proof.counter_param, iterations,
-            zero_check_cost: proof.zero_check_cost, iteration_cost: proof.iteration_cost,
+            func: fi,
+            offset: instr.offset,
+            counter: proof.counter_param,
+            iterations,
+            zero_check_cost: proof.zero_check_cost,
+            iteration_cost: proof.iteration_cost,
           })
           i = proof.end_index + 1
           continue
@@ -305,7 +312,7 @@ pub fn analyse_sym_shape(
                 // 的实参表达式代换后才能合并进 caller。实参无法表达成
                 // caller 参数/常数时 fail-closed，不能沿用 callee 的参数名。
                 st = sym_add(st, cm.cost_of(code).to_int64(), instr.offset)
-                let callee = try analyse_sym_shape(m, cm, lf, memo, visiting) catch {
+                let callee = analyse_sym_shape(m, cm, lf, memo, visiting) catch {
                   SymShapeError::SymLoop(off, chain) =>
                     raise SymShapeError::SymLoop(off, [fi] + chain)
                   e => raise e
@@ -315,7 +322,8 @@ pub fn analyse_sym_shape(
                   None => ()
                   Some(d) => {
                     let pcount = func_param_count(m, lf)
-                    let arg_exprs = match call_arg_exprs(instrs, i, pcount, stable) {
+                    let arg_exprs = match
+                      call_arg_exprs(instrs, i, pcount, stable) {
                       Some(a) => a
                       None => raise SymShapeError::SymCallArgument(instr.offset)
                     }
@@ -326,7 +334,8 @@ pub fn analyse_sym_shape(
                     for proof in callee.loops {
                       match proof.iterations.substitute(arg_exprs) {
                         Some(iterations) => loops.push({ ..proof, iterations, })
-                        None => raise SymShapeError::SymCallArgument(instr.offset)
+                        None =>
+                          raise SymShapeError::SymCallArgument(instr.offset)
                       }
                     }
                   }
@@ -445,8 +454,7 @@ fn collect_expr_params(e : Expr, out : Array[Int32]) -> Unit {
       collect_expr_params(a, out)
       collect_expr_params(b, out)
     }
-    Expr::MulConst(a, _) | Expr::CeilDiv(a, _) =>
-      collect_expr_params(a, out)
+    Expr::MulConst(a, _) | Expr::CeilDiv(a, _) => collect_expr_params(a, out)
   }
 }
 

@@ -7,7 +7,7 @@
 # - 记录机器、MoonBit 版本、构建目标与样本数，便于追溯；
 # - peak RSS 由 /usr/bin/time -l（macOS）或 -v（Linux）采集，缺失时标注 n/a。
 #
-# 输出 Markdown，写入 docs/evidence/benchmark.md；数字不参与产品逻辑。
+# 输出 Markdown，写入 _build/evidence/benchmark.md；数字不参与产品逻辑。
 set -e
 cd "$(dirname "$0")/.."
 

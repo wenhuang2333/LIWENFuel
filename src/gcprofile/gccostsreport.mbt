@@ -9,7 +9,7 @@
 /// 决定，绑定比较使用重算值而不是声明值。
 
 ///|
-fn sitr_site(item : Json, index : Int) -> GcCostSite raise @wasm.LfError {
+fn sitr_site(item : Json, index : Int32) -> GcCostSite raise @wasm.LfError {
   let what = "sites[" + index.to_string() + "]"
   let fields = match item {
     Object(inner) => inner
@@ -18,20 +18,24 @@ fn sitr_site(item : Json, index : Int) -> GcCostSite raise @wasm.LfError {
   planr_require_keys(
     fields,
     [
-      "body_index", "offset", "subopcode", "name", "source", "operand",
-      "units", "base", "per_unit", "cost", "reason",
+      "body_index", "offset", "subopcode", "name", "source", "operand", "units",
+      "base", "per_unit", "cost", "reason",
     ],
     what,
   )
   let source = planr_string(fields, "source", what)
-  if source != "static" && source != "operand-length" &&
+  if source != "static" &&
+    source != "operand-length" &&
     source != "immediate-count" {
     raise @wasm.LfError::Malformed(what + ".source is not a known kind", -1)
   }
   let reason = planr_string(fields, "reason", what)
-  let known = reason == "static" || reason == "immediate-count" ||
-    reason == "literal-length" || reason == "operand-length-not-literal" ||
-    reason == "negative-length" || reason == "cost-overflow" ||
+  let known = reason == "static" ||
+    reason == "immediate-count" ||
+    reason == "literal-length" ||
+    reason == "operand-length-not-literal" ||
+    reason == "negative-length" ||
+    reason == "cost-overflow" ||
     reason == "rule-absent"
   if !known {
     raise @wasm.LfError::Malformed(what + ".reason is not a known kind", -1)
@@ -69,7 +73,9 @@ pub fn parse_gc_cost_sites_report(
   }
   let value = try @json.parse(text, reject_duplicate_keys=true) catch {
     _ =>
-      raise @wasm.LfError::Malformed("GC cost-site report is not valid JSON", -1)
+      raise @wasm.LfError::Malformed(
+        "GC cost-site report is not valid JSON", -1,
+      )
   } noraise {
     json => json
   }
@@ -83,21 +89,22 @@ pub fn parse_gc_cost_sites_report(
   planr_require_keys(
     fields,
     [
-      "schema_version", "profile_version", "cost_model", "cost_model_sha256",
-      "module_sha256", "status", "body_count", "gc_instruction_count",
-      "resolved_sites", "unresolved_sites", "total_cost", "sites",
-      "report_sha256",
+      "schema_version", "profile_version", "cost_model", "cost_model_sha256", "module_sha256",
+      "status", "body_count", "gc_instruction_count", "resolved_sites", "unresolved_sites",
+      "total_cost", "sites", "report_sha256",
     ],
     "report",
   )
   let schema_version = planr_string(fields, "schema_version", "report")
   if schema_version != GC_COST_SITES_SCHEMA_VERSION {
     raise @wasm.LfError::Unsupported(
-      "unsupported GC cost-site report schema: " + schema_version, -1,
+      "unsupported GC cost-site report schema: " + schema_version,
+      -1,
     )
   }
   let status = planr_string(fields, "status", "report")
-  if status != "no-gc-instructions" && status != "cost-resolved" &&
+  if status != "no-gc-instructions" &&
+    status != "cost-resolved" &&
     status != "cost-unresolved" {
     raise @wasm.LfError::Malformed("report.status is not a known state", -1)
   }

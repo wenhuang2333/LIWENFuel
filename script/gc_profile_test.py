@@ -84,18 +84,18 @@ def main():
     schemas = {}
     if jsonschema is not None:
         for name, path in (
-            ("profile", "docs/schema/gc-profile.schema.json"),
-            ("admission", "docs/schema/gc-admission.schema.json"),
-            ("graph", "docs/schema/gc-type-graph.schema.json"),
-            ("typecheck", "docs/schema/gc-type-check.schema.json"),
-            ("recheck", "docs/schema/gc-type-recheck.schema.json"),
-            ("inventory", "docs/schema/gc-instruction-inventory.schema.json"),
-            ("cost", "docs/schema/gc-cost-model.schema.json"),
-            ("costcheck", "docs/schema/gc-cost-recheck.schema.json"),
-            ("metering", "docs/schema/gc-metering-plan.schema.json"),
-            ("check", "docs/schema/gc-plan-check.schema.json"),
-            ("invcheck", "docs/schema/gc-inventory-check.schema.json"),
-            ("graphcheck", "docs/schema/gc-graph-check.schema.json"),
+            ("profile", "contracts/schemas/gc-profile.schema.json"),
+            ("admission", "contracts/schemas/gc-admission.schema.json"),
+            ("graph", "contracts/schemas/gc-type-graph.schema.json"),
+            ("typecheck", "contracts/schemas/gc-type-check.schema.json"),
+            ("recheck", "contracts/schemas/gc-type-recheck.schema.json"),
+            ("inventory", "contracts/schemas/gc-instruction-inventory.schema.json"),
+            ("cost", "contracts/schemas/gc-cost-model.schema.json"),
+            ("costcheck", "contracts/schemas/gc-cost-recheck.schema.json"),
+            ("metering", "contracts/schemas/gc-metering-plan.schema.json"),
+            ("check", "contracts/schemas/gc-plan-check.schema.json"),
+            ("invcheck", "contracts/schemas/gc-inventory-check.schema.json"),
+            ("graphcheck", "contracts/schemas/gc-graph-check.schema.json"),
         ):
             schemas[name] = jsonschema.Draft202012Validator(
                 json.loads((ROOT / path).read_text())

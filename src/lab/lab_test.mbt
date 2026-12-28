@@ -7,25 +7,47 @@
 
 ///|
 /// 一个同实例观测。
-fn same_inst(result : String, fuel : Int64, status : Int) -> @lab.LabObservation {
+fn same_inst(
+  result : String,
+  fuel : Int64,
+  status : Int32,
+) -> @lab.LabObservation {
   {
-    engine: "v8", engine_version: "1", capability: "same_instance",
-    ok: true, result, trapped: false,
-    fuel: Some(fuel), fuel_phase: @lab.ObservationPhase::PostCallSameInstance,
-    status: Some(status), status_phase: @lab.ObservationPhase::PostCallSameInstance,
-    class: "completed", error: "",
+    engine: "v8",
+    engine_version: "1",
+    capability: "same_instance",
+    ok: true,
+    result,
+    trapped: false,
+    fuel: Some(fuel),
+    fuel_phase: @lab.ObservationPhase::PostCallSameInstance,
+    status: Some(status),
+    status_phase: @lab.ObservationPhase::PostCallSameInstance,
+    class: "completed",
+    error: "",
   }
 }
 
 ///|
 /// 一个进程级观测：账本来自新实例。
-fn proc_per_call(result : String, fresh_fuel : Int64, fresh_status : Int) -> @lab.LabObservation {
+fn proc_per_call(
+  result : String,
+  fresh_fuel : Int64,
+  fresh_status : Int32,
+) -> @lab.LabObservation {
   {
-    engine: "wasm5", engine_version: "1", capability: "process_per_call",
-    ok: true, result, trapped: false,
-    fuel: Some(fresh_fuel), fuel_phase: @lab.ObservationPhase::FreshInstance,
-    status: Some(fresh_status), status_phase: @lab.ObservationPhase::FreshInstance,
-    class: "completed", error: "",
+    engine: "wasm5",
+    engine_version: "1",
+    capability: "process_per_call",
+    ok: true,
+    result,
+    trapped: false,
+    fuel: Some(fresh_fuel),
+    fuel_phase: @lab.ObservationPhase::FreshInstance,
+    status: Some(fresh_status),
+    status_phase: @lab.ObservationPhase::FreshInstance,
+    class: "completed",
+    error: "",
   }
 }
 
@@ -42,11 +64,18 @@ test "R-02 both sides unobservable is not_comparable, never agreement" {
 test "R-02 one side missing ledger is not_comparable" {
   let a = same_inst("3", 42L, 0)
   let b : @lab.LabObservation = {
-    engine: "wasm5", engine_version: "1", capability: "process_per_call",
-    ok: true, result: "3", trapped: false,
-    fuel: None, fuel_phase: @lab.ObservationPhase::FreshInstance,
-    status: None, status_phase: @lab.ObservationPhase::FreshInstance,
-    class: "completed", error: "",
+    engine: "wasm5",
+    engine_version: "1",
+    capability: "process_per_call",
+    ok: true,
+    result: "3",
+    trapped: false,
+    fuel: None,
+    fuel_phase: @lab.ObservationPhase::FreshInstance,
+    status: None,
+    status_phase: @lab.ObservationPhase::FreshInstance,
+    class: "completed",
+    error: "",
   }
   assert_true(@lab.compare_ledger([a, b]) is @lab.Comparison::NotComparable)
 }
@@ -72,11 +101,18 @@ test "R-02 two same-instance ledgers are comparable and can mismatch" {
 test "R-02 execution error is distinct from semantics mismatch" {
   let a = same_inst("3", 100L, 0)
   let b : @lab.LabObservation = {
-    engine: "v8", engine_version: "1", capability: "same_instance",
-    ok: false, result: "", trapped: false,
-    fuel: None, fuel_phase: @lab.ObservationPhase::PostCallSameInstance,
-    status: None, status_phase: @lab.ObservationPhase::PostCallSameInstance,
-    class: "", error: "node exited 1",
+    engine: "v8",
+    engine_version: "1",
+    capability: "same_instance",
+    ok: false,
+    result: "",
+    trapped: false,
+    fuel: None,
+    fuel_phase: @lab.ObservationPhase::PostCallSameInstance,
+    status: None,
+    status_phase: @lab.ObservationPhase::PostCallSameInstance,
+    class: "",
+    error: "node exited 1",
   }
   assert_true(@lab.compare_result([a, b]) is @lab.Comparison::ExecutionError)
   assert_true(@lab.compare_ledger([a, b]) is @lab.Comparison::ExecutionError)
@@ -122,18 +158,32 @@ test "R-02 mismatch in result drives failure exit code" {
 ///|
 test "R-02 trap-only mismatch drives failure exit code" {
   let a : @lab.LabObservation = {
-    engine: "v8a", engine_version: "1", capability: "same_instance",
-    ok: true, result: "", trapped: true,
-    fuel: Some(0L), fuel_phase: @lab.ObservationPhase::PostCallSameInstance,
-    status: Some(1), status_phase: @lab.ObservationPhase::PostCallSameInstance,
-    class: "fuel_exhausted", error: "",
+    engine: "v8a",
+    engine_version: "1",
+    capability: "same_instance",
+    ok: true,
+    result: "",
+    trapped: true,
+    fuel: Some(0L),
+    fuel_phase: @lab.ObservationPhase::PostCallSameInstance,
+    status: Some(1),
+    status_phase: @lab.ObservationPhase::PostCallSameInstance,
+    class: "fuel_exhausted",
+    error: "",
   }
   let b : @lab.LabObservation = {
-    engine: "v8b", engine_version: "1", capability: "same_instance",
-    ok: true, result: "", trapped: true,
-    fuel: Some(0L), fuel_phase: @lab.ObservationPhase::PostCallSameInstance,
-    status: Some(1), status_phase: @lab.ObservationPhase::PostCallSameInstance,
-    class: "guest_trap", error: "",
+    engine: "v8b",
+    engine_version: "1",
+    capability: "same_instance",
+    ok: true,
+    result: "",
+    trapped: true,
+    fuel: Some(0L),
+    fuel_phase: @lab.ObservationPhase::PostCallSameInstance,
+    status: Some(1),
+    status_phase: @lab.ObservationPhase::PostCallSameInstance,
+    class: "guest_trap",
+    error: "",
   }
   let rows = [@lab.make_row("a", [a, b])]
   let r = @lab.summarize(rows, ["v8a", "v8b"])

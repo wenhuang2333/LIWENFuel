@@ -54,7 +54,12 @@ async fn cmd_gc_precharge_plan(argv : Array[String]) -> Int32 {
         print_gc_precharge_summary(plan)
       }
     }
-    _ => if opts.json { println(text) } else { print_gc_precharge_summary(plan) }
+    _ =>
+      if opts.json {
+        println(text)
+      } else {
+        print_gc_precharge_summary(plan)
+      }
   }
   0
 }
@@ -62,11 +67,7 @@ async fn cmd_gc_precharge_plan(argv : Array[String]) -> Int32 {
 ///|
 fn print_gc_precharge_summary(plan : @gcprofile.GcPrechargePlan) -> Unit {
   println(
-    "gc-precharge-plan: " +
-    plan.cost_model +
-    " (" +
-    plan.profile_version +
-    ")",
+    "gc-precharge-plan: " + plan.cost_model + " (" + plan.profile_version + ")",
   )
   println(
     "  status=" +

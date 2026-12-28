@@ -6,26 +6,36 @@
 
 ///|
 /// 构造一条无立即数指令。
-fn o_op(opcode : Int) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::None, offset: -1 }
+fn o_op(opcode : Int32) -> @wasm.Instr {
+  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::None, offset: -1, }
 }
 
 ///|
 /// 构造一条带索引立即数的指令。
-fn o_idx(opcode : Int, v : Int) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::Idx(v), offset: -1 }
+fn o_idx(opcode : Int32, v : Int32) -> @wasm.Instr {
+  {
+    opcode,
+    name: @wasm.opcode_name(opcode),
+    imm: @wasm.Imm::Idx(v),
+    offset: -1,
+  }
 }
 
 ///|
 /// 构造一条 `i32.const`。
-fn o_i32(v : Int) -> @wasm.Instr {
-  { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(v), offset: -1 }
+fn o_i32(v : Int32) -> @wasm.Instr {
+  { opcode: 0x41, name: "i32.const", imm: @wasm.Imm::I32(v), offset: -1, }
 }
 
 ///|
 /// 构造一条 `block` / `loop` / `if` 的头。
-fn o_head(opcode : Int) -> @wasm.Instr {
-  { opcode, name: @wasm.opcode_name(opcode), imm: @wasm.Imm::BlockType(b'\x40'), offset: -1 }
+fn o_head(opcode : Int32) -> @wasm.Instr {
+  {
+    opcode,
+    name: @wasm.opcode_name(opcode),
+    imm: @wasm.Imm::BlockType(b'\x40'),
+    offset: -1,
+  }
 }
 
 ///|
@@ -53,8 +63,14 @@ test "coalesce: symmetric if region is merged with the header included" {
   // 6 end
   // 7 end (function)
   let instrs : Array[@wasm.Instr] = [
-    o_head(0x04), o_i32(1), o_op(0x1A), o_op(0x05), o_i32(2), o_op(0x1A),
-    o_op(0x0B), o_op(0x0B),
+    o_head(0x04),
+    o_i32(1),
+    o_op(0x1A),
+    o_op(0x05),
+    o_i32(2),
+    o_op(0x1A),
+    o_op(0x0B),
+    o_op(0x0B),
   ]
   let tree = o_tree(instrs)
   let regions = @opt.plan_coalesce(tree, instrs, o_cost(), 0L, 100L, false)
@@ -74,14 +90,25 @@ test "coalesce: asymmetric if is rejected at slack 0 and accepted at slack 2" {
   // then 分支 2，else 分支 4，if 头 2 => min 4 / max 6，松弛 2。
   let instrs : Array[@wasm.Instr] = [
     o_head(0x04),
-    o_i32(1), o_op(0x1A),
+    o_i32(1),
+    o_op(0x1A),
     o_op(0x05),
-    o_i32(2), o_op(0x1A), o_i32(3), o_op(0x1A),
-    o_op(0x0B), o_op(0x0B),
+    o_i32(2),
+    o_op(0x1A),
+    o_i32(3),
+    o_op(0x1A),
+    o_op(0x0B),
+    o_op(0x0B),
   ]
   let tree = o_tree(instrs)
-  assert_eq(@opt.plan_coalesce(tree, instrs, o_cost(), 0L, 100L, false).length(), 0)
-  assert_eq(@opt.plan_coalesce(tree, instrs, o_cost(), 1L, 100L, false).length(), 0)
+  assert_eq(
+    @opt.plan_coalesce(tree, instrs, o_cost(), 0L, 100L, false).length(),
+    0,
+  )
+  assert_eq(
+    @opt.plan_coalesce(tree, instrs, o_cost(), 1L, 100L, false).length(),
+    0,
+  )
   let ok = @opt.plan_coalesce(tree, instrs, o_cost(), 2L, 100L, false)
   assert_eq(ok.length(), 1)
   assert_eq(ok[0].min_cost, 4L)
@@ -97,36 +124,65 @@ test "coalesce: function containing a loop is rejected" {
   // 4 end
   // 5 end (function)
   let instrs : Array[@wasm.Instr] = [
-    o_head(0x03), o_i32(1), o_op(0x1A), o_idx(0x0C, 0), o_op(0x0B), o_op(0x0B),
+    o_head(0x03),
+    o_i32(1),
+    o_op(0x1A),
+    o_idx(0x0C, 0),
+    o_op(0x0B),
+    o_op(0x0B),
   ]
   let tree = o_tree(instrs)
-  assert_eq(@opt.plan_coalesce(tree, instrs, o_cost(), 100L, 100L, false).length(), 0)
+  assert_eq(
+    @opt.plan_coalesce(tree, instrs, o_cost(), 100L, 100L, false).length(),
+    0,
+  )
 }
 
 ///|
 test "coalesce: region with a call or dynamic op is rejected" {
   let with_call : Array[@wasm.Instr] = [
-    o_head(0x02), o_i32(1), o_op(0x1A), o_idx(0x10, 0), o_op(0x0B), o_op(0x0B),
+    o_head(0x02),
+    o_i32(1),
+    o_op(0x1A),
+    o_idx(0x10, 0),
+    o_op(0x0B),
+    o_op(0x0B),
   ]
   let tree = o_tree(with_call)
-  assert_eq(@opt.plan_coalesce(tree, with_call, o_cost(), 100L, 100L, false).length(), 0)
+  assert_eq(
+    @opt.plan_coalesce(tree, with_call, o_cost(), 100L, 100L, false).length(),
+    0,
+  )
   let with_grow : Array[@wasm.Instr] = [
-    o_head(0x02), o_i32(1),
-    { opcode: 0x40, name: "memory.grow", imm: @wasm.Imm::U32(0), offset: -1 },
-    o_op(0x1A), o_op(0x0B), o_op(0x0B),
+    o_head(0x02),
+    o_i32(1),
+    { opcode: 0x40, name: "memory.grow", imm: @wasm.Imm::U32(0), offset: -1, },
+    o_op(0x1A),
+    o_op(0x0B),
+    o_op(0x0B),
   ]
   let tree2 = o_tree(with_grow)
-  assert_eq(@opt.plan_coalesce(tree2, with_grow, o_cost(), 100L, 100L, false).length(), 0)
+  assert_eq(
+    @opt.plan_coalesce(tree2, with_grow, o_cost(), 100L, 100L, false).length(),
+    0,
+  )
 }
 
 ///|
 test "coalesce: straight-line block saves no checkpoint and is not merged" {
   // 没有控制分裂点的 block：LFS-1 本来就只有 1 个计费点。
   let instrs : Array[@wasm.Instr] = [
-    o_head(0x02), o_i32(1), o_op(0x1A), o_op(0x0B), o_op(0x0B),
+    o_head(0x02),
+    o_i32(1),
+    o_op(0x1A),
+    o_op(0x0B),
+    o_op(0x0B),
   ]
   let tree = o_tree(instrs)
-  assert_eq(@opt.plan_coalesce(tree, instrs, o_cost(), 100L, 100L, false).length(), 0)
+  assert_eq(
+    @opt.plan_coalesce(tree, instrs, o_cost(), 100L, 100L, false).length(),
+    0,
+  )
 }
 
 ///|
@@ -134,8 +190,14 @@ test "coalesce: maximal non-overlapping selection prefers the outer block" {
   // 外层 block 包两个 if；外层被选中后，两个 if 不再单独登记。
   let instrs : Array[@wasm.Instr] = [
     o_head(0x02),
-    o_head(0x04), o_i32(1), o_op(0x1A), o_op(0x0B),
-    o_head(0x04), o_i32(2), o_op(0x1A), o_op(0x0B),
+    o_head(0x04),
+    o_i32(1),
+    o_op(0x1A),
+    o_op(0x0B),
+    o_head(0x04),
+    o_i32(2),
+    o_op(0x1A),
+    o_op(0x0B),
     o_op(0x0B),
     o_op(0x0B),
   ]
@@ -149,11 +211,25 @@ test "coalesce: maximal non-overlapping selection prefers the outer block" {
 ///|
 test "fuel plan: coalesced points replace base segments and keep indexing" {
   let instrs : Array[@wasm.Instr] = [
-    o_head(0x04), o_i32(1), o_op(0x1A), o_op(0x05), o_i32(2), o_op(0x1A),
-    o_op(0x0B), o_op(0x0B),
+    o_head(0x04),
+    o_i32(1),
+    o_op(0x1A),
+    o_op(0x05),
+    o_i32(2),
+    o_op(0x1A),
+    o_op(0x0B),
+    o_op(0x0B),
   ]
   let plan = @opt.plan_fuel(
-    instrs, @cost.default_cost_model(), 0, 0L, 100L, false, true, false, false,
+    instrs,
+    @cost.default_cost_model(),
+    0,
+    0L,
+    100L,
+    false,
+    true,
+    false,
+    false,
   )
   assert_eq(plan.regions.length(), 1)
   assert_true(plan.base_charge_points > 0)
@@ -176,8 +252,15 @@ test "loop consolidate: innermost loop body is consolidated" {
   // 7 end
   // 8 end (function)
   let instrs : Array[@wasm.Instr] = [
-    o_head(0x03), o_head(0x03), o_i32(1), o_op(0x1A), o_idx(0x0C, 0),
-    o_op(0x0B), o_idx(0x0C, 0), o_op(0x0B), o_op(0x0B),
+    o_head(0x03),
+    o_head(0x03),
+    o_i32(1),
+    o_op(0x1A),
+    o_idx(0x0C, 0),
+    o_op(0x0B),
+    o_idx(0x0C, 0),
+    o_op(0x0B),
+    o_op(0x0B),
   ]
   let tree = o_tree(instrs)
   let regions = @opt.plan_loop_regions(tree, instrs, o_cost(), 0L, 100L, false)
@@ -191,27 +274,37 @@ test "loop consolidate: innermost loop body is consolidated" {
 ///|
 test "loop consolidate: loop with a call or dynamic op is rejected" {
   let with_call : Array[@wasm.Instr] = [
-    o_head(0x03), o_idx(0x10, 0), o_op(0x0B), o_op(0x0B),
+    o_head(0x03),
+    o_idx(0x10, 0),
+    o_op(0x0B),
+    o_op(0x0B),
   ]
   let tree = o_tree(with_call)
-  assert_eq(@opt.plan_loop_regions(tree, with_call, o_cost(), 0L, 100L, false).length(), 0)
+  assert_eq(
+    @opt.plan_loop_regions(tree, with_call, o_cost(), 0L, 100L, false).length(),
+    0,
+  )
   let with_grow : Array[@wasm.Instr] = [
     o_head(0x03),
-    { opcode: 0x40, name: "memory.grow", imm: @wasm.Imm::U32(0), offset: -1 },
-    o_op(0x0B), o_op(0x0B),
+    { opcode: 0x40, name: "memory.grow", imm: @wasm.Imm::U32(0), offset: -1, },
+    o_op(0x0B),
+    o_op(0x0B),
   ]
   let tree2 = o_tree(with_grow)
-  assert_eq(@opt.plan_loop_regions(tree2, with_grow, o_cost(), 0L, 100L, false).length(), 0)
+  assert_eq(
+    @opt.plan_loop_regions(tree2, with_grow, o_cost(), 0L, 100L, false).length(),
+    0,
+  )
 }
 
 ///|
 test "nan lattice: destructive producer consumed by same-type compare is elided" {
   // f32.add -> f32.lt：规范化结果必然被比较消耗，省略是安全的。
   let instrs : Array[@wasm.Instr] = [
-    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1 },
-    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1 },
+    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1, },
+    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1, },
     o_op(0x92), // f32.add
-    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1 },
+    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1, },
     o_op(0x5D), // f32.lt
     o_op(0x1A), // drop
     o_op(0x0B),
@@ -225,8 +318,8 @@ test "nan lattice: destructive producer consumed by same-type compare is elided"
 ///|
 test "nan lattice: producer flowing into an arithmetic consumer is not elided" {
   let instrs : Array[@wasm.Instr] = [
-    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1 },
-    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1 },
+    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1, },
+    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1, },
     o_op(0x92), // f32.add (destructive)
     o_op(0x93), // f32.sub (arithmetic consumer)
     o_op(0x1A),
@@ -238,8 +331,18 @@ test "nan lattice: producer flowing into an arithmetic consumer is not elided" {
 ///|
 test "nan lattice: f32 compare does not elide an f64 producer" {
   let instrs : Array[@wasm.Instr] = [
-    { opcode: 0x44, name: "f64.const", imm: @wasm.Imm::F64Bits(0L), offset: -1 },
-    { opcode: 0x44, name: "f64.const", imm: @wasm.Imm::F64Bits(0L), offset: -1 },
+    {
+      opcode: 0x44,
+      name: "f64.const",
+      imm: @wasm.Imm::F64Bits(0L),
+      offset: -1,
+    },
+    {
+      opcode: 0x44,
+      name: "f64.const",
+      imm: @wasm.Imm::F64Bits(0L),
+      offset: -1,
+    },
     o_op(0xA0), // f64.add
     o_op(0x5D), // f32.lt — 类型不匹配，不能作为消耗者
     o_op(0x1A),
@@ -250,7 +353,7 @@ test "nan lattice: f32 compare does not elide an f64 producer" {
 
 ///|
 /// 拼一个最小的两函数模块：两个 `() -> ()`，可选导出函数 0 为 `run`。
-fn o_two_func_module(export_fn : Int) -> Bytes {
+fn o_two_func_module(export_fn : Int32) -> Bytes {
   let out : Array[Byte] = []
   for b in b"\x00\x61\x73\x6d\x01\x00\x00\x00".to_array() {
     out.push(b)
@@ -271,7 +374,8 @@ fn o_two_func_module(export_fn : Int) -> Bytes {
     out.push(export_fn.to_byte())
   }
   // code: func0 = call 1 ; end ; func1 = i32.const 1 ; drop ; end
-  for b in b"\x0a\x0c\x02\x04\x00\x10\x01\x0b\x05\x00\x41\x01\x1a\x0b".to_array() {
+  for
+    b in b"\x0a\x0c\x02\x04\x00\x10\x01\x0b\x05\x00\x41\x01\x1a\x0b".to_array() {
     out.push(b)
   }
   Bytes::from_array(out)
@@ -281,7 +385,7 @@ fn o_two_func_module(export_fn : Int) -> Bytes {
 test "leaf stack: unreferenced pure leaf is elided and caller gets a margin" {
   let bytes = o_two_func_module(0)
   let mod = @wasm.decode_module(bytes)
-  let weights : Array[Int] = [10, 3]
+  let weights : Array[Int32] = [10, 3]
   let plan = @opt.plan_leaf_stack(mod, weights, bytes)
   // 函数 0 被导出，受保护；函数 1 是纯叶函数，可消除。
   assert_true(!plan.elided[0])
@@ -345,10 +449,10 @@ fn o_witness_policy() -> @cost.PolicyIdentity {
 ///|
 test "witness: nan sites are indexed against the original body" {
   let orig_instrs : Array[@wasm.Instr] = [
-    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1 },
-    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1 },
+    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1, },
+    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1, },
     o_op(0x92), // f32.add -> 原始下标 2
-    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1 },
+    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1, },
     o_op(0x5D),
     o_op(0x1A),
     o_op(0x0B),
@@ -356,17 +460,18 @@ test "witness: nan sites are indexed against the original body" {
   // pre-Fuel 体经过 Pass 2–4，前面多了两条指令；若 witness 误用 pre-Fuel
   // 下标，站点会落在 4 而不是 2。
   let pre_instrs : Array[@wasm.Instr] = [
-    o_i32(0), o_op(0x1A),
-    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1 },
-    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1 },
+    o_i32(0),
+    o_op(0x1A),
+    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1, },
+    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1, },
     o_op(0x92),
-    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1 },
+    { opcode: 0x43, name: "f32.const", imm: @wasm.Imm::F32Bits(0), offset: -1, },
     o_op(0x5D),
     o_op(0x1A),
     o_op(0x0B),
   ]
-  let orig : Array[@wasm.FuncBody] = [{ locals: [], instrs: orig_instrs }]
-  let pre : Array[@wasm.FuncBody] = [{ locals: [], instrs: pre_instrs }]
+  let orig : Array[@wasm.FuncBody] = [{ locals: [], instrs: orig_instrs, }]
+  let pre : Array[@wasm.FuncBody] = [{ locals: [], instrs: pre_instrs, }]
   let mod : @wasm.Module = {
     types: [b"\x60\x00\x00"],
     imports: [],
@@ -380,7 +485,13 @@ test "witness: nan sites are indexed against the original body" {
   }
   let leaf = @opt.LeafStackPlan::identity(1, [0])
   let r = @opt.plan_optimizations(
-    mod, o_witness_policy(), orig, pre, [0], leaf, @cost.default_cost_model(),
+    mod,
+    o_witness_policy(),
+    orig,
+    pre,
+    [0],
+    leaf,
+    @cost.default_cost_model(),
   )
   assert_eq(r.per_func.length(), 1)
   assert_eq(r.per_func[0].nan_sites.length(), 1)
@@ -393,8 +504,14 @@ test "witness: regulation is deterministic across runs" {
   let body : @wasm.FuncBody = {
     locals: [],
     instrs: [
-      o_head(0x04), o_i32(1), o_op(0x1A), o_op(0x05), o_i32(2), o_op(0x1A),
-      o_op(0x0B), o_op(0x0B),
+      o_head(0x04),
+      o_i32(1),
+      o_op(0x1A),
+      o_op(0x05),
+      o_i32(2),
+      o_op(0x1A),
+      o_op(0x0B),
+      o_op(0x0B),
     ],
   }
   let mod : @wasm.Module = {
@@ -410,16 +527,31 @@ test "witness: regulation is deterministic across runs" {
   }
   let leaf = @opt.LeafStackPlan::identity(1, [0])
   let a = @opt.plan_optimizations(
-    mod, o_witness_policy(), [body], [body], [0], leaf, @cost.default_cost_model(),
+    mod,
+    o_witness_policy(),
+    [body],
+    [body],
+    [0],
+    leaf,
+    @cost.default_cost_model(),
   )
   let b = @opt.plan_optimizations(
-    mod, o_witness_policy(), [body], [body], [0], leaf, @cost.default_cost_model(),
+    mod,
+    o_witness_policy(),
+    [body],
+    [body],
+    [0],
+    leaf,
+    @cost.default_cost_model(),
   )
   assert_eq(
     @cert.encode_opt_witness(a.witness),
     @cert.encode_opt_witness(b.witness),
   )
-  assert_eq(@cert.opt_witness_sha256(a.witness), @cert.opt_witness_sha256(b.witness))
+  assert_eq(
+    @cert.opt_witness_sha256(a.witness),
+    @cert.opt_witness_sha256(b.witness),
+  )
   assert_eq(a.witness.max_coalesce_slack, 4L)
   assert_true(a.witness.functions[0].coalesced_regions.length() >= 1)
 }

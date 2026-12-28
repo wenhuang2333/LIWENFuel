@@ -6,7 +6,7 @@ fn countdown_module() -> Bytes {
 
 ///|
 fn countdown_domain() -> Array[@symbolic.ParamConstraint] {
-  [{ param_index: 0, lo: 0L, hi: 8L }]
+  [{ param_index: 0, lo: 0L, hi: 8L, }]
 }
 
 ///|
@@ -37,7 +37,14 @@ test "bound proof rejects a claim expression that is not the derivation" {
   // 独立推导不一致而拒绝，而不是只信任摘要。
   let fake = @symbolic.Expr::Const(6L)
   let check = @proof.check_bound(
-    { ..proof, claim: { ..proof.claim, expression: fake.to_canonical(), expression_hash: fake.sha256() } },
+    {
+      ..proof,
+      claim: {
+        ..proof.claim,
+        expression: fake.to_canonical(),
+        expression_hash: fake.sha256(),
+      },
+    },
     countdown_module(),
   )
   assert_eq(check.result, "counterexample")
@@ -48,9 +55,9 @@ test "bound proof rejects a claim expression that is not the derivation" {
 test "bound proof rejects a widened parameter maximum" {
   let proof = countdown_proof()
   let parameters = proof.claim.parameters.copy()
-  parameters[0] = { ..parameters[0], maximum: 9L }
+  parameters[0] = { ..parameters[0], maximum: 9L, }
   let check = @proof.check_bound(
-    { ..proof, claim: { ..proof.claim, parameters } },
+    { ..proof, claim: { ..proof.claim, parameters, }, },
     countdown_module(),
   )
   assert_eq(check.result, "counterexample")
@@ -61,9 +68,9 @@ test "bound proof rejects a widened parameter maximum" {
 test "bound proof rejects a wrong loop iteration count" {
   let proof = countdown_proof()
   let loop_proofs = proof.claim.loop_proofs.copy()
-  loop_proofs[0] = { ..loop_proofs[0], max_over_domain: 7L }
+  loop_proofs[0] = { ..loop_proofs[0], max_over_domain: 7L, }
   let check = @proof.check_bound(
-    { ..proof, claim: { ..proof.claim, loop_proofs } },
+    { ..proof, claim: { ..proof.claim, loop_proofs, }, },
     countdown_module(),
   )
   assert_eq(check.result, "counterexample")
@@ -84,7 +91,7 @@ test "bound proof rejects a changed proof digest" {
   let proof = countdown_proof()
   let zeros = "0000000000000000000000000000000000000000000000000000000000000000"
   let check = @proof.check_bound(
-    { ..proof, proof_sha256: zeros },
+    { ..proof, proof_sha256: zeros, },
     countdown_module(),
   )
   assert_eq(check.result, "counterexample")
@@ -95,7 +102,7 @@ test "bound proof rejects a changed proof digest" {
 test "bound proof rejects a missing export" {
   let proof = countdown_proof()
   let check = @proof.check_bound(
-    { ..proof, claim: { ..proof.claim, export_name: "missing" } },
+    { ..proof, claim: { ..proof.claim, export_name: "missing", }, },
     countdown_module(),
   )
   assert_eq(check.result, "counterexample")
@@ -131,7 +138,9 @@ test "prove-bound refuses a parameter without a domain" {
 
 ///|
 test "prove-bound refuses a missing export" {
-  let err = try @proof.prove_bound(countdown_module(), "absent", countdown_domain()) catch {
+  let err = try
+    @proof.prove_bound(countdown_module(), "absent", countdown_domain())
+  catch {
     e => e
   } noraise {
     _ => abort("expected prove_bound to refuse")
@@ -166,7 +175,7 @@ test "bound proof records direct call witnesses and rejects deletion" {
   assert_eq(proof.claim.calls[0].target, 1)
   assert_eq(@proof.check_bound(proof, original).result, "verified")
   let check = @proof.check_bound(
-    { ..proof, claim: { ..proof.claim, calls: [] } },
+    { ..proof, claim: { ..proof.claim, calls: [], }, },
     original,
   )
   assert_eq(check.result, "counterexample")
@@ -178,9 +187,9 @@ test "bound proof rejects a wrong call target" {
   let original = calls_module()
   let proof = @proof.prove_bound(original, "run", countdown_domain())
   let calls = proof.claim.calls.copy()
-  calls[0] = { ..calls[0], target: 0 }
+  calls[0] = { ..calls[0], target: 0, }
   let check = @proof.check_bound(
-    { ..proof, claim: { ..proof.claim, calls } },
+    { ..proof, claim: { ..proof.claim, calls, }, },
     original,
   )
   assert_eq(check.result, "counterexample")
