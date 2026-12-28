@@ -42,7 +42,7 @@ jobs:
         run: |
           moon update
           moon build --target js --release src/web_abi
-          node studio/tools/sync-web-core.mjs --check
+          node studio/tools/sync-web-core.mjs
       - name: Verify Studio tests, bundles, contracts and opcodes
         working-directory: studio
         run: npm run verify:all

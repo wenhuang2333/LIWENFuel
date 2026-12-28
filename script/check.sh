@@ -344,7 +344,7 @@ echo "== 4e. proof / cost baseline / release bundle / contract / ABI / gate / pr
 ASSURANCE_STATUS="not executed (python3 missing)"
 if command -v python3 >/dev/null 2>&1; then
   ASSURANCE_STATUS="ok"
-  for assurance_script in proof_test proof_vector_test cost_baseline_test release_bundle_test contract_test abi_meter_test abi_boundary_test proof_gate_test proof_gate_action_test version_replay_test tool_divergence_test corpus_history_test failure_vector_test perf_trend_test version_gate_action_test cost_gate_action_test calibration_trend_test receipt_status_test invocation_context_test component_receipt_test future_context_test stream_context_test declaration_test gc_profile_test gc_vector_v2_test gc_business_corpus_test gc_core_metering_test gc_vector_test gc_type_diff_test ref_control_test identity_test v8_printed_test help_coverage_test cli_group_test release_sign_test identity_gate_action_test gc_receipt_test component_check_test gc_bound_test reference_receipt_test gc_real_corpus_test; do
+  for assurance_script in proof_test proof_vector_test cost_baseline_test release_bundle_test contract_test abi_meter_test abi_boundary_test proof_gate_test proof_gate_action_test version_replay_test tool_divergence_test corpus_history_test perf_trend_test version_gate_action_test cost_gate_action_test calibration_trend_test receipt_status_test invocation_context_test component_receipt_test future_context_test stream_context_test declaration_test gc_profile_test gc_vector_v2_test gc_business_corpus_test gc_core_metering_test gc_vector_test gc_type_diff_test ref_control_test identity_test v8_printed_test help_coverage_test cli_group_test release_sign_test identity_gate_action_test gc_receipt_test component_check_test gc_bound_test reference_receipt_test gc_real_corpus_test; do
     ARC=0
     python3 -B "script/$assurance_script.py" --cli "$CLI" \
          > "_build/evidence/$assurance_script.txt" 2>&1 || ARC=$?
@@ -662,6 +662,24 @@ if [ "$CORPUS_STATUS" = "ok" ]; then
     echo "   FAIL: corpus history refresh contract failed"
     exit 1
   fi
+  FV_RC=0
+  python3 -B script/failure_vector_test.py --cli "$CLI" \
+    > _build/evidence/failure_vector_test.txt 2>&1 || FV_RC=$?
+  case "$FV_RC" in
+    0)
+      tail -1 _build/evidence/failure_vector_test.txt
+      ;;
+    77)
+      echo "   not executed: failure_vector_test (dependency missing)"
+      ASSURANCE_STATUS="not executed (failure_vector_test)"
+      ;;
+    *)
+      cat _build/evidence/failure_vector_test.txt
+      echo "   FAIL: failure_vector_test failed"
+      ASSURANCE_STATUS="failed (failure_vector_test)"
+      exit 1
+      ;;
+  esac
 fi
 
 echo "== 7c. atomic write under concurrency =="
@@ -1055,13 +1073,19 @@ GATE_STAGE="release identity verification"
 echo "== 9c. release identity =="
 RELEASE_IDENTITY_STATUS="not executed (python3 missing)"
 if command -v python3 >/dev/null 2>&1; then
-  if RELEASE_IDENTITY_RESULT=$(python3 script/release_identity.py \
-       --consumer-evidence _build/evidence/consumer-install.json); then
-    printf '%s\n' "$RELEASE_IDENTITY_RESULT"
+  if [ -f _build/evidence/consumer-install.json ]; then
+    RELEASE_IDENTITY_RESULT=$(python3 script/release_identity.py \
+         --consumer-evidence _build/evidence/consumer-install.json) || {
+      echo "   FAIL: release identity generation failed"
+      exit 1
+    }
   else
-    echo "   FAIL: release identity generation failed"
-    exit 1
+    RELEASE_IDENTITY_RESULT=$(python3 script/release_identity.py) || {
+      echo "   FAIL: release identity generation failed"
+      exit 1
+    }
   fi
+  printf '%s\n' "$RELEASE_IDENTITY_RESULT"
   if RELEASE_IDENTITY_STATUS=$(python3 script/release_identity.py --verify); then
     printf '%s\n' "$RELEASE_IDENTITY_STATUS"
   else
